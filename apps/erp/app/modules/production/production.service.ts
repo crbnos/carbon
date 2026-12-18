@@ -73,6 +73,7 @@ import {
   plannedOrderStatus,
   planningActionStatus,
   productionRecordStatus,
+  purchaseOrderStatus,
   timesheetEntryStatus,
   trackedEntityStatus
 } from "@carbon/database/lifecycle";
@@ -140,6 +141,7 @@ import {
   type SupersessionRow,
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
+import { rewriteValueEditRowKeys } from "@carbon/documents/template";
 import { EntitlementError } from "@carbon/ee/entitlements.server";
 import {
   deleteDemandProjections,
@@ -4339,7 +4341,8 @@ export type JobReleaseReadiness = {
     materialsWithoutStorageUnit: { id: string; description: string }[];
   }[];
   // Suppliers whose outside operations release will put on a purchase order,
-  // with the Draft POs the planner may add them to instead of a new one.
+  // with the Draft or Planned Outside Processing POs in the supplier's
+  // currency the planner may add them to instead of a new one.
   suppliers: {
     supplierId: string;
     draftPurchaseOrders: { id: string; purchaseOrderId: string }[];
@@ -4425,11 +4428,17 @@ async function getMaterialsWithoutStorageUnit(
  * What stands between these jobs and release, read in one query per table for
  * any number of jobs. The job Release dialog and batch release both read it, so
  * a job released through a batch is held to the job page's rules.
+ *
+ * @param systemClient - Reads the currency of the jobs' suppliers. Viewing a
+ * supplier takes Purchasing. A planner without it may still see the orders,
+ * through Receipts or Purchase Invoices, and the caller's view of the
+ * suppliers would then hide every one.
  */
 export async function getJobReleaseReadiness(
   client: SupabaseClient<Database>,
   jobIds: string[],
-  companyId: string
+  companyId: string,
+  systemClient: SupabaseClient<Database>
 ): Promise<{ data: JobReleaseReadiness | null; error: PostgrestError | null }> {
   if (jobIds.length === 0)
     return { data: { jobs: [], suppliers: [] }, error: null };
@@ -4578,16 +4587,44 @@ export async function getJobReleaseReadiness(
     ({ op }) => op.jobId
   );
   const resolvedByJob = groupBy(resolved, ({ op }) => op.jobId);
-  const drafts = await fetchAllByIds(supplierIds, (batch) =>
+  // Only an order release can add to (`outsideProcessingTargetRefusal`): a
+  // Draft or Planned Outside Processing order in the supplier's currency.
+  const [drafts, supplierCurrencies, company] = await Promise.all([
+    fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("purchaseOrder")
+        .select("id, purchaseOrderId, supplierId, currencyCode")
+        .eq("purchaseOrderType", "Outside Processing")
+        .in("status", [...purchaseOrderStatus.sets.staging])
+        .in("supplierId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierIds, (batch) =>
+      systemClient
+        .from("supplier")
+        .select("id, currencyCode")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
     client
-      .from("purchaseOrder")
-      .select("id, purchaseOrderId, supplierId")
-      .eq("status", "Draft")
-      .in("supplierId", batch)
-      .eq("companyId", companyId)
-      .order("id")
-  );
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", companyId)
+      .single()
+  ]);
   if (drafts.error) return { data: null, error: drafts.error };
+  if (supplierCurrencies.error) {
+    return { data: null, error: supplierCurrencies.error };
+  }
+  if (company.error) return { data: null, error: company.error };
+  const supplierCurrency = new Map(
+    (supplierCurrencies.data ?? []).map((supplier) => [
+      supplier.id,
+      supplier.currencyCode ?? company.data.baseCurrencyCode
+    ])
+  );
 
   const materialsByJob = groupBy(materials.data ?? [], (m) => m.jobId ?? "");
   const operationsByJob = groupBy(operations.data ?? [], (op) => op.jobId);
@@ -4646,12 +4683,89 @@ export async function getJobReleaseReadiness(
       suppliers: supplierIds.map((supplierId) => ({
         supplierId,
         draftPurchaseOrders: (drafts.data ?? [])
-          .filter((po) => po.supplierId === supplierId)
+          .filter(
+            (po) =>
+              po.supplierId === supplierId &&
+              (po.currencyCode ?? company.data.baseCurrencyCode) ===
+                supplierCurrency.get(supplierId)
+          )
           .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId }))
       }))
     },
     error: null
   };
+}
+
+/**
+ * The currency of each supplier a job's outside operations can go to: every
+ * supplier of their processes, and the supplier process an operation names.
+ * The job Release dialog offers a supplier only its orders in that currency.
+ *
+ * @param systemClient - Reads the suppliers, which the job names, never the
+ * request. Viewing a supplier takes Purchasing. A planner without it may
+ * still see the supplier's orders, through Receipts or Purchase Invoices.
+ */
+export async function getJobSupplierCurrencies(
+  client: SupabaseClient<Database>,
+  systemClient: SupabaseClient<Database>,
+  jobId: string,
+  companyId: string
+): Promise<{
+  data: { id: string; currencyCode: string | null }[] | null;
+  error: PostgrestError | null;
+}> {
+  const operations = await client
+    .from("jobOperation")
+    .select("processId, operationSupplierProcessId")
+    .eq("jobId", jobId)
+    .eq("operationType", "Outside Processing")
+    .eq("companyId", companyId);
+  if (operations.error) return { data: null, error: operations.error };
+
+  const processIds = [
+    ...new Set(operations.data.flatMap((op) => op.processId ?? []))
+  ];
+  const supplierProcessIds = [
+    ...new Set(
+      operations.data.flatMap((op) => op.operationSupplierProcessId ?? [])
+    )
+  ];
+  const [byProcess, byId] = await Promise.all([
+    fetchAllByIds(processIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("processId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierProcessIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
+  ]);
+  if (byProcess.error) return { data: null, error: byProcess.error };
+  if (byId.error) return { data: null, error: byId.error };
+
+  const supplierIds = [
+    ...new Set(
+      [...byProcess.data, ...byId.data].map((process) => process.supplierId)
+    )
+  ];
+  const suppliers = await fetchAllByIds(supplierIds, (batch) =>
+    systemClient
+      .from("supplier")
+      .select("id, currencyCode")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+  if (suppliers.error) return { data: null, error: suppliers.error };
+  return { data: suppliers.data, error: null };
 }
 
 /**
@@ -26200,11 +26314,12 @@ export async function getMethod(
         if (asRevision) {
           await copyDocumentEdit(trx, {
             companyId,
-            documentType: "quote",
-            fromId: sourceQuoteId,
-            toId: newQuoteId,
+            from: { documentType: "quote", documentId: sourceQuoteId },
+            to: { documentType: "quote", documentId: newQuoteId },
             userId,
-            rowIds: newLineIds
+            mapValueEdits: (edits) =>
+              edits &&
+              rewriteValueEditRowKeys(edits, (id) => newLineIds.get(id))
           });
         }
       });
@@ -34773,10 +34888,10 @@ export async function createAutoJobs(
 /**
  * The MRP-made jobs that pass the release checks, and the purchase order each
  * supplier's outside operations go on. Follows the kanban card's release: there
- * is no PO picker, so a supplier's newest Draft PO is reused, else a new one is
- * made. A job that fails a check stays Planned, and its problems are logged.
- * Returns null when no job is ready. Throws on a failed read, so a retry is
- * safe.
+ * is no PO picker, so the supplier's newest Draft or Planned Outside
+ * Processing PO in its currency is reused, else a new one is made. A job that
+ * fails a check stays Planned, and its problems are logged. Returns null when
+ * no job is ready. Throws on a failed read, so a retry is safe.
  */
 export async function planAutoReleases(
   ctx: ServiceContext,
@@ -34789,7 +34904,8 @@ export async function planAutoReleases(
   const readiness = await getJobReleaseReadiness(
     ctx.asSystem.supabase,
     jobIds,
-    companyId
+    companyId,
+    ctx.asSystem.supabase
   );
   if (readiness.error || !readiness.data) {
     throw readiness.error ?? new Error("Job release readiness not returned");

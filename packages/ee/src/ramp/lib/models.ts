@@ -369,6 +369,9 @@ export const RampPurchaseOrderSchema = z
     billing_status: z.string().optional(),
     receipt_status: z.string().optional(),
     entity_id: z.string().nullish(),
+    // Card charges a person matched to the order in Ramp, without the charges
+    // that paid one of its bills.
+    transaction_ids: z.array(z.string()).nullish(),
     // `external_id` is the Carbon line a line was pushed from.
     line_items: z
       .array(
@@ -381,6 +384,19 @@ export const RampPurchaseOrderSchema = z
   .passthrough();
 
 export type RampPurchaseOrder = z.infer<typeof RampPurchaseOrderSchema>;
+
+/** A receipt file a person attached to a card charge or a reimbursement. */
+export const RampReceiptSchema = z
+  .object({
+    id: z.string(),
+    transaction_id: z.string().nullish(),
+    // Signed, and good for about an hour: downloaded in the run that read it.
+    receipt_url: z.string(),
+    created_at: z.string().nullish()
+  })
+  .passthrough();
+
+export type RampReceipt = z.infer<typeof RampReceiptSchema>;
 
 export const RampEntitySchema = z
   .object({
@@ -489,7 +505,8 @@ export const RampSyncFlagsSchema = z
     pullOrderBills: z.boolean().default(false),
     pushBillAdjustments: z.boolean().default(false),
     pullPaidBills: z.boolean().default(false),
-    pullVendors: z.boolean().default(false)
+    pullVendors: z.boolean().default(false),
+    pullOrderCardReceipts: z.boolean().default(false)
   })
   .prefault({});
 
@@ -543,7 +560,8 @@ const flatSyncFlags = (raw: Record<string, unknown>) => ({
   pullOrderBills: flatSyncFlagTurnedOn(raw, "pullOrderBills"),
   pushBillAdjustments: flatSyncFlagTurnedOn(raw, "pushBillAdjustments"),
   pullPaidBills: flatSyncFlagTurnedOn(raw, "pullPaidBills"),
-  pullVendors: flatSyncFlagTurnedOn(raw, "pullVendors")
+  pullVendors: flatSyncFlagTurnedOn(raw, "pullVendors"),
+  pullOrderCardReceipts: flatSyncFlagTurnedOn(raw, "pullOrderCardReceipts")
 });
 
 /**

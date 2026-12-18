@@ -65,6 +65,8 @@ export function OperationsBlock({
 }) {
   const { jobOperations } = data;
   const includeWorkInstructions = block.showWorkInstructions ?? false;
+  // A template saved before the switch existed has no value: it prints them.
+  const showQrCodes = block.showQrCodes ?? true;
   const t = makeText(jobTravelerTexts.operations, block, data.vars);
   const w = columnWidths(
     [
@@ -108,27 +110,31 @@ export function OperationsBlock({
           // complete codes: those would time and complete this job alone.
           const batch = operation.jobOperationBatch ?? null;
           const batchNotes = batch?.notes?.trim() ? batch.notes : null;
-          const openQrCode = batch
-            ? () => generateQRCode(getOperationPath(operation.id), 10)
-            : null;
+          const openQrCode =
+            batch && showQrCodes
+              ? () => generateQRCode(getOperationPath(operation.id), 10)
+              : null;
+          const startsAndCompletes = !batch && showQrCodes;
+          // Outside processing is timed by the supplier: Complete only.
+          const starts = startsAndCompletes && isInside;
           const setupQrCode =
-            !batch && operation.setupTime > 0
+            starts && operation.setupTime > 0
               ? generateQRCode(`${getStartPath(operation.id)}?type=Setup`, 10)
               : null;
           let laborQrCode =
-            !batch && operation.laborTime > 0
+            starts && operation.laborTime > 0
               ? generateQRCode(`${getStartPath(operation.id)}?type=Labor`, 10)
               : null;
           const machiningQrCode =
-            !batch && operation.machineTime > 0
+            starts && operation.machineTime > 0
               ? generateQRCode(`${getStartPath(operation.id)}?type=Machine`, 10)
               : null;
-          const completeQrCode = batch
-            ? null
-            : generateQRCode(getEndPath(operation.id), 10);
+          const completeQrCode = startsAndCompletes
+            ? generateQRCode(getEndPath(operation.id), 10)
+            : null;
 
           if (
-            !batch &&
+            starts &&
             setupQrCode === null &&
             laborQrCode === null &&
             machiningQrCode === null
@@ -198,72 +204,90 @@ export function OperationsBlock({
                   </Cell>
                 </View>
 
-                <View
-                  style={tw(
-                    "flex flex-row justify-between items-center py-3 px-[6px] border-gray-300 font-bold uppercase page-break-inside-avoid"
-                  )}
-                >
-                  <Text style={tw("text-left pr-4")}>
-                    {batch
-                      ? `${t("batch")} ${t("batchValue", row)}`.trim()
-                      : t("actions")}
-                  </Text>
-                </View>
-
-                <View style={tw("w-full flex flex-row justify-start gap-2")}>
-                  {openQrCode ? (
-                    <View style={tw("flex flex-col items-center w-1/4")}>
-                      <Image src={openQrCode} style={tw("w-16 h-16")} />
-                      <Text style={tw("text-[10px] mt-1")}>
-                        {t("openInMes")}
+                {/* With the codes off, an operation in no batch has no
+                    actions to print. A batch still prints its id and how to
+                    run it. */}
+                {batch || showQrCodes ? (
+                  <>
+                    <View
+                      style={tw(
+                        "flex flex-row justify-between items-center py-3 px-[6px] border-gray-300 font-bold uppercase page-break-inside-avoid"
+                      )}
+                    >
+                      <Text style={tw("text-left pr-4")}>
+                        {batch
+                          ? `${t("batch")} ${t("batchValue", row)}`.trim()
+                          : t("actions")}
                       </Text>
                     </View>
-                  ) : null}
-                  {batch ? (
-                    <Text style={tw("w-3/4 self-center text-[10px]")}>
-                      {t("batchInstructions")}
-                    </Text>
-                  ) : null}
-                  {isInside && setupQrCode ? (
-                    <View style={tw("flex flex-col items-center w-1/4")}>
-                      <>
-                        <Image src={setupQrCode} style={tw("w-16 h-16")} />
-                        <Text style={tw("text-[10px] mt-1")}>
-                          {t("actionSetup")}
-                        </Text>
-                      </>
-                    </View>
-                  ) : null}
 
-                  {isInside && laborQrCode ? (
-                    <View style={tw("flex flex-col items-center w-1/4")}>
-                      <>
-                        <Image src={laborQrCode} style={tw("w-16 h-16")} />
-                        <Text style={tw("text-[10px] mt-1")}>
-                          {t("actionLabor")}
+                    <View
+                      style={tw("w-full flex flex-row justify-start gap-2")}
+                    >
+                      {/* The batch's first column stays when its code is
+                          off, so the sentence lines up with the notes. */}
+                      {batch ? (
+                        <View style={tw("flex flex-col items-center w-1/4")}>
+                          {openQrCode ? (
+                            <>
+                              <Image src={openQrCode} style={tw("w-16 h-16")} />
+                              <Text style={tw("text-[10px] mt-1")}>
+                                {t("openInMes")}
+                              </Text>
+                            </>
+                          ) : null}
+                        </View>
+                      ) : null}
+                      {batch ? (
+                        <Text style={tw("w-3/4 self-center text-[10px]")}>
+                          {t("batchInstructions")}
                         </Text>
-                      </>
+                      ) : null}
+                      {setupQrCode ? (
+                        <View style={tw("flex flex-col items-center w-1/4")}>
+                          <>
+                            <Image src={setupQrCode} style={tw("w-16 h-16")} />
+                            <Text style={tw("text-[10px] mt-1")}>
+                              {t("actionSetup")}
+                            </Text>
+                          </>
+                        </View>
+                      ) : null}
+
+                      {laborQrCode ? (
+                        <View style={tw("flex flex-col items-center w-1/4")}>
+                          <>
+                            <Image src={laborQrCode} style={tw("w-16 h-16")} />
+                            <Text style={tw("text-[10px] mt-1")}>
+                              {t("actionLabor")}
+                            </Text>
+                          </>
+                        </View>
+                      ) : null}
+                      {machiningQrCode ? (
+                        <View style={tw("flex flex-col items-center w-1/4")}>
+                          <>
+                            <Image
+                              src={machiningQrCode}
+                              style={tw("w-16 h-16")}
+                            />
+                            <Text style={tw("text-[10px] mt-1")}>
+                              {t("actionMachine")}
+                            </Text>
+                          </>
+                        </View>
+                      ) : null}
+                      {completeQrCode ? (
+                        <View style={tw("flex flex-col items-center w-1/4")}>
+                          <Image src={completeQrCode} style={tw("w-16 h-16")} />
+                          <Text style={tw("text-[10px] mt-1")}>
+                            {t("complete")}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                  ) : null}
-                  {isInside && machiningQrCode ? (
-                    <View style={tw("flex flex-col items-center w-1/4")}>
-                      <>
-                        <Image src={machiningQrCode} style={tw("w-16 h-16")} />
-                        <Text style={tw("text-[10px] mt-1")}>
-                          {t("actionMachine")}
-                        </Text>
-                      </>
-                    </View>
-                  ) : null}
-                  {completeQrCode ? (
-                    <View style={tw("flex flex-col items-center w-1/4")}>
-                      <Image src={completeQrCode} style={tw("w-16 h-16")} />
-                      <Text style={tw("text-[10px] mt-1")}>
-                        {t("complete")}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
+                  </>
+                ) : null}
               </View>
 
               {/* The planner's notes from the batch builder: plain text, so

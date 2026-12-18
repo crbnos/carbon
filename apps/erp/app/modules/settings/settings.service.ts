@@ -105,7 +105,6 @@ import {
   getBuiltInSection,
   isBuiltInSectionId,
   isEmptyDocumentEdit,
-  rewriteValueEditRowKeys,
   toDocumentTemplate
 } from "@carbon/documents/template";
 import {
@@ -11414,27 +11413,27 @@ export async function saveDocumentEditRow(
 }
 
 /**
- * Give a new copy of a document the same edits (a quote revision prints like
- * the quote it revises). Nothing happens when the source has none.
+ * Give a document the edits another carries: a quote revision prints like the
+ * quote it revises, and a drafted rental invoice like its agreement's invoice
+ * edit. `mapValueEdits` maps the source's value edits onto the copy's rows.
+ * Nothing happens when the source has none.
  */
 export async function copyDocumentEdit(
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
-    documentType: DocumentEditType;
-    fromId: string;
-    toId: string;
+    from: { documentType: DocumentEditType; documentId: string };
+    to: { documentType: DocumentEditType; documentId: string };
     userId: string;
-    /** The copy's id for each of the record's row ids. */
-    rowIds: ReadonlyMap<string, string>;
+    mapValueEdits: (edits: ValueEdits | undefined) => ValueEdits | undefined;
   }
 ) {
   const source = await db
     .selectFrom("documentEdit")
     .select(["blocks", "settings"])
     .where("companyId", "=", args.companyId)
-    .where("documentType", "=", args.documentType)
-    .where("documentId", "=", args.fromId)
+    .where("documentType", "=", args.from.documentType)
+    .where("documentId", "=", args.from.documentId)
     .executeTakeFirst();
   if (!source) return;
 
@@ -11443,19 +11442,13 @@ export async function copyDocumentEdit(
     .insertInto("documentEdit")
     .values({
       companyId: args.companyId,
-      documentType: args.documentType,
-      documentId: args.toId,
+      documentType: args.to.documentType,
+      documentId: args.to.documentId,
       blocks: jsonb(source.blocks),
-      settings: jsonb(
-        settings.valueEdits
-          ? {
-              ...settings,
-              valueEdits: rewriteValueEditRowKeys(settings.valueEdits, (id) =>
-                args.rowIds.get(id)
-              )
-            }
-          : settings
-      ),
+      settings: jsonb({
+        ...settings,
+        valueEdits: args.mapValueEdits(settings.valueEdits)
+      }),
       createdBy: args.userId
     })
     .onConflict((oc) =>
@@ -11908,8 +11901,14 @@ export function takesRoleSlot(
 export function planIntegrationConnect(args: {
   integrationId: string;
   scopes: readonly string[];
-  modes: readonly { id: string; scopes: readonly string[] }[];
+  modes: readonly {
+    id: string;
+    scopes: readonly string[];
+    settingScopes?: Readonly<Record<string, readonly string[]>>;
+  }[];
   requestedMode: string | null;
+  /** The settings stored on this integration's install, if it has one. */
+  stored?: unknown;
   /** The integrations that share this one's role slot. */
   roleIds: readonly string[];
   /** The company's active integrations. */
@@ -11928,7 +11927,15 @@ export function planIntegrationConnect(args: {
   // who chose push-only — exactly the thing the mode exists to prevent.
   const chosen = args.modes.find((mode) => mode.id === args.requestedMode);
   if (!chosen) return { error: "invalid-mode" };
-  return { mode: chosen.id, scopes: chosen.scopes };
+  const stored = (args.stored ?? {}) as Record<string, unknown>;
+  const turnedOn = Object.entries(chosen.settingScopes ?? {}).flatMap(
+    ([setting, scopes]) =>
+      stored[setting] === true || stored[setting] === "true" ? scopes : []
+  );
+  return {
+    mode: chosen.id,
+    scopes: [...new Set([...chosen.scopes, ...turnedOn])]
+  };
 }
 
 /**
@@ -12122,7 +12129,11 @@ export async function startIntegrationConnect(
       connectStep?: OAuthConnectStep;
       resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
       providerRole?: IntegrationRole;
-      modes?: Array<{ id: string; scopes: readonly string[] }>;
+      modes?: Array<{
+        id: string;
+        scopes: readonly string[];
+        settingScopes?: Readonly<Record<string, readonly string[]>>;
+      }>;
     };
 
   // The active rows, for the role slot, and this integration's own row, for
@@ -12153,6 +12164,7 @@ export async function startIntegrationConnect(
     scopes: oauth.scopes,
     modes: modes ?? [],
     requestedMode: request.mode ?? null,
+    stored: rows.find((row) => row.id === integrationId)?.metadata,
     roleIds: takesRoleSlot(providerRole)
       ? getIntegrationIdsByRole(providerRole)
       : [],

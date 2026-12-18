@@ -5,6 +5,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./types.ts";
 
+/** The ways a person's send reaches the customer: `salesInvoice.sendVia`. */
+export const SALES_INVOICE_SEND_VIAS = ["Email", "Stripe"] as const;
+
+export type SalesInvoiceSendVia = (typeof SALES_INVOICE_SEND_VIAS)[number];
+
+/** Why a person's send failed on every retry, or never started. */
+export const SALES_INVOICE_SEND_FAILED: Record<SalesInvoiceSendVia, string> = {
+  Email: "Failed to send email",
+  Stripe: "Failed to send invoice"
+};
+
 /**
  * The contract an invoice was drafted from, or null.
  *
@@ -61,11 +72,11 @@ export async function resolveInvoiceAutomation(
   companyId: string,
   invoiceId: string
 ): Promise<Database["public"]["Enums"]["invoiceAutomation"] | null> {
-  const customerContractId = await getInvoiceContractId(
-    client,
-    companyId,
-    invoiceId
-  );
+  // Both at once: the invoice page asks on every load of a sendable invoice.
+  const [customerContractId, rentalAgreementId] = await Promise.all([
+    getInvoiceContractId(client, companyId, invoiceId),
+    getInvoiceRentalAgreementId(client, companyId, invoiceId)
+  ]);
   if (customerContractId) {
     const contract = await client
       .from("customerContracts")
@@ -77,11 +88,6 @@ export async function resolveInvoiceAutomation(
     return contract.data?.effectiveInvoiceAutomation ?? null;
   }
 
-  const rentalAgreementId = await getInvoiceRentalAgreementId(
-    client,
-    companyId,
-    invoiceId
-  );
   if (!rentalAgreementId) return null;
 
   const agreement = await client
@@ -92,4 +98,24 @@ export async function resolveInvoiceAutomation(
     .maybeSingle();
   if (agreement.error) throw new Error(agreement.error.message);
   return agreement.data?.effectiveInvoiceAutomation ?? null;
+}
+
+/**
+ * Whether a person's Send of this posted invoice goes through Stripe: the way
+ * its last send went, or, never sent, the way its contract or rental agreement
+ * sends. An invoice someone emailed is emailed again, so a failed email is not
+ * retried through Stripe.
+ *
+ * @throws When a read fails.
+ */
+export async function salesInvoiceSendsViaStripe(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  invoice: { id: string; sendVia: string | null }
+): Promise<boolean> {
+  if (invoice.sendVia) return invoice.sendVia === "Stripe";
+  return (
+    (await resolveInvoiceAutomation(client, companyId, invoice.id)) ===
+    "Post and Send via Stripe"
+  );
 }

@@ -22,7 +22,11 @@ import {
   resolveRampMode,
   resolveRampCapabilities
 } from "./lib/modes";
-import { RAMP_OAUTH_SCOPES, RAMP_PUSH_ONLY_OAUTH_SCOPES } from "./scopes";
+import {
+  RAMP_OAUTH_SCOPES,
+  RAMP_PUSH_ONLY_OAUTH_SCOPES,
+  RAMP_PUSH_ONLY_SWITCH_SCOPES
+} from "./scopes";
 
 /**
  * OAuth "Connect to Ramp" authorization-code flow — the ONLY way to connect
@@ -81,7 +85,8 @@ const RampSettingsSchema = z.object({
   pullOrderBills: z.string().optional(),
   pushBillAdjustments: z.string().optional(),
   pullPaidBills: z.string().optional(),
-  pullVendors: z.string().optional()
+  pullVendors: z.string().optional(),
+  pullOrderCardReceipts: z.string().optional()
 });
 
 export const Ramp = defineIntegration({
@@ -202,10 +207,11 @@ export const Ramp = defineIntegration({
         // designed and dropped (2026-09-25), so `RAMP_PUSH_ONLY_SCOPES` does not
         // ask for `item_receipts:write` — and this copy is shown BEFORE consent,
         // for a choice that cannot be changed without reinstalling.
-        "Carbon pushes purchase orders and provisional bills into Ramp but never claims Ramp's accounting connection. Your other accounting system keeps it, and codes and posts the spend. Carbon can also read back the bills for its purchase orders, what was paid, and new vendors.",
+        "Carbon pushes purchase orders and provisional bills into Ramp but never claims Ramp's accounting connection. Your other accounting system keeps it, and codes and posts the spend. Carbon can also read back the bills for its purchase orders, the receipts of card charges matched to them, what was paid, and new vendors.",
       shortDescription:
         "Push purchase orders and bills to Ramp; another system posts the ledger.",
-      scopes: [...RAMP_PUSH_ONLY_OAUTH_SCOPES]
+      scopes: [...RAMP_PUSH_ONLY_OAUTH_SCOPES],
+      settingScopes: RAMP_PUSH_ONLY_SWITCH_SCOPES
     }
   ],
   /**
@@ -399,6 +405,17 @@ export const Ramp = defineIntegration({
       label: "All paid bills",
       description:
         "Record payments for every paid bill Carbon knows, including those already synced to your accounting system, and void a payment that Ramp reverses.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "false"
+    },
+    {
+      name: "pullOrderCardReceipts",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Card receipts for purchase orders",
+      description:
+        "Attach the receipts of Ramp card charges matched to a Carbon purchase order to the order's files. Carbon records no cost or payment for these charges. Reconnect Ramp after turning it on.",
       group: "Sync",
       type: "switch" as const,
       required: false,

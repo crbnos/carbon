@@ -508,9 +508,8 @@ export const scrapPartsValidator = z.object({
       .min(1, { message: "Pick a part" })
   ),
   scrapReasonId: z.string().min(1, { message: "Pick a reason" }),
-  // The posting also takes "Shelf", but an operator stays at the station: the
-  // water spider brings every replacement.
-  replacement: z.literal("Water Spider"),
+  // The scrapJobPart posting decides which parts may come off the shelf.
+  replacement: z.enum(["Shelf", "Water Spider"]),
   notes: zfd.text(z.string().optional()),
   idempotencyKey: z.string().min(1)
 });

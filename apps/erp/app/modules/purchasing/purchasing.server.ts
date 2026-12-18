@@ -6120,6 +6120,23 @@ export const getPurchaseOrderLine = defineServiceFn({
 });
 
 /**
+ * Get the total of the company's open purchase orders.
+ *
+ * @remarks
+ * The sum of every open order's total (lines, their shipping and tax, and the
+ * order's shipping), in the company's base currency.
+ *
+ * @mcp read
+ */
+export const getOpenPurchaseOrderTotal = defineServiceFn({
+  input: z.object({}),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx) {
+    return service.getOpenPurchaseOrderTotal(ctx.asSystem.pg, ctx.company.id);
+  }
+});
+
+/**
  * List the purchasing documents assigned to the caller.
  *
  * @remarks
@@ -7750,6 +7767,125 @@ export const updatePurchaseOrderLineOrder = defineServiceFn({
       input.purchaseOrderId,
       payload(ctx, input.updates).forUpdate()
     );
+  }
+});
+
+/**
+ * Preview Reprice of outside processing lines
+ *
+ * @remarks
+ * What Reprice would write on a purchase order: its outside processing lines
+ * priced together for each process, so the order pays one minimum for each
+ * process. Each line's share follows its base amount (quantity times the job
+ * operation's unit cost). Prices are in the order's currency.
+ *
+ * @mcp
+ */
+export const getOutsideProcessingRepricing = defineServiceFn({
+  input: z.object({ purchaseOrderId: z.string().min(1) }),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx, { purchaseOrderId }) {
+    const repricing = await service.readOutsideProcessingRepricing(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      purchaseOrderId
+    );
+    if (!repricing)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
+    return repricing;
+  }
+});
+
+/**
+ * Reprice outside processing lines
+ *
+ * @remarks
+ * Writes the prices `getOutsideProcessingRepricing` showed on a Draft or
+ * Planned purchase order. Send every outside processing line with the new
+ * unit price the preview gave it. When a job operation's cost changed since
+ * the preview, the prices differ and nothing is written. A line with a tax
+ * code or a tax percent gets its tax amount restated from the new price;
+ * other lines keep theirs. Every line takes the order's exchange rate. An
+ * order with no currency is in the company's.
+ *
+ * @mcp
+ * @param lines - Each outside processing line's id, and as `supplierUnitPrice` the `newUnitPrice` the preview gave it.
+ */
+export const repriceOutsideProcessingLines = defineServiceFn({
+  input: z.object({
+    purchaseOrderId: z.string().min(1),
+    lines: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          supplierUnitPrice: z.number().finite().min(0)
+        })
+      )
+      .min(1)
+      .refine(
+        (lines) => new Set(lines.map((line) => line.id)).size === lines.length,
+        { message: "Each line is sent once" }
+      )
+  }),
+  permission: { "purchasing.purchaseOrders": "Edit" },
+  async run(ctx, input) {
+    return service.repriceOutsideProcessingLines(ctx, input);
+  }
+});
+
+/**
+ * List orders that can take outside processing lines
+ *
+ * @remarks
+ * The supplier's other Draft or Planned Outside Processing purchase orders in
+ * the same currency (`orders`): the orders `movePurchaseOrderLines` can move
+ * this order's outside processing lines to. Also each of those lines with its
+ * job (`lines`), so lines of several jobs for one part can be told apart.
+ *
+ * @mcp
+ */
+export const getOutsideProcessingMoveTargets = defineServiceFn({
+  input: z.object({ purchaseOrderId: z.string().min(1) }),
+  permission: { "purchasing.purchaseOrders": "View" },
+  async run(ctx, { purchaseOrderId }) {
+    const targets = await service.getOutsideProcessingMoveTargets(
+      ctx.asSystem.pg,
+      ctx.company.id,
+      purchaseOrderId
+    );
+    if (!targets)
+      return new NotFoundRefusal({ message: "Purchase order not found" });
+    return targets;
+  }
+});
+
+/**
+ * Move outside processing lines to another purchase order
+ *
+ * @remarks
+ * Moves outside processing lines from a Draft or Planned purchase order to
+ * another one of the same supplier and currency, or to a new Draft order
+ * when no target is sent. Each line keeps its job, price and tax: run
+ * `repriceOutsideProcessingLines` on the target to share the minimum. If a
+ * shipment, receipt, invoice, non-conformance or return names any of the
+ * lines, nothing moves. An order with no currency is in the company's.
+ * An order emptied by the move keeps its status, Draft or Planned.
+ *
+ * @mcp
+ * @param targetPurchaseOrderId - The order the lines go to. Omit it to create a new Draft order.
+ */
+export const movePurchaseOrderLines = defineServiceFn({
+  input: z.object({
+    purchaseOrderId: z.string().min(1),
+    lineIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .transform((ids) => [...new Set(ids)]),
+    targetPurchaseOrderId: z.string().min(1).optional()
+  }),
+  permission: { "purchasing.purchaseOrders": "Edit" },
+  async run(ctx, input) {
+    return service.movePurchaseOrderLines(ctx, input);
   }
 });
 

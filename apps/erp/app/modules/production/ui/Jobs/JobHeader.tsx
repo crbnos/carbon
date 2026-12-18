@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { cachedApiQuery, useAction } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -92,6 +93,7 @@ import Select from "~/components/Select";
 import SupplierAvatar from "~/components/SupplierAvatar";
 import { flattenTree } from "~/components/TreeView";
 import {
+  useBaseCurrency,
   useOptimisticLocation,
   usePermissions,
   useRouteData,
@@ -801,6 +803,7 @@ export function JobStartModal({
 }) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
+  const baseCurrency = useBaseCurrency();
   const [suppliers] = useSuppliers();
   const companySettings = useCompanySettings();
   const strictBackflush = companySettings?.requireBackflushStorageUnit === true;
@@ -880,6 +883,11 @@ export function JobStartModal({
       operations.data?.filter(
         (op) => op.operationType === "Outside Processing"
       ) || [];
+    // Started here, so it runs alongside the reads below. It never rejects.
+    const supplierCurrenciesRead =
+      outsideOperations.length > 0
+        ? getJobSupplierCurrencies(job.id!)
+        : Promise.resolve([]);
     const existingPurchaseOrderLines =
       outsideOperations.length > 0
         ? await carbon
@@ -1016,23 +1024,44 @@ export function JobStartModal({
     setSelectedSupplierProcessByOperationId(resolvedSupplierChoice);
 
     if (uniqueSupplierIds.size) {
-      const draftPurchaseOrders = await carbon
-        .from("purchaseOrder")
-        .select("id, purchaseOrderId, supplierId")
-        .eq("status", "Draft")
-        .in("supplierId", Array.from(uniqueSupplierIds));
+      // Only an order release can add to: a Draft or Planned Outside
+      // Processing order of the supplier, in the supplier's currency.
+      const [draftPurchaseOrders, supplierCurrencies] = await Promise.all([
+        carbon
+          .from("purchaseOrder")
+          .select("id, purchaseOrderId, supplierId, currencyCode")
+          .eq("companyId", job.companyId!)
+          .eq("purchaseOrderType", "Outside Processing")
+          .in("status", [...purchaseOrderStatus.sets.staging])
+          .in("supplierId", Array.from(uniqueSupplierIds)),
+        supplierCurrenciesRead
+      ]);
+      const currencyOf = new Map(
+        (supplierCurrencies ?? []).map((supplier) => [
+          supplier.id,
+          supplier.currencyCode ?? baseCurrency
+        ])
+      );
 
       setExistingPurchaseOrdersBySupplierId(
-        draftPurchaseOrders.data?.reduce<
-          Record<string, { id: string; purchaseOrderId: string }[]>
-        >((acc, po) => {
-          acc[po.supplierId] = acc[po.supplierId] || [];
-          acc[po.supplierId].push({
-            id: po.id,
-            purchaseOrderId: po.purchaseOrderId
-          });
-          return acc;
-        }, {}) ?? {}
+        (draftPurchaseOrders.error ? [] : (draftPurchaseOrders.data ?? []))
+          .filter(
+            (po) =>
+              supplierCurrencies !== null &&
+              (po.currencyCode ?? baseCurrency) ===
+                currencyOf.get(po.supplierId)
+          )
+          .reduce<Record<string, { id: string; purchaseOrderId: string }[]>>(
+            (acc, po) => {
+              acc[po.supplierId] = acc[po.supplierId] || [];
+              acc[po.supplierId].push({
+                id: po.id,
+                purchaseOrderId: po.purchaseOrderId
+              });
+              return acc;
+            },
+            {}
+          )
       );
     }
 
@@ -1691,6 +1720,26 @@ function JobExpediteModal({
       </ModalContent>
     </Modal>
   );
+}
+
+/**
+ * The currency of each supplier the job's outside operations can go to, or
+ * null when the read fails. The server reads them: viewing a supplier takes
+ * Purchasing, and a planner who sees the orders through Receipts or Purchase
+ * Invoices may not have it. Cached by URL, so picking another supplier in the
+ * dialog does not read them again.
+ */
+async function getJobSupplierCurrencies(
+  jobId: string
+): Promise<{ id: string; currencyCode: string | null }[] | null> {
+  try {
+    const body = await cachedApiQuery<{
+      currencies: { id: string; currencyCode: string | null }[];
+    }>(path.to.api.jobSupplierCurrencies(jobId));
+    return body.currencies;
+  } catch {
+    return null;
+  }
 }
 
 // What the job has received as of now, from api+/production.job.$jobId.receipts.

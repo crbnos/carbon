@@ -8,4 +8,4 @@ export type {
   SalesInvoiceData,
   SalesInvoiceLocations
 } from "./types";
-export { buildSalesInvoiceVars } from "./vars";
+export { buildSalesInvoiceVars, type SalesInvoiceVarsProps } from "./vars";

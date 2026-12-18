@@ -59,6 +59,32 @@ describe("missingRampScopes", () => {
     );
   });
 
+  // An install connected with the switch off must not turn unhealthy for it,
+  // nor ask a company's own app for a scope it was not set up with.
+  it("requires the card receipts scope of a push-only grant only while that switch is on", () => {
+    expect(RAMP_PUSH_ONLY_OAUTH_SCOPES).not.toContain("receipts:read");
+    expect(missingRampScopes("push-only", [...RAMP_PUSH_ONLY_SCOPES])).toEqual(
+      []
+    );
+    expect(
+      missingRampScopes("push-only", [...RAMP_PUSH_ONLY_SCOPES], {
+        pullOrderCardReceipts: false
+      })
+    ).toEqual([]);
+    expect(
+      missingRampScopes("push-only", [...RAMP_PUSH_ONLY_SCOPES], {
+        pullOrderCardReceipts: true
+      })
+    ).toEqual(["receipts:read"]);
+    expect(
+      missingRampScopes(
+        "push-only",
+        [...RAMP_PUSH_ONLY_SCOPES, "receipts:read"],
+        { pullOrderCardReceipts: true }
+      )
+    ).toEqual([]);
+  });
+
   it("does not judge a grant with no scopes recorded", () => {
     expect(missingRampScopes("provider", undefined)).toEqual([]);
     expect(missingRampScopes("provider", [])).toEqual([]);

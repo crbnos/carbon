@@ -13,6 +13,7 @@ import {
   RampProviderBillSchema,
   RampCashbackSchema,
   RampPurchaseOrderSchema,
+  RampReceiptSchema,
   RampReimbursementSchema,
   RampRepaymentSchema,
   RampTransactionSchema,
@@ -431,6 +432,24 @@ export class RampClient {
       "/developer/v1/vendors",
       params,
       RampVendorSchema
+    );
+  }
+
+  /** Purchase orders, with the card charges matched to each. */
+  listPurchaseOrders(params?: SearchParamsInit) {
+    return this.listPaginated(
+      "/developer/v1/purchase-orders",
+      params,
+      RampPurchaseOrderSchema
+    );
+  }
+
+  /** Receipt files; filter one card charge's with `transaction_id`. */
+  listReceipts(params?: SearchParamsInit) {
+    return this.listPaginated(
+      "/developer/v1/receipts",
+      params,
+      RampReceiptSchema
     );
   }
 

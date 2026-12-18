@@ -34,7 +34,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Sending an event from app code: `trigger`, `batchTrigger` (`packages/lib/src/trigger.ts`).
 - The queue drain and its fan-out by handler type: `src/inngest/functions/events/queue.ts`.
 - One workflow run: `src/workflows/engine/execute.ts`, then `getOwnerClient`.
-- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`).
+- Unattended invoicing: `findInvoicesToAutomate`, `postSalesInvoiceUnattended` (`packages/jobs/src/invoicing/automate-invoice.ts`). A person's send (Post with Email, or the invoice's Send) runs the `sales-invoice-send` function (`src/inngest/functions/tasks/sales-invoice-send.ts`), which calls `emailPostedInvoice` or `sendPostedInvoiceViaStripe`.
 - Table export and bulk actions: `setTableJobHandlers`, `src/table-jobs/` (`packages/jobs/src/table-jobs/handlers.ts`).
 
 ## Domain terms
@@ -47,7 +47,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 - Sweeper — a pg_cron job that sends an event only when its `util.*_has_work()` function finds work. The job itself has no cron.
 - Concurrency key — Inngest counts every executing step of a function against the function's keys. `onshape-fetch` is its own function so that only it holds `ASSEMBLER_CONCURRENCY`.
 - Process pool — one pool per Node process, shared with the app's requests (`getProcessPool`). `getJobDatabaseClient` returns the one client over it.
-- Family — one Ramp record type (card, bill, reimbursement, repayment, vendor). The coordinator only orders the steps; the logic of a family is in its own `ramp-sync-*` file beside it.
+- Family — one Ramp record type (card, bill, reimbursement, repayment, vendor, card receipt). The coordinator only orders the steps; the logic of a family is in its own `ramp-sync-*` file beside it.
 - `--stage` — `db:check:backups` writes nothing when you run it. The pre-commit hook passes `--stage`, which rewrites and stages `packages/jobs/manifests/schema.json`.
 
 ## Never

@@ -41,7 +41,8 @@ describe("RampIntegrationMetadataSchema — flat sync flags → runtime sync", (
       pullOrderBills: false,
       pushBillAdjustments: false,
       pullPaidBills: false,
-      pullVendors: false
+      pullVendors: false,
+      pullOrderCardReceipts: false
     });
   });
 
@@ -51,13 +52,15 @@ describe("RampIntegrationMetadataSchema — flat sync flags → runtime sync", (
       pullOrderBills: "true",
       pullPaidBills: true,
       pullVendors: "false",
-      pushBillAdjustments: "yes"
+      pushBillAdjustments: "yes",
+      pullOrderCardReceipts: "true"
     });
     expect(parsed.sync).toMatchObject({
       pullOrderBills: true,
       pullPaidBills: true,
       pullVendors: false,
-      pushBillAdjustments: false
+      pushBillAdjustments: false,
+      pullOrderCardReceipts: true
     });
   });
 });

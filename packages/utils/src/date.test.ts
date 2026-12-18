@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  expandTwoDigitYear,
   formatDateTimeInZone,
   formatPreciseDuration,
   formatRelativeCalendarDays,
@@ -189,5 +190,27 @@ describe("parseTypedTime", () => {
     // One minute digit is ambiguous (3:05 or 3:30?), so it is not guessed.
     expect(parseTypedTime("3.5")).toBeNull();
     expect(parseTypedTime("3:5")).toBeNull();
+  });
+});
+
+describe("expandTwoDigitYear", () => {
+  it("reads two digits as the year within 80 years before and 20 after", () => {
+    expect(expandTwoDigitYear(25, 2026)).toBe(2025);
+    expect(expandTwoDigitYear(98, 2026)).toBe(1998);
+    expect(expandTwoDigitYear(0, 2026)).toBe(2000);
+    expect(expandTwoDigitYear(5, 2026)).toBe(2005);
+  });
+
+  it("splits the century at the window's first year", () => {
+    expect(expandTwoDigitYear(45, 2026)).toBe(2045);
+    expect(expandTwoDigitYear(46, 2026)).toBe(1946);
+    expect(expandTwoDigitYear(9, 2090)).toBe(2109);
+    expect(expandTwoDigitYear(10, 2090)).toBe(2010);
+  });
+
+  it("returns a year of three or more digits as typed", () => {
+    expect(expandTwoDigitYear(100, 2026)).toBe(100);
+    expect(expandTwoDigitYear(202, 2026)).toBe(202);
+    expect(expandTwoDigitYear(2025, 2026)).toBe(2025);
   });
 });

@@ -386,6 +386,13 @@ export type IntegrationInstallMode = {
   /** Card-length version of `description`. Falls back to `description`. */
   shortDescription?: string;
   scopes: readonly string[];
+  /**
+   * Scopes asked for only while a setting is stored on, by the setting's name.
+   * A connect made with the setting off does not ask for them, so an install
+   * whose own app was set up without them keeps connecting; turning the
+   * setting on takes a reconnect.
+   */
+  settingScopes?: Readonly<Record<string, readonly string[]>>;
 };
 
 /**

@@ -18,7 +18,10 @@ import { stockPart } from "@tests/helpers/documents";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
-import { completeOperation } from "~/modules/production/production.server";
+import {
+  completeJob,
+  completeOperation
+} from "~/modules/production/production.server";
 
 const client = getTestServiceRoleClient();
 
@@ -227,5 +230,29 @@ describe("completeOperation", () => {
 
     expect(result).toBeOk();
     expect((await operation(f, job.operationId)).produced).toBe(1);
+  });
+
+  test("refuses a job-level completion while a tracked material is not issued and the company requires it", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await unscannedBatchMaterialJob(f, true);
+
+    const result = await completeJob(contextFor(f), {
+      jobId: job.jobId,
+      quantityComplete: 2
+    });
+
+    expect(result).toBeRefused({
+      message: expect.stringMatching(/^Scan in these parts first:/)
+    });
+    const row = await f.db
+      .selectFrom("job")
+      .select(["status", "quantityComplete"])
+      .where("id", "=", job.jobId)
+      .executeTakeFirstOrThrow();
+    expect(row.status).toBe("Ready");
+    expect(Number(row.quantityComplete ?? 0)).toBe(0);
   });
 });
