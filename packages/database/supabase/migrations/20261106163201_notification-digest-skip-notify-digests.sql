@@ -3,6 +3,9 @@
 -- read by that marker. The digest function now skips such digests, so this
 -- check must skip them too, or it wakes the function every 15 minutes for work
 -- it will not do.
+-- The same holds for those events' single rows (NOTIFY_OWNED_EVENTS in
+-- notification-digest.ts): `notify` marks the previous one read only while it
+-- sits outside a digest, so the function no longer folds them in.
 CREATE OR REPLACE FUNCTION util.notification_digest_has_work()
 RETURNS boolean
 LANGUAGE sql
@@ -16,6 +19,7 @@ AS $$
     WHERE "readAt" IS NULL
       AND "digestedInto" IS NULL
       AND "event" <> 'digest'
+      AND "event" NOT IN ('training-reminder')
       AND "createdAt" < now() - interval '60 minutes'
     GROUP BY "userId", "companyId", "topic"
   ),
