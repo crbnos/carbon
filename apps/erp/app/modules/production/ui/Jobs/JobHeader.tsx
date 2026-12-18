@@ -121,6 +121,7 @@ import type { JobProjectCharge } from "../../production.service";
 import { getJobMethodTree } from "../../production.utils";
 import type { Job } from "../../types";
 import {
+  type EarlyReceiptRefusal,
   getEarlyReceiptConfirmation,
   getEarlyReceiptRefusal,
   getEarlyReceiptSummary,
@@ -2357,6 +2358,111 @@ function JobCompleteModal({
   );
 }
 
+/** The preview the Receive finished units form posts for the server to check. */
+function JobReceiveConfirmation({
+  confirmation
+}: {
+  confirmation: NonNullable<ReturnType<typeof getEarlyReceiptConfirmation>>;
+}) {
+  return (
+    <>
+      <Hidden
+        name="quantityComplete"
+        value={String(confirmation.quantityComplete)}
+      />
+      <Hidden
+        name="expectedReceiptPreview"
+        value={confirmation.expectedReceiptPreview}
+      />
+      {confirmation.units && (
+        <Hidden
+          name="expectedUnitIds"
+          value={JSON.stringify(confirmation.units.map((unit) => unit.id))}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * Why the job has nothing to receive early. A refused quantity has no notice:
+ * the field's own text says what is ready.
+ */
+function JobReceiveRefusal({
+  refusal
+}: {
+  refusal: EarlyReceiptRefusal | null;
+}) {
+  switch (refusal) {
+    case "notOffered":
+      return (
+        <Alert variant="warning">
+          <LuTriangleAlert />
+          <AlertTitle>
+            <Trans>Use Complete for this job</Trans>
+          </AlertTitle>
+          <AlertDescription>
+            <Trans>
+              The output of this job is received when the job is completed.
+            </Trans>
+          </AlertDescription>
+        </Alert>
+      );
+    case "unattributablePrior":
+      return (
+        <Alert variant="warning">
+          <LuTriangleAlert />
+          <AlertTitle>
+            <Trans>Use Complete for this job</Trans>
+          </AlertTitle>
+          <AlertDescription>
+            <Trans>
+              An earlier receipt was recorded before the units had serial
+              numbers, so the finished units cannot be matched to it. Complete
+              the job to receive the rest.
+            </Trans>
+          </AlertDescription>
+        </Alert>
+      );
+    case "inconsistent":
+      return (
+        <Alert variant="warning">
+          <LuTriangleAlert />
+          <AlertTitle>
+            <Trans>
+              The serial records of the final operations do not match their
+              quantities
+            </Trans>
+          </AlertTitle>
+          <AlertDescription>
+            <Trans>
+              Correct the completed quantities or serial numbers on the final
+              operations, then open this dialog again.
+            </Trans>
+          </AlertDescription>
+        </Alert>
+      );
+    case "nothingFinished":
+      return (
+        <Alert variant="warning">
+          <LuTriangleAlert />
+          <AlertTitle>
+            <Trans>No finished units ready to receive</Trans>
+          </AlertTitle>
+          <AlertDescription>
+            <Trans>
+              Only good output reported at the final operation can be received
+              while the job stays open. Report it first, or use Complete to
+              finish the job.
+            </Trans>
+          </AlertDescription>
+        </Alert>
+      );
+    default:
+      return null;
+  }
+}
+
 /**
  * The Receive finished units form. It shows this receipt's part and posts the
  * job's cumulative total, with the hash and the serials of the preview it
@@ -2421,24 +2527,7 @@ function JobReceiveForm({
           {t`Receive finished units into inventory. The job and its operations stay open.`}
         </ModalDescription>
       </ModalHeader>
-      {confirmation && (
-        <>
-          <Hidden
-            name="quantityComplete"
-            value={String(confirmation.quantityComplete)}
-          />
-          <Hidden
-            name="expectedReceiptPreview"
-            value={confirmation.expectedReceiptPreview}
-          />
-          {confirmation.units && (
-            <Hidden
-              name="expectedUnitIds"
-              value={JSON.stringify(confirmation.units.map((unit) => unit.id))}
-            />
-          )}
-        </>
-      )}
+      {confirmation && <JobReceiveConfirmation confirmation={confirmation} />}
       {!choosesStorage && (
         <>
           <Hidden name="locationId" />
@@ -2488,66 +2577,7 @@ function JobReceiveForm({
             }
           />
 
-          {receipts && refusal === "notOffered" && (
-            <Alert variant="warning">
-              <LuTriangleAlert />
-              <AlertTitle>
-                <Trans>Use Complete for this job</Trans>
-              </AlertTitle>
-              <AlertDescription>
-                <Trans>
-                  The output of this job is received when the job is completed.
-                </Trans>
-              </AlertDescription>
-            </Alert>
-          )}
-          {refusal === "unattributablePrior" && (
-            <Alert variant="warning">
-              <LuTriangleAlert />
-              <AlertTitle>
-                <Trans>Use Complete for this job</Trans>
-              </AlertTitle>
-              <AlertDescription>
-                <Trans>
-                  An earlier receipt was recorded before the units had serial
-                  numbers, so the finished units cannot be matched to it.
-                  Complete the job to receive the rest.
-                </Trans>
-              </AlertDescription>
-            </Alert>
-          )}
-          {refusal === "inconsistent" && (
-            <Alert variant="warning">
-              <LuTriangleAlert />
-              <AlertTitle>
-                <Trans>
-                  The serial records of the final operations do not match their
-                  quantities
-                </Trans>
-              </AlertTitle>
-              <AlertDescription>
-                <Trans>
-                  Correct the completed quantities or serial numbers on the
-                  final operations, then open this dialog again.
-                </Trans>
-              </AlertDescription>
-            </Alert>
-          )}
-          {refusal === "nothingFinished" && (
-            <Alert variant="warning">
-              <LuTriangleAlert />
-              <AlertTitle>
-                <Trans>No finished units ready to receive</Trans>
-              </AlertTitle>
-              <AlertDescription>
-                <Trans>
-                  Only good output reported at the final operation can be
-                  received while the job stays open. Report it first, or use
-                  Complete to finish the job.
-                </Trans>
-              </AlertDescription>
-            </Alert>
-          )}
+          {receipts && <JobReceiveRefusal refusal={refusal} />}
 
           {unitsOnHold.length > 0 && (
             <Alert variant="warning">
