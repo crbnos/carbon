@@ -30,7 +30,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "settings", "templates");
 
 export const handle: Handle = {
-  breadcrumb: (params: { type?: string }) => getDocumentLabel(params.type ?? "")
+  breadcrumb: (params: { type?: string }) => {
+    const type = documentTemplateTypeSchema.safeParse(params.type);
+    return type.success ? getDocumentLabel(type.data) : (params.type ?? "");
+  }
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {

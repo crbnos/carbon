@@ -2,21 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DOCUMENT_DEFINITIONS, mapDocumentDefinitions } from "../documents";
 import { interpolateString, tokensAllEmpty } from "../merge";
 import type { DocumentTemplateType } from "../schema";
-import { issueTexts } from "./issue";
-import { jobTravelerTexts } from "./jobTraveler";
-import { packingSlipTexts } from "./packingSlip";
-import { productionRecordTexts } from "./productionRecord";
-import { purchaseOrderTexts } from "./purchaseOrder";
-import { purchaseReturnOrderTexts } from "./purchaseReturnOrder";
-import { purchasingRfqTexts } from "./purchasingRfq";
-import { quoteTexts } from "./quote";
-import { salesInvoiceTexts } from "./salesInvoice";
-import { salesOrderTexts } from "./salesOrder";
-import { salesReturnOrderTexts } from "./salesReturnOrder";
-import { stockTransferTexts } from "./stockTransfer";
-import { trackingLabelTexts } from "./trackingLabel";
 import type { DocumentTextCatalog, TextCatalog, TextEntry } from "./types";
 import { HIDEABLE_KINDS } from "./types";
 
@@ -84,21 +72,9 @@ export function makeText<E extends readonly TextEntry[]>(
   return fn;
 }
 
-export const TEXT_CATALOG: TextCatalog = {
-  salesInvoice: salesInvoiceTexts,
-  salesOrder: salesOrderTexts,
-  salesReturnOrder: salesReturnOrderTexts,
-  purchaseOrder: purchaseOrderTexts,
-  purchaseReturnOrder: purchaseReturnOrderTexts,
-  purchasingRfq: purchasingRfqTexts,
-  quote: quoteTexts,
-  packingSlip: packingSlipTexts,
-  stockTransfer: stockTransferTexts,
-  jobTraveler: jobTravelerTexts,
-  productionRecord: productionRecordTexts,
-  issue: issueTexts,
-  trackingLabel: trackingLabelTexts
-};
+export const TEXT_CATALOG: TextCatalog = mapDocumentDefinitions(
+  (definition) => definition.texts
+);
 
 /** The text entries of one block type (or "document") of one document type. */
 export function getTextEntries(
@@ -110,12 +86,11 @@ export function getTextEntries(
 
 /** The document texts that print in the header; the footer panel has the rest. */
 export const HEADER_TEXT_KEYS = [
-  "title",
-  "rentalTitle",
-  "receivingReportTitle",
-  "documentNumber",
-  "salesOrderPrefix",
-  "supplierRmaNumber"
+  ...new Set(
+    Object.values(DOCUMENT_DEFINITIONS).flatMap(
+      (definition): readonly string[] => definition.headerTexts
+    )
+  )
 ];
 
 /** The document texts the footer's own line prints. */

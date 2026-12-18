@@ -5,6 +5,7 @@
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
 import { formatOverridesSchema, knownFormats } from "../utils/formats";
+import { DOCUMENT_TEMPLATE_TYPES } from "./documents";
 
 /**
  * Tiptap document content. We keep validation loose (the editor owns the real
@@ -457,22 +458,8 @@ export const documentSettingsSchema = z.object({
   headerOptions: headerPartsSchema.optional()
 });
 
-/** Document types that support a customizable template. Widen as docs ship. */
-export const documentTemplateTypeSchema = z.enum([
-  "salesInvoice",
-  "salesOrder",
-  "salesReturnOrder",
-  "purchaseOrder",
-  "purchaseReturnOrder",
-  "purchasingRfq",
-  "quote",
-  "packingSlip",
-  "stockTransfer",
-  "jobTraveler",
-  "productionRecord",
-  "issue",
-  "trackingLabel"
-]);
+/** Document types that support a customizable template: one per `DOCUMENT_DEFINITIONS` entry. */
+export const documentTemplateTypeSchema = z.enum(DOCUMENT_TEMPLATE_TYPES);
 
 /**
  * Doc types whose PDFs render the footer registration line (via

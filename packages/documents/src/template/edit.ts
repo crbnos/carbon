@@ -8,6 +8,11 @@ import { formatOverridesSchema, mergeFormatOverrides } from "../utils/formats";
 import type { PartNumberDisplay } from "../utils/part-number";
 import { BLOCK_META } from "./blockMeta";
 import { extensionSupport, withFixedPlaces } from "./defaults";
+import {
+  DOCUMENT_TEMPLATE_TYPES,
+  type DocumentEditType,
+  documentDefinition
+} from "./documents";
 import { lockedTokens } from "./mergeFields";
 import type {
   DocumentBlock,
@@ -107,66 +112,37 @@ export type DocumentEdit = z.infer<typeof documentEditSchema> & {
   partNumberDisplay?: PartNumberDisplay;
 };
 
-/** The documents one record can edit; labels belong to an item, not a document. */
-export const DOCUMENT_EDIT_TYPES = [
-  "purchaseOrder",
-  "purchaseReturnOrder",
-  "purchasingRfq",
-  "quote",
-  "salesOrder",
-  "salesReturnOrder",
-  "salesInvoice",
-  "packingSlip",
-  "stockTransfer",
-  "jobTraveler",
-  "issue",
-  "productionRecord",
-  "rentalAgreementInvoice"
-] as const;
+/** The documents one record can edit, from the definitions' `editTypes`. */
+const EDIT_TYPE_TEMPLATES = new Map(
+  DOCUMENT_TEMPLATE_TYPES.flatMap((templateType) =>
+    Object.entries(documentDefinition(templateType).editTypes).map(
+      ([editType, edit]) => [editType, { templateType, edit }] as const
+    )
+  )
+);
 
-export type DocumentEditType = (typeof DOCUMENT_EDIT_TYPES)[number];
-
-/** The template each edit prints with. A rental agreement's edit prints its invoices. */
-const DOCUMENT_EDIT_TEMPLATE_TYPES: Record<
+export const DOCUMENT_EDIT_TYPES = [...EDIT_TYPE_TEMPLATES.keys()] as [
   DocumentEditType,
-  DocumentTemplateType
-> = {
-  purchaseOrder: "purchaseOrder",
-  purchaseReturnOrder: "purchaseReturnOrder",
-  purchasingRfq: "purchasingRfq",
-  quote: "quote",
-  salesOrder: "salesOrder",
-  salesReturnOrder: "salesReturnOrder",
-  salesInvoice: "salesInvoice",
-  packingSlip: "packingSlip",
-  stockTransfer: "stockTransfer",
-  jobTraveler: "jobTraveler",
-  issue: "issue",
-  productionRecord: "productionRecord",
-  rentalAgreementInvoice: "salesInvoice"
-};
+  ...DocumentEditType[]
+];
+
+function editTypeDefinition(documentType: DocumentEditType) {
+  const found = EDIT_TYPE_TEMPLATES.get(documentType);
+  if (!found) throw new Error(`No document definition edits ${documentType}`);
+  return found;
+}
 
 /** The template type an edit type prints with. */
 export function documentEditTemplateType(
   documentType: DocumentEditType
 ): DocumentTemplateType {
-  return DOCUMENT_EDIT_TEMPLATE_TYPES[documentType];
+  return editTypeDefinition(documentType).templateType;
 }
-
-/** Values an edit type keeps as each record prints them, though its template lets one document change them. */
-const EDIT_TYPE_LOCKED_TOKENS: Partial<
-  Record<DocumentEditType, readonly string[]>
-> = {
-  // Each invoice the agreement drafts prints its own dates.
-  rentalAgreementInvoice: ["invoice.dateIssued", "invoice.dateDue"]
-};
 
 /** The values an edit of this type cannot change: its template's locked ones and its own. */
 export function editLockedTokens(documentType: DocumentEditType): Set<string> {
-  return new Set([
-    ...lockedTokens(documentEditTemplateType(documentType)),
-    ...(EDIT_TYPE_LOCKED_TOKENS[documentType] ?? [])
-  ]);
+  const { templateType, edit } = editTypeDefinition(documentType);
+  return new Set([...lockedTokens(templateType), ...(edit.lockedTokens ?? [])]);
 }
 
 export function isDocumentEditType(type: string): type is DocumentEditType {
