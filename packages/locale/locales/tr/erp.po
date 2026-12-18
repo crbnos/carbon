@@ -1968,9 +1968,6 @@ msgstr "Bir şirket aynı anda bir Onshape'e bağlanabilir. Onshape Government'�
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "Bir şirket aynı anda bir Onshape'e bağlanabilir. Onshape'i kaldırın, ardından Onshape Government'a bağlanın."
 
-msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
-msgstr "Gerçek işlemlerden önce denemeler yapmak için bir şirket. E-postaları yalnızca ekibinize ve izin verdiğiniz alıcılara ulaşır."
-
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "Başka bir şirketin spesifikasyonuna göre parça üretmek yerine, kendi bitmiş ürünlerini uçtan uca tasarlayan ve inşa eden bir şirket (burada insansı robotlar inşa eden mağaza)."
 
@@ -2028,6 +2025,9 @@ msgstr "Kümülatif bir olay, yalnızca bundan önceki tüm olaylar sonrasında 
 msgid "A custom solution to meet your needs"
 msgstr "Sizin ihtiyaçlarınızı karşılamak için özel bir çözüm"
 
+msgid "A customer contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "E-posta adresi olmadan bir müşteri ilgili kişisi kaydedilemez veya içe aktarılamaz. Mevcut ilgili kişiler yalnızca bir sonraki düzenlemelerinde değişir."
+
 msgid "A customer is a business or person who buys your parts or services."
 msgstr "Bir müşteri, parçalarınızı veya hizmetlerinizi satın alan bir işletme veya kişidir."
 
@@ -2036,9 +2036,6 @@ msgstr "Bir müşteri oluşturuldu"
 
 msgid "A customer is deleted"
 msgstr "Bir müşteri silindi"
-
-msgid "A customer must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. The mirror of the supplier requirement under Purchasing; no integration requires it today."
-msgstr "Bir müşterinin teklifleri, siparişleri ve faturaları yayınlanabilmesi veya muhasebeleştirilebilmesi için en az bir e-posta adresi olan ilgili kişiye ve bir ülkesi olan (ABD adresleri için ek olarak bir eyaleti olan) en az bir lokasyona sahip olması gerekir. Bu, Satın alma kapsamında yer alan tedarikçi gereksiniminin karşılığıdır; bugün hiçbir entegrasyon bunu gerektirmemektedir."
 
 msgid "A customer receipt recorded against a sales order or rental agreement, whose unapplied cash is held on the Customer Prepayments liability until it is applied to an invoice or refunded."
 msgstr "Satış siparişine veya kiralama sözleşmesine karşı kaydedilen bir müşteri makbuzu, uygulanmamış nakit Müşteri Ön Ödemeler borcu hesabında tutulur ve bir faturaya uygulanana veya iade edilene kadar."
@@ -2304,6 +2301,9 @@ msgstr "Bir parça, satın alınabilir veya üretilebilir belirli bir öğe hakk
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "Bu adımda yerleştirildikten sonra bir parça devrilebilir — bir bağlama aparatı veya ikinci bir kişi göz önünde bulundurun."
 
+msgid "A part's lead time is updated each time a purchase receipt is posted."
+msgstr "Bir parçanın tedarik süresi, her satın alma mal kabulü muhasebeleştirildiğinde güncellenir."
+
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Balonlanacak bir PDF çizim veya bir STEP modeli. Dosya seçmek için tıklayın."
 
@@ -2373,8 +2373,8 @@ msgstr "Her son tarih için bir alış faturası hazırlanır, her varlığın �
 msgid "A purchase invoice is posted"
 msgstr "Alış faturası muhasebeleştirildi"
 
-msgid "A purchase order cannot be finalized until it has a supplier promised date. A date on the order covers every line. Keep this off if suppliers give you a date after they receive the order."
-msgstr "Satın alma siparişi, tedarikçi taahhüt tarihine sahip olmadan sonuçlandırılamaz. Siparişteki tek bir tarih tüm satırları kapsar. Tedarikçiler siparişi aldıktan sonra tarih veriyorsa bunu kapalı tutun."
+msgid "A purchase order can't be finalized until it has a promised date. A date on the order covers every line."
+msgstr "Bir satın alma siparişi, taahhüt tarihi girilmeden kesinleştirilemez. Siparişteki tek bir tarih tüm satırları kapsar."
 
 msgid "A purchase order is created"
 msgstr "Bir satın alma siparişi oluşturuldu"
@@ -2706,14 +2706,14 @@ msgstr "Bir AltCLIN: aynı sözleşmede ana CLIN'inin 4 hanesi, artı 0001AA gib
 msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
 msgstr "MRP her çalıştırmadan sonra bir öneri yazar: yeni arz için Sipariş ver veya Üretim yap; açık bir satın alma siparişi satırını, iş emrini ya da Planlandı durumundaki siparişi Öne al, Ertele, Artır, Azalt veya İptal et; açık ama gecikmiş ve hâlâ ihtiyaç duyulan bir sipariş için Gecikmiş olarak işaretle; Planlandı durumundaki bir belgeyi Serbest bırak; sahipler arasında stok Transfer et veya Ödünç al. Öneriyi planlama sayfasından uygula, kapat ya da ata."
 
+msgid "A supplier contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "E-posta adresi olmadan bir tedarikçi ilgili kişisi kaydedilemez veya içe aktarılamaz. Mevcut ilgili kişiler yalnızca bir sonraki düzenlemelerinde değişir."
+
 msgid "A supplier is created"
 msgstr "Bir tedarikçi oluşturuldu"
 
 msgid "A supplier is deleted"
 msgstr "Bir tedarikçi silindi"
-
-msgid "A supplier must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. Spend platforms cannot create a vendor without all of them, so a supplier missing any has its bills rejected after the fact."
-msgstr "Bir tedarikçinin teklifleri, siparişleri ve faturaları yayınlanabilmesi veya muhasebeleştirilebilmesi için en az bir e-posta adresi olan ilgili kişiye ve bir ülkesi olan (ABD adresleri için ek olarak bir eyaleti olan) en az bir lokasyona sahip olması gerekir. Harcama platformları bütün bunlar olmadan bir satıcı oluşturamaz, bu nedenle bunlardan herhangi birinden yoksun bir tedarikçinin faturaları sonradan reddedilir."
 
 msgid "A supplier return sends previously received goods back to the supplier for credit or replacement."
 msgstr "Bir tedarikçi iadesesi, daha önce alınan malları kredi veya yedek için tedarikçiye geri gönderir."
@@ -4016,6 +4016,9 @@ msgstr "Tüm sınıflar"
 msgid "All Companies"
 msgstr "Tüm Şirketler"
 
+msgid "All customer invoices show one billing address, such as your head office, instead of each location's."
+msgstr "Tüm müşteri faturaları, her lokasyonunkinin yerine merkez ofisiniz gibi tek bir fatura adresi gösterir."
+
 msgid "All Customers"
 msgstr "Tüm Müşteriler"
 
@@ -4085,6 +4088,9 @@ msgstr "Tüm adımlar"
 
 msgid "All stock owners"
 msgstr "Tüm stok sahipleri"
+
+msgid "All supplier invoices go to one address, such as your head office, instead of to each buyer."
+msgstr "Tüm tedarikçi faturaları, her satın almacıya değil merkez ofisiniz gibi tek bir adrese gönderilir."
 
 msgid "All Suppliers"
 msgstr "Tüm Tedarikçiler"
@@ -4223,6 +4229,9 @@ msgstr "Tutarlar vergi hariçtir."
 msgid "Amounts include tax."
 msgstr "Tutarlar vergi dahildir."
 
+msgid "Amounts show every decimal place, like 300.00, so columns line up. Printed documents and stored amounts don't change."
+msgstr "Tutarlar, sütunlar hizalansın diye 300.00 gibi her ondalık basamağı gösterir. Yazdırılan belgeler ve kayıtlı tutarlar değişmez."
+
 msgid "An ability is a process's qualification. Only processes without one are listed."
 msgstr "Bir yetkinlik, bir prosesin niteliğidir. Bunun olmadığı prosesler listelenir."
 
@@ -4249,9 +4258,6 @@ msgstr "Bir carbon/notify etkinliğinden uygulama içi gelen kutusu ve isteğe b
 
 msgid "An approval requirement on a non-conformance whose reviewers (seeded Engineering and Quality) must sign off before the issue can close."
 msgstr "Sorun kapanmadan önce gözden geçirenler (Mühendislik ve Kalite) onay vermelidir uygunsuzluk üzerinde bir onay gerekliliği."
-
-msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
-msgstr "Bir onaylayan, satın alma siparişini onaylamadan önce Hesap → Profil'de bir imzaya sahip olmalıdır. Satın alma siparişi PDF'si, onu onaylayan kişinin imzasını yazdırır."
 
 msgid "An asset is a finance lease when any of these is true, and an operating lease when none is."
 msgstr "Varlık, bunlardan herhangi biri doğru olduğunda finansal kiralama, hiçbiri doğru olmadığında faaliyet kiralamasıdır."
@@ -4785,6 +4791,9 @@ msgstr "Onaylandı"
 
 msgid "Approver"
 msgstr "Onaylayan"
+
+msgid "Approvers need a signature in Account → Profile before they can approve a purchase order. The PDF prints it."
+msgstr "Onaylayanların satın alma siparişini onaylayabilmesi için Hesap → Profil bölümünde bir imzası olmalıdır. PDF'de bu imza yazdırılır."
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "Onaylamak {readableId} kaydını hemen siler. Bu işlem geri alınamaz."
@@ -5659,9 +5668,6 @@ msgstr "İş Emrini Bağla"
 msgid "Attach part files automatically"
 msgstr "Parça dosyalarını otomatik ekle"
 
-msgid "Attach Part Files Automatically"
-msgstr "Parça Dosyalarını Otomatik Ekle"
-
 msgid "Attach supporting documents"
 msgstr "Destekleyici belgeleri ekle"
 
@@ -5709,9 +5715,6 @@ msgstr "Denetim günlüğü"
 
 msgid "Audit logging"
 msgstr "Denetim günlüğü tutma"
-
-msgid "Audit Logging"
-msgstr "Denetim Kaydı Tutma"
 
 msgid "Audit logging is not enabled"
 msgstr "Denetim günlükleme etkinleştirilmemiş"
@@ -5799,9 +5802,6 @@ msgstr "Otomatik"
 
 msgid "Automatic Cost Updates"
 msgstr "Otomatik Maliyet Güncellemeleri"
-
-msgid "Automatic Lead Time Updates"
-msgstr "Otomatik Tedarik Süresi Güncellemeleri"
 
 msgid "Automatic Updates"
 msgstr "Otomatik Güncellemeler"
@@ -6107,6 +6107,9 @@ msgstr "Toplu işlenebilir işlem"
 
 msgid "Batches"
 msgstr "Partiler"
+
+msgid "Batches received on a purchase order are numbered from the order and the day, such as PO000123-20261116. A second delivery that day gets -2. Receivers can still change them."
+msgstr "Satın alma siparişinde mal kabul edilen partiler, siparişten ve günden türetilen bir numarayla numaralandırılır; örneğin PO000123-20261116. Aynı gün ikinci bir teslimat -2 alır. Mal kabul yapanlar bu numaraları yine de değiştirebilir."
 
 msgid "Batches to return"
 msgstr "İade edilecek partiler"
@@ -6433,9 +6436,6 @@ msgstr "BOM"
 msgid "BoM + BoP"
 msgstr "BOM + BOP"
 
-msgid "BoM Explorer"
-msgstr "BoM Gezgini"
-
 msgid "BoM explorer setting updated"
 msgstr "BoM explorer ayarı güncellendi"
 
@@ -6597,6 +6597,9 @@ msgstr "Üretilebilir miktar"
 
 msgid "Builds"
 msgstr "Üretimler"
+
+msgid "Builds raw material IDs and descriptions from the material's properties."
+msgstr "Malzemenin özelliklerinden ham malzeme ID'lerini ve açıklamalarını oluşturur."
 
 msgid "Built after this step"
 msgstr "Bu adımdan sonra inşa edildi"
@@ -6782,9 +6785,6 @@ msgstr "Hesaplama Türü"
 
 msgid "Calendar"
 msgstr "Takvim"
-
-msgid "Calendar Weeks"
-msgstr "Takvim Haftaları"
 
 msgid "Calibration"
 msgstr "Kalibrasyon"
@@ -7192,9 +7192,6 @@ msgstr "CC E-posta"
 
 msgid "Ceiling"
 msgstr "Tavan"
-
-msgid "Centralized Billing Address"
-msgstr "Merkezi Faturalama Adresi"
 
 msgid "Cert Version"
 msgstr "Sertifika Versiyonu"
@@ -7680,9 +7677,6 @@ msgstr "Bu talebi ödeyen, muhasebeleştirilmiş ödemeyi seçin."
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "Bu sözleşmenin faturaladığı hizmetleri seçin. Her biri, ızgarada fiyatlandırabileceğiniz yinelenen bir satır olarak eklenir."
 
-msgid "Choose what a new receipt fills in as each line's received quantity: what is still to receive, or zero so the receiver enters what actually arrived."
-msgstr "Yeni bir mal kabul oluştururken her satırda alınan miktar için ne önceden doldurulacağını seçin: alınması bekleyen miktar mı, yoksa alıcının gerçekte gelen miktarı girmesi için sıfır mı?"
-
 msgid "Choose what appears on the printed job traveler."
 msgstr "Yazdırılan İş takip kartında neyin görüneceğini seçin."
 
@@ -7697,9 +7691,6 @@ msgstr "Nereden geldiğini seçin"
 
 msgid "Choose where it goes"
 msgstr "Hedefini seçin"
-
-msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
-msgstr "Stok kartları, teklifler ve iş emirlerindeki malzeme ağacı gezgininin her satırı açıklama veya stok kartı kimliğiyle etiketleyip etiketlemeyeceğini seçin."
 
 msgid "Choose which column Carbon should read for each field."
 msgstr "Her alan için Carbon tarafından okunacak sütunu seçin."
@@ -8804,9 +8795,6 @@ msgstr "Operatörlerin malzeme nasıl seçtiğini ve atölye katında zamanı na
 
 msgid "Control how parts and labels move from the pick to the finished unit."
 msgstr "Parçaların ve etiketlerin toplamadan bitmiş birime kadar nasıl ilerleyeceğini belirleyin."
-
-msgid "Control whether item IDs (parts, materials, consumables, tools, and services) may contain lowercase characters."
-msgstr "Stok kartı ID'lerinin (parçalar, malzeme, sarf malzemeleri, takımlar ve hizmetler) küçük harf içerebilmesini kontrol edin."
 
 msgid "Controller, Accountant"
 msgstr "Kontrolör, Muhasebeci"
@@ -13579,9 +13567,6 @@ msgstr "Şirket kapsamındaki tüm kayıtlar. Kimlik bilgileri, entegrasyon beli
 msgid "Every condition must match"
 msgstr "Her koşul eşleşmelidir"
 
-msgid "Every customer contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "Her müşteri ilgili kişisinin bir e-posta adresi olmalıdır. E-postası olmayan bir ilgili kişi kaydedilemez veya içe aktarılamaz. Mevcut ilgili kişiler bir sonraki düzenlemeye kadar değiştirilmez."
-
 msgid "Every delivery carries a Carbon-Signature header signed with this secret. Verify it to know a request came from Carbon."
 msgstr "Her teslimat bu sır ile imzalanmış bir Carbon-Signature başlığı taşır. Carbon'dan geldiğini bilmek için bunu doğrulayın."
 
@@ -13625,6 +13610,9 @@ msgstr "Her eşleşme"
 msgid "Every other tax code. Pick a different provider rate to re-map."
 msgstr "Diğer tüm vergi kodları. Yeniden eşleştirmek için farklı bir sağlayıcı oranı seçin."
 
+msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
+msgstr "Bir teklif talebi veya teklif gönderdiğinizde, çizim gibi her parça dosyası baştan işaretli gelir. Göndermek istemediklerinizin işaretini kaldırın."
+
 msgid "Every posted journal line in a period"
 msgstr "Bir dönemdeki tüm kayıtlı yevmiye satırları"
 
@@ -13640,9 +13628,6 @@ msgstr "Her satır başarıyla içe aktarıldı."
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "Bu türdeki her depolama birimi MRP dışıdır: MRP ve toplama içindeki stoku yok sayar."
 
-msgid "Every supplier contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "Her tedarikçi ilgili kişisinin bir e-posta adresi olmalıdır. E-postası olmayan bir ilgili kişi kaydedilemez veya içe aktarılamaz. Mevcut ilgili kişiler bir sonraki düzenlemeye kadar değiştirilmez."
-
 msgid "Every tax code in use is mapped"
 msgstr "Tüm vergi kodları eşleştirilmiştir"
 
@@ -13654,6 +13639,9 @@ msgstr "Listenin filtrelerine uyan her kullanıcı. Bu işlemin uygulanmadığı
 
 msgid "Everyone is assigned"
 msgstr "Herkes atandı"
+
+msgid "Everyone needs an authenticator app to open this company. Their other companies don't change. See each person's status on the <0>employee accounts page</0>."
+msgstr "Bu şirketi açmak için herkesin bir kimlik doğrulayıcı uygulamasına ihtiyacı var. Diğer şirketleri değişmez. Her kişinin durumunu <0>çalışan hesapları sayfasında</0> görebilirsiniz."
 
 msgid "Everyone working any day of the week you pick stays on past their shift by the hours you set. Only the departments and shifts you're filtering by are affected."
 msgstr "Seçtiğiniz haftanın herhangi bir gününde çalışan herkes, kendi vardiyalarının ötesinde belirlediğiniz saatler kadar kalır. Yalnızca filtrelediğiniz departmanlar ve vardiyalar etkilenir."
@@ -14869,11 +14857,17 @@ msgstr "Örneğin Tesis veya Sıralama ölçütü"
 msgid "For Form 6765 Section E"
 msgstr "Form 6765 Bölüm E için"
 
+msgid "For items with a Fixed Reorder Quantity or Maximum Quantity policy, only the reorder point and maximum order new supply."
+msgstr "Sabit yeniden sipariş miktarı veya maksimum miktar politikası olan stok kartlarında yalnızca yeniden sipariş noktası ve maksimum miktar yeni arz siparişi verir."
+
 msgid "For job {jobReadableId}"
 msgstr "{jobReadableId} iş emri için"
 
 msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
 msgstr "Raf ömrü «{mode}» olarak ayarlanmış yeni birimler için son kullanma tarihini YYYY-MM-DD biçiminde girin. Diğer parçalar için boş bırakın."
+
+msgid "For trying things before you do them for real. Emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off."
+msgstr "Gerçek kullanımdan önce denemeler için. E-postalar yalnızca ekibinize ve izin verdiğiniz alıcılara gider; konu satırında [Sandbox] yer alır ve Stripe gönderimleri kapalıdır."
 
 msgid "Force delete"
 msgstr "Zorla sil"
@@ -15232,9 +15226,6 @@ msgstr "Müşteri faturalarını oluştur ve gönder"
 msgid "Generate batch numbers"
 msgstr "Parti numaraları oluştur"
 
-msgid "Generate Batch Numbers from the Purchase Order"
-msgstr "Parti numaralarını satın alma siparişinden oluştur"
-
 msgid "Generate Billable Items"
 msgstr "Faturalandırılabilir Öğeler Oluştur"
 
@@ -15246,9 +15237,6 @@ msgstr "Mali Yıl Oluştur"
 
 msgid "Generate material IDs"
 msgstr "Stok kartı ID'leri oluştur"
-
-msgid "Generate material IDs and descriptions based on the properties of the material."
-msgstr "Malzemenin özelliklerine göre malzeme kimlikleri ve açıklamaları oluşturun."
 
 msgid "Generate Picking List"
 msgstr "Toplama listesi oluştur"
@@ -15970,9 +15958,6 @@ msgstr "Gerçekte kaç tane toplandı?"
 msgid "How many, and the rate each one bills."
 msgstr "Kaç tane ve her birinin faturalama oranı."
 
-msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
-msgstr "MRP, sipariş politikası Sabit Sipariş Miktarı veya Maksimum Miktar olan stok kartlarını nasıl planlar."
-
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "Müşteriye ne sıklıkla fatura gönderilir ve ne zaman başlayıp gönderilir. Aşağıdaki faturalar bunu takip eder."
 
@@ -16008,9 +15993,6 @@ msgstr "Örneklem büyüklüğünün nasıl belirlendiği — Tümünü İncele,
 
 msgid "How the unit price of each quantity was calculated."
 msgstr "Her miktarın birim fiyatı nasıl hesaplandığı."
-
-msgid "How the weekly columns of Material Planning, Production Planning and Demand Forecasts are numbered."
-msgstr "Malzeme Planlama, Üretim Planlama ve Talep Tahminleri'ndeki haftalık sütunların nasıl numaralandırılacağı."
 
 msgid "How the whole build is turned on a step, such as flipped to fit parts on its underside. Later steps of the same build keep it until a step turns the build again."
 msgstr "Bir adımda tüm montajın nasıl çevrildiği; örneğin alt yüzeyine parça takmak için ters çevrilmesi. Aynı montajın sonraki adımları, bir adım montajı yeniden çevirene kadar bu konumu korur."
@@ -16678,9 +16660,6 @@ msgstr "Muayeneler, uygunsuzluk ve CAPA"
 msgid "Inspections, Nonconformance, CAPA"
 msgstr "Muayeneler, Uygunsuzluk, CAPA"
 
-msgid "Inspections: Require Different Inspector"
-msgstr "Muayeneler: Farklı Müfettiş Gereklidir"
-
 msgid "Install"
 msgstr "Yükle"
 
@@ -17230,9 +17209,6 @@ msgstr "Türe göre uygunsuzluklar, kümülatif yüzde ile"
 msgid "Issues opened and closed by week"
 msgstr "Haftaya göre açılan ve kapatılan uygunsuzluklar"
 
-msgid "Issues: Hold Units"
-msgstr "Sorunlar: birimleri askıya al"
-
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "Ayrıca mal kabullerini {receipts} de ters çevirir: getirdikleri stok kaldırılır ve muhasebeleştirmeleri ters kayıtla geri alınır. O zamandan beri bu stok kullanıldıysa reddedilir."
 
@@ -17332,8 +17308,8 @@ msgstr "Ürün Kimliği"
 msgid "Item ID casing setting updated"
 msgstr "Stok kartı kimliği büyük/küçük harf ayarı güncellendi"
 
-msgid "Item IDs"
-msgstr "Ürün Kimlikleri"
+msgid "Item IDs keep the casing you type. When off, they are changed to uppercase."
+msgstr "Stok kartı ID'leri yazdığınız büyük ve küçük harf biçimini korur. Kapalıyken büyük harfe dönüştürülür."
 
 msgid "Item ledger"
 msgstr "Madde Defteri"
@@ -17660,6 +17636,9 @@ msgstr "Açık Tut"
 
 msgid "Keep picking"
 msgstr "Toplamaya devam et"
+
+msgid "Keep this off if suppliers give you a date after they get the order."
+msgstr "Tedarikçiler siparişi aldıktan sonra size bir tarih veriyorsa bunu kapalı tutun."
 
 msgid "Keep your numbers through plan updates?"
 msgstr "Plan güncellemelerinde numaralarınız korunsun mu?"
@@ -18380,6 +18359,9 @@ msgstr "Satırlar, bir satış siparişi sevkiyatı muhasebeleştirildiğinde bu
 
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Proje çalışmasından faturalandırılan satırlar ve onları faturalandıran faturalar."
+
+msgid "Lines in the bill of materials explorer on items, quotes and jobs show their item ID and revision instead of the description."
+msgstr "Stok kartları, teklifler ve iş emirlerindeki ürün ağacı gezgini satırları, açıklama yerine stok kartı ID'sini ve revizyonunu gösterir."
 
 msgid "Lines keep their job, price and tax"
 msgstr "Satırlar iş emrini, fiyatını ve vergisini korur"
@@ -19261,9 +19243,6 @@ msgstr "Malzeme kaliteleri"
 
 msgid "Material ID"
 msgstr "Malzeme Kimliği"
-
-msgid "Material IDs"
-msgstr "Malzeme Kimlikleri"
 
 msgid "Material IDs setting updated"
 msgstr "Malzeme kimlikleri ayarı güncellendi"
@@ -20417,6 +20396,9 @@ msgstr "Yeni Malzeme"
 
 msgid "New Material Dimension"
 msgstr "Yeni Malzeme Boyutu"
+
+msgid "New material dimensions use metric units."
+msgstr "Yeni malzeme boyutları metrik birimleri kullanır."
 
 msgid "New Material Finish"
 msgstr "Yeni yüzey işlemi"
@@ -22337,9 +22319,6 @@ msgstr "şimdi"
 msgid "Number"
 msgstr "Numara"
 
-msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
-msgstr "Satın alma siparişine karşı teslim alınan her partiyi, satın alma siparişi numarası ve teslim alındığı gün ile numaralandırın; örneğin PO000123-20261116. Aynı gün ikinci bir teslimat -2 alır."
-
 msgid "Number format"
 msgstr "Sayı biçimi"
 
@@ -23561,9 +23540,6 @@ msgstr "Sahibi: {0}"
 
 msgid "Packing Slip"
 msgstr "Paketleme Fişi"
-
-msgid "Pad amounts to their currency's decimal places, so 300 appears as 300.00 and columns of figures stay aligned. Turn this off to show only the digits that carry value. Printed documents and stored amounts are unaffected either way."
-msgstr "Miktarları para biriminin ondalık basamaklarına göre doldur, böylece 300, 300,00 olarak görünür ve sayı sütunları hizalı kalır. Yalnızca değer taşıyan rakamları göstermek için bunu kapatın. Yazdırılan belgeler ve depolanan miktarlar her iki durumda da etkilenmez."
 
 msgid "Page"
 msgstr "Sayfa"
@@ -25528,9 +25504,6 @@ msgstr "Satın alma siparişi {target}, {date} tarihinde teslim edilmeliydi ve h
 msgid "Purchase Order Amount"
 msgstr "Satın Alma Siparişi Tutarı"
 
-msgid "Purchase Order Approval"
-msgstr "Satın Alma Siparişi Onayı"
-
 msgid "Purchase order for {supplierName}"
 msgstr "{supplierName} için satın alma siparişi"
 
@@ -25561,8 +25534,8 @@ msgstr "Satın Alma Siparişleri"
 msgid "Purchase Orders and Planning"
 msgstr "Satın Alma Siparişleri ve Planlama"
 
-msgid "Purchase orders created from Material Planning can be finalized without going through the approval rule. Adding, changing or deleting a line on one by hand sends it back through approval."
-msgstr "Malzeme Planlama'dan oluşturulan satın alma siparişleri, onay kuralından geçmeden sonuçlandırılabilir. Elle bir satır eklemek, değiştirmek veya silmek siparişi onay kuralını tetikler."
+msgid "Purchase orders from Material Planning are released as soon as they are finalized. Adding, changing or deleting a line by hand sends one back for approval."
+msgstr "Malzeme Planlama'dan gelen satın alma siparişleri kesinleştirilir kesinleştirilmez serbest bırakılır. Bir satırı elle eklemek, değiştirmek veya silmek siparişi onay için geri gönderir."
 
 msgid "Purchase orders required"
 msgstr "Satın alma siparişleri gerekli"
@@ -25993,6 +25966,12 @@ msgstr "Teklifler"
 msgid "Quotes with Lines"
 msgstr "Satırlı Teklifler"
 
+msgid "Quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "Müşterinin e-posta adresi olan bir ilgili kişisi ve ülke bilgisi olan bir lokasyonu (ABD adresleri için eyalet de) olana kadar teklifler, siparişler ve faturalar gönderilemez veya muhasebeleştirilemez."
+
+msgid "Quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "Tedarikçinin e-posta adresi olan bir ilgili kişisi ve ülke bilgisi olan bir lokasyonu (ABD adresleri için eyalet de) olana kadar teklifler, siparişler ve faturalar gönderilemez veya muhasebeleştirilemez."
+
 msgid "Quotes, orders, invoices and RFQs"
 msgstr "Teklifler, siparişler, faturalar ve teklif talepleri"
 
@@ -26386,6 +26365,9 @@ msgstr "Teslim alındı: {assetName}"
 msgid "Receiver Email (To)"
 msgstr "Alıcı E-posta (Kime)"
 
+msgid "Receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive."
+msgstr "Mal kabul yapanlar her satıra gelen miktarı yazar; sıfır bırakılan bir satır kabul edilmiş sayılmaz. Kapalıyken her satır, hâlâ mal kabul bekleyen miktarla başlar."
+
 msgid "Receives the invoice email"
 msgstr "Fatura e-postasını alır"
 
@@ -26532,6 +26514,9 @@ msgstr "Kaydedilen değerler kaydedildiği gibi yazdırılır ve düzenlenemez."
 
 msgid "Records"
 msgstr "Kayıtlar"
+
+msgid "Records every change to invoices, orders, customers, suppliers and other key records."
+msgstr "Faturalarda, siparişlerde, müşterilerde, tedarikçilerde ve diğer temel kayıtlarda yapılan her değişikliği kaydeder."
 
 msgid "Records here appear as plain text — {appLabel} doesn't support links in this field."
 msgstr "Buradaki kayıtlar düz metin olarak görünür — {appLabel} bu alanda bağlantıları desteklemez."
@@ -27225,9 +27210,6 @@ msgstr "Yeniden Sipariş Miktarı"
 msgid "Reorder Quantity:"
 msgstr "Yeniden Sipariş Miktarı:"
 
-msgid "Reorder-Point Items"
-msgstr "Yeniden Sipariş Noktası Stok Kartları"
-
 msgid "Reorder-point items plan from stock levels only"
 msgstr "Yeniden sipariş noktası stok kartları yalnızca stok seviyelerinden planlanır"
 
@@ -27431,9 +27413,6 @@ msgstr "Oturum açarken kimlik doğrulayıcı uygulamasından 6 haneli kod istey
 msgid "Require a contact and location"
 msgstr "Bir ilgili kişi ve lokasyon zorunlu olsun"
 
-msgid "Require a Customer Contact and Location"
-msgstr "Müşteri İlgili Kişisi ve Lokasyonu İste"
-
 msgid "Require a different inspector"
 msgstr "Farklı bir denetleyici zorunlu olsun"
 
@@ -27443,35 +27422,17 @@ msgstr "Duraklatma nedeni zorunlu olsun"
 msgid "Require a promised date"
 msgstr "Taahhüt tarihi zorunlu olsun"
 
-msgid "Require a Promised Date to Finalize Purchase Orders"
-msgstr "Satın alma siparişlerini kesinleştirmek için taahhüt tarihi zorunlu olsun"
-
 msgid "Require a signature to approve"
 msgstr "Onaylamak için imza zorunlu olsun"
 
-msgid "Require a Signature to Approve Purchase Orders"
-msgstr "Satın alma siparişlerini onaylamak için İmza Gerekli"
-
-msgid "Require a Supplier Contact and Location"
-msgstr "Tedarikçi İlgili Kişisi ve Lokasyonu İste"
-
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "Çizelgeleme sistemi bir lokasyon'da iş yerleştirmeden önce atanmış bir operatör gerekli kılın. Etkinleştirildiğinde, personel olmayan iş merkezleri iş almaz ve uygun personel olmayan bir operasyon zamanlanmaz olarak görünür. Tam otomasyonlu (24×7) iş merkezleri muaftır."
-
-msgid "Require an authenticator app before anyone can open this company. Their other companies are unaffected. Visit the <0>employee accounts page</0> to see each person's status."
-msgstr "Bu şirketi açabilmek için doğrulayıcı uygulamayı gerektir. Diğer şirketleri etkilenmez. Her kişinin durumunu görmek için <0>çalışan hesapları sayfasını</0> ziyaret edin."
 
 msgid "Require an element on every project charge"
 msgstr "Her proje ücretinde bir öğe gerektirir"
 
 msgid "Require an email on contacts"
 msgstr "İlgili kişilerde e-posta zorunlu olsun"
-
-msgid "Require an Email on Customer Contacts"
-msgstr "Müşteri ilgili kişileri için e-posta zorunlu olsun"
-
-msgid "Require an Email on Supplier Contacts"
-msgstr "Tedarikçi ilgili kişileri için e-posta zorunlu olsun"
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "Bir değişiklik isteği bir projenin planını değiştirmeden önce onay gerektirir"
@@ -28314,12 +28275,6 @@ msgstr "Yuvarlama hesabı (varsayılan)"
 
 msgid "Rounding adjusted"
 msgstr "Yuvarlama düzeltildi"
-
-msgid "Route all AP invoices to one address (e.g. corporate headquarters) instead of individual purchasers."
-msgstr "Tüm borç hesapları faturalarını bireysel alıcılar yerine tek bir adrese yönlendir (örn. kurumsal genel merkez)."
-
-msgid "Route all AR invoices to one address (e.g. corporate headquarters) instead of individual locations."
-msgstr "Tüm Alacak hesapları faturalarını tek bir adrese (örneğin kurumsal merkez) yönlendir, bireysel lokasyonlar yerine."
 
 msgid "Routing"
 msgstr "Operasyon rotası"
@@ -29695,9 +29650,6 @@ msgstr "Gönderici E-postası"
 msgid "Sender Name"
 msgstr "Gönderici Adı"
 
-msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
-msgstr "Teklif talebi ya da tedarikçi teklifi gönderildiğinde, her satırın modeli ile Dosyalar sekmesindeki dosyalar (ör. teknik resimler) listelenir. Yalnızca burada işaretlenen dosyalar e-postaya eklenir ve tedarikçinin teklif sayfasında gösterilir."
-
 msgid "Sending defective units back to an earlier operation to be corrected instead of scrapping them."
 msgstr "Hatalı ürünleri hurdalanması yerine, daha önceki bir operasyona düzeltilmesi için geri göndermek."
 
@@ -30397,6 +30349,9 @@ msgstr "Atölye ve Planlama"
 msgid "Shop Floor leads, Planner"
 msgstr "Atölye Şefleri, Plancı"
 
+msgid "Shop floor work stops on a serial unit while an issue linked to it is open."
+msgstr "Seri numaralı bir birimde atölye çalışması, ona bağlı bir uygunsuzluk kaydı açık olduğu sürece durur."
+
 msgid "Shop-floor app and scheduling"
 msgstr "Üretim katı uygulaması ve planlama"
 
@@ -30458,12 +30413,6 @@ msgstr "{hidden} tane daha göster"
 msgid "Show {label}"
 msgstr "{label}'ı göster"
 
-msgid "Show a readable Customer ID column on the customer list, customer forms, and dropdowns. Customers are still identified internally either way."
-msgstr "Müşteri listesinde, müşteri formlarında ve açılır menülerde okunabilir bir Müşteri Kimliği sütunu gösterir. Müşteriler her iki durumda da dahili olarak tanımlanmaya devam eder."
-
-msgid "Show a readable Supplier ID column on the supplier list, supplier forms, and dropdowns. Suppliers are still identified internally either way."
-msgstr "Tedarikçi listesinde, tedarikçi formlarında ve açılır menülerde okunabilir bir Tedarikçi Kimliği sütunu gösterir. Tedarikçiler her iki durumda da dahili olarak tanımlanmaya devam eder."
-
 msgid "Show a warning on the shop floor, but let them work."
 msgstr "Atölyede bir uyarı göster, ama onlara çalışmaya izin ver."
 
@@ -30491,9 +30440,6 @@ msgstr "Hesaplamayı göster"
 
 msgid "Show customer IDs"
 msgstr "Müşteri ID'lerini göster"
-
-msgid "Show Customer IDs"
-msgstr "Müşteri Kimliklerini Göster"
 
 msgid "Show Details"
 msgstr "Ayrıntıları göster"
@@ -30555,9 +30501,6 @@ msgstr "Özet göster"
 msgid "Show supplier IDs"
 msgstr "Tedarikçi ID'lerini göster"
 
-msgid "Show Supplier IDs"
-msgstr "Tedarikçi Kimliklerini Göster"
-
 msgid "Show Supplier Part ID"
 msgstr "Tedarikçi parça numarasını göster"
 
@@ -30572,9 +30515,6 @@ msgstr "{label} üzerindeki öğeleri göster"
 
 msgid "Show trailing zeros"
 msgstr "Sondaki sıfırları göster"
-
-msgid "Show Trailing Zeros"
-msgstr "Sondaki Sıfırları Göster"
 
 msgid "Show work instructions"
 msgstr "İş talimatlarını göster"
@@ -30626,6 +30566,12 @@ msgstr "Müşteriye faturada gösterilir"
 
 msgid "Shown to the user when this rule fails."
 msgstr "Bu kural başarısız olduğunda kullanıcıya gösterilir."
+
+msgid "Shows each customer's readable ID on lists, forms and dropdowns."
+msgstr "Her müşterinin okunabilir kimliğini listelerde, formlarda ve açılır listelerde gösterir."
+
+msgid "Shows each supplier's readable ID on lists, forms and dropdowns."
+msgstr "Her tedarikçinin okunabilir kimliğini listelerde, formlarda ve açılır listelerde gösterir."
 
 msgid "Shuffle"
 msgstr "Karıştır"
@@ -30997,6 +30943,9 @@ msgstr "Belirli Ürünler"
 msgid "Spend by supplier, item, or category — your biggest cost drivers"
 msgstr "Tedarikçi, ürün veya kategoriye göre harcama — en büyük maliyet sürücüleriniz"
 
+msgid "Spend platforms can't create a vendor without these, so their bills for that supplier get rejected."
+msgstr "Harcama platformları bunlar olmadan satıcı oluşturamaz, bu yüzden o tedarikçinin faturaları reddedilir."
+
 msgid "SPI"
 msgstr "SPI"
 
@@ -31111,9 +31060,6 @@ msgstr "Mali Yıl Başlangıcı"
 
 msgid "Start of Tax Year"
 msgstr "Vergi Yılı Başlangıcı"
-
-msgid "Start Receipt Quantities at Zero"
-msgstr "Mal Kabul Miktarlarını Sıfırdan Başlat"
 
 msgid "Start received quantities at zero"
 msgstr "Teslim alınan miktarları sıfırdan başlat"
@@ -31363,9 +31309,6 @@ msgstr "Alımı Durdur"
 
 msgid "Stop Shipping"
 msgstr "Gönderimi Durdur"
-
-msgid "Stop shop floor work on a serial unit while an issue linked to it is open."
-msgstr "Seri numaralı bir birime bağlı bir sorun açıkken o birimdeki atölye işini durdurur."
 
 #. placeholder {0}: used.title
 msgid "Stop using {0} in this step"
@@ -34534,8 +34477,8 @@ msgstr "Bu fatura, zaten bu Carbon müşterisine bağlı olan Stripe müşterisi
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "Bu kontrollü bir ortamdır, bu nedenle doğrulayıcı uygulaması gereklidir."
 
-msgid "This is a controlled environment, so two-factor authentication is required for everyone and cannot be turned off."
-msgstr "Bu kontrollü bir ortamdır, bu nedenle iki faktörlü kimlik doğrulaması herkese gereklidir ve kapatılamaz."
+msgid "This is a controlled environment, so this is always on."
+msgstr "Bu kontrollü bir ortamdır, bu yüzden bu ayar her zaman açıktır."
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "Bu bir geçti / kaldı kontrolüdür. P veya F tuşuna basın."
@@ -35366,9 +35309,6 @@ msgstr "İzleme bağlantıları"
 msgid "Traceability"
 msgstr "İzlenebilirlik"
 
-msgid "Track changes to key business entities including invoices, orders, customers, suppliers, and more."
-msgstr "Faturalar, siparişler, müşteriler, tedarikçiler ve daha fazlası dahil olmak üzere temel iş varlıklarındaki değişiklikleri izleyin."
-
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "Siparişlerinizden, faturalarınızdan, müşterilerinizden ve daha fazlasından her değişikliği izleyin."
 
@@ -35913,6 +35853,9 @@ msgstr "Birimler eşleşmiyor"
 msgid "Units excluded from this receipt"
 msgstr "Bu stok girişine dahil edilmeyen birimler"
 
+msgid "Units marked Scrap or Return to Supplier stay blocked after the issue closes."
+msgstr "Fire veya Tedarikçiye iade olarak işaretlenen birimler, uygunsuzluk kaydı kapandıktan sonra da engelli kalır."
+
 msgid "Units of base currency per one unit of this currency; used to translate amounts on posting."
 msgstr "Bu paranın bir biriminin temel para cinsinden kaç birim olduğunu gösterir; muhasebeleştirme sırasında tutarları çevirmek için kullanılır."
 
@@ -36176,9 +36119,6 @@ msgstr "Tedarik sürelerini mal kabullerinden güncelle"
 msgid "Update Linear issue"
 msgstr "Linear sorununu güncelle"
 
-msgid "Update part lead times from posted purchase receipts."
-msgstr "Muhasebeleştirilen mal kabullerinden parça tedarik sürelerini güncelleştir."
-
 msgid "Update Permissions"
 msgstr "İzinleri Güncelle"
 
@@ -36409,9 +36349,6 @@ msgstr "Özel ID kullan"
 
 msgid "Use DCAA controls"
 msgstr "DCAA denetimlerini kullan"
-
-msgid "Use metric system for default material dimensions."
-msgstr "Varsayılan malzeme boyutları için metrik sistemi kullanın."
 
 msgid "Use metric units"
 msgstr "Metrik birimleri kullan"
@@ -37069,14 +37006,14 @@ msgstr "Son kullanma tarihinden önce bu kadar gün uyar"
 msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
 msgstr "Bir satış siparişi satırının taahhüt edilen tarihi veya bir teklifin teslim süresi karşılanamadığında uyarır. Tek bir kalem için farklı bir kontrol kullanmak üzere bunu kalemin Planlama sekmesinde ayarlayın."
 
-msgid "Warn when the person inspecting an inbound item is the same person who received it."
-msgstr "Gelen bir ürünü kontrol eden kişinin, onu alan kişiyle aynı olması durumunda uyarı ver."
-
 msgid "Warning"
 msgstr "Uyarı"
 
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "Bir satış siparişi satırının taahhüt edilen tarihi karşılanamadığında uyarır ve karşılanabilecek en erken tarihi önerir."
+
+msgid "Warns when the person inspecting an incoming item is the same person who received it."
+msgstr "Gelen bir stok kartını inceleyen kişi, onu mal kabul eden kişiyle aynıysa uyarı verir."
 
 msgid "Warranty"
 msgstr "Garantı"
@@ -37182,6 +37119,9 @@ msgstr "Hafta Oranı"
 
 msgid "Weekly"
 msgstr "Haftalık"
+
+msgid "Weekly columns in Material Planning, Production Planning and Demand Forecasts show the week of the year, like Week 44. When off, they count from today: Present Week, Week 2."
+msgstr "Malzeme Planlama, Üretim Planlama ve Talep tahminlerindeki haftalık sütunlar, 44. hafta gibi yılın haftasını gösterir. Kapalıyken bugünden başlayarak sayar: Bu hafta, 2. hafta."
 
 msgid "Weekly demand"
 msgstr "Haftalık talep"
@@ -37452,35 +37392,11 @@ msgstr "MRP bu parçayı eski parçanın talebinde kullanmaya başladığında"
 msgid "When MRP uses the successor for new demand"
 msgstr "MRP'nin ardılı yeni talebe kullandığında"
 
-msgid "When on, a customer contact can't be saved without an email."
-msgstr "Açıkken, e-posta olmadan müşteri ilgili kişisi kaydedilemez."
+msgid "When off, amounts show only the digits they need, like 300."
+msgstr "Kapalıyken tutarlar yalnızca gerekli basamakları gösterir, örneğin 300."
 
 msgid "When on, a line's share of the document's header shipping joins its taxable amount, so the tax code taxes it at the same rate as the goods. A line's own shipping charge is always taxed."
 msgstr "Açıkken, belge başlığındaki nakliye ücretinin bir satıra düşen payı vergilendirilebilir tutara eklenir; böylece vergi kodu bunu mallarla aynı oranda vergilendirir. Satırın kendi nakliye ücreti her zaman vergilendirilir."
-
-msgid "When on, a part's lead time is updated each time a purchase receipt is posted."
-msgstr "Açıkken, bir satın alma mal kabulü muhasebeye işlendiğinde parçanın tedarik süresi güncellenir."
-
-msgid "When on, a purchase order can't be finalized until it has a promised date."
-msgstr "Açıkken, taahhüt tarihi girilmeden satın alma siparişi kesinleştirilemez."
-
-msgid "When on, a purchase order from Material Planning is released as soon as it is finalized. When off, it needs approval like any other purchase order."
-msgstr "Açıkken, Malzeme Planlama'dan gelen bir satın alma siparişi kesinleştirilir kesinleştirilmez serbest bırakılır. Kapalıyken, diğer tüm satın alma siparişleri gibi onay gerektirir."
-
-msgid "When on, a supplier contact can't be saved without an email."
-msgstr "Açıkken, e-posta olmadan tedarikçi ilgili kişisi kaydedilemez."
-
-msgid "When on, a warning shows when the person inspecting an item is the same person who received it."
-msgstr "Açıkken, bir stok kartını denetleyen kişi o kartı teslim alan kişiyle aynıysa uyarı gösterilir."
-
-msgid "When on, all customer invoices use the single billing address you set below."
-msgstr "Açıkken, tüm müşteri faturaları aşağıda belirlediğiniz tek fatura adresini kullanır."
-
-msgid "When on, all supplier invoices go to the single billing address you set below."
-msgstr "Açıkken, tüm tedarikçi faturaları aşağıda belirlediğiniz tek fatura adresine gönderilir."
-
-msgid "When on, amounts show every decimal place, like 300.00. When off, they show only what's needed, like 300."
-msgstr "Açıkken tutarlar 300.00 gibi tüm ondalık basamaklarıyla gösterilir. Kapalıyken yalnızca gerekli basamaklar gösterilir, örneğin 300."
 
 msgid "When on, an operation can't be completed until every serial and batch part on it is issued. When off, operators see a warning but can still complete."
 msgstr "Açıkken, üzerindeki seri ve partili tüm parçalar çıkış yapılmadan bir operasyon tamamlanamaz. Kapalıyken operatörler uyarı görür ama yine de tamamlayabilir."
@@ -37491,17 +37407,8 @@ msgstr "Açıkken, depolama biriminin stoğunu sıfırın altına düşürecek b
 msgid "When on, an operation's timer starts the first time an operator opens it on a console terminal. When off, operators start it themselves."
 msgstr "Açıkken bir operasyonun zamanlayıcısı, operatör operasyonu ilk kez konsol terminalinde açtığında başlar. Kapalıyken operatörler zamanlayıcıyı kendileri başlatır."
 
-msgid "When on, approvers must add a signature to their profile before they can approve a purchase order."
-msgstr "Açıkken onaylayanlar, satın alma siparişini onaylayabilmek için profillerine imza eklemek zorundadır."
-
 msgid "When on, attributes in this category show up on a person's public profile; otherwise they're visible to admins only."
 msgstr "Etkinleştirildiğinde, bu kategorideki öznitelikler bir kişinin genel profilinde görünür; aksi takdirde yalnızca yöneticiler tarafından görülebilir."
-
-msgid "When on, each customer's readable ID shows on lists, forms and dropdowns."
-msgstr "Açıkken her müşterinin okunabilir kimliği listelerde, formlarda ve açılır listelerde gösterilir."
-
-msgid "When on, each line shows its item ID and revision. When off, it shows the description."
-msgstr "Açıkken her satırda stok kartı kimliği ve revizyon gösterilir. Kapalıyken açıklama gösterilir."
 
 msgid "When on, each material is taken only from the storage unit on its line, and every pulled material needs one before a method can be made active. When off, a short storage unit falls back to another with stock."
 msgstr "Açıkken her malzeme yalnızca kendi satırındaki depolama biriminden alınır ve çekilen her malzeme için depolama birimi tanımlanmadan yöntem aktif hale getirilemez. Kapalıyken stoku yetersiz olan depolama birimi, stoğu bulunan başka bir birime geçer."
@@ -37509,38 +37416,8 @@ msgstr "Açıkken her malzeme yalnızca kendi satırındaki depolama biriminden 
 msgid "When on, each released job gets one picking list. Its parts go to the lineside storage of each work center that uses them."
 msgstr "Açıkken serbest bırakılan her iş emri için bir toplama listesi oluşturulur. Parçalar, onları kullanan her iş merkezinin hat yanı stoğuna gönderilir."
 
-msgid "When on, each supplier's readable ID shows on lists, forms and dropdowns."
-msgstr "Açıkken her tedarikçinin okunabilir kimliği listelerde, formlarda ve açılır listelerde gösterilir."
-
-msgid "When on, each week shows its week of the year: Week 44, Week 45. When off, weeks count from today: Present Week, Week 2."
-msgstr "Açıkken her hafta yılın kaçıncı haftası olduğuyla gösterilir: Hafta 44, Hafta 45. Kapalıyken haftalar bugünden sayılır: Bu hafta, Hafta 2."
-
-msgid "When on, emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off."
-msgstr "Açıkken e-postalar yalnızca ekibinize ve izin verdiğiniz alıcılara gider, konu satırında [Sandbox] yer alır ve Stripe gönderimleri kapalıdır."
-
 msgid "When on, employees can edit this attribute's value on their own profile; otherwise only admins can."
 msgstr "Etkinleştirildiğinde, çalışanlar bu özniteliğin değerini kendi profillerinde düzenleyebilir; aksi takdirde yalnızca yöneticiler bunu yapabilir."
-
-msgid "When on, every change to invoices, orders, customers, suppliers and other key records is recorded. When off, nothing new is recorded."
-msgstr "Açıkken fatura, sipariş, müşteri, tedarikçi ve diğer önemli kayıtlardaki her değişiklik kaydedilir. Kapalıyken yeni hiçbir değişiklik kaydedilmez."
-
-msgid "When on, every part file starts ticked when you send an RFQ or quote, and you untick the ones you don't want. When off, they start unticked."
-msgstr "Açıkken teklif talebi veya teklif gönderdiğinizde her parça dosyası işaretli gelir, istemediklerinizin işaretini kaldırırsınız. Kapalıyken dosyalar işaretsiz gelir."
-
-msgid "When on, everyone must set up an authenticator app before they can open this company."
-msgstr "Açıkken herkesin bu şirketi açabilmesi için önce bir kimlik doğrulayıcı uygulaması kurması gerekir."
-
-msgid "When on, item IDs keep the casing you type. When off, they are changed to uppercase."
-msgstr "Açıkken stok kartı kimlikleri yazdığınız büyük-küçük harf biçimini korur. Kapalıyken hepsi büyük harfe çevrilir."
-
-msgid "When on, material dimensions use metric units."
-msgstr "Açıkken malzeme boyutları metrik birimleri kullanır."
-
-msgid "When on, new purchase order receipts fill in batch numbers, and receivers can still change them. When off, receivers type them."
-msgstr "Açıkken yeni satın alma siparişi mal kabullerinde parti numaraları otomatik dolar, mal kabul yapanlar yine de değiştirebilir. Kapalıyken mal kabul yapanlar parti numaralarını kendileri yazar."
-
-msgid "When on, only the reorder point and maximum order new supply. Sales orders and job materials are shown but not planned. When off, they are planned too."
-msgstr "Açıkken yalnızca yeniden sipariş noktası ve azami sipariş yeni arz oluşturur. Satış siparişleri ve iş emri malzemeleri gösterilir ama planlanmaz. Kapalıyken bunlar da planlanır."
 
 msgid "When on, operators can start only their work center's next job, or one they already started. People who can edit Priorities can still pick any job. When off, operators can start any job."
 msgstr "Açıkken operatörler yalnızca kendi iş merkezlerinin sıradaki iş emrini veya zaten başlattıkları işi başlatabilir. Öncelikleri düzenleyebilen kişiler yine de herhangi bir iş emrini seçebilir. Kapalıyken operatörler herhangi bir iş emrini başlatabilir."
@@ -37551,23 +37428,11 @@ msgstr "Açıkken operatörler atölye terminallerini paylaşır ve PIN kodu ile
 msgid "When on, pricing rules (volume discounts, promotions) still apply on top of this override; when off, this override is the final price."
 msgstr "Açık olduğunda, fiyatlandırma kuralları (hacim iskontoları, promosyonlar) bu geçersiz kılmanın üzerine uygulanmaya devam eder; kapalı olduğunda, bu geçersiz kılma nihai fiyattır."
 
-msgid "When on, quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country."
-msgstr "Açıkken, müşterinin e-posta adresi olan bir ilgili kişisi ve ülkesi girilmiş bir lokasyonu olmadan teklifler, siparişler ve faturalar gönderilemez veya muhasebeleştirilemez."
-
-msgid "When on, quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country."
-msgstr "Açıkken, tedarikçinin e-posta adresi olan bir ilgili kişisi ve ülkesi girilmiş bir lokasyonu olmadan teklifler, siparişler ve faturalar gönderilemez veya muhasebeleştirilemez."
-
-msgid "When on, raw material IDs and descriptions are built from the material's properties."
-msgstr "Açıkken ham malzeme kimlikleri ve açıklamaları malzemenin özelliklerinden oluşturulur."
-
-msgid "When on, receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive."
-msgstr "Açıkken mal kabul yapanlar her satıra gelen miktarı yazar ve sıfır bırakılan satır kabul edilmez. Kapalıyken her satır, hâlâ kabul edilmesi gereken miktarla başlar."
+msgid "When on, sales orders and job materials are shown but not planned. When off, they are planned too."
+msgstr "Açıkken satış siparişleri ve iş emri malzemeleri gösterilir ama planlanmaz. Kapalıyken bunlar da planlanır."
 
 msgid "When on, scanning this process's operation barcode reports all remaining open quantity as complete in one action; turn off when operators routinely report partials."
 msgstr "Etkinleştirildiğinde, bu işlemin işlem barkodunu taramak, kalan tüm açık miktarı bir işlemde tamamlandı olarak bildirir; operatörler düzenli olarak kısmiları bildirdiğinde devre dışı bırakın."
-
-msgid "When on, shop floor work stops on a serial unit while an issue linked to it is open. Units marked Scrap or Return to Supplier stay blocked after the issue closes."
-msgstr "Açıkken, seri numaralı bir birime bağlı uygunsuzluk kaydı açık olduğu sürece atölyedeki iş o birimde durur. Fire veya Tedarikçiye iade olarak işaretlenen birimler, kayıt kapandıktan sonra da engelli kalır."
 
 msgid "When on, starting a picking list prints one traveler per unit. When off, labels print when the job's first operation is completed."
 msgstr "Açıkken toplama listesi başlatıldığında birim başına bir iş takip kartı yazdırılır. Kapalıyken etiketler, iş emrinin ilk operasyonu tamamlandığında yazdırılır."

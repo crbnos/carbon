@@ -38,7 +38,10 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   customerPartNumberDisplaySettingsValidator,
@@ -238,55 +241,33 @@ export default function SalesSettingsRoute() {
           <Trans>Documents</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require a Customer Contact and Location</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Require a contact and location`}
+            description={
               <Trans>
-                A customer must have at least one contact with an email address
-                and at least one location with a country — plus a state, for US
-                addresses — before its quotes, orders and invoices can be issued
-                or posted. The mirror of the supplier requirement under
-                Purchasing; no integration requires it today.
+                Quotes, orders and invoices can't be sent or posted until the
+                customer has a contact with an email and a location with a
+                country (and a state for US addresses).
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Require a contact and location`}
-              help={t`When on, quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country.`}
-              checked={requireCustomerContactAndLocation}
-              onCheckedChange={handleRequireCustomerContactToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require an Email on Customer Contacts</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={requireCustomerContactAndLocation}
+            onCheckedChange={handleRequireCustomerContactToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+          <SettingToggleRow
+            label={t`Require an email on contacts`}
+            description={
               <Trans>
-                Every customer contact must have an email address. A contact
-                with no email cannot be saved or imported. Existing contacts are
-                not changed until they are next edited.
+                A customer contact can't be saved or imported without an email.
+                Existing contacts change only when they are next edited.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Require an email on contacts`}
-              help={t`When on, a customer contact can't be saved without an email.`}
-              checked={requireCustomerContactEmail}
-              onCheckedChange={handleRequireCustomerContactEmailToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={requireCustomerContactEmail}
+            onCheckedChange={handleRequireCustomerContactEmailToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
         <PartNumbersCard
           party="customer"
@@ -297,29 +278,19 @@ export default function SalesSettingsRoute() {
           <Trans>Customers</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Show Customer IDs</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Show customer IDs`}
+            description={
               <Trans>
-                Show a readable Customer ID column on the customer list,
-                customer forms, and dropdowns. Customers are still identified
-                internally either way.
+                Shows each customer's readable ID on lists, forms and dropdowns.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Show customer IDs`}
-              help={t`When on, each customer's readable ID shows on lists, forms and dropdowns.`}
-              checked={showCustomerReadableIdEnabled}
-              onCheckedChange={handleShowCustomerReadableIdToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={showCustomerReadableIdEnabled}
+            onCheckedChange={handleShowCustomerReadableIdToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
         <DeliveryDateCheckCard
           deliveryDateControl={companySettings.deliveryDateControl ?? "None"}

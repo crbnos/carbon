@@ -38,7 +38,10 @@ import { EmailRecipients, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   accountsPayableBillingAddressValidator,
@@ -424,152 +427,83 @@ export default function PurchasingSettingsRoute() {
           </ValidatedForm>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Attach Part Files Automatically</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Attach part files automatically`}
+            description={
               <Trans>
-                Sending an RFQ or a supplier quote lists each line item's model
-                and the files on its Files tab, such as drawings. Only the files
-                ticked there are attached to the email and shown on the
-                supplier's quote page.
+                Every part file, such as a drawing, starts ticked when you send
+                an RFQ or quote. Untick the ones you don't want to send.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Attach part files automatically`}
-              help={t`When on, every part file starts ticked when you send an RFQ or quote, and you untick the ones you don't want. When off, they start unticked.`}
-              checked={includeSupplierPartFiles}
-              onCheckedChange={handleIncludeSupplierPartFilesToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require a Supplier Contact and Location</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={includeSupplierPartFiles}
+            onCheckedChange={handleIncludeSupplierPartFilesToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+          <SettingToggleRow
+            label={t`Require a contact and location`}
+            help={t`Spend platforms can't create a vendor without these, so their bills for that supplier get rejected.`}
+            description={
               <Trans>
-                A supplier must have at least one contact with an email address
-                and at least one location with a country — plus a state, for US
-                addresses — before its quotes, orders and invoices can be issued
-                or posted. Spend platforms cannot create a vendor without all of
-                them, so a supplier missing any has its bills rejected after the
-                fact.
+                Quotes, orders and invoices can't be sent or posted until the
+                supplier has a contact with an email and a location with a
+                country (and a state for US addresses).
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Require a contact and location`}
-              help={t`When on, quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country.`}
-              checked={requireSupplierContactAndLocation}
-              onCheckedChange={handleRequireSupplierContactToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require an Email on Supplier Contacts</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={requireSupplierContactAndLocation}
+            onCheckedChange={handleRequireSupplierContactToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+          <SettingToggleRow
+            label={t`Require an email on contacts`}
+            description={
               <Trans>
-                Every supplier contact must have an email address. A contact
-                with no email cannot be saved or imported. Existing contacts are
-                not changed until they are next edited.
+                A supplier contact can't be saved or imported without an email.
+                Existing contacts change only when they are next edited.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Require an email on contacts`}
-              help={t`When on, a supplier contact can't be saved without an email.`}
-              checked={requireSupplierContactEmail}
-              onCheckedChange={handleRequireSupplierContactEmailToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require a Promised Date to Finalize Purchase Orders</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={requireSupplierContactEmail}
+            onCheckedChange={handleRequireSupplierContactEmailToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+          <SettingToggleRow
+            label={t`Require a promised date`}
+            help={t`Keep this off if suppliers give you a date after they get the order.`}
+            description={
               <Trans>
-                A purchase order cannot be finalized until it has a supplier
-                promised date. A date on the order covers every line. Keep this
-                off if suppliers give you a date after they receive the order.
+                A purchase order can't be finalized until it has a promised
+                date. A date on the order covers every line.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Require a promised date`}
-              help={t`When on, a purchase order can't be finalized until it has a promised date.`}
-              checked={requirePromisedDate}
-              onCheckedChange={handleRequirePromisedDateToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require a Signature to Approve Purchase Orders</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={requirePromisedDate}
+            onCheckedChange={handleRequirePromisedDateToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+          <SettingToggleRow
+            label={t`Require a signature to approve`}
+            description={
               <Trans>
-                An approver must have a signature in Account → Profile before
-                they can approve a purchase order. The purchase order PDF prints
-                the signature of the person who approved it.
+                Approvers need a signature in Account → Profile before they can
+                approve a purchase order. The PDF prints it.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Require a signature to approve`}
-              help={t`When on, approvers must add a signature to their profile before they can approve a purchase order.`}
-              checked={requireApprovalSignature}
-              onCheckedChange={handleRequireApprovalSignatureToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Centralized Billing Address</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={requireApprovalSignature}
+            onCheckedChange={handleRequireApprovalSignatureToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+          <SettingToggleRow
+            label={t`Use one billing address`}
+            description={
               <Trans>
-                Route all AP invoices to one address (e.g. corporate
-                headquarters) instead of individual purchasers.
+                All supplier invoices go to one address, such as your head
+                office, instead of to each buyer.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Use one billing address`}
-              help={t`When on, all supplier invoices go to the single billing address you set below.`}
-              checked={apAddressEnabled}
-              onCheckedChange={handleApAddressToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={apAddressEnabled}
+            onCheckedChange={handleApAddressToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
         {apAddressEnabled && (
           <Card>
             <ValidatedForm
@@ -691,54 +625,37 @@ export default function PurchasingSettingsRoute() {
             </CardFooter>
           </ValidatedForm>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Automatic Lead Time Updates</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Update lead times from receipts`}
+            description={
               <Trans>
-                Update part lead times from posted purchase receipts.
+                A part's lead time is updated each time a purchase receipt is
+                posted.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Update lead times from receipts`}
-              help={t`When on, a part's lead time is updated each time a purchase receipt is posted.`}
-              checked={leadTimesOnReceiptEnabled}
-              onCheckedChange={handleLeadTimesOnReceiptToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={leadTimesOnReceiptEnabled}
+            onCheckedChange={handleLeadTimesOnReceiptToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
         <SettingsSectionHeader>
           <Trans>Suppliers</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Show Supplier IDs</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Show supplier IDs`}
+            description={
               <Trans>
-                Show a readable Supplier ID column on the supplier list,
-                supplier forms, and dropdowns. Suppliers are still identified
-                internally either way.
+                Shows each supplier's readable ID on lists, forms and dropdowns.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Show supplier IDs`}
-              help={t`When on, each supplier's readable ID shows on lists, forms and dropdowns.`}
-              checked={showSupplierReadableIdEnabled}
-              onCheckedChange={handleShowSupplierReadableIdToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={showSupplierReadableIdEnabled}
+            onCheckedChange={handleShowSupplierReadableIdToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Notifications</Trans>

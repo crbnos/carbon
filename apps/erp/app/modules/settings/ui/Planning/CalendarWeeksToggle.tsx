@@ -3,27 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Trans, useLingui } from "@lingui/react/macro";
-import { SettingSwitchCard } from "./SettingSwitchCard";
+import { SettingSwitchRow } from "./SettingSwitchRow";
 
 // How the planning grids and demand forecasts head their weekly columns.
 
-export function CalendarWeeksCard({
+export function CalendarWeeksToggle({
   useCalendarWeeks
 }: {
   useCalendarWeeks: boolean;
 }) {
   const { t } = useLingui();
   return (
-    <SettingSwitchCard
-      title={<Trans>Calendar Weeks</Trans>}
+    <SettingSwitchRow
       description={
         <Trans>
-          How the weekly columns of Material Planning, Production Planning and
-          Demand Forecasts are numbered.
+          Weekly columns in Material Planning, Production Planning and Demand
+          Forecasts show the week of the year, like Week 44. When off, they
+          count from today: Present Week, Week 2.
         </Trans>
       }
       label={t`Number weeks by calendar week`}
-      help={t`When on, each week shows its week of the year: Week 44, Week 45. When off, weeks count from today: Present Week, Week 2.`}
       field="useCalendarWeeks"
       intent="setCalendarWeeks"
       value={useCalendarWeeks}

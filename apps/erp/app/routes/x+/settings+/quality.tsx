@@ -36,7 +36,10 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import { settingsToggle } from "~/modules/settings/settings.models";
 import { GoodsInStorageCard } from "~/modules/settings/ui/Quality";
@@ -342,55 +345,40 @@ export default function QualitySettingsRoute() {
           <Trans>Issues</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Issues: Hold Units</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Hold units with an open issue`}
+            description={
               <Trans>
-                Stop shop floor work on a serial unit while an issue linked to
+                Shop floor work stops on a serial unit while an issue linked to
                 it is open.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Hold units with an open issue`}
-              help={t`When on, shop floor work stops on a serial unit while an issue linked to it is open. Units marked Scrap or Return to Supplier stay blocked after the issue closes.`}
-              checked={holdEnabled}
-              onCheckedChange={handleHoldToggle}
-              disabled={holdFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            help={t`Units marked Scrap or Return to Supplier stay blocked after the issue closes.`}
+            checked={holdEnabled}
+            onCheckedChange={handleHoldToggle}
+            disabled={holdFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Inspections</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Inspections: Require Different Inspector</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Require a different inspector`}
+            description={
               <Trans>
-                Warn when the person inspecting an inbound item is the same
+                Warns when the person inspecting an incoming item is the same
                 person who received it.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Require a different inspector`}
-              help={t`When on, a warning shows when the person inspecting an item is the same person who received it.`}
-              checked={fourEyesEnabled}
-              onCheckedChange={handleFourEyesToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={fourEyesEnabled}
+            onCheckedChange={handleFourEyesToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
         <GoodsInStorageCard locations={locations} storageUnits={storageUnits} />
         <Card>
           <ValidatedForm

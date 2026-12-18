@@ -44,7 +44,10 @@ import { useLoaderData } from "react-router";
 import { z } from "zod";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   incompletePickingListPolicyValidator,
@@ -199,27 +202,24 @@ export default function InventorySettingsRoute() {
           <Trans>Receiving</Trans>
         </SettingsSectionHeader>
 
-        <SettingToggleCard
-          intent="receiptQuantitiesStartAtZero"
-          saved={companySettings.receiptQuantitiesStartAtZero}
-          title={t`Start Receipt Quantities at Zero`}
-          description={t`Choose what a new receipt fills in as each line's received quantity: what is still to receive, or zero so the receiver enters what actually arrived.`}
-          label={t`Start received quantities at zero`}
-          help={t`When on, receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive.`}
-          onSaved={t`Receipt quantities now start at zero`}
-          offSaved={t`Receipt quantities now start at the quantity to receive`}
-        />
-
-        <SettingToggleCard
-          intent="receiptBatchNumbersFromPurchaseOrder"
-          saved={companySettings.receiptBatchNumbersFromPurchaseOrder}
-          title={t`Generate Batch Numbers from the Purchase Order`}
-          description={t`Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2.`}
-          label={t`Generate batch numbers`}
-          help={t`When on, new purchase order receipts fill in batch numbers, and receivers can still change them. When off, receivers type them.`}
-          onSaved={t`Receipt batch numbers are now generated`}
-          offSaved={t`Receipt batch numbers are now entered by hand`}
-        />
+        <SettingToggleGroup>
+          <ReceivingToggle
+            intent="receiptQuantitiesStartAtZero"
+            saved={companySettings.receiptQuantitiesStartAtZero}
+            label={t`Start received quantities at zero`}
+            description={t`Receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive.`}
+            onSaved={t`Receipt quantities now start at zero`}
+            offSaved={t`Receipt quantities now start at the quantity to receive`}
+          />
+          <ReceivingToggle
+            intent="receiptBatchNumbersFromPurchaseOrder"
+            saved={companySettings.receiptBatchNumbersFromPurchaseOrder}
+            label={t`Generate batch numbers`}
+            description={t`Batches received on a purchase order are numbered from the order and the day, such as PO000123-20261116. A second delivery that day gets -2. Receivers can still change them.`}
+            onSaved={t`Receipt batch numbers are now generated`}
+            offSaved={t`Receipt batch numbers are now entered by hand`}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Traceability</Trans>
@@ -375,13 +375,11 @@ export default function InventorySettingsRoute() {
 
 // A receiving switch saved on change. Each has its own fetcher, so saving one
 // never disables another.
-function SettingToggleCard({
+function ReceivingToggle({
   intent,
   saved,
-  title,
-  description,
   label,
-  help,
+  description,
   onSaved,
   offSaved
 }: {
@@ -389,10 +387,8 @@ function SettingToggleCard({
     | "receiptQuantitiesStartAtZero"
     | "receiptBatchNumbersFromPurchaseOrder";
   saved: boolean;
-  title: string;
-  description: string;
   label: string;
-  help?: string;
+  description: string;
   onSaved: string;
   offSaved: string;
 }) {
@@ -405,26 +401,18 @@ function SettingToggleCard({
   const enabled = useSavedToggle(fetcher, intent, saved);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <SettingToggle
-          label={label}
-          help={help}
-          checked={enabled}
-          onCheckedChange={(checked) =>
-            fetcher.submit(
-              { intent, enabled: checked.toString() },
-              { method: "POST" }
-            )
-          }
-          disabled={fetcher.state !== "idle"}
-        />
-      </CardContent>
-    </Card>
+    <SettingToggleRow
+      label={label}
+      description={description}
+      checked={enabled}
+      onCheckedChange={(checked) =>
+        fetcher.submit(
+          { intent, enabled: checked.toString() },
+          { method: "POST" }
+        )
+      }
+      disabled={fetcher.state !== "idle"}
+    />
   );
 }
 

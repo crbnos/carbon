@@ -49,7 +49,10 @@ import {
   Submit
 } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { UpgradeOverlayRow } from "~/components/UpgradeOverlay";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
@@ -379,30 +382,21 @@ export default function AccountingSettingsRoute() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Show Trailing Zeros</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Show trailing zeros`}
+            description={
               <Trans>
-                Pad amounts to their currency's decimal places, so 300 appears
-                as 300.00 and columns of figures stay aligned. Turn this off to
-                show only the digits that carry value. Printed documents and
-                stored amounts are unaffected either way.
+                Amounts show every decimal place, like 300.00, so columns line
+                up. Printed documents and stored amounts don't change.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Show trailing zeros`}
-              help={t`When on, amounts show every decimal place, like 300.00. When off, they show only what's needed, like 300.`}
-              checked={companySettings.showCurrencyTrailingZeros}
-              onCheckedChange={handleTrailingZerosToggle}
-              disabled={fetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            help={t`When off, amounts show only the digits they need, like 300.`}
+            checked={companySettings.showCurrencyTrailingZeros}
+            onCheckedChange={handleTrailingZerosToggle}
+            disabled={fetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
         <ValidatedForm
           data-testid={getTestId("form", "settings.leasePolicy")}

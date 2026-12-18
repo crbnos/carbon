@@ -31,7 +31,7 @@ Minor words stay lower in Title Case ("Unit of Measure", "Copy Link to Sales Ord
 - **Consequence-first for risk:** "Are you sure you want to delete SO-0012? This cannot be undone." State side effects: "Any assignments referencing this printer will be cleared."
 - **Plain questions on the shop floor:** "How many were actually picked?"
 - **Definitional on create:** "A customer is a business or person who buys your parts or services." (one sentence, create mode only)
-- **Toggle labels stay fixed:** name what the switch does ("Include materials"); the switch shows the state. Put what on and off do in the label's ⓘ, starting "When on, …" (`components/SettingToggle.tsx`).
+- **Toggle labels stay fixed:** name what the switch does ("Include materials"); the switch shows the state. Say what it does in one plain line under the name; use the label's ⓘ ("When on, …") only for what that line does not say (`components/SettingToggle.tsx`).
 - **Warmth only at the edges:** "Looks empty here 👀", "Search across your workspace...". No exclamation marks, no emoji in CTAs or confirmations, no "Oops!", no marketing voice.
 - **Honest:** never claim a state you haven't confirmed ("pending" must mean pending).
 - **Numbers carry context:** "12 of 40", "3d late", "Expires in 12d".

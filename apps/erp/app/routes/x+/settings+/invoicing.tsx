@@ -42,7 +42,10 @@ import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
 import { EmailRecipients, FormGroup, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
@@ -434,28 +437,20 @@ export default function InvoicingSettingsRoute() {
             </CardFooter>
           </ValidatedForm>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Centralized Billing Address</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Use one billing address`}
+            description={
               <Trans>
-                Route all AR invoices to one address (e.g. corporate
-                headquarters) instead of individual locations.
+                All customer invoices show one billing address, such as your
+                head office, instead of each location's.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Use one billing address`}
-              help={t`When on, all customer invoices use the single billing address you set below.`}
-              checked={arAddressEnabled}
-              onCheckedChange={handleArAddressToggle}
-              disabled={toggleFetcher.state !== "idle"}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={arAddressEnabled}
+            onCheckedChange={handleArAddressToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
         {arAddressEnabled && (
           <Card>
             <ValidatedForm

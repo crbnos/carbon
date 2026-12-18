@@ -50,7 +50,10 @@ import { Link, useFetcher, useLoaderData } from "react-router";
 import { z } from "zod";
 import { Hidden, Input, Submit, TextArea } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { UpgradeOverlaySection } from "~/components/UpgradeOverlay";
 import { usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
@@ -370,46 +373,38 @@ export default function Security() {
   }, [connection]);
 
   const twoFactorCard = (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Two-Factor Authentication Enforcement</Trans>
-        </CardTitle>
-        <CardDescription>
-          {CONTROLLED_ENVIRONMENT ? (
+    <SettingToggleGroup>
+      <SettingToggleRow
+        label={t`Require two-factor authentication`}
+        description={
+          <Trans>
+            Everyone needs an authenticator app to open this company. Their
+            other companies don't change. See each person's status on the{" "}
+            <Link
+              to={path.to.employeeAccounts}
+              className="text-primary underline"
+            >
+              employee accounts page
+            </Link>
+            .
+          </Trans>
+        }
+        note={
+          CONTROLLED_ENVIRONMENT ? (
             <Trans>
-              This is a controlled environment, so two-factor authentication is
-              required for everyone and cannot be turned off.
+              This is a controlled environment, so this is always on.
             </Trans>
-          ) : (
-            <Trans>
-              Require an authenticator app before anyone can open this company.
-              Their other companies are unaffected. Visit the{" "}
-              <Link
-                to={path.to.employeeAccounts}
-                className="text-primary underline"
-              >
-                employee accounts page
-              </Link>{" "}
-              to see each person's status.
-            </Trans>
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <SettingToggle
-          label={t`Require two-factor authentication`}
-          help={t`When on, everyone must set up an authenticator app before they can open this company.`}
-          checked={CONTROLLED_ENVIRONMENT || requireMfa}
-          onCheckedChange={(checked) =>
-            mfaFetcher.submit({ enabled: String(checked) }, { method: "post" })
-          }
-          disabled={
-            CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
-          }
-        />
-      </CardContent>
-    </Card>
+          ) : undefined
+        }
+        checked={CONTROLLED_ENVIRONMENT || requireMfa}
+        onCheckedChange={(checked) =>
+          mfaFetcher.submit({ enabled: String(checked) }, { method: "post" })
+        }
+        disabled={
+          CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
+        }
+      />
+    </SettingToggleGroup>
   );
 
   return (

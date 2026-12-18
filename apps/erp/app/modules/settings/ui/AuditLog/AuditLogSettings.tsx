@@ -19,7 +19,10 @@ import { memo, useCallback } from "react";
 import { LuDownload } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { DateTime } from "~/components";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 
 type AuditLogSettingsProps = {
   enabled: boolean;
@@ -62,38 +65,28 @@ const AuditLogSettings = memo(
 
     return (
       <>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Audit Logging</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Record changes`}
+            description={
               <Trans>
-                Track changes to key business entities including invoices,
-                orders, customers, suppliers, and more.
+                Records every change to invoices, orders, customers, suppliers
+                and other key records.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <VStack className="items-start" spacing={1}>
-              <SettingToggle
-                label={t`Record changes`}
-                help={t`When on, every change to invoices, orders, customers, suppliers and other key records is recorded. When off, nothing new is recorded.`}
-                checked={enabled}
-                onCheckedChange={handleToggle}
-                disabled={isToggling || controlled}
-              />
-              {controlled && (
-                <span className="text-sm text-muted-foreground">
-                  <Trans>
-                    Required in a controlled environment — audit logging cannot
-                    be turned off.
-                  </Trans>
-                </span>
-              )}
-            </VStack>
-          </CardContent>
-        </Card>
+            }
+            note={
+              controlled ? (
+                <Trans>
+                  Required in a controlled environment — audit logging cannot be
+                  turned off.
+                </Trans>
+              ) : undefined
+            }
+            checked={enabled}
+            onCheckedChange={handleToggle}
+            disabled={isToggling || controlled}
+          />
+        </SettingToggleGroup>
 
         {enabled && (
           <Card>

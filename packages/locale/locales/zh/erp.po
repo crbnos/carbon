@@ -1968,9 +1968,6 @@ msgstr "一家公司一次只能连接一个 Onshape。请卸载 Onshape Governm
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "一家公司一次只能连接一个 Onshape。请卸载 Onshape，然后连接 Onshape Government。"
 
-msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
-msgstr "用于在正式使用前试用的公司。其邮件仅发送给您的团队和您允许的收件人。"
-
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "设计和制造自己成品的公司（这里，制造人形机器人的工坊），而不是按照另一家公司的规格制造零件。"
 
@@ -2028,6 +2025,9 @@ msgstr "累计事件只在其前的所有事件之后才能计费。"
 msgid "A custom solution to meet your needs"
 msgstr "满足您需求的定制解决方案"
 
+msgid "A customer contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "保存或导入客户联系人时必须填写电子邮件。现有联系人仅在下次编辑时才会更改。"
+
 msgid "A customer is a business or person who buys your parts or services."
 msgstr "客户是购买您的零件或服务的企业或个人。"
 
@@ -2036,9 +2036,6 @@ msgstr "客户已创建"
 
 msgid "A customer is deleted"
 msgstr "客户已删除"
-
-msgid "A customer must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. The mirror of the supplier requirement under Purchasing; no integration requires it today."
-msgstr "客户必须至少有一个带有电子邮件地址的联系人和至少一个带有国家/地区的地点（美国地址还需要州），然后才能发出或过账其报价单、订单和发票。这反映了采购中对供应商的要求；目前没有集成要求这一点。"
 
 msgid "A customer receipt recorded against a sales order or rental agreement, whose unapplied cash is held on the Customer Prepayments liability until it is applied to an invoice or refunded."
 msgstr "针对销售订单或租赁协议记录的客户收据，其未应用的现金作为客户预付款负债持有，直到应用于发票或退款。"
@@ -2304,6 +2301,9 @@ msgstr "零件包含可以购买或制造的特定项目的信息。"
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "此步骤中的零件放置后可能会翻倒 — 考虑使用工装夹具或另一个人员。"
 
+msgid "A part's lead time is updated each time a purchase receipt is posted."
+msgstr "每次过账采购收货时，零件的提前期都会更新。"
+
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "用于标注的 PDF 图纸或 STEP 模型。点击选择文件。"
 
@@ -2373,8 +2373,8 @@ msgstr "每个付款到期日草拟一份采购发票，每项资产的付款对
 msgid "A purchase invoice is posted"
 msgstr "采购发票已过账"
 
-msgid "A purchase order cannot be finalized until it has a supplier promised date. A date on the order covers every line. Keep this off if suppliers give you a date after they receive the order."
-msgstr "采购订单在填写供应商承诺日期前无法完成。订单上的一个日期适用于所有行。如果供应商在收到订单后才给出日期，请保持此项关闭。"
+msgid "A purchase order can't be finalized until it has a promised date. A date on the order covers every line."
+msgstr "采购订单必须有承诺日期才能定稿。订单上的一个日期适用于所有行。"
 
 msgid "A purchase order is created"
 msgstr "采购订单已创建"
@@ -2706,14 +2706,14 @@ msgstr "子 CLIN：同一合同中其父 CLIN 的 4 位数字加上 2 个字母�
 msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
 msgstr "MRP 每次运行后生成的建议：新增采购或自制供应；对未结采购订单行、工单或已计划订单进行加急、推迟、增加、减少或取消；已逾期：未结订单已过期但仍被需要；下达已计划单据；在不同所有者之间调拨或借用库存。可在计划页面应用该建议、忽略它，或将其分配。"
 
+msgid "A supplier contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "保存或导入供应商联系人时必须填写电子邮件。现有联系人仅在下次编辑时才会更改。"
+
 msgid "A supplier is created"
 msgstr "供应商已创建"
 
 msgid "A supplier is deleted"
 msgstr "供应商已删除"
-
-msgid "A supplier must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. Spend platforms cannot create a vendor without all of them, so a supplier missing any has its bills rejected after the fact."
-msgstr "供应商必须至少有一个带有电子邮件地址的联系人和至少一个带有国家/地区的地点（美国地址还需要州），然后才能发出或过账其报价单、订单和发票。支出平台无法在没有所有这些信息的情况下创建供应商，因此缺少任何信息的供应商会在事后被拒绝。"
 
 msgid "A supplier return sends previously received goods back to the supplier for credit or replacement."
 msgstr "供应商退货将以前收到的商品送回供应商，以换取贷项或替代品。"
@@ -4016,6 +4016,9 @@ msgstr "所有 等级"
 msgid "All Companies"
 msgstr "所有公司"
 
+msgid "All customer invoices show one billing address, such as your head office, instead of each location's."
+msgstr "所有客户发票都显示同一个账单地址（例如总部地址），而不是各地点的地址。"
+
 msgid "All Customers"
 msgstr "所有客户"
 
@@ -4085,6 +4088,9 @@ msgstr "所有步骤"
 
 msgid "All stock owners"
 msgstr "所有库存所有者"
+
+msgid "All supplier invoices go to one address, such as your head office, instead of to each buyer."
+msgstr "所有供应商发票都寄送到同一个地址（例如总部地址），而不是寄送给各采购员。"
 
 msgid "All Suppliers"
 msgstr "所有供应商"
@@ -4223,6 +4229,9 @@ msgstr "金额不含税。"
 msgid "Amounts include tax."
 msgstr "金额包含税。"
 
+msgid "Amounts show every decimal place, like 300.00, so columns line up. Printed documents and stored amounts don't change."
+msgstr "金额显示所有小数位（如 300.00），使各列对齐。打印的单据和已存储的金额不会改变。"
+
 msgid "An ability is a process's qualification. Only processes without one are listed."
 msgstr "技能是工艺的资格要求。仅列出没有该资格的工艺。"
 
@@ -4249,9 +4258,6 @@ msgstr "一个提醒，表示某件事需要个人关注，从carbon/notify事�
 
 msgid "An approval requirement on a non-conformance whose reviewers (seeded Engineering and Quality) must sign off before the issue can close."
 msgstr "不合格上的审批要求，其审核人（默认的工程和质量部门）必须签字才能关闭问题"
-
-msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
-msgstr "审批人必须在账户 → 个人资料中有签名，然后才能审批采购订单。采购订单PDF将打印审批人的签名。"
 
 msgid "An asset is a finance lease when any of these is true, and an operating lease when none is."
 msgstr "当以下任一情况为真时，资产为融资租赁；当都不为真时，则为经营租赁。"
@@ -4785,6 +4791,9 @@ msgstr "批准日期"
 
 msgid "Approver"
 msgstr "审批人"
+
+msgid "Approvers need a signature in Account → Profile before they can approve a purchase order. The PDF prints it."
+msgstr "审批人需先在账户 → 个人资料中设置签名，才能审批采购订单。PDF 会打印该签名。"
 
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "审批将立即删除{readableId}。此操作无法撤销。"
@@ -5659,9 +5668,6 @@ msgstr "关联工单"
 msgid "Attach part files automatically"
 msgstr "自动附加零件文件"
 
-msgid "Attach Part Files Automatically"
-msgstr "自动附加零件文件"
-
 msgid "Attach supporting documents"
 msgstr "附加相关文档"
 
@@ -5708,9 +5714,6 @@ msgid "Audit Log"
 msgstr "审计日志"
 
 msgid "Audit logging"
-msgstr "审计日志"
-
-msgid "Audit Logging"
 msgstr "审计日志"
 
 msgid "Audit logging is not enabled"
@@ -5799,9 +5802,6 @@ msgstr "自动"
 
 msgid "Automatic Cost Updates"
 msgstr "自动成本更新"
-
-msgid "Automatic Lead Time Updates"
-msgstr "自动提前期更新"
 
 msgid "Automatic Updates"
 msgstr "自动更新"
@@ -6107,6 +6107,9 @@ msgstr "可批处理的工序"
 
 msgid "Batches"
 msgstr "批次"
+
+msgid "Batches received on a purchase order are numbered from the order and the day, such as PO000123-20261116. A second delivery that day gets -2. Receivers can still change them."
+msgstr "采购订单收到的生产批次按订单号和日期编号，例如 PO000123-20261116。当天第二次到货的批次加 -2。收货人仍可修改批次号。"
 
 msgid "Batches to return"
 msgstr "待退货的生产批次"
@@ -6433,9 +6436,6 @@ msgstr "BOM"
 msgid "BoM + BoP"
 msgstr "BoM + BoP"
 
-msgid "BoM Explorer"
-msgstr "物料清单浏览器"
-
 msgid "BoM explorer setting updated"
 msgstr "BoM浏览器设置已更新"
 
@@ -6597,6 +6597,9 @@ msgstr "可生产数量"
 
 msgid "Builds"
 msgstr "构建"
+
+msgid "Builds raw material IDs and descriptions from the material's properties."
+msgstr "根据原材料的属性自动生成原材料 ID 和描述。"
 
 msgid "Built after this step"
 msgstr "在此步骤之后构建"
@@ -6782,9 +6785,6 @@ msgstr "计算方法"
 
 msgid "Calendar"
 msgstr "日历"
-
-msgid "Calendar Weeks"
-msgstr "日历周"
 
 msgid "Calibration"
 msgstr "校准"
@@ -7192,9 +7192,6 @@ msgstr "抄送(CC)电子邮件"
 
 msgid "Ceiling"
 msgstr "上限"
-
-msgid "Centralized Billing Address"
-msgstr "集中式账单地址"
 
 msgid "Cert Version"
 msgstr "证书版本"
@@ -7680,9 +7677,6 @@ msgstr "选择已过账且用于支付此请求的付款。"
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "选择此合同开票的服务。每个作为循环行添加，您可以在网格中定价"
 
-msgid "Choose what a new receipt fills in as each line's received quantity: what is still to receive, or zero so the receiver enters what actually arrived."
-msgstr "选择新的收货单如何为每一行填充已收数量：是填充待收货数量，还是填充零以便接收人输入实际到货的数量。"
-
 msgid "Choose what appears on the printed job traveler."
 msgstr "选择打印工单流转卡上显示的内容。"
 
@@ -7697,9 +7691,6 @@ msgstr "选择来源位置"
 
 msgid "Choose where it goes"
 msgstr "选择去向位置"
-
-msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
-msgstr "选择物料清单浏览器是否在物料、报价单和工单上用描述或物料 ID 标记每行。"
 
 msgid "Choose which column Carbon should read for each field."
 msgstr "为每个字段选择 Carbon 应读取的列。"
@@ -8804,9 +8795,6 @@ msgstr "控制操作员在车间内如何拣货原材料和跟踪时间。"
 
 msgid "Control how parts and labels move from the pick to the finished unit."
 msgstr "控制零件和标签从拣货到成品件的流转方式。"
-
-msgid "Control whether item IDs (parts, materials, consumables, tools, and services) may contain lowercase characters."
-msgstr "控制物料编号（零件、原料、耗材、工具和服务）是否可以包含小写字符。"
 
 msgid "Controller, Accountant"
 msgstr "控制器，会计"
@@ -13579,9 +13567,6 @@ msgstr "公司范围内的所有记录。凭据、集成令牌和 Webhook 永不
 msgid "Every condition must match"
 msgstr "每个条件都必须匹配"
 
-msgid "Every customer contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "每个客户联系人都必须有电子邮件地址。没有电子邮件的联系人无法保存或导入。现有联系人在下次编辑之前不会更改。"
-
 msgid "Every delivery carries a Carbon-Signature header signed with this secret. Verify it to know a request came from Carbon."
 msgstr "每个投递都携带使用此密钥签名的 Carbon-Signature 标头。验证该标头以确认请求来自 Carbon。"
 
@@ -13625,6 +13610,9 @@ msgstr "每次匹配"
 msgid "Every other tax code. Pick a different provider rate to re-map."
 msgstr "其他所有税码。请选择其他服务商税率进行重新映射。"
 
+msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
+msgstr "发送询价单或报价单时，每个零件文件（如图纸）默认都是勾选状态。取消勾选不需要发送的文件。"
+
 msgid "Every posted journal line in a period"
 msgstr "某一期间内的所有已过账日记账明细"
 
@@ -13640,9 +13628,6 @@ msgstr "每一行都已成功导入。"
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "此类型的每个存储单元都不计入MRP：MRP 和拣货会忽略其中的库存。"
 
-msgid "Every supplier contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "每个供应商联系人都必须有电子邮件地址。没有电子邮件的联系人无法保存或导入。现有联系人在下次编辑之前不会更改。"
-
 msgid "Every tax code in use is mapped"
 msgstr "所有使用中的税码都已映射"
 
@@ -13654,6 +13639,9 @@ msgstr "符合列表筛选条件的每个用户。本操作不适用的用户将
 
 msgid "Everyone is assigned"
 msgstr "所有人员均已分配"
+
+msgid "Everyone needs an authenticator app to open this company. Their other companies don't change. See each person's status on the <0>employee accounts page</0>."
+msgstr "打开此公司需要所有人都使用验证器应用。其他公司不受影响。请在<0>员工账户页面</0>查看每个人的状态。"
 
 msgid "Everyone working any day of the week you pick stays on past their shift by the hours you set. Only the departments and shifts you're filtering by are affected."
 msgstr "您选择的该周任何一天工作的所有人都将在他们的班次后延长您设置的小时数。只有您筛选的部门和班次会受到影响。"
@@ -14869,11 +14857,17 @@ msgstr "例如：站点或下单人"
 msgid "For Form 6765 Section E"
 msgstr "表格 6765 E 部分"
 
+msgid "For items with a Fixed Reorder Quantity or Maximum Quantity policy, only the reorder point and maximum order new supply."
+msgstr "对于采用“固定再订货数量”或“最大数量”策略的物料，只有再订货点和最大数量会生成新的供应。"
+
 msgid "For job {jobReadableId}"
 msgstr "用于工单 {jobReadableId}"
 
 msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
 msgstr "对于保质期设为“{mode}”的新增零件，请按 YYYY-MM-DD 格式填写到期日期。其他零件请留空。"
+
+msgid "For trying things before you do them for real. Emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off."
+msgstr "用于在正式使用前试用功能。邮件只发送给您的团队和您允许的收件人，主题带有 [Sandbox]，且关闭 Stripe 发送。"
 
 msgid "Force delete"
 msgstr "强制删除"
@@ -15232,9 +15226,6 @@ msgstr "生成并发送客户发票"
 msgid "Generate batch numbers"
 msgstr "生成生产批次号"
 
-msgid "Generate Batch Numbers from the Purchase Order"
-msgstr "根据采购订单生成生产批次号"
-
 msgid "Generate Billable Items"
 msgstr "生成计费物料"
 
@@ -15246,9 +15237,6 @@ msgstr "生成会计年度"
 
 msgid "Generate material IDs"
 msgstr "生成物料 ID"
-
-msgid "Generate material IDs and descriptions based on the properties of the material."
-msgstr "根据原材料的属性生成原材料ID和描述。"
 
 msgid "Generate Picking List"
 msgstr "生成拣货单"
@@ -15970,9 +15958,6 @@ msgstr "实际拣货了多少件？"
 msgid "How many, and the rate each one bills."
 msgstr "数量及每个的计费费率。"
 
-msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
-msgstr "MRP 如何为补货策略为固定再订货量或最大数量的物料制定计划。"
-
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "客户多久开票一次，从何时开始。下面的发票遵循"
 
@@ -16008,9 +15993,6 @@ msgstr "样本量如何确定——检验全部、检验前N个、批次百分�
 
 msgid "How the unit price of each quantity was calculated."
 msgstr "每个数量的单价是如何计算的。"
-
-msgid "How the weekly columns of Material Planning, Production Planning and Demand Forecasts are numbered."
-msgstr "物料规划、生产规划和需求预测中每周列的编号方式。"
 
 msgid "How the whole build is turned on a step, such as flipped to fit parts on its underside. Later steps of the same build keep it until a step turns the build again."
 msgstr "在某一步骤中整个组件的转动方式，例如翻面以便将零件装在其底面。同一组件的后续步骤会保持该方向，直到某一步骤再次转动组件。"
@@ -16678,9 +16660,6 @@ msgstr "检验、不合格和CAPA"
 msgid "Inspections, Nonconformance, CAPA"
 msgstr "检验、不合格、CAPA"
 
-msgid "Inspections: Require Different Inspector"
-msgstr "检验：需要不同的检验员"
-
 msgid "Install"
 msgstr "安装"
 
@@ -17230,9 +17209,6 @@ msgstr "按类型统计的问题及累计百分比"
 msgid "Issues opened and closed by week"
 msgstr "每周开启和关闭的问题"
 
-msgid "Issues: Hold Units"
-msgstr "问题：搁置单元"
-
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "它还会冲销其收货 {receipts}：移除这些收货带入的库存，并冲销其过账。如果此后该库存已被使用，则拒绝操作。"
 
@@ -17332,8 +17308,8 @@ msgstr "物品ID"
 msgid "Item ID casing setting updated"
 msgstr "物料ID大小写设置已更新"
 
-msgid "Item IDs"
-msgstr "物料编号"
+msgid "Item IDs keep the casing you type. When off, they are changed to uppercase."
+msgstr "物料 ID 保留您输入的大小写。关闭时，将转换为大写。"
 
 msgid "Item ledger"
 msgstr "物品分类账"
@@ -17660,6 +17636,9 @@ msgstr "保持未结"
 
 msgid "Keep picking"
 msgstr "继续拣货"
+
+msgid "Keep this off if suppliers give you a date after they get the order."
+msgstr "如果供应商在收到订单后才给出日期，请保持关闭。"
 
 msgid "Keep your numbers through plan updates?"
 msgstr "更新计划时是否保留您的数量和日期？"
@@ -18380,6 +18359,9 @@ msgstr "销售订单发货已过账后，行将显示在此处，仅适用于尚
 
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "从项目工作开单的行及其发票。"
+
+msgid "Lines in the bill of materials explorer on items, quotes and jobs show their item ID and revision instead of the description."
+msgstr "物料、报价单和工单上的物料清单浏览器中，各行显示物料 ID 和修订版，而不是描述。"
 
 msgid "Lines keep their job, price and tax"
 msgstr "行保留工单、价格和税"
@@ -19261,9 +19243,6 @@ msgstr "牌号"
 
 msgid "Material ID"
 msgstr "原材料ID"
-
-msgid "Material IDs"
-msgstr "原材料IDs"
 
 msgid "Material IDs setting updated"
 msgstr "原材料ID设置已更新"
@@ -20417,6 +20396,9 @@ msgstr "新建原材料"
 
 msgid "New Material Dimension"
 msgstr "新建原材料维度"
+
+msgid "New material dimensions use metric units."
+msgstr "新建原材料尺寸使用公制单位。"
 
 msgid "New Material Finish"
 msgstr "新材料表面处理"
@@ -22337,9 +22319,6 @@ msgstr "现在"
 msgid "Number"
 msgstr "数字"
 
-msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
-msgstr "按采购订单及收货日期为每个生产批次编号，例如 PO000123-20261116。同一天的第二次到货编号加 -2。"
-
 msgid "Number format"
 msgstr "数字格式"
 
@@ -23561,9 +23540,6 @@ msgstr "拥有：{0}"
 
 msgid "Packing Slip"
 msgstr "装箱单"
-
-msgid "Pad amounts to their currency's decimal places, so 300 appears as 300.00 and columns of figures stay aligned. Turn this off to show only the digits that carry value. Printed documents and stored amounts are unaffected either way."
-msgstr "将金额填充到其货币的小数位数，使300显示为300.00，数字列保持对齐。关闭此选项可仅显示有效数字。打印文档和存储的金额无论如何都不受影响。"
 
 msgid "Page"
 msgstr "页面"
@@ -25528,9 +25504,6 @@ msgstr "采购订单 {target} 原定于 {date} 到期，但仍有需求。"
 msgid "Purchase Order Amount"
 msgstr "采购订单金额"
 
-msgid "Purchase Order Approval"
-msgstr "采购订单审批"
-
 msgid "Purchase order for {supplierName}"
 msgstr "{supplierName} 的采购订单"
 
@@ -25561,8 +25534,8 @@ msgstr "采购订单"
 msgid "Purchase Orders and Planning"
 msgstr "采购订单和计划"
 
-msgid "Purchase orders created from Material Planning can be finalized without going through the approval rule. Adding, changing or deleting a line on one by hand sends it back through approval."
-msgstr "从物料计划创建的采购订单可以直接最终确定，无需通过审批规则。手动添加、更改或删除其中的行会将其发送回审批。"
+msgid "Purchase orders from Material Planning are released as soon as they are finalized. Adding, changing or deleting a line by hand sends one back for approval."
+msgstr "来自物料计划的采购订单定稿后即刻下达。手动添加、修改或删除行时，订单会退回重新审批。"
 
 msgid "Purchase orders required"
 msgstr "采购订单必需"
@@ -25993,6 +25966,12 @@ msgstr "报价"
 msgid "Quotes with Lines"
 msgstr "带报价行的报价单"
 
+msgid "Quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "客户拥有带电子邮件的联系人，以及带国家的地点（美国地址还需有州）之前，报价单、订单和发票无法发送或过账。"
+
+msgid "Quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "供应商拥有带电子邮件的联系人，以及带国家的地点（美国地址还需有州）之前，报价单、订单和发票无法发送或过账。"
+
 msgid "Quotes, orders, invoices and RFQs"
 msgstr "报价单、订单、发票和询价单"
 
@@ -26386,6 +26365,9 @@ msgstr "已接收：{assetName}"
 msgid "Receiver Email (To)"
 msgstr "收件人电子邮件(收件人)"
 
+msgid "Receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive."
+msgstr "收货人在每行输入实际到货数量，数量为零的行视为未收货。关闭时，每行默认为待收货数量。"
+
 msgid "Receives the invoice email"
 msgstr "接收发票邮件"
 
@@ -26532,6 +26514,9 @@ msgstr "记录的值按记录内容打印，无法编辑。"
 
 msgid "Records"
 msgstr "记录"
+
+msgid "Records every change to invoices, orders, customers, suppliers and other key records."
+msgstr "记录发票、订单、客户、供应商及其他关键记录的每一次变更。"
 
 msgid "Records here appear as plain text — {appLabel} doesn't support links in this field."
 msgstr "此处的记录显示为纯文本 — {appLabel} 不支持该字段中的链接。"
@@ -27225,9 +27210,6 @@ msgstr "重新订购数量"
 msgid "Reorder Quantity:"
 msgstr "重新订购数量："
 
-msgid "Reorder-Point Items"
-msgstr "再订货点物料"
-
 msgid "Reorder-point items plan from stock levels only"
 msgstr "再订货点物料仅按库存水平计划"
 
@@ -27431,9 +27413,6 @@ msgstr "登录时需要来自身份验证器应用的 6 位数字代码。"
 msgid "Require a contact and location"
 msgstr "要求填写联系人和地点"
 
-msgid "Require a Customer Contact and Location"
-msgstr "需要客户联系人和地点"
-
 msgid "Require a different inspector"
 msgstr "要求使用不同的检验员"
 
@@ -27443,35 +27422,17 @@ msgstr "要求填写暂停原因"
 msgid "Require a promised date"
 msgstr "要求填写承诺日期"
 
-msgid "Require a Promised Date to Finalize Purchase Orders"
-msgstr "定稿采购订单时需填写承诺日期"
-
 msgid "Require a signature to approve"
 msgstr "审批时要求签名"
 
-msgid "Require a Signature to Approve Purchase Orders"
-msgstr "需要签名审批采购订单"
-
-msgid "Require a Supplier Contact and Location"
-msgstr "需要供应商联系人和地点"
-
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "排程前需要已分配的操作员才能在地点安排工作。启用时，无人工作中心不会分配工作，且无人工覆盖的工序显示为无法排程。熄灯（24×7）工作中心豁免。"
-
-msgid "Require an authenticator app before anyone can open this company. Their other companies are unaffected. Visit the <0>employee accounts page</0> to see each person's status."
-msgstr "需要身份验证应用程序才能打开此公司。他们的其他公司不受影响。访问<0>员工账户页面</0>以查看每个人的状态。"
 
 msgid "Require an element on every project charge"
 msgstr "要求每个项目成本包含一个要素"
 
 msgid "Require an email on contacts"
 msgstr "要求联系人填写邮箱"
-
-msgid "Require an Email on Customer Contacts"
-msgstr "要求客户联系人填写电子邮件"
-
-msgid "Require an Email on Supplier Contacts"
-msgstr "要求供应商联系人填写电子邮件"
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "要求在变更请求改变项目计划前进行审批"
@@ -28314,12 +28275,6 @@ msgstr "舍入账户 (默认)"
 
 msgid "Rounding adjusted"
 msgstr "已调整舍入差额"
-
-msgid "Route all AP invoices to one address (e.g. corporate headquarters) instead of individual purchasers."
-msgstr "将所有应付账款发票路由到一个地址（例如公司总部），而不是个别采购员。"
-
-msgid "Route all AR invoices to one address (e.g. corporate headquarters) instead of individual locations."
-msgstr "将所有应收账款发票路由到一个地址（例如公司总部），而不是各个地点。"
 
 msgid "Routing"
 msgstr "工艺路线"
@@ -29695,9 +29650,6 @@ msgstr "发件人电子邮件"
 msgid "Sender Name"
 msgstr "发件人名称"
 
-msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
-msgstr "发送询价单或供应商报价时，会列出每个行项目的型号以及其“文件”选项卡中的文件（如图纸）。只有在该选项卡中勾选的文件才会附加到邮件中，并显示在供应商报价页面上。"
-
 msgid "Sending defective units back to an earlier operation to be corrected instead of scrapping them."
 msgstr "将有缺陷的单位送回较早的操作进行更正，而不是报废。"
 
@@ -30397,6 +30349,9 @@ msgstr "车间和排程"
 msgid "Shop Floor leads, Planner"
 msgstr "车间主管、计划员"
 
+msgid "Shop floor work stops on a serial unit while an issue linked to it is open."
+msgstr "当与某序列号件关联的领料单未结时，车间将暂停该序列号件的工作。"
+
 msgid "Shop-floor app and scheduling"
 msgstr "车间应用和排程"
 
@@ -30458,12 +30413,6 @@ msgstr "再显示 {hidden} 项"
 msgid "Show {label}"
 msgstr "显示 {label}"
 
-msgid "Show a readable Customer ID column on the customer list, customer forms, and dropdowns. Customers are still identified internally either way."
-msgstr "在客户列表、客户表单和下拉菜单上显示可读的客户ID列。无论哪种方式，客户在内部仍然可以被识别。"
-
-msgid "Show a readable Supplier ID column on the supplier list, supplier forms, and dropdowns. Suppliers are still identified internally either way."
-msgstr "在供应商列表、供应商表单和下拉菜单上显示可读的供应商 ID 列。无论哪种方式，供应商在内部仍然可以被识别。"
-
 msgid "Show a warning on the shop floor, but let them work."
 msgstr "在车间显示警告，但允许他们继续工作。"
 
@@ -30491,9 +30440,6 @@ msgstr "显示计算"
 
 msgid "Show customer IDs"
 msgstr "显示客户 ID"
-
-msgid "Show Customer IDs"
-msgstr "显示客户ID"
 
 msgid "Show Details"
 msgstr "显示详情"
@@ -30555,9 +30501,6 @@ msgstr "显示摘要"
 msgid "Show supplier IDs"
 msgstr "显示供应商 ID"
 
-msgid "Show Supplier IDs"
-msgstr "显示供应商ID"
-
 msgid "Show Supplier Part ID"
 msgstr "显示供应商料号"
 
@@ -30572,9 +30515,6 @@ msgstr "显示 {label} 上的物料"
 
 msgid "Show trailing zeros"
 msgstr "显示末尾零"
-
-msgid "Show Trailing Zeros"
-msgstr "显示尾随零"
 
 msgid "Show work instructions"
 msgstr "显示作业指导书"
@@ -30626,6 +30566,12 @@ msgstr "在发票上向客户显示"
 
 msgid "Shown to the user when this rule fails."
 msgstr "当此规则失败时向用户显示。"
+
+msgid "Shows each customer's readable ID on lists, forms and dropdowns."
+msgstr "在列表、表单和下拉菜单中显示每个客户的可读ID。"
+
+msgid "Shows each supplier's readable ID on lists, forms and dropdowns."
+msgstr "在列表、表单和下拉菜单中显示每个供应商的可读ID。"
 
 msgid "Shuffle"
 msgstr "随机"
@@ -30997,6 +30943,9 @@ msgstr "特定物料"
 msgid "Spend by supplier, item, or category — your biggest cost drivers"
 msgstr "按供应商、项目或类别的支出 — 您最大的成本驱动因素"
 
+msgid "Spend platforms can't create a vendor without these, so their bills for that supplier get rejected."
+msgstr "费用管理平台无法在缺少这些信息时创建供应商，因此这些平台提交的该供应商账单会被拒绝。"
+
 msgid "SPI"
 msgstr "SPI"
 
@@ -31111,9 +31060,6 @@ msgstr "会计年度开始"
 
 msgid "Start of Tax Year"
 msgstr "税年开始"
-
-msgid "Start Receipt Quantities at Zero"
-msgstr "收货数量从零开始"
 
 msgid "Start received quantities at zero"
 msgstr "收货数量默认为零"
@@ -31363,9 +31309,6 @@ msgstr "停止接收"
 
 msgid "Stop Shipping"
 msgstr "停止发货"
-
-msgid "Stop shop floor work on a serial unit while an issue linked to it is open."
-msgstr "当带序列号的单元关联的问题未关闭时，停止该单元的车间作业。"
 
 #. placeholder {0}: used.title
 msgid "Stop using {0} in this step"
@@ -34534,8 +34477,8 @@ msgstr "此发票将计费给已链接到此 Carbon 客户的 Stripe 客户。�
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "这是受控环境，因此需要身份验证器应用。"
 
-msgid "This is a controlled environment, so two-factor authentication is required for everyone and cannot be turned off."
-msgstr "这是受控环境，因此每个人都需要双因素认证，无法关闭。"
+msgid "This is a controlled environment, so this is always on."
+msgstr "这是受控环境，因此该功能始终开启。"
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "这是合格 / 不合格检查。请按 P 或 F。"
@@ -35366,9 +35309,6 @@ msgstr "追踪链接"
 msgid "Traceability"
 msgstr "可追溯性"
 
-msgid "Track changes to key business entities including invoices, orders, customers, suppliers, and more."
-msgstr "跟踪关键业务实体的变化，包括发票、订单、客户、供应商等。"
-
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "跟踪对您的订单、发票、客户等的每一项更改。"
 
@@ -35913,6 +35853,9 @@ msgstr "单位不一致"
 msgid "Units excluded from this receipt"
 msgstr "本次入库排除的产品"
 
+msgid "Units marked Scrap or Return to Supplier stay blocked after the issue closes."
+msgstr "标记为报废或退回供应商的件，在领料单关闭后仍保持锁定。"
+
 msgid "Units of base currency per one unit of this currency; used to translate amounts on posting."
 msgstr "基础货币单位对该货币一个单位的比率;用于过账时金额的转换。"
 
@@ -36176,9 +36119,6 @@ msgstr "根据收货更新提前期"
 msgid "Update Linear issue"
 msgstr "更新 Linear 问题"
 
-msgid "Update part lead times from posted purchase receipts."
-msgstr "从已过账的采购收据更新零件提前期。"
-
 msgid "Update Permissions"
 msgstr "更新权限"
 
@@ -36409,9 +36349,6 @@ msgstr "使用自定义 ID"
 
 msgid "Use DCAA controls"
 msgstr "使用DCAA控件"
-
-msgid "Use metric system for default material dimensions."
-msgstr "使用公制作为默认原材料尺寸。"
 
 msgid "Use metric units"
 msgstr "使用公制单位"
@@ -37069,14 +37006,14 @@ msgstr "在有效期前提醒多少天"
 msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
 msgstr "当销售订单行的承诺日期或报价的交货期无法满足时发出警告。要为某个物料使用不同的检查，请在该物料的“计划”选项卡中设置。"
 
-msgid "Warn when the person inspecting an inbound item is the same person who received it."
-msgstr "当检验入库物料的人与收货人相同时发出警告。"
-
 msgid "Warning"
 msgstr "警告"
 
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "当销售订单行的承诺日期无法满足时发出警告，并建议可以满足的最早日期。"
+
+msgid "Warns when the person inspecting an incoming item is the same person who received it."
+msgstr "当检验来料的人与收货人为同一人时发出警告。"
 
 msgid "Warranty"
 msgstr "保修"
@@ -37182,6 +37119,9 @@ msgstr "周费率"
 
 msgid "Weekly"
 msgstr "每周"
+
+msgid "Weekly columns in Material Planning, Production Planning and Demand Forecasts show the week of the year, like Week 44. When off, they count from today: Present Week, Week 2."
+msgstr "物料计划、生产计划和需求预测中的每周列显示当年的周次，例如第 44 周。关闭时，从今天开始计数：本周、第 2 周。"
 
 msgid "Weekly demand"
 msgstr "每周需求"
@@ -37452,35 +37392,11 @@ msgstr "当MRP开始将此零件用于旧零件的需求时"
 msgid "When MRP uses the successor for new demand"
 msgstr "当 MRP 将后继物料用于新需求时"
 
-msgid "When on, a customer contact can't be saved without an email."
-msgstr "开启后，客户联系人必须填写邮箱才能保存。"
+msgid "When off, amounts show only the digits they need, like 300."
+msgstr "关闭时，金额仅显示所需的位数，例如 300。"
 
 msgid "When on, a line's share of the document's header shipping joins its taxable amount, so the tax code taxes it at the same rate as the goods. A line's own shipping charge is always taxed."
 msgstr "开启后，单据表头运费中分摊到某行的部分将计入该行的应税金额，因此税码会以与货物相同的税率对其征税。行本身的运费始终计税。"
-
-msgid "When on, a part's lead time is updated each time a purchase receipt is posted."
-msgstr "开启后，每次采购收货过账时，零件的提前期都会更新。"
-
-msgid "When on, a purchase order can't be finalized until it has a promised date."
-msgstr "开启后，采购订单必须有承诺日期才能定稿。"
-
-msgid "When on, a purchase order from Material Planning is released as soon as it is finalized. When off, it needs approval like any other purchase order."
-msgstr "开启后，物料计划生成的采购订单在定稿后即下达。关闭后，与其他采购订单一样需要审批。"
-
-msgid "When on, a supplier contact can't be saved without an email."
-msgstr "开启后，供应商联系人必须填写邮箱才能保存。"
-
-msgid "When on, a warning shows when the person inspecting an item is the same person who received it."
-msgstr "开启后，若检验物料的人员与收货的人员为同一人，将显示警告。"
-
-msgid "When on, all customer invoices use the single billing address you set below."
-msgstr "开启后，所有客户发票均使用您在下方设置的单一账单地址。"
-
-msgid "When on, all supplier invoices go to the single billing address you set below."
-msgstr "开启后，所有供应商发票均寄送至您在下方设置的单一账单地址。"
-
-msgid "When on, amounts show every decimal place, like 300.00. When off, they show only what's needed, like 300."
-msgstr "开启时，金额显示所有小数位，如 300.00。关闭时，只显示必要的位数，如 300。"
 
 msgid "When on, an operation can't be completed until every serial and batch part on it is issued. When off, operators see a warning but can still complete."
 msgstr "开启时，工序上所有序列号及生产批次零件都已领料后，工序才能完成。关闭时，操作员只会看到警告，仍可完成工序。"
@@ -37491,17 +37407,8 @@ msgstr "开启时，若工序或工单会使存储单元库存低于零，则暂
 msgid "When on, an operation's timer starts the first time an operator opens it on a console terminal. When off, operators start it themselves."
 msgstr "开启时，操作员首次在控制台终端上打开工序时，工序计时自动开始。关闭时，由操作员自行开始计时。"
 
-msgid "When on, approvers must add a signature to their profile before they can approve a purchase order."
-msgstr "开启时，审批人必须先在个人资料中添加签名，才能审批采购订单。"
-
 msgid "When on, attributes in this category show up on a person's public profile; otherwise they're visible to admins only."
 msgstr "启用后,此类别中的属性会显示在人员的公开个人资料中;否则,仅管理员可见。"
-
-msgid "When on, each customer's readable ID shows on lists, forms and dropdowns."
-msgstr "开启时，客户的可读ID会显示在列表、表单和下拉菜单中。"
-
-msgid "When on, each line shows its item ID and revision. When off, it shows the description."
-msgstr "开启时，每行显示物料ID和修订版。关闭时，显示描述。"
 
 msgid "When on, each material is taken only from the storage unit on its line, and every pulled material needs one before a method can be made active. When off, a short storage unit falls back to another with stock."
 msgstr "开启时，每个物料只从其所在行的存储单元领取，且每个已领用的物料都需要指定存储单元，方法才能启用。关闭时，存储单元库存不足会改从其他有库存的存储单元领取。"
@@ -37509,38 +37416,8 @@ msgstr "开启时，每个物料只从其所在行的存储单元领取，且每
 msgid "When on, each released job gets one picking list. Its parts go to the lineside storage of each work center that uses them."
 msgstr "开启时，每个已下达的工单生成一张拣货单。其零件会送至使用它们的每个工作中心的线边存储。"
 
-msgid "When on, each supplier's readable ID shows on lists, forms and dropdowns."
-msgstr "开启时，供应商的可读ID会显示在列表、表单和下拉菜单中。"
-
-msgid "When on, each week shows its week of the year: Week 44, Week 45. When off, weeks count from today: Present Week, Week 2."
-msgstr "开启时，每周显示其在一年中的周序号：第44周、第45周。关闭时，周数从今天起算：本周、第2周。"
-
-msgid "When on, emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off."
-msgstr "开启时，邮件仅发送给您的团队和您允许的收件人，主题带有 [Sandbox] 前缀，并关闭 Stripe 发送。"
-
 msgid "When on, employees can edit this attribute's value on their own profile; otherwise only admins can."
 msgstr "启用后,员工可以在自己的个人资料中编辑此属性的值;否则,仅管理员可以这样做。"
-
-msgid "When on, every change to invoices, orders, customers, suppliers and other key records is recorded. When off, nothing new is recorded."
-msgstr "开启时，发票、订单、客户、供应商及其他关键记录的每次变更都会被记录。关闭时，不再记录新的变更。"
-
-msgid "When on, every part file starts ticked when you send an RFQ or quote, and you untick the ones you don't want. When off, they start unticked."
-msgstr "开启时，发送询价单或报价单时，所有零件文件默认勾选，您可以取消不需要的文件。关闭时，默认不勾选。"
-
-msgid "When on, everyone must set up an authenticator app before they can open this company."
-msgstr "开启时，所有人员必须先设置身份验证器应用，才能进入本公司。"
-
-msgid "When on, item IDs keep the casing you type. When off, they are changed to uppercase."
-msgstr "开启时，物料ID保留您输入的大小写。关闭时，统一转换为大写。"
-
-msgid "When on, material dimensions use metric units."
-msgstr "开启时，原材料尺寸使用公制单位。"
-
-msgid "When on, new purchase order receipts fill in batch numbers, and receivers can still change them. When off, receivers type them."
-msgstr "开启时，新建采购收货时自动填入生产批次号，收货员仍可修改。关闭时，由收货员手动输入。"
-
-msgid "When on, only the reorder point and maximum order new supply. Sales orders and job materials are shown but not planned. When off, they are planned too."
-msgstr "开启时，只有再订货点和最大订货量会新增供应。销售订单和工单物料会显示，但不参与计划。关闭时，它们也参与计划。"
 
 msgid "When on, operators can start only their work center's next job, or one they already started. People who can edit Priorities can still pick any job. When off, operators can start any job."
 msgstr "开启时，操作员只能开始其工作中心的下一个工单，或已开始的工单。有权编辑优先级的人员仍可选择任意工单。关闭时，操作员可以开始任意工单。"
@@ -37551,23 +37428,11 @@ msgstr "开启时，操作员共用车间终端，并通过PIN码登录。"
 msgid "When on, pricing rules (volume discounts, promotions) still apply on top of this override; when off, this override is the final price."
 msgstr "启用后,定价规则(批量折扣、促销)仍适用于此覆盖;禁用时,此覆盖是最终价格。"
 
-msgid "When on, quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country."
-msgstr "开启时，客户须有带邮箱的联系人和带国家的地点，报价单、订单和发票才能发送或过账。"
-
-msgid "When on, quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country."
-msgstr "开启时，供应商须有带邮箱的联系人和带国家的地点，报价单、订单和发票才能发送或过账。"
-
-msgid "When on, raw material IDs and descriptions are built from the material's properties."
-msgstr "开启时，原材料ID和描述根据原材料的属性自动生成。"
-
-msgid "When on, receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive."
-msgstr "开启时，收货员需输入每行实收数量，数量为零的行不计为已收货。关闭时，每行默认填入待收货数量。"
+msgid "When on, sales orders and job materials are shown but not planned. When off, they are planned too."
+msgstr "开启后，销售订单和工单物料会显示但不参与计划。关闭时，它们也会参与计划。"
 
 msgid "When on, scanning this process's operation barcode reports all remaining open quantity as complete in one action; turn off when operators routinely report partials."
 msgstr "打开时，扫描此工艺的工序条形码会在一个操作中报告所有剩余未结数量为完成；当操作员例行报告部分时关闭。"
-
-msgid "When on, shop floor work stops on a serial unit while an issue linked to it is open. Units marked Scrap or Return to Supplier stay blocked after the issue closes."
-msgstr "开启时，只要关联的问题未结，车间工作就会在该序列号件上暂停。标记为报废或退回供应商的件，在问题关闭后仍保持阻止状态。"
 
 msgid "When on, starting a picking list prints one traveler per unit. When off, labels print when the job's first operation is completed."
 msgstr "开启时，启动拣货单会按件打印流转卡。关闭时，工单的第一道工序完成后打印标签。"

@@ -32,7 +32,11 @@ import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggle,
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import {
   plmReleaseControlValidator,
@@ -215,78 +219,51 @@ export default function ItemsSettingsRoute() {
           <Trans>Identifiers</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Material IDs</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Generate material IDs`}
+            description={
               <Trans>
-                Generate material IDs and descriptions based on the properties
-                of the material.
+                Builds raw material IDs and descriptions from the material's
+                properties.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Generate material IDs`}
-              help={t`When on, raw material IDs and descriptions are built from the material's properties.`}
-              checked={companySettings.materialGeneratedIds ?? false}
-              onCheckedChange={handleMaterialIdsToggle}
-              disabled={isToggling}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Item IDs</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={companySettings.materialGeneratedIds ?? false}
+            onCheckedChange={handleMaterialIdsToggle}
+            disabled={isToggling}
+          />
+          <SettingToggleRow
+            label={t`Allow lowercase item IDs`}
+            description={
               <Trans>
-                Control whether item IDs (parts, materials, consumables, tools,
-                and services) may contain lowercase characters.
+                Item IDs keep the casing you type. When off, they are changed to
+                uppercase.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Allow lowercase item IDs`}
-              help={t`When on, item IDs keep the casing you type. When off, they are changed to uppercase.`}
-              checked={companySettings.allowLowercaseItemIds ?? false}
-              onCheckedChange={handleLowercaseItemIdsToggle}
-              disabled={isToggling}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={companySettings.allowLowercaseItemIds ?? false}
+            onCheckedChange={handleLowercaseItemIdsToggle}
+            disabled={isToggling}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Bill of Materials</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>BoM Explorer</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Show item IDs on lines`}
+            description={
               <Trans>
-                Choose whether the bill of material explorer on items, quotes,
-                and jobs labels each line with its description or its item ID.
+                Lines in the bill of materials explorer on items, quotes and
+                jobs show their item ID and revision instead of the description.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Show item IDs on lines`}
-              help={t`When on, each line shows its item ID and revision. When off, it shows the description.`}
-              checked={companySettings.showBomExplorerReadableId ?? false}
-              onCheckedChange={handleBomExplorerReadableIdToggle}
-              disabled={isToggling}
-            />
-          </CardContent>
-        </Card>
+            }
+            checked={companySettings.showBomExplorerReadableId ?? false}
+            onCheckedChange={handleBomExplorerReadableIdToggle}
+            disabled={isToggling}
+          />
+        </SettingToggleGroup>
 
         <Card>
           <CardHeader>
@@ -374,25 +351,17 @@ export default function ItemsSettingsRoute() {
           <Trans>Units</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Metric</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>Use metric system for default material dimensions.</Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SettingToggle
-              label={t`Use metric units`}
-              help={t`When on, material dimensions use metric units.`}
-              checked={(companySettings as any).useMetric ?? false}
-              onCheckedChange={handleMetricToggle}
-              disabled={isToggling}
-            />
-          </CardContent>
-        </Card>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Use metric units`}
+            description={
+              <Trans>New material dimensions use metric units.</Trans>
+            }
+            checked={(companySettings as any).useMetric ?? false}
+            onCheckedChange={handleMetricToggle}
+            disabled={isToggling}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Revisions</Trans>

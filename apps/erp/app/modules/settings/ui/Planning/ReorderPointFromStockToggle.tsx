@@ -3,28 +3,27 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Trans, useLingui } from "@lingui/react/macro";
-import { SettingSwitchCard } from "./SettingSwitchCard";
+import { SettingSwitchRow } from "./SettingSwitchRow";
 
 // Whether Fixed Reorder Quantity and Maximum Quantity items plan from stock
 // levels alone.
 
-export function ReorderPointFromStockCard({
+export function ReorderPointFromStockToggle({
   planReorderPointItemsFromStock
 }: {
   planReorderPointItemsFromStock: boolean;
 }) {
   const { t } = useLingui();
   return (
-    <SettingSwitchCard
-      title={<Trans>Reorder-Point Items</Trans>}
+    <SettingSwitchRow
       description={
         <Trans>
-          How MRP plans items whose reordering policy is Fixed Reorder Quantity
-          or Maximum Quantity.
+          For items with a Fixed Reorder Quantity or Maximum Quantity policy,
+          only the reorder point and maximum order new supply.
         </Trans>
       }
       label={t`Plan from stock levels only`}
-      help={t`When on, only the reorder point and maximum order new supply. Sales orders and job materials are shown but not planned. When off, they are planned too.`}
+      help={t`When on, sales orders and job materials are shown but not planned. When off, they are planned too.`}
       field="planReorderPointItemsFromStock"
       intent="setReorderPointFromStock"
       value={planReorderPointItemsFromStock}

@@ -17,14 +17,16 @@ import {
   FormControl,
   FormErrorMessage,
   FormLabel,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Hidden, Submit } from "~/components/Form";
-import { SettingToggle } from "~/components/SettingToggle";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { usePermissions } from "~/hooks";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import { sandboxRecipientsValidator } from "~/modules/settings/settings.models";
@@ -61,40 +63,31 @@ export function SandboxCards({
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <Trans>Sandbox</Trans>
-          </CardTitle>
-          <CardDescription>
+      <SettingToggleGroup>
+        <SettingToggleRow
+          label={t`Make this company a sandbox`}
+          description={
             <Trans>
-              A company for trying things before you do them for real. Its
-              emails reach only your team and the recipients you allow.
+              For trying things before you do them for real. Emails go only to
+              your team and the recipients you allow, with [Sandbox] in the
+              subject, and Stripe sends are off.
             </Trans>
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <VStack className="items-start" spacing={1}>
-            <SettingToggle
-              label={t`Make this company a sandbox`}
-              help={t`When on, emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off.`}
-              checked={enabled}
-              disabled={!isCarbonStaff || toggle.state !== "idle"}
-              onCheckedChange={(checked) =>
-                toggle.submit(
-                  { intent: "sandbox", enabled: checked.toString() },
-                  { method: "POST", action: path.to.company }
-                )
-              }
-            />
-            {!isCarbonStaff && (
-              <span className="text-sm text-muted-foreground">
-                <Trans>Only Carbon staff can change this.</Trans>
-              </span>
-            )}
-          </VStack>
-        </CardContent>
-      </Card>
+          }
+          note={
+            isCarbonStaff ? undefined : (
+              <Trans>Only Carbon staff can change this.</Trans>
+            )
+          }
+          checked={enabled}
+          disabled={!isCarbonStaff || toggle.state !== "idle"}
+          onCheckedChange={(checked) =>
+            toggle.submit(
+              { intent: "sandbox", enabled: checked.toString() },
+              { method: "POST", action: path.to.company }
+            )
+          }
+        />
+      </SettingToggleGroup>
       {isSandbox ? (
         <SandboxRecipientsCard recipients={sandboxRecipients} />
       ) : null}

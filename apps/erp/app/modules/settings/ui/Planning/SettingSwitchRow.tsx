@@ -3,21 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { serviceErrorMessage, useAction } from "@carbon/query";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  toast
-} from "@carbon/react";
+import { toast } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { SettingToggle } from "~/components/SettingToggle";
+import { SettingToggleRow } from "~/components/SettingToggle";
 
 /**
- * A settings card that saves one on/off setting (archetype F) as soon as its
- * switch moves.
+ * A toggle-only setting (archetype F), one row of a `SettingToggleGroup`,
+ * saved as soon as its switch moves.
  *
  * @param field - the setting's column, read back from the action's result
  * @param intent - the action intent that saves it; posted with `enabled`
@@ -26,8 +19,7 @@ import { SettingToggle } from "~/components/SettingToggle";
  * @param onSaved - the toast once the setting is saved on
  * @param offSaved - the toast once the setting is saved off
  */
-export function SettingSwitchCard({
-  title,
+export function SettingSwitchRow({
   description,
   label,
   help,
@@ -37,7 +29,6 @@ export function SettingSwitchCard({
   onSaved,
   offSaved
 }: {
-  title: ReactNode;
   description: ReactNode;
   label: string;
   help?: string;
@@ -64,25 +55,18 @@ export function SettingSwitchCard({
   const enabled = pending == null ? value : pending === "true";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <SettingToggle
-          label={label}
-          help={help}
-          checked={enabled}
-          disabled={fetcher.state !== "idle"}
-          onCheckedChange={(checked) => {
-            fetcher.submit(
-              { intent, enabled: checked.toString() },
-              { method: "post" }
-            );
-          }}
-        />
-      </CardContent>
-    </Card>
+    <SettingToggleRow
+      label={label}
+      help={help}
+      description={description}
+      checked={enabled}
+      disabled={fetcher.state !== "idle"}
+      onCheckedChange={(checked) => {
+        fetcher.submit(
+          { intent, enabled: checked.toString() },
+          { method: "post" }
+        );
+      }}
+    />
   );
 }
