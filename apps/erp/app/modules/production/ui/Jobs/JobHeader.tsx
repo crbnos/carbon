@@ -2109,6 +2109,9 @@ function JobCompleteModal({
                   label={t`Quantity Completed`}
                   value={quantityComplete}
                   onChange={(value) => setQuantityComplete(value)}
+                  // As the Receive field: at fewer decimals than a receipt
+                  // has, the quantity already received would not be kept.
+                  formatOptions={INPUT_FORMAT.quantity}
                   isDisabled={hasTrackedQuantity}
                   minValue={minimumQuantityComplete}
                   maxValue={
@@ -2472,11 +2475,10 @@ function JobReceiveForm({
             onChange={setEnteredQuantity}
             // The person always states it, though the action reads the total.
             isRequired
+            // No minimum, maximum or step: with one, the field changes what
+            // was typed to fit it, and the dialog receives that instead.
             formatOptions={INPUT_FORMAT.quantity}
             isDisabled={!(maxReceive > 0)}
-            minValue={summary?.tracking === "serial" && maxReceive > 0 ? 1 : 0}
-            maxValue={maxReceive}
-            step={summary?.tracking === "serial" ? 1 : undefined}
             helperText={
               hasFractionalSerialQuantity
                 ? t`Serial-tracked jobs must be received in whole units.`

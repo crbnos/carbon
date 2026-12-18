@@ -120,6 +120,14 @@ export class Operation extends TestRecord<Made<typeof create>> {
     await this.ui.save(completed, { quantity });
   }
 
+  /** Logs the unit in hand as a good part: a serial part is logged one
+   *  unit at a time, and its dialog takes no quantity. */
+  async logCompletedUnit() {
+    await this.openInMes();
+    await this.ui.action("operation.logCompleted").tap();
+    await this.ui.form("operation.quantity").submit();
+  }
+
   /** Adds a step named `name` to it, with `image` as its one slide and
    *  the `parts` of its materials put in at it. */
   async addStep({

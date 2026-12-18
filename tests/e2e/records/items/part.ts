@@ -484,10 +484,10 @@ export class Part extends TestRecord<Made<typeof create>, Context> {
     /** Quantity on hand, as every stock screen shows it. */
     hasStock: async (quantity: number) => {
       await this.app.goto(`/x/part/${this.made.id}/inventory`);
-      // As the page writes it: 1,100.
+      // As the page writes it: 1,100, and 1.23456 to its last decimal.
       await this.ui
         .in("group", "Quantity on Hand")
-        .sees(quantity.toLocaleString("en-US"));
+        .sees(quantity.toLocaleString("en-US", { maximumFractionDigits: 5 }));
     }
   };
 }

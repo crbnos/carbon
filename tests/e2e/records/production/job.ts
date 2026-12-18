@@ -160,6 +160,16 @@ export class Job extends TestRecord<Made<typeof create>> {
         .in("dialog")
         .sees("Best case projection", /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
     },
+    /** Its Receive finished units dialog keeps `quantity` as it was typed,
+     *  and its button to receive it stays off. */
+    cannotReceive: async (quantity: number) => {
+      await this.app.goto(this.page);
+      await this.ui.action("job.receive").tap();
+      await expect(
+        this.ui.save(receipt, { quantityToReceive: quantity })
+      ).rejects.toThrow("it is disabled");
+      await this.ui.form("job.receive").shows({ quantityToReceive: quantity });
+    },
     /** Its page offers no way to complete it. */
     cannotBeCompleted: async () => {
       await this.app.goto(this.page);
