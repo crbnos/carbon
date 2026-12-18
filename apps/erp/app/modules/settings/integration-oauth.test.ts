@@ -95,6 +95,50 @@ describe("planIntegrationConnect", () => {
     });
   });
 
+  // A setting's scopes wait for the setting: a company app set up without
+  // them would otherwise be refused at consent.
+  describe("a mode's setting scopes", () => {
+    const modes = [
+      { id: "provider", scopes: ["accounting:write"] },
+      {
+        id: "push-only",
+        scopes: ["bills:write"],
+        settingScopes: { pullReceipts: ["receipts:read"] }
+      }
+    ];
+
+    it.each([
+      ["no install", undefined],
+      ["the setting not stored", { syncMode: "push-only" }],
+      ["the setting off", { pullReceipts: "false" }]
+    ])("are not asked for with %s", (_, stored) => {
+      expect(plan({ modes, stored })).toEqual({
+        mode: "push-only",
+        scopes: ["bills:write"]
+      });
+    });
+
+    it.each([["true"], [true]])(
+      "are asked for once the setting is stored on (%j)",
+      (value) => {
+        expect(plan({ modes, stored: { pullReceipts: value } })).toEqual({
+          mode: "push-only",
+          scopes: ["bills:write", "receipts:read"]
+        });
+      }
+    );
+
+    it("belong only to their own mode", () => {
+      expect(
+        plan({
+          modes,
+          requestedMode: "provider",
+          stored: { pullReceipts: "true" }
+        })
+      ).toEqual({ mode: "provider", scopes: ["accounting:write"] });
+    });
+  });
+
   it("gives OEE providers no slot to take", () => {
     expect(
       (["accounting", "spend", "oee", undefined] as const).map(takesRoleSlot)

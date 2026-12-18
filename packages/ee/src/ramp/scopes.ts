@@ -54,7 +54,8 @@ export const RAMP_PROVIDER_SCOPES = [
  * coding surface, and to see which system holds the connection. Every inbound
  * family's scope is dropped except bills and vendors: push-only pulls bill
  * payments, which is how a Carbon invoice learns it was paid, and, when their
- * switches are on, bills for Carbon's orders and vendors as suppliers.
+ * switches are on, bills for Carbon's orders and vendors as suppliers. A switch
+ * that needs a scope of its own lists it in `RAMP_PUSH_ONLY_SWITCH_SCOPES`.
  *
  * NOT requested: `item_receipts:write`. Pushing item receipts was designed and then
  * dropped (2026-09-25) — see `.ai/specs/implemented/2026-09-23-spend-management-push-only-mode.md`
@@ -108,16 +109,41 @@ export const RAMP_PUSH_ONLY_OAUTH_SCOPES = [
 ] as const;
 
 /**
+ * The scopes a push-only switch needs, by its stored name. A connect asks for
+ * them only while the switch is stored on (the mode's `settingScopes`), and a
+ * grant needs them only then. An install connected with the switch off is
+ * unchanged, also when its own Ramp app was set up without the scope; turning
+ * the switch on takes a reconnect.
+ */
+export const RAMP_PUSH_ONLY_SWITCH_SCOPES = {
+  pullOrderCardReceipts: ["receipts:read"]
+} as const;
+
+type RampPushOnlySwitch = keyof typeof RAMP_PUSH_ONLY_SWITCH_SCOPES;
+
+/**
  * The scopes a mode needs that the grant lacks. A grant with no scopes
  * recorded (an install older than `grantedScopes`) is not judged.
+ *
+ * @param switches - The install's sync switches. A push-only switch's scopes
+ * count only while it is on.
  */
 export function missingRampScopes(
   mode: "provider" | "push-only",
-  granted: readonly string[] | undefined
+  granted: readonly string[] | undefined,
+  switches: Partial<Record<RampPushOnlySwitch, boolean>> = {}
 ): string[] {
   if (!granted?.length) return [];
   const have = new Set(granted);
   const required: readonly string[] =
-    mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES;
+    mode === "push-only"
+      ? [
+          ...RAMP_PUSH_ONLY_SCOPES,
+          ...Object.entries(RAMP_PUSH_ONLY_SWITCH_SCOPES).flatMap(
+            ([name, scopes]) =>
+              switches[name as RampPushOnlySwitch] ? scopes : []
+          )
+        ]
+      : RAMP_PROVIDER_SCOPES;
   return required.filter((scope) => !have.has(scope));
 }

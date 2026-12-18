@@ -355,7 +355,8 @@ export async function rampHealthcheck(
   // (403 DEVELOPER_7100) while the connection itself still answers.
   const missing = missingRampScopes(
     resolveRampMode(integration.metadata),
-    integration.metadata.grantedScopes
+    integration.metadata.grantedScopes,
+    integration.metadata.sync
   );
   if (missing.length > 0) {
     return {

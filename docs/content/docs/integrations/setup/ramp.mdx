@@ -123,13 +123,14 @@ as QuickBooks Online. They are all off until you turn them on.
 | **Bills for purchase orders** | An approved bill that is matched to a Carbon purchase order in Ramp becomes a posted purchase invoice in Carbon, with the bill's invoice file. All other bills stay in Ramp. |
 | **Bill adjustments** | When Carbon posts that invoice differently from how Ramp coded the bill, QuickBooks Online gets a journal entry for the difference. It covers bills brought in after you turn it on; bills already in Carbon get none. |
 | **All paid bills** | Every paid bill Carbon knows gets its payment in Carbon. If Ramp takes a payment back, Carbon voids it. |
+| **Card receipts for purchase orders** | A card charge that is matched to a Carbon purchase order in Ramp has its receipts attached to the order's files in Carbon. Carbon records no cost or payment for the charge. |
 | **Vendors** | Vendors in Ramp that you pay bills to become suppliers in Carbon. |
 
 Under **Accounts**, set the bank account and the card account that bill payments come
 from. A paid bill waits in Sync Activity until its account is set.
 
-Each sync reads approved bills created in the last 180 days, and bills paid in the last
-60 days.
+Each sync reads approved bills created in the last 180 days, bills paid in the last
+60 days, and the card charges on purchase orders created in the last 180 days.
 
 If you connected Ramp before these switches were available, Ramp doesn't tell Carbon
 when a bill or vendor changes: they come in with the hourly sync instead. A new
@@ -160,6 +161,22 @@ How bills behave:
   invoice. Once a payment is recorded, Carbon leaves the invoice alone and Sync
   Activity asks you to settle the difference.
 
+How card receipts behave:
+
+- **Match the charge to the purchase order in Ramp.** Carbon finds a charge only through
+  the order it is matched to. Charges matched to no order stay in Ramp and your
+  accounting system.
+- **Your accounting system books the charge.** Ramp sends it there with the coding you
+  give it in Ramp. For stock received against the order, code the charge to the account
+  Carbon's receipts credit (received not invoiced), so the stock is counted once.
+- **Files stay once they are in Carbon.** A receipt removed in Ramp, or a charge
+  unmatched from the order, leaves the file in Carbon. A receipt file you delete in
+  Carbon doesn't come back.
+- **Turn the switch on, then connect Ramp again.** Carbon asks Ramp for permission to
+  read receipts only while the switch is on. Until you reconnect, the integration
+  reports the missing permission. If you connect with your own Ramp app, add
+  `receipts:read` to its scopes first.
+
 How vendors behave:
 
 - **Every active vendor you pay bills to comes in**, the ones already in Ramp too. Card
@@ -185,7 +202,8 @@ How vendors behave:
 | Create draft bills, and see bills and their payments | ✓ | ✓ |
 | Create vendors | ✓ | ✓ |
 | See your business and its entities | ✓ | ✓ |
-| See card transactions, receipts, reimbursements, repayments, transfers, cashback and statements | ✓ | |
+| See receipts | ✓ | ✓ |
+| See card transactions, reimbursements, repayments, transfers, cashback and statements | ✓ | |
 | See Ramp's accounting connection and coding options | ✓ | ✓ |
 | Connect as Ramp's accounting system and publish your chart of accounts | ✓ | |
 
@@ -228,6 +246,12 @@ purchase_orders:read
 purchase_orders:write
 vendors:read
 vendors:write
+```
+
+With **Card receipts for purchase orders** on, also:
+
+```
+receipts:read
 ```
 
 </details>

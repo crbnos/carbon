@@ -49,6 +49,7 @@ const PUSH_ONLY_SETTINGS = [
   "pullOrderBills",
   "pushBillAdjustments",
   "pullPaidBills",
+  "pullOrderCardReceipts",
   "pullVendors"
 ];
 
@@ -71,6 +72,7 @@ describe("Ramp settings by install mode", () => {
       "pullOrderBills",
       "pushBillAdjustments",
       "pullPaidBills",
+      "pullOrderCardReceipts",
       "pullVendors"
     ]);
   });
@@ -81,6 +83,7 @@ describe("Ramp settings by install mode", () => {
         setting.type === "switch" && PUSH_ONLY_SETTINGS.includes(setting.name)
     );
     expect(switches.map((setting) => setting.value)).toEqual([
+      "false",
       "false",
       "false",
       "false",

@@ -20,7 +20,8 @@ const sync: RampIntegrationMetadata["sync"] = {
   pullOrderBills: false,
   pushBillAdjustments: false,
   pullPaidBills: false,
-  pullVendors: false
+  pullVendors: false,
+  pullOrderCardReceipts: false
 };
 
 /** Metadata carrying a mode and a toggle set. */
@@ -39,7 +40,8 @@ const ALL_FAMILIES: RampInboundFamily[] = [
   "billPayments",
   "reimbursements",
   "repayments",
-  "vendors"
+  "vendors",
+  "receipts"
 ];
 
 describe("install mode is a ceiling over the toggles", () => {
@@ -72,6 +74,22 @@ describe("install mode is a ceiling over the toggles", () => {
     expect(isRampInboundFamilyEnabled("vendors", vendors)).toBe(true);
   });
 
+  // Receipts are files only: the card charge stays the other system's to post.
+  it("reads card receipts in push-only only with their own switch on", () => {
+    expect(isRampInboundFamilyEnabled("receipts", meta("push-only"))).toBe(
+      false
+    );
+    expect(
+      isRampInboundFamilyEnabled(
+        "receipts",
+        meta("push-only", { pullOrderBills: true, pullVendors: true })
+      )
+    ).toBe(false);
+    const receipts = meta("push-only", { pullOrderCardReceipts: true });
+    expect(isRampInboundFamilyEnabled("receipts", receipts)).toBe(true);
+    expect(isRampInboundFamilyEnabled("transactions", receipts)).toBe(false);
+  });
+
   it("never pulls what the other system posts, even with every switch on", () => {
     const everything = meta("push-only", {
       pullTransactions: true,
@@ -95,10 +113,12 @@ describe("install mode is a ceiling over the toggles", () => {
   it("ignores the push-only switches in provider mode", () => {
     const providerMode = meta("provider", {
       pullOrderBills: true,
-      pullVendors: true
+      pullVendors: true,
+      pullOrderCardReceipts: true
     });
     expect(isRampInboundFamilyEnabled("bills", providerMode)).toBe(false);
     expect(isRampInboundFamilyEnabled("vendors", providerMode)).toBe(false);
+    expect(isRampInboundFamilyEnabled("receipts", providerMode)).toBe(false);
   });
 
   it("still lets the toggle narrow inside the push-only ceiling", () => {

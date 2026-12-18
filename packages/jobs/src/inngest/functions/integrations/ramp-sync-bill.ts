@@ -21,7 +21,6 @@ import {
   rampOwnsCodingSurface,
   resolveRampSupplier
 } from "@carbon/ee/ramp.server";
-import { storage } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { stripSpecialCharacters } from "@carbon/utils/string";
 import { parseDate } from "@internationalized/date";
@@ -30,6 +29,7 @@ import {
   type RampBillLine,
   stageOrResumeRampBill
 } from "./ramp-sync-bill-stage";
+import { downloadRampFile, storeRampFile } from "./ramp-sync-files";
 import { recordRampFamilyError } from "./ramp-sync-observability";
 import { readPaidRampBills } from "./ramp-sync-paid-bills";
 import {
@@ -333,15 +333,7 @@ export async function attachBillDocuments(
   for (const url of args.urls) {
     index += 1;
     try {
-      const response = await fetch(url);
-      if (!response.ok) {
-        logger.error("Ramp bill document download failed", {
-          companyId: ctx.companyId,
-          status: response.status
-        });
-        continue;
-      }
-      const bytes = new Uint8Array(await response.arrayBuffer());
+      const { bytes } = await downloadRampFile(url);
       const basename =
         url.split("?")[0]?.split("/").pop() || `bill-${index}.pdf`;
       const name = stripSpecialCharacters(basename);
@@ -349,17 +341,7 @@ export async function attachBillDocuments(
         ? `supplier-interaction/${args.supplierInteractionId}`
         : `purchase-invoice/${args.invoiceRowId}`;
       const path = `${ctx.companyId}/${folder}/${name}`;
-
-      const uploaded = await storage(ctx.client)
-        .company(ctx.companyId)
-        .upload(path, bytes, { upsert: true });
-      if (uploaded.error) {
-        logger.error("Ramp bill document upload failed", {
-          companyId: ctx.companyId,
-          error: uploaded.error
-        });
-        continue;
-      }
+      await storeRampFile(ctx, path, bytes);
 
       const inserted = await ctx.client.from("document").insert({
         path,

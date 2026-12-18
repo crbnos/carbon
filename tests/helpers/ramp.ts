@@ -19,6 +19,7 @@ import {
   type RampBill,
   RampClient,
   type RampIntegrationMetadata,
+  type RampReceipt,
   type RampTransaction,
   type RampVendorContact,
   type RampVendorProfile
@@ -83,8 +84,14 @@ export function rampApi() {
     vendorContacts: new Map<string, RampVendorContact[]>(),
     /** Purchase orders by id, as Ramp returns them. */
     purchaseOrders: new Map<string, unknown>(),
-    /** Files by the address in a bill's `invoice_urls`. */
+    /** Files by the address in a bill's `invoice_urls` or a receipt's `receipt_url`. */
     files: new Map<string, string>(),
+    /** File addresses whose signature has run out: Ramp answers 403. */
+    expiredFiles: new Set<string>(),
+    /** Receipt files on card charges and reimbursements. */
+    receipts: [] as RampReceipt[],
+    /** Answer a receipt listing in full, whatever it was filtered by. */
+    ignoresReceiptFilter: false,
     /** Where Carbon stored files: the tests' stack has no file storage. */
     uploads: [] as string[],
     requests,
@@ -95,6 +102,9 @@ export function rampApi() {
         .map((request) => request.body as SyncConfirmation),
     fetch: (async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
+      if (api.expiredFiles.has(url.href)) {
+        return new Response("Request has expired", { status: 403 });
+      }
       const file = api.files.get(url.href);
       if (file) return new Response(file);
       const upload = url.pathname.split("/storage/v1/object/")[1];
@@ -141,7 +151,25 @@ export function rampApi() {
           Object.assign(vendor, JSON.parse(String(init.body)))
         );
       }
+      // By `external_id` the listing is a lookup, which this fake does not serve.
+      if (
+        url.pathname === "/developer/v1/purchase-orders" &&
+        !url.searchParams.has("external_id")
+      ) {
+        return Response.json({ data: [...api.purchaseOrders.values()] });
+      }
       switch (url.pathname) {
+        case "/developer/v1/receipts": {
+          const charge = url.searchParams.get("transaction_id");
+          return Response.json({
+            data: api.receipts.filter(
+              (receipt) =>
+                api.ignoresReceiptFilter ||
+                !charge ||
+                receipt.transaction_id === charge
+            )
+          });
+        }
         case "/developer/v1/vendors":
           return Response.json({
             data: api.vendors.filter(
@@ -279,7 +307,8 @@ export async function createRamp(db: Db, client: SupabaseClient<Database>) {
       pullOrderBills: false,
       pushBillAdjustments: false,
       pullPaidBills: false,
-      pullVendors: false
+      pullVendors: false,
+      pullOrderCardReceipts: false
     }
   } as RampIntegrationMetadata;
 
