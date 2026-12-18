@@ -3863,16 +3863,16 @@ export const completeOperation = defineServiceFn({
           "Production events are linked to a tracked item's completion only"
       });
     }
-    const floor = await service.floorContext(ctx, employeeId, {
-      required: false
-    });
-
-    const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
-      companyId,
-      jobOperationId: operationId,
-      parentIsSerial: false,
-      quantity
-    });
+    // A refused operator throws out of the pair: the scan read only reads.
+    const [floor, scans] = await Promise.all([
+      service.floorContext(ctx, employeeId, { required: false }),
+      getRequiredScanShortfall(ctx.asSystem.supabase, {
+        companyId,
+        jobOperationId: operationId,
+        parentIsSerial: false,
+        quantity
+      })
+    ]);
     if (scans.message) {
       return service.scanShortfallError(scans.message, scans.error);
     }
