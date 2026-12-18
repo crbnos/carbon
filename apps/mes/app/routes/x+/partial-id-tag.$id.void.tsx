@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { assertIsPost } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
+import type { ActionFunctionArgs } from "react-router";
+import { data } from "react-router";
+import { voidPartialIdTag } from "#/services/partial-id-tags.service";
+
+const logger = getLogger("mes", "partial-id-tag-void");
+
+/**
+ * Voids an Active partial ID tag, from the tag list. Any operator may: they
+ * tag what they log. A void tag stays, with who voided it
+ * and when, and is never printed again.
+ */
+export async function action({ request, params }: ActionFunctionArgs) {
+  assertIsPost(request);
+  const { companyId, userId } = await authorize(request, {});
+  const { id } = params;
+  if (!id) {
+    return data(
+      { success: false as const, message: "Missing partial ID tag" },
+      { status: 400 }
+    );
+  }
+
+  // No API caller updates a tag; the write is scoped to the company.
+  const voided = await voidPartialIdTag(getCarbonServiceRole(), {
+    id,
+    companyId,
+    userId,
+    at: datetime.timestamp()
+  });
+  if (voided.error !== null) {
+    logger.warning("Partial ID tag void refused", {
+      companyId,
+      partialIdTagId: id,
+      error: voided.error
+    });
+    return data(
+      { success: false as const, message: voided.error },
+      { status: voided.status }
+    );
+  }
+  return data({ success: true as const, message: "Tag voided" });
+}

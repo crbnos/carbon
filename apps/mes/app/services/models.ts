@@ -9,6 +9,7 @@ import { MAX_PHOTO_CAPTURES } from "@carbon/utils/photo-captures";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
+import { MAX_PARTIAL_ID_TAGS } from "#/utils/partialIdTags";
 
 // Round an optional produced/scrap quantity to internal precision at parse, so a
 // decimal typed on the floor is stored at the same scale everywhere.
@@ -572,6 +573,22 @@ export const materialRequestDeliveryValidator = z
     path: ["lots"],
     message: "Deliver from a bin or from lots, not both"
   });
+
+/** The tags of one log: one line per container. */
+export const partialIdTagsValidator = z.object({
+  jobOperationId: z.string().min(1),
+  trackedEntityId: z.string().min(1).optional(),
+  printerRouteId: z.string().min(1).optional(),
+  lines: z
+    .array(
+      z.object({
+        quantity: z.number().positive(),
+        remarks: z.string().optional()
+      })
+    )
+    .min(1)
+    .max(MAX_PARTIAL_ID_TAGS)
+});
 
 export const maintenanceDispatchIssueValidator = z.object({
   maintenanceDispatchItemId: z.string().min(1, {
