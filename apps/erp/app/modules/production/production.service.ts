@@ -30430,16 +30430,27 @@ async function cloneReworkOperations(
       .execute()
   ]);
 
+  // Ids made here so each copy's slides (step pictures) can follow it:
+  // RETURNING has no order guarantee to pair copies with their source steps.
+  const stepIds = await newIds(trx, STEP_ID_PREFIX.job, allSteps.length);
+  const copiedSteps = allSteps.map((step, i) => ({
+    sourceStepId: step.id,
+    stepId: stepIds[i]!
+  }));
   const stepValues = allSteps.map(
-    ({
-      id: _id,
-      operationId,
-      createdAt: _ca,
-      updatedAt: _ua,
-      updatedBy: _ub,
-      ...step
-    }) => ({
+    (
+      {
+        id: _id,
+        operationId,
+        createdAt: _ca,
+        updatedAt: _ua,
+        updatedBy: _ub,
+        ...step
+      },
+      i
+    ) => ({
       ...step,
+      id: stepIds[i]!,
       operationId: sourceToCloneMap.get(operationId)!,
       createdBy: userId
     })
@@ -30472,6 +30483,14 @@ async function cloneReworkOperations(
       ? trx.insertInto("jobOperationParameter").values(paramValues).execute()
       : null
   ]);
+  await copyStepSlides(
+    trx,
+    copiedSteps,
+    "jobOperationStepSlide",
+    "jobOperationStepSlide",
+    companyId,
+    userId
+  );
 
   // 7. Wire the rework operations into the DAG
   // First rework op has no dependencies — it's an independent parallel branch.
