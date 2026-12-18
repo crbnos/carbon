@@ -37,11 +37,16 @@ import {
   LuTruck
 } from "react-icons/lu";
 import { Link, useSubmit } from "react-router";
+import {
+  EditDocumentMenuItem,
+  useDocumentEditModal
+} from "~/components/DocumentEditModal";
 import { usePanels } from "~/components/Layout";
 import { Confirm, ConfirmDelete } from "~/components/Modals";
 import { useCompanyToday, usePermissions } from "~/hooks";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
+import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
 import { path } from "~/utils/path";
 import {
   canDeleteRentalAgreement,
@@ -91,6 +96,7 @@ const RentalAgreementHeader = ({
   const [action, setAction] = useState<PendingAction | null>(null);
 
   const id = rentalAgreement.id!;
+  const documentEdit = useDocumentEditModal("rentalAgreementInvoice", id);
   const readableId = rentalAgreement.rentalAgreementId ?? "";
   const status = rentalAgreement.status;
   const canUpdate = permissions.has({ "sales.rentalAgreements": "Edit" });
@@ -126,19 +132,6 @@ const RentalAgreementHeader = ({
   const canReturn = hasUnitOnRent || hasPendingUnit;
   const hasInvoicedPeriod = periods.some(
     (period) => period.status === "Invoiced"
-  );
-  // With no Pending period left, the Invoice dialog starts on the due charges.
-  // A unit treated as a sale is never invoiced early, so its periods do not count.
-  const saleLineIds = new Set(
-    lines
-      .filter((line) => line.lessorClassification === "Sale")
-      .map((line) => line.id)
-  );
-  const hasPendingPeriod = periods.some(
-    (period) =>
-      period.status === "Pending" &&
-      !period.isAdjustment &&
-      !saleLineIds.has(period.rentalAgreementLineId)
   );
   // A commenced sales-type lease has already derecognized its unit; undoing
   // that is a manual journal in v1, so cancel is refused (spec §4).
@@ -234,6 +227,11 @@ const RentalAgreementHeader = ({
                 />
               </DropdownMenuTrigger>
               <DropdownMenuContent>
+                {documentEdit.canEdit && (
+                  <EditDocumentMenuItem onSelect={documentEdit.openEditor}>
+                    <Trans>Edit invoice document</Trans>
+                  </EditDocumentMenuItem>
+                )}
                 <DropdownMenuItem
                   destructive
                   disabled={
@@ -469,7 +467,7 @@ const RentalAgreementHeader = ({
         open={invoiceDisclosure.isOpen}
         onClose={invoiceDisclosure.onClose}
         rentalAgreement={rentalAgreement}
-        initialPeriods={hasPendingPeriod ? 1 : 0}
+        initialPeriods={initialInvoicePeriods(lines, periods)}
       />
 
       <ConfirmDelete
@@ -480,6 +478,8 @@ const RentalAgreementHeader = ({
         onCancel={deleteDisclosure.onClose}
         onSubmit={deleteDisclosure.onClose}
       />
+
+      {documentEdit.modal}
     </>
   );
 };

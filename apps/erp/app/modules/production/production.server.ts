@@ -34,7 +34,10 @@ import {
   recordInspectionResult as recordResult,
   resolveInspectionTarget
 } from "@carbon/lib/production/inspection-results";
-import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
+import {
+  getJobCompletionScanShortfall,
+  getRequiredScanShortfall
+} from "@carbon/lib/production/required-scans-read";
 import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
@@ -85,6 +88,7 @@ import {
   isActiveCompanyEmployee,
   invokeCreate,
   invokePosting,
+  outsideProcessingTargetsRefusal,
   setOperationWorkInstruction,
   withOperationStandards,
   updateSortOrder
@@ -282,7 +286,8 @@ export const planDraftJob = defineServiceFn({
  * caller's (one location run, or a notify, after all jobs are released).
  * Validation (`getJobReleaseReadiness`) is the caller's, BEFORE this runs.
  *
- * `purchaseOrdersBySupplierId` maps a supplier to "new" or a Draft PO id; a
+ * `purchaseOrdersBySupplierId` maps a supplier to "new" or the id of one of
+ * its Draft or Planned Outside Processing POs in its currency; a
  * supplier's first "new" PO is reused for the jobs after it, so a batch puts
  * each supplier's outside operations from every member job on one PO. The map
  * is returned with those POs filled in, for a caller releasing job by job.
@@ -294,7 +299,9 @@ export const planDraftJob = defineServiceFn({
  * It stops at the first job that fails, and that is `failure`, not an error:
  * `releasedJobIds` are the jobs that ARE Ready when this returns. After a
  * failure past the status flip (purchase orders, release date) the job is
- * released, and the caller must still schedule it and say so.
+ * released, and the caller must still schedule it and say so. The one error
+ * comes before any job: a chosen PO that cannot take its supplier's outside
+ * processing lines refuses the call (`rule`), and no job changes.
  */
 export const releaseCheckedJobs = defineServiceFn({
   input: z.object({
@@ -316,6 +323,15 @@ export const releaseCheckedJobs = defineServiceFn({
       warnings,
       failure
     });
+
+    // A chosen order that cannot take a supplier's outside processing lines
+    // refuses the release before the first job changes.
+    const targetRefusal = await outsideProcessingTargetsRefusal(
+      ctx.asSystem.pg,
+      companyId,
+      purchaseOrders
+    );
+    if (targetRefusal) return new RuleRefusal({ message: targetRefusal });
 
     for (const id of jobIds) {
       const recalc = await service.recalculateJobRequirements(
@@ -511,9 +527,9 @@ type JobRef = { jobId: string; readableId: string };
  * recalculated and MRP runs (a failed MRP run does not stop the release), it is
  * set Ready, serial units are numbered when the item's serial number timing is
  * job release, a picking list is created when the company setting for a picking
- * list on release is on, its outside operations are put on Draft purchase
- * orders (a new one, or an existing Draft one you choose), and the release date
- * is stamped. After every job is released, the locations of the released jobs
+ * list on release is on, its outside operations are put on purchase orders (a
+ * new one, or one you choose of the supplier's Draft or Planned Outside
+ * Processing orders in its currency), and the release date is stamped. After every job is released, the locations of the released jobs
  * are scheduled.
  *
  * A job can be released and still return a warning. It is then in `released`
@@ -526,7 +542,8 @@ type JobRef = { jobId: string; readableId: string };
  * - an assembly has no operations
  * - an outside operation has no supplier, or several and none chosen
  * - it is Make to Asset and cannot complete to its asset
- * - a supplier has Draft purchase orders and no choice was sent
+ * - a supplier has Draft or Planned Outside Processing purchase orders and no
+ *   choice was sent
  *
  * @param jobIds - The jobs to release.
  * @param supplierProcessByOperationId - The supplier process to use for each
@@ -534,7 +551,9 @@ type JobRef = { jobId: string; readableId: string };
  * checks run. Refused when the supplier process is for a different process than
  * the operation's, or the operation is not on these jobs.
  * @param purchaseOrdersBySupplierId - For each supplier id, `new` or the id of
- * one of its Draft purchase orders to add the outside operations to.
+ * one of its Draft or Planned Outside Processing purchase orders in its
+ * currency, to add the outside operations to. For any other order, the
+ * outside operations go on a new purchase order.
  * @param carriedPurchaseOrders - The purchase order each supplier went on in an
  * earlier call of the same release, as that call returned it in
  * `purchaseOrdersBySupplierId`. A release of many jobs can run as several
@@ -616,7 +635,8 @@ export const releaseJobs = defineServiceFn({
     const readiness = await service.getJobReleaseReadiness(
       client,
       releasable.map((job) => job.id),
-      companyId
+      companyId,
+      ctx.asSystem.supabase
     );
     if (readiness.error || !readiness.data) {
       return new InternalFailure({
@@ -1160,7 +1180,9 @@ export const closeJob = defineServiceFn({
  * job's own), backflushes materials, rolls up cost and, for a Make to Asset
  * job, creates the fixed assets. It refuses a quantity of zero or below what
  * was received, a fractional quantity on a serial job, and the Make to Asset
- * rules; its message says what to fix (a `rule` error). Units it takes that
+ * rules; its message says what to fix (a `rule` error). When the company
+ * requires tracked materials issued, it refuses while a serial or batch
+ * material is issued short of its share of `quantityComplete`. Units it takes that
  * have no serial number yet (a deferred serial number timing) are numbered by
  * the same function, so a refused completion spends no numbers. Then the
  * picked material the job did not consume is returned to the warehouse; a
@@ -1192,6 +1214,17 @@ export const completeJob = defineServiceFn({
   ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+
+    const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
+      companyId,
+      jobId,
+      quantityComplete
+    });
+    if (scans.message) {
+      return scans.error
+        ? new InternalFailure({ message: scans.message, cause: scans.error })
+        : new RuleRefusal({ message: scans.message });
+    }
 
     // It must NOT write job.quantityShipped: that column is advanced only by
     // post-shipment, and the shipment builder ships quantityComplete less it.
@@ -1268,7 +1301,8 @@ export const completeJob = defineServiceFn({
  * problem refuses the whole batch before anything changes.
  * `purchaseOrdersBySupplierId` is the planner's PO choice from the Release
  * dialog; unattended callers (bulk release) send none, and a batch that needs
- * a choice — a supplier with Draft POs to pick from — is refused so the
+ * a choice — a supplier with Draft or Planned Outside Processing POs to pick
+ * from — is refused so the
  * planner can release it from its dialog. An unattended release of several
  * batches passes `carriedPurchaseOrders`, the PO each supplier went on in an
  * earlier batch of the same release: that supplier stays on it instead of
@@ -1317,7 +1351,8 @@ export const releaseBatchMemberJobs = defineServiceFn({
     const readiness = await service.getJobReleaseReadiness(
       client,
       toRelease,
-      companyId
+      companyId,
+      ctx.asSystem.supabase
     );
     if (readiness.error || !readiness.data) {
       return new InternalFailure({
@@ -1366,8 +1401,8 @@ export const releaseBatchMemberJobs = defineServiceFn({
  * the job page's checks (any problem refuses the batch untouched), put the
  * batch on the floor, then tell the scheduler. A batch that is not Planned is
  * listed in `skipped`. `purchaseOrdersBySupplierId` is the release dialog's
- * choice; without one, a batch whose suppliers have Draft purchase orders is
- * refused, except for the PO this release itself made: a supplier's
+ * choice; without one, a batch whose suppliers have Draft or Planned Outside
+ * Processing purchase orders is refused, except for the PO this release itself made: a supplier's
  * outside operations from every batch go on the one PO the first batch
  * created. `carriedPurchaseOrders` names the POs an earlier call of the same
  * release made; the result returns the map for the next call.
@@ -9241,14 +9276,15 @@ export const updateJobBatchNumber = defineServiceFn({
 });
 
 /**
- * List what stands between jobs and release, and the Draft purchase orders each outside supplier could use.
+ * List what stands between jobs and release, and the Draft or Planned Outside Processing purchase orders, in its currency, each outside supplier could use.
  *
  * @remarks
  * Returns `jobs`, one entry per job with its blocking problems (nothing to
  * make, manufacturing blocked, assemblies without operations, outside
  * operations without a supplier, Make to Asset errors, materials without a
  * storage unit) and its `supplierIds`, and `suppliers`, each with the Draft
- * purchase orders the outside operations may be added to.
+ * purchase orders the outside operations may be added to. An order with no
+ * currency is in the company's.
  *
  * @mcp read
  */
@@ -9261,7 +9297,8 @@ export const getJobReleaseReadiness = defineServiceFn({
       await service.getJobReleaseReadiness(
         ctx.asCaller.supabase,
         input.jobIds,
-        ctx.company.id
+        ctx.company.id,
+        ctx.asSystem.supabase
       )
     );
   }

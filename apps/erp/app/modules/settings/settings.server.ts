@@ -37,6 +37,7 @@ import {
   type DocumentSettings,
   type DocumentTheme,
   diffDocumentEdit,
+  documentEditTemplateType,
   documentSectionPlacementSchema,
   documentSettingsSchema,
   documentTemplateTypeSchema,
@@ -387,8 +388,8 @@ export const updateInventorySettings = defineServiceFn({
  * invoice when the daily job creates it, the receivables email (the Reply-To
  * and a CC on automated invoice emails), who is also notified about
  * invoices, whether documents print the centralized receivables billing
- * address, that address itself (a null field clears it) and the default CC
- * on customer emails. "Post and Send via Stripe" is refused until Stripe is
+ * address, that address itself (a null field clears it), the default CC
+ * on customer emails and the default BCC on invoice emails. "Post and Send via Stripe" is refused until Stripe is
  * connected in Integrations, or every recurring invoice would be held.
  *
  * @mcp
@@ -400,7 +401,8 @@ export const updateInvoicingSettings = defineServiceFn({
     invoiceNotificationGroup: notificationGroup.optional(),
     accountsReceivableAddress: z.boolean().optional(),
     accountsReceivableBillingAddress: billingAddressInput.optional(),
-    defaultCustomerCc: z.array(z.string().email()).optional()
+    defaultCustomerCc: z.array(z.string().email()).optional(),
+    defaultInvoiceBcc: z.array(z.string().email()).optional()
   }),
   permission: { "settings.invoicing": "Edit" },
   async run(ctx, input) {
@@ -2370,7 +2372,8 @@ export const getDocumentEditor = defineServiceFn({
         message: "The document could not be found"
       });
     }
-    const termsField = DOCUMENT_TERMS_FIELD[documentType];
+    const templateType = documentEditTemplateType(documentType);
+    const termsField = DOCUMENT_TERMS_FIELD[templateType];
     const [
       companyFormats,
       template,
@@ -2396,7 +2399,7 @@ export const getDocumentEditor = defineServiceFn({
       // A custom field block's panel names the field it prints.
       getCustomFieldsSchemas(client, {
         companyId: ctx.company.id,
-        table: documentType
+        table: templateType
       })
     ]);
     if (customFieldSchemas.error) {
@@ -2431,7 +2434,7 @@ export const getDocumentEditor = defineServiceFn({
       edit,
       termsSeed,
       sections: Object.values(sections),
-      customFields: customFieldNames(customFieldSchemas.data, documentType)
+      customFields: customFieldNames(customFieldSchemas.data, templateType)
     };
   }
 });
@@ -2495,7 +2498,8 @@ export const saveDocumentEdit = defineServiceFn({
       companyId: ctx.company.id,
       documentType
     });
-    const edit = diffDocumentEdit(documentType, template, {
+    const templateType = documentEditTemplateType(documentType);
+    const edit = diffDocumentEdit(templateType, template, {
       blocks: input.blocks as DocumentBlock[],
       settings: input.settings as DocumentSettings
     });
