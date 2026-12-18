@@ -805,7 +805,7 @@ test("Finish posts the unposted timers, the running one it stops too, and return
   const running = await addTimer(scene, "running", { running: true });
   await addTimer(scene, "posted", { postedToGL: true });
   const args = { jobOperationId: op, companyId: f.companyId, userId: USER };
-  expect((await finishJobOperation(deps.client, args)).error).toBeNull();
+  expect((await finishJobOperation(deps, args)).error).toBeNull();
 
   expect(await operationStatus(scene)).toBe("Done");
   const postings = await vi.waitUntil(
@@ -864,7 +864,7 @@ test("Finish refuses another company's operation and does nothing", async ({
   const { op, deps } = scene;
   await addTimer(scene, "timer");
   const before = await operationStatus(scene);
-  const finished = await finishJobOperation(deps.client, {
+  const finished = await finishJobOperation(deps, {
     jobOperationId: op,
     companyId: otherCompany.companyId,
     userId: USER
