@@ -23,6 +23,7 @@ import { holdUnits, raiseIssue, serialJob } from "@tests/helpers/job-unit-hold";
 import { createBin, createPickingList } from "@tests/helpers/picking";
 import { createProjectCompany } from "@tests/helpers/project";
 import { backendPid } from "@tests/helpers/row-lock-race";
+import { employeeSession } from "@tests/helpers/session";
 import {
   getTestServiceRoleClient,
   operationContext
@@ -38,6 +39,7 @@ import {
 import {
   closeJob,
   completeJob,
+  deleteProductionQuantity,
   receiveJobOutput,
   reopenJob
 } from "~/modules/production/production.server";
@@ -1771,7 +1773,78 @@ describe("a unit received and then taken out of stock is still a unit the job ma
       ]);
     }
   );
+
+  // Deleted, the quantity would take the unit's completion with it and leave
+  // the receipt of a unit the job no longer says it finished.
+  test.for<Removal>(["Negative Adjmt.", "Scrap"])(
+    "the quantity that completed it is still not deleted (%s)",
+    async (removal, { company }) => {
+      const job = await openJob(company, 2);
+      await firstUnitGone(company, job, removal);
+      const completed = await company.db
+        .selectFrom("productionQuantity")
+        .select("id")
+        .where("jobOperationId", "=", job.operationId)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow();
+
+      expect(
+        await deleteProductionQuantity(company.service, {
+          productionQuantityId: completed.id
+        })
+      ).toBeRefused({
+        message: expect.stringMatching(/already received to inventory/)
+      });
+      expect(await readiness(company, job.jobId)).toEqual({
+        finished: [1],
+        reported: 1,
+        unattributable: 0,
+        inconsistent: false
+      });
+    }
+  );
 });
+
+/** The company requires tracked parts issued, the job's part is batch-tracked
+ *  and `quantityIssued` of it is issued. */
+const trackedPartIssued = (
+  company: Company,
+  job: OpenJob,
+  quantityIssued: number
+) =>
+  seedBatch(company, async (trx) => {
+    await trx
+      .updateTable("companySettings")
+      .set({ requireTrackedMaterialsIssued: true })
+      .where("id", "=", company.companyId)
+      .execute();
+    await trx
+      .updateTable("jobMaterial")
+      .set({ requiresBatchTracking: true, quantityIssued })
+      .where("id", "=", job.materialId)
+      .where("companyId", "=", company.companyId)
+      .execute();
+  });
+
+/** The published RPC, called by a signed-in employee who holds `level` on
+ *  jobs and nothing else, with no operation in front of it. Its error. */
+async function receiveThroughTheApi(
+  company: Company,
+  job: OpenJob,
+  level: "View" | "Edit",
+  quantityComplete: number
+) {
+  const employee = await employeeSession(company, [
+    { module: "Production", page: "production.jobs", level }
+  ]);
+  const called = await employee.client.rpc("receive_finished_job_output", {
+    p_job_id: job.jobId,
+    p_quantity_complete: quantityComplete,
+    p_company_id: company.companyId,
+    p_user_id: employee.userId
+  });
+  return called.error;
+}
 
 // The receipt backflushes the parts its units took. A tracked part nobody
 // scanned would be issued from stock with no serial or lot.
@@ -1780,19 +1853,7 @@ test("an early receipt refuses when the required tracked parts are not scanned i
 }) => {
   const job = await openJob(company, 4, { serial: false });
   await reportFinished(company, job, 2);
-  await seedBatch(company, async (trx) => {
-    await trx
-      .updateTable("companySettings")
-      .set({ requireTrackedMaterialsIssued: true })
-      .where("id", "=", company.companyId)
-      .execute();
-    await trx
-      .updateTable("jobMaterial")
-      .set({ requiresBatchTracking: true, quantityIssued: 0 })
-      .where("id", "=", job.materialId)
-      .where("companyId", "=", company.companyId)
-      .execute();
-  });
+  await trackedPartIssued(company, job, 0);
 
   expect(
     await receive(company, { jobId: job.jobId, quantityComplete: 2 })
@@ -1801,6 +1862,31 @@ test("an early receipt refuses when the required tracked parts are not scanned i
   });
   expect(await receivedQuantities(company, job.jobId)).toEqual([]);
 });
+
+// The API publishes the RPC, so a caller reaches it without the operation and
+// its check. Each unit takes one part: 2 of the job's 4 units need 2 issued.
+test.for([
+  { job: "an untracked job", serial: false, posted: [2] },
+  { job: "a serial job", serial: true, posted: [1, 1] }
+])(
+  "the receipt's RPC refuses the same parts when it is called without the operation ($job)",
+  async ({ serial, posted }, { company }) => {
+    const job = await openJob(company, 4, { serial });
+    await (serial
+      ? finishUnits(company, job, [1, 2])
+      : reportFinished(company, job, 2));
+    await trackedPartIssued(company, job, 0);
+
+    expect(await receiveThroughTheApi(company, job, "Edit", 2)).toMatchObject({
+      message: `Scan in these parts first: ${company.prefix}-PART (0 of 2)`
+    });
+    expect(await receivedQuantities(company, job.jobId)).toEqual([]);
+
+    await trackedPartIssued(company, job, 2);
+    expect(await receiveThroughTheApi(company, job, "Edit", 2)).toBeNull();
+    expect(await receivedQuantities(company, job.jobId)).toEqual(posted);
+  }
+);
 
 // A receipt moves stock and posts cost, as a completion does.
 test("an early receipt needs the same permission as Complete", async ({
@@ -1826,6 +1912,24 @@ test("an early receipt needs the same permission as Complete", async ({
       input
     )
   ).toBeOk({ jobId: job.jobId });
+  expect(await receivedQuantities(company, job.jobId)).toEqual([1]);
+});
+
+// The operation is not the only way in: the API publishes the RPC, and View
+// on jobs must not be enough to move stock through it.
+test("the receipt's RPC needs the same permission when it is called without the operation", async ({
+  company
+}) => {
+  const job = await openJob(company, 2, { serial: false });
+  await reportFinished(company, job, 1);
+
+  expect(await receiveThroughTheApi(company, job, "View", 1)).toMatchObject({
+    code: "42501",
+    message: "Not authorized for this company"
+  });
+  expect(await receivedQuantities(company, job.jobId)).toEqual([]);
+
+  expect(await receiveThroughTheApi(company, job, "Edit", 1)).toBeNull();
   expect(await receivedQuantities(company, job.jobId)).toEqual([1]);
 });
 
