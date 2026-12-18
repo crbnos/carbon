@@ -67,7 +67,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   throw redirect(
-    readOrigin(formData) ?? path.to.operations,
+    readOrigin(formData) ?? path.to.authenticatedRoot,
     await flash(request, success("Operation finished successfully"))
   );
 }
