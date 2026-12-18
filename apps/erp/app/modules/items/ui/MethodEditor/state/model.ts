@@ -954,6 +954,20 @@ export function rowValues(
   return edits ? { ...row.data, ...Object.fromEntries(edits) } : row.data;
 }
 
+/**
+ * Off: an operation or step kept on the method but left off the jobs and
+ * quotes made from it. A step of an operation that is off is off too. A row
+ * with no `active` value (a new one, or a job's) is on.
+ */
+export function isOff(m: MethodModel, key: RowKey): boolean {
+  for (let k: RowKey | null = key; k; k = m.parent.get(k) ?? null) {
+    const row = m.rows.get(k);
+    if (!row || (row.entity !== "operation" && row.entity !== "step")) continue;
+    if (rowValues(row, m.edits.get(k)).active === false) return true;
+  }
+  return false;
+}
+
 export type ChangeCounts = {
   edited: number;
   created: number;

@@ -27,8 +27,11 @@ import {
   LuArrowRightLeft,
   LuEllipsisVertical,
   LuTrash,
-  LuTriangleAlert
+  LuTriangleAlert,
+  LuEye,
+  LuEyeOff
 } from "react-icons/lu";
+import { canWriteField } from "../../items.utils";
 import { RowForm, text } from "./InspectorForm";
 import {
   OperationFields,
@@ -41,6 +44,7 @@ import { useSelection } from "./selection";
 import {
   type RowView,
   useChildren,
+  useIsOff,
   useLabels,
   useMethodEditor,
   useMethodEditorStore,
@@ -292,6 +296,9 @@ function Header({ row, parent }: { row: RowView; parent: RowKey | null }) {
         ) + 1
       : 0
   );
+  const off = useIsOff(
+    row.entity === "operation" || row.entity === "step" ? row.key : null
+  );
   const item = labels.items[text(row.entity === "tool" ? v.toolId : v.itemId)];
   const [eyebrow, name] =
     row.entity === "operation"
@@ -318,6 +325,11 @@ function Header({ row, parent }: { row: RowView; parent: RowKey | null }) {
       <span className="text-xs text-muted-foreground">{eyebrow}</span>
       <div className="flex min-w-0 items-center gap-2">
         <h2 className="min-w-0 truncate text-base font-medium">{name}</h2>
+        {off && (
+          <Badge variant="gray" className="shrink-0">
+            <Trans>Invisible</Trans>
+          </Badge>
+        )}
         <ChangeMark rowKey={row.key} />
       </div>
       {row.entity === "material" && item && (
@@ -394,9 +406,13 @@ function RowMenu({
   const store = useMethodEditorStore();
   const operations = useChildren(null, "operation");
   const { select } = useSelection();
+  const rootType = useMethodEditor((s) => s.root.type);
   const movable =
     row.entity === "step" || row.entity === "tool" || row.entity === "material";
   const move = (to: RowKey | null) => store.getState().move([row.key], { to });
+  // Off is the row's own switch: a step of an operation that is off still has its own.
+  const switchable = canWriteField(rootType, row.entity, "active");
+  const off = row.values.active === false;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -435,6 +451,23 @@ function RowMenu({
                 )}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {switchable && (
+          <>
+            <DropdownMenuItem
+              onClick={() =>
+                store.getState().setFields(row.key, { active: off })
+              }
+            >
+              <DropdownMenuIcon icon={off ? <LuEye /> : <LuEyeOff />} />
+              {off ? (
+                <Trans>Make visible</Trans>
+              ) : (
+                <Trans>Make invisible</Trans>
+              )}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         )}

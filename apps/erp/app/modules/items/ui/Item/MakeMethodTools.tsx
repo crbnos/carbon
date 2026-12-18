@@ -5,7 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import { makeMethodStatus } from "@carbon/database/lifecycle";
-import { Number, SelectControlled, Submit, ValidatedForm } from "@carbon/form";
+import { SelectControlled, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
   Alert,
@@ -63,11 +63,10 @@ import {
   LuStar,
   LuTriangleAlert
 } from "react-icons/lu";
-import { Link, useFetcher, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { Hidden, Item, useConfigurableItems } from "~/components/Form";
 import { createPortalSlot } from "~/components/Layout/Mobile/slots";
 import { RecordAction } from "~/components/Layout/RecordHeader";
-import { Confirm } from "~/components/Modals";
 import { usePermissions, useUser } from "~/hooks";
 import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
@@ -76,16 +75,29 @@ import {
   makeMethodVersionValidator
 } from "../../items.models";
 import type { ChangeNoticeForItem } from "../../items.service";
-import type { MakeMethod } from "../../types";
+import type { MethodChangeSize } from "../../items.utils";
+import type { MakeMethod as MakeMethodRow } from "../../types";
 import {
   CreateChangeNoticeModal,
   ItemChangeNoticeLock,
   useItemOpenChangeNotices
 } from "../ChangeNotice";
+import { ChangeSizeBadge } from "../MethodEditor/ChangeSizeBadge";
+import {
+  useMethodRelease,
+  useMethodReleases
+} from "../MethodEditor/release-requests";
+import { methodVersionName } from "../MethodEditor/version-name";
 import { getPathToMakeMethod } from "../Methods/utils";
 import { getLinkToItemDetails } from "./ItemForm";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
+import { ReleaseDialog } from "./ReleaseDialog";
 import { RolloutDialog } from "./RolloutDialog";
+
+/** A version, and for a Draft what making it Active would release (`getMakeMethods`). */
+type MakeMethod = MakeMethodRow & {
+  nextRelease?: { versionLabel: string; changeSize: MethodChangeSize } | null;
+};
 
 type MakeMethodToolsProps = {
   itemId: string;
@@ -157,14 +169,45 @@ const MakeMethodTools = ({
           .sort((a, b) => b.version - a.version)[0]
       : undefined;
 
-  // Under an approval rule, only its approvers make a version active.
-  const approval = useFetcher<{ required: boolean; canApprove: boolean }>();
-  const loadApproval = approval.load;
-  useEffect(() => {
-    loadApproval(path.to.api.methodApproval("make", activeMethod.id));
-  }, [loadApproval, activeMethod.id]);
+  // Under an approval rule, only its approvers make a version Active; anyone
+  // else with Edit requests the release of a Draft. The rule is the item's,
+  // so one Draft's read answers for all.
+  const releaseDraft =
+    activeMethod.status === "Draft"
+      ? activeMethod
+      : makeMethods.find((m) => m.status === "Draft");
+  const release = useMethodRelease(releaseDraft?.id ?? null);
+  // A version list read straight from the table has no `nextRelease`: the
+  // Draft's release read names the label it takes.
+  const nameOf = (method: MakeMethod) =>
+    methodVersionName(
+      method.status === "Draft" &&
+        method.nextRelease === undefined &&
+        method.id === releaseDraft?.id &&
+        release.data
+        ? {
+            ...method,
+            nextRelease: { versionLabel: release.data.versionLabel }
+          }
+        : method
+    );
   const notApprover =
-    approval.data?.required === true && !approval.data.canApprove;
+    release.data?.approval.required === true &&
+    !release.data.approval.canApprove;
+  // Drafts waiting on an approver: one release request each.
+  const releases = useMethodReleases(itemId);
+  const releasePending = new Set(
+    (releases.data ?? [])
+      .filter((r) => r.status === "Pending")
+      .map((r) => r.makeMethodId)
+  );
+  /** A non-approver requests a Draft's release; an Archived version only an approver restores. */
+  const activeAction = (method: MakeMethod) =>
+    !notApprover
+      ? "activate"
+      : method.status === "Draft" && !releasePending.has(method.id)
+        ? "request"
+        : null;
 
   const maxVersion = Math.max(...makeMethods.map((m) => m.version));
   const [selectedVersion, setSelectedVersion] =
@@ -203,7 +246,7 @@ const MakeMethodTools = ({
     if (!carbon) return;
     const { data, error } = await carbon
       .from("makeMethod")
-      .select("id, version, status")
+      .select("id, versionLabel, status")
       .eq("itemId", sourceItemId)
       .eq("companyId", companyId)
       .order("version", { ascending: false });
@@ -214,10 +257,10 @@ const MakeMethodTools = ({
 
     // For source, we can select any version (Draft, Active, or Archived)
     setSourceMakeMethods(
-      data?.map(({ id, version, status }) => ({
+      data?.map(({ id, versionLabel, status }) => ({
         label: (
           <div className="flex items-center gap-2">
-            <Badge variant="outline">V{version}</Badge>{" "}
+            <VersionName name={methodVersionName({ status, versionLabel })} />
             <MakeMethodVersionStatus status={status} />
           </div>
         ),
@@ -236,7 +279,7 @@ const MakeMethodTools = ({
     if (!carbon) return;
     const { data, error } = await carbon
       .from("makeMethod")
-      .select("id, version, status, changeOrderId")
+      .select("id, versionLabel, status, changeOrderId")
       .eq("itemId", targetItemId)
       .eq("companyId", companyId)
       .order("version", { ascending: false });
@@ -252,10 +295,10 @@ const MakeMethodTools = ({
       data?.filter((m) => m.status === "Draft" && !m.changeOrderId) ?? [];
 
     setTargetMakeMethods(
-      availableVersions.map(({ id, version, status }) => ({
+      availableVersions.map(({ id, versionLabel, status }) => ({
         label: (
           <div className="flex items-center gap-2">
-            <Badge variant="outline">V{version}</Badge>{" "}
+            <VersionName name={methodVersionName({ status, versionLabel })} />
             <MakeMethodVersionStatus status={status} />
           </div>
         ),
@@ -273,7 +316,7 @@ const MakeMethodTools = ({
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" rightIcon={<LuChevronDown />}>
           <div className="flex items-center gap-2">
-            <Badge variant="outline">V{activeMethod.version}</Badge>
+            <VersionName name={nameOf(activeMethod)} />
             <MakeMethodVersionStatus status={activeMethod.status} />
           </div>
         </Button>
@@ -295,7 +338,17 @@ const MakeMethodTools = ({
                       >
                         <div className="flex items-center gap-2">
                           <LuCheck className={cn(!isCurrent && "opacity-0")} />
-                          <span>Version {makeMethod.version}</span>
+                          <span>{nameOf(makeMethod)}</span>
+                          {makeMethod.nextRelease && (
+                            <ChangeSizeBadge
+                              size={makeMethod.nextRelease.changeSize}
+                            />
+                          )}
+                          {releasePending.has(makeMethod.id) && (
+                            <Badge variant="yellow">
+                              <Trans>Release requested</Trans>
+                            </Badge>
+                          )}
                         </div>
                         <MakeMethodVersionStatus
                           status={makeMethod.status}
@@ -323,7 +376,7 @@ const MakeMethodTools = ({
                             }}
                           >
                             <DropdownMenuIcon icon={<LuCopy />} />
-                            Duplicate Version
+                            <Trans>Duplicate Version</Trans>
                           </DropdownMenuItem>
                         </ItemChangeNoticeLock>
 
@@ -353,7 +406,7 @@ const MakeMethodTools = ({
                                 .next(makeMethod.status)
                                 .includes("Active") ||
                               isChangeNoticeLocked ||
-                              notApprover ||
+                              activeAction(makeMethod) === null ||
                               !permissions.has({
                                 [ITEM_TYPE_PAGES[type]]: "Edit"
                               })
@@ -367,15 +420,16 @@ const MakeMethodTools = ({
                           >
                             <DropdownMenuIcon icon={<LuStar />} />
                             <span className="flex flex-col">
-                              <span>Set as Active Version</span>
-                              {notApprover && (
-                                <span className="text-xs text-muted-foreground">
-                                  <Trans>
-                                    Only an approver of this item can make it
-                                    active.
-                                  </Trans>
-                                </span>
+                              {activeAction(makeMethod) === "request" ? (
+                                <Trans>Request Release</Trans>
+                              ) : (
+                                <Trans>Set as Active Version</Trans>
                               )}
+                              <ActiveVersionNote
+                                notApprover={notApprover}
+                                isDraft={makeMethod.status === "Draft"}
+                                isPending={releasePending.has(makeMethod.id)}
+                              />
                             </span>
                           </DropdownMenuItem>
                         </ItemChangeNoticeLock>
@@ -409,7 +463,7 @@ const MakeMethodTools = ({
                   onClick={newVersionModal.onOpen}
                 >
                   <DropdownMenuIcon icon={<LuCirclePlus />} />
-                  New Version
+                  <Trans>New Version</Trans>
                 </DropdownMenuItem>
               </ItemChangeNoticeLock>
             )}
@@ -496,14 +550,15 @@ const MakeMethodTools = ({
 
       {liveMethod && (
         <DraftMethodNotice
-          draftVersion={activeMethod.version}
-          activeVersion={liveMethod.version}
+          draftName={nameOf(activeMethod)}
+          activeName={nameOf(liveMethod)}
+          action={activeAction(activeMethod)}
+          isPending={releasePending.has(activeMethod.id)}
           isDisabled={
             !permissions.has({ [ITEM_TYPE_PAGES[type]]: "Edit" }) ||
             isChangeNoticeLocked ||
-            notApprover
+            activeAction(activeMethod) === null
           }
-          notApprover={notApprover}
           lock={{
             changeNotices: openChangeNotices,
             isLocked: isChangeNoticeLocked
@@ -543,8 +598,10 @@ const MakeMethodTools = ({
                 <Alert variant="destructive" className="mt-4">
                   <LuTriangleAlert className="h-4 w-4" />
                   <AlertTitle>
-                    This will overwrite version {activeMethod.version} of this
-                    manufacturing method
+                    <Trans>
+                      This will overwrite the Draft {nameOf(activeMethod)} of
+                      this manufacturing method
+                    </Trans>
                   </AlertTitle>
                 </Alert>
                 <Item
@@ -630,7 +687,9 @@ const MakeMethodTools = ({
             <ModalHeader>
               <ModalTitle>Save Method</ModalTitle>
               <ModalDescription>
-                Save version {activeMethod.version} to another item's method
+                <Trans>
+                  Save {nameOf(activeMethod)} to another item's method
+                </Trans>
               </ModalDescription>
             </ModalHeader>
             <ModalBody>
@@ -729,7 +788,15 @@ const MakeMethodTools = ({
             <ModalBody>
               <Hidden name="copyFromId" />
               <Hidden name="activeVersionId" />
+              {/* Identity only: the new Draft is named by the label it takes when made Active. */}
+              <Hidden name="version" />
               <VStack spacing={4}>
+                <p className="text-sm text-muted-foreground">
+                  <Trans>
+                    The new version is a Draft copy of {nameOf(selectedVersion)}
+                    .
+                  </Trans>
+                </p>
                 {makeMethods.length == 1 && (
                   <Alert variant="warning">
                     <LuTriangleAlert className="h-4 w-4" />
@@ -740,14 +807,6 @@ const MakeMethodTools = ({
                     </AlertTitle>
                   </Alert>
                 )}
-                <Number
-                  name="version"
-                  label={t`New Version`}
-                  helperText={t`The new version number of the method`}
-                  minValue={maxVersion + 1}
-                  maxValue={100000}
-                  step={1}
-                />
               </VStack>
             </ModalBody>
             <ModalFooter>
@@ -762,27 +821,27 @@ const MakeMethodTools = ({
         </ModalContent>
       </Modal>
 
-      <Confirm
-        action={`${path.to.activeMethodVersion(
-          selectedVersion.id
-        )}?methodToReplace=${activeMethodId}`}
-        confirmText={t`Make Active`}
-        title={t`Set Version ${selectedVersion.version} as Active Version?`}
-        text={t`This will make this version read-only and replace any material make methods with this version.`}
-        isOpen={activeMethodModal.isOpen}
-        onSubmit={() => {
+      <ReleaseDialog
+        open={activeMethodModal.isOpen}
+        mode={
+          activeAction(selectedVersion) === "request" ? "request" : "activate"
+        }
+        makeMethodId={selectedVersion.id}
+        methodToReplace={activeMethodId ?? selectedVersion.id}
+        name={nameOf(selectedVersion)}
+        nextRelease={selectedVersion.nextRelease}
+        onClose={() => {
           activeMethodModal.onClose();
           // After it has closed: its title names the selected version.
           afterDialogCloses(() => setSelectedVersion(activeMethod));
         }}
-        onCancel={activeMethodModal.onClose}
       />
 
       <RolloutDialog
         key={rolloutVersion?.id}
         open={rolloutModal.isOpen}
         makeMethodId={rolloutVersion?.id ?? activeMethod.id}
-        version={rolloutVersion?.version ?? activeMethod.version}
+        versionLabel={(rolloutVersion ?? activeMethod).versionLabel}
         canUpgrade={permissions.has({ "production.jobs": "Edit" })}
         onClose={rolloutModal.onClose}
       />
@@ -796,21 +855,55 @@ const MakeMethodTools = ({
   );
 };
 
+// A version's name (`v1.1.0`); a Draft of another item, whose next label is
+// not read, has none and shows its status alone.
+function VersionName({ name }: { name: string | null }) {
+  if (!name) return null;
+  return <Badge variant="outline">{name}</Badge>;
+}
+
+// Why Make Active is not offered, under the menu item's label.
+function ActiveVersionNote({
+  notApprover,
+  isDraft,
+  isPending
+}: {
+  notApprover: boolean;
+  isDraft: boolean;
+  isPending: boolean;
+}) {
+  if (!notApprover) return null;
+  return (
+    <span className="text-xs text-muted-foreground">
+      {!isDraft ? (
+        <Trans>Only an approver of this item can make it active.</Trans>
+      ) : isPending ? (
+        <Trans>An approver of this item decides the release.</Trans>
+      ) : (
+        <Trans>An approver of this item decides.</Trans>
+      )}
+    </span>
+  );
+}
+
 // Shown on a Draft version while another version is Active: new jobs are made
 // from the Active one, so nothing edited here reaches them yet.
 function DraftMethodNotice({
-  draftVersion,
-  activeVersion,
+  draftName,
+  activeName,
+  action,
+  isPending,
   isDisabled,
-  notApprover,
   lock,
   onMakeActive
 }: {
-  draftVersion: number;
-  activeVersion: number;
+  draftName: string | null;
+  activeName: string | null;
+  /** `request`: an approval rule covers the item and the user does not approve it. */
+  action: "activate" | "request" | null;
+  /** The Draft's release waits on an approver. */
+  isPending: boolean;
   isDisabled: boolean;
-  /** An approval rule covers the item and the user does not approve it. */
-  notApprover: boolean;
   lock: { changeNotices: ChangeNoticeForItem[]; isLocked: boolean };
   onMakeActive: () => void;
 }) {
@@ -818,12 +911,16 @@ function DraftMethodNotice({
     <Alert variant="info">
       <LuInfo />
       <AlertTitle>
-        <Trans>New jobs use version {activeVersion}</Trans>
+        {activeName ? (
+          <Trans>New jobs use {activeName}</Trans>
+        ) : (
+          <Trans>New jobs use the Active version</Trans>
+        )}
       </AlertTitle>
       <AlertDescription>
         <Trans>
-          You are editing draft version {draftVersion}. Its changes reach new
-          jobs once it is the Active version.
+          You are editing the Draft {draftName}. Its changes reach new jobs once
+          it is the Active version.
         </Trans>
         <div className="mt-2">
           <ItemChangeNoticeLock
@@ -841,12 +938,26 @@ function DraftMethodNotice({
               isDisabled={isDisabled}
               onClick={onMakeActive}
             >
-              <Trans>Make Active</Trans>
+              {action === "request" || (action === null && isPending) ? (
+                <Trans>Request release</Trans>
+              ) : (
+                <Trans>Make Active</Trans>
+              )}
             </Button>
           </ItemChangeNoticeLock>
-          {notApprover && (
+          {isPending && (
             <p className="mt-1 text-xs text-muted-foreground">
-              <Trans>Only an approver of this item can make it active.</Trans>
+              {action === "activate" ? (
+                <Trans>
+                  A release is requested. Approve it in Requests, or make it
+                  Active.
+                </Trans>
+              ) : (
+                <Trans>
+                  Release requested. The Draft is read only until an approver
+                  decides.
+                </Trans>
+              )}
             </p>
           )}
         </div>

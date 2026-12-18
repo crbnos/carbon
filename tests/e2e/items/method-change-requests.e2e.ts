@@ -33,9 +33,9 @@ const pixel = {
 };
 
 test.describe("items.method-change-requests", () => {
-  // An approved change merges into a Draft version, never the Active one
-  // that new jobs are made from.
-  test("a change another person submits waits for the approver, then lands in the Draft version", async ({
+  // A Draft is a work copy: under an approval rule its edits save directly,
+  // and making it Active is the one request an approver decides.
+  test("an edit to a Draft saves under a rule, and its release waits for the approver", async ({
     carbon
   }) => {
     const { app, ui, page } = carbon;
@@ -45,7 +45,15 @@ test.describe("items.method-change-requests", () => {
     const step = unique(faker.commerce.productAdjective());
     const renamed = unique(faker.commerce.productAdjective());
 
-    // Version 1 has one operation with one step, and is the Active version.
+    // A rule names only people who can approve: an invitee joins first.
+    const approver = await carbon.employee.create({ employeeType: "Admin" });
+    const them = await approver.join();
+    await requireMethodChangeApproval(carbon, {
+      item: part.readableId,
+      approver: approver.name
+    });
+
+    // Under the rule, the part's first Draft has one operation with one step.
     await app.goto(`/x/part/${part.id}/details`);
     await openMethod(ui);
     await addMethodOperation(ui, process);
@@ -58,57 +66,50 @@ test.describe("items.method-change-requests", () => {
       image: pixel,
       parts: []
     });
-    const activeMethod = new URL(page.url()).pathname;
-    await app.goto(`/x/part/${part.id}/details`);
-    await page.getByRole("button", { name: /^V1\b/ }).first().click();
-    await page.getByRole("menuitem", { name: /^Version 1\b/ }).hover();
-    await ui.press("Set as Active Version");
-    await ui.press("Make Active", { saves: true });
+    const draft = new URL(page.url()).pathname;
 
-    const approver = await carbon.employee.create({ employeeType: "Admin" });
-    await requireMethodChangeApproval(carbon, {
-      item: part.readableId,
-      approver: approver.name
-    });
-
-    // The Admin is not on the rule: their change goes to the approver.
-    await app.goto(activeMethod);
-    await ui.sees("Version 1 · Active");
+    // The Admin is not on the rule, and still saves the Draft directly.
+    await app.goto(draft);
     await selectRow(ui, step);
     await ui.type("Name", renamed);
     await ui.press("Review and save");
-    const message = faker.lorem.sentence();
-    await ui.save(commit, { message });
-    await ui.sees("Submitted for approval");
+    await ui.save(commit, { message: faker.lorem.sentence() });
+    await ui.sees("Method saved");
 
-    const them = await approver.join();
-    await them.app.goto(activeMethod);
-    await them.page.getByRole("button", { name: /^Requests/ }).click();
-    const queue = them.ui.in("dialog", "Change requests");
-    await queue.sees(message);
-    await queue.choose("Merge into", "New version 2");
-    await queue.press("Approve all");
-    await them.ui.sees("1 request approved");
-
-    // The new version has the new name; the Active one keeps the old.
+    // Making it Active is a request, and the Draft locks until it is decided.
     await app.goto(`/x/part/${part.id}/details`);
-    await page.getByRole("button", { name: /^V1\b/ }).first().click();
-    const merged = await page
-      .getByRole("menuitem", { name: /^Version 2\b/ })
-      .getByRole("link")
-      .getAttribute("href");
-    await page.keyboard.press("Escape");
-    // The version menu links to the part page with the version as `?methodId=`.
-    const draftId = merged?.match(/[?&]methodId=([^&]+)/)?.[1];
-    if (!draftId) throw new Error("the part lists no version 2");
-    await app.goto(`/x/method/make/${draftId}`);
-    await ui.sees("Version 2 · Draft");
+    await page
+      .getByRole("button", { name: /^v1\.0\.0\b/ })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: /^v1\.0\.0\b/ }).hover();
+    // The item's name carries its description ("An approver of this item decides.").
+    await page.getByRole("menuitem", { name: /^Request Release/ }).click();
+    const note = faker.lorem.sentence();
+    await ui.type("What changed and why", note);
+    await ui.in("dialog").press("Request release");
+    await ui.sees("Release requested");
+    await app.goto(draft);
+    // The lock bar: only its author may withdraw the request.
+    await ui.sees("Withdraw");
+
+    await them.app.goto(draft);
+    await them.page.getByRole("button", { name: /^Requests/ }).click();
+    const queue = them.ui.in("dialog", "Release requests");
+    // A request's row reads its label, size and note: open it by the note.
+    await them.page
+      .getByRole("dialog", { name: "Release requests" })
+      .getByRole("button", { name: note })
+      .click();
+    await queue.press("Approve and release v1.0.0");
+    await them.ui.sees("Release approved");
+
+    // The version is Active with the new name, and read only.
+    await app.goto(draft);
+    await ui.sees(
+      "This version is Active, so it is read only. Make a new version to change it."
+    );
     await ui.in("tree").sees(renamed);
     await ui.in("tree").lacks(step);
-
-    await app.goto(activeMethod);
-    await ui.sees("Version 1 · Active");
-    await ui.in("tree").sees(step);
-    await ui.in("tree").lacks(renamed);
   });
 });

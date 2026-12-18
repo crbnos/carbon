@@ -38,6 +38,7 @@ import {
 } from "../../items.utils";
 import {
   Field,
+  VisibleField,
   options,
   RichTextField,
   Section,
@@ -107,6 +108,7 @@ export function OperationFields({
             }}
           />
         </Field>
+        <VisibleField className="@md:col-span-2" />
         <Field name="processId" label={t`Process`}>
           <Process
             name="processId"

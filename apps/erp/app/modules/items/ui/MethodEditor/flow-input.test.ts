@@ -148,6 +148,25 @@ describe("flowInputOf", () => {
     expect(operations.map((op) => op.key)).toEqual([OP20]);
   });
 
+  it("leaves an operation that is off out, with its steps, and keeps the others' numbers", () => {
+    const { operations, offOperationKeys, offStepIds } = input((model) =>
+      setFields(model, OP10, { active: false })
+    );
+    expect(operations.map((op) => [op.key, op.number])).toEqual([[OP20, 2]]);
+    expect([...offOperationKeys]).toEqual([OP10]);
+    expect([...offStepIds]).toEqual([]);
+    const offJoin = input((model) => setFields(model, OP20, { active: false }));
+    expect([...offJoin.offStepIds]).toEqual(["s20"]);
+  });
+
+  it("leaves a step that is off out of its operation", () => {
+    const { operations, offStepIds } = input((model) =>
+      setFields(model, "step:L-s20", { active: false })
+    );
+    expect(operations[1]!.steps).toEqual([]);
+    expect([...offStepIds]).toEqual(["s20"]);
+  });
+
   it("takes a Make part's child method from the row or the document", () => {
     const fromDocument = input().operations[1]!.parts[0]!;
     expect(fromDocument).toMatchObject({
@@ -218,5 +237,9 @@ describe("flowInputOf", () => {
     expect(keys()).toEqual([OP10, null, null]);
     // A deleted operation keeps its key, so the flow can tell it is gone.
     expect(keys((model) => deleteRows(model, [OP10]))[0]).toBe(OP10);
+    // So does one that is off.
+    expect(keys((model) => setFields(model, OP10, { active: false }))[0]).toBe(
+      OP10
+    );
   });
 });

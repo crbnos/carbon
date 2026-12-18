@@ -64,6 +64,7 @@ import {
   LuTablet,
   LuTruck
 } from "react-icons/lu";
+import { useShallow } from "zustand/react/shallow";
 import { MethodItemTypeIcon } from "~/components/Icons";
 import { useResizeObserver } from "~/hooks/useResizeObserver";
 import { useItems } from "~/stores";
@@ -95,6 +96,7 @@ import {
 import {
   EMPTY_KEYS,
   groupKey,
+  isOff,
   type MethodModel,
   type RowKey,
   rowValues
@@ -237,29 +239,32 @@ function readOperation(
     duration: durations.duration,
     workInstruction: json(op.workInstruction),
     // The row key is the id: a step added here has no database id yet.
-    steps: children(opKey, "step").map((key, index) => {
-      const step = values(key);
-      return {
-        id: key,
-        name: text(step.name),
-        type: (step.type as StepType | null) ?? "Task",
-        description: json(step.description),
-        minValue: numberOrNull(step.minValue),
-        maxValue: numberOrNull(step.maxValue),
-        unitOfMeasureCode: text(step.unitOfMeasureCode) || null,
-        sortOrder: index,
-        slides: children(key, "slide").map((slideKey, slideIndex) => {
-          const slide = values(slideKey);
-          return {
-            id: slideKey,
-            imagePath: text(slide.imagePath) || null,
-            caption: text(slide.caption) || null,
-            sortOrder: slideIndex,
-            annotations: slide.annotations
-          };
-        })
-      };
-    }),
+    // A step that is off is left off the job, so the operator never sees it.
+    steps: children(opKey, "step")
+      .filter((key) => values(key).active !== false)
+      .map((key, index) => {
+        const step = values(key);
+        return {
+          id: key,
+          name: text(step.name),
+          type: (step.type as StepType | null) ?? "Task",
+          description: json(step.description),
+          minValue: numberOrNull(step.minValue),
+          maxValue: numberOrNull(step.maxValue),
+          unitOfMeasureCode: text(step.unitOfMeasureCode) || null,
+          sortOrder: index,
+          slides: children(key, "slide").map((slideKey, slideIndex) => {
+            const slide = values(slideKey);
+            return {
+              id: slideKey,
+              imagePath: text(slide.imagePath) || null,
+              caption: text(slide.caption) || null,
+              sortOrder: slideIndex,
+              annotations: slide.annotations
+            };
+          })
+        };
+      }),
     parameters: children(opKey, "parameter").map((key) => {
       const parameter = values(key);
       return {
@@ -288,19 +293,29 @@ function PreviewStage({
   className?: string;
 }) {
   const { t } = useLingui();
-  const operations = useChildren(null, "operation");
+  const allOperations = useChildren(null, "operation");
+  // An operation that is off is left off the job: the switcher skips it.
+  const operations = useMethodEditor(
+    useShallow((s) => allOperations.filter((key) => !isOff(s.model, key)))
+  );
+  const offSelected =
+    operation !== null &&
+    allOperations.includes(operation) &&
+    !operations.includes(operation);
   const [device, setDevice] = useState<Device>("tablet");
   // Each run is a fresh sample job: its key drops what was recorded.
   const [run, setRun] = useState(0);
   const typing = useTyping();
 
-  const opKey =
-    (operation && operations.includes(operation) ? operation : null) ??
-    operations.find((key) => changed?.has(key)) ??
-    operations[0] ??
-    null;
+  const opKey = offSelected
+    ? null
+    : ((operation && operations.includes(operation) ? operation : null) ??
+      operations.find((key) => changed?.has(key)) ??
+      operations[0] ??
+      null);
   // The editor pane shows the operation on screen: when the preview chose it
-  // (nothing was selected, or the selection left it), select it.
+  // (nothing was selected, or the selection left it), select it. An operation
+  // that is off stays selected, so it can be turned back on.
   useEffect(() => {
     if (opKey && opKey !== operation) onOperation(opKey);
   }, [opKey, operation, onOperation]);
@@ -380,6 +395,13 @@ function PreviewStage({
             )}
           </DeviceStage>
         </div>
+      ) : offSelected ? (
+        <p className="p-6 text-sm text-muted-foreground">
+          <Trans>
+            This operation is invisible. Jobs made from this method leave it
+            out, so the shop floor never shows it.
+          </Trans>
+        </p>
       ) : (
         <p className="p-6 text-sm text-muted-foreground">
           <Trans>Add an operation to see it on the shop floor.</Trans>

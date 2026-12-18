@@ -1168,6 +1168,8 @@ export async function getJobMakeMethod(
 export type MethodVersion = {
   version: number;
   status: Database["public"]["Enums"]["makeMethodStatus"] | null;
+  /** Its release label (`1.2.0`); null before its first release. */
+  versionLabel?: string | null;
 };
 
 /**
@@ -1184,7 +1186,7 @@ export async function getMethodVersion(
   const version = Number(jobMakeMethod.version);
   const { data, error } = await client
     .from("makeMethod")
-    .select("status")
+    .select("status, versionLabel")
     .eq("itemId", jobMakeMethod.itemId)
     .eq("version", jobMakeMethod.version)
     .eq("companyId", companyId)
@@ -1198,7 +1200,11 @@ export async function getMethodVersion(
     });
     return { version, status: null };
   }
-  return { version, status: data?.status ?? null };
+  return {
+    version,
+    status: data?.status ?? null,
+    versionLabel: data?.versionLabel ?? null
+  };
 }
 
 /**

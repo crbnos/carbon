@@ -1446,6 +1446,43 @@ async function buildEventContent(
         };
       }
 
+      if (opts.documentType === "methodRelease") {
+        const version = await client
+          .from("makeMethod")
+          .select(
+            "version, versionLabel, releaseNote, item(readableIdWithRevision)"
+          )
+          .eq("id", documentId)
+          .eq("companyId", opts.companyId)
+          .maybeSingle();
+
+        if (version.error || !version.data) {
+          logger.error(
+            "Failed to retrieve method version for approval notification",
+            { error: version.error }
+          );
+          return {
+            description: `Method release ${docPhrase}`,
+            details: []
+          };
+        }
+
+        const item = version.data.item?.readableIdWithRevision ?? "";
+        const label = version.data.versionLabel
+          ? `v${version.data.versionLabel}`
+          : `version ${version.data.version}`;
+        return {
+          description: `Release of ${item} ${label} ${docPhrase}`.replace(
+            /\s+/g,
+            " "
+          ),
+          reference: item || undefined,
+          details: buildDetails([
+            { label: "Release note", value: version.data.releaseNote }
+          ])
+        };
+      }
+
       if (opts.documentType === "methodChangeRequest") {
         // The document id is "<rootType>:<rootId>:<requestId>", so the link
         // can open the method; the request is read by its own id.

@@ -739,12 +739,9 @@ export const roboticsPurchasing: PurchasingData = {
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },
     { supplier: "Voltaic Drive Systems", requestedOffset: -4 },
     {
-      methodChange: {
+      methodRelease: {
         item: "ARM-LINK-001",
-        operation: 1,
-        description: "Install J2/J3 drive modules and torque-mark the bolts",
-        message:
-          "Torque-mark the drive module bolts so the next station can see they were checked."
+        note: "Torque-mark the drive module bolts so the next station can see they were checked."
       },
       requestedOffset: -2
     }

@@ -1724,17 +1724,6 @@ function requireBaseValues(
   }
 }
 
-/** Where an approval merges an item's change: a Draft version, or a new copy of the request's version. */
-const methodMergeTargetFields = {
-  targetMakeMethodId: z.string().min(1).optional(),
-  newVersion: z.literal(true).optional()
-};
-
-const oneMergeTarget = (v: {
-  targetMakeMethodId?: string;
-  newVersion?: true;
-}) => !(v.targetMakeMethodId && v.newVersion);
-
 export const methodChangeRequestSubmitValidator = methodDraftValidator
   .extend({
     root: methodChangeRequestRootValidator,
@@ -1743,13 +1732,8 @@ export const methodChangeRequestSubmitValidator = methodDraftValidator
       .trim()
       .min(1, { message: "Say what changed and why" })
       .max(500),
-    /** An approver's save: approve at once (the target is ignored for a job). */
-    approve: z
-      .object(methodMergeTargetFields)
-      .refine(oneMergeTarget, {
-        message: "Pick a version or a new version, not both"
-      })
-      .optional(),
+    /** An approver's save: approve at once. */
+    approve: z.object({}).optional(),
     /** A retry with the same key returns the request the first call opened. */
     idempotencyKey: z.string().min(1).max(200).optional()
   })
@@ -1772,8 +1756,7 @@ export const methodChangeApproveValidator = z
      */
     resolutions: z
       .record(z.string().min(1), z.enum(["current", "request"]))
-      .optional(),
-    ...methodMergeTargetFields
+      .optional()
   })
   .refine((v) => !v.rows || v.requestIds.length === 1, {
     message: "Pick rows of one request only",
@@ -1782,10 +1765,6 @@ export const methodChangeApproveValidator = z
   .refine((v) => !v.resolutions || v.requestIds.length === 1, {
     message: "Resolve conflicts one request at a time",
     path: ["resolutions"]
-  })
-  .refine(oneMergeTarget, {
-    message: "Pick a version or a new version, not both",
-    path: ["newVersion"]
   });
 
 export const methodChangeDecisionValidator = z.object({
@@ -1818,7 +1797,7 @@ export const methodCommitFieldsValidator = z.object({
 export const methodCommitPreviewValidator = methodCommitFieldsValidator
   .pick({ baseRevision: true, changes: true })
   .extend({
-    /** A change request's dry run: the version it was made on may be Active. */
+    /** A job method change request's dry run. */
     proposal: z.boolean().default(false)
   });
 

@@ -1362,6 +1362,9 @@ msgstr "{label} — अगला खोलने के लिए क्लि�
 msgid "{label} · changed"
 msgstr "{label} · बदला गया"
 
+msgid "{label} change"
+msgstr "{label} परिवर्तन"
+
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} को दस्तावेज़, जर्नल या डिफ़ॉल्ट खातों द्वारा उपयोग किया जाता है, इसलिए इसे हटाया नहीं जा सकता।"
 
@@ -1785,6 +1788,10 @@ msgstr "{waitingJobs, plural, =0 {कोई भी खुला जॉब पा
 
 msgid "{warnings} need a follow-up"
 msgstr "{warnings} को अनुवर्ती की आवश्यकता है"
+
+#. placeholder {0}: state.versionLabel
+msgid "{who} asked to release v{0}. It is read only until an approver decides."
+msgstr "{who} ने v{0} जारी करने का अनुरोध किया है। अनुमोदक निर्णय लेने तक यह केवल पढ़ने योग्य है।"
 
 msgid "{who} commented on {element}"
 msgstr "{who} ने {element} पर टिप्पणी की"
@@ -2719,6 +2726,9 @@ msgstr "एक आवर्ती पंक्ति हर अवधि मे�
 msgid "A referenced record does not exist."
 msgstr "एक संदर्भित रिकॉर्ड मौजूद नहीं है।"
 
+msgid "A release is requested. Approve it in Requests, or make it Active."
+msgstr "जारी करने का अनुरोध किया गया है। इसे अनुरोध में अनुमोदित करें, या सक्रिय करें।"
+
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "एक किराया समझौता सक्रिय होने के लिए कंपनी की मूल मुद्रा में होना चाहिए। पहले समझौते की मुद्रा बदलें।"
 
@@ -2745,6 +2755,12 @@ msgstr "एक राजस्व विधि जो मूल्य × ला�
 
 msgid "A revenue method that recognizes the billable items of the work posted by the month end, less written-off items."
 msgstr "एक राजस्व विधि जो माह के अंत तक पोस्ट किए गए काम की बिलिंग योग्य वस्तुओं को स्वीकार करती है, लिखित-बंद वस्तुओं को कम करके।"
+
+msgid "A rework path goes back to an invisible operation."
+msgstr "पुनः कार्य पथ एक अदृश्य ऑपरेशन पर वापस जाता है।"
+
+msgid "A rework path is triggered by an invisible step."
+msgstr "पुनः कार्य पथ एक अदृश्य चरण से शुरू होता है।"
 
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "एक जारी जॉब पर एक रूटिंग चरण, जॉब की अपनी ऑपरेशन की प्रति, एक स्थिति ले जाता है जो फ़्लोर को करने के लिए कार्य करता है।"
@@ -4562,6 +4578,15 @@ msgstr "एक गैर-अनुरूपता पर एक अनुमो�
 msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
 msgstr "क्रय आदेश को स्वीकृति देने से पहले एक अनुमोदक के पास खाता → प्रोफ़ाइल में हस्ताक्षर होना चाहिए। क्रय आदेश PDF उस व्यक्ति के हस्ताक्षर को प्रिंट करता है जिसने इसे स्वीकृति दी।"
 
+msgid "An approver of this item decides the release."
+msgstr "इस आइटम का एक अनुमोदक जारी करने का निर्णय लेता है।"
+
+msgid "An approver of this item decides."
+msgstr "इस आइटम का एक अनुमोदक निर्णय लेता है।"
+
+msgid "An approver of this item decides. The Draft is read only until then."
+msgstr "इस आइटम का एक अनुमोदक निर्णय लेता है। तब तक ड्राफ्ट केवल पढ़ने योग्य है।"
+
 msgid "An approver with no signature on file is asked to add one before they approve."
 msgstr "फाइल पर कोई हस्ताक्षर न होने वाले एक अनुमोदक को अनुमोदन से पहले एक जोड़ने के लिए कहा जाता है।"
 
@@ -4648,6 +4673,12 @@ msgstr "एक एकीकरण या एक कस्टम परिवर�
 
 msgid "An International Bank Account Number: one string holding the country, bank, branch, and account, with two check digits. Because it already identifies the bank, countries that use it need no separate routing code."
 msgstr "एक अंतर्राष्ट्रीय बैंक खाता संख्या: एक स्ट्रिंग जो देश, बैंक, शाखा और खाते को धारण करती है, दो जांच अंकों के साथ। क्योंकि यह पहले से ही बैंक की पहचान करती है, जो देश इसका उपयोग करते हैं उन्हें कोई अलग रूटिंग कोड की आवश्यकता नहीं है।"
+
+msgid "An invisible operation stays on the method; jobs and quotes leave it out."
+msgstr "अदृश्य ऑपरेशन विधि में बना रहता है; जॉब और कोटेशन इसे छोड़ देते हैं।"
+
+msgid "An invisible step stays on the method; jobs and quotes leave it out."
+msgstr "अदृश्य चरण विधि में बना रहता है; जॉब और कोटेशन इसे छोड़ देते हैं।"
 
 msgid "An invitation is pending. They become active once they accept it."
 msgstr "एक आमंत्रण लंबित है। वे सक्रिय हो जाते हैं एक बार जब वे इसे स्वीकार करते हैं।"
@@ -5130,6 +5161,10 @@ msgstr "अनुमोदित करें और हटाएँ"
 
 msgid "Approve and Delete"
 msgstr "अनुमोदित करें और हटाएँ"
+
+#. placeholder {0}: state.versionLabel
+msgid "Approve and release v{0}"
+msgstr "v{0} को अनुमोदित करें और जारी करें"
 
 msgid "Approve every matching purchase order"
 msgstr "मिलते-जुलते हर क्रय आदेश को अनुमोदित करें"
@@ -8109,9 +8144,6 @@ msgstr "एक टूल चुनें"
 
 msgid "Choose a value for each conflict, then continue."
 msgstr "हर टकराव के लिए एक मान चुनें, फिर आगे बढ़ें।"
-
-msgid "Choose a version"
-msgstr "एक संस्करण चुनें"
 
 msgid "Choose an item"
 msgstr "एक आइटम चुनें"
@@ -12801,6 +12833,9 @@ msgstr "डुप्लिकेट करें"
 msgid "Duplicate to..."
 msgstr "...को डुप्लिकेट करें"
 
+msgid "Duplicate Version"
+msgstr "संस्करण डुप्लिकेट करें"
+
 msgid "Duration"
 msgstr "अवधि"
 
@@ -15743,6 +15778,9 @@ msgstr "<0>{fromReadableId}</0> से"
 msgid "from a change request"
 msgstr "परिवर्तन अनुरोध से"
 
+msgid "From a Draft version · {changes, plural, one {# change} other {# changes}}"
+msgstr "ड्राफ्ट संस्करण से · {changes, plural, one {# परिवर्तन} other {# परिवर्तन}}"
+
 msgid "From and To are the same storage unit"
 msgstr "\"से\" और \"तक\" एक ही भंडारण इकाई हैं"
 
@@ -15789,9 +15827,9 @@ msgstr "अगली बिलिंग अवधि से"
 msgid "From the part's bill of materials"
 msgstr "पार्ट की सामग्री सूची से"
 
-#. placeholder {0}: job.fromVersion
-msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
-msgstr "संस्करण {0} से · {changes, plural, one {# बदलाव} other {# बदलाव}}"
+#. placeholder {0}: job.fromVersionLabel
+msgid "From v{0} · {changes, plural, one {# change} other {# changes}}"
+msgstr "v{0} से · {changes, plural, one {# परिवर्तन} other {# परिवर्तन}}"
 
 msgid "From:"
 msgstr "से:"
@@ -17659,6 +17697,9 @@ msgstr "इन्वेंटरी मूल्यांकन"
 msgid "Inventory, as finished goods"
 msgstr "इन्वेंटरी, तैयार माल के रूप में"
 
+msgid "Invisible"
+msgstr "अदृश्य"
+
 msgid "Invite"
 msgstr "आमंत्रित करें"
 
@@ -18206,6 +18247,9 @@ msgstr "इसकी राशियां वापस चली जाती �
 
 msgid "Its design may change before the change notice is released."
 msgstr "इसकी डिजाइन परिवर्तन सूचना जारी होने से पहले बदल सकती है।"
+
+msgid "Its operation is invisible, so jobs and quotes leave this step out too."
+msgstr "इसका ऑपरेशन अदृश्य है, इसलिए जॉब और कोटेशन इस चरण को भी छोड़ देते हैं।"
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "इसका Ramp ऐप बदला गया था या सहेजा नहीं गया। Ramp को फिर से कनेक्ट करें।"
@@ -18932,6 +18976,9 @@ msgstr "बाईं ओर की वस्तु"
 #. placeholder {0}: index + 1
 msgid "Left item {0}"
 msgstr "बायाँ आइटम {0}"
+
+msgid "Left off the jobs and quotes made from this method"
+msgstr "इस विधि से बने जॉब और कोटेशन से छोड़ा गया"
 
 msgid "Left to invoice"
 msgstr "चालान करने के लिए बाकी"
@@ -19733,8 +19780,14 @@ msgstr "रखरखाव जो स्टेशन को ऑफलाइन �
 msgid "Maintenance Type"
 msgstr "रखरखाव प्रकार"
 
+msgid "Major"
+msgstr "प्रमुख"
+
 msgid "Major Part of Economic Life (%)"
 msgstr "आर्थिक जीवन का मुख्य भाग (%)"
+
+msgid "Major: an operation or step added, removed, moved or turned off."
+msgstr "प्रमुख: कोई ऑपरेशन या चरण जोड़ा, हटाया, स्थानांतरित या बंद किया गया।"
 
 msgid "Make"
 msgstr "बनाएं"
@@ -19749,6 +19802,9 @@ msgstr "इस कार्य के लिए {0} बनाएं"
 
 msgid "Make {amount} for {date}"
 msgstr "{date} के लिए {amount} का निर्माण करें"
+
+msgid "Make {name} Active?"
+msgstr "{name} को सक्रिय करें?"
 
 msgid "Make {quantity}"
 msgstr "{quantity} बनाएं"
@@ -19767,6 +19823,9 @@ msgstr "डिफ़ॉल्ट बनाएं"
 
 msgid "Make Inactive"
 msgstr "निष्क्रिय करें"
+
+msgid "Make invisible"
+msgstr "अदृश्य बनाएँ"
 
 msgid "Make items cannot be invoiced directly. Change method to Pick to continue."
 msgstr "निर्माण आइटम को सीधे चालान नहीं किया जा सकता। जारी रखने के लिए विधि को पिकिंग में बदलें।"
@@ -19801,6 +19860,9 @@ msgstr "अंतिम निर्णय लें - आगे बढ़ें
 msgid "Make the go / no-go decision"
 msgstr "जाएं / न जाएं का निर्णय लें"
 
+msgid "Make this version Active?"
+msgstr "इस संस्करण को सक्रिय करें?"
+
 msgid "Make to Asset"
 msgstr "परिसंपत्ति के लिए निर्माण"
 
@@ -19813,6 +19875,9 @@ msgstr "ट्रैक किए गए इकाइयों को फिर 
 #. placeholder {0}: instruction.version
 msgid "Make version {0} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it."
 msgstr "क्या संस्करण {0} को सक्रिय किया जाए? यह इसे प्रकाशित करता है, वर्तमान सक्रिय संस्करण को अभिलेखित करता है, और उड़ान में जॉब ऑपरेशन को इसकी ओर पुनः निर्देशित करता है।"
+
+msgid "Make visible"
+msgstr "दृश्य बनाएँ"
 
 msgid "Makes this document active again."
 msgstr "यह दस्तावेज़ फिर से सक्रिय करता है।"
@@ -20340,9 +20405,6 @@ msgstr "व्यापारी"
 msgid "Merge {0} lots"
 msgstr "{0} लॉट मर्ज करें"
 
-msgid "Merge into"
-msgstr "इसमें विलय करें"
-
 msgid "Merge output lots"
 msgstr "आउटपुट लॉट्स को मर्ज करें"
 
@@ -20381,6 +20443,9 @@ msgstr "विधि ऑपरेशन"
 
 msgid "Method Operations"
 msgstr "विधि ऑपरेशन"
+
+msgid "Method release"
+msgstr "विधि जारी करना"
 
 msgid "Method Revision"
 msgstr "तरीका रिवीजन"
@@ -20480,6 +20545,12 @@ msgstr "न्यूनतम ऑर्डर:"
 
 msgid "Minimum Reserve Quantity"
 msgstr "न्यूनतम आरक्षित मात्रा"
+
+msgid "Minor"
+msgstr "मामूली"
+
+msgid "Minor: values, settings, parts or tools changed."
+msgstr "मामूली: मान, सेटिंग्स, पार्ट्स या टूल बदले गए।"
 
 msgid "Minute"
 msgstr "मिनट"
@@ -21302,8 +21373,11 @@ msgstr "नया आइटम समूह"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} के लिए नया आइटम नाम"
 
-msgid "New jobs use version {activeVersion}"
-msgstr "नए जॉब संस्करण {activeVersion} का उपयोग करते हैं"
+msgid "New jobs use {activeName}"
+msgstr "नए जॉब {activeName} का उपयोग करते हैं"
+
+msgid "New jobs use the Active version"
+msgstr "नए जॉब सक्रिय संस्करण का उपयोग करते हैं"
 
 msgid "New Kanban"
 msgstr "नया कानबन"
@@ -21565,9 +21639,6 @@ msgstr "नया मान"
 
 msgid "New Version"
 msgstr "नया संस्करण"
-
-msgid "New version {next}"
-msgstr "नया संस्करण {next}"
 
 msgid "New Warehouse Transfer"
 msgstr "नया गोदाम स्थानांतरण"
@@ -22635,6 +22706,9 @@ msgstr "कोई रिकॉर्ड नहीं मिला"
 msgid "No reference image"
 msgstr "कोई संदर्भ छवि नहीं"
 
+msgid "No release has been requested."
+msgstr "जारी करने का कोई अनुरोध नहीं किया गया है।"
+
 msgid "No remaining entities to inspect."
 msgstr "निरीक्षण के लिए कोई शेष इकाई नहीं है।"
 
@@ -23216,6 +23290,9 @@ msgstr "{title} के लिए नोट्स"
 msgid "Notes from {0}"
 msgstr "{0} के नोट"
 
+msgid "Notes from the approver"
+msgstr "अनुमोदक के नोट"
+
 msgid "Nothing"
 msgstr "कुछ नहीं"
 
@@ -23224,6 +23301,9 @@ msgstr "कुछ भी असाइन नहीं किया गया: �
 
 msgid "Nothing can work on this result."
 msgstr "इस परिणाम पर कुछ नहीं कर सकता।"
+
+msgid "Nothing changes from the Active version."
+msgstr "सक्रिय संस्करण से कुछ नहीं बदलता।"
 
 msgid "Nothing changes on the shop floor until you save."
 msgstr "सहेजने तक शॉप फ्लोर पर कुछ नहीं बदलता।"
@@ -24968,6 +25048,12 @@ msgstr "एक YouTube वीडियो लिंक पेस्ट करे
 
 msgid "Paste the metadata XML if your identity provider does not publish a metadata URL"
 msgstr "मेटाडेटा XML को पेस्ट करें यदि आपका आइडेंटिटी प्रदाता मेटाडेटा URL प्रकाशित नहीं करता है"
+
+msgid "Patch"
+msgstr "पैच"
+
+msgid "Patch: only words changed."
+msgstr "पैच: केवल शब्द बदले गए।"
 
 msgid "Path"
 msgstr "पथ"
@@ -27958,6 +28044,10 @@ msgstr "उद्धरण अस्वीकार करें"
 msgid "Reject Time"
 msgstr "समय को अस्वीकार करें"
 
+#. placeholder {0}: state.versionLabel
+msgid "Reject v{0}"
+msgstr "v{0} अस्वीकार करें"
+
 msgid "Rejected"
 msgstr "अस्वीकृत"
 
@@ -27993,6 +28083,9 @@ msgstr "जारी करें"
 
 msgid "Release {unitLabel}"
 msgstr "{unitLabel} को जारी करें"
+
+msgid "Release approved"
+msgstr "जारी करना अनुमोदित"
 
 msgid "Release Batch"
 msgstr "बैच जारी करें"
@@ -28038,6 +28131,21 @@ msgstr "जॉब को जारी करें"
 msgid "Release purchase order {target} by {date}"
 msgstr "क्रय आदेश {target} को {date} तक जारी करें"
 
+msgid "Release request rejected"
+msgstr "जारी करने का अनुरोध अस्वीकृत"
+
+msgid "Release request withdrawn"
+msgstr "जारी करने का अनुरोध वापस लिया गया"
+
+msgid "Release requested"
+msgstr "जारी करने का अनुरोध किया गया"
+
+msgid "Release requested. The Draft is read only until an approver decides."
+msgstr "जारी करने का अनुरोध किया गया। अनुमोदक निर्णय लेने तक ड्राफ्ट केवल पढ़ने योग्य है।"
+
+msgid "Release requests"
+msgstr "जारी करने के अनुरोध"
+
 msgid "Release unit"
 msgstr "इकाई को जारी करें"
 
@@ -28062,6 +28170,18 @@ msgstr "जारी रिवीजन लॉक है"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "समस्याओं के साथ जारी: {0}"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Major change."
+msgstr "v{0} जारी करेगा, एक बड़ा बदलाव।"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Minor change."
+msgstr "v{0} जारी करेगा, एक छोटा बदलाव।"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Patch."
+msgstr "v{0} जारी करेगा, एक पैच।"
 
 msgid "Releasing a job creates its picking list"
 msgstr "जॉब जारी करने पर उसकी पिकिंग सूची बनती है"
@@ -28649,6 +28769,15 @@ msgstr "कोटेशन का अनुरोध करें"
 msgid "Request rejected"
 msgstr "अनुरोध अस्वीकृत"
 
+msgid "Request release"
+msgstr "जारी करने का अनुरोध करें"
+
+msgid "Request Release"
+msgstr "जारी करने का अनुरोध करें"
+
+msgid "Request release of {name}"
+msgstr "{name} को जारी करने का अनुरोध करें"
+
 msgid "Request updated"
 msgstr "अनुरोध अपडेट किया गया"
 
@@ -28672,6 +28801,9 @@ msgstr "अनुरोध"
 
 msgid "Requests per minute"
 msgstr "प्रति मिनट अनुरोध"
+
+msgid "Requests to make a Draft version Active, newest first."
+msgstr "ड्राफ्ट संस्करण को सक्रिय करने के अनुरोध, सबसे नए पहले।"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "साइन इन करते समय ऑथेंटिकेटर ऐप से 6-अंकीय कोड की आवश्यकता है।"
@@ -29409,9 +29541,6 @@ msgstr "रिवीजन"
 msgid "Revision {0}"
 msgstr "रिवीजन {0}"
 
-msgid "Revision {revision}"
-msgstr "रिवीजन {revision}"
-
 msgid "Revision status"
 msgstr "रिवीजन स्थिति"
 
@@ -29558,8 +29687,8 @@ msgstr "नई कर्मचारियों के लिए डिफ़�
 msgid "Roll Out to Jobs"
 msgstr "जॉब्स में लागू करें"
 
-msgid "Roll Out Version {version} to Jobs"
-msgstr "संस्करण {version} को जॉब्स में लागू करें"
+msgid "Roll Out v{versionLabel} to Jobs"
+msgstr "v{versionLabel} को जॉब में रोल आउट करें"
 
 msgid "Roll secret"
 msgstr "रहस्य को रोल करें"
@@ -29981,6 +30110,10 @@ msgstr "सहेजें"
 #. placeholder {0}: formatDurationMilliseconds(saving, { style: "short" })
 msgid "save {0}"
 msgstr "सहेजें {0}"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "Save {0} to another item's method"
+msgstr "{0} को किसी दूसरे आइटम की विधि में सहेजें"
 
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {# परिवर्तन सहेजें} other {# परिवर्तन सहेजें}}"
@@ -31278,6 +31411,9 @@ msgstr "प्राप्ति से जोड़ने के लिए इ�
 msgid "Set a target"
 msgstr "लक्ष्य निर्धारित करें"
 
+msgid "Set as Active Version"
+msgstr "सक्रिय संस्करण के रूप में सेट करें"
+
 msgid "Set at activation"
 msgstr "सक्रियण पर सेट करें"
 
@@ -31390,10 +31526,6 @@ msgstr "आयात उपकरण और LLM सहायता के सा
 
 msgid "Set up your resources and settings"
 msgstr "अपने संसाधन और सेटिंग्स सेट करें"
-
-#. placeholder {0}: selectedVersion.version
-msgid "Set Version {0} as Active Version?"
-msgstr "संस्करण {0} को सक्रिय संस्करण के रूप में सेट करें?"
 
 msgid "Set your default location in profile settings to pick a storage unit."
 msgstr "एक भंडारण इकाई चुनने के लिए प्रोफ़ाइल सेटिंग्स में अपना डिफ़ॉल्ट स्थान सेट करें।"
@@ -32252,8 +32384,8 @@ msgstr "कोई"
 msgid "Someone else just saved this template. Refresh to load their version, or keep editing to overwrite it when you save."
 msgstr "किसी और ने अभी यह टेम्पलेट सहेजा है। उनका संस्करण लोड करने के लिए रीफ़्रेश करें, या सहेजते समय इसे ओवरराइट करने के लिए संपादन जारी रखें।"
 
-msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on revision {caughtUp}."
-msgstr "आपके काम के दौरान किसी ने यह विधि सहेजी। आपके बदलाव उनके बदलावों से नहीं टकराते, इसलिए अब आपके बदलाव रिवीजन {caughtUp} पर आधारित हैं।"
+msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on their save."
+msgstr "आपके काम के दौरान किसी ने यह विधि सहेजी। आपके बदलाव उनके बदलावों को नहीं छूते, इसलिए अब आपके बदलाव उनके सहेजे गए संस्करण पर आधारित हैं।"
 
 msgid "Someone who can update accounting has to enter what it cost to make before it can be capitalized."
 msgstr "जो कोई भी लेखांकन को अपडेट कर सकता है, उसे इसे पूंजीकृत करने से पहले इसे बनाने की लागत दर्ज करनी होगी।"
@@ -35053,11 +35185,12 @@ msgstr "इस लाइन पर प्रति यूनिट मूल्�
 msgid "The net investment is more than the fair value"
 msgstr "शुद्ध निवेश उचित मूल्य से अधिक है"
 
+#. placeholder {0}: nameOf(selectedVersion)
+msgid "The new version is a Draft copy of {0}."
+msgstr "नया संस्करण {0} की ड्राफ्ट प्रति है।"
+
 msgid "The new version number of the document"
 msgstr "दस्तावेज़ का नया संस्करण संख्या"
-
-msgid "The new version number of the method"
-msgstr "विधि का नया संस्करण संख्या"
 
 msgid "The new version number of the procedure"
 msgstr "कार्यविधि की नई संस्करण संख्या"
@@ -35384,6 +35517,9 @@ msgstr "ट्रैक किए गए इकाइयों का रिक�
 
 msgid "The reference data everything else hangs off. Loads first."
 msgstr "संदर्भ डेटा जिस पर सब कुछ निर्भर करता है। पहले लोड होता है।"
+
+msgid "The release was not changed"
+msgstr "जारी करना नहीं बदला गया।"
 
 #. placeholder {0}: line.quantityToReceive
 #. placeholder {1}: line.purchaseUnitOfMeasureCode ?? ""
@@ -35764,6 +35900,9 @@ msgstr "इस कार्यविधि के लिए संस्कर�
 msgid "The version this request names was deleted"
 msgstr "इस अनुरोध में उल्लिखित संस्करण हटाया जा चुका है"
 
+msgid "The version was not made Active"
+msgstr "संस्करण को सक्रिय नहीं किया गया।"
+
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "वह दृश्य जहाँ से एक चरण चलता है; एक सहेजे गए दृश्य के बिना चरण अपने घटकों को फ्रेम करता है।"
 
@@ -36125,6 +36264,9 @@ msgstr "यह चालान लेखांकन कटओवर से प�
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "इस चालान को Stripe ग्राहक को बिल दिया जाएगा जो पहले से इस Carbon ग्राहक से जुड़ा हुआ है। इसके विवरण को बदलने के लिए, Stripe डैशबोर्ड में संपादित करें।"
 
+msgid "This is a <0/> change"
+msgstr "यह एक <0/> बदलाव है।"
+
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "यह एक नियंत्रित वातावरण है, इसलिए एक प्रमाणकर्ता ऐप की आवश्यकता है।"
 
@@ -36241,6 +36383,9 @@ msgstr "इस ऑपरेशन में कोई वर्क सेंट�
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "यह ऑपरेशन बैच में है लेकिन इसकी सामग्री दूसरों से मेल नहीं खाती — इसे निकालें, या पुष्टि करें कि यह एक साथ चलता है"
 
+msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
+msgstr "यह ऑपरेशन अदृश्य है। इस विधि से बने जॉब इसे छोड़ देते हैं, इसलिए शॉप फ्लोर पर यह कभी नहीं दिखता।"
+
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "आपके कार्यान्वयन हब के इस पृष्ठ को बनाया जा रहा है। कमांड सेंटर से शुरू करें जबकि हम इसे पूरा करते हैं।"
 
@@ -36312,6 +36457,9 @@ msgstr "यह वीडियो को हटाता है। कर्म�
 
 msgid "This removes their authenticator app, so their next sign-in only needs a magic link. Use this when they have lost access to their authenticator. It affects their sign-in for every company they belong to."
 msgstr "यह उनके प्रमाणीकरणकर्ता ऐप को निकालता है, इसलिए उनके अगले साइन-इन के लिए केवल एक जादुई लिंक की आवश्यकता होती है। जब वे अपने प्रमाणीकरणकर्ता तक पहुंच खो गए हों तो इसका उपयोग करें। यह उनके साइन-इन को उन सभी कंपनियों के लिए प्रभावित करता है जिनसे वे संबंधित हैं।"
+
+msgid "This request is decided."
+msgstr "इस अनुरोध पर निर्णय हो चुका है।"
 
 msgid "This resets {resets} edited invoices from {effectiveDate}"
 msgstr "यह {resets} संपादित चालान {effectiveDate} से रीसेट करता है।"
@@ -36423,6 +36571,10 @@ msgstr "अनुरोध के दौरान यह संस्करण �
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "अनुरोध के दौरान यह संस्करण बदल गया। अनुमोदक तय करता है कि क्या रखना है।"
 
+#. placeholder {0}: head.status
+msgid "This version is {0}, so it is read only. Make a new version to change it."
+msgstr "यह संस्करण {0} है, इसलिए यह केवल पढ़ने के लिए है। इसे बदलने के लिए नया संस्करण बनाएँ।"
+
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "यह संस्करण एक ड्राफ्ट है। प्रकाशित करने पर यह सक्रिय हो जाता है और सक्रिय संस्करण संग्रहीत कर दिया जाता है।"
 
@@ -36470,6 +36622,10 @@ msgstr "यह विक्रय आदेश {name} को ईमेल कर
 
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "यह इस संस्करण को केवल-पढ़ने योग्य बनाएगा और किसी भी सामग्री निर्माण विधि को इस संस्करण से बदल देगा।"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "This will overwrite the Draft {0} of this manufacturing method"
+msgstr "यह इस विधि के ड्राफ्ट {0} को अधिलेखित कर देगा।"
 
 msgid "This will overwrite the existing job method"
 msgstr "यह मौजूदा जॉब विधि को अधिलेखित करेगा"
@@ -38258,6 +38414,10 @@ msgstr "इस जॉब पर उपयोग"
 msgid "Uses sub-assembly {0} · {1}"
 msgstr "उप-विधानसभा {0} · {1} का उपयोग करता है"
 
+#. placeholder {0}: state.versionLabel
+msgid "v{0} is waiting for release approval. It is read only until an approver decides."
+msgstr "v{0} जारी करने के अनुमोदन की प्रतीक्षा में है। अनुमोदक निर्णय लेने तक यह केवल पढ़ने के लिए है।"
+
 msgid "VAC"
 msgstr "VAC"
 
@@ -38413,21 +38573,9 @@ msgstr "संस्करण"
 msgid "Version {0}"
 msgstr "संस्करण {0}"
 
-#. placeholder {0}: head.version
-#. placeholder {1}: head.status
-msgid "Version {0} · {1}"
-msgstr "संस्करण {0} · {1}"
-
-#. placeholder {0}: v.version
-msgid "Version {0} · Draft"
-msgstr "संस्करण {0} · ड्राफ्ट"
-
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "संस्करण {0} अभी प्रकाशित है और प्रतिस्थापित किया जाएगा।"
-
-msgid "Version {version}"
-msgstr "संस्करण {version}"
 
 msgid "Version {version} confirmed"
 msgstr "संस्करण {version} की पुष्टि की गई"
@@ -38710,6 +38858,9 @@ msgstr "दृश्यता"
 
 msgid "Visibility"
 msgstr "दृश्यता"
+
+msgid "Visible"
+msgstr "दृश्य"
 
 msgid "Visible on a user's public profile"
 msgstr "उपयोगकर्ता की सार्वजनिक प्रोफ़ाइल पर दृश्यमान"
@@ -39879,14 +40030,18 @@ msgstr "कल"
 msgid "You"
 msgstr "आप"
 
-msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
-msgstr "आप ड्राफ्ट संस्करण {draftVersion} संपादित कर रहे हैं। इसके बदलाव नए जॉब तक तभी पहुँचते हैं जब यह सक्रिय संस्करण हो।"
+msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
+msgstr "आप ड्राफ्ट {draftName} संपादित कर रहे हैं। सक्रिय संस्करण बनते ही इसके बदलाव नए जॉब तक पहुँचेंगे।"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "आप ही वे एकमात्र एडमिन हैं जो इसे अनुमोदित कर सकते हैं, इसलिए किसी अनुमोदन की ज़रूरत नहीं है: आपकी पुष्टि करते ही इसे हटा दिया जाएगा।"
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr "आप ही एकमात्र एडमिन हैं, इसलिए इसे आप स्वयं अनुमोदित करें: नीचे “अनुमोदित करें” और “हटाएँ” का उपयोग करें।"
+
+#. placeholder {0}: state.versionLabel
+msgid "You asked to release v{0}. It is read only until an approver decides."
+msgstr "आपने v{0} जारी करने का अनुरोध किया है। अनुमोदक निर्णय लेने तक यह केवल पढ़ने के लिए है।"
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "आप एक से अधिक कंपनी से संबंधित हैं। चुनें कि कहां काम करना है।"

@@ -21,12 +21,19 @@ import {
   DrawerHeader,
   DrawerTitle,
   Spinner,
+  cn,
   toast
 } from "@carbon/react";
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useState
+} from "react";
 import { LuMonitorPlay } from "react-icons/lu";
 import { Link } from "react-router";
 import type { StoreApi } from "zustand";
@@ -47,7 +54,9 @@ import {
   type RequestConflict
 } from "../../items.utils";
 import { postMethodJson, useApproveRequests } from "./change-requests";
+import { changeSizeOfChangeset } from "./change-size";
 import { ChangeRequestStatus } from "./ChangeRequestStatus";
+import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import {
   ChangeStoryView,
   type RowSelection,
@@ -65,7 +74,6 @@ import {
   reviewValue,
   rowNameOf
 } from "./review-diff";
-import type { MethodApproval } from "./ReviewSheet";
 import { ShopFloorPreview } from "./ShopFloorPreview";
 import {
   MethodEditorStoreProvider,
@@ -74,7 +82,6 @@ import {
 } from "./state/hooks";
 import { buildModel, type RowKey, rowKey } from "./state/model";
 import type { MethodEditorState } from "./state/store";
-import { NEW_VERSION, TargetVersionPicker } from "./TargetVersionPicker";
 
 type RequestRow = Database["public"]["Tables"]["methodChangeRequest"]["Row"];
 
@@ -93,13 +100,60 @@ export type ChangeRequestDetail = Omit<RequestRow, "changes" | "conflicts"> & {
  * dry run, row by row, and the operator's screen. An approver approves it,
  * some of its rows, or rejects it.
  */
+/**
+ * Where a review renders: its own drawer (a link or notification opens it),
+ * or inline under its row in the requests queue.
+ */
+const ReviewFrame = createContext<"drawer" | "inline">("drawer");
+
+function FrameBody({
+  className,
+  children
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return useContext(ReviewFrame) === "inline" ? (
+    <div className={cn("flex w-full flex-col items-start", className)}>
+      {children}
+    </div>
+  ) : (
+    <DrawerBody className={className}>{children}</DrawerBody>
+  );
+}
+
+function FrameFooter({ children }: { children: ReactNode }) {
+  return useContext(ReviewFrame) === "inline" ? (
+    <div className="flex w-full flex-col gap-2 border-t border-border pt-3">
+      {children}
+    </div>
+  ) : (
+    <DrawerFooter className="sm:flex-col sm:space-x-0">{children}</DrawerFooter>
+  );
+}
+
+/** One request's review under its row in the queue; `onDone` runs after a decision. */
+export function ChangeRequestInline({
+  requestId,
+  onDone
+}: {
+  requestId: string;
+  onDone: () => void;
+}) {
+  return (
+    <ReviewFrame.Provider value="inline">
+      <div className="flex w-full flex-col gap-4">
+        <RequestLoader requestId={requestId} onClose={onDone} />
+      </div>
+    </ReviewFrame.Provider>
+  );
+}
+
 export function ChangeRequestReview({
   requestId,
-  approval,
   onClose
 }: {
   requestId: string | null;
-  approval: MethodApproval;
   onClose: () => void;
 }) {
   return (
@@ -108,13 +162,7 @@ export function ChangeRequestReview({
       onOpenChange={(open) => !open && onClose()}
     >
       <DrawerContent size="full">
-        {requestId && (
-          <RequestLoader
-            requestId={requestId}
-            approval={approval}
-            onClose={onClose}
-          />
-        )}
+        {requestId && <RequestLoader requestId={requestId} onClose={onClose} />}
       </DrawerContent>
     </Drawer>
   );
@@ -129,11 +177,9 @@ const requestRoot = (request: ChangeRequestDetail): MethodRoot | null =>
 
 function RequestLoader({
   requestId,
-  approval,
   onClose
 }: {
   requestId: string;
-  approval: MethodApproval;
   onClose: () => void;
 }) {
   // The page's store: a decision reloads it. The review edits only its own copy.
@@ -154,29 +200,29 @@ function RequestLoader({
 
   if (request.isPending || (root && document.isPending)) {
     return (
-      <DrawerBody>
+      <FrameBody>
         <Spinner className="m-4 size-4" />
-      </DrawerBody>
+      </FrameBody>
     );
   }
   if (request.error || !request.data) {
     return (
-      <DrawerBody>
+      <FrameBody>
         <p className="text-sm text-red-600 dark:text-red-400">
           <Trans>The request could not be read</Trans>
         </p>
-      </DrawerBody>
+      </FrameBody>
     );
   }
   const data = request.data;
   if (!root) return <RequestWithoutVersion request={data} onClose={onClose} />;
   if (!head) {
     return (
-      <DrawerBody>
+      <FrameBody>
         <p className="text-sm text-muted-foreground">
           <Trans>The method could not be read</Trans>
         </p>
-      </DrawerBody>
+      </FrameBody>
     );
   }
   return (
@@ -191,12 +237,7 @@ function RequestLoader({
       }}
       persist={false}
     >
-      <RequestBody
-        request={data}
-        approval={approval}
-        editor={editor}
-        onClose={onClose}
-      />
+      <RequestBody request={data} editor={editor} onClose={onClose} />
     </MethodEditorStoreProvider>
   );
 }
@@ -211,12 +252,10 @@ const requestRowKeys = (keys: ReadonlySet<string>) =>
 
 function RequestBody({
   request,
-  approval,
   editor,
   onClose
 }: {
   request: ChangeRequestDetail;
-  approval: MethodApproval;
   editor: StoreApi<MethodEditorState>;
   onClose: () => void;
 }) {
@@ -226,12 +265,7 @@ function RequestBody({
 
   // A decided request's changes are history: a dry run on today's method says nothing.
   const pending = methodChangeRequestStatus.is("authorOwns", request.status);
-  const [target, setTarget] = useState(() =>
-    approval.versions.some((v) => v.id === root.id && v.status === "Draft")
-      ? root.id
-      : NEW_VERSION
-  );
-  const preview = useRequestPreview(request, target, pending);
+  const preview = useRequestPreview(request, pending);
   const data = preview.data;
   const ctx = reviewContext(model, labels, data?.diff);
   const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];
@@ -285,7 +319,7 @@ function RequestBody({
   return (
     <>
       <RequestHeader request={request} />
-      <DrawerBody className="gap-6">
+      <FrameBody className="gap-6">
         <DecisionNotes request={request} />
         {request.conflicts && request.conflicts.length > 0 && (
           <RequestConflicts
@@ -365,7 +399,7 @@ function RequestBody({
           onOpenChange={setPreviewOpen}
           changed={changedOperations}
         />
-      </DrawerBody>
+      </FrameBody>
       {(canWithdraw || canResubmit) && !canDecide && (
         <AuthorFooter
           withdraw={withdraw}
@@ -378,7 +412,7 @@ function RequestBody({
         />
       )}
       {canDecide && (
-        <DrawerFooter className="sm:flex-col sm:space-x-0">
+        <FrameFooter>
           {rejecting ? (
             <RejectForm
               request={request}
@@ -415,14 +449,6 @@ function RequestBody({
                     <Trans>Withdraw</Trans>
                   </Button>
                 )}
-                {root.type === "make" && (
-                  <TargetVersionPicker
-                    versions={approval.versions}
-                    value={target}
-                    onChange={setTarget}
-                    isDisabled={busy}
-                  />
-                )}
                 {conflicts.length > 0 && (
                   <Button
                     variant="secondary"
@@ -433,7 +459,6 @@ function RequestBody({
                     onClick={() =>
                       approve.mutate({
                         ids: [request.id],
-                        target,
                         sendBack: true
                       })
                     }
@@ -451,7 +476,6 @@ function RequestBody({
                     approve.mutate({
                       ids: [request.id],
                       rows: requestRowKeys(ticked),
-                      target,
                       resolutions
                     })
                   }
@@ -466,7 +490,7 @@ function RequestBody({
                     !approve.variables?.sendBack
                   }
                   onClick={() =>
-                    approve.mutate({ ids: [request.id], target, resolutions })
+                    approve.mutate({ ids: [request.id], resolutions })
                   }
                 >
                   <Trans>Approve</Trans>
@@ -474,7 +498,7 @@ function RequestBody({
               </div>
             </div>
           )}
-        </DrawerFooter>
+        </FrameFooter>
       )}
     </>
   );
@@ -601,26 +625,12 @@ type RequestPreview = MethodCommitPreview & {
   requestConflicts: RequestConflict[];
 };
 
-/**
- * The server's dry run of approving the request into `target`: the request's
- * own version for a new one (the copy is the same), else the Draft picked.
- */
-function useRequestPreview(
-  request: ChangeRequestDetail,
-  target: string,
-  enabled: boolean
-) {
+/** The server's dry run of approving the request onto its method. */
+function useRequestPreview(request: ChangeRequestDetail, enabled: boolean) {
   const { t } = useLingui();
   const store = useMethodEditorStore();
-  const targetMakeMethodId =
-    request.jobMakeMethodId || target === NEW_VERSION ? undefined : target;
   return useQuery({
-    queryKey: [
-      "methodChangeRequestPreview",
-      request.id,
-      request.submittedAt,
-      targetMakeMethodId ?? null
-    ],
+    queryKey: ["methodChangeRequestPreview", request.id, request.submittedAt],
     enabled,
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
@@ -629,7 +639,7 @@ function useRequestPreview(
     queryFn: async () => {
       const preview = await postMethodJson<RequestPreview>(
         path.to.api.methodChangeRequestAction(request.id, "preview"),
-        { targetMakeMethodId },
+        {},
         t`The changes could not be checked`
       );
       store.getState().setPreview(preview);
@@ -681,11 +691,16 @@ function useRequestActions(request: ChangeRequestDetail, onClose: () => void) {
 type RequestActions = ReturnType<typeof useRequestActions>;
 
 function RequestHeader({ request }: { request: ChangeRequestDetail }) {
+  // Inline, the queue's row is the header.
+  if (useContext(ReviewFrame) === "inline") return null;
   return (
     <DrawerHeader>
       <DrawerTitle className="flex items-center gap-2">
         <span className="whitespace-nowrap">{request.readableId}</span>
         <ChangeRequestStatus status={request.status} />
+        <ChangeSizeBadge
+          size={changeSizeOfChangeset(request.changes.changes)}
+        />
       </DrawerTitle>
       <DrawerDescription className="flex flex-wrap items-center gap-2">
         <EmployeeAvatar employeeId={request.createdBy} size="xs" />
@@ -778,7 +793,7 @@ function AuthorFooter({
   resubmitTo: string | null;
 }) {
   return (
-    <DrawerFooter className="sm:flex-col sm:space-x-0">
+    <FrameFooter>
       {withdraw.error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {withdraw.error.message}
@@ -803,7 +818,7 @@ function AuthorFooter({
           </Button>
         )}
       </div>
-    </DrawerFooter>
+    </FrameFooter>
   );
 }
 
@@ -825,7 +840,7 @@ function RequestWithoutVersion({
   return (
     <>
       <RequestHeader request={request} />
-      <DrawerBody className="gap-6">
+      <FrameBody className="gap-6">
         <DecisionNotes request={request} />
         <Alert variant="warning">
           <AlertTitle>
@@ -839,9 +854,9 @@ function RequestWithoutVersion({
             />
           </AlertDescription>
         </Alert>
-      </DrawerBody>
+      </FrameBody>
       {canReject ? (
-        <DrawerFooter className="sm:flex-col sm:space-x-0">
+        <FrameFooter>
           <RejectForm
             request={request}
             reject={reject}
@@ -859,7 +874,7 @@ function RequestWithoutVersion({
               </Button>
             )}
           </RejectForm>
-        </DrawerFooter>
+        </FrameFooter>
       ) : canWithdraw ? (
         <AuthorFooter
           withdraw={withdraw}

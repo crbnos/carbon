@@ -454,6 +454,8 @@ export type MethodStepSpec = {
   /** The step's rich-text description. */
   instruction?: string;
   required?: boolean;
+  /** False: the step stays on the method and is left off jobs and quotes. Default true. */
+  active?: boolean;
   unitOfMeasureCode?: string;
   minValue?: number;
   maxValue?: number;
@@ -1508,29 +1510,25 @@ export type ApprovalRuleSpec =
     };
 
 /**
- * An Open method change request on a made part's make method, as "Submit for
- * approval" in the method editor leaves it: one update to an operation's
- * description, made on the method's head revision.
+ * A Pending release request on a made part's Draft make method, as "Request
+ * release" in the method's version menu leaves it.
  */
-export type MethodChangeRequestSpec = {
+export type MethodReleaseRequestSpec = {
   /** ctx.refs.items key of a made part a methodChangeRequest rule covers. */
   item: string;
-  /** The `order` of a bop operation of the part's method. */
-  operation: number;
-  /** The operation's new description. */
-  description: string;
-  message: string;
+  /** What changed and why: the version's release note. */
+  note: string;
 };
 
 /**
  * A Pending `approvalRequest`, as PO finalize / supplier "Request approval" /
- * a method change submit write it. A PO request's amount is the order total
+ * a method release request write it. A PO request's amount is the order total
  * (purchaseOrders view).
  */
 export type ApprovalRequestSpec = { requestedOffset: DayOffset } & (
   | { purchaseOrder: string /** a direct PO's ref, status "Needs Approval" */ }
   | { supplier: string /** status "Pending" */ }
-  | { methodChange: MethodChangeRequestSpec }
+  | { methodRelease: MethodReleaseRequestSpec }
 );
 
 export type PurchasingData = {

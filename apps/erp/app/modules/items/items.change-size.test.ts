@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import {
+  bumpVersionLabel,
+  changeSizeBetween,
+  changeSizeOf,
+  type MethodSnapshot,
+  methodVersionLabel,
+  type RevisionChange,
+  snapshotChanges
+} from "./items.utils";
+
+const update = (
+  entity: RevisionChange["entity"],
+  ...fields: string[]
+): RevisionChange => ({
+  entity,
+  lineageId: `lin_${entity}`,
+  op: "update",
+  fields: Object.fromEntries(fields.map((f) => [f, { before: 1, after: 2 }]))
+});
+const op = (
+  entity: RevisionChange["entity"],
+  kind: RevisionChange["op"]
+): RevisionChange => ({ entity, lineageId: `lin_${entity}`, op: kind });
+
+describe("changeSizeOf", () => {
+  it("is null for an empty change", () => {
+    expect(changeSizeOf([])).toBeNull();
+  });
+
+  it("is a Patch when only the words an operator reads change", () => {
+    expect(changeSizeOf([update("operation", "workInstruction")])).toBe(
+      "Patch"
+    );
+    expect(changeSizeOf([update("step", "name", "description")])).toBe("Patch");
+    expect(changeSizeOf([op("slide", "create")])).toBe("Patch");
+    expect(changeSizeOf([update("workInstruction", "content")])).toBe("Patch");
+  });
+
+  it("is Minor when a value or setting changes, even beside text", () => {
+    expect(changeSizeOf([update("operation", "laborTime")])).toBe("Minor");
+    expect(
+      changeSizeOf([update("step", "description"), update("step", "maxValue")])
+    ).toBe("Minor");
+  });
+
+  it("is Minor when a part or tool is added or removed", () => {
+    expect(changeSizeOf([op("material", "create")])).toBe("Minor");
+    expect(changeSizeOf([op("tool", "delete")])).toBe("Minor");
+  });
+
+  it("is Major when an operation or step is added, removed, moved or reordered", () => {
+    expect(changeSizeOf([op("operation", "create")])).toBe("Major");
+    expect(changeSizeOf([op("step", "delete")])).toBe("Major");
+    expect(changeSizeOf([op("step", "move")])).toBe("Major");
+    expect(changeSizeOf([update("operation", "order")])).toBe("Major");
+    expect(changeSizeOf([update("step", "sortOrder")])).toBe("Major");
+  });
+
+  it("is Major when an operation or step is turned off or on", () => {
+    expect(changeSizeOf([update("step", "active")])).toBe("Major");
+    expect(
+      changeSizeOf([
+        update("operation", "workInstruction"),
+        update("operation", "active")
+      ])
+    ).toBe("Major");
+  });
+});
+
+const snapshot = (
+  rows: Partial<MethodSnapshot["rows"]>,
+  links: Partial<Omit<MethodSnapshot, "rows">> = {}
+): MethodSnapshot => ({
+  rows: {
+    operation: [],
+    step: [],
+    slide: [],
+    parameter: [],
+    tool: [],
+    material: [],
+    ...rows
+  },
+  toolSteps: [],
+  materialSteps: [],
+  materialUses: [],
+  ...links
+});
+
+describe("changeSizeBetween", () => {
+  const op1 = {
+    lineage: "o1",
+    order: 1,
+    description: "Press",
+    laborTime: 2,
+    active: true
+  };
+  const step1 = {
+    lineage: "s1",
+    operation: "o1",
+    name: "Seat",
+    sortOrder: 1,
+    active: true
+  };
+  const base = snapshot({ operation: [op1], step: [step1] });
+
+  it("is null when nothing changed", () => {
+    expect(changeSizeBetween(base, base)).toBeNull();
+  });
+
+  it("follows the rules of a single change", () => {
+    expect(
+      changeSizeBetween(
+        base,
+        snapshot({ operation: [op1], step: [{ ...step1, name: "Seat fully" }] })
+      )
+    ).toBe("Patch");
+    expect(
+      changeSizeBetween(
+        base,
+        snapshot({ operation: [{ ...op1, laborTime: 3 }], step: [step1] })
+      )
+    ).toBe("Minor");
+    expect(
+      changeSizeBetween(
+        base,
+        snapshot({ operation: [op1], step: [{ ...step1, active: false }] })
+      )
+    ).toBe("Major");
+    expect(changeSizeBetween(base, snapshot({ operation: [op1] }))).toBe(
+      "Major"
+    );
+  });
+
+  it("counts a row of a snapshot taken before rows could be made invisible as visible", () => {
+    const { active: _op, ...oldOp } = op1;
+    const { active: _step, ...oldStep } = step1;
+    const old = snapshot({ operation: [oldOp], step: [oldStep] });
+    expect(changeSizeBetween(old, base)).toBeNull();
+    expect(
+      changeSizeBetween(
+        old,
+        snapshot({ operation: [op1], step: [{ ...step1, active: false }] })
+      )
+    ).toBe("Major");
+  });
+
+  it("is Major when a step moves to another operation", () => {
+    const op2 = { ...op1, lineage: "o2", order: 2 };
+    const before = snapshot({ operation: [op1, op2], step: [step1] });
+    const after = snapshot({
+      operation: [op1, op2],
+      step: [{ ...step1, operation: "o2" }]
+    });
+    expect(changeSizeBetween(before, after)).toBe("Major");
+  });
+
+  it("is Minor when a part is linked to another step", () => {
+    expect(
+      changeSizeBetween(
+        base,
+        snapshot(
+          { operation: [op1], step: [step1] },
+          { materialSteps: [{ material: "m1", step: "s1", quantity: 1 }] }
+        )
+      )
+    ).toBe("Minor");
+  });
+});
+
+describe("bumpVersionLabel", () => {
+  it("bumps the part the size names and resets the parts after it", () => {
+    expect(bumpVersionLabel("1.2.3", "Patch")).toBe("1.2.4");
+    expect(bumpVersionLabel("1.2.3", "Minor")).toBe("1.3.0");
+    expect(bumpVersionLabel("1.2.3", "Major")).toBe("2.0.0");
+  });
+
+  it("starts at 1.0.0 without a label", () => {
+    expect(bumpVersionLabel(null, "Minor")).toBe("1.0.0");
+  });
+});
+
+describe("methodVersionLabel", () => {
+  it("names a released version by its label, and none before release", () => {
+    expect(methodVersionLabel({ versionLabel: "2.1.0" })).toBe("v2.1.0");
+    expect(methodVersionLabel({ versionLabel: null })).toBeNull();
+  });
+});
+
+describe("snapshotChanges", () => {
+  const op1 = { lineage: "o1", order: 1, description: "Press" };
+  const step1 = { lineage: "s1", operation: "o1", name: "Seat", active: true };
+  const part = { lineage: "m1", operation: "o1", itemId: "i1", quantity: 1 };
+  const base = snapshot({ operation: [op1], step: [step1], material: [part] });
+
+  it("is empty when nothing changed", () => {
+    expect(snapshotChanges(base, base)).toEqual([]);
+  });
+
+  it("names each changed field with its value before and after", () => {
+    expect(
+      snapshotChanges(
+        base,
+        snapshot({
+          operation: [{ ...op1, description: "Press fit" }],
+          step: [step1],
+          material: [part]
+        })
+      )
+    ).toEqual([
+      {
+        entity: "operation",
+        lineageId: "o1",
+        op: "update",
+        fields: { description: { before: "Press", after: "Press fit" } }
+      }
+    ]);
+  });
+
+  it("names a reference to another row under the column a commit names", () => {
+    const next = snapshot({
+      operation: [op1, { lineage: "o2", order: 2, description: "Weld" }],
+      step: [{ ...step1, operation: "o2" }],
+      material: [{ ...part, operation: "o2" }]
+    });
+
+    expect(snapshotChanges(base, next)).toEqual([
+      {
+        entity: "operation",
+        lineageId: "o2",
+        op: "create",
+        fields: {
+          order: { before: null, after: 2 },
+          description: { before: null, after: "Weld" }
+        }
+      },
+      {
+        entity: "step",
+        lineageId: "s1",
+        op: "update",
+        fields: { operationId: { before: "o1", after: "o2" } }
+      },
+      {
+        entity: "material",
+        lineageId: "m1",
+        op: "update",
+        fields: { methodOperationId: { before: "o1", after: "o2" } }
+      }
+    ]);
+  });
+
+  it("lists a removed row and a changed link", () => {
+    const next = snapshot(
+      { operation: [op1], material: [part] },
+      { materialSteps: [{ material: "m1", step: "s1", quantity: 1 }] }
+    );
+
+    expect(snapshotChanges(base, next)).toEqual([
+      { entity: "step", lineageId: "s1", op: "delete" },
+      {
+        entity: "materialStep",
+        lineageId: "m1:s1",
+        op: "create",
+        fields: { quantity: { before: null, after: 1 } }
+      }
+    ]);
+  });
+});

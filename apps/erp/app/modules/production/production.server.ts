@@ -27,7 +27,6 @@ import {
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { batchTrigger, trigger } from "@carbon/jobs";
-import { inngest } from "@carbon/lib/inngest";
 import {
   inspectionTargetOf,
   inspectionUploadPath,
@@ -71,6 +70,7 @@ import {
   getMethodCommit,
   getMethodCommits,
   getMethodRollout as readMethodRollout,
+  queueJobMethodUpgrades,
   runMethodCommit,
   getUnreleasedChangeOrderItems,
   itemRule,
@@ -12596,50 +12596,12 @@ export const upgradeJobMethods = defineServiceFn({
     keepJobOnConflict: z.boolean().default(false)
   }),
   permission: { "production.jobs": "Edit" },
-  run: async (ctx, input) => {
-    const found = await ctx.asSystem.pg
-      .selectFrom("jobMakeMethod as jm")
-      .innerJoin("methodVersionSnapshot as s", (join) =>
-        join
-          .onRef("s.itemId", "=", "jm.itemId")
-          .onRef("s.companyId", "=", "jm.companyId")
-          .on("s.makeMethodId", "=", input.makeMethodId)
-      )
-      .select(["jm.jobId", "s.id as snapshotId"])
-      .where(
-        "jm.jobId",
-        "in",
-        input.jobs.map((j) => j.jobId)
-      )
-      .where("jm.parentMaterialId", "is", null)
-      .where("jm.companyId", "=", ctx.company.id)
-      .execute();
-    const snapshotOf = new Map(found.map((r) => [r.jobId, r.snapshotId]));
-    const queued = input.jobs.filter((j) => snapshotOf.has(j.jobId));
-    if (queued.length > 0) {
-      // Each attempt is its own event; the commit's key, the job and the
-      // version, makes sure only one of them upgrades the job.
-      await inngest.send(
-        queued.map((job) => ({
-          id: `method-upgrade:${job.jobId}:${snapshotOf.get(job.jobId)}:${job.expectedRevision}:${input.keepJobOnConflict}`,
-          name: "carbon/method-upgrade" as const,
-          data: {
-            ...job,
-            makeMethodId: input.makeMethodId,
-            keepJobOnConflict: input.keepJobOnConflict,
-            userId: ctx.auditUserId,
-            companyId: ctx.company.id
-          }
-        }))
-      );
-    }
-    return {
-      queued: queued.map((j) => j.jobId),
-      notFound: input.jobs
-        .filter((j) => !snapshotOf.has(j.jobId))
-        .map((j) => j.jobId)
-    };
-  }
+  run: (ctx, input) =>
+    queueJobMethodUpgrades(ctx.asSystem.pg, {
+      ...input,
+      userId: ctx.auditUserId,
+      companyId: ctx.company.id
+    })
 });
 
 /**

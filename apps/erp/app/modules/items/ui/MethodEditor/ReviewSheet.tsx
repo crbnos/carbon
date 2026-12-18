@@ -33,6 +33,7 @@ import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
 import { methodCommitMessageValidator } from "../../items.models";
 import {
+  changeSizeOf,
   METHOD_ROW_ENTITIES,
   type MethodCommitPreview,
   type MethodConflict,
@@ -40,7 +41,8 @@ import {
   type MethodLabels,
   type MethodRowEntity
 } from "../../items.utils";
-import { mergeTargetBody, postMethodJson } from "./change-requests";
+import { postMethodJson } from "./change-requests";
+import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import {
   ChangeStoryView,
   type StoryMode,
@@ -65,11 +67,6 @@ import {
 } from "./state/hooks";
 import { buildModel, type MethodModel, rowKey, rowValues } from "./state/model";
 import { fetchHead } from "./state/reload";
-import {
-  NEW_VERSION,
-  type MethodVersion,
-  TargetVersionPicker
-} from "./TargetVersionPicker";
 
 /**
  * The one place the editor's changes are saved: the server's dry run of them,
@@ -100,8 +97,7 @@ type ErrorBody = { error?: { message?: string } } | null;
 const NO_APPROVAL: MethodApproval = {
   required: false,
   canApprove: false,
-  openCount: 0,
-  versions: []
+  openCount: 0
 };
 
 const messageOf = (body: unknown) => (body as ErrorBody)?.error?.message;
@@ -247,7 +243,11 @@ function useMethodCommit({
   });
 }
 
-/** What the route knows about the approval a method's changes need. */
+/**
+ * What the route knows about the approval a job method's changes need. An
+ * item's method has none: its Draft saves directly, and the rule gates Make
+ * Active instead (a release request).
+ */
 export type MethodApproval = {
   /** A rule covers the method: a save becomes a change request. */
   required: boolean;
@@ -255,8 +255,6 @@ export type MethodApproval = {
   canApprove: boolean;
   /** Requests waiting on an approver or their author. */
   openCount: number;
-  /** The item's versions, for an approver to pick where a change merges. */
-  versions: MethodVersion[];
   /** The returned request the author is editing (`?edit=`). */
   resubmit?: { requestId: string; readableId: string };
 };
@@ -266,19 +264,17 @@ type SubmitResult = {
     | {
         outcome: "approved" | "partial";
         revision: number;
-        makeMethodId: string;
       }
     | { outcome: "conflict"; conflicts: unknown[] }
     | null;
 } | null;
 
 /**
- * Sends the changes to an approver: a new request, the author's resubmit of
- * a returned one, or an approver's own change that merges at once into
- * `target` (a Draft version, or a new one the server makes in the same
- * transaction). One idempotency key per open of the sheet, so a submit whose
- * answer was lost opens no second request. The editor's changes then leave
- * the draft: they live on the request.
+ * Sends a job method's changes to an approver: a new request, the author's
+ * resubmit of a returned one, or an approver's own change that merges at
+ * once. One idempotency key per open of the sheet, so a submit whose answer
+ * was lost opens no second request. The editor's changes then leave the
+ * draft: they live on the request.
  */
 function useMethodRequest({
   approval,
@@ -292,13 +288,9 @@ function useMethodRequest({
   const { revalidate } = useRevalidator();
   const [idempotencyKey] = useState(nanoid);
   return useMutation({
-    mutationFn: async ({
-      message,
-      target
-    }: {
-      message: string;
-      target: string;
-    }): Promise<"submitted" | "saved" | "returned"> => {
+    mutationFn: async (
+      message: string
+    ): Promise<"submitted" | "saved" | "returned"> => {
       await store.getState().hold();
       const { root } = store.getState();
       const { baseRevision, changes, baseValues } = store
@@ -325,11 +317,7 @@ function useMethodRequest({
             baseValues,
             message,
             idempotencyKey,
-            approve: approval.canApprove
-              ? root.type === "make"
-                ? mergeTargetBody(target)
-                : {}
-              : undefined
+            approve: approval.canApprove ? {} : undefined
           },
           fallback
         );
@@ -375,7 +363,10 @@ function ReviewBody({
   const count = counts.edited + counts.created + counts.moved + counts.deleted;
 
   const unapplied = model.extra.length;
-  const preview = useCommitPreview(count > 0, approval?.required === true);
+  const preview = useCommitPreview(
+    count > 0,
+    root.type !== "make" && approval?.required === true
+  );
   const commit = useMethodCommit({
     onRejected: () => void preview.refetch(),
     onSaved: onClose
@@ -385,25 +376,16 @@ function ReviewBody({
     onSaved: onClose
   });
   // A returned request stays a request, even when no rule covers it now:
-  // the server then refuses the resubmit and says to withdraw it.
+  // the server then refuses the resubmit and says to withdraw it. An item's
+  // method always saves: its rule gates Make Active, not each save.
   const viaRequest =
-    approval?.required === true || approval?.resubmit !== undefined;
+    root.type !== "make" &&
+    (approval?.required === true || approval?.resubmit !== undefined);
   const after: StoryMode = !viaRequest
     ? "save"
     : approval?.canApprove && !approval.resubmit
       ? "approve"
       : "submit";
-  const picksTarget =
-    viaRequest &&
-    approval.canApprove &&
-    !approval.resubmit &&
-    root.type === "make";
-  // The version being edited, when it is a Draft; else a new version.
-  const [target, setTarget] = useState(() =>
-    approval?.versions.some((v) => v.id === root.id && v.status === "Draft")
-      ? root.id
-      : NEW_VERSION
-  );
   const sending = viaRequest ? request : commit;
   const rebase = useMutation({
     mutationFn: async (keepTheirs?: readonly MethodConflict[]) => {
@@ -417,7 +399,7 @@ function ReviewBody({
   const baseRevision = useMethodEditor((s) => s.baseRevision);
   // Someone saved since this draft began, and nothing overlaps: build on
   // their save at once. The dry run then runs again on the new base.
-  const [caughtUp, setCaughtUp] = useState<number | null>(null);
+  const [caughtUp, setCaughtUp] = useState(false);
   const behind =
     !!data && data.head > baseRevision && data.conflicts.length === 0;
   const {
@@ -427,13 +409,15 @@ function ReviewBody({
   } = rebase;
   useEffect(() => {
     if (!behind || catchingUp || catchUpFailed) return;
-    setCaughtUp(data.head);
+    setCaughtUp(true);
     catchUp(undefined);
   }, [behind, catchingUp, catchUpFailed, data?.head, catchUp]);
   const ctx = reviewContext(model, labels, data?.diff);
   const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];
   const refused = data?.refusals.length ?? 0;
   const conflicts = data?.conflicts ?? [];
+  // The size the commit records: the dry run's rows, as the server sizes them.
+  const size = data ? changeSizeOf(data.diff) : null;
   const blocked =
     !data || refused > 0 || conflicts.length > 0 || rebase.isPending || behind;
 
@@ -458,6 +442,13 @@ function ReviewBody({
             <Trans>Saving changes the method of this job.</Trans>
           )}
         </DrawerDescription>
+        {size && (
+          <p className="flex items-center gap-1.5 text-sm">
+            <Trans>
+              This is a <ChangeSizeBadge size={size} /> change
+            </Trans>
+          </p>
+        )}
       </DrawerHeader>
       <DrawerBody className="gap-6">
         <FlowWarningsNote />
@@ -512,13 +503,12 @@ function ReviewBody({
                 <AlertDescription>{data.warning}</AlertDescription>
               </Alert>
             )}
-            {caughtUp !== null && conflicts.length === 0 && (
+            {caughtUp && conflicts.length === 0 && (
               <Alert>
                 <AlertDescription>
                   <Trans>
                     Someone saved this method while you worked. None of your
-                    changes touch theirs, so yours now build on revision{" "}
-                    {caughtUp}.
+                    changes touch theirs, so yours now build on their save.
                   </Trans>
                 </AlertDescription>
               </Alert>
@@ -547,8 +537,7 @@ function ReviewBody({
             // The commit posts JSON with its idempotency key, not this form.
             event.preventDefault();
             try {
-              if (viaRequest)
-                await request.mutateAsync({ message: values.message, target });
+              if (viaRequest) await request.mutateAsync(values.message);
               else await commit.mutateAsync(values.message);
             } catch {
               // Shown below from `commit.error`; the changes stay in the draft.
@@ -584,13 +573,6 @@ function ReviewBody({
             <Button variant="secondary" type="button" onClick={onClose}>
               <Trans>Keep editing</Trans>
             </Button>
-            {picksTarget && approval && (
-              <TargetVersionPicker
-                versions={approval.versions}
-                value={target}
-                onChange={setTarget}
-              />
-            )}
             <Submit isDisabled={blocked || count === 0}>
               {approval?.resubmit ? (
                 <Trans>Resubmit {approval.resubmit.readableId}</Trans>

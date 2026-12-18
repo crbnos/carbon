@@ -1,11 +1,11 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261218180959",
+  "schemaVersion": "20261218205835",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
-  "exportedAt": "2026-12-18T19:03:38.249Z",
+  "exportedAt": "2026-12-18T21:50:59.831Z",
   "exportedBy": "schema-baseline",
   "label": "schema baseline",
   "includeStorage": "none",
@@ -3267,7 +3267,9 @@
         "version",
         "status",
         "changeOrderId",
-        "revision"
+        "revision",
+        "versionLabel",
+        "releaseNote"
       ]
     },
     {
@@ -6200,7 +6202,8 @@
         "assemblyInstructionId",
         "inspectionDocumentId",
         "methodCorrectionId",
-        "lineageId"
+        "lineageId",
+        "active"
       ]
     },
     {
@@ -6244,7 +6247,8 @@
         "photoCaptures",
         "key",
         "inspectionSpec",
-        "lineageId"
+        "lineageId",
+        "active"
       ]
     },
     {
@@ -7570,7 +7574,8 @@
         "updatedBy",
         "updatedAt",
         "changeRequestId",
-        "approvedBy"
+        "approvedBy",
+        "changeSize"
       ]
     },
     {

@@ -4,6 +4,7 @@
 
 import {
   Badge,
+  cn,
   Button,
   Heading,
   IconButton,
@@ -21,7 +22,7 @@ import {
   useShortcutKeyMap
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { LuListTree, LuMonitorPlay, LuRedo2, LuUndo2 } from "react-icons/lu";
 import { useBeforeUnload } from "react-router";
 import { METHOD_EDITOR_SHORTCUTS } from "~/shortcuts";
@@ -69,15 +70,15 @@ export function Workspace({
 }: {
   /** The record's readable id and the name of what it makes. */
   title: string;
-  /** "Version 2 · Draft", from the route that knows the root's lifecycle. */
+  /** "v1.1.0 · Draft", from the route that knows the root's lifecycle. */
   status: ReactNode;
   /** Leaves the editor for the record it belongs to: the first thing in the title row. */
   back?: ReactNode;
   /** The pane sizes this browser last left, from its cookie. */
   layout?: number[];
   isDisabled: boolean;
-  /** Why the method cannot be edited, shown when `isDisabled`. */
-  lockReason?: string;
+  /** Why the method cannot be edited, shown when `isDisabled`: a sentence, or one with its way out (Withdraw). */
+  lockReason?: ReactNode;
   /** Extra header actions (History, ⋯). */
   actions?: ReactNode;
   /** What the root type adds under saved rows: a job's shop floor. */
@@ -188,7 +189,7 @@ export function Workspace({
             {lockReason ?? t`This method is read only.`}
           </div>
         ) : (
-          changes > 0 && <ChangesBar counts={counts} total={changes} />
+          <ChangesBarReveal counts={counts} total={changes} />
         )}
 
         <div className="min-h-0 flex-1">
@@ -258,6 +259,43 @@ export function Workspace({
         />
       </div>
     </TypingProvider>
+  );
+}
+
+/**
+ * The changes bar, sliding open and shut so the panes below move smoothly
+ * instead of jumping. While it closes it keeps showing the last counts it had.
+ */
+function ChangesBarReveal({
+  counts,
+  total
+}: {
+  counts: ReturnType<typeof useChangeCounts>;
+  total: number;
+}) {
+  const open = total > 0;
+  const [last, setLast] = useState(open ? { counts, total } : null);
+  useEffect(() => {
+    if (open) setLast({ counts, total });
+    // No transition runs under reduced motion, so nothing would clear it.
+    else if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      setLast(null);
+  }, [open, counts, total]);
+  return (
+    <div
+      className={cn(
+        "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      )}
+      aria-hidden={!open}
+      onTransitionEnd={(event) => {
+        if (!open && event.target === event.currentTarget) setLast(null);
+      }}
+    >
+      <div className="min-h-0 overflow-hidden">
+        {last && <ChangesBar counts={last.counts} total={last.total} />}
+      </div>
+    </div>
   );
 }
 

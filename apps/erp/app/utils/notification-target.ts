@@ -95,6 +95,12 @@ export function notificationTarget(
             : path.to.projects
         );
       }
+      if (documentType === "methodRelease") {
+        // The version under release: a make method id.
+        return page(
+          documentId ? path.to.method("make", documentId) : path.to.items
+        );
+      }
       if (documentType === "methodChangeRequest") {
         // "<rootType>:<rootId>:<requestId>"
         const [rootType, rootId, requestId] = documentId.split(":");

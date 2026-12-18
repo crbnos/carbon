@@ -70,6 +70,8 @@ const warnings = (overrides: Partial<FlowInput>) =>
     corrections: [],
     rework: [],
     deleted: [],
+    offOperationKeys: new Set(),
+    offStepIds: new Set(),
     ...overrides
   });
 
@@ -246,6 +248,31 @@ describe("methodFlowWarnings", () => {
         })
       ).toEqual([{ code: "no-return-target", target: "correction:retorque" }]);
     }
+  });
+
+  it("fires return-target-off, not no-return-target, when the operation to go back to is off", () => {
+    expect(
+      warnings({
+        operations: [op({ steps: [listStep] })],
+        offOperationKeys: new Set(["operation:op5"]),
+        corrections: [
+          correction({
+            returnTo: "Earlier Operation",
+            targetOperationKey: "operation:op5"
+          })
+        ]
+      })
+    ).toEqual([{ code: "return-target-off", target: "correction:retorque" }]);
+  });
+
+  it("fires trigger-step-off when a correction is triggered by a step that is off", () => {
+    expect(
+      warnings({
+        operations: [op()],
+        offStepIds: new Set(["check"]),
+        corrections: [correction()]
+      })
+    ).toEqual([{ code: "trigger-step-off", target: "correction:retorque" }]);
   });
 
   it("fires return-target-not-earlier when the operation does not come before its trigger", () => {

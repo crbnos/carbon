@@ -35,6 +35,7 @@ import {
 } from "~/modules/shared/shared.models";
 import {
   Field,
+  VisibleField,
   options,
   RichTextField,
   Section,
@@ -77,7 +78,7 @@ export function StepFields({
             }}
           />
         </Field>
-        <Field name="type" label={t`Type`}>
+        <Field name="type" label={t`Type`} className="@md:col-span-2">
           <Select
             name="type"
             label={t`Type`}
@@ -92,6 +93,7 @@ export function StepFields({
             onChange={(value) => set({ required: value })}
           />
         </Field>
+        <VisibleField />
         {type === "Measurement" && (
           <>
             <Field name="unitOfMeasureCode" label={t`Unit`}>

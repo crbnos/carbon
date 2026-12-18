@@ -1362,6 +1362,9 @@ msgstr "{label} — 点击打开下一个"
 msgid "{label} · changed"
 msgstr "{label} · 已变更"
 
+msgid "{label} change"
+msgstr "{label}更改"
+
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} 被文档、凭证或默认账户使用，因此无法删除。"
 
@@ -1785,6 +1788,10 @@ msgstr "{waitingJobs, plural, =0 {没有未结工单缺少零件} one {正在生
 
 msgid "{warnings} need a follow-up"
 msgstr "{warnings} 项警告需要后续跟进"
+
+#. placeholder {0}: state.versionLabel
+msgid "{who} asked to release v{0}. It is read only until an approver decides."
+msgstr "{who} 请求下达 v{0}。在审批人作出决定前，该版本为只读。"
 
 msgid "{who} commented on {element}"
 msgstr "{who} 在 {element} 上发表了评论"
@@ -2719,6 +2726,9 @@ msgstr "循环行每个期间按其费率计费；一次性行仅计费一次。
 msgid "A referenced record does not exist."
 msgstr "引用的记录不存在。"
 
+msgid "A release is requested. Approve it in Requests, or make it Active."
+msgstr "已请求下达。请在请求中审批，或将其设为启用。"
+
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "租赁协议必须使用公司的基础货币才能启用。请先更改协议的货币。"
 
@@ -2745,6 +2755,12 @@ msgstr "一种收入确认方法，计算为价格 × 迄今成本 ÷ 完成时�
 
 msgid "A revenue method that recognizes the billable items of the work posted by the month end, less written-off items."
 msgstr "一种收入确认方法，确认月底前过账的工作的应计费用项目，扣除核销项目。"
+
+msgid "A rework path goes back to an invisible operation."
+msgstr "返工路径将返回一道隐藏工序。"
+
+msgid "A rework path is triggered by an invisible step."
+msgstr "返工路径由一个隐藏步骤触发。"
 
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "已下达工单上的工艺路线步骤，工单对工序的自有副本，其状态由生产车间从待办推进到完成。"
@@ -4562,6 +4578,15 @@ msgstr "不合格上的审批要求，其审核人（默认的工程和质量部
 msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
 msgstr "审批人必须在账户 → 个人资料中有签名，然后才能审批采购订单。采购订单PDF将打印审批人的签名。"
 
+msgid "An approver of this item decides the release."
+msgstr "本物料的审批人决定是否下达。"
+
+msgid "An approver of this item decides."
+msgstr "本物料的审批人作出决定。"
+
+msgid "An approver of this item decides. The Draft is read only until then."
+msgstr "本物料的审批人作出决定。在此之前，草稿为只读。"
+
 msgid "An approver with no signature on file is asked to add one before they approve."
 msgstr "没有文件中签名的审批人在审批前被要求添加一个。"
 
@@ -4648,6 +4673,12 @@ msgstr "一个集成或自定义更改——实际上是自定义的小部分。
 
 msgid "An International Bank Account Number: one string holding the country, bank, branch, and account, with two check digits. Because it already identifies the bank, countries that use it need no separate routing code."
 msgstr "国际银行账户号码：包含国家、银行、支行和账户的一串数字，附加两位校验位。因为它已经标识银行，使用它的国家不需要单独的路由代码。"
+
+msgid "An invisible operation stays on the method; jobs and quotes leave it out."
+msgstr "隐藏工序保留在方法中；工单和报价单不包含该工序。"
+
+msgid "An invisible step stays on the method; jobs and quotes leave it out."
+msgstr "隐藏步骤保留在方法中；工单和报价单不包含该步骤。"
 
 msgid "An invitation is pending. They become active once they accept it."
 msgstr "邀请待处理。他们接受后就会启用"
@@ -5130,6 +5161,10 @@ msgstr "审批并删除"
 
 msgid "Approve and Delete"
 msgstr "审批并删除"
+
+#. placeholder {0}: state.versionLabel
+msgid "Approve and release v{0}"
+msgstr "审批并下达 v{0}"
 
 msgid "Approve every matching purchase order"
 msgstr "审批所有符合条件的采购订单"
@@ -8109,9 +8144,6 @@ msgstr "选择刀具"
 
 msgid "Choose a value for each conflict, then continue."
 msgstr "为每项冲突选择一个值，然后继续。"
-
-msgid "Choose a version"
-msgstr "选择版本"
 
 msgid "Choose an item"
 msgstr "选择物料"
@@ -12801,6 +12833,9 @@ msgstr "复制到"
 msgid "Duplicate to..."
 msgstr "复制到..."
 
+msgid "Duplicate Version"
+msgstr "复制版本"
+
 msgid "Duration"
 msgstr "时长"
 
@@ -15743,6 +15778,9 @@ msgstr "来自 <0>{fromReadableId}</0>"
 msgid "from a change request"
 msgstr "来自变更请求"
 
+msgid "From a Draft version · {changes, plural, one {# change} other {# changes}}"
+msgstr "来自草稿版本 · {changes, plural, one {# 项更改} other {# 项更改}}"
+
 msgid "From and To are the same storage unit"
 msgstr "来源和目标为同一存储单元"
 
@@ -15789,9 +15827,9 @@ msgstr "从下一个计费周期开始"
 msgid "From the part's bill of materials"
 msgstr "来自零件的物料清单"
 
-#. placeholder {0}: job.fromVersion
-msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
-msgstr "来自版本 {0} · {changes, plural, one {# 项更改} other {# 项更改}}"
+#. placeholder {0}: job.fromVersionLabel
+msgid "From v{0} · {changes, plural, one {# change} other {# changes}}"
+msgstr "来自 v{0} · {changes, plural, one {# 项更改} other {# 项更改}}"
 
 msgid "From:"
 msgstr "来源："
@@ -17659,6 +17697,9 @@ msgstr "库存估价"
 msgid "Inventory, as finished goods"
 msgstr "库存，作为成品"
 
+msgid "Invisible"
+msgstr "隐藏"
+
 msgid "Invite"
 msgstr "邀请"
 
@@ -18206,6 +18247,9 @@ msgstr "其金额返回到每行剩余的待开票部分"
 
 msgid "Its design may change before the change notice is released."
 msgstr "在变更通知下达前，其设计可能会改变。"
+
+msgid "Its operation is invisible, so jobs and quotes leave this step out too."
+msgstr "其所属工序为隐藏，因此工单和报价单同样不包含该步骤。"
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "其 Ramp 应用已被替换或未保存。请重新连接 Ramp。"
@@ -18932,6 +18976,9 @@ msgstr "左项"
 #. placeholder {0}: index + 1
 msgid "Left item {0}"
 msgstr "左侧项 {0}"
+
+msgid "Left off the jobs and quotes made from this method"
+msgstr "不包含在由此方法生成的工单和报价单中"
 
 msgid "Left to invoice"
 msgstr "剩余待开票"
@@ -19733,8 +19780,14 @@ msgstr "使工作站离线的维护被移除。"
 msgid "Maintenance Type"
 msgstr "维护类型"
 
+msgid "Major"
+msgstr "重大"
+
 msgid "Major Part of Economic Life (%)"
 msgstr "经济寿命的主要部分(%)"
+
+msgid "Major: an operation or step added, removed, moved or turned off."
+msgstr "重大：新增、删除、移动或停用工序或步骤。"
 
 msgid "Make"
 msgstr "制造"
@@ -19749,6 +19802,9 @@ msgstr "为此作业生产 {0}"
 
 msgid "Make {amount} for {date}"
 msgstr "自制 {amount} 件至 {date}"
+
+msgid "Make {name} Active?"
+msgstr "将 {name} 设为启用？"
 
 msgid "Make {quantity}"
 msgstr "制造 {quantity}"
@@ -19767,6 +19823,9 @@ msgstr "设为默认"
 
 msgid "Make Inactive"
 msgstr "停用"
+
+msgid "Make invisible"
+msgstr "设为隐藏"
 
 msgid "Make items cannot be invoiced directly. Change method to Pick to continue."
 msgstr "自制物料无法直接开票。将方法更改为从库存领用以继续。"
@@ -19801,6 +19860,9 @@ msgstr "做出最终的启动/不启动决定"
 msgid "Make the go / no-go decision"
 msgstr "做出上线/不上线决定"
 
+msgid "Make this version Active?"
+msgstr "将此版本设为启用？"
+
 msgid "Make to Asset"
 msgstr "自制至资产"
 
@@ -19813,6 +19875,9 @@ msgstr "使跟踪的实体再次可用"
 #. placeholder {0}: instruction.version
 msgid "Make version {0} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it."
 msgstr "将版本 {0} 设为启用？这将发布它，存档当前启用的版本，并将进行中的工单工序指向该版本。"
+
+msgid "Make visible"
+msgstr "设为可见"
 
 msgid "Makes this document active again."
 msgstr "再次启用此文件。"
@@ -20340,9 +20405,6 @@ msgstr "商家"
 msgid "Merge {0} lots"
 msgstr "合并{0}批次"
 
-msgid "Merge into"
-msgstr "合并到"
-
 msgid "Merge output lots"
 msgstr "合并输出批次"
 
@@ -20381,6 +20443,9 @@ msgstr "方法工序"
 
 msgid "Method Operations"
 msgstr "方法工序"
+
+msgid "Method release"
+msgstr "方法下达"
 
 msgid "Method Revision"
 msgstr "方法修订版"
@@ -20480,6 +20545,12 @@ msgstr "最小订单:"
 
 msgid "Minimum Reserve Quantity"
 msgstr "最小储备数量"
+
+msgid "Minor"
+msgstr "次要"
+
+msgid "Minor: values, settings, parts or tools changed."
+msgstr "次要：数值、设置、零件或刀具已更改。"
 
 msgid "Minute"
 msgstr "分钟"
@@ -21302,8 +21373,11 @@ msgstr "新建项目组"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} 的新物料名称"
 
-msgid "New jobs use version {activeVersion}"
-msgstr "新工单使用版本 {activeVersion}"
+msgid "New jobs use {activeName}"
+msgstr "新工单使用 {activeName}"
+
+msgid "New jobs use the Active version"
+msgstr "新工单使用启用版本"
 
 msgid "New Kanban"
 msgstr "新看板"
@@ -21565,9 +21639,6 @@ msgstr "新值"
 
 msgid "New Version"
 msgstr "新版本"
-
-msgid "New version {next}"
-msgstr "新版本 {next}"
 
 msgid "New Warehouse Transfer"
 msgstr "新仓库转移"
@@ -22635,6 +22706,9 @@ msgstr "未找到记录"
 msgid "No reference image"
 msgstr "没有参考图像"
 
+msgid "No release has been requested."
+msgstr "尚未请求下达。"
+
 msgid "No remaining entities to inspect."
 msgstr "没有剩余的实体可检查。"
 
@@ -23216,6 +23290,9 @@ msgstr "{title} 的备注"
 msgid "Notes from {0}"
 msgstr "来自 {0} 的备注"
 
+msgid "Notes from the approver"
+msgstr "审批人备注"
+
 msgid "Nothing"
 msgstr "无"
 
@@ -23224,6 +23301,9 @@ msgstr "未分配：这周的每个工作日都已预订或休息"
 
 msgid "Nothing can work on this result."
 msgstr "无法对此结果进行操作。"
+
+msgid "Nothing changes from the Active version."
+msgstr "与启用版本相比没有任何更改。"
 
 msgid "Nothing changes on the shop floor until you save."
 msgstr "保存前，车间中不会有任何变化。"
@@ -24968,6 +25048,12 @@ msgstr "粘贴YouTube视频链接"
 
 msgid "Paste the metadata XML if your identity provider does not publish a metadata URL"
 msgstr "如果您的身份提供商未发布元数据 URL,请粘贴元数据 XML"
+
+msgid "Patch"
+msgstr "补丁"
+
+msgid "Patch: only words changed."
+msgstr "补丁：仅文字已更改。"
 
 msgid "Path"
 msgstr "路径"
@@ -27958,6 +28044,10 @@ msgstr "拒绝报价"
 msgid "Reject Time"
 msgstr "拒绝时间"
 
+#. placeholder {0}: state.versionLabel
+msgid "Reject v{0}"
+msgstr "拒绝 v{0}"
+
 msgid "Rejected"
 msgstr "已拒绝"
 
@@ -27993,6 +28083,9 @@ msgstr "下达"
 
 msgid "Release {unitLabel}"
 msgstr "释放 {unitLabel}"
+
+msgid "Release approved"
+msgstr "下达已审批"
 
 msgid "Release Batch"
 msgstr "下达生产批次"
@@ -28038,6 +28131,21 @@ msgstr "下达工单"
 msgid "Release purchase order {target} by {date}"
 msgstr "下达采购订单 {target} 至 {date}"
 
+msgid "Release request rejected"
+msgstr "下达请求已拒绝"
+
+msgid "Release request withdrawn"
+msgstr "下达请求已撤回"
+
+msgid "Release requested"
+msgstr "已请求下达"
+
+msgid "Release requested. The Draft is read only until an approver decides."
+msgstr "已请求下达。草稿在审批人作出决定前为只读。"
+
+msgid "Release requests"
+msgstr "下达请求"
+
 msgid "Release unit"
 msgstr "释放设备"
 
@@ -28062,6 +28170,18 @@ msgstr "已下达修订版已锁定"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "已下达，存在问题：{0}"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Major change."
+msgstr "下达 v{0}，为重大变更。"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Minor change."
+msgstr "下达 v{0}，为次要变更。"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Patch."
+msgstr "下达 v{0}，为补丁版本。"
 
 msgid "Releasing a job creates its picking list"
 msgstr "下达工单时将生成其拣货单"
@@ -28649,6 +28769,15 @@ msgstr "请求报价"
 msgid "Request rejected"
 msgstr "申请已拒绝"
 
+msgid "Request release"
+msgstr "申请下达"
+
+msgid "Request Release"
+msgstr "申请下达"
+
+msgid "Request release of {name}"
+msgstr "申请下达 {name}"
+
 msgid "Request updated"
 msgstr "请求已更新"
 
@@ -28672,6 +28801,9 @@ msgstr "请求"
 
 msgid "Requests per minute"
 msgstr "每分钟请求数"
+
+msgid "Requests to make a Draft version Active, newest first."
+msgstr "将草稿版本设为启用的申请，按最新排序。"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "登录时需要来自身份验证器应用的 6 位数字代码。"
@@ -29409,9 +29541,6 @@ msgstr "修订版"
 msgid "Revision {0}"
 msgstr "修订版本 {0}"
 
-msgid "Revision {revision}"
-msgstr "修订版 {revision}"
-
 msgid "Revision status"
 msgstr "修订版状态"
 
@@ -29558,8 +29687,8 @@ msgstr "为新员工设置默认权限的角色"
 msgid "Roll Out to Jobs"
 msgstr "下发至工单"
 
-msgid "Roll Out Version {version} to Jobs"
-msgstr "将版本 {version} 下发至工单"
+msgid "Roll Out v{versionLabel} to Jobs"
+msgstr "将 v{versionLabel} 推送至工单"
 
 msgid "Roll secret"
 msgstr "轮换密钥"
@@ -29981,6 +30110,10 @@ msgstr "保存"
 #. placeholder {0}: formatDurationMilliseconds(saving, { style: "short" })
 msgid "save {0}"
 msgstr "保存 {0}"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "Save {0} to another item's method"
+msgstr "将 {0} 保存到其他物料的方法"
 
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "保存 {count, plural, one {# 项变更} other {# 项变更}}"
@@ -31278,6 +31411,9 @@ msgstr "为此退货指定供应商以从其收货中添加"
 msgid "Set a target"
 msgstr "设置目标"
 
+msgid "Set as Active Version"
+msgstr "设为启用版本"
+
 msgid "Set at activation"
 msgstr "在激活时设置"
 
@@ -31390,10 +31526,6 @@ msgstr "使用导入工具和LLM帮助设置您自己的数据"
 
 msgid "Set up your resources and settings"
 msgstr "设置您的资源和设置"
-
-#. placeholder {0}: selectedVersion.version
-msgid "Set Version {0} as Active Version?"
-msgstr "将版本 {0} 设置为启用版本？"
 
 msgid "Set your default location in profile settings to pick a storage unit."
 msgstr "在个人资料设置中设置默认地点以选择存储单元。"
@@ -32252,8 +32384,8 @@ msgstr "某人"
 msgid "Someone else just saved this template. Refresh to load their version, or keep editing to overwrite it when you save."
 msgstr "其他人刚刚保存了此模板。刷新以加载其版本，或继续编辑，保存时将覆盖该版本。"
 
-msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on revision {caughtUp}."
-msgstr "您编辑时他人已保存此方法。您的修改未涉及其内容，因此您的修改现基于修订版 {caughtUp}。"
+msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on their save."
+msgstr "您编辑期间，有人保存了此方法。您的更改未涉及其内容，因此现在将基于其保存的版本。"
 
 msgid "Someone who can update accounting has to enter what it cost to make before it can be capitalized."
 msgstr "能够更新会计的人员必须先输入该资产的制造成本，才能将其资本化。"
@@ -35053,11 +35185,12 @@ msgstr "此行协商的单价；内联跟踪图标显示哪个定价规则或覆
 msgid "The net investment is more than the fair value"
 msgstr "净投资超过公允价值"
 
+#. placeholder {0}: nameOf(selectedVersion)
+msgid "The new version is a Draft copy of {0}."
+msgstr "新版本是 {0} 的草稿副本。"
+
 msgid "The new version number of the document"
 msgstr "文件的新版本号"
-
-msgid "The new version number of the method"
-msgstr "该方法的新版本号"
 
 msgid "The new version number of the procedure"
 msgstr "程序文件的新版本号"
@@ -35384,6 +35517,9 @@ msgstr "已跟踪实体的记录谱系——哪些输入被消耗以生产哪些
 
 msgid "The reference data everything else hangs off. Loads first."
 msgstr "参考数据是其他一切的基础。首先加载。"
+
+msgid "The release was not changed"
+msgstr "下达未更改"
 
 #. placeholder {0}: line.quantityToReceive
 #. placeholder {1}: line.purchaseUnitOfMeasureCode ?? ""
@@ -35764,6 +35900,9 @@ msgstr "此程序文件的版本标记；新版本创建一个副本，取代前
 msgid "The version this request names was deleted"
 msgstr "此请求所指的版本已被删除"
 
+msgid "The version was not made Active"
+msgstr "该版本未设为启用"
+
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "步骤播放的视图；没有已保存的视图时，步骤会框住其自己的组件。"
 
@@ -36125,6 +36264,9 @@ msgstr "该发票在会计切换之前过账，其金额从未进入总账，因
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "此发票将计费给已链接到此 Carbon 客户的 Stripe 客户。要更改其详细信息，请在 Stripe 仪表板中编辑它。"
 
+msgid "This is a <0/> change"
+msgstr "这是一项 <0/> 变更。"
+
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "这是受控环境，因此需要身份验证器应用。"
 
@@ -36241,6 +36383,9 @@ msgstr "此工序没有工作中心。"
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "此工序在生产批次中，但其原材料与其他不匹配 — 移除它或确认它一起运行"
 
+msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
+msgstr "此工序不可见。由此方法生成的工单不包含该工序，因此车间永远不会显示它。"
+
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "这个实施中心页面正在开发中。在我们完成之前，请从指挥中心开始。"
 
@@ -36312,6 +36457,9 @@ msgstr "这会删除视频。员工将改为看到新内容。"
 
 msgid "This removes their authenticator app, so their next sign-in only needs a magic link. Use this when they have lost access to their authenticator. It affects their sign-in for every company they belong to."
 msgstr "此操作移除其身份验证应用，因此其下次登录只需要魔法链接。当他们无法访问其身份验证器时使用此选项。它影响其所属每个公司的登录。"
+
+msgid "This request is decided."
+msgstr "此申请已处理。"
 
 msgid "This resets {resets} edited invoices from {effectiveDate}"
 msgstr "这会重置来自{effectiveDate}的{resets}个已编辑发票"
@@ -36423,6 +36571,10 @@ msgstr "申请过程中版本已变更。请选择保留内容，然后审批。
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "申请过程中版本已变更。由审批人选择保留内容。"
 
+#. placeholder {0}: head.status
+msgid "This version is {0}, so it is read only. Make a new version to change it."
+msgstr "此版本为{0}，因此为只读。如需修改，请新建版本。"
+
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "此版本为草稿。发布后将其设为启用，并归档当前启用的版本。"
 
@@ -36470,6 +36622,10 @@ msgstr "这将把销售订单通过邮件发送给 {name}。"
 
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "这会使这个版本成为只读，并将任何原材料的制造方法替换为这个版本。"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "This will overwrite the Draft {0} of this manufacturing method"
+msgstr "这将覆盖此方法的草稿 {0}"
 
 msgid "This will overwrite the existing job method"
 msgstr "这将覆盖现有的工作方法"
@@ -38258,6 +38414,10 @@ msgstr "本工单中的使用情况"
 msgid "Uses sub-assembly {0} · {1}"
 msgstr "使用子装配体{0} · {1}"
 
+#. placeholder {0}: state.versionLabel
+msgid "v{0} is waiting for release approval. It is read only until an approver decides."
+msgstr "v{0} 正在等待下达审批。在审批人作出决定前为只读。"
+
 msgid "VAC"
 msgstr "VAC"
 
@@ -38413,21 +38573,9 @@ msgstr "版本"
 msgid "Version {0}"
 msgstr "版本 {0}"
 
-#. placeholder {0}: head.version
-#. placeholder {1}: head.status
-msgid "Version {0} · {1}"
-msgstr "版本 {0} · {1}"
-
-#. placeholder {0}: v.version
-msgid "Version {0} · Draft"
-msgstr "版本 {0} · 草稿"
-
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "版本{0}现已发布，将被替换。"
-
-msgid "Version {version}"
-msgstr "版本 {version}"
 
 msgid "Version {version} confirmed"
 msgstr "版本 {version} 已确认"
@@ -38710,6 +38858,9 @@ msgstr "可见性"
 
 msgid "Visibility"
 msgstr "可见性"
+
+msgid "Visible"
+msgstr "可见"
 
 msgid "Visible on a user's public profile"
 msgstr "在用户的公开资料中可见"
@@ -39879,14 +40030,18 @@ msgstr "昨天"
 msgid "You"
 msgstr "你"
 
-msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
-msgstr "您正在编辑草稿版本 {draftVersion}。其更改将在它成为启用版本后应用于新工单。"
+msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
+msgstr "您正在编辑草稿 {draftName}。一旦它成为启用版本，其更改将应用于新工单。"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "您是唯一可以审批的管理员，因此无需审批：确认后将立即删除。"
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr "您是唯一的管理员，因此由您自行审批：请使用下方的“审批并删除”。"
+
+#. placeholder {0}: state.versionLabel
+msgid "You asked to release v{0}. It is read only until an approver decides."
+msgstr "您已申请下达 v{0}。在审批人作出决定前为只读。"
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "您属于多个公司。选择在哪个公司工作。"

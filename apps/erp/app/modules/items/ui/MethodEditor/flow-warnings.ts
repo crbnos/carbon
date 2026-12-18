@@ -14,7 +14,9 @@ export type FlowWarningCode =
   | "no-supplier-process"
   | "part-no-operation"
   | "no-continuing-result"
-  | "kit-part-listed-twice";
+  | "kit-part-listed-twice"
+  | "trigger-step-off"
+  | "return-target-off";
 
 export type FlowWarning = {
   code: FlowWarningCode;
@@ -98,11 +100,22 @@ export function methodFlowWarnings(input: FlowInput): FlowWarning[] {
     const target = `correction:${correction.id}`;
     if (correction.triggers.length === 0)
       warnings.push({ code: "unreachable-correction", target });
+    // An off step is left off the job, so its result never leads here.
+    if (correction.triggers.some((t) => input.offStepIds.has(t.stepId)))
+      warnings.push({ code: "trigger-step-off", target });
     if (correction.returnTo === "Re-inspect" && correction.maxAttempts === null)
       warnings.push({ code: "unlimited-reinspect", target });
     if (correction.returnTo !== "Earlier Operation") continue;
     if (correction.maxAttempts === null)
       warnings.push({ code: "unlimited-return", target });
+    // An off operation is left off the job: there is nothing to go back to.
+    if (
+      correction.targetOperationKey !== null &&
+      input.offOperationKeys.has(correction.targetOperationKey)
+    ) {
+      warnings.push({ code: "return-target-off", target });
+      continue;
+    }
     // Unset, deleted on the method, or deleted in this draft.
     const backTo =
       correction.targetOperationKey === null

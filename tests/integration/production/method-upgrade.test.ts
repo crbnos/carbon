@@ -227,7 +227,9 @@ test("each open job of an older version shows what an upgrade would do to it", a
   expect(result!.target).toEqual({
     makeMethodId: v2,
     itemId: f.assemblyId,
-    version: 2
+    version: 2,
+    // Set by an activation; this test snapshots the version itself.
+    versionLabel: null
   });
   expect(
     [unbased, fresh, recorded, edited, completed].map((id) => {

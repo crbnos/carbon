@@ -41250,12 +41250,14 @@ export type Database = {
           customFields: Json | null;
           id: string;
           itemId: string;
+          releaseNote: string | null;
           revision: number;
           status: Database["public"]["Enums"]["makeMethodStatus"];
           tags: string[] | null;
           updatedAt: string | null;
           updatedBy: string | null;
           version: number;
+          versionLabel: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -41266,12 +41268,14 @@ export type Database = {
           customFields?: Json | null;
           id?: string;
           itemId: string;
+          releaseNote?: string | null;
           revision?: number;
           status?: Database["public"]["Enums"]["makeMethodStatus"];
           tags?: string[] | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           version?: number;
+          versionLabel?: string | null;
         };
         Update: {
           changeOrderId?: string | null;
@@ -41281,12 +41285,14 @@ export type Database = {
           customFields?: Json | null;
           id?: string;
           itemId?: string;
+          releaseNote?: string | null;
           revision?: number;
           status?: Database["public"]["Enums"]["makeMethodStatus"];
           tags?: string[] | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
           version?: number;
+          versionLabel?: string | null;
         };
         Relationships: [
           {
@@ -44358,6 +44364,7 @@ export type Database = {
       };
       methodOperation: {
         Row: {
+          active: boolean;
           assemblyInstructionId: string | null;
           companyId: string;
           createdAt: string;
@@ -44392,6 +44399,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          active?: boolean;
           assemblyInstructionId?: string | null;
           companyId: string;
           createdAt?: string;
@@ -44425,6 +44433,7 @@ export type Database = {
           workInstruction?: NonNullable<Json>;
         };
         Update: {
+          active?: boolean;
           assemblyInstructionId?: string | null;
           companyId?: string;
           createdAt?: string;
@@ -44811,6 +44820,7 @@ export type Database = {
       };
       methodOperationStep: {
         Row: {
+          active: boolean;
           assemblyInstructionStepId: string | null;
           companyId: string;
           createdAt: string;
@@ -44836,6 +44846,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          active?: boolean;
           assemblyInstructionStepId?: string | null;
           companyId: string;
           createdAt?: string;
@@ -44860,6 +44871,7 @@ export type Database = {
           updatedBy?: string | null;
         };
         Update: {
+          active?: boolean;
           assemblyInstructionStepId?: string | null;
           companyId?: string;
           createdAt?: string;
@@ -45377,6 +45389,7 @@ export type Database = {
           baseRevision: number;
           changeRequestId: string | null;
           changes: NonNullable<Json>;
+          changeSize: Database["public"]["Enums"]["methodChangeSize"] | null;
           companyId: string;
           createdAt: string;
           createdBy: string;
@@ -45400,6 +45413,7 @@ export type Database = {
           baseRevision: number;
           changeRequestId?: string | null;
           changes: NonNullable<Json>;
+          changeSize?: Database["public"]["Enums"]["methodChangeSize"] | null;
           companyId: string;
           createdAt?: string;
           createdBy: string;
@@ -45422,6 +45436,7 @@ export type Database = {
           baseRevision?: number;
           changeRequestId?: string | null;
           changes?: NonNullable<Json>;
+          changeSize?: Database["public"]["Enums"]["methodChangeSize"] | null;
           companyId?: string;
           createdAt?: string;
           createdBy?: string;
@@ -120096,7 +120111,8 @@ export type Database = {
         | "projectChangeRequest"
         | "purchaseOrderForceDelete"
         | "documentForceDelete"
-        | "methodChangeRequest";
+        | "methodChangeRequest"
+        | "methodRelease";
       approvalStatus: "Pending" | "Approved" | "Rejected" | "Cancelled";
       assemblyInstructionStatus: "Draft" | "Published" | "Archived";
       assemblyStepStatus: "Todo" | "Review" | "Done";
@@ -120666,6 +120682,7 @@ export type Database = {
         | "Approved"
         | "Rejected"
         | "Withdrawn";
+      methodChangeSize: "Patch" | "Minor" | "Major";
       methodOperationOrder: "After Previous" | "With Previous";
       methodRevisionSource:
         | "Editor"

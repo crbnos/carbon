@@ -541,6 +541,8 @@ export type MethodCommitEntry = {
   changeRequestReadableId: string | null;
   approvedBy: string | null;
   approvedByName: string | null;
+  /** How far the commit moved the method; null for a bulk write (copy, sync, import). */
+  changeSize: MethodChangeSize | null;
 };
 
 /** A user's unsaved draft of one method, and who else is editing it. */
@@ -802,6 +804,309 @@ export type RevisionChange = {
   correctionId?: string;
 };
 
+// =============================================================================
+// Change size — how far a change moves what the floor does.
+// =============================================================================
+
+export const METHOD_CHANGE_SIZES = ["Patch", "Minor", "Major"] as const;
+export type MethodChangeSize = (typeof METHOD_CHANGE_SIZES)[number];
+
+/** Words an operator reads: changing only these is a Patch. A slide is a picture with a caption. */
+const TEXT_FIELDS: Partial<Record<string, ReadonlySet<string>>> = {
+  operation: new Set(["description", "workInstruction"]),
+  workInstruction: new Set(["workInstruction", "content"]),
+  step: new Set(["name", "description"])
+};
+const TEXT_ENTITIES = new Set(["workInstruction", "slide"]);
+/** The rows whose presence, place or Off switch is the routing itself. */
+const STRUCTURE_ENTITIES = new Set(["operation", "step"]);
+/** A step's operation, or a row's place among its siblings: a move. */
+const PLACE_FIELDS = new Set(["order", "sortOrder", "operationId", "active"]);
+
+const largest = (sizes: Iterable<MethodChangeSize | null>) => {
+  let size: MethodChangeSize | null = null;
+  for (const s of sizes) {
+    if (!s) continue;
+    if (
+      !size ||
+      METHOD_CHANGE_SIZES.indexOf(s) > METHOD_CHANGE_SIZES.indexOf(size)
+    )
+      size = s;
+  }
+  return size;
+};
+
+/** One row's change: Major for its routing, Patch for its words, Minor for the rest. */
+function rowChangeSize(
+  entity: string,
+  op: RevisionChange["op"],
+  fields: readonly string[]
+): MethodChangeSize | null {
+  if (STRUCTURE_ENTITIES.has(entity)) {
+    if (op !== "update") return "Major";
+    if (fields.some((f) => PLACE_FIELDS.has(f))) return "Major";
+  }
+  if (TEXT_ENTITIES.has(entity)) return "Patch";
+  if (op !== "update") return "Minor";
+  if (fields.length === 0) return null;
+  const text = TEXT_FIELDS[entity];
+  return text && fields.every((f) => text.has(f)) ? "Patch" : "Minor";
+}
+
+/**
+ * PURE. How big a commit is. Major: an operation or step added, removed,
+ * moved, reordered or turned off or on. Patch: only the words an operator
+ * reads (an operation's name and work instruction, a step's name and
+ * description, slides). Minor: anything else. Null when nothing changed.
+ */
+export function changeSizeOf(
+  changes: readonly RevisionChange[]
+): MethodChangeSize | null {
+  return largest(
+    changes.map((c) =>
+      rowChangeSize(c.entity, c.op, Object.keys(c.fields ?? {}))
+    )
+  );
+}
+
+/**
+ * PURE. How big a changeset not yet committed is: a draft under review, or a
+ * change request's. The rules of `changeSizeOf`, which read only each
+ * change's row, kind and changed fields.
+ */
+export function changeSizeOfChangeset(
+  changes: readonly MethodChange[]
+): MethodChangeSize | null {
+  return changeSizeOf(
+    changes.map((change): RevisionChange => ({
+      entity: change.entity,
+      lineageId: "lineageId" in change ? (change.lineageId ?? "") : "",
+      op: change.op,
+      fields:
+        "fields" in change
+          ? Object.fromEntries(
+              Object.entries(change.fields).map(([field, after]) => [
+                field,
+                { before: undefined, after }
+              ])
+            )
+          : undefined
+    }))
+  );
+}
+
+/**
+ * PURE. How big the change from one released version to the next is, by the
+ * rules of `changeSizeOf`, pairing rows on their lineage. Links between parts,
+ * tools and steps are Minor.
+ */
+export function changeSizeBetween(
+  base: MethodSnapshot,
+  next: MethodSnapshot
+): MethodChangeSize | null {
+  const same = (a: unknown, b: unknown) =>
+    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const sizes: (MethodChangeSize | null)[] = [];
+  for (const entity of METHOD_ROW_ENTITIES) {
+    const before = new Map(
+      (base.rows[entity] ?? []).map((row) => [String(row.lineage), row])
+    );
+    const after = new Map(
+      (next.rows[entity] ?? []).map((row) => [String(row.lineage), row])
+    );
+    for (const [lineage, row] of after) {
+      const old = before.get(lineage);
+      if (!old) {
+        sizes.push(rowChangeSize(entity, "create", []));
+        continue;
+      }
+      const keys = new Set([...Object.keys(old), ...Object.keys(row)]);
+      const fields = [...keys].filter(
+        (key) =>
+          key !== "lineage" &&
+          !same(snapshotValue(old, key), snapshotValue(row, key))
+      );
+      // A snapshot names a step's operation `operation`.
+      sizes.push(
+        rowChangeSize(
+          entity,
+          "update",
+          fields.map((f) => (f === "operation" ? "operationId" : f))
+        )
+      );
+    }
+    for (const lineage of before.keys()) {
+      if (!after.has(lineage)) sizes.push(rowChangeSize(entity, "delete", []));
+    }
+  }
+  const links = ["toolSteps", "materialSteps", "materialUses"] as const;
+  for (const key of links) {
+    if (!same(base[key], next[key])) sizes.push("Minor");
+  }
+  return largest(sizes);
+}
+
+/**
+ * PURE. The change from one version of an item's method to another, as the
+ * entries a commit's history keeps, pairing rows on their lineage. A
+ * reference to another row is that row's lineage, under the column a commit
+ * names (`operationId`, `methodOperationId`, `stepId`). A link is named as the
+ * planner names it: `tool:step`, `material:step`, `kitMaterial:item:step`.
+ */
+export function snapshotChanges(
+  base: MethodSnapshot,
+  next: MethodSnapshot
+): RevisionChange[] {
+  const same = (a: unknown, b: unknown) =>
+    JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const column = (entity: MethodRowEntity, key: string) =>
+    key === "operation"
+      ? entity === "material"
+        ? METHOD_ROOT_TABLES.make.materialOperation
+        : "operationId"
+      : key === "step"
+        ? "stepId"
+        : key;
+  const fieldsOf = (
+    entity: MethodRowEntity,
+    keys: Iterable<string>,
+    before: Record<string, unknown> | undefined,
+    after: Record<string, unknown> | undefined
+  ) =>
+    Object.fromEntries(
+      [...keys]
+        .filter((key) => key !== "lineage")
+        .map((key) => [
+          column(entity, key),
+          {
+            before: before ? (snapshotValue(before, key) ?? null) : null,
+            after: after ? (snapshotValue(after, key) ?? null) : null
+          }
+        ])
+    );
+
+  const changes: RevisionChange[] = [];
+  for (const entity of METHOD_ROW_ENTITIES) {
+    const before = new Map(
+      (base.rows[entity] ?? []).map((row) => [String(row.lineage), row])
+    );
+    for (const row of next.rows[entity] ?? []) {
+      const lineageId = String(row.lineage);
+      const old = before.get(lineageId);
+      if (!old) {
+        changes.push({
+          entity,
+          lineageId,
+          op: "create",
+          fields: fieldsOf(entity, Object.keys(row), undefined, row)
+        });
+        continue;
+      }
+      const changed = [...new Set([...Object.keys(old), ...Object.keys(row)])]
+        .filter((key) => key !== "lineage")
+        .filter(
+          (key) => !same(snapshotValue(old, key), snapshotValue(row, key))
+        );
+      if (changed.length > 0) {
+        changes.push({
+          entity,
+          lineageId,
+          op: "update",
+          fields: fieldsOf(entity, changed, old, row)
+        });
+      }
+    }
+    const after = new Set(
+      (next.rows[entity] ?? []).map((row) => String(row.lineage))
+    );
+    for (const lineageId of before.keys()) {
+      if (!after.has(lineageId)) {
+        changes.push({ entity, lineageId, op: "delete" });
+      }
+    }
+  }
+
+  const links = [
+    {
+      entity: "toolStep",
+      rows: (s: MethodSnapshot) =>
+        s.toolSteps.map((l) => ({ key: `${l.tool}:${l.step}`, quantity: null }))
+    },
+    {
+      entity: "materialStep",
+      rows: (s: MethodSnapshot) =>
+        s.materialSteps.map((l) => ({
+          key: `${l.material}:${l.step}`,
+          quantity: l.quantity
+        }))
+    },
+    {
+      entity: "materialUse",
+      rows: (s: MethodSnapshot) =>
+        s.materialUses.map((u) => ({
+          key: `${u.kitMaterial}:${u.itemId}:${u.step}`,
+          quantity: u.quantity
+        }))
+    }
+  ] as const;
+  for (const link of links) {
+    const was = new Map(link.rows(base).map((l) => [l.key, l.quantity]));
+    const now = new Map(link.rows(next).map((l) => [l.key, l.quantity]));
+    for (const [key, quantity] of now) {
+      if (!was.has(key)) {
+        changes.push({
+          entity: link.entity,
+          lineageId: key,
+          op: "create",
+          fields: { quantity: { before: null, after: quantity } }
+        });
+      } else if (!same(was.get(key), quantity)) {
+        changes.push({
+          entity: link.entity,
+          lineageId: key,
+          op: "update",
+          fields: { quantity: { before: was.get(key), after: quantity } }
+        });
+      }
+    }
+    for (const key of was.keys()) {
+      if (!now.has(key)) {
+        changes.push({ entity: link.entity, lineageId: key, op: "delete" });
+      }
+    }
+  }
+  return changes;
+}
+
+/** A snapshot row's field. A snapshot taken before rows could be made invisible has no `active`: its rows were all visible. */
+function snapshotValue(row: Record<string, unknown>, key: string): unknown {
+  return key === "active" ? (row.active ?? true) : row[key];
+}
+
+/** PURE. The label after a release of `size`: `1.2.3` → Minor → `1.3.0`. An unreadable label starts at `1.0.0`. */
+export function bumpVersionLabel(
+  label: string | null | undefined,
+  size: MethodChangeSize
+): string {
+  const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(label ?? "");
+  if (!parts) return "1.0.0";
+  const [major, minor, patch] = parts.slice(1).map(Number) as [
+    number,
+    number,
+    number
+  ];
+  if (size === "Major") return `${major + 1}.0.0`;
+  if (size === "Minor") return `${major}.${minor + 1}.0`;
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+/** A released version's label as people read it (`v1.3.0`); null before its first release, when screens show its number. */
+export function methodVersionLabel(method: {
+  versionLabel?: string | null;
+}): string | null {
+  return method.versionLabel ? `v${method.versionLabel}` : null;
+}
+
 type RowWrites = {
   inserts: MethodRow[];
   updates: { id: string; data: Record<string, unknown> }[];
@@ -957,6 +1262,9 @@ const ROOT_EDITABLE_FIELDS: Partial<
   Record<MethodRootType, Partial<Record<MethodRowEntity, readonly string[]>>>
 > = {
   make: {
+    // Off: kept on the method, left off the jobs and quotes made from it.
+    operation: ["active"],
+    step: ["active"],
     material: ["materialMakeMethodId", "sourcingType", "storageUnitIds", "tags"]
   },
   quote: {
@@ -2692,6 +3000,104 @@ const MERGE_ORDER = [
 export type SnapshotRow = Record<string, unknown>;
 
 /**
+ * PURE. A version's snapshot as a job made from it has it: without the
+ * operations and steps that are off, the rows under them (steps, parameters,
+ * tools and parts on an off operation, slides of an off step), a part or tool
+ * linked only to off steps, and every link to a row left out. No row keeps
+ * `active`: a job's rows have no such column, so it would read as a change.
+ */
+export function withoutOffRows(version: MethodSnapshot): MethodSnapshot {
+  const offRows = offRowsOf(version);
+  const strip = ({ active: _active, ...row }: SnapshotRow) => row;
+  return {
+    ...offRows,
+    rows: Object.fromEntries(
+      METHOD_ROW_ENTITIES.map((entity) => [
+        entity,
+        offRows.rows[entity].map(strip)
+      ])
+    ) as MethodSnapshot["rows"]
+  };
+}
+
+function offRowsOf(snapshot: MethodSnapshot): MethodSnapshot {
+  const off = (row: SnapshotRow) => row.active === false;
+  const offOperations = new Set(
+    snapshot.rows.operation.filter(off).map((row) => row.lineage as string)
+  );
+  const underOffOperation = (row: SnapshotRow) =>
+    typeof row.operation === "string" && offOperations.has(row.operation);
+  const offSteps = new Set(
+    snapshot.rows.step
+      .filter((row) => off(row) || underOffOperation(row))
+      .map((row) => row.lineage as string)
+  );
+  if (offOperations.size === 0 && offSteps.size === 0) return snapshot;
+
+  // A part or tool linked to steps, every one of them off.
+  const stepsOf = (pairs: [string, string][]) => {
+    const steps = new Map<string, string[]>();
+    for (const [row, step] of pairs) {
+      steps.set(row, [...(steps.get(row) ?? []), step]);
+    }
+    return steps;
+  };
+  const onlyOffSteps = (steps: string[] | undefined) =>
+    !!steps && steps.length > 0 && steps.every((step) => offSteps.has(step));
+  const materialSteps = stepsOf([
+    ...snapshot.materialSteps.map((l): [string, string] => [
+      l.material,
+      l.step
+    ]),
+    ...snapshot.materialUses.map((l): [string, string] => [
+      l.kitMaterial,
+      l.step
+    ])
+  ]);
+  const toolSteps = stepsOf(
+    snapshot.toolSteps.map((l): [string, string] => [l.tool, l.step])
+  );
+
+  const keep: Record<MethodRowEntity, (row: SnapshotRow) => boolean> = {
+    operation: (row) => !off(row),
+    step: (row) => !offSteps.has(row.lineage as string),
+    parameter: (row) => !underOffOperation(row),
+    tool: (row) =>
+      !underOffOperation(row) &&
+      !onlyOffSteps(toolSteps.get(row.lineage as string)),
+    material: (row) =>
+      !underOffOperation(row) &&
+      !onlyOffSteps(materialSteps.get(row.lineage as string)),
+    slide: (row) => !(typeof row.step === "string" && offSteps.has(row.step))
+  };
+  const rows = Object.fromEntries(
+    METHOD_ROW_ENTITIES.map((entity) => [
+      entity,
+      snapshot.rows[entity].filter(keep[entity])
+    ])
+  ) as MethodSnapshot["rows"];
+  const kept = (entity: MethodRowEntity) =>
+    new Set(rows[entity].map((row) => row.lineage as string));
+  const [tools, materials, steps] = [
+    kept("tool"),
+    kept("material"),
+    kept("step")
+  ];
+  return {
+    rows,
+    toolSteps: snapshot.toolSteps.filter(
+      (l) => tools.has(l.tool) && steps.has(l.step)
+    ),
+    materialSteps: snapshot.materialSteps.filter(
+      (l) => materials.has(l.material) && steps.has(l.step)
+    ),
+    materialUses: snapshot.materialUses.filter(
+      (l) => materials.has(l.kitMaterial) && steps.has(l.step)
+    )
+  };
+}
+
+/**
  * PURE. The changes that bring a job or quote method (`ours`) from the
  * released version it was copied from (`base`) to a newer one (`theirs`),
  * paired by lineage: a three-way merge. A field the release changed and ours
@@ -2699,10 +3105,13 @@ export type SnapshotRow = Record<string, unknown>;
  * as is a change the method's recorded work refuses. Ours keeps its own edits.
  */
 export function mergeMethodUpgrade(
-  base: MethodSnapshot,
-  theirs: MethodSnapshot,
+  baseVersion: MethodSnapshot,
+  theirsVersion: MethodSnapshot,
   oursDoc: MethodDocument
 ): { changes: MethodChange[]; conflicts: UpgradeConflict[] } {
+  // A job never had the rows that are off: one turned off is removed, one turned on is added.
+  const base = withoutOffRows(baseVersion);
+  const theirs = withoutOffRows(theirsVersion);
   const ours = buildMethodSnapshot(oursDoc);
   const byLineage = (snapshot: MethodSnapshot) =>
     Object.fromEntries(
@@ -3032,6 +3441,8 @@ export type MethodRolloutJob = {
   revision: number;
   /** The released version the job was copied from; null with `no_base`. */
   fromVersion: number | null;
+  /** That version's label (`1.2.0`); null before labels, or with `no_base`. */
+  fromVersionLabel: string | null;
   state: MethodRolloutState;
   changeCount: number;
   conflicts: UpgradeConflict[];

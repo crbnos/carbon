@@ -1362,6 +1362,9 @@ msgstr "{label} — clique para abrir o próximo"
 msgid "{label} · changed"
 msgstr "{label} · alterado"
 
+msgid "{label} change"
+msgstr "Alteração de {label}"
+
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} é utilizado por documentos, diários ou contas padrão, portanto não pode ser excluído."
 
@@ -1785,6 +1788,10 @@ msgstr "{waitingJobs, plural, =0 {Nenhuma ordem de produção aberta está com f
 
 msgid "{warnings} need a follow-up"
 msgstr "{warnings} precisam de acompanhamento"
+
+#. placeholder {0}: state.versionLabel
+msgid "{who} asked to release v{0}. It is read only until an approver decides."
+msgstr "{who} solicitou a liberação da v{0}. Somente leitura até que um aprovador decida."
 
 msgid "{who} commented on {element}"
 msgstr "{who} comentou em {element}"
@@ -2719,6 +2726,9 @@ msgstr "Uma linha recorrente cobra a cada período em sua taxa; uma linha única
 msgid "A referenced record does not exist."
 msgstr "Um registro referenciado não existe."
 
+msgid "A release is requested. Approve it in Requests, or make it Active."
+msgstr "Uma liberação foi solicitada. Aprove-a em Solicitações ou torne-a ativa."
+
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Um contrato de aluguel deve estar na moeda base da empresa para ser ativado. Altere primeiro a moeda do contrato."
 
@@ -2745,6 +2755,12 @@ msgstr "Um método de receita que reconhece preço × custo até agora ÷ estima
 
 msgid "A revenue method that recognizes the billable items of the work posted by the month end, less written-off items."
 msgstr "Um método de receita que reconhece os itens faturáveis do trabalho contabilizado até o final do mês, menos itens anulados."
+
+msgid "A rework path goes back to an invisible operation."
+msgstr "Um caminho de retrabalho volta para uma operação invisível."
+
+msgid "A rework path is triggered by an invisible step."
+msgstr "Um caminho de retrabalho é acionado por uma etapa invisível."
 
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Uma etapa de roteiro em uma ordem de produção liberada, a cópia da ordem de uma operação, carregando um status que o piso dirige de Todo até Feito."
@@ -4562,6 +4578,15 @@ msgstr "Um requisito de aprovação em uma não conformidade cujos revisores (En
 msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
 msgstr "Um aprovador deve ter uma assinatura em Conta → Perfil antes de poder aprovar um pedido de compra. O PDF do pedido de compra imprime a assinatura da pessoa que o aprovou."
 
+msgid "An approver of this item decides the release."
+msgstr "Um aprovador deste item decide a liberação."
+
+msgid "An approver of this item decides."
+msgstr "Um aprovador deste item decide."
+
+msgid "An approver of this item decides. The Draft is read only until then."
+msgstr "Um aprovador deste item decide. O rascunho fica somente leitura até lá."
+
 msgid "An approver with no signature on file is asked to add one before they approve."
 msgstr "Um aprovador sem assinatura em arquivo é solicitado a adicionar uma antes de aprovar."
 
@@ -4648,6 +4673,12 @@ msgstr "Uma integração ou uma mudança personalizada — a pequena parte que �
 
 msgid "An International Bank Account Number: one string holding the country, bank, branch, and account, with two check digits. Because it already identifies the bank, countries that use it need no separate routing code."
 msgstr "Um Número Internacional de Conta Bancária: uma string contendo o país, banco, agência e conta, com dois dígitos de verificação. Como já identifica o banco, países que o utilizam não precisam de um código de roteamento separado."
+
+msgid "An invisible operation stays on the method; jobs and quotes leave it out."
+msgstr "Uma operação invisível permanece no método; ordens de produção e orçamentos a deixam de fora."
+
+msgid "An invisible step stays on the method; jobs and quotes leave it out."
+msgstr "Uma etapa invisível permanece no método; ordens de produção e orçamentos a deixam de fora."
 
 msgid "An invitation is pending. They become active once they accept it."
 msgstr "Um convite está pendente. Eles se tornam ativos assim que aceitarem."
@@ -5130,6 +5161,10 @@ msgstr "Aprovar e excluir"
 
 msgid "Approve and Delete"
 msgstr "Aprovar e Excluir"
+
+#. placeholder {0}: state.versionLabel
+msgid "Approve and release v{0}"
+msgstr "Aprovar e liberar a v{0}"
 
 msgid "Approve every matching purchase order"
 msgstr "Aprovar todos os pedidos de compra correspondentes"
@@ -8109,9 +8144,6 @@ msgstr "Escolha uma ferramenta"
 
 msgid "Choose a value for each conflict, then continue."
 msgstr "Escolha um valor para cada conflito e continue."
-
-msgid "Choose a version"
-msgstr "Escolha uma versão"
 
 msgid "Choose an item"
 msgstr "Escolher um item"
@@ -12801,6 +12833,9 @@ msgstr "Duplicar Para"
 msgid "Duplicate to..."
 msgstr "Duplicar para..."
 
+msgid "Duplicate Version"
+msgstr "Duplicar versão"
+
 msgid "Duration"
 msgstr "Duração"
 
@@ -15743,6 +15778,9 @@ msgstr "de <0>{fromReadableId}</0>"
 msgid "from a change request"
 msgstr "de uma solicitação de alteração"
 
+msgid "From a Draft version · {changes, plural, one {# change} other {# changes}}"
+msgstr "A partir de uma versão em rascunho · {changes, plural, one {# alteração} other {# alterações}}"
+
 msgid "From and To are the same storage unit"
 msgstr "De e Para são a mesma unidade de armazenamento"
 
@@ -15789,9 +15827,9 @@ msgstr "A partir do próximo período de faturamento"
 msgid "From the part's bill of materials"
 msgstr "Da lista de materiais da peça"
 
-#. placeholder {0}: job.fromVersion
-msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
-msgstr "Da versão {0} · {changes, plural, one {# alteração} other {# alterações}}"
+#. placeholder {0}: job.fromVersionLabel
+msgid "From v{0} · {changes, plural, one {# change} other {# changes}}"
+msgstr "A partir da v{0} · {changes, plural, one {# alteração} other {# alterações}}"
 
 msgid "From:"
 msgstr "De:"
@@ -17659,6 +17697,9 @@ msgstr "Avaliação de Inventário"
 msgid "Inventory, as finished goods"
 msgstr "Inventário, como Produtos acabados"
 
+msgid "Invisible"
+msgstr "Invisível"
+
 msgid "Invite"
 msgstr "Convidar"
 
@@ -18206,6 +18247,9 @@ msgstr "Seus valores voltam ao que cada linha ainda tem a faturar."
 
 msgid "Its design may change before the change notice is released."
 msgstr "Seu design pode mudar antes do aviso de alteração ser liberado."
+
+msgid "Its operation is invisible, so jobs and quotes leave this step out too."
+msgstr "A operação desta etapa está invisível, então ordens de produção e orçamentos também deixam esta etapa de fora."
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "O app Ramp foi substituído ou não foi salvo. Conecte o Ramp novamente."
@@ -18932,6 +18976,9 @@ msgstr "Item esquerdo"
 #. placeholder {0}: index + 1
 msgid "Left item {0}"
 msgstr "Elemento da esquerda {0}"
+
+msgid "Left off the jobs and quotes made from this method"
+msgstr "Deixado de fora das ordens de produção e orçamentos feitos a partir deste método"
 
 msgid "Left to invoice"
 msgstr "A faturar"
@@ -19733,8 +19780,14 @@ msgstr "A manutenção que tira a estação offline é removida."
 msgid "Maintenance Type"
 msgstr "Tipo de Manutenção"
 
+msgid "Major"
+msgstr "Maior"
+
 msgid "Major Part of Economic Life (%)"
 msgstr "Parte Principal da Vida Econômica (%)"
+
+msgid "Major: an operation or step added, removed, moved or turned off."
+msgstr "Maior: uma operação ou etapa adicionada, removida, movida ou desativada."
 
 msgid "Make"
 msgstr "Fabricar"
@@ -19749,6 +19802,9 @@ msgstr "Fabricar {0} para este trabalho"
 
 msgid "Make {amount} for {date}"
 msgstr "Fabricar {amount} para {date}"
+
+msgid "Make {name} Active?"
+msgstr "Tornar {name} ativo?"
 
 msgid "Make {quantity}"
 msgstr "Fabricar {quantity}"
@@ -19767,6 +19823,9 @@ msgstr "Definir como Padrão"
 
 msgid "Make Inactive"
 msgstr "Inativar"
+
+msgid "Make invisible"
+msgstr "Tornar invisível"
 
 msgid "Make items cannot be invoiced directly. Change method to Pick to continue."
 msgstr "Itens de fabricação não podem ser faturados diretamente. Altere o método para Coleta para continuar."
@@ -19801,6 +19860,9 @@ msgstr "Tome a decisão final de prosseguir ou não"
 msgid "Make the go / no-go decision"
 msgstr "Tomar a decisão de prosseguir ou não"
 
+msgid "Make this version Active?"
+msgstr "Tornar esta versão ativa?"
+
 msgid "Make to Asset"
 msgstr "Fabricação para Ativo"
 
@@ -19813,6 +19875,9 @@ msgstr "Disponibilizar entidades rastreadas novamente"
 #. placeholder {0}: instruction.version
 msgid "Make version {0} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it."
 msgstr "Ativar versão {0}? Isso a publica, arquiva a versão ativa atualmente e redireciona as operações da ordem em andamento para ela."
+
+msgid "Make visible"
+msgstr "Tornar visível"
 
 msgid "Makes this document active again."
 msgstr "Torna este documento ativo novamente."
@@ -20340,9 +20405,6 @@ msgstr "Comerciante"
 msgid "Merge {0} lots"
 msgstr "Mesclar {0} lotes"
 
-msgid "Merge into"
-msgstr "Mesclar em"
-
 msgid "Merge output lots"
 msgstr "Mesclar lotes de saída"
 
@@ -20381,6 +20443,9 @@ msgstr "operações do método"
 
 msgid "Method Operations"
 msgstr "Operações de Método"
+
+msgid "Method release"
+msgstr "Liberação do método"
 
 msgid "Method Revision"
 msgstr "Revisão do Método"
@@ -20480,6 +20545,12 @@ msgstr "Pedido Mínimo:"
 
 msgid "Minimum Reserve Quantity"
 msgstr "Quantidade Mínima de Reserva"
+
+msgid "Minor"
+msgstr "Menor"
+
+msgid "Minor: values, settings, parts or tools changed."
+msgstr "Menor: valores, configurações, peças ou ferramentas alterados."
 
 msgid "Minute"
 msgstr "Minuto"
@@ -21302,8 +21373,11 @@ msgstr "Novo Grupo de Itens"
 msgid "New item name for {lineLabel}"
 msgstr "Novo nome do item para {lineLabel}"
 
-msgid "New jobs use version {activeVersion}"
-msgstr "Novas ordens de produção usam a versão {activeVersion}"
+msgid "New jobs use {activeName}"
+msgstr "Novas ordens de produção usam {activeName}"
+
+msgid "New jobs use the Active version"
+msgstr "Novas ordens de produção usam a versão ativa"
 
 msgid "New Kanban"
 msgstr "Novo Kanban"
@@ -21565,9 +21639,6 @@ msgstr "Novo valor"
 
 msgid "New Version"
 msgstr "Nova Versão"
-
-msgid "New version {next}"
-msgstr "Nova versão {next}"
 
 msgid "New Warehouse Transfer"
 msgstr "Nova Transferência de Armazém"
@@ -22635,6 +22706,9 @@ msgstr "Nenhum registro encontrado"
 msgid "No reference image"
 msgstr "Nenhuma imagem de referência"
 
+msgid "No release has been requested."
+msgstr "Nenhuma liberação foi solicitada."
+
 msgid "No remaining entities to inspect."
 msgstr "Nenhuma entidade restante para inspecionar."
 
@@ -23216,6 +23290,9 @@ msgstr "Observações para {title}"
 msgid "Notes from {0}"
 msgstr "Observações de {0}"
 
+msgid "Notes from the approver"
+msgstr "Observações do aprovador"
+
 msgid "Nothing"
 msgstr "Nada"
 
@@ -23224,6 +23301,9 @@ msgstr "Nada atribuído: todos os dias úteis desta semana já estão reservados
 
 msgid "Nothing can work on this result."
 msgstr "Nada pode trabalhar neste resultado."
+
+msgid "Nothing changes from the Active version."
+msgstr "Nada muda em relação à versão ativa."
 
 msgid "Nothing changes on the shop floor until you save."
 msgstr "Nada muda no chão de fábrica até você salvar."
@@ -24968,6 +25048,12 @@ msgstr "Cole um link de vídeo do YouTube"
 
 msgid "Paste the metadata XML if your identity provider does not publish a metadata URL"
 msgstr "Cole o XML de metadados se seu provedor de identidade não publicar um URL de metadados"
+
+msgid "Patch"
+msgstr "Correção"
+
+msgid "Patch: only words changed."
+msgstr "Correção: apenas textos alterados."
 
 msgid "Path"
 msgstr "Caminho"
@@ -27958,6 +28044,10 @@ msgstr "Rejeitar Cotação"
 msgid "Reject Time"
 msgstr "Rejeitar tempo"
 
+#. placeholder {0}: state.versionLabel
+msgid "Reject v{0}"
+msgstr "Rejeitar a v{0}"
+
 msgid "Rejected"
 msgstr "Rejeitado"
 
@@ -27993,6 +28083,9 @@ msgstr "Liberação"
 
 msgid "Release {unitLabel}"
 msgstr "Liberar {unitLabel}"
+
+msgid "Release approved"
+msgstr "Liberação aprovada"
 
 msgid "Release Batch"
 msgstr "Liberar lote de produção"
@@ -28038,6 +28131,21 @@ msgstr "Liberar Ordens de produção"
 msgid "Release purchase order {target} by {date}"
 msgstr "Liberar pedido de compra {target} até {date}"
 
+msgid "Release request rejected"
+msgstr "Solicitação de liberação rejeitada"
+
+msgid "Release request withdrawn"
+msgstr "Solicitação de liberação retirada"
+
+msgid "Release requested"
+msgstr "Liberação solicitada"
+
+msgid "Release requested. The Draft is read only until an approver decides."
+msgstr "Liberação solicitada. O rascunho fica somente leitura até que um aprovador decida."
+
+msgid "Release requests"
+msgstr "Solicitações de liberação"
+
 msgid "Release unit"
 msgstr "Liberar Unidade"
 
@@ -28062,6 +28170,18 @@ msgstr "A revisão lançada está bloqueada"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "Liberado com problemas: {0}"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Major change."
+msgstr "Libera a v{0}, uma alteração maior."
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Minor change."
+msgstr "Libera a v{0}, uma alteração menor."
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Patch."
+msgstr "Libera a v{0}, uma correção."
 
 msgid "Releasing a job creates its picking list"
 msgstr "Liberar uma ordem de produção cria a sua lista de separação"
@@ -28649,6 +28769,15 @@ msgstr "Solicitar orçamento"
 msgid "Request rejected"
 msgstr "Solicitação rejeitada"
 
+msgid "Request release"
+msgstr "Solicitar liberação"
+
+msgid "Request Release"
+msgstr "Solicitar Liberação"
+
+msgid "Request release of {name}"
+msgstr "Solicitar liberação de {name}"
+
 msgid "Request updated"
 msgstr "Solicitação atualizada"
 
@@ -28672,6 +28801,9 @@ msgstr "Solicitações"
 
 msgid "Requests per minute"
 msgstr "Requisições por minuto"
+
+msgid "Requests to make a Draft version Active, newest first."
+msgstr "Solicitações para tornar ativa uma versão em Rascunho, da mais recente para a mais antiga."
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Exigir um código de 6 dígitos de uma aplicação autenticadora ao iniciar sessão."
@@ -29409,9 +29541,6 @@ msgstr "Revisão"
 msgid "Revision {0}"
 msgstr "Revisão {0}"
 
-msgid "Revision {revision}"
-msgstr "Revisão {revision}"
-
 msgid "Revision status"
 msgstr "Status da revisão"
 
@@ -29558,8 +29687,8 @@ msgstr "Funções que definem permissões padrão para novos funcionários"
 msgid "Roll Out to Jobs"
 msgstr "Liberar para ordens de produção"
 
-msgid "Roll Out Version {version} to Jobs"
-msgstr "Liberar versão {version} para ordens de produção"
+msgid "Roll Out v{versionLabel} to Jobs"
+msgstr "Implantar v{versionLabel} nas Ordens de produção"
 
 msgid "Roll secret"
 msgstr "Renovar chave"
@@ -29981,6 +30110,10 @@ msgstr "Salvar"
 #. placeholder {0}: formatDurationMilliseconds(saving, { style: "short" })
 msgid "save {0}"
 msgstr "salvar {0}"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "Save {0} to another item's method"
+msgstr "Salvar {0} no método de outro item"
 
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "Salvar {count, plural, one {# alteração} other {# alterações}}"
@@ -31278,6 +31411,9 @@ msgstr "Defina um fornecedor nesta devolução para adicionar de um recebimento.
 msgid "Set a target"
 msgstr "Defina uma meta"
 
+msgid "Set as Active Version"
+msgstr "Definir como Versão Ativa"
+
 msgid "Set at activation"
 msgstr "Definido na ativação"
 
@@ -31390,10 +31526,6 @@ msgstr "Configure seus próprios dados com ferramentas de importação e ajuda d
 
 msgid "Set up your resources and settings"
 msgstr "Configure seus recursos e configurações"
-
-#. placeholder {0}: selectedVersion.version
-msgid "Set Version {0} as Active Version?"
-msgstr "Definir Versão {0} como Versão Ativa?"
 
 msgid "Set your default location in profile settings to pick a storage unit."
 msgstr "Defina sua localização padrão nas configurações de perfil para escolher uma unidade de armazenamento."
@@ -32252,8 +32384,8 @@ msgstr "Alguém"
 msgid "Someone else just saved this template. Refresh to load their version, or keep editing to overwrite it when you save."
 msgstr "Outra pessoa acabou de salvar este modelo. Recarregue a página para carregar a versão dela, ou continue editando para sobrescrever o modelo ao salvar."
 
-msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on revision {caughtUp}."
-msgstr "Outra pessoa salvou este método enquanto você trabalhava. Nenhuma das suas alterações conflita com as da outra pessoa, então as suas agora se baseiam na revisão {caughtUp}."
+msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on their save."
+msgstr "Alguém salvou este método enquanto você trabalhava. Nenhuma das suas alterações mexe nas dele, então as suas agora se baseiam no salvamento dele."
 
 msgid "Someone who can update accounting has to enter what it cost to make before it can be capitalized."
 msgstr "Alguém que possa atualizar a contabilidade deve inserir o custo para fabricar antes que possa ser capitalizado."
@@ -35053,11 +35185,12 @@ msgstr "O preço negociado por unidade nesta linha; o ícone de rastreamento inl
 msgid "The net investment is more than the fair value"
 msgstr "O investimento líquido é maior que o valor justo"
 
+#. placeholder {0}: nameOf(selectedVersion)
+msgid "The new version is a Draft copy of {0}."
+msgstr "A nova versão é uma cópia em Rascunho de {0}."
+
 msgid "The new version number of the document"
 msgstr "O novo número de versão do documento"
-
-msgid "The new version number of the method"
-msgstr "O novo número de versão do método"
 
 msgid "The new version number of the procedure"
 msgstr "O novo número de versão do procedimento"
@@ -35384,6 +35517,9 @@ msgstr "A genealogia registrada de entidades rastreadas - quais entradas foram c
 
 msgid "The reference data everything else hangs off. Loads first."
 msgstr "Os dados de referência dos quais tudo o mais depende. Carrega primeiro."
+
+msgid "The release was not changed"
+msgstr "A liberação não foi alterada"
 
 #. placeholder {0}: line.quantityToReceive
 #. placeholder {1}: line.purchaseUnitOfMeasureCode ?? ""
@@ -35764,6 +35900,9 @@ msgstr "O carimbo de versão para este procedimento; as novas versões criam uma
 msgid "The version this request names was deleted"
 msgstr "A versão indicada nesta solicitação foi excluída"
 
+msgid "The version was not made Active"
+msgstr "A versão não foi definida como ativa"
+
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "A visualização a partir da qual uma etapa é reproduzida; sem uma visualização salva, a etapa enquadra seus próprios componentes."
 
@@ -36125,6 +36264,9 @@ msgstr "Esta fatura foi contabilizada antes da migração contábil, e seu valor
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Esta fatura será cobrada do cliente Stripe já vinculado a este cliente Carbon. Para alterar seus detalhes, edite-o no painel Stripe."
 
+msgid "This is a <0/> change"
+msgstr "Esta é uma alteração <0/>"
+
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "Este é um ambiente controlado, portanto um aplicativo autenticador é obrigatório."
 
@@ -36241,6 +36383,9 @@ msgstr "Esta operação não tem centro de trabalho."
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "Esta operação está no lote de produção, mas seu material não corresponde aos outros — remova-a ou confirme que é executada junto."
 
+msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
+msgstr "Esta operação é invisível. As ordens de produção geradas a partir deste método não a incluem, então o chão de fábrica nunca a mostra."
+
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "Esta página do seu Implementation Hub está sendo construída. Comece pelo centro de comando enquanto terminamos."
 
@@ -36312,6 +36457,9 @@ msgstr "Isto remove o vídeo. Os funcionários verão o novo conteúdo em vez di
 
 msgid "This removes their authenticator app, so their next sign-in only needs a magic link. Use this when they have lost access to their authenticator. It affects their sign-in for every company they belong to."
 msgstr "Isso remove seu aplicativo autenticador, portanto seu próximo login só precisa de um link mágico. Use isso quando eles tiverem perdido acesso ao seu autenticador. Afeta seu login para cada empresa a que pertencem."
+
+msgid "This request is decided."
+msgstr "Esta solicitação já foi decidida."
 
 msgid "This resets {resets} edited invoices from {effectiveDate}"
 msgstr "Isso redefine {resets} faturas editadas de {effectiveDate}"
@@ -36423,6 +36571,10 @@ msgstr "Esta versão foi alterada durante a solicitação. Escolha o que manter 
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "Esta versão foi alterada durante a solicitação. O aprovador escolhe o que manter."
 
+#. placeholder {0}: head.status
+msgid "This version is {0}, so it is read only. Make a new version to change it."
+msgstr "Esta versão está {0}, portanto é somente leitura. Crie uma nova versão para alterá-la."
+
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Esta versão é um Rascunho. Publicá-la a torna Ativa e arquiva a versão Ativa."
 
@@ -36470,6 +36622,10 @@ msgstr "Isto enviará o pedido de venda por e-mail para {name}."
 
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "Isto tornará esta versão somente leitura e substituirá quaisquer métodos de fabricação de material por esta versão."
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "This will overwrite the Draft {0} of this manufacturing method"
+msgstr "Isto substituirá o Rascunho {0} deste método de fabricação"
 
 msgid "This will overwrite the existing job method"
 msgstr "Isto irá sobrescrever o método de trabalho existente"
@@ -38258,6 +38414,10 @@ msgstr "Usos nesta ordem de produção"
 msgid "Uses sub-assembly {0} · {1}"
 msgstr "Usa sub-montagem {0} · {1}"
 
+#. placeholder {0}: state.versionLabel
+msgid "v{0} is waiting for release approval. It is read only until an approver decides."
+msgstr "A v{0} aguarda aprovação da liberação. Ela é somente leitura até que um aprovador decida."
+
 msgid "VAC"
 msgstr "VAC"
 
@@ -38413,21 +38573,9 @@ msgstr "Versão"
 msgid "Version {0}"
 msgstr "Versão {0}"
 
-#. placeholder {0}: head.version
-#. placeholder {1}: head.status
-msgid "Version {0} · {1}"
-msgstr "Versão {0} · {1}"
-
-#. placeholder {0}: v.version
-msgid "Version {0} · Draft"
-msgstr "Versão {0} · Rascunho"
-
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "Versão {0} está publicada agora e será substituída."
-
-msgid "Version {version}"
-msgstr "Versão {version}"
 
 msgid "Version {version} confirmed"
 msgstr "Versão {version} confirmada"
@@ -38710,6 +38858,9 @@ msgstr "Visibilidades"
 
 msgid "Visibility"
 msgstr "Visibilidade"
+
+msgid "Visible"
+msgstr "Visível"
 
 msgid "Visible on a user's public profile"
 msgstr "Visível no perfil público de um usuário"
@@ -39879,14 +40030,18 @@ msgstr "Ontem"
 msgid "You"
 msgstr "Você"
 
-msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
-msgstr "Você está editando a versão rascunho {draftVersion}. As alterações chegam às novas ordens de produção quando ela for a versão ativa."
+msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
+msgstr "Você está editando o Rascunho {draftName}. Suas alterações chegam às novas ordens de produção quando ele se tornar a versão ativa."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "Você é o único Administrador que pode aprová-la, então não é necessária aprovação: será excluído assim que você confirmar."
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr "Você é o único Administrador, então aprova você mesmo: Aprovar e Excluir abaixo."
+
+#. placeholder {0}: state.versionLabel
+msgid "You asked to release v{0}. It is read only until an approver decides."
+msgstr "Você solicitou a liberação da v{0}. Ela é somente leitura até que um aprovador decida."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Você pertence a mais de uma empresa. Escolha onde trabalhar."

@@ -26,6 +26,7 @@ import type {
   MethodRevisionSource,
   RevisionChange
 } from "../../items.utils";
+import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { ChangeStoryView } from "./ChangeStory";
 import { reviewContext, reviewGroups } from "./review-diff";
 import { useMethodEditor } from "./state/hooks";
@@ -226,11 +227,10 @@ function Commit({
         />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm">
-            <span className="font-medium">
-              <Trans>Revision {revision}</Trans>
-            </span>
+            <ChangeSizeBadge size={commit.changeSize} />
+            <span className="font-medium">{who}</span>
             <span className="text-xs text-muted-foreground">
-              {who} · {when} · <SourceText source={commit.source} />
+              {when} · <SourceText source={commit.source} />
             </span>
           </span>
           {commit.message && (

@@ -255,6 +255,7 @@ async function seedOperation(
       type: step.type,
       sortOrder: index + 1,
       required: step.required ?? false,
+      active: step.active ?? true,
       unitOfMeasureCode: step.unitOfMeasureCode ?? null,
       minValue: step.minValue ?? null,
       maxValue: step.maxValue ?? null,

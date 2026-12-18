@@ -38,7 +38,7 @@ export const jobTravelerTexts = {
     { key: "service", kind: "field", default: "Service:" },
     valueOf("serviceValue", "{item.readableId}", "service"),
     { key: "methodRevision", kind: "field", default: "Method Revision:" },
-    valueOf("methodRevisionValue", "V{job.methodRevision}", "methodRevision"),
+    valueOf("methodRevisionValue", "{job.methodRevision}", "methodRevision"),
     { key: "tracking", kind: "field", default: "Tracking:" },
     valueOf(
       "number",

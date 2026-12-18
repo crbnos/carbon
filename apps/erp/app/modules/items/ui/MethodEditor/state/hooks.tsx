@@ -14,6 +14,7 @@ import {
   EMPTY_KEYS,
   EMPTY_LINKS,
   groupKey,
+  isOff,
   operationNumbers,
   type Row,
   type RowChange,
@@ -100,6 +101,11 @@ export function useStepLinks(step: RowKey): readonly StepLink[] {
 
 export function useParent(key: RowKey): RowKey | null {
   return useMethodEditor((s) => s.model.parent.get(key) ?? null);
+}
+
+/** Off, itself or by its operation: see `isOff`. */
+export function useIsOff(key: RowKey | null): boolean {
+  return useMethodEditor((s) => (key ? isOff(s.model, key) : false));
 }
 
 export function useRowChange(key: RowKey): RowChange {

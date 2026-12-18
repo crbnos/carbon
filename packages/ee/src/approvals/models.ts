@@ -26,7 +26,8 @@ export const approvalDocumentType = [
   "changeOrder",
   "purchaseOrderForceDelete",
   "documentForceDelete",
-  "methodChangeRequest"
+  "methodChangeRequest",
+  "methodRelease"
 ] as const;
 
 export type ApprovalDocumentType =
@@ -40,8 +41,15 @@ export const approvalDocumentTypeLabel: Record<ApprovalDocumentType, string> = {
   changeOrder: "Change Notice",
   purchaseOrderForceDelete: "Purchase Order Force Delete",
   documentForceDelete: "Force Delete",
-  methodChangeRequest: "Method change"
+  methodChangeRequest: "Method change",
+  methodRelease: "Method release"
 };
+
+/**
+ * Document types whose approval runs ERP work the generic approve cannot: a
+ * method release activates the version. Their own operations decide them.
+ */
+export const documentDecidedTypes: ApprovalDocumentType[] = ["methodRelease"];
 
 /**
  * Document types approved by the company's Admins (other than the one who

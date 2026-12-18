@@ -9,10 +9,10 @@ import { useLingui } from "@lingui/react/macro";
 import { useMutation } from "@tanstack/react-query";
 import type { StoreApi } from "zustand";
 import { path } from "~/utils/path";
+import type { MethodChangeSize } from "../../items.utils";
 import type { MethodChangeRequestStatus } from "./ChangeRequestStatus";
 import { reloadHead } from "./state/reload";
 import type { MethodEditorState } from "./state/store";
-import { NEW_VERSION } from "./TargetVersionPicker";
 
 /** One row of a method's request list, as `getMethodChangeRequests` reads it. */
 export type ChangeRequestRow = {
@@ -24,13 +24,13 @@ export type ChangeRequestRow = {
   createdBy: string;
   createdByName: string | null;
   changeCount: number;
+  /** How big the request is (`changeSizeOf` of its changes); absent from an older read. */
+  changeSize?: MethodChangeSize | null;
 };
 
 /** What `approveMethodChanges` answers. */
 export type ApproveResult = {
   approved: { requestId: string; revision: number }[];
-  /** The version the item's requests merged into; a new one when asked. */
-  targetMakeMethodId: string | null;
   returned?: { requestId: string; conflicts: unknown[] };
   stopped?: { requestId: string; message: string };
 };
@@ -55,19 +55,7 @@ export async function postMethodJson<T>(
 }
 
 /**
- * What the server takes for an approval's target: the Draft picked, or a new
- * version the server copies in the approval's own transaction.
- */
-export function mergeTargetBody(
-  target: string
-): { newVersion: true } | { targetMakeMethodId: string } {
-  return target === NEW_VERSION
-    ? { newVersion: true }
-    : { targetMakeMethodId: target };
-}
-
-/**
- * Approves requests, oldest first, in one call. A merge changes the method on
+ * Approves a job method's requests, oldest first, in one call. A merge changes the method on
  * screen, so `editor` (the page's store, not a review's copy) reads its head
  * again and the route its counts.
  */
@@ -81,12 +69,10 @@ export function useApproveRequests(
     mutationFn: async ({
       ids,
       rows,
-      target,
       resolutions
     }: {
       ids: string[];
       rows?: string[];
-      target: string;
       /** The approver's pick for each conflict, by `requestConflictKey`. Without it, a conflict returns the request to its author. */
       resolutions?: Record<string, "current" | "request">;
       /** Approve without picks: a conflict returns the request to its author. */
@@ -94,14 +80,12 @@ export function useApproveRequests(
       /** Which button sent it, so only that one shows busy. */
       scope?: "selected" | "all";
     }) => {
-      const { root } = editor.getState();
       return postMethodJson<ApproveResult>(
         path.to.api.methodChangeRequestsApprove,
         {
           requestIds: ids,
           rows,
-          ...(resolutions && { resolutions }),
-          ...(root.type === "make" ? mergeTargetBody(target) : {})
+          ...(resolutions && { resolutions })
         },
         t`The requests were not approved`
       );

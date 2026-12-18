@@ -76,6 +76,8 @@ const layout = (overrides: Partial<FlowInput>) =>
     corrections: [],
     rework: [],
     deleted: [],
+    offOperationKeys: new Set(),
+    offStepIds: new Set(),
     ...overrides
   });
 
@@ -374,6 +376,31 @@ describe("layoutMethodFlow", () => {
         })
       ]
     });
+    expect(edgesOf(result, "return")).toEqual([]);
+    const card = result.nodes.find((n) => n.id === "correction:recut");
+    expect(card?.kind === "correction" && card.back).toBeNull();
+  });
+
+  it("draws no box and no return for an operation that is off", () => {
+    const step = listStep("torque");
+    // Op 20 is off: left out of the operations, its number kept by the rest.
+    const result = layout({
+      operations: [
+        op("op10", { number: 1 }),
+        op("op30", { number: 3, steps: [step] })
+      ],
+      offOperationKeys: new Set(["operation:op20"]),
+      corrections: [
+        correction("recut", {
+          returnTo: "Earlier Operation",
+          targetOperationKey: "operation:op20",
+          triggers: [
+            { stepId: step.id, listValue: "Loose", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(result.nodes.some((n) => n.id === "op:operation:op20")).toBe(false);
     expect(edgesOf(result, "return")).toEqual([]);
     const card = result.nodes.find((n) => n.id === "correction:recut");
     expect(card?.kind === "correction" && card.back).toBeNull();

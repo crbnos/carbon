@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  Badge,
   ClientOnly,
   cn,
   IconButton,
@@ -47,11 +48,14 @@ import {
   LuPackage,
   LuPlus,
   LuTrash,
-  LuTriangleAlert
+  LuTriangleAlert,
+  LuEye,
+  LuEyeOff
 } from "react-icons/lu";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
+import { canWriteField } from "../../items.utils";
 import { MethodFlow } from "./MethodFlow";
 import { nextSelection, useSelection } from "./selection";
 import {
@@ -898,6 +902,8 @@ const Operation = memo(function Operation({
       ? `${v.laborTime} ${text(v.laborUnit)}`
       : null;
   const name = text(v.description);
+  // Off: left off jobs and quotes, but kept in the list with its number.
+  const off = v.active === false;
 
   return (
     <div role="group" ref={group.ref} className={cn(ROW, "relative")}>
@@ -919,7 +925,13 @@ const Operation = memo(function Operation({
           />
         )}
         {/* The text starts on the line the header's and toolbar's text start on. */}
-        <span className={cn(NAME, "flex items-center gap-3.5")}>
+        <span
+          className={cn(
+            NAME,
+            "flex items-center gap-3.5",
+            off && "text-muted-foreground"
+          )}
+        >
           <button
             type="button"
             aria-expanded={open}
@@ -934,7 +946,9 @@ const Operation = memo(function Operation({
               )}
             />
           </button>
-          <span className="flex min-w-0 flex-col gap-0.5">
+          <span
+            className={cn("flex min-w-0 flex-col gap-0.5", off && "opacity-60")}
+          >
             <span className="flex min-w-0 items-center gap-2 leading-6">
               <span
                 className={cn(
@@ -946,9 +960,13 @@ const Operation = memo(function Operation({
               >
                 <Trans>Op {number}</Trans>
               </span>
-              <span className="truncate font-semibold" title={name}>
+              <span
+                className={cn("truncate font-semibold", off && "line-through")}
+                title={name}
+              >
                 {name}
               </span>
+              {off && <OffBadge />}
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               {where && (
@@ -987,6 +1005,7 @@ const Operation = memo(function Operation({
             opKey={opKey}
             stepKey={stepKey}
             number={index + 1}
+            operationOff={off}
             selected={selected}
             tabStop={tabStop}
             onSelect={handlers.onSelect}
@@ -1069,6 +1088,7 @@ const Step = memo(function Step({
   opKey,
   stepKey,
   number,
+  operationOff,
   selected,
   tabStop,
   onSelect
@@ -1076,6 +1096,8 @@ const Step = memo(function Step({
   opKey: RowKey;
   stepKey: RowKey;
   number: number;
+  /** A step of an operation that is off is off too. */
+  operationOff: boolean;
   selected: ReadonlySet<RowKey>;
   tabStop: RowKey | null;
   onSelect: RowHandlers["onSelect"];
@@ -1084,6 +1106,8 @@ const Step = memo(function Step({
   if (!row) return null;
   const name = text(row.values.name);
   const isSelected = selected.has(stepKey);
+  const ownOff = row.values.active === false;
+  const off = ownOff || operationOff;
   return (
     <>
       <TreeRow
@@ -1103,18 +1127,35 @@ const Step = memo(function Step({
             "place-items-center rounded-full border font-mono text-[10.5px] font-semibold transition-colors duration-150",
             isSelected
               ? "border-primary bg-primary text-primary-foreground"
-              : "border-muted-foreground/40 bg-card text-muted-foreground"
+              : "border-muted-foreground/40 bg-card text-muted-foreground",
+            off && "opacity-60"
           )}
         >
           {number}
         </span>
-        <span className={cn(NAME, "flex items-center gap-2 pl-[34px]")}>
-          <span className="truncate" title={name}>
+        <span
+          className={cn(
+            NAME,
+            "flex items-center gap-2 pl-[34px]",
+            off && "text-muted-foreground"
+          )}
+        >
+          <span
+            className={cn("truncate", off && "line-through opacity-60")}
+            title={name}
+          >
             {name}
           </span>
-          <span className="shrink-0 text-xs text-muted-foreground @max-[30rem]:hidden">
+          <span
+            className={cn(
+              "shrink-0 text-xs text-muted-foreground @max-[30rem]:hidden",
+              off && "opacity-60"
+            )}
+          >
             · {text(row.values.type)}
           </span>
+          {/* Its operation's badge already says a whole operation is off. */}
+          {ownOff && <OffBadge />}
         </span>
         <ChangeMark rowKey={stepKey} />
       </TreeRow>
@@ -1560,7 +1601,7 @@ function LandedWash() {
   );
 }
 
-/** Copy and Delete, over the row's right end while the pointer or focus is on it. */
+/** Make invisible or visible, Copy and Delete, over the row's right end while the pointer or focus is on it. */
 function RowActions({
   rowKey,
   listedUnder,
@@ -1573,11 +1614,26 @@ function RowActions({
   const { t } = useLingui();
   const duplicate = useMethodEditor((s) => s.duplicate);
   const remove = useMethodEditor((s) => s.remove);
+  const setFields = useMethodEditor((s) => s.setFields);
+  const rootType = useMethodEditor((s) => s.root.type);
+  const row = useRow(rowKey);
   const { select } = useSelection();
+  // The row's own switch, as in its ⋯ menu: only an item's operations and steps have one.
+  const switchable = row && canWriteField(rootType, row.entity, "active");
+  const off = row?.values.active === false;
   return (
     // Hidden by visibility, not display, so the fade runs both ways and the
     // buttons leave the tab order while unseen.
     <span className="invisible absolute inset-y-0 right-2 flex items-center gap-0.5 bg-accent pl-1 opacity-0 transition-[opacity,visibility] duration-150 ease-out group-focus-within/row:visible group-focus-within/row:opacity-100 group-hover/row:visible group-hover/row:opacity-100 motion-reduce:transition-none">
+      {switchable && (
+        <IconButton
+          aria-label={off ? t`Make visible` : t`Make invisible`}
+          icon={off ? <LuEye /> : <LuEyeOff />}
+          variant="ghost"
+          size="sm"
+          onClick={() => setFields(rowKey, { active: off })}
+        />
+      )}
       <IconButton
         aria-label={t`Copy`}
         icon={<LuCopy />}
@@ -1599,6 +1655,20 @@ function RowActions({
         }}
       />
     </span>
+  );
+}
+
+/** An operation or step left off the jobs and quotes made from the method. */
+function OffBadge() {
+  const { t } = useLingui();
+  return (
+    <Badge
+      variant="gray"
+      className="shrink-0 px-1.5 py-0 text-[11px] leading-4"
+      title={t`Left off the jobs and quotes made from this method`}
+    >
+      <Trans>Invisible</Trans>
+    </Badge>
   );
 }
 

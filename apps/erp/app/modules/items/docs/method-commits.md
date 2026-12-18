@@ -11,7 +11,7 @@ cd apps/erp && pnpm exec vitest list app/modules/items/items.utils app/modules/i
 cd tests && pnpm exec vitest list integration/items/method-commit integration/items/method-api
 # Lineage through copies and new versions; upgrades and the rollout
 cd tests && pnpm exec vitest list integration/production/method-lineage-copy integration/production/method-upgrade
-# Change requests: approval required, approve all or some rows, conflicts, the approval race
+# Release requests on item methods; change requests on job methods: approve all or some rows, conflicts, the approval race
 cd tests && pnpm exec vitest list integration/items/method-change-requests
 ```
 
@@ -28,7 +28,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - Bulk writers (a copy, a sync, an import, a change notice draft) keep their SQL and call `stampMethodRevision` (`packages/database/src/method-revision.ts`) in the same transaction.
 - The document a commit plans against: `readMethodDocuments` (`items.service.ts`).
 - The columns a document reads: `DOCUMENT_COLUMNS`; a new column of a method table fails the typecheck until it is read or listed in `UnreadColumns`. Its `labels` name what its rows name, read in the same statements (`labelOf`).
-- A dry run of a commit for the review: `previewMethodCommit` (`items.service.ts`, `items.server.ts`). It plans in a read-only transaction and writes nothing. With `proposal`, it plans a change request: View is enough, a rule must cover the method, and an Active version is not refused.
+- A dry run of a commit for the review: `previewMethodCommit` (`items.service.ts`, `items.server.ts`). It plans in a read-only transaction and writes nothing. With `proposal`, it plans a job method's change request: View is enough, and a rule must cover the method.
 - Released versions: `buildMethodSnapshot` (`items.utils.ts`) runs when a version is made Active; one `methodVersionSnapshot` per version.
 - Job upgrades: `mergeMethodUpgrade` and `methodRolloutState` (`items.utils.ts`), `getMethodRollout` and `upgradeJobMethod` (`items.service.ts`), queued by `upgradeJobMethods` (`production.server.ts`) and run by `methodUpgradeFunction` (`apps/erp/app/utils/method-upgrade.server.ts`).
 - The editor: the route `apps/erp/app/routes/x+/method+/$rootType.$rootId.tsx` (`/x/method/{make|quote|job}/{id}`) renders `ui/MethodEditor/Workspace.tsx`. Its state is in `ui/MethodEditor/state/` (`store.ts`, `model.ts`); it saves through `ReviewSheet.tsx`. `HistorySheet.tsx` lists the commits, and `WhereUsed.tsx` is the list pane's second view.
@@ -36,7 +36,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - The read-only method card on item, quote and job pages: `ui/MethodEditor/MethodSummary.tsx`, read by `getMethodSummary` (`items.server.ts`) in one statement.
 - Job upgrades from a version: `ui/Item/RolloutDialog.tsx`.
 - The HTTP API: `apps/erp/app/routes/api+/methods+/`.
-- Change requests: `submitMethodChange`, `approveMethodChanges`, `rejectMethodChange`, `withdrawMethodChange`, `resubmitMethodChange` (`items.server.ts`); the building blocks `approveMethodChangeRequest` and `methodApprovalRule` (`items.service.ts`); which rows an approver picks: `selectRequestRows`, what changed under a request: `requestConflicts`, and the approver's picks: `resolveRequestConflicts` (`items.utils.ts`). The rule an item takes: `getMethodChangeRule` (`packages/ee/src/approvals/service.ts`).
+- Change requests (job methods): `submitMethodChange`, `approveMethodChanges`, `rejectMethodChange`, `withdrawMethodChange`, `resubmitMethodChange` (`items.server.ts`); the building blocks `approveMethodChangeRequest` and `methodApprovalRule` (`items.service.ts`); which rows an approver picks: `selectRequestRows`, what changed under a request: `requestConflicts`, and the approver's picks: `resolveRequestConflicts` (`items.utils.ts`). The rule an item takes: `getMethodChangeRule` (`packages/ee/src/approvals/service.ts`).
 - Change requests in the editor: `ui/MethodEditor/ChangeRequestsSheet.tsx` (the queue) and `ChangeRequestReview.tsx` (`?request=<id>`). A returned request opens in the editor with `?edit=<id>`.
 
 ## Domain terms
@@ -45,23 +45,33 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - Lineage — `lineageId`, an opaque id (`lin_…`) a row keeps through every copy and version. History, diffs and upgrades pair rows on it, never on row ids.
 - Changeset — a list of `create`, `update`, `move` and `delete` changes, each naming a row by lineage.
 - Commit — one `methodRevision` row: who, when, a message, a source (`Editor`, `API`, `Sync`, `Copy`, `Upgrade`, `Change Notice`, `Approval`) and the field changes.
-- Change request — a `methodChangeRequest`: a changeset proposed for one method, waiting on an approver (`Open`) or its author (`Returned`), then `Approved`, `Rejected` or `Withdrawn` (`methodChangeRequestStatus`).
+- Release request — an `approvalRequest` (`methodRelease`) to make a Draft version Active under a rule.
+- Change request — a `methodChangeRequest`: a changeset proposed for a job's method, waiting on an approver (`Open`) or its author (`Returned`), then `Approved`, `Rejected` or `Withdrawn` (`methodChangeRequestStatus`).
 - Order of parts and tools — an operation's materials and tools share one line of numbers (`"order"` on both). A tool inserted with no order goes after its operation's parts and tools: the planner sets it, and the `stamp_operation_tool_order` trigger sets it for any other writer. A snapshot taken before tools had an order keeps the method's own tool order in an upgrade.
+- Change size — `methodRevision.changeSize`, `changeSizeOf` (`items.utils.ts`): Patch (only operator-facing words), Minor (anything else), Major (an operation or step created, deleted, moved, reordered or turned off). A release compares snapshots with `changeSizeBetween` and bumps `makeMethod.versionLabel` (`bumpVersionLabel`). The rules are the titles in `items.change-size.test.ts`.
+- Off — `active = false` on a `methodOperation` or `methodOperationStep`. The row stays on the item's method and is left off jobs and quotes; method-to-method copies keep it.
 - Snapshot — a released version's rows as content, with a hash. A job or quote copied from it names it in `sourceSnapshotId`.
+
+## Release requests
+
+- A `methodChangeRequest` rule covers an item: its own (`approvalRule.itemId`), else the company's (`getMethodChangeRule`). On an item it approves the release: a Draft commits directly; Active and Archived take no commits.
+- Only an approver makes a version Active. Others call `requestMethodRelease`: an `approvalRequest` (`methodRelease`, documentId the version), the note in `makeMethod.releaseNote`.
+- While Pending, every commit to the version is refused with `details.error` `release_pending` (`methodNotEditable`).
+- `decideMethodRelease` Approved runs `releaseMethodVersion` (activation, label, Patch rollout); Rejected or `withdrawMethodRelease` unlocks. The generic `approveRequest` refuses a release.
+- The review: `getMethodRelease`, its `diff` from the Active snapshot (`snapshotChanges`).
 
 ## Change requests
 
-- An approval rule with `documentType` `methodChangeRequest` covers a method: the rule of its item (`approvalRule.itemId`), else the company's rule with no item. A job's method takes the rule of the job's item. A quote's method needs no approval.
-- Under a rule, `commitItemMethod`, `commitJobMethod` and every per-row method operation (`commitMethodRows`) refuse with `details.error` `approval_required` (`approvalRequiredRefusal`). The change goes in as a `methodChangeRequest` (`Open`) with an `approvalRequest`.
-- An approver approves a request, some of its rows, or several requests of one item, oldest first. An item's change merges into a Draft version, never the Active one. The commit has source `Approval`, the author as `createdBy`, and `changeRequestId` and `approvedBy` on its `methodRevision`.
+- Only a job's method takes change requests: it takes the rule of the job's item. A quote's method needs no approval.
+- Under a rule, `commitJobMethod` and every per-row method operation (`commitMethodRows`) refuse with `details.error` `approval_required` (`approvalRequiredRefusal`). The change goes in as a `methodChangeRequest` (`Open`) with an `approvalRequest`.
+- An approver approves a request, some of its rows, or several requests of one job, oldest first. The commit has source `Approval`, the author as `createdBy`, and `changeRequestId` and `approvedBy` on its `methodRevision`.
 - A conflict is a field the target changed since the request's base, a row it removed, or a row's place (`position`: its operation and order) that a newer move or reorder changed. A move conflicts only when the request carries the row's base place (`"{entity}:{lineageId}:position"` in `baseValues`); an older request without one does not (`requestConflicts`).
 - The approver has the final say: `resolutions` picks, per conflict key `"{entity}:{lineageId}:{field}"`, the method's `current` value or the `request`'s, for one request at a time. `current` drops that field, that move or reorder, or the change of a removed row and every new row under it (`resolveRequestConflicts`). A conflict without a pick, `request` for a removed row, or nothing left to merge is refused, and the request stays `Open`.
 - Without `resolutions`, a conflict returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request, with each `{ ref }` to a row the approval created rewritten to its `{ lineageId }` (`resolveCreatedRefs`).
 - An approver's own save is a request approved at once, in the request's own transaction ("Self-approved" in history). A target it cannot merge into refuses the submit, and no request stays open.
-- **New version** (`newVersion`) is made by the server in the first request's transaction, after its conflict check passes, numbered under the lock on the item's versions (`copyMethodVersionForMerge`). A conflict or a refusal leaves no version behind.
 - Every updated field of a request needs its base value (`requireBaseValues`); without one, any target would conflict.
 - A submit with `idempotencyKey` returns the request its first call opened, found under the request-number lock (`methodChangeRequest_idempotencyKey_key`).
-- The review's dry run plans the request on the target the approver picked: `previewMethodChangeRequest`, which also returns the `requestConflicts` (fields and places) the approver must pick a value for.
+- The review's dry run plans the request on its method: `previewMethodChangeRequest`, which also returns the `requestConflicts` (fields and places) the approver must pick a value for.
 - A resubmit needs View on the method and a rule that still covers it; with no rule, the author withdraws the request and saves directly.
 - Caller idempotency keys are stored as `user:<key>`; an approval's key is `approval:<request>:<approvalRequest>`, so a caller key never replays an approval.
 

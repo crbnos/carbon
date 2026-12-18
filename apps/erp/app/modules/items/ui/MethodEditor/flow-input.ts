@@ -70,6 +70,10 @@ export type FlowInput = {
   rework: MethodReworkRun[];
   /** Saved operations the draft deletes, with their saved number. */
   deleted: FlowOperation[];
+  /** Operations that are off, by key. They and their steps are left out of `operations`, as on a job. */
+  offOperationKeys: ReadonlySet<string>;
+  /** Saved steps that are off, themselves or by their operation, by id. */
+  offStepIds: ReadonlySet<string>;
 };
 
 const text = (value: unknown) => (value == null ? "" : String(value));
@@ -99,6 +103,9 @@ export function flowInputOf(
     entity: "step" | "tool" | "parameter" | "material"
   ) => model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
   const numbers = operationNumbers(model);
+  // Off rows are left off jobs and quotes, so the flow leaves them out too.
+  // An off operation keeps its number: the others' numbers do not shift.
+  const isOn = (key: RowKey) => values(key).active !== false;
 
   const part = (key: RowKey): FlowPart => {
     const v = values(key);
@@ -132,21 +139,23 @@ export function flowInputOf(
       workCenterId: idOrNull(v.workCenterId),
       operationSupplierProcessId: idOrNull(v.operationSupplierProcessId),
       procedureId: idOrNull(v.procedureId),
-      steps: childrenOf(key, "step").map((stepKey) => {
-        const s = values(stepKey);
-        return {
-          key: stepKey,
-          id: model.rows.get(stepKey)?.id ?? null,
-          name: text(s.name),
-          type: (s.type ?? "Task") as FlowStep["type"],
-          listValues: Array.isArray(s.listValues)
-            ? s.listValues.map((value) => String(value))
-            : [],
-          minValue: numberOrNull(s.minValue),
-          maxValue: numberOrNull(s.maxValue),
-          unitOfMeasureCode: idOrNull(s.unitOfMeasureCode)
-        };
-      }),
+      steps: childrenOf(key, "step")
+        .filter(isOn)
+        .map((stepKey) => {
+          const s = values(stepKey);
+          return {
+            key: stepKey,
+            id: model.rows.get(stepKey)?.id ?? null,
+            name: text(s.name),
+            type: (s.type ?? "Task") as FlowStep["type"],
+            listValues: Array.isArray(s.listValues)
+              ? s.listValues.map((value) => String(value))
+              : [],
+            minValue: numberOrNull(s.minValue),
+            maxValue: numberOrNull(s.maxValue),
+            unitOfMeasureCode: idOrNull(s.unitOfMeasureCode)
+          };
+        }),
       parameterCount: childrenOf(key, "parameter").length,
       toolCount: childrenOf(key, "tool").length,
       parts: childrenOf(key, "material").map(part),
@@ -154,9 +163,21 @@ export function flowInputOf(
     };
   };
 
-  const operations = (
-    model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS
-  ).map((key) => operationOf(key, numbers.get(key) ?? 0));
+  const allOperations =
+    model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  const operations = allOperations
+    .filter(isOn)
+    .map((key) => operationOf(key, numbers.get(key) ?? 0));
+  const offOperationKeys = new Set<string>(
+    allOperations.filter((key) => !isOn(key))
+  );
+  const offStepIds = new Set<string>();
+  for (const opKey of allOperations)
+    for (const stepKey of childrenOf(opKey, "step")) {
+      const id = model.rows.get(stepKey)?.id;
+      if (id && (offOperationKeys.has(opKey) || !isOn(stepKey)))
+        offStepIds.add(id);
+    }
 
   // A deleted row leaves its list, but its own children stay.
   const deleted = [...model.deleted]
@@ -166,11 +187,16 @@ export function flowInputOf(
 
   // A correction names the operation it goes back to by id; the flow by key.
   // One the draft deletes keeps its key, so the flow can tell it is gone.
-  const keyOfId = new Map(
-    [...operations, ...deleted].flatMap((op) =>
+  // One that is off keeps its key too, so the flow can tell it is off.
+  const keyOfId = new Map<string, string>([
+    ...[...operations, ...deleted].flatMap((op) =>
       op.id ? [[op.id, op.key as string] as const] : []
-    )
-  );
+    ),
+    ...[...offOperationKeys].flatMap((key) => {
+      const id = model.rows.get(key as RowKey)?.id;
+      return id ? [[id, key] as const] : [];
+    })
+  ]);
   const corrections = head.corrections.map((correction) =>
     correction.targetOperationKey === null
       ? correction
@@ -185,6 +211,8 @@ export function flowInputOf(
     unassignedParts: childrenOf(null, "material").map(part),
     corrections,
     rework: head.rework,
-    deleted
+    deleted,
+    offOperationKeys,
+    offStepIds
   };
 }

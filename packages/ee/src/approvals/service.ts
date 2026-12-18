@@ -32,6 +32,7 @@ import {
   adminApprovalApproverIds,
   adminApprovedDocumentTypes,
   type approvalDocumentType,
+  documentDecidedTypes,
   type RuleApprover,
   type RuleApproverField,
   ruleApproverFieldErrors
@@ -58,6 +59,10 @@ const logger = getLogger("ee", "approvals");
 /** Admin-approved types delete or change records the ERP owns: the ERP decides them. */
 const ADMIN_APPROVED_DECISION_ERROR =
   "This request is approved or rejected on its document, not here";
+
+/** A method release activates its version: the ERP's `decideMethodRelease` approves it. */
+const DOCUMENT_DECIDED_ERROR =
+  "Approve this release on the method's Requests, which makes the version Active";
 
 /**
  * The approvers of `adminApprovedDocumentTypes`, as user ids (one user when
@@ -174,6 +179,9 @@ export async function approveRequest(
   const { documentType, documentId, companyId } = approvalRequest;
   if (adminApprovedDocumentTypes.includes(documentType)) {
     return { error: { message: ADMIN_APPROVED_DECISION_ERROR }, data: null };
+  }
+  if (documentDecidedTypes.includes(documentType)) {
+    return { error: { message: DOCUMENT_DECIDED_ERROR }, data: null };
   }
   const now = new Date().toISOString();
 
@@ -407,6 +415,9 @@ export async function canApproveRequest(
   if (approvalRequest.documentType === "methodChangeRequest") {
     return canApproveMethodChangeRequest(client, approvalRequest, userId);
   }
+  if (approvalRequest.documentType === "methodRelease") {
+    return canApproveMethodRelease(client, approvalRequest, userId);
+  }
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
     return canApproveAdminRequest(
       client,
@@ -506,6 +517,42 @@ async function canApproveMethodChangeRequest(
   );
 }
 
+/** A release request names the version (`makeMethod`); the rule is its item's. */
+async function canApproveMethodRelease(
+  client: SupabaseClient<Database>,
+  approvalRequest: ApprovalRequestForApproveCheck,
+  userId: string
+): Promise<boolean> {
+  if (!approvalRequest.documentId) {
+    return false;
+  }
+
+  const version = await client
+    .from("makeMethod")
+    .select("itemId")
+    .eq("id", approvalRequest.documentId)
+    .eq("companyId", approvalRequest.companyId)
+    .maybeSingle();
+  if (version.error) {
+    logger.error("canApproveMethodRelease: version read failed", {
+      companyId: approvalRequest.companyId,
+      documentId: approvalRequest.documentId,
+      error: version.error
+    });
+    return false;
+  }
+  if (!version.data) {
+    return false;
+  }
+
+  return canApproveMethodChanges(
+    client,
+    approvalRequest.companyId,
+    version.data.itemId,
+    userId
+  );
+}
+
 /**
  * Whether the user approves method changes to an item: they are on the rule
  * that covers it. No amount tiers, and an author on the rule may approve
@@ -554,6 +601,9 @@ export async function canApproveRequestInWindow(
   // A method change rule is matched by item, not amount.
   if (approvalRequest.documentType === "methodChangeRequest") {
     return canApproveMethodChangeRequest(client, approvalRequest, userId);
+  }
+  if (approvalRequest.documentType === "methodRelease") {
+    return canApproveMethodRelease(client, approvalRequest, userId);
   }
   if (adminApprovedDocumentTypes.includes(approvalRequest.documentType)) {
     return canApproveAdminRequest(
@@ -1330,6 +1380,9 @@ export async function rejectRequest(
   const { documentType, documentId, companyId } = approvalRequest;
   if (adminApprovedDocumentTypes.includes(documentType)) {
     return { error: { message: ADMIN_APPROVED_DECISION_ERROR }, data: null };
+  }
+  if (documentDecidedTypes.includes(documentType)) {
+    return { error: { message: DOCUMENT_DECIDED_ERROR }, data: null };
   }
   const now = new Date().toISOString();
 

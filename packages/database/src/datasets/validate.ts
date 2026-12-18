@@ -68,7 +68,7 @@ import type {
   JournalEntrySpec,
   JournalLineSpec,
   MakeMethodSpec,
-  MethodChangeRequestSpec,
+  MethodReleaseRequestSpec,
   MethodStepSpec,
   ProjectElementLinkSpec,
   ProjectPegSpec,
@@ -286,7 +286,9 @@ export const COVERAGE = {
       purchaseOrderForceDelete:
         "the seed does not create purchase order force delete requests",
       documentForceDelete:
-        "the seed does not create document force delete requests"
+        "the seed does not create document force delete requests",
+      methodChangeRequest:
+        "an item method's Draft saves without approval; the seed edits no job method"
     }),
     missing: (type) => `purchasing.approvalRequests: no ${type} request`
   },
@@ -4068,11 +4070,11 @@ export function commercial(ctx: ValidationCtx): void {
           `${where}: order total ${po.total} is below the lowest approval tier ${lowestPoFloor}, so finalize would not have asked for approval`
         );
       }
-    } else if ("methodChange" in request) {
-      requestTypes.add("methodChangeRequest");
-      methodChangeRequest(
+    } else if ("methodRelease" in request) {
+      requestTypes.add("methodRelease");
+      methodReleaseRequest(
         ctx,
-        request.methodChange,
+        request.methodRelease,
         methodRuleItems,
         requested
       );
@@ -4101,39 +4103,31 @@ export function commercial(ctx: ValidationCtx): void {
   checkCoverage(fail, { approvalRequestType: requestTypes });
 }
 
-// The request must open where the submit operation would: on a Draft make
-// method a rule covers, at an operation that exists, with a real change.
-function methodChangeRequest(
+// The request must open where "Request release" would: on the Draft make
+// method of a part a rule covers, with a note.
+function methodReleaseRequest(
   ctx: ValidationCtx,
-  spec: MethodChangeRequestSpec,
+  spec: MethodReleaseRequestSpec,
   ruleItems: Set<string>,
   requested: Set<string>
 ): void {
   const { dataset, fail } = ctx;
-  const where = `purchasing.approvalRequests methodChange "${spec.item}"`;
+  const where = `purchasing.approvalRequests methodRelease "${spec.item}"`;
   if (!ruleItems.has(spec.item)) {
     fail(`${where}: no methodChangeRequest rule covers the item`);
   }
-  // The tier numbers the request <item>-CR-1.
-  if (requested.has(`mcr:${spec.item}`)) {
+  if (requested.has(`release:${spec.item}`)) {
     fail(`${where}: one request per item`);
   }
-  requested.add(`mcr:${spec.item}`);
-  if (spec.message.trim() === "") fail(`${where}: message is empty`);
-  // A change notice versions or releases its items' methods; the request
-  // must stay on a Draft its approver can merge into.
+  requested.add(`release:${spec.item}`);
+  if (spec.note.trim() === "") fail(`${where}: note is empty`);
+  // A change notice versions or releases its items' methods itself.
   const noticed = dataset.changeOrders.changeOrders.some((co) =>
     co.affectedItems.some((affected) => affected.item === spec.item)
   );
   if (noticed) fail(`${where}: the item is a change notice's affected item`);
-  const method = dataset.items.methods.find((m) => m.readableId === spec.item);
-  const operation = method?.bop.filter((op) => op.order === spec.operation);
-  if (!method) {
+  if (!dataset.items.methods.some((m) => m.readableId === spec.item)) {
     fail(`${where}: the item has no make method`);
-  } else if (operation?.length !== 1) {
-    fail(`${where}: no single bop operation with order ${spec.operation}`);
-  } else if (operation[0]?.description === spec.description) {
-    fail(`${where}: the description is unchanged`);
   }
 }
 

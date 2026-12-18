@@ -129,47 +129,50 @@ function readAssemblyOperation(
       Machine: Number(op.machineTime ?? 0) || 0
     },
     // The row key is the id: a row added here has no database id yet.
-    steps: children(opKey, "step").map((key, index) => {
-      const step = values(key);
-      return {
-        id: key,
-        name: text(step.name),
-        type: (step.type as StepType | null) ?? "Task",
-        description: json(step.description),
-        minValue: numberOrNull(step.minValue),
-        maxValue: numberOrNull(step.maxValue),
-        unitOfMeasureCode: text(step.unitOfMeasureCode) || null,
-        sortOrder: index,
-        slides: children(key, "slide").map((slideKey) => {
-          const slide = values(slideKey);
-          const imagePath = text(slide.imagePath) || null;
-          const url = imagePath ? getPrivateUrl(imagePath) : null;
-          // The store holds no model files: a model slide has nothing to load.
-          return text(slide.modelUploadId)
-            ? {
-                id: slideKey,
-                kind: "model" as const,
-                url: null,
-                thumbnail: null,
-                caption: text(slide.caption) || null
-              }
-            : {
-                id: slideKey,
-                kind: "image" as const,
-                url,
-                thumbnail: url,
-                caption: text(slide.caption) || null,
-                annotations: Array.isArray(slide.annotations)
-                  ? (slide.annotations as SlideAnnotation[])
-                  : null
-              };
-        }),
-        links: (model.links.get(key) ?? EMPTY_LINKS).map((link) => ({
-          target: link.target,
-          quantity: link.quantity
-        }))
-      };
-    }),
+    // A step that is off is left off the job, so the operator never sees it.
+    steps: children(opKey, "step")
+      .filter((key) => values(key).active !== false)
+      .map((key, index) => {
+        const step = values(key);
+        return {
+          id: key,
+          name: text(step.name),
+          type: (step.type as StepType | null) ?? "Task",
+          description: json(step.description),
+          minValue: numberOrNull(step.minValue),
+          maxValue: numberOrNull(step.maxValue),
+          unitOfMeasureCode: text(step.unitOfMeasureCode) || null,
+          sortOrder: index,
+          slides: children(key, "slide").map((slideKey) => {
+            const slide = values(slideKey);
+            const imagePath = text(slide.imagePath) || null;
+            const url = imagePath ? getPrivateUrl(imagePath) : null;
+            // The store holds no model files: a model slide has nothing to load.
+            return text(slide.modelUploadId)
+              ? {
+                  id: slideKey,
+                  kind: "model" as const,
+                  url: null,
+                  thumbnail: null,
+                  caption: text(slide.caption) || null
+                }
+              : {
+                  id: slideKey,
+                  kind: "image" as const,
+                  url,
+                  thumbnail: url,
+                  caption: text(slide.caption) || null,
+                  annotations: Array.isArray(slide.annotations)
+                    ? (slide.annotations as SlideAnnotation[])
+                    : null
+                };
+          }),
+          links: (model.links.get(key) ?? EMPTY_LINKS).map((link) => ({
+            target: link.target,
+            quantity: link.quantity
+          }))
+        };
+      }),
     materials: children(opKey, "material").map((key) => {
       const material = values(key);
       return {

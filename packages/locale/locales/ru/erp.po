@@ -1362,6 +1362,9 @@ msgstr "{label} — нажмите, чтобы открыть следующий
 msgid "{label} · changed"
 msgstr "{label} · изменено"
 
+msgid "{label} change"
+msgstr "Изменение: {label}"
+
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} используется документами, операциями или учетными записями по умолчанию, поэтому не может быть удалена."
 
@@ -1785,6 +1788,10 @@ msgstr "{waitingJobs, plural, =0 {Ни у одного открытого про
 
 msgid "{warnings} need a follow-up"
 msgstr "{warnings} требуют доработки"
+
+#. placeholder {0}: state.versionLabel
+msgid "{who} asked to release v{0}. It is read only until an approver decides."
+msgstr "{who} запросил(а) запуск в работу v{0}. Пока утверждающий не принял решение, версия доступна только для чтения."
 
 msgid "{who} commented on {element}"
 msgstr "{who} оставил комментарий на {element}"
@@ -2719,6 +2726,9 @@ msgstr "Повторяющаяся строка выставляет счет к
 msgid "A referenced record does not exist."
 msgstr "Ссылочная запись не существует."
 
+msgid "A release is requested. Approve it in Requests, or make it Active."
+msgstr "Запрошен запуск в работу. Утвердите его во вкладке «Запросы» или переведите версию в статус «Активный»."
+
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Договор аренды должен быть в базовой валюте организации для активации. Сначала измените валюту договора."
 
@@ -2745,6 +2755,12 @@ msgstr "Метод выручки, который признает цена × �
 
 msgid "A revenue method that recognizes the billable items of the work posted by the month end, less written-off items."
 msgstr "Метод выручки, который признает предметы счета работы, опубликованные к концу месяца, минус списанные предметы."
+
+msgid "A rework path goes back to an invisible operation."
+msgstr "Путь доработки возвращается к скрытой операции."
+
+msgid "A rework path is triggered by an invisible step."
+msgstr "Путь доработки запускается скрытым шагом."
 
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Шаг маршрута для запущенного производственного заказа — собственная копия операции заказа, которая получает статус, управляемый цехом от «Ожидание» до «Готово»."
@@ -4562,6 +4578,15 @@ msgstr "Требование утверждения на несоответст�
 msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
 msgstr "Утверждающее лицо должно иметь подпись в Аккаунт → Профиль перед тем, как оно сможет утвердить заказ поставщику. Предложение в формате PDF печатает подпись лица, которое его утвердило."
 
+msgid "An approver of this item decides the release."
+msgstr "Решение о запуске в работу принимает утверждающий по этой номенклатуре."
+
+msgid "An approver of this item decides."
+msgstr "Решение принимает утверждающий по этой номенклатуре."
+
+msgid "An approver of this item decides. The Draft is read only until then."
+msgstr "Решение принимает утверждающий по этой номенклатуре. До этого Черновик доступен только для чтения."
+
 msgid "An approver with no signature on file is asked to add one before they approve."
 msgstr "Утверждающему лицу без подписи в файле предлагается добавить одну перед утверждением."
 
@@ -4648,6 +4673,12 @@ msgstr "Интеграция или пользовательское измен�
 
 msgid "An International Bank Account Number: one string holding the country, bank, branch, and account, with two check digits. Because it already identifies the bank, countries that use it need no separate routing code."
 msgstr "Международный номер банковского счёта: одна строка, содержащая страну, банк, отделение и счёт, с двумя контрольными цифрами. Поскольку он уже идентифицирует банк, страны, которые его используют, не нуждаются в отдельном коде маршрутизации."
+
+msgid "An invisible operation stays on the method; jobs and quotes leave it out."
+msgstr "Скрытая операция остаётся в методе; производственные заказы и коммерческие предложения её не включают."
+
+msgid "An invisible step stays on the method; jobs and quotes leave it out."
+msgstr "Скрытый шаг остаётся в методе; производственные заказы и коммерческие предложения его не включают."
 
 msgid "An invitation is pending. They become active once they accept it."
 msgstr "Приглашение ожидает подтверждения. Они станут активными после его принятия."
@@ -5130,6 +5161,10 @@ msgstr "Утвердить и удалить"
 
 msgid "Approve and Delete"
 msgstr "Утвердить и удалить"
+
+#. placeholder {0}: state.versionLabel
+msgid "Approve and release v{0}"
+msgstr "Утвердить и запустить в работу v{0}"
 
 msgid "Approve every matching purchase order"
 msgstr "Утвердить все подходящие заказы поставщику"
@@ -8109,9 +8144,6 @@ msgstr "Выберите инструмент"
 
 msgid "Choose a value for each conflict, then continue."
 msgstr "Выберите значение для каждого конфликта и продолжите."
-
-msgid "Choose a version"
-msgstr "Выберите версию"
 
 msgid "Choose an item"
 msgstr "Выберите номенклатуру"
@@ -12801,6 +12833,9 @@ msgstr "Дублировать в"
 msgid "Duplicate to..."
 msgstr "Дублировать в..."
 
+msgid "Duplicate Version"
+msgstr "Дублировать версию"
+
 msgid "Duration"
 msgstr "Продолжительность"
 
@@ -15743,6 +15778,9 @@ msgstr "из <0>{fromReadableId}</0>"
 msgid "from a change request"
 msgstr "из запроса на изменение"
 
+msgid "From a Draft version · {changes, plural, one {# change} other {# changes}}"
+msgstr "Из версии «Черновик» · {changes, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
+
 msgid "From and To are the same storage unit"
 msgstr "Откуда и куда — одна и та же единица хранения"
 
@@ -15789,9 +15827,9 @@ msgstr "С следующего периода выставления счето
 msgid "From the part's bill of materials"
 msgstr "Из спецификации детали"
 
-#. placeholder {0}: job.fromVersion
-msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
-msgstr "С версии {0} · {changes, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
+#. placeholder {0}: job.fromVersionLabel
+msgid "From v{0} · {changes, plural, one {# change} other {# changes}}"
+msgstr "Из v{0} · {changes, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
 
 msgid "From:"
 msgstr "От:"
@@ -17659,6 +17697,9 @@ msgstr "Оценка товарно-материального запаса"
 msgid "Inventory, as finished goods"
 msgstr "Запасы готовой продукции"
 
+msgid "Invisible"
+msgstr "Скрытый"
+
 msgid "Invite"
 msgstr "Пригласить"
 
@@ -18206,6 +18247,9 @@ msgstr "Суммы возвращаются к остатку счета по к
 
 msgid "Its design may change before the change notice is released."
 msgstr "Его конструкция может измениться до выпуска Извещения об изменении."
+
+msgid "Its operation is invisible, so jobs and quotes leave this step out too."
+msgstr "Его операция скрыта, поэтому производственные заказы и коммерческие предложения тоже исключают этот шаг."
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "Его приложение Ramp было заменено или не сохранено. Подключите Ramp заново."
@@ -18932,6 +18976,9 @@ msgstr "Левый элемент"
 #. placeholder {0}: index + 1
 msgid "Left item {0}"
 msgstr "Левый элемент {0}"
+
+msgid "Left off the jobs and quotes made from this method"
+msgstr "Не включается в производственные заказы и коммерческие предложения, созданные по этому методу"
 
 msgid "Left to invoice"
 msgstr "Осталось выставить счет"
@@ -19733,8 +19780,14 @@ msgstr "Техобслуживание, которое выводит станц
 msgid "Maintenance Type"
 msgstr "Тип техобслуживания"
 
+msgid "Major"
+msgstr "Мажорное"
+
 msgid "Major Part of Economic Life (%)"
 msgstr "Основная часть срока экономической жизни (%)"
+
+msgid "Major: an operation or step added, removed, moved or turned off."
+msgstr "Мажорное: добавлена, удалена, перемещена или отключена операция или шаг."
 
 msgid "Make"
 msgstr "Производить"
@@ -19749,6 +19802,9 @@ msgstr "Изготовить {0} для этого задания"
 
 msgid "Make {amount} for {date}"
 msgstr "Произвести {amount} на {date}"
+
+msgid "Make {name} Active?"
+msgstr "Перевести {name} в статус «Активный»?"
 
 msgid "Make {quantity}"
 msgstr "Произвести {quantity}"
@@ -19767,6 +19823,9 @@ msgstr "Сделать по умолчанию"
 
 msgid "Make Inactive"
 msgstr "Сделать неактивным"
+
+msgid "Make invisible"
+msgstr "Скрыть"
 
 msgid "Make items cannot be invoiced directly. Change method to Pick to continue."
 msgstr "Товары типа \"Make\" не могут быть выставлены счетом напрямую. Измените метод на \"Pick\" для продолжения."
@@ -19801,6 +19860,9 @@ msgstr "Принять окончательное решение: идти ил�
 msgid "Make the go / no-go decision"
 msgstr "Принять решение о запуске / отказе от запуска"
 
+msgid "Make this version Active?"
+msgstr "Сделать эту версию Активной?"
+
 msgid "Make to Asset"
 msgstr "Производство основных средств"
 
@@ -19813,6 +19875,9 @@ msgstr "Сделать отслеживаемые объекты доступн�
 #. placeholder {0}: instruction.version
 msgid "Make version {0} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it."
 msgstr "Сделать версию {0} активной? Это опубликует её, архивирует текущую активную версию и перенаправит на неё операции заказа в процессе."
+
+msgid "Make visible"
+msgstr "Показать"
 
 msgid "Makes this document active again."
 msgstr "Делает этот документ активным снова."
@@ -20340,9 +20405,6 @@ msgstr "Продавец"
 msgid "Merge {0} lots"
 msgstr "Объединить {0} партий"
 
-msgid "Merge into"
-msgstr "Объединить с"
-
 msgid "Merge output lots"
 msgstr "Объединить выходные партии"
 
@@ -20381,6 +20443,9 @@ msgstr "операции метода"
 
 msgid "Method Operations"
 msgstr "Операции метода"
+
+msgid "Method release"
+msgstr "Запуск метода в работу"
 
 msgid "Method Revision"
 msgstr "Ревизия метода"
@@ -20480,6 +20545,12 @@ msgstr "Минимальный заказ:"
 
 msgid "Minimum Reserve Quantity"
 msgstr "Минимальное количество резерва"
+
+msgid "Minor"
+msgstr "Минорное"
+
+msgid "Minor: values, settings, parts or tools changed."
+msgstr "Минорное: изменены значения, настройки, детали или инструменты."
 
 msgid "Minute"
 msgstr "Минута"
@@ -21302,8 +21373,11 @@ msgstr "Новая группа товаров"
 msgid "New item name for {lineLabel}"
 msgstr "Новое название номенклатуры для {lineLabel}"
 
-msgid "New jobs use version {activeVersion}"
-msgstr "Новые производственные заказы используют версию {activeVersion}"
+msgid "New jobs use {activeName}"
+msgstr "Новые производственные заказы используют {activeName}"
+
+msgid "New jobs use the Active version"
+msgstr "Новые производственные заказы используют Активную версию"
 
 msgid "New Kanban"
 msgstr "Новый канбан"
@@ -21565,9 +21639,6 @@ msgstr "Новое значение"
 
 msgid "New Version"
 msgstr "Новая версия"
-
-msgid "New version {next}"
-msgstr "Новая версия {next}"
 
 msgid "New Warehouse Transfer"
 msgstr "Новый трансфер склада"
@@ -22635,6 +22706,9 @@ msgstr "Записи не найдены"
 msgid "No reference image"
 msgstr "Нет эталонного изображения"
 
+msgid "No release has been requested."
+msgstr "Запрос на запуск в работу не отправлялся."
+
 msgid "No remaining entities to inspect."
 msgstr "Нет оставшихся объектов для проверки."
 
@@ -23216,6 +23290,9 @@ msgstr "Примечания к {title}"
 msgid "Notes from {0}"
 msgstr "Примечания от {0}"
 
+msgid "Notes from the approver"
+msgstr "Примечания утверждающего"
+
 msgid "Nothing"
 msgstr "Ничего"
 
@@ -23224,6 +23301,9 @@ msgstr "Ничего не назначено: каждый рабочий ден
 
 msgid "Nothing can work on this result."
 msgstr "Ничего не может работать с этим результатом."
+
+msgid "Nothing changes from the Active version."
+msgstr "Относительно Активной версии ничего не изменено."
 
 msgid "Nothing changes on the shop floor until you save."
 msgstr "В цехе ничего не изменится, пока вы не сохраните."
@@ -24968,6 +25048,12 @@ msgstr "Вставьте ссылку видео YouTube"
 
 msgid "Paste the metadata XML if your identity provider does not publish a metadata URL"
 msgstr "Вставьте XML метаданных, если ваш поставщик удостоверений не публикует URL метаданных"
+
+msgid "Patch"
+msgstr "Патч"
+
+msgid "Patch: only words changed."
+msgstr "Патч: изменены только формулировки."
 
 msgid "Path"
 msgstr "Путь"
@@ -27958,6 +28044,10 @@ msgstr "Отклонить предложение"
 msgid "Reject Time"
 msgstr "Отклонить время"
 
+#. placeholder {0}: state.versionLabel
+msgid "Reject v{0}"
+msgstr "Отклонить v{0}"
+
 msgid "Rejected"
 msgstr "Отклонено"
 
@@ -27993,6 +28083,9 @@ msgstr "Запустить в работу"
 
 msgid "Release {unitLabel}"
 msgstr "Освободить {unitLabel}"
+
+msgid "Release approved"
+msgstr "Запуск в работу утверждён"
 
 msgid "Release Batch"
 msgstr "Запустить серию в работу"
@@ -28038,6 +28131,21 @@ msgstr "Запустить в работу производственные за
 msgid "Release purchase order {target} by {date}"
 msgstr "Запустить заказ поставщику {target} к {date}"
 
+msgid "Release request rejected"
+msgstr "Запрос на запуск в работу отклонён"
+
+msgid "Release request withdrawn"
+msgstr "Запрос на запуск в работу отозван"
+
+msgid "Release requested"
+msgstr "Запрошен запуск в работу"
+
+msgid "Release requested. The Draft is read only until an approver decides."
+msgstr "Запрошен запуск в работу. До решения утверждающего Черновик доступен только для чтения."
+
+msgid "Release requests"
+msgstr "Запросы на запуск в работу"
+
 msgid "Release unit"
 msgstr "Освободить единицу"
 
@@ -28062,6 +28170,18 @@ msgstr "Выпущенная ревизия заблокирована"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "Запущено с проблемами: {0}"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Major change."
+msgstr "Запустит в работу v{0}: мажорное изменение."
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Minor change."
+msgstr "Запустит в работу v{0}: минорное изменение."
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Patch."
+msgstr "Запустит в работу v{0}: патч."
 
 msgid "Releasing a job creates its picking list"
 msgstr "Запуск производственного заказа в работу создаёт его лист отбора"
@@ -28649,6 +28769,15 @@ msgstr "Запросить коммерческое предложение"
 msgid "Request rejected"
 msgstr "Запрос отклонён"
 
+msgid "Request release"
+msgstr "Запросить запуск в работу"
+
+msgid "Request Release"
+msgstr "Запросить запуск в работу"
+
+msgid "Request release of {name}"
+msgstr "Запрос на запуск в работу: {name}"
+
 msgid "Request updated"
 msgstr "Запрос обновлён"
 
@@ -28672,6 +28801,9 @@ msgstr "Запросы"
 
 msgid "Requests per minute"
 msgstr "Запросов в минуту"
+
+msgid "Requests to make a Draft version Active, newest first."
+msgstr "Запросы на перевод версии из черновика в активную, сначала новые."
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Требовать 6-значный код из приложения-аутентификатора при входе."
@@ -29409,9 +29541,6 @@ msgstr "Ревизия"
 msgid "Revision {0}"
 msgstr "Ревизия {0}"
 
-msgid "Revision {revision}"
-msgstr "Ревизия {revision}"
-
 msgid "Revision status"
 msgstr "Статус ревизии"
 
@@ -29558,8 +29687,8 @@ msgstr "Роли, устанавливающие права доступа по 
 msgid "Roll Out to Jobs"
 msgstr "Распространить на производственные заказы"
 
-msgid "Roll Out Version {version} to Jobs"
-msgstr "Распространить версию {version} на производственные заказы"
+msgid "Roll Out v{versionLabel} to Jobs"
+msgstr "Распространить v{versionLabel} на производственные заказы"
 
 msgid "Roll secret"
 msgstr "Обновить секрет"
@@ -29981,6 +30110,10 @@ msgstr "Сохранить"
 #. placeholder {0}: formatDurationMilliseconds(saving, { style: "short" })
 msgid "save {0}"
 msgstr "сохранение {0}"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "Save {0} to another item's method"
+msgstr "Сохранить {0} в метод другой номенклатуры"
 
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "Сохранить {count, plural, one {# изменение} few {# изменения} many {# изменений} other {# изменения}}"
@@ -31278,6 +31411,9 @@ msgstr "Установите поставщика для этого возвра
 msgid "Set a target"
 msgstr "Установить цель"
 
+msgid "Set as Active Version"
+msgstr "Сделать активной версией"
+
 msgid "Set at activation"
 msgstr "Установлено при активации"
 
@@ -31390,10 +31526,6 @@ msgstr "Настройте свои данные с помощью инстру�
 
 msgid "Set up your resources and settings"
 msgstr "Настройте ваши ресурсы и параметры"
-
-#. placeholder {0}: selectedVersion.version
-msgid "Set Version {0} as Active Version?"
-msgstr "Установить версию {0} как активную версию?"
 
 msgid "Set your default location in profile settings to pick a storage unit."
 msgstr "Установите местоположение по умолчанию в настройках профиля, чтобы выбрать единицу хранения."
@@ -32252,8 +32384,8 @@ msgstr "Кто-то"
 msgid "Someone else just saved this template. Refresh to load their version, or keep editing to overwrite it when you save."
 msgstr "Кто-то другой только что сохранил этот шаблон. Обновите страницу, чтобы загрузить его версию, или продолжайте редактирование, чтобы перезаписать ее при сохранении."
 
-msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on revision {caughtUp}."
-msgstr "Кто-то сохранил этот метод, пока вы работали. Ваши изменения не затрагивают его правки, поэтому теперь ваши основаны на ревизии {caughtUp}."
+msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on their save."
+msgstr "Кто-то сохранил этот метод, пока вы работали. Ваши правки не затрагивают его изменения, поэтому теперь ваши правки опираются на его сохранение."
 
 msgid "Someone who can update accounting has to enter what it cost to make before it can be capitalized."
 msgstr "Пользователь, имеющий права на обновление бухгалтерии, должен ввести себестоимость производства перед тем, как она может быть капитализирована."
@@ -35053,11 +35185,12 @@ msgstr "Согласованная цена за единицу на этой с
 msgid "The net investment is more than the fair value"
 msgstr "Чистые инвестиции превышают справедливую стоимость"
 
+#. placeholder {0}: nameOf(selectedVersion)
+msgid "The new version is a Draft copy of {0}."
+msgstr "Новая версия — это черновик, копия {0}."
+
 msgid "The new version number of the document"
 msgstr "Новый номер версии документа"
-
-msgid "The new version number of the method"
-msgstr "Номер новой версии метода"
 
 msgid "The new version number of the procedure"
 msgstr "Новый номер версии процедуры"
@@ -35384,6 +35517,9 @@ msgstr "Записанная генеалогия отслеживаемых о�
 
 msgid "The reference data everything else hangs off. Loads first."
 msgstr "Справочные данные, на которые опирается всё остальное. Загружаются первыми."
+
+msgid "The release was not changed"
+msgstr "Запуск в работу не был изменён"
 
 #. placeholder {0}: line.quantityToReceive
 #. placeholder {1}: line.purchaseUnitOfMeasureCode ?? ""
@@ -35764,6 +35900,9 @@ msgstr "Отметка версии для этой процедуры; новы
 msgid "The version this request names was deleted"
 msgstr "Версия, указанная в этом запросе, была удалена"
 
+msgid "The version was not made Active"
+msgstr "Версия не была сделана активной"
+
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "Представление, из которого воспроизводится шаг; если сохраненное представление не задано, шаг сам выбирает рамку своих компонентов."
 
@@ -36125,6 +36264,9 @@ msgstr "Этот счет-фактура был проведен до перех
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Этот счет-фактура будет выставлен покупателю Stripe, уже связанному с этим покупателем Carbon. Чтобы изменить его данные, отредактируйте его в панели Stripe."
 
+msgid "This is a <0/> change"
+msgstr "Это <0/> изменение"
+
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "Это контролируемая среда, поэтому требуется приложение аутентификации."
 
@@ -36241,6 +36383,9 @@ msgstr "У этой операции нет рабочего центра."
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "Эта операция находится в серии, но ее материал не совпадает с другими — убрать ее или подтвердить, что она работает вместе"
 
+msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
+msgstr "Эта операция невидима. Производственные заказы по этому методу её пропускают, поэтому цех её никогда не показывает."
+
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "Эта страница вашего центра внедрения разрабатывается. Начните с командного центра, пока мы его завершаем."
 
@@ -36312,6 +36457,9 @@ msgstr "Это удалит видео. Сотрудники увидят нов
 
 msgid "This removes their authenticator app, so their next sign-in only needs a magic link. Use this when they have lost access to their authenticator. It affects their sign-in for every company they belong to."
 msgstr "Это удаляет их приложение аутентификатора, поэтому их следующий вход требует только волшебной ссылки. Используйте это, когда они потеряли доступ к своему аутентификатору. Это влияет на их вход для каждой организации, которой они принадлежат."
+
+msgid "This request is decided."
+msgstr "Этот запрос уже рассмотрен."
 
 msgid "This resets {resets} edited invoices from {effectiveDate}"
 msgstr "Это сбрасывает {resets} отредактированные счета-фактуры с {effectiveDate}"
@@ -36423,6 +36571,10 @@ msgstr "Версия изменилась во время запроса. Выб
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "Версия изменилась во время запроса. Утверждающий выбирает, что оставить."
 
+#. placeholder {0}: head.status
+msgid "This version is {0}, so it is read only. Make a new version to change it."
+msgstr "Эта версия — {0}, поэтому её можно только просматривать. Создайте новую версию, чтобы её изменить."
+
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Эта версия является Черновиком. Публикация делает её Активной и архивирует Активную версию."
 
@@ -36470,6 +36622,10 @@ msgstr "Заказ покупателя будет отправлен по эл�
 
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "Это сделает эту версию доступной только для чтения и заменит все методы производства материалов на эту версию."
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "This will overwrite the Draft {0} of this manufacturing method"
+msgstr "Это перезапишет черновик {0} этого производственного метода"
 
 msgid "This will overwrite the existing job method"
 msgstr "Это перезапишет существующий метод работы"
@@ -38258,6 +38414,10 @@ msgstr "Использование в этом производственном 
 msgid "Uses sub-assembly {0} · {1}"
 msgstr "Использует подсборку {0} · {1}"
 
+#. placeholder {0}: state.versionLabel
+msgid "v{0} is waiting for release approval. It is read only until an approver decides."
+msgstr "v{0} ожидает утверждения запуска в работу. Пока утверждающий не примет решение, её можно только просматривать."
+
 msgid "VAC"
 msgstr "VAC"
 
@@ -38413,21 +38573,9 @@ msgstr "Версия"
 msgid "Version {0}"
 msgstr "Версия {0}"
 
-#. placeholder {0}: head.version
-#. placeholder {1}: head.status
-msgid "Version {0} · {1}"
-msgstr "Версия {0} · {1}"
-
-#. placeholder {0}: v.version
-msgid "Version {0} · Draft"
-msgstr "Версия {0} · Черновик"
-
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "Версия {0} опубликована сейчас и будет заменена."
-
-msgid "Version {version}"
-msgstr "Версия {version}"
 
 msgid "Version {version} confirmed"
 msgstr "Версия {version} подтверждена"
@@ -38710,6 +38858,9 @@ msgstr "Видимость"
 
 msgid "Visibility"
 msgstr "Видимость"
+
+msgid "Visible"
+msgstr "Видимый"
 
 msgid "Visible on a user's public profile"
 msgstr "Видно в общедоступном профиле пользователя"
@@ -39879,14 +40030,18 @@ msgstr "Вчера"
 msgid "You"
 msgstr "Вы"
 
-msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
-msgstr "Вы редактируете черновую версию {draftVersion}. Её изменения попадут в новые производственные заказы, когда она станет активной версией."
+msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
+msgstr "Вы редактируете черновик {draftName}. Его изменения попадут в новые производственные заказы, когда он станет активной версией."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "Вы единственный администратор, который может это утвердить, поэтому утверждение не нужно: оно будет удалено сразу после вашего подтверждения."
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr "Вы единственный администратор, поэтому утвердите сами: кнопки «Утвердить» и «Удалить» ниже."
+
+#. placeholder {0}: state.versionLabel
+msgid "You asked to release v{0}. It is read only until an approver decides."
+msgstr "Вы запросили запуск в работу v{0}. Пока утверждающий не примет решение, её можно только просматривать."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Вы принадлежите более чем одной организации. Выберите, где работать."

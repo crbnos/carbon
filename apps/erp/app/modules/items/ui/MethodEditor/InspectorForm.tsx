@@ -14,11 +14,13 @@ import {
   useRef,
   useState
 } from "react";
+import { Boolean } from "~/components/Form";
 import { useImageUpload } from "~/hooks/useImageUpload";
 import { methodRowFieldsValidator } from "../../items.models";
 import { canWriteField, type MethodLabels } from "../../items.utils";
 import {
   type RowView,
+  useIsOff,
   useLabels,
   useMethodEditor,
   useMethodEditorStore
@@ -211,6 +213,35 @@ export function Field({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The Visible switch of an operation or step. One that is invisible stays on the method
+ * but is left off the jobs and quotes made from it; its number stays. Only a
+ * make method has the switch (`Field` shows nothing elsewhere).
+ */
+export function VisibleField({ className }: { className?: string }) {
+  const { t } = useLingui();
+  const { row, set } = useRowForm();
+  const on = row.values.active !== false;
+  // A step of an invisible operation is invisible too, whatever its own switch.
+  const offByOperation = useIsOff(row.key) && on;
+  const helperText = offByOperation
+    ? t`Its operation is invisible, so jobs and quotes leave this step out too.`
+    : row.entity === "step"
+      ? t`An invisible step stays on the method; jobs and quotes leave it out.`
+      : t`An invisible operation stays on the method; jobs and quotes leave it out.`;
+  return (
+    <Field name="active" label={t`Visible`} className={className}>
+      <Boolean
+        name="active"
+        label={t`Visible`}
+        value={on}
+        helperText={helperText}
+        onChange={(value) => set({ active: value })}
+      />
+    </Field>
   );
 }
 

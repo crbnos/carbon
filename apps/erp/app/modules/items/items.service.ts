@@ -22,6 +22,7 @@ import {
   ValidationRefusal
 } from "@carbon/api/refusal";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
+import { payload, unwrap } from "@carbon/api/service-tools.server";
 import { error } from "@carbon/auth";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
@@ -89,6 +90,7 @@ import {
 } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { trigger } from "@carbon/jobs";
+import { inngest } from "@carbon/lib/inngest";
 import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { NotificationEvent } from "@carbon/notifications";
@@ -198,6 +200,11 @@ import {
   type unitOfMeasureValidator
 } from "./items.models";
 import {
+  bumpVersionLabel,
+  changeSizeBetween,
+  changeSizeOf,
+  changeSizeOfChangeset,
+  type MethodChangeSize,
   conflictField,
   buildMethodSnapshot,
   getConfigurationParameters,
@@ -247,7 +254,8 @@ import {
   resolveRequestConflicts,
   type Row,
   resolveCreatedRefs,
-  selectRequestRows
+  selectRequestRows,
+  snapshotChanges
 } from "./items.utils";
 
 const PARTS_LIST_COLUMNS =
@@ -12438,6 +12446,136 @@ export async function snapshotMakeMethod(
     ON CONFLICT ("makeMethodId", "companyId") DO NOTHING`.execute(db);
 }
 
+/** What a release did: the label the version took and how far it moved from the one it replaced. */
+export type MethodRelease = {
+  versionLabel: string;
+  changeSize: MethodChangeSize;
+  /** The Active version this one replaced; null for the item's first release. */
+  replaced: { makeMethodId: string; version: number } | null;
+};
+
+/**
+ * Labels a version made Active, in the activation's transaction, after
+ * `snapshotMakeMethod`: the replaced version's label bumped by the largest
+ * change between the two snapshots (`changeSizeBetween`). No change at all is
+ * a Patch. The item's first release is 1.0.0; a restored archived version
+ * keeps the label it had.
+ */
+export async function labelReleasedVersion(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    makeMethodId: string;
+    replacedMakeMethodId: string | null;
+    companyId: string;
+  }
+): Promise<MethodRelease> {
+  const { makeMethodId, replacedMakeMethodId, companyId } = args;
+  const ids = [
+    makeMethodId,
+    ...(replacedMakeMethodId ? [replacedMakeMethodId] : [])
+  ];
+  const rows = await db
+    .selectFrom("makeMethod as m")
+    .leftJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.makeMethodId", "=", "m.id")
+        .onRef("s.companyId", "=", "m.companyId")
+    )
+    .select(["m.id", "m.version", "m.versionLabel", "s.snapshot"])
+    .where("m.id", "in", ids)
+    .where("m.companyId", "=", companyId)
+    .execute();
+  const next = rows.find((row) => row.id === makeMethodId);
+  if (!next) throw new NotFoundRefusal({ message: "Make method not found" });
+  const prev = replacedMakeMethodId
+    ? rows.find((row) => row.id === replacedMakeMethodId)
+    : undefined;
+  const changeSize: MethodChangeSize =
+    (prev?.snapshot && next.snapshot
+      ? changeSizeBetween(
+          prev.snapshot as MethodSnapshot,
+          next.snapshot as MethodSnapshot
+        )
+      : prev
+        ? "Major"
+        : null) ?? "Patch";
+  const versionLabel =
+    next.versionLabel ??
+    (prev
+      ? bumpVersionLabel(
+          prev.versionLabel ?? `${Number(prev.version)}.0.0`,
+          changeSize
+        )
+      : "1.0.0");
+  if (versionLabel !== next.versionLabel) {
+    await db
+      .updateTable("makeMethod")
+      .set({ versionLabel })
+      .where("id", "=", makeMethodId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+  return {
+    versionLabel,
+    changeSize,
+    replaced: prev
+      ? { makeMethodId: prev.id, version: Number(prev.version) }
+      : null
+  };
+}
+
+/**
+ * What making a Draft version Active would release: the label and the size of
+ * the change from the item's Active version (`labelReleasedVersion`). Null
+ * when the version is not a Draft or not the company's. Read only.
+ */
+export async function previewVersionRelease(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<{ versionLabel: string; changeSize: MethodChangeSize } | null> {
+  const draft = await db
+    .selectFrom("makeMethod")
+    .select(["itemId", "status"])
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!draft || draft.status !== "Draft") return null;
+  const active = await db
+    .selectFrom("makeMethod as m")
+    .leftJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.makeMethodId", "=", "m.id")
+        .onRef("s.companyId", "=", "m.companyId")
+    )
+    .select(["m.version", "m.versionLabel", "s.snapshot"])
+    .where("m.itemId", "=", draft.itemId)
+    .where("m.companyId", "=", companyId)
+    .where("m.status", "=", "Active")
+    .orderBy("m.version", "desc")
+    .executeTakeFirst();
+  if (!active) return { versionLabel: "1.0.0", changeSize: "Major" };
+  const doc = await readMethodDocument(
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+  if (!doc) return null;
+  const changeSize: MethodChangeSize = active.snapshot
+    ? (changeSizeBetween(
+        active.snapshot as MethodSnapshot,
+        buildMethodSnapshot(doc)
+      ) ?? "Patch")
+    : "Major";
+  return {
+    versionLabel: bumpVersionLabel(
+      active.versionLabel ?? `${Number(active.version)}.0.0`,
+      changeSize
+    ),
+    changeSize
+  };
+}
+
 const ROOT_QUERIES: Record<
   MethodRootType,
   (
@@ -12577,10 +12715,16 @@ const MATERIAL_COLUMNS = [
  * read, because its snapshot is the base a job upgrades from.
  */
 const DOCUMENT_COLUMNS = {
-  methodOperation: [...OPERATION_COLUMNS, "makeMethodId", "methodCorrectionId"],
+  methodOperation: [
+    ...OPERATION_COLUMNS,
+    "makeMethodId",
+    "methodCorrectionId",
+    // Off: only an item's method has it; jobs and quotes leave the row out.
+    "active"
+  ],
   quoteOperation: [...OPERATION_COLUMNS, ...RATE_COLUMNS, "quoteMakeMethodId"],
   jobOperation: [...OPERATION_COLUMNS, ...RATE_COLUMNS, "jobMakeMethodId"],
-  methodOperationStep: [...STEP_COLUMNS, "assemblyInstructionStepId"],
+  methodOperationStep: [...STEP_COLUMNS, "assemblyInstructionStepId", "active"],
   quoteOperationStep: STEP_COLUMNS,
   jobOperationStep: [...STEP_COLUMNS, "assemblyInstructionStepId"],
   methodOperationStepSlide: SLIDE_COLUMNS,
@@ -13526,15 +13670,25 @@ export async function getMethodRollout(
     limit
   }: { makeMethodId: string; after?: string; limit: number }
 ): Promise<{
-  target: { makeMethodId: string; itemId: string; version: number };
+  target: {
+    makeMethodId: string;
+    itemId: string;
+    version: number;
+    versionLabel: string | null;
+  };
   jobs: MethodRolloutJob[];
   nextAfter: string | null;
 } | null> {
   const target = await db
-    .selectFrom("methodVersionSnapshot")
-    .select(["id", "itemId", "version", "snapshot"])
-    .where("makeMethodId", "=", makeMethodId)
-    .where("companyId", "=", companyId)
+    .selectFrom("methodVersionSnapshot as s")
+    .innerJoin("makeMethod as m", (join) =>
+      join
+        .onRef("m.id", "=", "s.makeMethodId")
+        .onRef("m.companyId", "=", "s.companyId")
+    )
+    .select(["s.id", "s.itemId", "s.version", "s.snapshot", "m.versionLabel"])
+    .where("s.makeMethodId", "=", makeMethodId)
+    .where("s.companyId", "=", companyId)
     .executeTakeFirst();
   if (!target) return null;
 
@@ -13546,14 +13700,17 @@ export async function getMethodRollout(
     revision: number;
     baseSnapshotId: string | null;
     fromVersion: number | null;
+    fromVersionLabel: string | null;
   }>`
     SELECT jm.id AS "jobMakeMethodId", jm."jobId", j."jobId" AS "readableId",
       j.status::text AS status, jm.revision,
-      s.id AS "baseSnapshotId", s.version AS "fromVersion"
+      s.id AS "baseSnapshotId", s.version AS "fromVersion",
+      fm."versionLabel" AS "fromVersionLabel"
     FROM "jobMakeMethod" jm
     JOIN job j ON j.id = jm."jobId" AND j."companyId" = jm."companyId"
     LEFT JOIN "methodVersionSnapshot" s ON s.id = jm."sourceSnapshotId"
       AND s."companyId" = jm."companyId" AND s."itemId" = jm."itemId"
+    LEFT JOIN "makeMethod" fm ON fm.id = s."makeMethodId" AND fm."companyId" = s."companyId"
     WHERE jm."companyId" = ${companyId} AND jm."itemId" = ${target.itemId}
       AND jm."parentMaterialId" IS NULL
       AND j.status::text <> ALL(${[...jobStatus.sets.locked]}::text[])
@@ -13600,6 +13757,7 @@ export async function getMethodRollout(
         jobMakeMethodId: row.jobMakeMethodId,
         revision: Number(row.revision),
         fromVersion: base ? Number(row.fromVersion) : null,
+        fromVersionLabel: base ? row.fromVersionLabel : null,
         state: methodRolloutState(doc, merge),
         changeCount: merge?.changes.length ?? 0,
         conflicts: merge?.conflicts ?? []
@@ -13610,12 +13768,122 @@ export async function getMethodRollout(
     target: {
       makeMethodId,
       itemId: target.itemId,
-      version: Number(target.version)
+      version: Number(target.version),
+      versionLabel: target.versionLabel
     },
     jobs,
     nextAfter:
       rows.length > limit ? page[page.length - 1]!.jobMakeMethodId : null
   };
+}
+
+/**
+ * Queues one upgrade per job to a released version, the jobs of the version's
+ * item only, and returns at once. `upgradeJobMethods` and the rollout of a
+ * Patch release both queue through it.
+ */
+export async function queueJobMethodUpgrades(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    jobs: { jobId: string; expectedRevision: number }[];
+    keepJobOnConflict: boolean;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ queued: string[]; notFound: string[] }> {
+  if (input.jobs.length === 0) return { queued: [], notFound: [] };
+  const found = await db
+    .selectFrom("jobMakeMethod as jm")
+    .innerJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.itemId", "=", "jm.itemId")
+        .onRef("s.companyId", "=", "jm.companyId")
+        .on("s.makeMethodId", "=", input.makeMethodId)
+    )
+    .select(["jm.jobId", "s.id as snapshotId"])
+    .where(
+      "jm.jobId",
+      "in",
+      input.jobs.map((j) => j.jobId)
+    )
+    .where("jm.parentMaterialId", "is", null)
+    .where("jm.companyId", "=", input.companyId)
+    .execute();
+  const snapshotOf = new Map(found.map((r) => [r.jobId, r.snapshotId]));
+  const queued = input.jobs.filter((j) => snapshotOf.has(j.jobId));
+  if (queued.length > 0) {
+    // Each attempt is its own event; the commit's key, the job and the
+    // version, makes sure only one of them upgrades the job.
+    await inngest.send(
+      queued.map((job) => ({
+        id: `method-upgrade:${job.jobId}:${snapshotOf.get(job.jobId)}:${job.expectedRevision}:${input.keepJobOnConflict}`,
+        name: "carbon/method-upgrade" as const,
+        data: {
+          ...job,
+          makeMethodId: input.makeMethodId,
+          keepJobOnConflict: input.keepJobOnConflict,
+          userId: input.userId,
+          companyId: input.companyId
+        }
+      }))
+    );
+  }
+  return {
+    queued: queued.map((j) => j.jobId),
+    notFound: input.jobs
+      .filter((j) => !snapshotOf.has(j.jobId))
+      .map((j) => j.jobId)
+  };
+}
+
+/**
+ * After a Patch release, upgrades the open jobs made from the version it
+ * replaced that take it as it is (`ready`, `ready_unstarted`). A job that
+ * needs review, or names no version, is left for Roll Out to Jobs. Answers
+ * how many were queued and how many need review.
+ */
+export async function rollOutPatchRelease(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    replacedVersion: number;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ upgraded: number; needsReview: number }> {
+  const ready: { jobId: string; expectedRevision: number }[] = [];
+  let needsReview = 0;
+  let after: string | undefined;
+  do {
+    const page = await getMethodRollout(db, input.companyId, {
+      makeMethodId: input.makeMethodId,
+      after,
+      limit: 100
+    });
+    if (!page) break;
+    for (const job of page.jobs) {
+      if (job.fromVersion !== input.replacedVersion) continue;
+      if (job.state === "ready" || job.state === "ready_unstarted") {
+        ready.push({ jobId: job.jobId, expectedRevision: job.revision });
+      } else if (job.state === "needs_review") {
+        needsReview += 1;
+      }
+    }
+    after = page.nextAfter ?? undefined;
+  } while (after);
+  let upgraded = 0;
+  for (let i = 0; i < ready.length; i += 100) {
+    const { queued } = await queueJobMethodUpgrades(db, {
+      makeMethodId: input.makeMethodId,
+      jobs: ready.slice(i, i + 100),
+      keepJobOnConflict: false,
+      userId: input.userId,
+      companyId: input.companyId
+    });
+    upgraded += queued.length;
+  }
+  return { upgraded, needsReview };
 }
 
 /** Why a job cannot take a released version as it is. */
@@ -13741,6 +14009,8 @@ export type MethodCommitResult =
     }
   | { ok: false; error: "change_refused"; refusals: MethodRefusal[] }
   | { ok: false; error: "method_not_editable"; message: string }
+  /** A release request waits on the version: withdraw it to change the version. */
+  | { ok: false; error: "release_pending"; message: string }
   | { ok: false; error: "idempotency_key_reused" }
   | { ok: false; error: "not_found" };
 
@@ -13803,7 +14073,11 @@ async function methodNotEditable(
   tx: Kysely<KyselyDatabase>,
   root: MethodRoot,
   companyId: string
-): Promise<{ refusal: string | null; warning?: string }> {
+): Promise<{
+  refusal: string | null;
+  warning?: string;
+  releasePending?: true;
+}> {
   if (root.type === "quote" || root.type === "job") {
     const parent = root.type === "job" ? "job" : "quote";
     const { rows } = await sql<{ status: string }>`
@@ -13849,6 +14123,12 @@ async function methodNotEditable(
       refusal:
         "An Active or Archived version does not change: make a new version"
     };
+  }
+  // The approver approves the version they reviewed: it holds still until
+  // they decide or the author withdraws. The request was inserted under the
+  // version's row lock, which the commit's revision bump also takes.
+  if (await pendingMethodRelease(tx, root.id, companyId)) {
+    return { refusal: RELEASE_PENDING_MESSAGE, releasePending: true };
   }
   if (method.changeOrderId) {
     const locked = await getChangeNoticeEngineeringLock(
@@ -14352,7 +14632,9 @@ export async function commitMethodChange(
       if (editable.refusal) {
         throw new MethodCommitRefused({
           ok: false,
-          error: "method_not_editable",
+          error: editable.releasePending
+            ? "release_pending"
+            : "method_not_editable",
           message: editable.refusal
         });
       }
@@ -14404,7 +14686,8 @@ export async function commitMethodChange(
         userId: input.userId,
         companyId,
         upgrade: input.upgrade,
-        approval: input.approval
+        approval: input.approval,
+        changeSize: changeSizeOf(recorded)
       });
       // The version an upgraded job or quote now runs, so its next upgrade merges from it.
       if (input.upgrade && root.type !== "make") {
@@ -14560,6 +14843,15 @@ export async function previewMethodChangeRequest(
     .setAccessMode("read only")
     .execute(read);
 }
+
+/** A commit to a Draft version whose release waits on an approver; `error` tells the client why. */
+export class MethodReleasePending extends Refusal(
+  "MethodReleasePending",
+  "rule"
+)<{ error: "release_pending" }> {}
+
+export const RELEASE_PENDING_MESSAGE =
+  "This version is waiting for release approval. Withdraw the request to change it.";
 
 /** A direct commit to a method an approval rule covers; `error` tells the client to submit a request. */
 export class MethodApprovalRequired extends Refusal(
@@ -14789,14 +15081,42 @@ export async function methodRequestScope(
   return row ?? null;
 }
 
-/** The rule that covers a method, with its item; null when changes need no approval. */
+/**
+ * The rule a change to a method waits on, with its item; null when it saves
+ * directly. Only a job's method: an item's Draft saves directly, and its
+ * release is what a rule approves (`methodReleaseRule`).
+ */
 export async function methodApprovalRule(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   root: MethodRoot,
   companyId: string
 ) {
-  if (root.type === "quote" || root.correctionId) return null;
+  if (root.type !== "job" || root.correctionId) return null;
+  return methodRuleOf(client, db, { type: "job", id: root.id }, companyId);
+}
+
+/** The rule that approves making a version of an item Active, with its item; null when anyone with Edit may. */
+export function methodReleaseRule(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  return methodRuleOf(
+    client,
+    db,
+    { type: "make", id: makeMethodId },
+    companyId
+  );
+}
+
+async function methodRuleOf(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  root: MethodRequestRoot,
+  companyId: string
+) {
   const scope = await methodRequestScope(
     db,
     { type: root.type, id: root.id },
@@ -14993,24 +15313,19 @@ async function decideMethodChangeApproval(
 }
 
 /**
- * Merge a request, or the rows an approver ticked, into its method. A job
- * request merges into its job; an item request into `targetMakeMethodId`, a
- * Draft version of the same item, or with `newVersion` into a new Draft copy
- * of the request's version. A conflict with the target returns the request to
- * its author and commits nothing, unless the approver picked, per conflict,
- * the target's value or the request's (`resolutions`); the new version is made only after the
- * check passes, in the same transaction, so a refusal leaves none behind.
- * Rows not ticked go back to the author too. The revision is the author's,
- * with the approver on it.
+ * Merge a request, or the rows an approver ticked, into its method. A
+ * conflict with the method returns the request to its author and commits
+ * nothing, unless the approver picked, per conflict, the method's value or
+ * the request's (`resolutions`). Rows not ticked go back to the author too.
+ * The revision is the author's, with the approver on it. Only a job's method
+ * takes new requests; an item request opened before item Drafts saved
+ * directly merges into the version it names, while that is a Draft.
  */
 export async function approveMethodChangeRequest(
   tx: Kysely<KyselyDatabase>,
   input: {
     requestId: string;
     rows?: readonly string[];
-    targetMakeMethodId?: string;
-    /** The caller's client: the version is made as them. */
-    newVersion?: { client: SupabaseClient<Database> };
     /**
      * The caller checked the approver on the rule already: the decision is
      * written in this transaction, which may hold the request uncommitted.
@@ -15029,7 +15344,7 @@ export async function approveMethodChangeRequest(
   | {
       outcome: "approved" | "partial";
       revision: number;
-      /** The method merged into: a job's, or the item's version. */
+      /** The method merged into. */
       makeMethodId: string;
     }
 > {
@@ -15042,42 +15357,13 @@ export async function approveMethodChangeRequest(
   );
   const approvalRequestId = await lockPendingApproval(tx, requestId, companyId);
 
-  let target: MethodRoot;
-  if (request.jobMakeMethodId) {
-    target = { type: "job", id: request.jobMakeMethodId };
-  } else if (input.newVersion) {
-    if (!request.makeMethodId) {
-      throw new RuleRefusal({
-        message:
-          "The version this request names was deleted. Merge it into a Draft version."
-      });
-    }
-    // Checked against the version the author edited; the copy is made below.
-    target = { type: "make", id: request.makeMethodId };
-  } else {
-    if (!input.targetMakeMethodId) {
-      throw new ValidationRefusal({
-        message: "Pick the version to merge the change into"
-      });
-    }
-    const version = await tx
-      .selectFrom("makeMethod")
-      .select(["itemId", "status"])
-      .where("id", "=", input.targetMakeMethodId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst();
-    if (!version || version.itemId !== request.itemId) {
-      throw new ValidationRefusal({
-        message: "The version is not a version of this item"
-      });
-    }
-    if (version.status !== "Draft") {
-      throw new RuleRefusal({
-        message: "Merge the change into a Draft version"
-      });
-    }
-    target = { type: "make", id: input.targetMakeMethodId };
+  const root = methodRequestRootOf(request);
+  if (!root.id) {
+    throw new RuleRefusal({
+      message: "The version this request names was deleted. Reject it."
+    });
   }
+  const target: MethodRoot = root;
 
   const doc = await readMethodDocument(tx, target, companyId);
   if (!doc) throw new NotFoundRefusal({ message: "The method is not found" });
@@ -15142,23 +15428,9 @@ export async function approveMethodChangeRequest(
     return { outcome: "conflict", conflicts };
   }
 
-  let mergeDoc = doc;
-  if (input.newVersion) {
-    target = await copyMethodVersionForMerge(tx, input.newVersion.client, {
-      copyFromId: target.id,
-      itemId: request.itemId,
-      approverId: input.approverId,
-      companyId
-    });
-    const copy = await readMethodDocument(tx, target, companyId);
-    if (!copy)
-      throw new InternalFailure({ message: "The new version is not found" });
-    mergeDoc = copy;
-  }
-
   const result = await commitMethodChange(tx, {
     root: target,
-    baseRevision: mergeDoc.root.revision,
+    baseRevision: doc.root.revision,
     changes: merged,
     message: request.message,
     source: "Approval",
@@ -15178,7 +15450,8 @@ export async function approveMethodChangeRequest(
       message:
         result.error === "change_refused"
           ? result.refusals.map((r) => r.message).join("; ")
-          : result.error === "method_not_editable"
+          : result.error === "method_not_editable" ||
+              result.error === "release_pending"
             ? result.message
             : "The change cannot be merged",
       cause: result
@@ -15234,38 +15507,6 @@ export async function approveMethodChangeRequest(
     revision: result.revision,
     makeMethodId: target.id
   };
-}
-
-/** A new Draft copy of an item's version, numbered under the lock on the item's versions. */
-async function copyMethodVersionForMerge(
-  tx: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
-  input: {
-    copyFromId: string;
-    itemId: string;
-    approverId: string;
-    companyId: string;
-  }
-): Promise<MethodRoot> {
-  const versions = await sharedPostings.lockItemMakeMethods(tx, {
-    itemIds: [input.itemId],
-    companyId: input.companyId
-  });
-  const version = Math.max(0, ...versions.map((v) => v.version ?? 0)) + 1;
-  const made = await createMakeMethodVersion(client, tx, {
-    copyFromId: input.copyFromId,
-    version,
-    companyId: input.companyId,
-    createdBy: input.approverId
-  });
-  // The operation checked Create on the item first; this is a failed write.
-  if (made.error) {
-    throw new InternalFailure({
-      message: "The new version could not be made",
-      cause: made.error
-    });
-  }
-  return { type: "make", id: made.data.id };
 }
 
 /** Reject a request; nothing merges. */
@@ -15388,9 +15629,9 @@ export async function resubmitMethodChangeRequest(
 /**
  * A method's requests, oldest first, one page at a time: an item's (its make
  * methods') or a job method's. `after` is the last id of the previous page.
- * The changes stay on the server; a row carries their count.
+ * The changes stay on the server; a row carries their count and their size.
  */
-export function getMethodChangeRequestPage(
+export async function getMethodChangeRequestPage(
   db: Kysely<KyselyDatabase>,
   input: {
     companyId: string;
@@ -15415,7 +15656,8 @@ export function getMethodChangeRequestPage(
       "r.jobMakeMethodId",
       "r.decidedBy",
       "r.decidedAt",
-      sql<number>`jsonb_array_length(r."changes"->'changes')`.as("changeCount")
+      sql<number>`jsonb_array_length(r."changes"->'changes')`.as("changeCount"),
+      sql<MethodChange[]>`r."changes"->'changes'`.as("changeset")
     ])
     .where("r.companyId", "=", input.companyId)
     .where("r.status", "in", [...input.statuses]);
@@ -15431,11 +15673,15 @@ export function getMethodChangeRequestPage(
       sql<boolean>`(r."submittedAt", r."id") > (SELECT "submittedAt", "id" FROM "methodChangeRequest" WHERE "id" = ${after} AND "companyId" = ${input.companyId})`
     );
   }
-  return query
+  const rows = await query
     .orderBy("r.submittedAt", "asc")
     .orderBy("r.id", "asc")
     .limit(input.limit)
     .execute();
+  return rows.map(({ changeset, ...row }) => ({
+    ...row,
+    changeSize: changeSizeOfChangeset(changeset ?? [])
+  }));
 }
 
 /** One request with its changes, its pending approval and the names a review shows. */
@@ -15510,7 +15756,8 @@ function methodCommitsQuery(
       "r.changeRequestId",
       "cr.readableId as changeRequestReadableId",
       "r.approvedBy",
-      "ap.fullName as approvedByName"
+      "ap.fullName as approvedByName",
+      "r.changeSize"
     ])
     .where(`r.${ROOT_COLUMN[type]}`, "=", revisionRootId)
     .where("r.companyId", "=", companyId);
@@ -15822,6 +16069,12 @@ export function methodCommitOutcome(
       });
     case "method_not_editable":
       return new RuleRefusal({ message: result.message, cause: result });
+    case "release_pending":
+      return new MethodReleasePending({
+        message: result.message,
+        cause: result,
+        error: "release_pending"
+      });
     case "idempotency_key_reused":
       return new ValidationRefusal({
         message:
@@ -16289,47 +16542,418 @@ export async function methodStepCopy(
   return { data: { name, changes }, error: null };
 }
 
-/**
- * What the method editor shows of a method's requests: how many wait, and for
- * an item's method its versions, where an approver merges. Two reads in
- * parallel, each on an index.
- */
+/** How many of a job method's change requests wait on an approver or their author. */
 export async function getMethodRequestSummary(
   db: Kysely<KyselyDatabase>,
-  root: MethodRequestRoot,
-  itemId: string,
+  jobMakeMethodId: string,
   companyId: string
-): Promise<{
-  openCount: number;
-  versions: { id: string; version: number; status: string }[];
-}> {
-  let open = db
+): Promise<{ openCount: number }> {
+  const count = await db
     .selectFrom("methodChangeRequest")
     .select((eb) => eb.fn.countAll<string>().as("count"))
     .where("companyId", "=", companyId)
-    .where("status", "in", [...methodChangeRequestStatus.sets.authorOwns]);
-  open =
-    root.type === "make"
-      ? open.where("itemId", "=", itemId).where("jobMakeMethodId", "is", null)
-      : open.where("jobMakeMethodId", "=", root.id);
-  const [count, versions] = await Promise.all([
-    open.executeTakeFirstOrThrow(),
-    root.type === "make"
-      ? db
-          .selectFrom("makeMethod")
-          .select(["id", "version", "status"])
-          .where("itemId", "=", itemId)
-          .where("companyId", "=", companyId)
-          .orderBy("version", "asc")
-          .execute()
-      : Promise.resolve([])
+    .where("status", "in", [...methodChangeRequestStatus.sets.authorOwns])
+    .where("jobMakeMethodId", "=", jobMakeMethodId)
+    .executeTakeFirstOrThrow();
+  return { openCount: Number(count.count) };
+}
+
+// ---------------------------------------------------------------------------
+// Release requests: under an approval rule, making an item's Draft version
+// Active is one request an approver decides (`approvalRequest`, documentType
+// `methodRelease`, documentId the version). While it is Pending the Draft
+// takes no commits (`methodNotEditable`).
+
+/** The names of the people a release of the item waits on, by name. */
+export async function methodReleaseApproverNames(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  itemId: string
+): Promise<string[]> {
+  const ids = await methodChangeApproverIds(client, companyId, itemId);
+  if (ids.length === 0) return [];
+  const users = await db
+    .selectFrom("user")
+    .select(["fullName", "email"])
+    .where("id", "in", ids)
+    .orderBy("fullName")
+    .execute();
+  return users.map((u) => u.fullName ?? u.email);
+}
+
+/** The version's Pending release request; null when none waits. */
+export async function pendingMethodRelease(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<{ id: string; requestedBy: string } | null> {
+  const row = await db
+    .selectFrom("approvalRequest")
+    .select(["id", "requestedBy"])
+    .where("documentType", "=", "methodRelease")
+    .where("documentId", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .where("status", "=", "Pending")
+    .orderBy("requestedAt", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return row ?? null;
+}
+
+/**
+ * Ask for a Draft version's release: write its release note and a Pending
+ * request, under the version's row lock. A commit bumps the same row, so it
+ * lands before the request or sees it and is refused.
+ */
+export async function insertMethodReleaseRequest(
+  tx: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    note: string;
+    userId: string;
+    companyId: string;
+  }
+): Promise<{ id: string }> {
+  const { makeMethodId, companyId, userId } = input;
+  const version = await tx
+    .selectFrom("makeMethod")
+    .select("status")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!version) throw new NotFoundRefusal({ message: "Method not found" });
+  if (version.status !== "Draft") {
+    throw new RuleRefusal({ message: "Only a Draft version is released" });
+  }
+  if (await pendingMethodRelease(tx, makeMethodId, companyId)) {
+    throw new ConflictRefusal({
+      message: "This version is already waiting for release approval"
+    });
+  }
+  await setMethodReleaseNote(tx, input);
+  return tx
+    .insertInto("approvalRequest")
+    .values({
+      documentType: "methodRelease",
+      documentId: makeMethodId,
+      requestedBy: userId,
+      companyId,
+      createdBy: userId
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+}
+
+/** Write a Draft version's release note; a released version keeps the one it has. */
+export async function setMethodReleaseNote(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    note: string;
+    userId: string;
+    companyId: string;
+  }
+) {
+  await db
+    .updateTable("makeMethod")
+    .set({
+      releaseNote: input.note || null,
+      updatedBy: input.userId,
+      updatedAt: sql`now()`
+    })
+    .where("id", "=", input.makeMethodId)
+    .where("companyId", "=", input.companyId)
+    .where("status", "=", "Draft")
+    .execute();
+}
+
+/**
+ * Decide the version's Pending release request: Approved by the release
+ * that activated it, Rejected or Cancelled (withdrawn) without one. Null
+ * when none was Pending.
+ */
+export async function closeMethodRelease(
+  db: Kysely<KyselyDatabase>,
+  input: {
+    makeMethodId: string;
+    to: "Approved" | "Rejected" | "Cancelled";
+    userId: string;
+    notes?: string | null;
+    companyId: string;
+  }
+): Promise<{ id: string; requestedBy: string } | null> {
+  const decided = input.to !== "Cancelled";
+  const row = await db
+    .updateTable("approvalRequest")
+    .set({
+      status: input.to,
+      ...(decided && {
+        decisionBy: input.userId,
+        decisionAt: sql`now()`,
+        decisionNotes: input.notes || null
+      }),
+      updatedBy: input.userId,
+      updatedAt: sql`now()`
+    })
+    .where("documentType", "=", "methodRelease")
+    .where("documentId", "=", input.makeMethodId)
+    .where("companyId", "=", input.companyId)
+    .where("status", "in", approvalRequestStatus.from(input.to, ["Pending"]))
+    .returning(["id", "requestedBy"])
+    .executeTakeFirst();
+  return row ?? null;
+}
+
+/**
+ * What releasing a Draft version changes: each row from the item's Active
+ * version to the Draft, paired by lineage. Empty when the item has no Active
+ * version (the first release) or the Draft is not found.
+ */
+export async function methodReleaseChanges(
+  db: Kysely<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+): Promise<RevisionChange[]> {
+  const draft = await db
+    .selectFrom("makeMethod")
+    .select("itemId")
+    .where("id", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!draft) return [];
+  const active = await db
+    .selectFrom("makeMethod as m")
+    .leftJoin("methodVersionSnapshot as s", (join) =>
+      join
+        .onRef("s.makeMethodId", "=", "m.id")
+        .onRef("s.companyId", "=", "m.companyId")
+    )
+    .select(["m.id", "s.snapshot"])
+    .where("m.itemId", "=", draft.itemId)
+    .where("m.companyId", "=", companyId)
+    .where("m.status", "=", "Active")
+    .where("m.id", "!=", makeMethodId)
+    .orderBy("m.version", "desc")
+    .executeTakeFirst();
+  if (!active) return [];
+  const [base, doc] = await Promise.all([
+    active.snapshot
+      ? (active.snapshot as MethodSnapshot)
+      : readMethodDocument(db, { type: "make", id: active.id }, companyId).then(
+          (d) => (d ? buildMethodSnapshot(d) : null)
+        ),
+    readMethodDocument(db, { type: "make", id: makeMethodId }, companyId)
   ]);
-  return {
-    openCount: Number(count.count),
-    versions: versions.map((v) => ({
-      id: v.id,
-      version: Number(v.version),
-      status: v.status
-    }))
-  };
+  if (!base || !doc) return [];
+  return snapshotChanges(base, buildMethodSnapshot(doc));
+}
+
+export type MethodReleaseRequest = {
+  id: string;
+  makeMethodId: string;
+  version: number;
+  /** The label the version took, or will take when a Pending Draft is released. */
+  versionLabel: string | null;
+  /** How far a Pending Draft moves from the Active version; null once decided. */
+  changeSize: MethodChangeSize | null;
+  status: Database["public"]["Enums"]["approvalStatus"];
+  requestedBy: string;
+  requestedByName: string | null;
+  requestedAt: string;
+  note: string | null;
+  decisionBy: string | null;
+  decisionAt: string | null;
+  decisionNotes: string | null;
+};
+
+/**
+ * The release requests of an item's versions, newest first, or of one
+ * version. A Pending request carries the label and size its release would
+ * have (`previewVersionRelease`); a version has at most one Pending request.
+ */
+export async function getMethodReleaseRequests(
+  db: Kysely<KyselyDatabase>,
+  scope: { itemId: string } | { makeMethodId: string },
+  companyId: string
+): Promise<MethodReleaseRequest[]> {
+  const rows = await db
+    .selectFrom("approvalRequest as ar")
+    .innerJoin("makeMethod as m", (join) =>
+      join
+        .onRef("m.id", "=", "ar.documentId")
+        .onRef("m.companyId", "=", "ar.companyId")
+    )
+    .leftJoin("user as u", "u.id", "ar.requestedBy")
+    .select([
+      "ar.id",
+      "m.id as makeMethodId",
+      "m.version",
+      "m.versionLabel",
+      "m.status as methodStatus",
+      "m.releaseNote",
+      "ar.status",
+      "ar.requestedBy",
+      "u.fullName as requestedByName",
+      "ar.requestedAt",
+      "ar.decisionBy",
+      "ar.decisionAt",
+      "ar.decisionNotes"
+    ])
+    .where("ar.documentType", "=", "methodRelease")
+    .where("ar.companyId", "=", companyId)
+    .$if("itemId" in scope, (q) =>
+      q.where("m.itemId", "=", (scope as { itemId: string }).itemId)
+    )
+    .$if("makeMethodId" in scope, (q) =>
+      q.where("m.id", "=", (scope as { makeMethodId: string }).makeMethodId)
+    )
+    .orderBy("ar.requestedAt", "desc")
+    .orderBy("ar.id", "desc")
+    .execute();
+  // One Pending request per Draft version, and an item has few Drafts.
+  const pendingDrafts = [
+    ...new Set(
+      rows
+        .filter((r) => r.status === "Pending" && r.methodStatus === "Draft")
+        .map((r) => r.makeMethodId)
+    )
+  ];
+  const previews = new Map(
+    await Promise.all(
+      pendingDrafts.map(
+        async (id) =>
+          [id, await previewVersionRelease(db, id, companyId)] as const
+      )
+    )
+  );
+  return rows.map((row) => {
+    const preview =
+      row.status === "Pending" ? previews.get(row.makeMethodId) : null;
+    return {
+      id: row.id,
+      makeMethodId: row.makeMethodId,
+      version: Number(row.version),
+      versionLabel: preview?.versionLabel ?? row.versionLabel,
+      changeSize: preview?.changeSize ?? null,
+      status: row.status,
+      requestedBy: row.requestedBy,
+      requestedByName: row.requestedByName ?? null,
+      requestedAt: String(row.requestedAt),
+      // The version keeps one note: its latest request's.
+      note: row.releaseNote,
+      decisionBy: row.decisionBy,
+      decisionAt: row.decisionAt === null ? null : String(row.decisionAt),
+      decisionNotes: row.decisionNotes
+    };
+  });
+}
+
+/**
+ * Make a version Active: its release note, the activation (snapshot, label),
+ * the Patch rollout, and the version's Pending release request marked
+ * Approved. The caller checked who may release it.
+ */
+export async function releaseMethodVersion(
+  ctx: ServiceContext,
+  input: { id: string; releaseNote?: string; decisionNotes?: string }
+) {
+  const lock = await checkRevisionLocks(ctx.asSystem.supabase, ctx.company.id, [
+    { kind: "makeMethod", id: input.id }
+  ]);
+  if (!lock.ok) return new RuleRefusal({ message: lock.message });
+  if (input.releaseNote !== undefined) {
+    await setMethodReleaseNote(ctx.asSystem.pg, {
+      makeMethodId: input.id,
+      note: input.releaseNote,
+      userId: ctx.auditUserId,
+      companyId: ctx.company.id
+    });
+  }
+  const activated = unwrap(
+    ctx,
+    await activateMethodVersion(
+      ctx.asCaller.supabase,
+      ctx.asSystem.pg,
+      payload(ctx, { id: input.id }).withUser().build()
+    )
+  );
+  if (isServiceError(activated)) return activated;
+  // The version is released: a request waiting on it is decided by it.
+  const approvedRequest = await closeMethodRelease(ctx.asSystem.pg, {
+    makeMethodId: input.id,
+    to: "Approved",
+    userId: ctx.auditUserId,
+    notes: input.decisionNotes,
+    companyId: ctx.company.id
+  });
+  if (approvedRequest) {
+    await notifyMethodRelease(ctx, {
+      event: NotificationEvent.ApprovalApproved,
+      makeMethodId: input.id,
+      userIds: [approvedRequest.requestedBy]
+    });
+  }
+  const { release } = activated;
+  // A Patch changes only words: the jobs made from the replaced version take it as they are.
+  // The version is Active either way: a rollout that fails leaves the jobs for Roll Out to Jobs.
+  let rollout = { upgraded: 0, needsReview: 0 };
+  if (release?.changeSize === "Patch" && release.replaced) {
+    const rolled = await Result.tryPromise({
+      try: () =>
+        rollOutPatchRelease(ctx.asSystem.pg, {
+          makeMethodId: input.id,
+          replacedVersion: release.replaced!.version,
+          userId: ctx.auditUserId,
+          companyId: ctx.company.id
+        }),
+      catch: (error) => error
+    });
+    if (rolled.isErr()) {
+      logger.error("The rollout of a Patch release failed", {
+        makeMethodId: input.id,
+        companyId: ctx.company.id,
+        error: rolled.error
+      });
+    } else {
+      rollout = rolled.value;
+    }
+  }
+  return withLockNotice(lock, { ...activated, rollout });
+}
+
+/** Tell people about a release request, after it is written. The link opens the version's method. */
+export async function notifyMethodRelease(
+  ctx: ServiceContext,
+  input: {
+    event:
+      | NotificationEvent.ApprovalRequested
+      | NotificationEvent.ApprovalApproved
+      | NotificationEvent.ApprovalRejected;
+    makeMethodId: string;
+    userIds: readonly string[];
+  }
+) {
+  const userIds = input.userIds.filter((id) => id !== ctx.auditUserId);
+  if (userIds.length === 0) return;
+  const notified = await Result.tryPromise({
+    try: () =>
+      trigger("notify", {
+        event: input.event,
+        companyId: ctx.company.id,
+        documentId: input.makeMethodId,
+        documentType: "methodRelease",
+        recipient: { type: "users", userIds: [...userIds] },
+        from: ctx.auditUserId
+      }),
+    catch: (error) => error
+  });
+  if (notified.isErr()) {
+    logger.error("Failed to notify about a method release request", {
+      companyId: ctx.company.id,
+      makeMethodId: input.makeMethodId,
+      error: notified.error
+    });
+  }
 }

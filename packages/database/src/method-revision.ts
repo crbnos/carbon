@@ -68,6 +68,8 @@ export async function insertMethodRevision(
     };
     /** A revision an approver merged from a change request. */
     approval?: { changeRequestId: string; approvedBy: string };
+    /** How far the commit moves the method; a bulk write (copy, sync, import) has none. */
+    changeSize?: Database["public"]["Enums"]["methodChangeSize"] | null;
   }
 ) {
   await tx
@@ -86,7 +88,8 @@ export async function insertMethodRevision(
       toSnapshotId: row.upgrade?.toSnapshotId ?? null,
       exceptions: row.upgrade ? JSON.stringify(row.upgrade.exceptions) : null,
       changeRequestId: row.approval?.changeRequestId ?? null,
-      approvedBy: row.approval?.approvedBy ?? null
+      approvedBy: row.approval?.approvedBy ?? null,
+      changeSize: row.changeSize ?? null
     })
     .execute();
 }

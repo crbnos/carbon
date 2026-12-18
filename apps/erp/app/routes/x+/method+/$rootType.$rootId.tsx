@@ -30,6 +30,11 @@ import {
 import { getReleaseLockFlags } from "~/modules/items/ui/Item/ReleaseLockAlert";
 import { RequestsButton } from "~/modules/items/ui/MethodEditor/ChangeRequestsSheet";
 import { HistoryButton } from "~/modules/items/ui/MethodEditor/HistorySheet";
+import { useMethodRelease } from "~/modules/items/ui/MethodEditor/release-requests";
+import {
+  ReleaseLockBar,
+  ReleaseRequestsButton
+} from "~/modules/items/ui/MethodEditor/ReleaseRequestsSheet";
 import { MethodEditorStoreProvider } from "~/modules/items/ui/MethodEditor/state/hooks";
 import { VersionPicker } from "~/modules/items/ui/MethodEditor/VersionPicker";
 import { Workspace } from "~/modules/items/ui/MethodEditor/Workspace";
@@ -72,7 +77,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // The operations gate by the root: the item's page, the quote's or the job's.
   const { api, client, companyId, userId } = await authorize(request);
-  // `?edit=` reopens the author's returned request in the editor.
+  // `?edit=` reopens the author's returned request in the editor. Only a
+  // job's method has change requests: an item's Draft saves directly.
   const editId = new URL(request.url).searchParams.get("edit");
   const [document, draft, jobLive, approval, editing] = await Promise.all([
     api.items.getMethodDocument({ root }),
@@ -81,7 +87,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       ? api.production.getJobMethodLive({ jobMakeMethodId: root.id })
       : null,
     api.items.getMethodApprovalState({ root }),
-    editId && root.type !== "quote"
+    editId && root.type === "job"
       ? api.items.getMethodChangeRequest({
           requestId: editId,
           root: { type: root.type, id: root.id }
@@ -119,8 +125,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   // Hints only: a commit refuses a released method or one a change notice owns.
   let lockReason: "released" | "changeNotice" | null = null;
-  // An approved request merges into a Draft version, so an Active one stays open to proposals.
-  if (root.type === "make" && !approval.data.required) {
+  if (root.type === "make") {
     const [revisionLock, makeMethod] = await Promise.all([
       getRevisionLock(client, { itemId: document.data.root.itemId, companyId }),
       api.items.getMakeMethodById({ makeMethodId: root.id })
@@ -170,11 +175,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         : undefined
     },
     lockReason,
-    versions: (makeMethods?.data ?? []).map(({ id, version, status }) => ({
-      id,
-      version,
-      status
-    })),
+    versions: (makeMethods?.data ?? []).map(
+      ({ id, version, status, versionLabel, nextRelease }) => ({
+        id,
+        version,
+        status,
+        versionLabel,
+        nextRelease
+      })
+    ),
     jobId: root.type === "job" ? document.data.root.scope.jobId : null,
     jobLive: jobLive?.data ?? null,
     layout: getMethodEditorLayout(request)
@@ -202,22 +211,33 @@ export default function MethodRoute() {
       : root.type === "job"
         ? "production.jobs"
         : (ITEM_TYPE_PAGES[head.itemType ?? ""] ?? "parts.parts");
+  // An item's Draft waiting on release approval is locked, so the approver
+  // approves what they saw. The read also says if a rule gates its release.
+  const release = useMethodRelease(root.type === "make" ? root.id : null);
+  const releasePending =
+    head.status === "Draft" && release.data?.request?.status === "Pending";
   const lockedStatus =
     root.type === "job"
       ? jobStatus.is("locked", head.status as never)
-      : head.status !== "Draft" && !approval.required;
-  // With a rule, a change is a proposal: viewing the method is enough to make one.
+      : head.status !== "Draft";
+  // With a rule, a job's change is a proposal: viewing the method is enough to make one.
   const reason = !permissions.has({
-    [page]: approval.required ? "View" : "Edit"
-  })
-    ? t`You can view this method but not change it.`
-    : lockReason === "released"
-      ? t`This revision is released to production. Make a new revision to change it.`
-      : lockReason === "changeNotice"
-        ? t`A change notice owns this method. Change it through the notice.`
-        : lockedStatus
-          ? t`This method is ${head.status}, so it is read only.`
-          : null;
+    [page]: root.type === "job" && approval.required ? "View" : "Edit"
+  }) ? (
+    t`You can view this method but not change it.`
+  ) : lockReason === "released" ? (
+    t`This revision is released to production. Make a new revision to change it.`
+  ) : lockReason === "changeNotice" ? (
+    t`A change notice owns this method. Change it through the notice.`
+  ) : lockedStatus ? (
+    root.type === "make" ? (
+      t`This version is ${head.status}, so it is read only. Make a new version to change it.`
+    ) : (
+      t`This method is ${head.status}, so it is read only.`
+    )
+  ) : releasePending && release.data ? (
+    <ReleaseLockBar makeMethodId={root.id} state={release.data} />
+  ) : null;
 
   const workspace = (
     <MethodEditorStoreProvider
@@ -238,15 +258,7 @@ export default function MethodRoute() {
           versions.length > 0 ? (
             <VersionPicker versions={versions} current={root.id} />
           ) : (
-            <Badge variant="secondary">
-              {head.version === null ? (
-                head.status
-              ) : (
-                <Trans>
-                  Version {head.version} · {head.status}
-                </Trans>
-              )}
-            </Badge>
+            <Badge variant="secondary">{head.status}</Badge>
           )
         }
         panels={jobLive ? jobMethodPanels : undefined}
@@ -256,7 +268,11 @@ export default function MethodRoute() {
         approval={approval.required ? approval : undefined}
         actions={
           <>
-            {approval.required && <RequestsButton approval={approval} />}
+            {root.type === "make"
+              ? (release.data?.approval.required || releasePending) && (
+                  <ReleaseRequestsButton itemId={head.itemId} />
+                )
+              : approval.required && <RequestsButton approval={approval} />}
             <HistoryButton />
           </>
         }

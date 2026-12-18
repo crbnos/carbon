@@ -1260,6 +1260,148 @@ describe("mergeMethodUpgrade", () => {
   });
 });
 
+describe("mergeMethodUpgrade with rows turned off", () => {
+  type Rows = MethodDocument["rows"];
+  const turnOff =
+    (entity: "operation" | "step", id: string) => (doc: MethodDocument) => ({
+      ...doc,
+      rows: {
+        ...doc.rows,
+        [entity]: (doc.rows[entity] as Rows["step"]).map((row) =>
+          row.id === id ? { ...row, active: false } : row
+        )
+      }
+    });
+  const merge = (
+    base: MethodDocument,
+    theirs: MethodDocument,
+    ours: MethodDocument = methodDoc()
+  ) =>
+    mergeMethodUpgrade(
+      buildMethodSnapshot(base),
+      buildMethodSnapshot(theirs),
+      ours
+    );
+
+  it("removes an operation the release turned off, with what is under it", () => {
+    const { changes, conflicts } = merge(
+      methodDoc(),
+      turnOff("operation", "op20")(methodDoc())
+    );
+    expect(conflicts).toEqual([]);
+    expect(changes).toEqual([
+      { op: "delete", entity: "operation", lineageId: "L-op20" }
+    ]);
+  });
+
+  it("removes a step the release turned off, and the parts and tools linked only to it", () => {
+    const { changes, conflicts } = merge(
+      methodDoc(),
+      turnOff("step", "s1")(methodDoc())
+    );
+    expect(conflicts).toEqual([]);
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        { op: "delete", entity: "step", lineageId: "L-s1" },
+        { op: "delete", entity: "material", lineageId: "L-p1" },
+        { op: "delete", entity: "tool", lineageId: "L-t1" }
+      ])
+    );
+    expect(changes).toHaveLength(3);
+  });
+
+  it("keeps a part linked to a step that is still on", () => {
+    const linkedTwice = methodDoc({
+      materialSteps: [
+        { materialId: "p1", stepId: "s1", quantity: 2 },
+        { materialId: "p1", stepId: "s2", quantity: 2 }
+      ]
+    });
+    const { changes } = merge(
+      linkedTwice,
+      turnOff("step", "s1")(linkedTwice),
+      linkedTwice
+    );
+    // The step's links go with the step.
+    expect(changes.map((c) => `${c.op}:${c.entity}`)).toEqual([
+      "delete:step",
+      "delete:tool"
+    ]);
+    expect(changes).not.toContainEqual(
+      expect.objectContaining({ entity: "material" })
+    );
+  });
+
+  it("adds an operation the release turned back on, with its steps", () => {
+    const complete = (doc: MethodDocument): MethodDocument => ({
+      ...doc,
+      rows: {
+        ...doc.rows,
+        operation: doc.rows.operation.map((row) => ({
+          ...row,
+          processId: "PRC"
+        })),
+        step: doc.rows.step.map((row) => ({ ...row, type: "Task" }))
+      }
+    });
+    const off = complete(turnOff("operation", "op20")(methodDoc()));
+    const job = complete(methodDoc());
+    const withoutOp20 = {
+      ...job,
+      rows: {
+        ...job.rows,
+        operation: job.rows.operation.filter((row) => row.id !== "op20"),
+        step: job.rows.step.filter((row) => row.id !== "s3")
+      }
+    };
+    const { changes, conflicts } = merge(
+      off,
+      complete(methodDoc()),
+      withoutOp20
+    );
+    expect(conflicts).toEqual([]);
+    expect(changes).toEqual([
+      expect.objectContaining({
+        op: "create",
+        entity: "operation",
+        lineageId: "L-op20"
+      }),
+      expect.objectContaining({
+        op: "create",
+        entity: "step",
+        lineageId: "L-s3",
+        parent: { ref: "operation:L-op20" }
+      })
+    ]);
+  });
+
+  it("changes nothing for a row that stays off", () => {
+    const off = turnOff("operation", "op20")(methodDoc());
+    const renamed = {
+      ...off,
+      rows: {
+        ...off.rows,
+        step: off.rows.step.map((row) =>
+          row.id === "s3" ? { ...row, name: "Braze" } : row
+        )
+      }
+    };
+    const job = methodDoc();
+    const withoutOp20 = {
+      ...job,
+      rows: {
+        ...job.rows,
+        operation: job.rows.operation.filter((row) => row.id !== "op20"),
+        step: job.rows.step.filter((row) => row.id !== "s3")
+      }
+    };
+    expect(merge(off, renamed, withoutOp20)).toEqual({
+      changes: [],
+      conflicts: []
+    });
+  });
+});
+
 // A minimal live methodMaterial row (only the fields diffMethod compares + id).
 function baseMaterial(over: Record<string, unknown> = {}) {
   return {

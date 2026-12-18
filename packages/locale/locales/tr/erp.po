@@ -1362,6 +1362,9 @@ msgstr "{label} — sonrakini açmak için tıklayın"
 msgid "{label} · changed"
 msgstr "{label} · değişti"
 
+msgid "{label} change"
+msgstr "{label} değişikliği"
+
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} belgeler, muhasebe fişleri veya varsayılan hesaplar tarafından kullanıldığından silinemez."
 
@@ -1785,6 +1788,10 @@ msgstr "{waitingJobs, plural, =0 {Parça eksiği olan açık iş emri yok} one {
 
 msgid "{warnings} need a follow-up"
 msgstr "{warnings} takip gerekli"
+
+#. placeholder {0}: state.versionLabel
+msgid "{who} asked to release v{0}. It is read only until an approver decides."
+msgstr "{who} v{0} sürümünün serbest bırakılmasını istedi. Onaylayan biri karar verene kadar salt okunur."
 
 msgid "{who} commented on {element}"
 msgstr "{who} {element} üzerinde yorum yaptı"
@@ -2719,6 +2726,9 @@ msgstr "Yinelenen satır her dönemde kendi oranında faturalanır; tek seferlik
 msgid "A referenced record does not exist."
 msgstr "Başvurulan bir kayıt mevcut değildir."
 
+msgid "A release is requested. Approve it in Requests, or make it Active."
+msgstr "Serbest bırakma istendi. Talepler bölümünden onaylayın veya aktif yapın."
+
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "Bir kira sözleşmesi, etkinleştirilmek için şirketin temel para biriminde olmalıdır. Önce sözleşmenin para birimini değiştirin."
 
@@ -2745,6 +2755,12 @@ msgstr "Fiyat × tarihte maliyet ÷ tamamlandığında tahmin edilen hasılat y�
 
 msgid "A revenue method that recognizes the billable items of the work posted by the month end, less written-off items."
 msgstr "Ay sonuna kadar deftere nakledilen işin faturalandırılabilir öğelerini tanıyan, silinmiş öğeler hariç hasılat yöntemini."
+
+msgid "A rework path goes back to an invisible operation."
+msgstr "Yeniden işleme yolu, görünmez bir operasyona geri döner."
+
+msgid "A rework path is triggered by an invisible step."
+msgstr "Yeniden işleme yolu, görünmez bir adım tarafından tetiklenir."
 
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "Serbest bırakıldı iş emrindeki rota adımı — iş emrinin kendi operasyon kopyası — zeminin Yapılacak'tan Bitti'ye kadar yönlendirdiği bir durum taşır."
@@ -4562,6 +4578,15 @@ msgstr "Sorun kapanmadan önce gözden geçirenler (Mühendislik ve Kalite) onay
 msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
 msgstr "Bir onaylayan, satın alma siparişini onaylamadan önce Hesap → Profil'de bir imzaya sahip olmalıdır. Satın alma siparişi PDF'si, onu onaylayan kişinin imzasını yazdırır."
 
+msgid "An approver of this item decides the release."
+msgstr "Serbest bırakma kararını bu stok kartının bir onaylayıcısı verir."
+
+msgid "An approver of this item decides."
+msgstr "Bu stok kartının bir onaylayıcısı karar verir."
+
+msgid "An approver of this item decides. The Draft is read only until then."
+msgstr "Bu stok kartının bir onaylayıcısı karar verir. Taslak, o zamana kadar salt okunurdur."
+
 msgid "An approver with no signature on file is asked to add one before they approve."
 msgstr "Dosyada imzası olmayan bir onaylayan, onaylamadan önce bir tane eklemeyi ister."
 
@@ -4648,6 +4673,12 @@ msgstr "Bir entegrasyon veya özel bir değişiklik — aslında özel olan kü�
 
 msgid "An International Bank Account Number: one string holding the country, bank, branch, and account, with two check digits. Because it already identifies the bank, countries that use it need no separate routing code."
 msgstr "Uluslararası Banka Hesap Numarası: ülke, banka, şube ve hesabı tutan bir dize, iki kontrol basamağı ile. Zaten bankayı tanımladığından, kullandığı ülkelerin ayrı bir yönlendirme kodu gerekmez."
+
+msgid "An invisible operation stays on the method; jobs and quotes leave it out."
+msgstr "Görünmez operasyon yöntemde kalır; iş emirleri ve teklifler bunu dışarıda bırakır."
+
+msgid "An invisible step stays on the method; jobs and quotes leave it out."
+msgstr "Görünmez adım yöntemde kalır; iş emirleri ve teklifler bunu dışarıda bırakır."
 
 msgid "An invitation is pending. They become active once they accept it."
 msgstr "Bir davet beklemede. Kabul ettikleri zaman aktif hale gelirler."
@@ -5130,6 +5161,10 @@ msgstr "Onayla ve sil"
 
 msgid "Approve and Delete"
 msgstr "Onayla ve Sil"
+
+#. placeholder {0}: state.versionLabel
+msgid "Approve and release v{0}"
+msgstr "v{0} onayla ve serbest bırak"
 
 msgid "Approve every matching purchase order"
 msgstr "Eşleşen tüm satın alma siparişlerini onayla"
@@ -8109,9 +8144,6 @@ msgstr "Bir takım seçin"
 
 msgid "Choose a value for each conflict, then continue."
 msgstr "Her çakışma için bir değer seçin, ardından devam edin."
-
-msgid "Choose a version"
-msgstr "Bir sürüm seçin"
 
 msgid "Choose an item"
 msgstr "Bir stok kartı seç"
@@ -12801,6 +12833,9 @@ msgstr "Nereye Çoğaltılacak"
 msgid "Duplicate to..."
 msgstr "Çoğalt..."
 
+msgid "Duplicate Version"
+msgstr "Sürümü çoğalt"
+
 msgid "Duration"
 msgstr "Süre"
 
@@ -15743,6 +15778,9 @@ msgstr "şundan <0>{fromReadableId}</0>"
 msgid "from a change request"
 msgstr "bir değişiklik talebinden"
 
+msgid "From a Draft version · {changes, plural, one {# change} other {# changes}}"
+msgstr "Taslak sürümden · {changes, plural, one {# değişiklik} other {# değişiklik}}"
+
 msgid "From and To are the same storage unit"
 msgstr "Nereden ve Nereye aynı depolama birimi"
 
@@ -15789,9 +15827,9 @@ msgstr "Sonraki faturalama döneminden itibaren"
 msgid "From the part's bill of materials"
 msgstr "Parçanın ürün ağacından"
 
-#. placeholder {0}: job.fromVersion
-msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
-msgstr "Sürüm {0} · {changes, plural, one {# değişiklik} other {# değişiklik}}"
+#. placeholder {0}: job.fromVersionLabel
+msgid "From v{0} · {changes, plural, one {# change} other {# changes}}"
+msgstr "v{0} sürümünden · {changes, plural, one {# değişiklik} other {# değişiklik}}"
 
 msgid "From:"
 msgstr "Başlangıç:"
@@ -17659,6 +17697,9 @@ msgstr "Envanter Değerlemesi"
 msgid "Inventory, as finished goods"
 msgstr "Envanter, mamul olarak"
 
+msgid "Invisible"
+msgstr "Görünmez"
+
 msgid "Invite"
 msgstr "Davet et"
 
@@ -18206,6 +18247,9 @@ msgstr "Tutarları, her satırın faturalandırılacak kalanına geri döner."
 
 msgid "Its design may change before the change notice is released."
 msgstr "Tasarımı, değişiklik bildirisi yayınlanmadan önce değişebilir."
+
+msgid "Its operation is invisible, so jobs and quotes leave this step out too."
+msgstr "Operasyonu görünmez olduğundan, iş emirleri ve teklifler bu adımı da dışarıda bırakır."
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "Ramp uygulaması değiştirildi ya da kaydedilmedi. Ramp'i yeniden bağlayın."
@@ -18932,6 +18976,9 @@ msgstr "Sol öğe"
 #. placeholder {0}: index + 1
 msgid "Left item {0}"
 msgstr "Sol öğe {0}"
+
+msgid "Left off the jobs and quotes made from this method"
+msgstr "Bu yöntemden oluşturulan iş emirleri ve tekliflerde dışarıda bırakılır"
 
 msgid "Left to invoice"
 msgstr "Faturalanacak Kalan"
@@ -19733,8 +19780,14 @@ msgstr "İstasyonu çevrimdışı alan bakım kaldırılır."
 msgid "Maintenance Type"
 msgstr "Bakım Türü"
 
+msgid "Major"
+msgstr "Büyük"
+
 msgid "Major Part of Economic Life (%)"
 msgstr "Ekonomik Yaşamın Önemli Bölümü (%)"
+
+msgid "Major: an operation or step added, removed, moved or turned off."
+msgstr "Büyük: bir operasyon veya adım eklendi, kaldırıldı, taşındı ya da kapatıldı."
 
 msgid "Make"
 msgstr "Üret"
@@ -19749,6 +19802,9 @@ msgstr "Bu iş için {0} üret"
 
 msgid "Make {amount} for {date}"
 msgstr "{date} için {amount} üretim"
+
+msgid "Make {name} Active?"
+msgstr "{name} aktif yapılsın mı?"
 
 msgid "Make {quantity}"
 msgstr "{quantity} üret"
@@ -19767,6 +19823,9 @@ msgstr "Varsayılan Yap"
 
 msgid "Make Inactive"
 msgstr "Pasif Hale Getir"
+
+msgid "Make invisible"
+msgstr "Görünmez yap"
 
 msgid "Make items cannot be invoiced directly. Change method to Pick to continue."
 msgstr "Üretim ürünleri doğrudan faturalandırılamaz. Devam etmek için yöntemi Seçime değiştirin."
@@ -19801,6 +19860,9 @@ msgstr "Son kararı ver / devam etme kararını al"
 msgid "Make the go / no-go decision"
 msgstr "Go / no-go kararını verin"
 
+msgid "Make this version Active?"
+msgstr "Bu sürüm aktif yapılsın mı?"
+
 msgid "Make to Asset"
 msgstr "Varlığa Üretim"
 
@@ -19813,6 +19875,9 @@ msgstr "İzlenen varlıkları tekrar kullanılabilir hale getirir"
 #. placeholder {0}: instruction.version
 msgid "Make version {0} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it."
 msgstr "Sürüm {0} aktif hale getirilsin mi? Bu, yayımlanır, şu anda aktif olan sürümü arşivler ve uçuş halindeki iş emri operasyonlarını buna yeniden yönlendirir."
+
+msgid "Make visible"
+msgstr "Görünür yap"
 
 msgid "Makes this document active again."
 msgstr "Bu belgeyi tekrar aktif hale getirir."
@@ -20340,9 +20405,6 @@ msgstr "Satıcı"
 msgid "Merge {0} lots"
 msgstr "{0} lot birleştir"
 
-msgid "Merge into"
-msgstr "Şuna birleştir"
-
 msgid "Merge output lots"
 msgstr "Çıkış lotlarını birleştir"
 
@@ -20381,6 +20443,9 @@ msgstr "Yöntem operasyonları"
 
 msgid "Method Operations"
 msgstr "Yöntem operasyonları"
+
+msgid "Method release"
+msgstr "Yöntem serbest bırakma"
 
 msgid "Method Revision"
 msgstr "Yöntem Revizyonu"
@@ -20480,6 +20545,12 @@ msgstr "Minimum Siparişi:"
 
 msgid "Minimum Reserve Quantity"
 msgstr "Minimum Rezerv Miktarı"
+
+msgid "Minor"
+msgstr "Küçük"
+
+msgid "Minor: values, settings, parts or tools changed."
+msgstr "Küçük: değerler, ayarlar, parçalar veya takımlar değişti."
 
 msgid "Minute"
 msgstr "Dakika"
@@ -21302,8 +21373,11 @@ msgstr "Yeni Ürün Grubu"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel} için yeni stok kartı adı"
 
-msgid "New jobs use version {activeVersion}"
-msgstr "Yeni iş emirleri {activeVersion} sürümünü kullanır"
+msgid "New jobs use {activeName}"
+msgstr "Yeni iş emirleri {activeName} kullanır"
+
+msgid "New jobs use the Active version"
+msgstr "Yeni iş emirleri Aktif sürümü kullanır"
 
 msgid "New Kanban"
 msgstr "Yeni Kanban"
@@ -21565,9 +21639,6 @@ msgstr "Yeni Değer"
 
 msgid "New Version"
 msgstr "Yeni Sürüm"
-
-msgid "New version {next}"
-msgstr "Yeni sürüm {next}"
 
 msgid "New Warehouse Transfer"
 msgstr "Yeni Depo Transferi"
@@ -22635,6 +22706,9 @@ msgstr "Kayıt bulunamadı"
 msgid "No reference image"
 msgstr "Referans resim yok"
 
+msgid "No release has been requested."
+msgstr "Serbest bırakma istenmedi."
+
 msgid "No remaining entities to inspect."
 msgstr "İncelenecek kalan varlık yok."
 
@@ -23216,6 +23290,9 @@ msgstr "{title} için notlar"
 msgid "Notes from {0}"
 msgstr "{0} tarafından notlar"
 
+msgid "Notes from the approver"
+msgstr "Onaylayandan notlar"
+
 msgid "Nothing"
 msgstr "Hiçbir şey"
 
@@ -23224,6 +23301,9 @@ msgstr "Hiçbir şey atanmadı: bu haftanın her çalışma günü zaten dolu ve
 
 msgid "Nothing can work on this result."
 msgstr "Bu sonuç üzerinde hiçbir şey çalışamaz."
+
+msgid "Nothing changes from the Active version."
+msgstr "Aktif sürümden hiçbir şey değişmez."
 
 msgid "Nothing changes on the shop floor until you save."
 msgstr "Kaydedene kadar atölyede hiçbir şey değişmez."
@@ -24968,6 +25048,12 @@ msgstr "YouTube video bağlantısını yapıştırın"
 
 msgid "Paste the metadata XML if your identity provider does not publish a metadata URL"
 msgstr "Kimlik sağlayıcınız bir meta veri URL'si yayınlamıyorsa meta veri XML'sini yapıştırın"
+
+msgid "Patch"
+msgstr "Yama"
+
+msgid "Patch: only words changed."
+msgstr "Yama: yalnızca metinler değişti."
 
 msgid "Path"
 msgstr "Yol"
@@ -27958,6 +28044,10 @@ msgstr "Teklifi Reddet"
 msgid "Reject Time"
 msgstr "Zamanı Reddet"
 
+#. placeholder {0}: state.versionLabel
+msgid "Reject v{0}"
+msgstr "v{0} reddet"
+
 msgid "Rejected"
 msgstr "Reddedilmiş"
 
@@ -27993,6 +28083,9 @@ msgstr "Serbest Bırakma"
 
 msgid "Release {unitLabel}"
 msgstr "{unitLabel}'ı Serbest Bırak"
+
+msgid "Release approved"
+msgstr "Serbest bırakma onaylandı"
 
 msgid "Release Batch"
 msgstr "Partiyi Serbest Bırak"
@@ -28038,6 +28131,21 @@ msgstr "İş emirlerini Serbest Bırak"
 msgid "Release purchase order {target} by {date}"
 msgstr "{target} satın alma siparişini {date}'ye kadar serbest bırak"
 
+msgid "Release request rejected"
+msgstr "Serbest bırakma talebi reddedildi"
+
+msgid "Release request withdrawn"
+msgstr "Serbest bırakma talebi geri çekildi"
+
+msgid "Release requested"
+msgstr "Serbest bırakma istendi"
+
+msgid "Release requested. The Draft is read only until an approver decides."
+msgstr "Serbest bırakma istendi. Onaylayan biri karar verene kadar taslak salt okunurdur."
+
+msgid "Release requests"
+msgstr "Serbest bırakma talepleri"
+
 msgid "Release unit"
 msgstr "Üniteyi Serbest Bırak"
 
@@ -28062,6 +28170,18 @@ msgstr "Yayınlanan revizyon kilitlidir"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "Sorunlarla serbest bırakıldı: {0}"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Major change."
+msgstr "v{0} sürümü serbest bırakılır: Büyük bir değişiklik."
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Minor change."
+msgstr "v{0} sürümü serbest bırakılır: Küçük bir değişiklik."
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Patch."
+msgstr "v{0} sürümü serbest bırakılır: Yama."
 
 msgid "Releasing a job creates its picking list"
 msgstr "İş emrini serbest bırakmak toplama listesini oluşturur"
@@ -28649,6 +28769,15 @@ msgstr "Teklif iste"
 msgid "Request rejected"
 msgstr "Talep reddedildi"
 
+msgid "Request release"
+msgstr "Serbest bırakma talep et"
+
+msgid "Request Release"
+msgstr "Serbest Bırakma Talep Et"
+
+msgid "Request release of {name}"
+msgstr "{name} için serbest bırakma talep et"
+
 msgid "Request updated"
 msgstr "Talep güncellendi"
 
@@ -28672,6 +28801,9 @@ msgstr "İstekler"
 
 msgid "Requests per minute"
 msgstr "Dakika başına istekler"
+
+msgid "Requests to make a Draft version Active, newest first."
+msgstr "Taslak sürümü Aktif yapma talepleri, önce en yeniler."
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Oturum açarken kimlik doğrulayıcı uygulamasından 6 haneli kod isteyini."
@@ -29409,9 +29541,6 @@ msgstr "Revizyon"
 msgid "Revision {0}"
 msgstr "Revizyon {0}"
 
-msgid "Revision {revision}"
-msgstr "Revizyon {revision}"
-
 msgid "Revision status"
 msgstr "Revizyon durumu"
 
@@ -29558,8 +29687,8 @@ msgstr "Yeni çalışanlar için varsayılan izinleri ayarlayan roller"
 msgid "Roll Out to Jobs"
 msgstr "İş emirlerine yay"
 
-msgid "Roll Out Version {version} to Jobs"
-msgstr "{version} sürümünü iş emirlerine yay"
+msgid "Roll Out v{versionLabel} to Jobs"
+msgstr "v{versionLabel} sürümünü İş emirlerine yay"
 
 msgid "Roll secret"
 msgstr "Sırrı Döndür"
@@ -29981,6 +30110,10 @@ msgstr "Kaydet"
 #. placeholder {0}: formatDurationMilliseconds(saving, { style: "short" })
 msgid "save {0}"
 msgstr "{0} kaydet"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "Save {0} to another item's method"
+msgstr "{0} yöntemini başka bir stok kartının yöntemi olarak kaydet"
 
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {# değişikliği kaydet} other {# değişikliği kaydet}}"
@@ -31278,6 +31411,9 @@ msgstr "Mal kabulünden eklemek için bu iade kaydında bir tedarikçi belirleyi
 msgid "Set a target"
 msgstr "Hedef belirle"
 
+msgid "Set as Active Version"
+msgstr "Aktif Sürüm Olarak Ayarla"
+
 msgid "Set at activation"
 msgstr "Etkinleştirmede ayarlanır"
 
@@ -31390,10 +31526,6 @@ msgstr "İçe aktarma araçları ve LLM yardımıyla kendi verilerinizi ayarlay�
 
 msgid "Set up your resources and settings"
 msgstr "Kaynaklarınızı ve ayarlarınızı ayarlayın"
-
-#. placeholder {0}: selectedVersion.version
-msgid "Set Version {0} as Active Version?"
-msgstr "Sürüm {0}\"ü Aktif Sürüm Olarak Ayarla?"
 
 msgid "Set your default location in profile settings to pick a storage unit."
 msgstr "Bir depolama birimi seçmek için varsayılan konumunuzu profil ayarlarınızda belirleyin."
@@ -32252,8 +32384,8 @@ msgstr "Birisi"
 msgid "Someone else just saved this template. Refresh to load their version, or keep editing to overwrite it when you save."
 msgstr "Bir başkası bu şablonu az önce kaydetti. Onların sürümünü yüklemek için yenileyin ya da düzenlemeye devam edip kaydettiğinizde üzerine yazın."
 
-msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on revision {caughtUp}."
-msgstr "Siz çalışırken biri bu yöntemi kaydetti. Değişikliklerinizin hiçbiri onunkilere dokunmuyor; bu nedenle artık sizinkiler {caughtUp} revizyonu üzerine kuruluyor."
+msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on their save."
+msgstr "Siz çalışırken biri bu yöntemi kaydetti. Değişikliklerinizin hiçbiri onunkilere dokunmuyor, bu yüzden değişiklikleriniz artık onun kaydının üzerine kuruluyor."
 
 msgid "Someone who can update accounting has to enter what it cost to make before it can be capitalized."
 msgstr "Muhasebeyi güncelleyebilen birinin, varlıklaştırılabilmesi için üretim maliyetini girmesi gerekir."
@@ -35053,11 +35185,12 @@ msgstr "Bu satırda müzakere edilen birim fiyat; satır içi izleme simgesi, ha
 msgid "The net investment is more than the fair value"
 msgstr "Net yatırım, adil değerden daha fazladır"
 
+#. placeholder {0}: nameOf(selectedVersion)
+msgid "The new version is a Draft copy of {0}."
+msgstr "Yeni sürüm, {0} sürümünün bir Taslak kopyasıdır."
+
 msgid "The new version number of the document"
 msgstr "Belgenin yeni sürüm numarası"
-
-msgid "The new version number of the method"
-msgstr "metodun yeni sürüm numarası"
 
 msgid "The new version number of the procedure"
 msgstr "Prosedürün yeni sürüm numarası"
@@ -35384,6 +35517,9 @@ msgstr "İzlenen varlıkların kaydedilmiş soy ağacı — hangi girdilerin han
 
 msgid "The reference data everything else hangs off. Loads first."
 msgstr "Diğer her şeyin bağlı olduğu referans veriler. Önce yüklenir."
+
+msgid "The release was not changed"
+msgstr "Serbest bırakma değiştirilmedi"
 
 #. placeholder {0}: line.quantityToReceive
 #. placeholder {1}: line.purchaseUnitOfMeasureCode ?? ""
@@ -35764,6 +35900,9 @@ msgstr "Bu prosedürün sürüm damgası; yeni sürümler, öncekini silmeden de
 msgid "The version this request names was deleted"
 msgstr "Bu isteğin belirttiği sürüm silindi"
 
+msgid "The version was not made Active"
+msgstr "Sürüm Aktif yapılmadı"
+
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "Bir adımın oynadığı görünüm; kaydedilmiş bir görünüm yoksa adım kendi bileşenlerini çerçeveler."
 
@@ -36125,6 +36264,9 @@ msgstr "Bu fatura muhasebe geçişinden önce muhasebeleştirildi ve tutarı hi�
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "Bu fatura, zaten bu Carbon müşterisine bağlı olan Stripe müşterisine faturalanacak. Ayrıntılarını değiştirmek için Stripe panosunda düzenleyin."
 
+msgid "This is a <0/> change"
+msgstr "Bu bir <0/> değişikliğidir"
+
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "Bu kontrollü bir ortamdır, bu nedenle doğrulayıcı uygulaması gereklidir."
 
@@ -36241,6 +36383,9 @@ msgstr "Bu operasyonun iş merkezi yok."
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "Bu operasyon partide ancak malzemesi diğerleriyle eşleşmiyor — kaldırın veya birlikte çalışacağını onaylayın"
 
+msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
+msgstr "Bu operasyon görünmez. Bu yöntemden oluşturulan iş emirleri onu dışarıda bırakır, bu yüzden atölyede hiç görünmez."
+
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "Uygulama Hub'ınızın bu sayfası oluşturuluyor. Bunu tamamlarken komuta merkezinden başlayın."
 
@@ -36312,6 +36457,9 @@ msgstr "Bu videoyu kaldırır. Çalışanlar bunun yerine yeni içeriği görece
 
 msgid "This removes their authenticator app, so their next sign-in only needs a magic link. Use this when they have lost access to their authenticator. It affects their sign-in for every company they belong to."
 msgstr "Bu işlem onların kimlik doğrulayıcı uygulamasını kaldırır, bu nedenle sonraki oturum açışları yalnızca sihirli bir bağlantı gerektirir. Kimlik doğrulayıcılarına erişimini kaybettikleri zaman bunu kullanın. Ait oldukları her şirket için oturum açışlarını etkiler."
+
+msgid "This request is decided."
+msgstr "Bu talep karara bağlandı."
 
 msgid "This resets {resets} edited invoices from {effectiveDate}"
 msgstr "Bu, {effectiveDate} tarihinden {resets} düzenlenen faturayı sıfırlar"
@@ -36423,6 +36571,10 @@ msgstr "Bu sürüm talep altında değişti. Neyi tutacağınızı seçin, ardı
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "Bu sürüm talep altında değişti. Neyin tutulacağını onaylayan kişi seçer."
 
+#. placeholder {0}: head.status
+msgid "This version is {0}, so it is read only. Make a new version to change it."
+msgstr "Bu sürüm {0} durumunda, bu yüzden yalnızca okunabilir. Değiştirmek için yeni bir sürüm oluşturun."
+
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "Bu sürüm bir Taslaktır. Yayınlandığında Aktif hâle gelir ve mevcut Aktif sürüm arşivlenir."
 
@@ -36470,6 +36622,10 @@ msgstr "Bu işlem satış siparişini {name} adresine e-posta ile gönderecek."
 
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "Bu sürümü salt okunur yapacak ve herhangi bir malzeme üretim yöntemini bu sürümle değiştirecektir."
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "This will overwrite the Draft {0} of this manufacturing method"
+msgstr "Bu yöntemdeki {0} Taslağının üzerine yazılacak"
 
 msgid "This will overwrite the existing job method"
 msgstr "Bu, mevcut iş yöntemini geçersiz kılacaktır"
@@ -38258,6 +38414,10 @@ msgstr "Bu iş emrindeki kullanımlar"
 msgid "Uses sub-assembly {0} · {1}"
 msgstr "Alt montajı {0} · {1} kullanır"
 
+#. placeholder {0}: state.versionLabel
+msgid "v{0} is waiting for release approval. It is read only until an approver decides."
+msgstr "v{0} serbest bırakma onayı bekliyor. Onaylayan kişi karar verene kadar yalnızca okunabilir."
+
 msgid "VAC"
 msgstr "VAC"
 
@@ -38413,21 +38573,9 @@ msgstr "Sürüm"
 msgid "Version {0}"
 msgstr "Sürüm {0}"
 
-#. placeholder {0}: head.version
-#. placeholder {1}: head.status
-msgid "Version {0} · {1}"
-msgstr "Sürüm {0} · {1}"
-
-#. placeholder {0}: v.version
-msgid "Version {0} · Draft"
-msgstr "Sürüm {0} · Taslak"
-
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "Sürüm {0} şu anda yayınlandı ve değiştirilecektir."
-
-msgid "Version {version}"
-msgstr "Sürüm {version}"
 
 msgid "Version {version} confirmed"
 msgstr "Sürüm {version} teyit edildi"
@@ -38710,6 +38858,9 @@ msgstr "Görünürlükler"
 
 msgid "Visibility"
 msgstr "Görünürlük"
+
+msgid "Visible"
+msgstr "Görünür"
 
 msgid "Visible on a user's public profile"
 msgstr "Kullanıcının herkese açık profilinde görünür"
@@ -39879,14 +40030,18 @@ msgstr "Dün"
 msgid "You"
 msgstr "Sen"
 
-msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
-msgstr "Taslak sürüm {draftVersion} düzenleniyor. Değişiklikleri, bu sürüm aktif sürüm olduğunda yeni iş emirlerine yansır."
+msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
+msgstr "{draftName} Taslağını düzenliyorsunuz. Değişiklikleri, Aktif sürüm olduktan sonra yeni iş emirlerine yansır."
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "Bunu onaylayabilecek tek Yönetici sizsiniz, bu yüzden ayrıca onay gerekmez: onayladığınız anda silinir."
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr "Tek Yönetici sizsiniz; bu yüzden bunu kendiniz onaylarsınız: aşağıdaki Onayla ve Sil."
+
+#. placeholder {0}: state.versionLabel
+msgid "You asked to release v{0}. It is read only until an approver decides."
+msgstr "v{0} için serbest bırakma talep ettiniz. Onaylayan kişi karar verene kadar yalnızca okunabilir."
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "Birden fazla şirkete bağlısınız. Nerede çalışmak istediğinizi seçin."

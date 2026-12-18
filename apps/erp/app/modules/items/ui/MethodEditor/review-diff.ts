@@ -149,6 +149,8 @@ const FIELDS: Record<string, FieldSpec> = {
   overheadRate: { label: msg`Overhead rate`, show: "number" },
   name: { label: msg`Name`, show: "text" },
   required: { label: msg`Required`, show: "boolean" },
+  // Invisible: left off the jobs and quotes made from the method.
+  active: { label: msg`Visible`, show: "boolean" },
   type: { label: msg`Step type`, show: "text" },
   unitOfMeasureCode: { label: msg`Unit of measure`, show: "text" },
   minValue: { label: msg`Minimum`, show: "number" },

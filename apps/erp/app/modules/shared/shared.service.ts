@@ -297,7 +297,9 @@ import {
 import {
   getChangeNoticeEngineeringLocks,
   getLockVerdict,
+  labelReleasedVersion,
   type LockCheck,
+  type MethodRelease,
   type ReleaseControl,
   snapshotMakeMethod
 } from "~/modules/items/items.service";
@@ -10124,6 +10126,7 @@ export async function convertDocument(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
   let convertedId = "";
+  let release: MethodRelease | undefined;
 
   convertDocumentLogger.info("convert", { type, id, companyId, userId });
 
@@ -10151,7 +10154,7 @@ export async function convertDocument(
       if (draftQuotes.error) throw new Error(draftQuotes.error.message);
       if (draftJobs.error) throw new Error(draftJobs.error.message);
 
-      await db.transaction().execute(async (trx) => {
+      release = await db.transaction().execute(async (trx) => {
         // The statuses are read under the lock: an activation that waited
         // for another archives the version that one made Active.
         const versions = await lockItemMakeMethods(trx, {
@@ -10200,6 +10203,15 @@ export async function convertDocument(
           .where("companyId", "=", companyId)
           .execute();
         await snapshotMakeMethod(trx, { makeMethodId, companyId, userId });
+        // The version it replaces is the newest Active one (one at most).
+        const replaced = others
+          .filter((version) => version.status === "Active")
+          .sort((a, b) => Number(b.version) - Number(a.version))[0];
+        const released = await labelReleasedVersion(trx, {
+          makeMethodId,
+          replacedMakeMethodId: replaced?.id ?? null,
+          companyId
+        });
 
         if (relatedMakeMethodIds.length > 0) {
           // Stamp first: a commit locks the method before its rows.
@@ -10228,6 +10240,7 @@ export async function convertDocument(
             .where("companyId", "=", companyId)
             .execute();
         }
+        return released;
       });
 
       break;
@@ -12375,7 +12388,7 @@ export async function convertDocument(
       throw new Error(`Invalid type  ${type}`);
   }
 
-  return { convertedId };
+  return { convertedId, release };
 }
 
 const createDocumentLogger = getLogger("erp", "shared", "create");

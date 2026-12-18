@@ -5,7 +5,7 @@
 import { resolveDate, resolveTimestamp } from "../dates.ts";
 import { seedReturnCredit } from "../helpers/return-credit.ts";
 import { insertId, insertRow, need, nextSequence, one, RICH } from "../sql.ts";
-import type { Ctx, MethodChangeRequestSpec } from "../types.ts";
+import type { Ctx } from "../types.ts";
 
 // Supplier quotes come back shortly before the RFQ closes and stay open well
 // past it, so the Compare Quotes drawer is never looking at expired prices.
@@ -809,14 +809,20 @@ async function seedApprovals(ctx: Ctx): Promise<void> {
         createdAt: requestedAt
       });
     } else {
-      const requestId = await seedMethodChangeRequest(
-        ctx,
-        request.methodChange,
-        requestedAt
+      // "Request release" writes the note on the Draft and opens the request.
+      const item = need(ctx.refs.items, request.methodRelease.item, "item");
+      if (!item.makeMethodId) {
+        throw new Error(
+          `Seed: item "${request.methodRelease.item}" has no makeMethodId`
+        );
+      }
+      await ctx.client.query(
+        `UPDATE "makeMethod" SET "releaseNote" = $1 WHERE id = $2 AND "companyId" = $3`,
+        [request.methodRelease.note, item.makeMethodId, ctx.companyId]
       );
       await insertRow(ctx, "approvalRequest", {
-        documentType: "methodChangeRequest",
-        documentId: requestId,
+        documentType: "methodRelease",
+        documentId: item.makeMethodId,
         status: "Pending",
         requestedBy: ctx.userId,
         requestedAt,
@@ -824,51 +830,4 @@ async function seedApprovals(ctx: Ctx): Promise<void> {
       });
     }
   }
-}
-
-// The row `insertMethodChangeRequest` writes; the validator keeps one request
-// per item, so its readable id is the item's first.
-async function seedMethodChangeRequest(
-  ctx: Ctx,
-  spec: MethodChangeRequestSpec,
-  submittedAt: string
-): Promise<string> {
-  const item = need(ctx.refs.items, spec.item, "item");
-  if (!item.makeMethodId) {
-    throw new Error(`Seed: item "${spec.item}" has no makeMethodId`);
-  }
-  const method = await one<{ revision: number }>(
-    ctx.client,
-    `SELECT revision FROM "makeMethod" WHERE id = $1 AND "companyId" = $2`,
-    [item.makeMethodId, ctx.companyId]
-  );
-  const operation = await one<{ lineageId: string; description: string }>(
-    ctx.client,
-    `SELECT "lineageId", description FROM "methodOperation"
-     WHERE "makeMethodId" = $1 AND "order" = $2 AND "companyId" = $3`,
-    [item.makeMethodId, spec.operation, ctx.companyId]
-  );
-  return insertId(ctx, "methodChangeRequest", {
-    readableId: `${item.readableId}-CR-1`,
-    itemId: item.id,
-    makeMethodId: item.makeMethodId,
-    baseRevision: method.revision,
-    changes: {
-      changes: [
-        {
-          op: "update",
-          entity: "operation",
-          lineageId: operation.lineageId,
-          fields: { description: spec.description }
-        }
-      ],
-      baseValues: {
-        [`operation:${operation.lineageId}:description`]: operation.description
-      }
-    },
-    message: spec.message,
-    status: "Open",
-    submittedAt,
-    createdAt: submittedAt
-  });
 }

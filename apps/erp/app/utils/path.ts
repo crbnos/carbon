@@ -345,6 +345,10 @@ export const path = {
         generatePath(`${api}/methods/${rootType}/${rootId}/approval`),
       methodDraft: (rootType: string, rootId: string) =>
         generatePath(`${api}/methods/${rootType}/${rootId}/draft`),
+      methodRelease: (makeMethodId: string) =>
+        generatePath(`${api}/methods/release/${makeMethodId}`),
+      methodReleases: (itemId: string) =>
+        generatePath(`${api}/methods/releases/${itemId}`),
       methodRollout: (makeMethodId: string) =>
         generatePath(`${api}/methods/make/${makeMethodId}/rollout`),
       methodVersionDiff: (makeMethodId: string, fromMakeMethodId: string) =>

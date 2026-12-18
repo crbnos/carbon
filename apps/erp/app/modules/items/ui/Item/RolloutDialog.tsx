@@ -37,7 +37,12 @@ import type {
 } from "../../items.utils";
 
 type RolloutPage = {
-  target: { makeMethodId: string; itemId: string; version: number };
+  target: {
+    makeMethodId: string;
+    itemId: string;
+    version: number;
+    versionLabel: string | null;
+  };
   jobs: MethodRolloutJob[];
   nextAfter: string | null;
 };
@@ -68,13 +73,14 @@ const canPick = (job: MethodRolloutJob) => job.state !== "no_base";
 export function RolloutDialog({
   open,
   makeMethodId,
-  version,
+  versionLabel,
   canUpgrade,
   onClose
 }: {
   open: boolean;
   makeMethodId: string;
-  version: number;
+  /** The released version's label (`1.2.0`): screens name versions by it. */
+  versionLabel?: string | null;
   canUpgrade: boolean;
   onClose: () => void;
 }) {
@@ -145,7 +151,11 @@ export function RolloutDialog({
       <ModalContent size="xlarge">
         <ModalHeader>
           <ModalTitle>
-            <Trans>Roll Out Version {version} to Jobs</Trans>
+            {versionLabel ? (
+              <Trans>Roll Out v{versionLabel} to Jobs</Trans>
+            ) : (
+              <Trans>Roll Out to Jobs</Trans>
+            )}
           </ModalTitle>
           <ModalDescription>
             <Trans>
@@ -320,9 +330,14 @@ function RolloutRow({
         </Link>
         <JobStatus status={job.status as JobStatusValue} />
         <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {job.fromVersion !== null ? (
+          {job.fromVersionLabel ? (
             <Trans>
-              From version {job.fromVersion} ·{" "}
+              From v{job.fromVersionLabel} ·{" "}
+              <Plural value={changes} one="# change" other="# changes" />
+            </Trans>
+          ) : job.fromVersion !== null ? (
+            <Trans>
+              From a Draft version ·{" "}
               <Plural value={changes} one="# change" other="# changes" />
             </Trans>
           ) : (

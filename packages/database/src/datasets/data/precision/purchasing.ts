@@ -775,12 +775,9 @@ export const precisionPurchasing: PurchasingData = {
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },
     { supplier: "Prairie Anodizing", requestedOffset: -4 },
     {
-      methodChange: {
+      methodRelease: {
         item: "MCH-END-CAP",
-        operation: 1,
-        description: "Turn the cap profile, O-ring groove and chamfer",
-        message:
-          "Add the groove chamfer to the turning step: O-rings are nicking at assembly."
+        note: "Add the groove chamfer to the turning step: O-rings are nicking at assembly."
       },
       requestedOffset: -2
     }

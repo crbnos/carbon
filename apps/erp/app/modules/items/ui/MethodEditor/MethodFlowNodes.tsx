@@ -255,6 +255,10 @@ function useWarningText(): (code: FlowWarningCode) => string {
         return t`No result of this step continues the routing.`;
       case "kit-part-listed-twice":
         return t`A part on this operation is also in a kit on this method, so the job issues it twice.`;
+      case "trigger-step-off":
+        return t`A rework path is triggered by an invisible step.`;
+      case "return-target-off":
+        return t`A rework path goes back to an invisible operation.`;
     }
   };
 }

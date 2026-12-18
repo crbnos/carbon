@@ -62,6 +62,7 @@ With [strict backflush](/docs/reference/strict-backflush) on, a version cannot b
 - **One save is one entry in History.** **"Review and save"** lists every change by operation, with the value before and after, and asks what changed and why. **"History"** in the header lists each save, newest first, with who saved it and what changed.
 - **Drag a row by its grip** (⋮⋮ at the left of the row) to move it. Drag an operation, a step, a part or a tool. Drop a part or a tool on a step to link it to that step. Alt+↑ and Alt+↓ move the selected row. Operations keep their numbers in the new order: drag Op 2 above Op 1 and the two swap numbers. Drag Op 4 to the top and it becomes Op 1, and Op 1 to Op 3 move down one.
 - **A step moves with what it uses.** Drag a step to another operation, or select it and use **"Move to operation"** in the side panel. The parts and tools that only this step uses go with it, and keep their history. A part or tool that another step also uses stays where it is, and the moved step stops using it. If the new operation already has the same tool, the step uses that tool.
+- **Make an operation or step invisible** to try a different way without deleting it. Choose **"Make invisible"** (the eye icon) on the row, in its ⋯ menu, or turn off **"Visible"** in the side panel. An invisible row stays on the method, greyed and marked **"Invisible"**, and keeps its number. A job or quote made from the method leaves it out, with the parts and tools listed on an invisible operation and those that only invisible steps use. **"Make visible"** brings it back. Only a Draft version of a part's method has the switch.
 - **"Where used"** switches the list to each part and tool against the operations that use it. Drag a cell to move the part to another operation.
 - **"Shop floor preview"** shows the operator screen in place of the list, with sample data you can click through. It shows the operation of the row you select, and it changes as you type in the panel on the right. Click **"Shop floor preview"** again, or **"Operations"**, to go back to the list.
 
@@ -112,26 +113,40 @@ A job's method opens in the same workspace. For a saved operation, the side pane
 
 A part that requires configuration still uses the separate bill of process and bill of material cards, where its configuration rules live.
 
-## Changes that need approval
+## Releases that need approval
 
-An approval rule for **"Method Changes"** makes every change to an item's method a **change request**. A rule can name one item, or leave the item empty to cover every item. A rule on the item wins over the rule for every item. A job's method follows the rule of the job's item. A quote's method never needs approval.
+A Draft version is a work copy: anyone who can edit the item saves changes to it directly, and **"History"** lists each save. Nothing on the shop floor changes until the version is made Active.
 
-With a rule in place, the review's button reads **"Submit for approval"**. The change is saved as a request named after the item, such as **"BRK-100-CR-3"**, and the approvers are notified. An approver who saves their own change picks the version it goes into, and it is approved at once. History shows it as **"Self-approved"**.
+An approval rule for **"Method Changes"** gates that step. A rule can name one item, or leave the item empty to cover every item. A rule on the item wins over the rule for every item.
 
-<Screenshot label="Change requests sheet on a part's method, with two Open requests ticked, the version picker and the Approve selected button" ratio="wide" />
+- **An approver** chooses **"Make Active"** in the version menu, as without a rule.
+- **Anyone else** chooses **"Request release"**. The dialog says which label the version takes and how big the change is, such as **"Releases v1.1.0, a Minor change"**, and asks what changed and why. The approvers are notified.
 
-**"Requests"** in the method header lists the requests waiting, oldest first. An approver can:
+While a release is waiting, the Draft is locked, so the approver approves exactly what was asked for. The person who asked can **"Withdraw"** the request to edit again.
 
-- Tick requests and press **"Approve selected"**, or **"Approve all"**. They go in one at a time, oldest first.
-- Open one request to see each change, with the value before and after, and its operations in the shop floor preview.
-- Tick some rows and press **"Approve ticked rows"**. The other rows go back to the author.
-- Press **"Reject"** with a note for the author.
+<Screenshot label="Requests sheet on a part's method, with a release request open to its changes and the Approve and Reject buttons" ratio="wide" />
 
-<Callout type="warn" title="Approved changes go into a Draft version">
-An item's Active version never changes. Choose one of its Draft versions, or **"New version"** to copy one first. Release that version when you are ready.
+**"Requests"** in the method header lists the item's release requests. Open one to see every change from the Active version, with the value before and after, and the flow. An approver presses **"Approve"** to make the version Active, or **"Reject"** with a note for the person who asked; rejecting unlocks the Draft. The note written with the request stays on the version as its release note.
+
+<Callout type="info" title="A job's method keeps change requests">
+A rule also covers the methods of jobs made from the item, because a job's method is live work with no release step. There, each change is a **change request** named after the item, such as **"BRK-100-CR-3"**, which an approver approves from **"Requests"** on the job's method. A quote's method never needs approval.
 </Callout>
 
-If someone changed the same field or moved the same row after the request was made, the open request shows each conflict with **"Keep the value on the version"** and **"Use the request's value"**. **"Approve"** stays off until every conflict has a pick. **"Send back to author"** returns the request as **"Returned"** instead: the author sees which fields changed and chooses **"Edit and resubmit"** or **"Withdraw"**. In **"Approve selected"** and **"Approve all"**, a request with a conflict goes back to its author and the batch stops there. History names the approver of each approved change.
+## Change sizes and version labels
+
+Each save is a **Patch**, a **Minor** or a **Major** change. History, the review and each change request show which:
+
+| Size | What changed |
+| --- | --- |
+| Patch | Only words an operator reads: an operation's name or work instruction, a step's name or description, a slide. |
+| Minor | A value or setting (times, work center, limits, step type), or a part or tool added or removed. |
+| Major | An operation or step added, removed, moved or reordered, or made invisible or visible. |
+
+Making a version Active gives it a label such as **"v1.3.0"**. Carbon compares the version with the one it replaces and bumps the label by the largest change: a Patch makes 1.2.0 into 1.2.1, a Minor into 1.3.0 and a Major into 2.0.0. An item's first release is 1.0.0, and versions released before labels existed are numbered 1.0.0, 2.0.0 and so on. The version menu shows the label a Draft would take.
+
+<Callout type="info" title="A Patch reaches open jobs by itself">
+When the new version is only a Patch, Carbon upgrades the open jobs made from the replaced version that are **"Ready"** or **"Ready, work recorded"**. A job that **"Needs review"** is left for **"Roll Out to Jobs"**. A Minor or Major release changes no job until you roll it out.
+</Callout>
 
 ## Rolling a version out to jobs
 
@@ -173,8 +188,11 @@ The target item requires configuration, so a plain method copy can't overwrite i
 ### "Failed to get make methods"
 The source item for a method copy has no make method to copy from. Create and activate a method on the source item first.
 
+### "This version is waiting for release approval. Withdraw the request to change it."
+A release request is open for this Draft, so it is locked until an approver decides (`release_pending`). Withdraw the request to edit, or wait for the decision.
+
 ### "This method needs approval. Submit the change for approval."
-An approval rule for method changes covers the item (or every item), so a direct save is refused (`approval_required`). Submit the change from the review, or send it as a change request (`submitMethodChange`). An approver can submit with `approve` to merge it at once.
+On a job's method: an approval rule for method changes covers the job's item, so a direct save is refused (`approval_required`). Submit the change from the review, or send it as a change request (`submitMethodChange`). An approver can submit with `approve` to merge it at once.
 
 ### "This method needs no approval. Save the change instead."
 No method change rule covers the item, so there is nothing to approve. Save the change directly.

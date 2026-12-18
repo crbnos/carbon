@@ -12,9 +12,17 @@ export function isUnreleasedMethod(methodVersion: MethodVersion | null) {
   return !!methodVersion?.status && methodVersion.status !== "Active";
 }
 
-/** "V10", or "V10 Draft" / "V10 Archived": Active goes without saying. */
+/**
+ * A version by its release label ("v1.2.0"), with "Archived" after it: Active
+ * goes without saying. A Draft has no label until it is made Active, so it
+ * reads "Draft". The version number is identity only, never shown.
+ */
 export function formatMethodVersion(methodVersion: MethodVersion) {
-  return isUnreleasedMethod(methodVersion)
-    ? `V${methodVersion.version} ${methodVersion.status}`
-    : `V${methodVersion.version}`;
+  const name = methodVersion.versionLabel
+    ? `v${methodVersion.versionLabel}`
+    : null;
+  if (!isUnreleasedMethod(methodVersion)) return name ?? "Active";
+  return name
+    ? `${name} ${methodVersion.status}`
+    : (methodVersion.status ?? "Draft");
 }

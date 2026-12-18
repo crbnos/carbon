@@ -10,15 +10,29 @@ import {
   SelectTrigger,
   SelectValue
 } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
 import { path } from "~/utils/path";
+import type { MethodChangeSize } from "../../items.utils";
 import MakeMethodVersionStatus from "../Item/MakeMethodVersionStatus";
+import { ChangeSizeBadge } from "./ChangeSizeBadge";
 import { useMethodEditorStore } from "./state/hooks";
-import type { MethodVersion } from "./TargetVersionPicker";
+import { methodVersionName } from "./version-name";
 
 type MakeMethodStatus = Database["public"]["Enums"]["makeMethodStatus"];
+
+/** One version of the item's method, as the route reads them. */
+export type MethodVersion = {
+  id: string;
+  /** Identity only (URLs, the database): screens name a version by its label. */
+  version: number;
+  status: string;
+  /** Its release label (`1.2.0`); null until it is first made Active. */
+  versionLabel?: string | null;
+  /** A Draft's label and change size if it were made Active now. */
+  nextRelease?: { versionLabel: string; changeSize: MethodChangeSize } | null;
+};
 
 /**
  * Which of the item's method versions the page edits. Choosing another opens
@@ -52,11 +66,14 @@ export function VersionPicker({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {newestFirst.map(({ id, version, status }) => (
-          <SelectItem key={id} value={id}>
+        {newestFirst.map((v) => (
+          <SelectItem key={v.id} value={v.id}>
             <span className="flex items-center gap-2">
-              <Trans>Version {version}</Trans>
-              <MakeMethodVersionStatus status={status as MakeMethodStatus} />
+              {methodVersionName(v)}
+              <MakeMethodVersionStatus status={v.status as MakeMethodStatus} />
+              {v.nextRelease && (
+                <ChangeSizeBadge size={v.nextRelease.changeSize} />
+              )}
             </span>
           </SelectItem>
         ))}

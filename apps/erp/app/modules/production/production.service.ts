@@ -17927,6 +17927,10 @@ async function copyMaterialUses(
     target === "method"
       ? sql`AND tm."methodCorrectionId" IS NULL AND tro."methodCorrectionId" IS NULL`
       : sql``;
+  // A job or quote leaves a step that is off out, and so its uses; a method
+  // copy keeps it.
+  const offSteps =
+    source === "method" && target !== "method" ? sql`AND ss."active"` : sql``;
   for (const levels of chunked(args.levels)) {
     await sql`
       INSERT INTO ${sql.table(`${target}MaterialUse`)}
@@ -17946,7 +17950,7 @@ async function copyMaterialUses(
         ON tro.${targetLevel} = v."targetLevel" AND tro."companyId" = ${companyId}
       JOIN ${sql.table(`${target}OperationStep`)} ts
         ON ts."operationId" = tro.id AND ts."lineageId" = ss."lineageId"
-      WHERE true ${targetRouting}
+      WHERE true ${targetRouting} ${offSteps}
       ON CONFLICT DO NOTHING
     `.execute(trx);
   }
@@ -18485,6 +18489,7 @@ async function snapshotJobCorrections(
       .selectFrom("methodMaterial")
       .innerJoin("item", "item.id", "methodMaterial.itemId")
       .select([
+        "methodMaterial.id",
         "methodMaterial.methodCorrectionId",
         "methodMaterial.itemId",
         "methodMaterial.itemType",
@@ -18507,7 +18512,14 @@ async function snapshotJobCorrections(
       .execute()
   ]);
 
-  const operationIds = operations.map((operation) => operation.id);
+  // An operation or step that is off is left off the job: its tools, its
+  // parts, the triggers on it and a target that goes back to it go too.
+  const offOperationIds = new Set(
+    operations.filter((operation) => !operation.active).map((o) => o.id)
+  );
+  const operationIds = operations
+    .filter((operation) => operation.active)
+    .map((operation) => operation.id);
   const [steps, tools, parameters] =
     operationIds.length > 0
       ? await Promise.all([
@@ -18515,6 +18527,7 @@ async function snapshotJobCorrections(
             .selectFrom("methodOperationStep")
             .selectAll()
             .where("operationId", "in", operationIds)
+            .where("active", "=", true)
             .execute(),
           trx
             .selectFrom("methodOperationTool")
@@ -18528,6 +18541,89 @@ async function snapshotJobCorrections(
             .execute()
         ])
       : [[], [], []];
+  const [toolLinks, materialLinks] = await Promise.all([
+    tools.length > 0
+      ? trx
+          .selectFrom("methodOperationToolStep")
+          .select(["methodOperationToolId as ownerId", "methodOperationStepId"])
+          .where(
+            "methodOperationToolId",
+            "in",
+            tools.map((tool) => tool.id)
+          )
+          .execute()
+      : [],
+    materials.length > 0
+      ? trx
+          .selectFrom("methodMaterialStep")
+          .select(["methodMaterialId as ownerId", "methodOperationStepId"])
+          .where(
+            "methodMaterialId",
+            "in",
+            materials.map((material) => material.id)
+          )
+          .execute()
+      : []
+  ]);
+  const linkedStepIds = [
+    ...new Set([
+      ...triggers.map((trigger) => trigger.methodOperationStepId),
+      ...toolLinks.map((link) => link.methodOperationStepId),
+      ...materialLinks.map((link) => link.methodOperationStepId)
+    ])
+  ];
+  const targetIds = corrections.flatMap((correction) =>
+    correction.targetMethodOperationId &&
+    !offOperationIds.has(correction.targetMethodOperationId)
+      ? [correction.targetMethodOperationId]
+      : []
+  );
+  const [offSteps, offTargets] = await Promise.all([
+    linkedStepIds.length > 0
+      ? trx
+          .selectFrom("methodOperationStep")
+          .innerJoin(
+            "methodOperation",
+            "methodOperation.id",
+            "methodOperationStep.operationId"
+          )
+          .select("methodOperationStep.id")
+          .where("methodOperationStep.id", "in", linkedStepIds)
+          .where((eb) =>
+            eb.or([
+              eb("methodOperationStep.active", "=", false),
+              eb("methodOperation.active", "=", false)
+            ])
+          )
+          .execute()
+      : [],
+    targetIds.length > 0
+      ? trx
+          .selectFrom("methodOperation")
+          .select("id")
+          .where("id", "in", targetIds)
+          .where("companyId", "=", companyId)
+          .where("active", "=", false)
+          .execute()
+      : []
+  ]);
+  const offStepIds = new Set(offSteps.map((step) => step.id));
+  for (const target of offTargets) offOperationIds.add(target.id);
+  /** Linked only to steps that are off: left off with them. */
+  const onlyOffSteps = (
+    links: { ownerId: string; methodOperationStepId: string }[]
+  ) => {
+    const byOwner = groupBy(links, (link) => link.ownerId);
+    return (ownerId: string) => {
+      const owned = byOwner[ownerId] ?? [];
+      return (
+        owned.length > 0 &&
+        owned.every((link) => offStepIds.has(link.methodOperationStepId))
+      );
+    };
+  };
+  const toolOnlyOnOffSteps = onlyOffSteps(toolLinks);
+  const materialOnlyOnOffSteps = onlyOffSteps(materialLinks);
   const slides =
     steps.length > 0
       ? await trx
@@ -18550,7 +18646,10 @@ async function snapshotJobCorrections(
     const definition: JobCorrectionDefinition = {
       version: 1,
       operations: operations
-        .filter((operation) => operation.methodCorrectionId === correction.id)
+        .filter(
+          (operation) =>
+            operation.methodCorrectionId === correction.id && operation.active
+        )
         .map((operation) => ({
           key: operation.id,
           operation: {
@@ -18596,7 +18695,11 @@ async function snapshotJobCorrections(
                 }))
             })),
           tools: tools
-            .filter((tool) => tool.operationId === operation.id)
+            .filter(
+              (tool) =>
+                tool.operationId === operation.id &&
+                !toolOnlyOnOffSteps(tool.id)
+            )
             .map((tool) => ({
               toolId: tool.toolId,
               quantity: tool.quantity,
@@ -18610,7 +18713,15 @@ async function snapshotJobCorrections(
             }))
         })),
       materials: materials
-        .filter((material) => material.methodCorrectionId === correction.id)
+        .filter(
+          (material) =>
+            material.methodCorrectionId === correction.id &&
+            !(
+              material.methodOperationId &&
+              offOperationIds.has(material.methodOperationId)
+            ) &&
+            !materialOnlyOnOffSteps(material.id)
+        )
         .map((material) => ({
           itemId: material.itemId,
           itemType: material.itemType,
@@ -18624,12 +18735,18 @@ async function snapshotJobCorrections(
             (material.storageUnitIds as Record<string, string> | null) ?? null
         }))
     };
-    const target = correctionTarget({
-      returnTo: correction.returnTo,
-      targetId: correction.targetMethodOperationId,
-      operationMap: args.operationMap,
-      unmatchedTargetReinspects: args.unmatchedTargetReinspects ?? false
-    });
+    // A target that is off is not on the job: the correction keeps no
+    // target, and posting it refuses so.
+    const target =
+      correction.targetMethodOperationId &&
+      offOperationIds.has(correction.targetMethodOperationId)
+        ? { returnTo: correction.returnTo, targetId: null }
+        : correctionTarget({
+            returnTo: correction.returnTo,
+            targetId: correction.targetMethodOperationId,
+            operationMap: args.operationMap,
+            unmatchedTargetReinspects: args.unmatchedTargetReinspects ?? false
+          });
     return {
       id: jobCorrectionIdMap.get(correction.id)!,
       companyId,
@@ -18649,6 +18766,7 @@ async function snapshotJobCorrections(
   await trx.insertInto("jobCorrection").values(rows).execute();
 
   const triggerRows = triggers.flatMap((trigger) => {
+    if (offStepIds.has(trigger.methodOperationStepId)) return [];
     const jobOperationStepId = args.stepMap[trigger.methodOperationStepId];
     if (!jobOperationStepId) return [];
     return [
@@ -19746,6 +19864,103 @@ async function readSaveBackSource(
 }
 
 /**
+ * A method line that is off for a job or quote: on an operation that is off,
+ * or linked (as a part or as a kit's point of use) only to steps that are off.
+ */
+const offPart = sql`(
+  EXISTS (
+    SELECT 1 FROM "methodOperation" oo
+    WHERE oo.id = "methodMaterial"."methodOperationId" AND NOT oo."active"
+  )
+  OR (
+    EXISTS (
+      SELECT 1 FROM "methodMaterialStep" l WHERE l."methodMaterialId" = "methodMaterial".id
+      UNION ALL
+      SELECT 1 FROM "methodMaterialUse" u WHERE u."kitMaterialId" = "methodMaterial".id
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM (
+        SELECT l."methodOperationStepId" AS "stepId" FROM "methodMaterialStep" l
+        WHERE l."methodMaterialId" = "methodMaterial".id
+        UNION ALL
+        SELECT u."methodOperationStepId" FROM "methodMaterialUse" u
+        WHERE u."kitMaterialId" = "methodMaterial".id
+      ) k
+      JOIN "methodOperationStep" s ON s.id = k."stepId"
+      JOIN "methodOperation" o ON o.id = s."operationId"
+      WHERE s."active" AND o."active"
+    )
+  )
+)`;
+
+/**
+ * Replaces a save-back's old operations that were on with the saved ones. A
+ * step that is off on an old operation, and the parts and tools linked only to
+ * such steps, move to the saved operation with the same order; with none, the
+ * step and tool go with the old operation and the part keeps no operation.
+ */
+async function replaceOperationsKeepingOffSteps(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    replaced: { id: string; makeMethodId: string; order: number }[];
+    inserted: { id: string; makeMethodId: string; order: number }[];
+    companyId: string;
+  }
+) {
+  const { replaced, inserted, companyId } = args;
+  if (replaced.length === 0) return;
+  const pairs = Object.entries(groupBy(replaced, (row) => row.makeMethodId))
+    .flatMap(([makeMethodId, old]) =>
+      Object.entries(
+        matchOperationsByOrder(
+          old,
+          inserted.filter((row) => row.makeMethodId === makeMethodId)
+        )
+      )
+    )
+    .map(([from, to]) => sql`(${from}::text, ${to}::text)`);
+  if (pairs.length > 0) {
+    await sql`
+      UPDATE "methodOperationStep" AS s SET "operationId" = v."to"
+      FROM (VALUES ${sql.join(pairs)}) AS v("from", "to")
+      WHERE s."operationId" = v."from" AND NOT s."active"
+        AND s."companyId" = ${companyId}
+    `.execute(trx);
+    await sql`
+      UPDATE "methodOperationTool" AS t SET "operationId" = v."to"
+      FROM (VALUES ${sql.join(pairs)}) AS v("from", "to")
+      WHERE t."operationId" = v."from" AND t."companyId" = ${companyId}
+        AND EXISTS (
+          SELECT 1 FROM "methodOperationToolStep" l
+          WHERE l."methodOperationToolId" = t.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM "methodOperationToolStep" l
+          JOIN "methodOperationStep" s ON s.id = l."methodOperationStepId"
+          WHERE l."methodOperationToolId" = t.id AND s."active"
+        )
+    `.execute(trx);
+    await sql`
+      UPDATE "methodMaterial" SET "methodOperationId" = v."to"
+      FROM (VALUES ${sql.join(pairs)}) AS v("from", "to")
+      WHERE "methodMaterial"."methodOperationId" = v."from"
+        AND "methodMaterial"."companyId" = ${companyId}
+        AND ${offPart}
+    `.execute(trx);
+  }
+  await trx
+    .deleteFrom("methodOperation")
+    .where(
+      "id",
+      "in",
+      replaced.map((row) => row.id)
+    )
+    .where("companyId", "=", companyId)
+    .execute();
+}
+
+/**
  * A save replaces a whole graph. All reads share one snapshot, and all writes
  * roll back together. No external effects run here, so a serialization failure
  * can retry the whole save. An enclosing transaction owns its isolation/retry.
@@ -19869,6 +20084,11 @@ async function saveBackMethod(
       customFields: {}
     }));
 
+    let replacedOperations: {
+      id: string;
+      makeMethodId: string;
+      order: number;
+    }[] = [];
     if (
       targets.methods.length > 0 &&
       (parts.billOfMaterial || parts.billOfProcess)
@@ -19900,20 +20120,25 @@ async function saveBackMethod(
           userId
         );
       }
+      // The item's rows that are off were never on the job or quote, so they
+      // stay: only the rows that are on are replaced.
       if (parts.billOfMaterial) {
         await trx
           .deleteFrom("methodMaterial")
           .where("makeMethodId", "in", targets.methods)
           .where("companyId", "=", companyId)
           .where("methodCorrectionId", "is", null)
+          .where(sql<boolean>`NOT ${offPart}`)
           .execute();
       }
       if (parts.billOfProcess) {
-        await trx
-          .deleteFrom("methodOperation")
+        replacedOperations = await trx
+          .selectFrom("methodOperation")
+          .select(["id", "makeMethodId", "order"])
           .where("makeMethodId", "in", targets.methods)
           .where("companyId", "=", companyId)
           .where("methodCorrectionId", "is", null)
+          .where("active", "=", true)
           .execute();
       }
     }
@@ -19998,6 +20223,15 @@ async function saveBackMethod(
         companyId
       });
     }
+    await replaceOperationsKeepingOffSteps(trx, {
+      replaced: replacedOperations,
+      inserted: operationInserts.map((row, i) => ({
+        id: ids[i]!,
+        makeMethodId: row.makeMethodId,
+        order: row.order
+      })),
+      companyId
+    });
   };
 
   if (db.isTransaction) return withTransaction(db, save);
@@ -20666,7 +20900,7 @@ export async function getMethod(
         return fullestBinAllowed;
       }
 
-      const operationsByMakeMethodId = new Map<string, MethodOperationRow[]>();
+      const operationsByMakeMethodId = new Map<string, CopiedOperationRow[]>();
 
       // "Already read for this id" — deliberately distinct from a map miss,
       // which legitimately means "read, no row" (an item with no
@@ -27006,7 +27240,12 @@ type MethodTreeItem = {
   children: MethodTreeItem[];
 };
 
-/** A make method's tree, read on the caller's connection (`db`, or `trx`). */
+/**
+ * A make method's tree as a job or quote copies it, read on the caller's
+ * connection (`db`, or `trx`). A part on an operation that is off, or linked
+ * only to steps that are off, is left out with everything under it; a part
+ * keeps only its links to steps that are on.
+ */
 export async function getMethodTree(
   db: Kysely<KyselyDatabase>,
   makeMethodId: string
@@ -27015,7 +27254,100 @@ export async function getMethodTree(
     SELECT t.*, mm."lineageId" FROM get_method_tree(${makeMethodId}) t
     LEFT JOIN "methodMaterial" mm ON mm.id = t."methodMaterialId"
   `.execute(db);
-  return { data: getMethodTreeArrayToTree(rows), error: null };
+  const tree = getMethodTreeArrayToTree(rows);
+  const off = await readOffRows(db, rows);
+  if (off.operationIds.size > 0 || off.stepIds.size > 0) {
+    for (const root of tree) leaveOffPartsOut(root, off);
+  }
+  return { data: tree, error: null };
+}
+
+type OffRows = {
+  operationIds: Set<string>;
+  /** Steps that are off, and every step of an operation that is off. */
+  stepIds: Set<string>;
+  /** A kit part's points of use, by kit line: links to steps like its own. */
+  useStepIds: Map<string, string[]>;
+};
+
+/** The operations and steps that are off in the make methods of a tree. */
+async function readOffRows(
+  db: Kysely<KyselyDatabase>,
+  rows: Method[]
+): Promise<OffRows> {
+  const makeMethodIds = [...new Set(rows.map((row) => row.makeMethodId))];
+  const off: OffRows = {
+    operationIds: new Set(),
+    stepIds: new Set(),
+    useStepIds: new Map()
+  };
+  if (makeMethodIds.length === 0) return off;
+  const { rows: offRows } = await sql<{
+    operationId: string;
+    operationActive: boolean;
+    stepId: string | null;
+  }>`
+    SELECT o.id AS "operationId", o."active" AS "operationActive", s.id AS "stepId"
+    FROM "methodOperation" o
+    LEFT JOIN "methodOperationStep" s
+      ON s."operationId" = o.id AND NOT (s."active" AND o."active")
+    WHERE o."makeMethodId" IN (${sql.join(makeMethodIds)})
+      AND (NOT o."active" OR s.id IS NOT NULL)
+  `.execute(db);
+  for (const row of offRows) {
+    if (!row.operationActive) off.operationIds.add(row.operationId);
+    if (row.stepId) off.stepIds.add(row.stepId);
+  }
+  if (off.stepIds.size === 0) return off;
+  const kitIds = rows
+    .filter((row) => row.kit)
+    .map((row) => row.methodMaterialId);
+  if (kitIds.length === 0) return off;
+  const { rows: uses } = await sql<{
+    kitMaterialId: string;
+    stepId: string;
+  }>`
+    SELECT "kitMaterialId", "methodOperationStepId" AS "stepId"
+    FROM "methodMaterialUse"
+    WHERE "kitMaterialId" IN (${sql.join(kitIds)})
+  `.execute(db);
+  for (const use of uses) {
+    const list = off.useStepIds.get(use.kitMaterialId);
+    if (list) list.push(use.stepId);
+    else off.useStepIds.set(use.kitMaterialId, [use.stepId]);
+  }
+  return off;
+}
+
+function stepLinkId(link: unknown) {
+  if (typeof link === "string") return link;
+  if (link && typeof link === "object" && "id" in link) {
+    return typeof link.id === "string" ? link.id : null;
+  }
+  return null;
+}
+
+function leaveOffPartsOut(node: MethodTreeItem, off: OffRows) {
+  node.children = node.children.filter((child) => {
+    const { data } = child;
+    if (data.operationId && off.operationIds.has(data.operationId)) {
+      return false;
+    }
+    const links = Array.isArray(data.methodOperationStepIds)
+      ? data.methodOperationStepIds
+      : [];
+    const onLinks = links.filter((link) => {
+      const id = stepLinkId(link);
+      return !id || !off.stepIds.has(id);
+    });
+    const uses = off.useStepIds.get(data.methodMaterialId) ?? [];
+    const linked = links.length + uses.length > 0;
+    const onUse = uses.some((stepId) => !off.stepIds.has(stepId));
+    if (linked && onLinks.length === 0 && !onUse) return false;
+    data.methodOperationStepIds = onLinks;
+    return true;
+  });
+  for (const child of node.children) leaveOffPartsOut(child, off);
 }
 
 // Build date for a job's supersession / effectivity decisions: prefer the planned
@@ -27598,15 +27930,57 @@ type MethodOperationRow = Tables["methodOperation"]["Row"] & {
   methodOperationStep: Tables["methodOperationStep"]["Row"][];
 };
 
+/** A method operation as a job or quote copies it: only its steps that are on. */
+type CopiedOperationRow = Omit<MethodOperationRow, "methodOperationStep"> & {
+  methodOperationStep: Omit<Tables["methodOperationStep"]["Row"], "active">[];
+};
+
+/**
+ * A routing as a job or quote copies it: an operation or step that is off
+ * stays on the method and is left out here. A tool linked only to off steps
+ * is left out too; one linked to an on step, or to none, keeps its on links.
+ */
+function leaveOffRowsOut(
+  operations: MethodOperationRow[]
+): CopiedOperationRow[] {
+  return operations
+    .filter((operation) => operation.active)
+    .map((operation) => {
+      const offStepIds = new Set(
+        operation.methodOperationStep
+          .filter((step) => !step.active)
+          .map((step) => step.id)
+      );
+      // A job or quote step has no flag: every step it has is on.
+      const methodOperationStep = operation.methodOperationStep.flatMap(
+        ({ active, ...step }) => (active ? [step] : [])
+      );
+      if (offStepIds.size === 0) return { ...operation, methodOperationStep };
+      return {
+        ...operation,
+        methodOperationStep,
+        methodOperationTool: operation.methodOperationTool.flatMap((tool) => {
+          const links = tool.methodOperationToolStep.filter(
+            (link) => !offStepIds.has(link.methodOperationStepId)
+          );
+          if (links.length === 0 && tool.methodOperationToolStep.length > 0) {
+            return [];
+          }
+          return [{ ...tool, methodOperationToolStep: links }];
+        })
+      };
+    });
+}
+
 // makeMethodId is globally unique (makeMethod's PK is "id" alone), so the
 // companyId filter cannot drop a legitimate row — it only closes a
 // cross-tenant read.
-function readMethodOperations(
+async function readMethodOperations(
   db: Kysely<KyselyDatabase>,
   makeMethodIds: string[],
   companyId: string
 ) {
-  return selectRows<"methodOperation", MethodOperationRow>(
+  const operations = await selectRows<"methodOperation", MethodOperationRow>(
     db,
     "methodOperation",
     // Corrections are not part of the routing a job or quote copies.
@@ -27635,6 +28009,7 @@ function readMethodOperations(
       }
     }
   );
+  return leaveOffRowsOut(operations);
 }
 
 /** A quote operation with its tools (and their step links), parameters and steps. */
@@ -27959,8 +28334,8 @@ async function readOperationsForTree(
       }
     }
   );
-  const byMakeMethodId = new Map<string, MethodOperationRow[]>();
-  for (const operation of operations.data) {
+  const byMakeMethodId = new Map<string, CopiedOperationRow[]>();
+  for (const operation of leaveOffRowsOut(operations.data)) {
     const list = byMakeMethodId.get(operation.makeMethodId);
     if (list) list.push(operation);
     else byMakeMethodId.set(operation.makeMethodId, [operation]);

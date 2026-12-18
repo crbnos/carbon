@@ -168,6 +168,7 @@ test("a method document holds the level's rows and links, without its correction
     itemId: m.itemId("ASSY"),
     itemType: "Part",
     readableId: "ASSY",
+    itemName: "ASSY",
     version: 1,
     scope: {}
   });

@@ -10732,6 +10732,12 @@ export default {
             $ref: "#/parameters/rowFilter.makeMethod.revision"
           },
           {
+            $ref: "#/parameters/rowFilter.makeMethod.versionLabel"
+          },
+          {
+            $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -10830,6 +10836,12 @@ export default {
             $ref: "#/parameters/rowFilter.makeMethod.revision"
           },
           {
+            $ref: "#/parameters/rowFilter.makeMethod.versionLabel"
+          },
+          {
+            $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -10880,6 +10892,12 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.makeMethod.revision"
+          },
+          {
+            $ref: "#/parameters/rowFilter.makeMethod.versionLabel"
+          },
+          {
+            $ref: "#/parameters/rowFilter.makeMethod.releaseNote"
           },
           {
             $ref: "#/parameters/body.makeMethod"
@@ -93777,6 +93795,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperation.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperation.active"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -93929,6 +93950,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperation.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperation.active"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -94033,6 +94057,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodOperation.lineageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperation.active"
           },
           {
             $ref: "#/parameters/body.methodOperation"
@@ -101988,6 +102015,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationStep.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationStep.active"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -102113,6 +102143,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationStep.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationStep.active"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -102190,6 +102223,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodOperationStep.lineageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationStep.active"
           },
           {
             $ref: "#/parameters/body.methodOperationStep"
@@ -123300,6 +123336,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodRevision.approvedBy"
           },
           {
+            $ref: "#/parameters/rowFilter.methodRevision.changeSize"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -123419,6 +123458,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodRevision.approvedBy"
           },
           {
+            $ref: "#/parameters/rowFilter.methodRevision.changeSize"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -123490,6 +123532,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodRevision.approvedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodRevision.changeSize"
           },
           {
             $ref: "#/parameters/body.methodRevision"
@@ -153220,7 +153265,8 @@ export default {
             "projectChangeRequest",
             "purchaseOrderForceDelete",
             "documentForceDelete",
-            "methodChangeRequest"
+            "methodChangeRequest",
+            "methodRelease"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -154051,6 +154097,14 @@ export default {
           default: 0,
           format: "integer",
           type: "integer"
+        },
+        versionLabel: {
+          format: "text",
+          type: "string"
+        },
+        releaseNote: {
+          format: "text",
+          type: "string"
         }
       },
       type: "object"
@@ -188590,7 +188644,8 @@ export default {
             "projectChangeRequest",
             "purchaseOrderForceDelete",
             "documentForceDelete",
-            "methodChangeRequest"
+            "methodChangeRequest",
+            "methodRelease"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -193287,7 +193342,8 @@ export default {
         "machineTime",
         "machineUnit",
         "operationType",
-        "workInstruction"
+        "workInstruction",
+        "active"
       ],
       properties: {
         id: {
@@ -193491,6 +193547,11 @@ export default {
           default: "public.id('lin'::text)",
           format: "text",
           type: "string"
+        },
+        active: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -197272,7 +197333,8 @@ export default {
         "operationId",
         "companyId",
         "createdAt",
-        "createdBy"
+        "createdBy",
+        "active"
       ],
       properties: {
         id: {
@@ -197390,6 +197452,11 @@ export default {
           default: "public.id('lin'::text)",
           format: "text",
           type: "string"
+        },
+        active: {
+          default: true,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -207811,6 +207878,11 @@ export default {
             "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
           format: "text",
           type: "string"
+        },
+        changeSize: {
+          enum: ["Patch", "Minor", "Major"],
+          format: 'public."methodChangeSize"',
+          type: "string"
         }
       },
       type: "object"
@@ -210021,7 +210093,8 @@ export default {
             "projectChangeRequest",
             "purchaseOrderForceDelete",
             "documentForceDelete",
-            "methodChangeRequest"
+            "methodChangeRequest",
+            "methodRelease"
           ],
           format: 'public."approvalDocumentType"',
           type: "string"
@@ -216033,6 +216106,18 @@ export default {
     },
     "rowFilter.makeMethod.revision": {
       name: "revision",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.makeMethod.versionLabel": {
+      name: "versionLabel",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.makeMethod.releaseNote": {
+      name: "releaseNote",
       required: false,
       in: "query",
       type: "string"
@@ -259953,6 +260038,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.methodOperation.active": {
+      name: "active",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.jobMaterial": {
       name: "jobMaterial",
       description: "jobMaterial",
@@ -264360,6 +264451,12 @@ export default {
     },
     "rowFilter.methodOperationStep.lineageId": {
       name: "lineageId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodOperationStep.active": {
+      name: "active",
       required: false,
       in: "query",
       type: "string"
@@ -276002,6 +276099,12 @@ export default {
     },
     "rowFilter.methodRevision.approvedBy": {
       name: "approvedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.methodRevision.changeSize": {
+      name: "changeSize",
       required: false,
       in: "query",
       type: "string"

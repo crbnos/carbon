@@ -13,7 +13,6 @@ import { methodApiInvalid, methodApiResponse } from "~/utils/method-api.server";
 
 const previewValidator = z.object({
   requestId: z.string().min(1),
-  targetMakeMethodId: z.string().min(1).optional(),
   rows: z.array(z.string().min(1)).min(1).max(2000).optional()
 });
 
@@ -22,8 +21,7 @@ const actionValidator = z.enum(["reject", "withdraw", "resubmit", "preview"]);
 /**
  * POST — decide or take back a change request. `reject` takes `{ notes? }`;
  * `resubmit` takes `{ baseRevision, changes, baseValues, message }`;
- * `withdraw` takes nothing. `preview` (read only) takes
- * `{ targetMakeMethodId?, rows? }`.
+ * `withdraw` takes nothing. `preview` (read only) takes `{ rows? }`.
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   const intent = actionValidator.safeParse(params.action);

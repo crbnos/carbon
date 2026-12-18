@@ -50,7 +50,8 @@ export const Constants = {
         "projectChangeRequest",
         "purchaseOrderForceDelete",
         "documentForceDelete",
-        "methodChangeRequest"
+        "methodChangeRequest",
+        "methodRelease"
       ],
       approvalStatus: ["Pending", "Approved", "Rejected", "Cancelled"],
       assemblyInstructionStatus: ["Draft", "Published", "Archived"],
@@ -666,6 +667,7 @@ export const Constants = {
         "Rejected",
         "Withdrawn"
       ],
+      methodChangeSize: ["Patch", "Minor", "Major"],
       methodOperationOrder: ["After Previous", "With Previous"],
       methodRevisionSource: [
         "Editor",

@@ -12,6 +12,7 @@ import {
   deleteRows,
   duplicateRow,
   groupKey,
+  isOff,
   listedOrderAt,
   listedRows,
   loadModel,
@@ -174,6 +175,34 @@ describe("field edits", () => {
     expect(
       setFields(fresh(), "operation:o10", { description: "Cut" })
     ).toBeNull();
+  });
+});
+
+describe("off rows", () => {
+  it("an operation or step turned off is off; a step of an operation that is off is off too", () => {
+    const m = fresh();
+    expect(isOff(m, "operation:o10")).toBe(false);
+    run(setFields(m, "step:s2", { active: false }));
+    expect(isOff(m, "step:s2")).toBe(true);
+    expect(isOff(m, "step:s1")).toBe(false);
+    run(setFields(m, "operation:o10", { active: false }));
+    expect(isOff(m, "operation:o10")).toBe(true);
+    expect(isOff(m, "step:s1")).toBe(true);
+    expect(isOff(m, "operation:o20")).toBe(false);
+  });
+
+  it("turning a row off is an update of its active field, and keeps its number", () => {
+    const m = fresh();
+    run(setFields(m, "operation:o10", { active: false }));
+    expect(changes(m)).toEqual([
+      expect.objectContaining({
+        op: "update",
+        entity: "operation",
+        fields: { active: false }
+      })
+    ]);
+    expect(operationNumbers(m).get("operation:o10")).toBe(1);
+    expect(operationNumbers(m).get("operation:o20")).toBe(2);
   });
 });
 

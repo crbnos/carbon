@@ -135,7 +135,6 @@ export const COVERAGE_FLOORS: Record<string, number> = {
   materialSubstance: 2,
   materialType: 1,
   memo: 4,
-  methodChangeRequest: 1,
   methodMaterial: 40, // min 51
   methodOperation: 26, // min 33
   methodOperationParameter: 4,

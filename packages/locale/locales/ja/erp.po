@@ -1362,6 +1362,9 @@ msgstr "{label} — 次を開くをクリック"
 msgid "{label} · changed"
 msgstr "{label} · 変更済み"
 
+msgid "{label} change"
+msgstr "{label}の変更"
+
 msgid "{label} is used by documents, journals or default accounts, so it cannot be deleted."
 msgstr "{label} はドキュメント、仕訳、またはデフォルトアカウントで使用されているため、削除できません。"
 
@@ -1785,6 +1788,10 @@ msgstr "{waitingJobs, plural, =0 {部品が不足しているオープンの製�
 
 msgid "{warnings} need a follow-up"
 msgstr "{warnings} 件のフォローアップが必要です"
+
+#. placeholder {0}: state.versionLabel
+msgid "{who} asked to release v{0}. It is read only until an approver decides."
+msgstr "{who}がv{0}のリリースを申請しました。承認者が判断するまで読み取り専用です。"
 
 msgid "{who} commented on {element}"
 msgstr "{who} が {element} にコメントしました"
@@ -2719,6 +2726,9 @@ msgstr "定期的な明細は毎期その料率で請求され、一度限りの
 msgid "A referenced record does not exist."
 msgstr "参照されたレコードは存在しません。"
 
+msgid "A release is requested. Approve it in Requests, or make it Active."
+msgstr "リリースが申請されています。申請一覧で承認するか、有効にしてください。"
+
 msgid "A rental agreement must be in the company's base currency to be activated. Change the agreement currency first."
 msgstr "レンタル契約を有効化するには、会社の基本通貨である必要があります。契約通貨を先に変更してください。"
 
@@ -2745,6 +2755,12 @@ msgstr "価格×現在までの原価÷完成予想価格を認識する売上�
 
 msgid "A revenue method that recognizes the billable items of the work posted by the month end, less written-off items."
 msgstr "月末までに転記された作業の請求可能品目が認識される売上認識方法から、償却済み品目を差し引きます。"
+
+msgid "A rework path goes back to an invisible operation."
+msgstr "手直しの経路は非表示の工程に戻ります。"
+
+msgid "A rework path is triggered by an invisible step."
+msgstr "手直しの経路は非表示のステップによって起動されます。"
 
 msgid "A routing step on a released job, the job's own copy of an operation, carrying a status the floor drives from Todo through Done."
 msgstr "リリース済の製造指図上の工順ステップ。製造指図自身の工程のコピーで、床面で駆動される「完了する」までのステータスを持つ。"
@@ -4562,6 +4578,15 @@ msgstr "不適合への承認要件。レビュアー（事前設定されたエ
 msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
 msgstr "承認者は発注書を承認する前に、アカウント → プロフィールで署名を持つ必要があります。発注書PDFは承認者の署名を印刷します。"
 
+msgid "An approver of this item decides the release."
+msgstr "この品目の承認者がリリースを判断します。"
+
+msgid "An approver of this item decides."
+msgstr "この品目の承認者が判断します。"
+
+msgid "An approver of this item decides. The Draft is read only until then."
+msgstr "この品目の承認者が判断します。それまで下書きは読み取り専用です。"
+
 msgid "An approver with no signature on file is asked to add one before they approve."
 msgstr "ファイルに署名がない承認者は、承認する前に追加するよう求められます。"
 
@@ -4648,6 +4673,12 @@ msgstr "連携またはカスタム変更 — 実際にカスタムされてい�
 
 msgid "An International Bank Account Number: one string holding the country, bank, branch, and account, with two check digits. Because it already identifies the bank, countries that use it need no separate routing code."
 msgstr "国際銀行口座番号（IBAN）：国、銀行、支店、口座を1つの文字列に含み、2つのチェックディジットが付く。既に銀行を識別するため、これを使用する国では別のルーティングコードが不要です。"
+
+msgid "An invisible operation stays on the method; jobs and quotes leave it out."
+msgstr "非表示の工程は製法に残り、製造指図と見積からは除外されます。"
+
+msgid "An invisible step stays on the method; jobs and quotes leave it out."
+msgstr "非表示のステップは製法に残り、製造指図と見積からは除外されます。"
 
 msgid "An invitation is pending. They become active once they accept it."
 msgstr "招待待機中。承諾後に有効になります。"
@@ -5130,6 +5161,10 @@ msgstr "承認して削除"
 
 msgid "Approve and Delete"
 msgstr "承認して削除"
+
+#. placeholder {0}: state.versionLabel
+msgid "Approve and release v{0}"
+msgstr "v{0}を承認してリリース"
 
 msgid "Approve every matching purchase order"
 msgstr "一致するすべての発注書を承認"
@@ -8109,9 +8144,6 @@ msgstr "工具を選択"
 
 msgid "Choose a value for each conflict, then continue."
 msgstr "競合ごとに値を選択してから、続行してください。"
-
-msgid "Choose a version"
-msgstr "バージョンを選択"
 
 msgid "Choose an item"
 msgstr "品目を選択"
@@ -12801,6 +12833,9 @@ msgstr "複製先"
 msgid "Duplicate to..."
 msgstr "複製先..."
 
+msgid "Duplicate Version"
+msgstr "バージョンを複製"
+
 msgid "Duration"
 msgstr "期間"
 
@@ -15743,6 +15778,9 @@ msgstr "<0>{fromReadableId}</0>から"
 msgid "from a change request"
 msgstr "変更リクエストから"
 
+msgid "From a Draft version · {changes, plural, one {# change} other {# changes}}"
+msgstr "下書きバージョンから · {changes, plural, one {#件の変更} other {#件の変更}}"
+
 msgid "From and To are the same storage unit"
 msgstr "移動元と移動先は同じ保管ユニットです"
 
@@ -15789,9 +15827,9 @@ msgstr "次の請求期間から"
 msgid "From the part's bill of materials"
 msgstr "部品の部品表から"
 
-#. placeholder {0}: job.fromVersion
-msgid "From version {0} · {changes, plural, one {# change} other {# changes}}"
-msgstr "バージョン {0} から · {changes, plural, one {# 件の変更} other {# 件の変更}}"
+#. placeholder {0}: job.fromVersionLabel
+msgid "From v{0} · {changes, plural, one {# change} other {# changes}}"
+msgstr "v{0}から · {changes, plural, one {#件の変更} other {#件の変更}}"
 
 msgid "From:"
 msgstr "開始："
@@ -17659,6 +17697,9 @@ msgstr "在庫評価"
 msgid "Inventory, as finished goods"
 msgstr "完成品としての在庫"
 
+msgid "Invisible"
+msgstr "非表示"
+
 msgid "Invite"
 msgstr "招待"
 
@@ -18206,6 +18247,9 @@ msgstr "その金額は各明細が請求待ちしている金額に戻ります
 
 msgid "Its design may change before the change notice is released."
 msgstr "変更通知のリリース前に、そのデザインが変わる可能性があります。"
+
+msgid "Its operation is invisible, so jobs and quotes leave this step out too."
+msgstr "この工程は非表示のため、製造指図と見積からこのステップも除外されます。"
 
 msgid "Its Ramp app was replaced or not saved. Connect Ramp again."
 msgstr "その Ramp アプリは置き換えられたか、保存されていません。Ramp にもう一度接続してください。"
@@ -18932,6 +18976,9 @@ msgstr "左側の項目"
 #. placeholder {0}: index + 1
 msgid "Left item {0}"
 msgstr "左の項目 {0}"
+
+msgid "Left off the jobs and quotes made from this method"
+msgstr "この製法から作成される製造指図と見積から除外"
 
 msgid "Left to invoice"
 msgstr "請求待ち"
@@ -19733,8 +19780,14 @@ msgstr "ステーションをオフラインにする保全は削除されます
 msgid "Maintenance Type"
 msgstr "保全タイプ"
 
+msgid "Major"
+msgstr "メジャー"
+
 msgid "Major Part of Economic Life (%)"
 msgstr "経済的耐用年数の主要部分 (%)"
+
+msgid "Major: an operation or step added, removed, moved or turned off."
+msgstr "メジャー：工程またはステップの追加、削除、移動、無効化。"
 
 msgid "Make"
 msgstr "製造"
@@ -19749,6 +19802,9 @@ msgstr "このジョブ用に{0}を製造"
 
 msgid "Make {amount} for {date}"
 msgstr "{date}に{amount}を内製"
+
+msgid "Make {name} Active?"
+msgstr "{name}を有効にしますか？"
 
 msgid "Make {quantity}"
 msgstr "{quantity} を製造"
@@ -19767,6 +19823,9 @@ msgstr "デフォルトに設定"
 
 msgid "Make Inactive"
 msgstr "無効にする"
+
+msgid "Make invisible"
+msgstr "非表示にする"
 
 msgid "Make items cannot be invoiced directly. Change method to Pick to continue."
 msgstr "内製品目は直接請求できません。方法をピッキングに変更して続行してください。"
@@ -19801,6 +19860,9 @@ msgstr "最終的なGO/NO-GOの判断を下す"
 msgid "Make the go / no-go decision"
 msgstr "ゴー/ノーゴー判定を下す"
 
+msgid "Make this version Active?"
+msgstr "このバージョンを有効にしますか？"
+
 msgid "Make to Asset"
 msgstr "資産製造"
 
@@ -19813,6 +19875,9 @@ msgstr "追跡対象エンティティを再度利用可能にする"
 #. placeholder {0}: instruction.version
 msgid "Make version {0} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it."
 msgstr "バージョン{0}を有効にしますか？これは公開し、現在有効なバージョンをアーカイブし、実行中の指図工程をこれに再割り当てします。"
+
+msgid "Make visible"
+msgstr "表示する"
 
 msgid "Makes this document active again."
 msgstr "この文書を再度有効にします。"
@@ -20340,9 +20405,6 @@ msgstr "マーチャント"
 msgid "Merge {0} lots"
 msgstr "{0}のロットを統合"
 
-msgid "Merge into"
-msgstr "統合先"
-
 msgid "Merge output lots"
 msgstr "出力ロットをマージ"
 
@@ -20381,6 +20443,9 @@ msgstr "製法工程"
 
 msgid "Method Operations"
 msgstr "製法工程"
+
+msgid "Method release"
+msgstr "製法のリリース"
 
 msgid "Method Revision"
 msgstr "方法リビジョン"
@@ -20480,6 +20545,12 @@ msgstr "最小注文数:"
 
 msgid "Minimum Reserve Quantity"
 msgstr "最小予備数量"
+
+msgid "Minor"
+msgstr "マイナー"
+
+msgid "Minor: values, settings, parts or tools changed."
+msgstr "マイナー：値、設定、部品、工具の変更。"
 
 msgid "Minute"
 msgstr "分"
@@ -21302,8 +21373,11 @@ msgstr "新しいアイテムグループ"
 msgid "New item name for {lineLabel}"
 msgstr "{lineLabel}の新しい品目名"
 
-msgid "New jobs use version {activeVersion}"
-msgstr "新しい製造指図はバージョン {activeVersion} を使用します"
+msgid "New jobs use {activeName}"
+msgstr "新規の製造指図は{activeName}を使用"
+
+msgid "New jobs use the Active version"
+msgstr "新規の製造指図は有効なバージョンを使用"
 
 msgid "New Kanban"
 msgstr "新規かんばん"
@@ -21565,9 +21639,6 @@ msgstr "新しい値"
 
 msgid "New Version"
 msgstr "新しいバージョン"
-
-msgid "New version {next}"
-msgstr "新規バージョン {next}"
 
 msgid "New Warehouse Transfer"
 msgstr "新しい倉庫移動"
@@ -22635,6 +22706,9 @@ msgstr "レコードが見つかりません"
 msgid "No reference image"
 msgstr "参照画像がありません"
 
+msgid "No release has been requested."
+msgstr "リリースは申請されていません。"
+
 msgid "No remaining entities to inspect."
 msgstr "検査する残りのエンティティはありません。"
 
@@ -23216,6 +23290,9 @@ msgstr "{title} のメモ"
 msgid "Notes from {0}"
 msgstr "{0}からのメモ"
 
+msgid "Notes from the approver"
+msgstr "承認者からのメモ"
+
 msgid "Nothing"
 msgstr "なし"
 
@@ -23224,6 +23301,9 @@ msgstr "何も割当なし：この週のすべての稼働日がすでに予約
 
 msgid "Nothing can work on this result."
 msgstr "この結果に対して何も実行できません。"
+
+msgid "Nothing changes from the Active version."
+msgstr "有効なバージョンから変更はありません。"
 
 msgid "Nothing changes on the shop floor until you save."
 msgstr "保存するまで、製造現場には何も反映されません。"
@@ -24968,6 +25048,12 @@ msgstr "YouTubeビデオリンクを貼り付けてください"
 
 msgid "Paste the metadata XML if your identity provider does not publish a metadata URL"
 msgstr "IDプロバイダーがメタデータURLを公開していない場合は、メタデータXMLを貼り付けてください"
+
+msgid "Patch"
+msgstr "パッチ"
+
+msgid "Patch: only words changed."
+msgstr "パッチ：文言のみの変更。"
 
 msgid "Path"
 msgstr "パス"
@@ -27958,6 +28044,10 @@ msgstr "見積もりを却下"
 msgid "Reject Time"
 msgstr "却下時間"
 
+#. placeholder {0}: state.versionLabel
+msgid "Reject v{0}"
+msgstr "v{0}を却下"
+
 msgid "Rejected"
 msgstr "却下"
 
@@ -27993,6 +28083,9 @@ msgstr "リリース"
 
 msgid "Release {unitLabel}"
 msgstr "{unitLabel}をリリース"
+
+msgid "Release approved"
+msgstr "リリースを承認しました"
 
 msgid "Release Batch"
 msgstr "バッチをリリース"
@@ -28038,6 +28131,21 @@ msgstr "製造指図をリリース"
 msgid "Release purchase order {target} by {date}"
 msgstr "発注書{target}を{date}までにリリース"
 
+msgid "Release request rejected"
+msgstr "リリース申請が却下されました"
+
+msgid "Release request withdrawn"
+msgstr "リリース申請が取り下げられました"
+
+msgid "Release requested"
+msgstr "リリース申請中"
+
+msgid "Release requested. The Draft is read only until an approver decides."
+msgstr "リリース申請中です。承認者が判断するまで下書きは読み取り専用です。"
+
+msgid "Release requests"
+msgstr "リリース申請"
+
 msgid "Release unit"
 msgstr "ユニットをリリース"
 
@@ -28062,6 +28170,18 @@ msgstr "発行済みリビジョンはロック中です"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "リリース済（警告あり）: {0}"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Major change."
+msgstr "v{0} をリリースします（メジャー変更）。"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Minor change."
+msgstr "v{0} をリリースします（マイナー変更）。"
+
+#. placeholder {0}: nextRelease.versionLabel
+msgid "Releases v{0}, a Patch."
+msgstr "v{0} をリリースします（パッチ）。"
 
 msgid "Releasing a job creates its picking list"
 msgstr "製造指図をリリースすると、そのピッキングリストが作成されます"
@@ -28649,6 +28769,15 @@ msgstr "見積を依頼"
 msgid "Request rejected"
 msgstr "依頼は却下済"
 
+msgid "Request release"
+msgstr "リリースを申請"
+
+msgid "Request Release"
+msgstr "リリースを申請"
+
+msgid "Request release of {name}"
+msgstr "{name} のリリースを申請"
+
 msgid "Request updated"
 msgstr "依頼を更新しました"
 
@@ -28672,6 +28801,9 @@ msgstr "リクエスト"
 
 msgid "Requests per minute"
 msgstr "1分あたりのリクエスト数"
+
+msgid "Requests to make a Draft version Active, newest first."
+msgstr "下書きバージョンを有効にする申請を、新しい順に表示します。"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "サインイン時に認証器アプリから6桁のコードが必要です。"
@@ -29409,9 +29541,6 @@ msgstr "リビジョン"
 msgid "Revision {0}"
 msgstr "リビジョン {0}"
 
-msgid "Revision {revision}"
-msgstr "リビジョン {revision}"
-
 msgid "Revision status"
 msgstr "リビジョンステータス"
 
@@ -29558,8 +29687,8 @@ msgstr "新しい従業員のデフォルト権限を設定するロール"
 msgid "Roll Out to Jobs"
 msgstr "製造指図に展開"
 
-msgid "Roll Out Version {version} to Jobs"
-msgstr "バージョン {version} を製造指図に展開"
+msgid "Roll Out v{versionLabel} to Jobs"
+msgstr "v{versionLabel} を製造指図へ展開"
 
 msgid "Roll secret"
 msgstr "シークレットをロール"
@@ -29981,6 +30110,10 @@ msgstr "保存"
 #. placeholder {0}: formatDurationMilliseconds(saving, { style: "short" })
 msgid "save {0}"
 msgstr "{0}を保存"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "Save {0} to another item's method"
+msgstr "{0} を別の品目の製法に保存"
 
 msgid "Save {count, plural, one {# change} other {# changes}}"
 msgstr "{count, plural, one {#件の変更を保存} other {#件の変更を保存}}"
@@ -31278,6 +31411,9 @@ msgstr "この返品に仕入先を設定して入荷から追加"
 msgid "Set a target"
 msgstr "ターゲットを設定"
 
+msgid "Set as Active Version"
+msgstr "有効バージョンに設定"
+
 msgid "Set at activation"
 msgstr "有効化時に設定"
 
@@ -31390,10 +31526,6 @@ msgstr "インポートツールとLLMの支援を使用して独自のデータ
 
 msgid "Set up your resources and settings"
 msgstr "リソースと設定をセットアップする"
-
-#. placeholder {0}: selectedVersion.version
-msgid "Set Version {0} as Active Version?"
-msgstr "バージョン {0} をアクティブバージョンとして設定しますか？"
 
 msgid "Set your default location in profile settings to pick a storage unit."
 msgstr "プロフィール設定でデフォルトの場所を設定して、保管ユニットを選択してください。"
@@ -32252,8 +32384,8 @@ msgstr "誰か"
 msgid "Someone else just saved this template. Refresh to load their version, or keep editing to overwrite it when you save."
 msgstr "ほかのユーザーがこのテンプレートを保存したところです。最新版を読み込むには再読み込みしてください。このまま編集を続けると、保存時に上書きされます。"
 
-msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on revision {caughtUp}."
-msgstr "作業中に他のユーザーがこの製法を保存しました。あなたの変更は相手の変更と重なっていないため、あなたの変更はリビジョン{caughtUp}を基に反映されます。"
+msgid "Someone saved this method while you worked. None of your changes touch theirs, so yours now build on their save."
+msgstr "作業中に他のユーザーがこの製法を保存しました。あなたの変更は相手の変更と重複しないため、あなたの変更はその保存内容を土台に反映されます。"
 
 msgid "Someone who can update accounting has to enter what it cost to make before it can be capitalized."
 msgstr "会計を更新できるユーザーが製造にかかった原価を入力してからでなければ、資本化できません。"
@@ -35053,11 +35185,12 @@ msgstr "この明細の協議済み単価。この明細に表示されるトレ
 msgid "The net investment is more than the fair value"
 msgstr "正味投資額が公正価値を超えています"
 
+#. placeholder {0}: nameOf(selectedVersion)
+msgid "The new version is a Draft copy of {0}."
+msgstr "新しいバージョンは {0} の下書きコピーです。"
+
 msgid "The new version number of the document"
 msgstr "文書の新しいバージョン番号"
-
-msgid "The new version number of the method"
-msgstr "メソッドの新しいバージョン番号"
 
 msgid "The new version number of the procedure"
 msgstr "手順書の新しいバージョン番号"
@@ -35384,6 +35517,9 @@ msgstr "追跡対象エンティティの記録された系譜 — どのイン�
 
 msgid "The reference data everything else hangs off. Loads first."
 msgstr "参照データはすべての基盤となります。最初に読み込まれます。"
+
+msgid "The release was not changed"
+msgstr "リリースは変更されませんでした"
 
 #. placeholder {0}: line.quantityToReceive
 #. placeholder {1}: line.purchaseUnitOfMeasureCode ?? ""
@@ -35764,6 +35900,9 @@ msgstr "この手順書のバージョン識別子。新しいバージョンは
 msgid "The version this request names was deleted"
 msgstr "この依頼で指定されたバージョンは削除されました"
 
+msgid "The version was not made Active"
+msgstr "バージョンは有効になりませんでした"
+
 msgid "The view a step plays from; without a saved view the step frames its own components."
 msgstr "ステップが再生される表示。保存済みの表示がない場合、ステップはそれ自身のコンポーネントをフレーミングします"
 
@@ -36125,6 +36264,9 @@ msgstr "この請求書は会計切替前に転記されており、その金額
 msgid "This invoice will be billed to the Stripe customer already linked to this Carbon customer. To change its details, edit it in the Stripe dashboard."
 msgstr "この請求書は、すでにこのCarbon得意先にリンクされているStripe顧客に請求されます。詳細を変更するには、Stripeダッシュボードで編集してください。"
 
+msgid "This is a <0/> change"
+msgstr "これは <0/> 変更です"
+
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "これは管理環境のため、認証アプリが必須です。"
 
@@ -36241,6 +36383,9 @@ msgstr "この工程には作業区がありません。"
 msgid "This operation is in the batch but its material doesn't match the others — remove it, or confirm it runs together"
 msgstr "この工程はバッチにありますが、その材料が他のものと一致しません — 除去するか、一緒に実行することを確認してください。"
 
+msgid "This operation is invisible. Jobs made from this method leave it out, so the shop floor never shows it."
+msgstr "この工程は表示されません。この製法から作成された製造指図には含まれないため、製造現場には表示されません。"
+
 msgid "This page of your Implementation Hub is being built. Start from the command center while we finish it."
 msgstr "実施ハブのこのページは構築中です。完成するまでコマンドセンターから開始してください。"
 
@@ -36312,6 +36457,9 @@ msgstr "このビデオを削除します。従業員は代わりに新しいコ
 
 msgid "This removes their authenticator app, so their next sign-in only needs a magic link. Use this when they have lost access to their authenticator. It affects their sign-in for every company they belong to."
 msgstr "これにより認証器アプリが削除されるため、次回のサインインはマジックリンクのみが必要になります。認証器へのアクセスを失った場合にこれを使用してください。彼らが属するすべての会社のサインインに影響します。"
+
+msgid "This request is decided."
+msgstr "この申請は決定済みです。"
 
 msgid "This resets {resets} edited invoices from {effectiveDate}"
 msgstr "これは{effectiveDate}から{resets}件の編集済請求書をリセットします"
@@ -36423,6 +36571,10 @@ msgstr "依頼中にこのバージョンが変更されました。残す内容
 msgid "This version changed under the request. The approver chooses what to keep."
 msgstr "依頼中にこのバージョンが変更されました。残す内容は承認者が選択します。"
 
+#. placeholder {0}: head.status
+msgid "This version is {0}, so it is read only. Make a new version to change it."
+msgstr "このバージョンは{0}のため、読み取り専用です。変更するには新しいバージョンを作成してください。"
+
 msgid "This version is a Draft. Publishing makes it Active and archives the Active version."
 msgstr "このバージョンは下書きです。公開すると有効になり、有効なバージョンはアーカイブされます。"
 
@@ -36470,6 +36622,10 @@ msgstr "この受注を {name} にメールで送信します。"
 
 msgid "This will make this version read-only and replace any material make methods with this version."
 msgstr "このバージョンは読み取り専用になり、すべての材料製造方法がこのバージョンに置き換わります。"
+
+#. placeholder {0}: nameOf(activeMethod)
+msgid "This will overwrite the Draft {0} of this manufacturing method"
+msgstr "この製法の下書き {0} を上書きします"
 
 msgid "This will overwrite the existing job method"
 msgstr "これは既存のジョブメソッドを上書きします"
@@ -38258,6 +38414,10 @@ msgstr "この製造指図での使用"
 msgid "Uses sub-assembly {0} · {1}"
 msgstr "サブアセンブリ {0} · {1} を使用"
 
+#. placeholder {0}: state.versionLabel
+msgid "v{0} is waiting for release approval. It is read only until an approver decides."
+msgstr "v{0} はリリースの承認を待っています。承認者が決定するまで読み取り専用です。"
+
 msgid "VAC"
 msgstr "VAC"
 
@@ -38413,21 +38573,9 @@ msgstr "バージョン"
 msgid "Version {0}"
 msgstr "バージョン {0}"
 
-#. placeholder {0}: head.version
-#. placeholder {1}: head.status
-msgid "Version {0} · {1}"
-msgstr "バージョン {0} · {1}"
-
-#. placeholder {0}: v.version
-msgid "Version {0} · Draft"
-msgstr "バージョン {0} · 下書き"
-
 #. placeholder {0}: published.versionNumber
 msgid "Version {0} is published now and will be replaced."
 msgstr "バージョン {0} は現在公開済であり、置き換えられます。"
-
-msgid "Version {version}"
-msgstr "バージョン {version}"
 
 msgid "Version {version} confirmed"
 msgstr "バージョン {version} 確定済"
@@ -38710,6 +38858,9 @@ msgstr "可視性"
 
 msgid "Visibility"
 msgstr "可視性"
+
+msgid "Visible"
+msgstr "表示"
 
 msgid "Visible on a user's public profile"
 msgstr "ユーザーの公開プロフィールに表示されます"
@@ -39879,14 +40030,18 @@ msgstr "昨日"
 msgid "You"
 msgstr "あなた"
 
-msgid "You are editing draft version {draftVersion}. Its changes reach new jobs once it is the Active version."
-msgstr "下書きバージョン {draftVersion} を編集しています。変更は、このバージョンが有効になった後の新しい製造指図に反映されます。"
+msgid "You are editing the Draft {draftName}. Its changes reach new jobs once it is the Active version."
+msgstr "下書き {draftName} を編集しています。有効バージョンになると、その変更は新しい製造指図に反映されます。"
 
 msgid "You are the only Admin who can approve it, so no approval is needed: it is deleted as soon as you confirm."
 msgstr "承認できる管理者はあなただけのため、承認は不要です。確定すると直ちに削除されます。"
 
 msgid "You are the only Admin, so you approve it yourself: Approve and Delete below."
 msgstr "管理者はあなただけのため、ご自身で承認します：下の「承認」と「削除」を実行してください。"
+
+#. placeholder {0}: state.versionLabel
+msgid "You asked to release v{0}. It is read only until an approver decides."
+msgstr "v{0} のリリースを申請しました。承認者が決定するまで読み取り専用です。"
 
 msgid "You belong to more than one company. Pick where to work."
 msgstr "複数の会社に属しています。作業する会社を選択してください。"
