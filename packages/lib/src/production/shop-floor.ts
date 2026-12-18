@@ -107,3 +107,9 @@ export function isSerialEntityIncompleteForOperation(
     entity.status !== "Scrapped"
   );
 }
+
+/**
+ * The trigger `listValue` that maps a failed Inspection step to a correction;
+ * the ERP writes it (`inspectionFailedResult` in the items module's models).
+ */
+export const inspectionFailedResult = "Failed";
