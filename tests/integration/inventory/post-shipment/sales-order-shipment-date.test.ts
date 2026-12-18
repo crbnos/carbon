@@ -160,7 +160,32 @@ test("before accounting setup a past day posts a Provisional journal on that day
   );
 });
 
+test("a shipment dated on the cutover day posts on it", async ({ company }) => {
+  await enableAccountingInNovember(company);
+  await stockPart(company, 10);
+  const shipmentId = await draftSalesOrderShipment(company);
+
+  expect((await post(company, shipmentId, "2026-11-01")).error).toBeNull();
+
+  expect((await footprint(company, shipmentId)).shipment).toEqual({
+    status: "Posted",
+    postingDate: "2026-11-01"
+  });
+});
+
 test.for([
+  {
+    when: "that does not exist",
+    date: () => "2026-02-30",
+    message: "Use a shipment date in YYYY-MM-DD form."
+  },
+  {
+    when: "with a two-digit year, before accounting setup,",
+    date: () => "0025-11-20",
+    withoutAccounting: true,
+    message:
+      "The year 25 is before 1900. Check the date and enter all four digits of the year."
+  },
   {
     when: "after today",
     date: (company: Company) =>
@@ -187,11 +212,13 @@ test.for([
   }
 ])(
   "a shipment date $when is refused and writes nothing",
-  async ({ date, close, message }, { company }) => {
-    const periodId = await enableAccountingInNovember(company);
+  async ({ date, close, withoutAccounting, message }, { company }) => {
+    const periodId = withoutAccounting
+      ? null
+      : await enableAccountingInNovember(company);
     await stockPart(company, 10);
     const shipmentId = await draftSalesOrderShipment(company);
-    if (close) {
+    if (close && periodId) {
       await company.db
         .updateTable("accountingPeriod")
         .set({ closeStatus: close })

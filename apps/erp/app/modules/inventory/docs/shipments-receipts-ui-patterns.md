@@ -61,7 +61,7 @@ cd apps/erp && pnpm exec vitest list app/modules/inventory/inventory.receipt-pos
 - Tag — a tracked unit's `Shipment` and `Shipment Line` attributes. A tag must name a live line of its shipment; every delete or rebuild of lines clears them (`clearShipmentTags`).
 - Serial box — a receipt serial is keyed by its line and index, not by the number. The server, not the page, decides a duplicate; the page saves on blur only.
 - Tracked source bin — a serial or batch ships from the bin it holds stock in, not the line's bin. An untracked return line takes held units first (see `apps/erp/app/modules/inventory/docs/inventory-system.md`).
-- Shipped on — the day a sales order shipment left, chosen in the post modal (today by default). Its stock, cost of goods, journal and packing slip take it; a past day must be in an open period after the accounting cutover (`pastShipmentDate`). A rental or contract shipment asks the day it was delivered instead.
+- Shipped on — the day a sales order shipment left, chosen in the post modal (today by default). Its stock, cost of goods, journal and packing slip take it; a past day must be in an open period on or after the accounting cutover (`pastShipmentDate`). A rental or contract shipment asks the day it was delivered instead.
 - Contract delivery — a `Customer Contract` shipment of part CLINs. It moves no stock and writes no journal; a Fixed Price delivery moves billing. Its packing slip prints as a Receiving Report.
 - Only some sources post — the source enums list more values than the postings handle; others post nothing.
 

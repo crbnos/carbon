@@ -166,7 +166,7 @@ import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
-import { credit, debit } from "@carbon/utils/accounting";
+import { credit, debit, postingYearRefusal } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { buildBatchMergeRecords } from "@carbon/utils/batch-merge";
 import { splitPickAcrossMembers } from "@carbon/utils/batch-pick-split";
@@ -21750,8 +21750,8 @@ export const SHIPMENT_DATE_FIXED_ASSET_ERROR =
  * needs no permission beyond posting the shipment: it records when the goods
  * left, and a locked or closed period keeps it out of finished books.
  *
- * @throws ValidationRefusal for a malformed or future day, one before the
- *   cutover, or one in a locked or closed period.
+ * @throws ValidationRefusal for a malformed or future day, a year before
+ *   1900, one before the cutover, or one in a locked or closed period.
  */
 async function pastShipmentDate(
   db: Kysely<KyselyDatabase>,
@@ -21776,6 +21776,8 @@ async function pastShipmentDate(
     throw new ValidationRefusal({ message: SHIPMENT_DATE_AFTER_TODAY_ERROR });
   }
   const shippedOn = date.toString();
+  const yearRefusal = postingYearRefusal(shippedOn);
+  if (yearRefusal) throw new ValidationRefusal({ message: yearRefusal });
   if (isBeforeCutover(shippedOn, cutoverDate)) {
     throw new ValidationRefusal({
       message: `The shipment date cannot be before the accounting cutover (${cutoverDate}).`
