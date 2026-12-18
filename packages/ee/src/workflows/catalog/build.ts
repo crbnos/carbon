@@ -62,6 +62,9 @@ export interface RegistryEntry {
   article?: "A" | "An";
   /** Present => triggerable; absent => reference-only, no events generated. */
   watch?: Record<string, WatchedColumnLike | undefined>;
+  /** Registry entity per unwatched column whose composite foreign key the schema does not
+   * note, so it dot-reads as that record rather than a bare id. A watched column says it in `watch`. */
+  refs?: Record<string, string | undefined>;
   /** Inert columns a workflow may set. Unrelated to `watch`; the default is excluded. */
   write?: Record<string, WritableColumnLike | undefined>;
   /** Plain-English explanation per column, surfaced as a tooltip in the variable picker.
@@ -429,6 +432,27 @@ export function validateCatalogInputs(
       }
     }
 
+    for (const [column, ref] of Object.entries(entry.refs ?? {})) {
+      if (ref === undefined) continue;
+      const property = definition.properties[column];
+      if (property === undefined || DROPPED_COLUMNS.has(column)) {
+        problems.push(
+          `Entity "${name}" declares ref "${ref}" on column "${column}", which is not a property of table "${entry.table}".`
+        );
+        continue;
+      }
+      if (registry[ref] === undefined) {
+        problems.push(
+          `Entity "${name}" declares ref "${ref}" on column "${column}", which is not a registry entity.`
+        );
+      }
+      if (fkTableOf(property) !== undefined) {
+        problems.push(
+          `Entity "${name}" declares ref "${ref}" on column "${column}", which already has a foreign key note; drop the ref.`
+        );
+      }
+    }
+
     for (const [column, writable] of Object.entries(entry.write ?? {})) {
       if (writable === undefined) continue;
 
@@ -687,7 +711,11 @@ function entityProperties(
     if (property === undefined || DROPPED_COLUMNS.has(column)) continue;
     properties[column] = propertyType(
       property,
-      refFor(property, entry.watch?.[column]?.ref, byTable)
+      refFor(
+        property,
+        entry.watch?.[column]?.ref ?? entry.refs?.[column],
+        byTable
+      )
     );
   }
   return properties;

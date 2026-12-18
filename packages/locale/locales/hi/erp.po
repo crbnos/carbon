@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# दिन की कमी} other {# दिन की कमी}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# दिन} other {# दिन}}"
 
@@ -1027,6 +1028,9 @@ msgstr "{count, plural, one {# बैच विघटित करें} other 
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# बैच विघटित} other {# बैच विघटित}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr "{count, plural, one {{order} में # पंक्ति स्थानांतरित की} other {{order} में # पंक्तियाँ स्थानांतरित कीं}}"
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {# व्यक्ति के लिए ओवरटाइम सेट} other {# लोगों के लिए ओवरटाइम सेट}}"
 
@@ -1044,6 +1048,9 @@ msgstr "{count, plural, one {# बैच जारी} other {# बैच जा
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# जॉब जारी} other {# जॉब जारी}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr "{count, plural, one {# पंक्ति का मूल्य पुनर्गणित किया गया} other {# पंक्तियों का मूल्य पुनर्गणित किया गया}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "{count, plural, one {मिलती हुई # पंक्ति चुनें} other {मिलती हुई सभी # पंक्तियाँ चुनें}}"
@@ -1416,9 +1423,6 @@ msgstr "{percent} पिक किया गया"
 
 msgid "{percentage}%"
 msgstr "{percentage}%"
-
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {अवधि} other {अवधियाँ}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# व्यक्ति-दिन} other {# व्यक्ति-दिन}}"
@@ -2187,6 +2191,9 @@ msgstr "किसी नौकरी की स्थिति में पर�
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "चालान की पोस्टिंग तिथि वाला जर्नल पंक्ति की पोस्ट की गई राशि को नए खाते में स्थानांतरित करता है। अवधि खुली होनी चाहिए।"
 
+msgid "A kanban creates a stock transfer"
+msgstr "कानबान एक स्टॉक स्थानांतरण बनाता है"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "एक श्रम श्रेणी इसमें लोगों की लागत और बिलिंग दरें निर्धारित करती है।"
 
@@ -2713,6 +2720,21 @@ msgstr "कोई चरण तभी शुरू हो सकता है �
 
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
+
+msgid "A stock transfer is created"
+msgstr "स्टॉक स्थानांतरण बनाया जाता है"
+
+msgid "A stock transfer is deleted"
+msgstr "स्टॉक स्थानांतरण हटाया जाता है"
+
+msgid "A stock transfer's assignee changes"
+msgstr "स्टॉक स्थानांतरण का असाइनी बदलता है"
+
+msgid "A stock transfer's location changes"
+msgstr "स्टॉक स्थानांतरण का स्थान बदलता है"
+
+msgid "A stock transfer's status changes"
+msgstr "स्टॉक स्थानांतरण की स्थिति बदलती है"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "एक वर्क सेंटर या ऑपरेटर की एक संग्रहीत बुकिंग एक ऑपरेशन की रखी गई समय अवधि के लिए — एक शेड्यूलिंग रन का मूर्त आउटपुट, और जो पूर्वानुमान में दिखाई देता है।"
@@ -3858,6 +3880,9 @@ msgstr "इस ग्राहक के लिए जोड़ा गया"
 msgid "Added to the change request"
 msgstr "परिवर्तन अनुरोध में जोड़ा गया"
 
+msgid "Added to the emails sent to customers."
+msgstr "ग्राहकों को भेजे गए ईमेल में जोड़ा जाता है।"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "इकाई मूल्य में चुने गए मानों के लिए जोड़ा जाता है, छूट और अधिशुल्क से पहले। जमा के लिए नकारात्मक राशि का उपयोग करें।"
 
@@ -4006,6 +4031,9 @@ msgstr "सभी"
 msgid "All {0} cells tie out"
 msgstr "सभी {0} कोशिकाएँ मेल खाती हैं"
 
+msgid "All {remainingPeriods}"
+msgstr "सभी {remainingPeriods}"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "सभी {total} चरण पूर्ण हो गए हैं। बहुत अच्छा काम — आपकी टीम चल रही है।"
 
@@ -4090,12 +4118,6 @@ msgstr "सभी खुले जॉब"
 
 msgid "All Others"
 msgstr "सभी अन्य"
-
-msgid "All remaining"
-msgstr "बाकी सभी"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "हर अवधि के शेष सभी बिल एक ही चालान में रखे जाते हैं।"
 
 msgid "All returnable lines"
 msgstr "सभी रिटर्न योग्य पंक्तियाँ"
@@ -5820,11 +5842,17 @@ msgstr "स्वचालित रूप से लागू करें"
 msgid "Auto arrange"
 msgstr "ऑटो व्यवस्था"
 
+msgid "Auto release"
+msgstr "स्वतः जारी करना"
+
 msgid "Auto Release"
 msgstr "स्वचालित जारी करें"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "जॉब को स्वचालित रूप से शुरू करने के लिए स्वचालित जारी करना सक्षम होना चाहिए"
+
+msgid "Auto start job"
+msgstr "जॉब स्वतः प्रारंभ करें"
 
 msgid "Auto Start Job"
 msgstr "ऑटो स्टार्ट जॉब"
@@ -5855,6 +5883,9 @@ msgstr "मांग और पुनः ऑर्डर बिंदुओं �
 
 msgid "Automate"
 msgstr "स्वचालित करें"
+
+msgid "Automate on"
+msgstr "स्वचालन की तिथि"
 
 msgid "Automate quality flags and notifications"
 msgstr "गुणवत्ता फ़्लैग और सूचनाओं को स्वचालित करें"
@@ -6333,9 +6364,6 @@ msgstr "बिल किया गया"
 
 msgid "Billed Externally"
 msgstr "बाहरी रूप से चालान किया गया"
-
-msgid "Billed On"
-msgstr "चालान दिनांक"
 
 msgid "Billed through"
 msgstr "बिल किया गया"
@@ -7532,9 +7560,6 @@ msgstr "WIP में जोड़ी गई"
 msgid "Charges"
 msgstr "शुल्क"
 
-msgid "Charges invoice"
-msgstr "शुल्क चालान"
-
 msgid "Charging"
 msgstr "चार्जिंग"
 
@@ -8323,8 +8348,14 @@ msgstr "पूर्ण"
 msgid "Completed <0/>"
 msgstr "पूर्ण <0/>"
 
+msgid "Completed at"
+msgstr "पूर्ण होने का समय"
+
 msgid "Completed At"
 msgstr "पूर्ण किया गया"
+
+msgid "Completed barcode override"
+msgstr "पूर्ण बारकोड ओवरराइड"
 
 msgid "Completed date"
 msgstr "पूर्ण तारीख"
@@ -8962,6 +8993,12 @@ msgstr "ID क्लिपबोर्ड में कॉपी किया �
 
 msgid "Copied link to clipboard"
 msgstr "क्लिपबोर्ड में लिंक कॉपी किया गया"
+
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "ग्राहक को भेजे गए हर ईमेल में कॉपी किया जाता है। ग्राहक ये पते देखते हैं।"
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "हर चालान ईमेल में कॉपी किया जाता है। ग्राहक ये पते नहीं देखते।"
 
 msgid "Copied setup prompt to your clipboard"
 msgstr "सेटअप प्रॉम्प्ट आपके क्लिपबोर्ड में कॉपी किया गया"
@@ -9624,6 +9661,9 @@ msgstr "कवरेज"
 msgid "Coverage changed"
 msgstr "कवरेज बदल गया"
 
+msgid "Covers"
+msgstr "कवरेज"
+
 msgid "CPI"
 msgstr "CPI"
 
@@ -9719,8 +9759,8 @@ msgstr "परिवर्तन सूचना बनाएं"
 msgid "Create Contract"
 msgstr "अनुबंध बनाएँ"
 
-msgid "Create Draft Invoice"
-msgstr "ड्राफ्ट चालान बनाएँ"
+msgid "Create Draft"
+msgstr "ड्राफ्ट बनाएँ"
 
 msgid "Create element"
 msgstr "तत्व बनाएँ"
@@ -10870,6 +10910,9 @@ msgstr "आवधिक मूल्यह्रास रन के लिए �
 
 msgid "Default horizon (days)"
 msgstr "डिफ़ॉल्ट क्षितिज (दिन)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "डिफ़ॉल्ट चालान BCC प्राप्तकर्ता"
 
 msgid "Default Method"
 msgstr "डिफ़ॉल्ट विधि"
@@ -12122,8 +12165,8 @@ msgstr "ड्राफ्ट क्रय चालान प्रतिदि
 msgid "Draft Request"
 msgstr "ड्राफ्ट अनुरोध"
 
-msgid "Drafted on <0/>. Nothing is saved until then."
-msgstr "<0/> पर ड्राफ्ट किया गया। तब तक कुछ भी सेव नहीं होता।"
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "दैनिक रन द्वारा <0/> को ड्राफ्ट किया जाएगा। तब तक कुछ भी सहेजा नहीं जाता।"
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "अंतिम तिथि के बाद पहले से चालानित समय के लिए एक क्रेडिट नोट ड्राफ्ट करता है।"
@@ -12750,6 +12793,12 @@ msgstr "घंटे संपादित करें…"
 msgid "Edit Inspection Plan"
 msgstr "निरीक्षण योजना संपादित करें"
 
+msgid "Edit invoice document"
+msgstr "चालान दस्तावेज़ संपादित करें"
+
+msgid "Edit invoice template"
+msgstr "चालान टेम्पलेट संपादित करें"
+
 msgid "Edit Item Group"
 msgstr "आइटम ग्रुप संपादित करें"
 
@@ -12972,6 +13021,12 @@ msgstr "कर कोड संपादित करें"
 
 msgid "Edit Tax Registration"
 msgstr "कर पंजीकरण संपादित करें"
+
+msgid "Edit template"
+msgstr "टेम्पलेट संपादित करें"
+
+msgid "Edit Template"
+msgstr "टेम्पलेट संपादित करें"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "\"सभी पर लागू\" फ़्लैग को निकालने के लिए नियम संपादित करें"
@@ -13742,6 +13797,9 @@ msgstr "आपकी कॉन्फ़िगर की गई सिस्ट�
 
 msgid "Every invoice and memo line posted in a period, with GL tie-out"
 msgstr "किसी अवधि में पोस्ट की गई हर चालान और मेमो पंक्ति, सामान्य खाता बही से मिलान के साथ"
+
+msgid "Every invoice this agreement drafts uses it."
+msgstr "इस समझौते में ड्राफ्ट किया गया हर चालान इसी का उपयोग करता है।"
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name} का हर जॉब पूर्ण है। क्या यह हो गया है?"
@@ -15198,6 +15256,9 @@ msgstr "वह स्टॉक जिसे किसी जॉब या ऑर
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "वह स्टॉक जिसे किसी जॉब या ऑर्डर ने आरक्षित नहीं किया है। आरक्षित स्टॉक इस्तेमाल होता तो {0}"
+
+msgid "From storage unit"
+msgstr "भंडारण इकाई से"
 
 msgid "From Storage Unit"
 msgstr "भंडारण इकाई से"
@@ -17121,6 +17182,9 @@ msgstr "चालान पोस्ट किया गया और Stripe क
 msgid "Invoice posted to the GL"
 msgstr "चालान सामान्य खाता बही में पोस्ट किया गया"
 
+msgid "Invoice preview"
+msgstr "चालान पूर्वावलोकन"
+
 msgid "Invoice Rate"
 msgstr "चालान विनिमय दर"
 
@@ -17150,9 +17214,6 @@ msgstr "चालान आपूर्तिकर्ता स्थान"
 
 msgid "Invoice Supplier Location"
 msgstr "चालान आपूर्तिकर्ता स्थान"
-
-msgid "Invoice the next"
-msgstr "अगला चालान बनाएँ"
 
 msgid "Invoice Total"
 msgstr "चालान कुल"
@@ -17204,6 +17265,9 @@ msgstr "चालान उनकी चालान तारीखों प�
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "चालान समीक्षा के लिए ड्राफ्ट किए जाते हैं और हाथ से पोस्ट किए जाते हैं।"
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "समझौता सक्रिय होने पर चालान ड्राफ्ट किए जाते हैं।"
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "चालान स्वचालित रूप से ड्राफ्ट, पोस्ट और ईमेल किए जाते हैं।"
@@ -17429,6 +17493,12 @@ msgstr "इसकी स्थिति या अनुमोदन चाह�
 
 msgid "It shows with no hours until you add some."
 msgstr "यह शून्य घंटे के साथ दिखाई देता है जब तक आप कुछ न जोड़ें।"
+
+msgid "It stays a draft until you post it."
+msgstr "जब तक आप इसे पोस्ट न करें, तब तक यह ड्राफ्ट रहता है।"
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "जब तक आप इसे पोस्ट न करें, तब तक यह ड्राफ्ट रहता है। इसे समीक्षा की ज़रूरत है:"
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "इस पृष्ठ के लोड होने के बाद इसे हटा दिया गया। पृष्ठ पुनः लोड करें और फिर से कोशिश करें।"
@@ -18545,6 +18615,9 @@ msgstr "पंक्तियाँ यहाँ दिखाई देती �
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "परियोजना कार्य से बिल की गई पंक्तियां, और उन्हें बिल किए गए चालान।"
 
+msgid "Lines keep their job, price and tax"
+msgstr "पंक्तियाँ अपना जॉब, मूल्य और कर बनाए रखती हैं"
+
 msgid "Lines need internal part numbers"
 msgstr "लाइनों को आंतरिक भाग संख्याओं की आवश्यकता है"
 
@@ -18707,6 +18780,9 @@ msgstr "और पंक्तियाँ लोड हो रही हैं"
 
 msgid "Loading part files"
 msgstr "पार्ट फ़ाइलें लोड हो रही हैं"
+
+msgid "Loading prices..."
+msgstr "मूल्य लोड हो रहे हैं..."
 
 msgid "Loading related items..."
 msgstr "संबंधित आइटम लोड हो रहे हैं..."
@@ -20061,6 +20137,9 @@ msgstr "में स्थानांतरित करें"
 msgid "Move item"
 msgstr "आइटम को स्थानांतरित करें"
 
+msgid "Move Lines"
+msgstr "पंक्तियाँ स्थानांतरित करें"
+
 msgid "Move Out of Sub-Assembly"
 msgstr "उप-असेंबली से बाहर स्थानांतरित करें"
 
@@ -20081,6 +20160,9 @@ msgstr "दूसरी भंडारण इकाई में स्था�
 
 msgid "Move to Group"
 msgstr "समूह में ले जाएँ"
+
+msgid "Move to Purchase Order"
+msgstr "क्रय आदेश में स्थानांतरित करें"
 
 msgid "Move to tax codes"
 msgstr "कर कोड में स्थानांतरित करें"
@@ -20810,6 +20892,9 @@ msgstr "नई स्थानांतरण पंक्ति"
 msgid "New Unit of Measure"
 msgstr "नई माप की इकाई"
 
+msgid "New unit price"
+msgstr "नया इकाई मूल्य"
+
 msgid "New Value"
 msgstr "नया मान"
 
@@ -20857,6 +20942,9 @@ msgstr "अगला अंशांकन"
 
 msgid "Next Calibration Date"
 msgstr "अगली अंशांकन तारीख"
+
+msgid "Next charges invoice"
+msgstr "अगला शुल्क चालान"
 
 msgid "Next column"
 msgstr "अगला कॉलम"
@@ -20908,6 +20996,9 @@ msgstr "अगला पृष्ठ"
 
 msgid "Next Payment:"
 msgstr "अगला भुगतान:"
+
+msgid "Next rent invoice"
+msgstr "अगला किराया चालान"
 
 msgid "Next Sequence"
 msgstr "अगला अनुक्रम"
@@ -21437,6 +21528,9 @@ msgstr "कोई चालान योजनाबद्ध नहीं।"
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "कोई चालान योजनाबद्ध नहीं है। इन पंक्तियों को बिल करने के लिए एक जोड़ें।"
 
+msgid "No invoices yet."
+msgstr "अभी तक कोई चालान नहीं।"
+
 msgid "No issue types configured"
 msgstr "कोई समस्या प्रकार कॉन्फ़िगर नहीं किया गया"
 
@@ -21647,6 +21741,9 @@ msgstr "कोई अन्य कर्मचारी नहीं मिल�
 
 msgid "No other tax codes"
 msgstr "कोई और कर कोड नहीं"
+
+msgid "No outside processing lines"
+msgstr "कोई बाहरी प्रसंस्करण पंक्ति नहीं"
 
 msgid "No outstanding trainings"
 msgstr "कोई बकाया प्रशिक्षण नहीं"
@@ -22049,9 +22146,6 @@ msgstr "कटऑवर से पहले की कोई गैर-पोस
 
 msgid "No unstarted, unbatched operations on this process at this location."
 msgstr "इस स्थान पर इस प्रक्रिया पर कोई अप्रारंभ, अनबैच्ड ऑपरेशन नहीं।"
-
-msgid "No upcoming invoice."
-msgstr "आने वाला कोई चालान नहीं।"
 
 msgid "No value"
 msgstr "कोई मान नहीं"
@@ -22696,6 +22790,9 @@ msgstr "किराये पर"
 msgid "On Sales Order"
 msgstr "विक्रय आदेश पर"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "स्क्रैप होने पर, ऑपरेटर शेल्फ से प्रतिस्थापन ले सकता है"
+
 msgid "On Storage Unit"
 msgstr "भंडारण इकाई पर"
 
@@ -22761,6 +22858,9 @@ msgstr "प्रत्येक प्राप्त लागत शेड्
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "एक वर्कफ़्लो का एक निष्पादन, चरण दर चरण रिकॉर्ड किया गया जिसमें प्रत्येक चरण द्वारा उपयोग किए गए और उत्पादित मान शामिल हैं, वर्कफ़्लो के स्वामी की अनुमतियों के साथ पूरे समय कार्य करते हुए।"
 
+msgid "One invoice for the next periods of every unit."
+msgstr "हर इकाई की अगली अवधियों के लिए एक चालान।"
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "एक प्रोजेक्ट के पेड़ का एक आइटम, सिस्टम, आवश्यकता, फ़ंक्शन, कार्य, टेस्ट केस या पैरामीटर में टाइप किया गया, जिसमें ST-12 जैसी पठनीय ID हो: प्रोजेक्ट पहचानकर्ता और एक अनुक्रम संख्या।"
 
@@ -22769,6 +22869,9 @@ msgstr "एक बार में एक जॉब"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "प्रति CLIN एक पंक्ति। समय और सामग्री और लागत प्लस पंक्तियां प्रोजेक्ट लागत से बिल करती हैं; एक निश्चित मूल्य पंक्ति इसके मूल्य को बिल करती है। इसे बदलने के लिए एक सेल क्लिक करें।"
+
+msgid "One minimum for each process on this order"
+msgstr "इस ऑर्डर की प्रत्येक प्रक्रिया के लिए एक न्यूनतम शुल्क"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "किसी मॉड्यूल पर कोई नहीं, देखें, बनाएँ, संपादित करें या पूर्ण में से एक; हर स्तर उससे पहले वाले स्तरों को शामिल करता है, और पूर्ण में रिकॉर्ड हटाना भी जुड़ जाता है।"
@@ -23070,6 +23173,9 @@ msgstr "MES में खोलें"
 msgid "Open in Onshape"
 msgstr "Onshape में खोलें"
 
+msgid "Open Invoice"
+msgstr "चालान खोलें"
+
 msgid "Open Issues"
 msgstr "खुले मुद्दे"
 
@@ -23142,6 +23248,9 @@ msgstr "खुली परियोजना"
 
 msgid "Open Purchase Invoices"
 msgstr "खुले क्रय चालान"
+
+msgid "Open Purchase Order Value"
+msgstr "खुले क्रय आदेशों का मूल्य"
 
 msgid "Open purchase orders"
 msgstr "खुले क्रय आदेश"
@@ -23336,6 +23445,9 @@ msgstr "ऑपरेटर"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "ऑपरेटर को एक चेतावनी मिलती है। स्टॉक अभी भी आगे बढ़ता है।"
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "ऑपरेटर को स्क्रैप प्रतिस्थापन मिलता है"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "ऑपरेटर को एक अलग बैच/सीरीज़ चुननी होगी।"
 
@@ -23344,6 +23456,9 @@ msgstr "ऑपरेटर को इस चरण को रिकॉर्ड 
 
 msgid "Operator or device"
 msgstr "ऑपरेटर या डिवाइस"
+
+msgid "Operator picks scrap replacement"
+msgstr "ऑपरेटर द्वारा स्क्रैप प्रतिस्थापन की पिकिंग"
 
 msgid "Operator Pool"
 msgstr "ऑपरेटर पूल"
@@ -24306,6 +24421,9 @@ msgstr "अवधि अनलॉक की गई"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "अचल संपत्ति के लिए आवधिक मूल्यह्रास व्यय"
 
+msgid "Periods"
+msgstr "अवधियाँ"
+
 msgid "Periods to invoice"
 msgstr "चालान करने वाली अवधियाँ"
 
@@ -24867,6 +24985,12 @@ msgstr "<1/> द्वारा <0/> पोस्ट किया गया"
 msgid "Posted At"
 msgstr "पोस्ट किया गया"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "अगले दैनिक रन में स्वतः पोस्ट किया जाएगा, फिर अनुबंध की बिलिंग सेटिंग के अनुसार भेजा जाएगा। जल्दी भेजने के लिए इसे स्वयं पोस्ट करें।"
+
+msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "{automateOn} को स्वचालित रूप से पोस्ट किया जाएगा, फिर अनुबंध की बिलिंग शर्तों के अनुसार भेजा जाएगा। इसे जल्दी भेजने के लिए स्वयं पोस्ट करें।"
+
 msgid "Posted by"
 msgstr "द्वारा पोस्ट किया गया"
 
@@ -24906,8 +25030,17 @@ msgstr "पोस्टिंग तिथि बदली गई"
 msgid "Posting refunds the advances held for this document."
 msgstr "पोस्टिंग पर इस दस्तावेज़ के लिए रखे गए अग्रिम वापस किए जाते हैं।"
 
+msgid "Posts {automateOn}"
+msgstr "{automateOn} को पोस्ट होगा"
+
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "चुनी गई तारीख पर, हर राशि का चिह्न उलटकर एक नई प्रविष्टि पोस्ट करता है, और इस प्रविष्टि को प्रतिवर्तित चिह्नित करता है। तारीख इस प्रविष्टि की पोस्टिंग तिथि से पहले या बंद अवधि में नहीं हो सकती।"
+
+msgid "Posts next run"
+msgstr "अगले रन में पोस्ट होगा"
+
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "{postDate} को पोस्ट होगा और समझौते की बिलिंग के अनुसार भेजा जाएगा।"
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "चालान पोस्ट करता है और इसे आपके जुड़े हुए Stripe खाते के माध्यम से भुगतान लिंक के साथ भेजता है। एक ग्राहक के लिए बिना लिंक किए गए Stripe ग्राहक के साथ एक चालान पोस्ट किया जाता है और अनभेजा के रूप में चिह्नित किया जाता है।"
@@ -25014,14 +25147,16 @@ msgstr "आपकी उपकरण के लिए निवारक रख�
 msgid "Preview"
 msgstr "पूर्वावलोकन"
 
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "{0} का पूर्वावलोकन"
+
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "पूर्वावलोकन करने या ‘रद्द करें’ चुनने से ड्राफ्ट नहीं बदलता।"
 
 msgid "Preview failed: {error}"
 msgstr "पूर्वावलोकन विफल: {error}"
-
-msgid "Preview PDF"
-msgstr "PDF पूर्वावलोकन"
 
 msgid "Preview Quantity"
 msgstr "पूर्वावलोकन मात्रा"
@@ -25177,6 +25312,9 @@ msgstr "जब किसी जॉब का अंतिम ऑपरेशन 
 
 msgid "Print travelers at the pick"
 msgstr "पिकिंग पर ट्रैवलर प्रिंट करें"
+
+msgid "Printed on every invoice"
+msgstr "हर चालान पर छपता है"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "उन क्रय आदेशों पर प्रिंट किया गया जिन्हें आप अनुमोदित करते हैं।"
@@ -25785,6 +25923,9 @@ msgstr "खरीद से ऑर्डर"
 
 msgid "Purchase Unit of Measure"
 msgstr "खरीद माप की इकाई"
+
+msgid "Purchase unit of measure code"
+msgstr "क्रय माप की इकाई कोड"
 
 msgid "Purchase Unit:"
 msgstr "खरीद इकाई:"
@@ -27293,9 +27434,6 @@ msgstr "नवीनीकरण वृद्धि (%)"
 msgid "Rent"
 msgstr "किराया"
 
-msgid "Rent invoice"
-msgstr "किराया चालान"
-
 msgid "Rental"
 msgstr "किराया"
 
@@ -27507,6 +27645,9 @@ msgstr "PDF को बदलने से इस दस्तावेज़ प
 msgid "Replenishment"
 msgstr "पुनःपूर्ति"
 
+msgid "Replenishment level"
+msgstr "पुनःभरण स्तर"
+
 msgid "Replenishment Level"
 msgstr "पुनर्पूरण स्तर"
 
@@ -27545,6 +27686,12 @@ msgstr "रिपोर्टिंग आयाम"
 
 msgid "Reports"
 msgstr "रिपोर्ट"
+
+msgid "Reprice"
+msgstr "मूल्य पुनर्गणना"
+
+msgid "Reprice Outside Processing"
+msgstr "बाहरी प्रसंस्करण की मूल्य पुनर्गणना करें"
 
 msgid "Reprice with current rules"
 msgstr "वर्तमान नियमों के साथ पुनः मूल्य निर्धारण करें"
@@ -29052,6 +29199,9 @@ msgstr "शेड्यूल"
 msgid "Schedule {schedule}"
 msgstr "शेड्यूल {schedule}"
 
+msgid "Schedule Invoice"
+msgstr "चालान शेड्यूल करें"
+
 msgid "Schedule jobs against work-center capacity"
 msgstr "वर्क सेंटर क्षमता के विरुद्ध जॉब को शेड्यूल करें"
 
@@ -29090,6 +29240,9 @@ msgstr "अनुसूचित रखरखाव"
 
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "निर्धारित कार्य दिन कोई समय प्रविष्ट नहीं किया गया, प्रत्येक प्रबंधक के साथ"
+
+msgid "Scheduled: {invoiceId}"
+msgstr "अनुसूचित: {invoiceId}"
 
 msgid "Schedules"
 msgstr "शेड्यूल"
@@ -29436,6 +29589,9 @@ msgstr "{itemReadableId} चुनें"
 
 msgid "Select {jobReadableId}"
 msgstr "{jobReadableId} चुनें"
+
+msgid "Select {name}"
+msgstr "{name} चुनें"
 
 msgid "Select {operationName}"
 msgstr "{operationName} चुनें"
@@ -29812,11 +29968,17 @@ msgstr "आमंत्रण भेजें"
 msgid "Send Invites"
 msgstr "आमंत्रण भेजें"
 
+msgid "Send invoice"
+msgstr "चालान भेजें"
+
 msgid "Send Notifications"
 msgstr "सूचनाएं भेजें"
 
 msgid "Send order confirmation"
 msgstr "ऑर्डर पुष्टि भेजें"
+
+msgid "Send queued at"
+msgstr "भेजने के लिए कतार में लगाया गया समय"
 
 msgid "Send Reminder"
 msgstr "अनुस्मारक भेजें"
@@ -29848,6 +30010,9 @@ msgstr "आपूर्तिकर्ता कोटेशन भेजें"
 msgid "Send to Carbon"
 msgstr "Carbon को भेजें"
 
+msgid "Send via"
+msgstr "के माध्यम से भेजें"
+
 msgid "Send via email"
 msgstr "ईमेल द्वारा भेजें"
 
@@ -29865,6 +30030,9 @@ msgstr "दोषपूर्ण इकाइयों को उन्हें
 
 msgid "Sending invoice"
 msgstr "चालान भेज रहे हैं"
+
+msgid "Sending…"
+msgstr "भेजा जा रहा है…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"
@@ -30696,6 +30864,9 @@ msgstr "एक इन्वेंटरी नंबर दिखाएं ज�
 msgid "Show parent items"
 msgstr "माता-पिता की वस्तुओं को दिखाएं"
 
+msgid "Show QR codes"
+msgstr "QR कोड दिखाएं"
+
 msgid "Show raw"
 msgstr "कच्चा दिखाएं"
 
@@ -30719,6 +30890,9 @@ msgstr "{label} पर आइटम्स दिखाएं"
 
 msgid "Show Trailing Zeros"
 msgstr "अनुगामी शून्य दिखाएं"
+
+msgid "Show work instructions"
+msgstr "कार्य निर्देश दिखाएँ"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31464,6 +31638,9 @@ msgstr "स्टॉक आकार — उदा. शीट मोटाई �
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "स्टॉक जिसका कोई प्रोजेक्ट मालिक नहीं है। प्रोजेक्ट स्टॉक वाला एक प्रोजेक्ट पहले अपना स्टॉक खींचता है और फिर यह; हर दूसरी मांग, जैसे एक बिक्री शिपमेंट, केवल यह खींचता है।"
+
+msgid "Stock transfer"
+msgstr "स्टॉक स्थानांतरण"
 
 msgid "Stock Transfer"
 msgstr "स्टॉक स्थानांतरण"
@@ -33447,14 +33624,14 @@ msgstr "एकीकरण ने यह नहीं कहा कि कौन
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "शिपमेंट पोस्ट होने पर मान्यता दी गई इन्वेंटरी लागत, जिसका मूल्यांकन आइटम की लागत निर्धारण विधि के द्वारा किया गया है।"
 
+msgid "The invoice did not go out"
+msgstr "चालान नहीं भेजा गया"
+
 msgid "The invoice for this payment is drafted on this date"
 msgstr "इस भुगतान के लिए चालान इस तारीख पर बनाया जाता है"
 
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "चालान पोस्ट हो चुका है, इसलिए बदलाव चालान की पोस्टिंग तिथि पर राउंडिंग खाते और देय खातों में भी पोस्ट होगा।"
-
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "चालान ड्राफ्ट ही रहता है। कुछ भी पोस्ट या ईमेल नहीं होता।"
 
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "MACRS के तहत इस संपत्ति के लिए IRS पुनर्प्राप्ति-अवधि वर्ग (3, 5, 7, 10, 15, 20, 27.5, 39-वर्ष)।"
@@ -33720,6 +33897,9 @@ msgstr "कार्यविधि की नई संस्करण सं�
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला {departmentName} कार्य {nextWorkDate} को शुरू होता है।"
 
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "अगला दैनिक रन इसे पोस्ट करेगा और समझौते की बिलिंग के अनुसार भेजेगा।"
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "इस स्थान पर अगला शेड्यूल किया गया काम {nextWorkDate} से शुरू होता है।"
 
@@ -33870,6 +34050,9 @@ msgstr "पूर्वावलोकन नहीं बन सका। य�
 
 msgid "The preview could not be loaded."
 msgstr "पूर्वावलोकन लोड नहीं हो सका।"
+
+msgid "The preview could not be shown."
+msgstr "पूर्वावलोकन दिखाया नहीं जा सका।"
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Time & Materials लाइन पर एक घंटे की मूल्य: कर्मचारी के लिए लाइन की दर, अन्यथा श्रम श्रेणी के लिए, अन्यथा श्रम श्रेणी की डिफ़ॉल्ट Bill Rate, दिन में प्रभाव में।"
@@ -34457,9 +34640,6 @@ msgstr "ये दस्तावेज़ सामान्य खाता �
 
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "ये ईमेल पते आपूर्तिकर्ताओं को भेजे गए सभी ईमेल पर स्वचालित रूप से CC किए जाएंगे (कोटेशन, क्रय आदेश, आदि)।"
-
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "ये ईमेल पते ग्राहकों को भेजे गए सभी कोटेशन ईमेल पर स्वचालित रूप से CC किए जाएंगे।"
 
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "इनमें बैच नंबर नहीं है, इसलिए स्थानांतरण में इन्हें पिक नहीं किया जा सकता। इन्हें स्थानांतरित करने के लिए पहले बैच दें।"
@@ -35117,9 +35297,6 @@ msgstr "टाई-आउट"
 
 msgid "Tie-Out unavailable"
 msgstr "Tie-Out उपलब्ध नहीं है"
-
-msgid "Tier"
-msgstr "स्तर"
 
 msgid "Ties to Trial Balance"
 msgstr "परीक्षण शेष से मेल खाता है"
@@ -37497,9 +37674,6 @@ msgstr "इस सामग्री के लिए प्रति पार�
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} क्या है?"
 
-msgid "What is a period?"
-msgstr "अवधि क्या है?"
-
 msgid "What is leased, for example Forklift FL-12"
 msgstr "पट्टे पर क्या है, उदाहरण के लिए Forklift FL-12"
 
@@ -37643,6 +37817,9 @@ msgstr "यह विकल्प चालू होने पर स्क्�
 
 msgid "When expired stock is used"
 msgstr "जब समाप्त हो चुका स्टॉक उपयोग किया जाता है"
+
+msgid "When it posts"
+msgstr "पोस्ट होने पर"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "जब MRP इस पार्ट का उपयोग पुराने पार्ट की मांग को पूरा करने के लिए शुरू करता है"

@@ -1627,6 +1627,9 @@ msgstr "Certifico esta declaração"
 msgid "I understand and want to complete without issuing"
 msgstr "Eu entendo e desejo concluir sem emitir"
 
+msgid "I'll grab it from the shelf"
+msgstr "Eu pego na prateleira"
+
 msgid "I'm Still Working"
 msgstr "Ainda Estou Trabalhando"
 
@@ -3185,6 +3188,9 @@ msgstr "Reabrir o subconjunto e criar uma unidade de substituição"
 msgid "Repairable"
 msgstr "Reparável"
 
+msgid "Replacement"
+msgstr "Reposição"
+
 msgid "Replacement requested: {requested}"
 msgstr "Reposição solicitada: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "Assinatura salva"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Salvando {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "Diga quem recebe a reposição"
 
 msgid "Say why"
 msgstr "Informe o motivo"
@@ -3421,6 +3430,9 @@ msgstr "Refugar unidade"
 
 msgid "Scrapped"
 msgstr "Refugado"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Refugado. Pegue as reposições na prateleira."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Refugado. O abastecedor está trazendo as reposições."
@@ -3962,8 +3974,8 @@ msgstr "Toque ou escaneie para continuar"
 msgid "Tap the ruined parts"
 msgstr "Toque nas peças inutilizadas"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Toque no que foi inutilizado e informe o motivo. O abastecedor traz a reposição."
+msgid "Tap what is ruined and say why."
+msgstr "Toque no que foi estragado e diga o motivo."
 
 msgid "Text color"
 msgstr "Cor do texto"
@@ -4517,6 +4529,9 @@ msgstr "Garantia"
 
 msgid "Water spider"
 msgstr "Abastecedor"
+
+msgid "Water spider brings it"
+msgstr "O abastecedor traz a peça"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Enviamos um link de login e um código de 6 dígitos por email. Siga o link ou insira o código aqui."

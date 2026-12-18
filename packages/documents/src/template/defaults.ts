@@ -212,7 +212,8 @@ function jobTravelerBlocks(): DocumentBlock[] {
       id: "operations",
       type: "operations",
       visible: true,
-      showWorkInstructions: false
+      showWorkInstructions: false,
+      showQrCodes: true
     },
     { id: "notes", type: "notes", visible: true }
   ];

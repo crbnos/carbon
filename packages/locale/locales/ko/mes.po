@@ -1627,6 +1627,9 @@ msgstr "이 진술을 인증합니다"
 msgid "I understand and want to complete without issuing"
 msgstr "이해했으며 출고 없이 완료하겠습니다"
 
+msgid "I'll grab it from the shelf"
+msgstr "선반에서 제가 가져가겠습니다"
+
 msgid "I'm Still Working"
 msgstr "아직 작업 중입니다"
 
@@ -3185,6 +3188,9 @@ msgstr "서브어셈블리를 다시 열고 대체 부품을 생성하세요"
 msgid "Repairable"
 msgstr "수리 가능"
 
+msgid "Replacement"
+msgstr "대체품"
+
 msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "서명 저장됨"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "저장 중 {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "대체품을 받을 사람을 선택하세요"
 
 msgid "Say why"
 msgstr "사유를 입력하세요"
@@ -3421,6 +3430,9 @@ msgstr "개 스크랩"
 
 msgid "Scrapped"
 msgstr "스크랩됨"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "스크랩 처리되었습니다. 선반에서 대체품을 가져가세요."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "스크랩됨. 자재 공급 담당자가 대체품을 가져오는 중입니다."
@@ -3962,8 +3974,8 @@ msgstr "탭하거나 스캔하여 계속"
 msgid "Tap the ruined parts"
 msgstr "손상된 부품을 탭하세요"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "손상된 항목을 탭하고 사유를 입력하세요. 워터 스파이더가 교체품을 가져옵니다."
+msgid "Tap what is ruined and say why."
+msgstr "불량 품목을 선택하고 사유를 입력하세요."
 
 msgid "Text color"
 msgstr "텍스트 색상"
@@ -4517,6 +4529,9 @@ msgstr "보증"
 
 msgid "Water spider"
 msgstr "자재 공급 담당자"
+
+msgid "Water spider brings it"
+msgstr "자재 공급 담당자가 가져다줍니다"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "로그인 링크와 6자리 코드를 이메일로 보냈습니다. 링크를 따르거나 여기에 코드를 입력하세요."

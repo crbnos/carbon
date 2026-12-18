@@ -1627,6 +1627,9 @@ msgstr "मैं इस विवरण को प्रमाणित कर�
 msgid "I understand and want to complete without issuing"
 msgstr "मैं समझता हूँ और बिना जारी किए पूरा करना चाहता हूँ"
 
+msgid "I'll grab it from the shelf"
+msgstr "मैं इसे शेल्फ से उठाऊँगा"
+
 msgid "I'm Still Working"
 msgstr "मैं अभी भी काम कर रहा हूँ"
 
@@ -3185,6 +3188,9 @@ msgstr "सब-असेंबली को फिर से खोलें औ
 msgid "Repairable"
 msgstr "मरम्मत योग्य"
 
+msgid "Replacement"
+msgstr "प्रतिस्थापन"
+
 msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "हस्ताक्षर सहेजा गया"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "सहेजा जा रहा है {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "बताएं कि प्रतिस्थापन कौन लेगा"
 
 msgid "Say why"
 msgstr "कारण बताएँ"
@@ -3421,6 +3430,9 @@ msgstr "इकाई स्क्रैप करें"
 
 msgid "Scrapped"
 msgstr "स्क्रैप किया गया"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "स्क्रैप किया गया। शेल्फ से प्रतिस्थापन उठाएँ।"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "स्क्रैप किया गया। वॉटर स्पाइडर प्रतिस्थापन ला रहा है।"
@@ -3962,8 +3974,8 @@ msgstr "जारी रखने के लिए टैप करें या
 msgid "Tap the ruined parts"
 msgstr "खराब हुए पार्ट्स पर टैप करें"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "जो खराब हुआ है उस पर टैप करें और कारण बताएँ। वॉटर स्पाइडर प्रतिस्थापन लाएगा।"
+msgid "Tap what is ruined and say why."
+msgstr "खराब हुई चीज़ों पर टैप करें और कारण बताएं।"
 
 msgid "Text color"
 msgstr "टेक्स्ट रंग"
@@ -4517,6 +4529,9 @@ msgstr "वारंटी"
 
 msgid "Water spider"
 msgstr "वॉटर स्पाइडर"
+
+msgid "Water spider brings it"
+msgstr "वॉटर स्पाइडर लाएगा"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "हमने आपको एक साइन-इन लिंक और एक 6-अंकीय कोड ईमेल किया है। लिंक का अनुसरण करें, या यहाँ कोड दर्ज करें।"

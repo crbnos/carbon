@@ -1627,6 +1627,9 @@ msgstr "Je certifie cette déclaration"
 msgid "I understand and want to complete without issuing"
 msgstr "Je comprends et souhaite terminer sans distribuer"
 
+msgid "I'll grab it from the shelf"
+msgstr "Je le prends sur l'étagère"
+
 msgid "I'm Still Working"
 msgstr "Je travaille encore"
 
@@ -3185,6 +3188,9 @@ msgstr "Rouvrir le sous-ensemble et créer une unité de remplacement"
 msgid "Repairable"
 msgstr "Réparable"
 
+msgid "Replacement"
+msgstr "Remplacement"
+
 msgid "Replacement requested: {requested}"
 msgstr "Remplacement demandé : {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "Signature enregistrée"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Enregistrement {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "Indiquez qui reçoit le remplacement"
 
 msgid "Say why"
 msgstr "Indiquez la raison"
@@ -3421,6 +3430,9 @@ msgstr "Mettre l'unité au rebut"
 
 msgid "Scrapped"
 msgstr "Rebuté"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Mis au rebut. Prenez les remplacements sur l'étagère."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Mis au rebut. Le water spider apporte les remplacements."
@@ -3962,8 +3974,8 @@ msgstr "Appuyez ou scannez pour continuer"
 msgid "Tap the ruined parts"
 msgstr "Appuyez sur les pièces rebutées"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Appuyez sur ce qui est rebuté et indiquez pourquoi. L'approvisionneur apporte le remplacement."
+msgid "Tap what is ruined and say why."
+msgstr "Touchez les pièces abîmées et indiquez la raison."
 
 msgid "Text color"
 msgstr "Couleur du texte"
@@ -4517,6 +4529,9 @@ msgstr "Garantie"
 
 msgid "Water spider"
 msgstr "Water spider"
+
+msgid "Water spider brings it"
+msgstr "Le water spider l'apporte"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Nous vous avons envoyé par e-mail un lien de connexion et un code à 6 chiffres. Suivez le lien ou entrez le code ici."

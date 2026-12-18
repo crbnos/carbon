@@ -1627,6 +1627,9 @@ msgstr "I certify this statement"
 msgid "I understand and want to complete without issuing"
 msgstr "I understand and want to complete without issuing"
 
+msgid "I'll grab it from the shelf"
+msgstr "I'll grab it from the shelf"
+
 msgid "I'm Still Working"
 msgstr "I'm Still Working"
 
@@ -3185,6 +3188,9 @@ msgstr "Reopen the subassembly and create a replacement unit"
 msgid "Repairable"
 msgstr "Repairable"
 
+msgid "Replacement"
+msgstr "Replacement"
+
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "Saved signature"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Saving {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "Say who gets the replacement"
 
 msgid "Say why"
 msgstr "Say why"
@@ -3421,6 +3430,9 @@ msgstr "Scrap unit"
 
 msgid "Scrapped"
 msgstr "Scrapped"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Scrapped. Grab replacements from the shelf."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Scrapped. The water spider is bringing replacements."
@@ -3962,8 +3974,8 @@ msgstr "Tap or scan to continue"
 msgid "Tap the ruined parts"
 msgstr "Tap the ruined parts"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Tap what is ruined and say why. The water spider brings the replacement."
+msgid "Tap what is ruined and say why."
+msgstr "Tap what is ruined and say why."
 
 msgid "Text color"
 msgstr "Text color"
@@ -4517,6 +4529,9 @@ msgstr "Warranty"
 
 msgid "Water spider"
 msgstr "Water spider"
+
+msgid "Water spider brings it"
+msgstr "Water spider brings it"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."

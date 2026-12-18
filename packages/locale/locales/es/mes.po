@@ -1627,6 +1627,9 @@ msgstr "Certifico esta declaración"
 msgid "I understand and want to complete without issuing"
 msgstr "Entiendo y deseo completar sin emitir"
 
+msgid "I'll grab it from the shelf"
+msgstr "Lo tomaré del estante"
+
 msgid "I'm Still Working"
 msgstr "Sigo trabajando"
 
@@ -3185,6 +3188,9 @@ msgstr "Reabrir el subensamble y crear una unidad de reemplazo"
 msgid "Repairable"
 msgstr "Reparable"
 
+msgid "Replacement"
+msgstr "Reemplazo"
+
 msgid "Replacement requested: {requested}"
 msgstr "Reposición solicitada: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "Firma guardada"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Guardando {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "Indique quién recibe el reemplazo"
 
 msgid "Say why"
 msgstr "Indique el motivo"
@@ -3421,6 +3430,9 @@ msgstr "Desperdiciar unidad"
 
 msgid "Scrapped"
 msgstr "Descartado"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Desechado. Tome los reemplazos del estante."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Desechado. El abastecedor de línea está llevando los reemplazos."
@@ -3962,8 +3974,8 @@ msgstr "Toque o escanee para continuar"
 msgid "Tap the ruined parts"
 msgstr "Toque las piezas arruinadas"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Toque lo que está arruinado e indique el motivo. El water spider trae la reposición."
+msgid "Tap what is ruined and say why."
+msgstr "Toque lo que está dañado e indique el motivo."
 
 msgid "Text color"
 msgstr "Color del texto"
@@ -4517,6 +4529,9 @@ msgstr "Garantía"
 
 msgid "Water spider"
 msgstr "Abastecedor de línea"
+
+msgid "Water spider brings it"
+msgstr "Lo trae el abastecedor de línea"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Le hemos enviado por correo electrónico un enlace de inicio de sesión y un código de 6 dígitos. Siga el enlace o ingrese el código aquí."

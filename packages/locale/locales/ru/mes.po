@@ -1627,6 +1627,9 @@ msgstr "Я удостоверяю это заявление"
 msgid "I understand and want to complete without issuing"
 msgstr "Я понимаю и хочу завершить без выдачи"
 
+msgid "I'll grab it from the shelf"
+msgstr "Возьму с полки"
+
 msgid "I'm Still Working"
 msgstr "Я ещё работаю"
 
@@ -3185,6 +3188,9 @@ msgstr "Открыть заново узел и создать единицу д
 msgid "Repairable"
 msgstr "Подлежит ремонту"
 
+msgid "Replacement"
+msgstr "Замена"
+
 msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "Подпись сохранена"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "Укажите, кто получит замену"
 
 msgid "Say why"
 msgstr "Укажите причину"
@@ -3421,6 +3430,9 @@ msgstr "Отправить единицу в брак"
 
 msgid "Scrapped"
 msgstr "Списано в брак"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Брак оформлен. Возьмите замены с полки."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Списано в брак. Раздатчик подает замены."
@@ -3962,8 +3974,8 @@ msgstr "Нажмите или отсканируйте, чтобы продол�
 msgid "Tap the ruined parts"
 msgstr "Нажмите на испорченные детали"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Нажмите на испорченное и укажите причину. Раздатчик материалов принесет замену."
+msgid "Tap what is ruined and say why."
+msgstr "Нажмите на испорченное и укажите причину."
 
 msgid "Text color"
 msgstr "Цвет текста"
@@ -4517,6 +4529,9 @@ msgstr "Гарантия"
 
 msgid "Water spider"
 msgstr "Раздатчик"
+
+msgid "Water spider brings it"
+msgstr "Раздатчик принесёт"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Мы отправили вам по электронной почте ссылку для входа и 6-значный код. Перейдите по ссылке или введите код здесь."

@@ -1627,6 +1627,9 @@ msgstr "Bu beyanı onaylarım"
 msgid "I understand and want to complete without issuing"
 msgstr "Anladığımı ve çıkarmadan tamamlamak istediğimi anlıyorum"
 
+msgid "I'll grab it from the shelf"
+msgstr "Raftan ben alacağım"
+
 msgid "I'm Still Working"
 msgstr "Hala Çalışıyorum"
 
@@ -3185,6 +3188,9 @@ msgstr "Alt montajı yeniden aç ve bir yedek birim oluştur"
 msgid "Repairable"
 msgstr "Onarılabilir"
 
+msgid "Replacement"
+msgstr "Yedek"
+
 msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "İmza kaydedildi"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Kaydediliyor {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "Yedeği kimin alacağını belirtin"
 
 msgid "Say why"
 msgstr "Nedenini yazın"
@@ -3421,6 +3430,9 @@ msgstr "Adedi fireye ayır"
 
 msgid "Scrapped"
 msgstr "Hurdaya Ayrılan"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Fireye ayrıldı. Yedekleri raftan alın."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Fireye ayrıldı. Malzeme taşıyıcı yedekleri getiriyor."
@@ -3962,8 +3974,8 @@ msgstr "Devam etmek için dokunun veya tarayın"
 msgid "Tap the ruined parts"
 msgstr "Hurda olan parçalara dokunun"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Hurda olanlara dokunun ve nedenini yazın. Yedeği water spider getirir."
+msgid "Tap what is ruined and say why."
+msgstr "Bozulan parçaya dokunun ve nedenini belirtin."
 
 msgid "Text color"
 msgstr "Metin rengi"
@@ -4517,6 +4529,9 @@ msgstr "Garanti"
 
 msgid "Water spider"
 msgstr "Malzeme taşıyıcı"
+
+msgid "Water spider brings it"
+msgstr "Malzeme taşıyıcı getirsin"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Size oturum açma bağlantısı ve 6 haneli bir kod gönderdik. Bağlantıyı takip edin veya kodu buraya girin."

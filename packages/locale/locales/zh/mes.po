@@ -1627,6 +1627,9 @@ msgstr "我认证此声明"
 msgid "I understand and want to complete without issuing"
 msgstr "我理解并希望在不发放物料的情况下完成"
 
+msgid "I'll grab it from the shelf"
+msgstr "我从货架上取"
+
 msgid "I'm Still Working"
 msgstr "我还在工作"
 
@@ -3185,6 +3188,9 @@ msgstr "重新打开子装配件并创建替代件"
 msgid "Repairable"
 msgstr "可修复"
 
+msgid "Replacement"
+msgstr "替换件"
+
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "已保存签名"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "正在保存 {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "选择由谁领取替换件"
 
 msgid "Say why"
 msgstr "说明原因"
@@ -3421,6 +3430,9 @@ msgstr "报废该件"
 
 msgid "Scrapped"
 msgstr "已报废"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "已报废。请从货架领取替换件。"
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "已报废。物料配送员正在配送替换件。"
@@ -3962,8 +3974,8 @@ msgstr "点击或扫码以继续"
 msgid "Tap the ruined parts"
 msgstr "点击报废的零件"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "点击报废的物料并说明原因。水蜘蛛会送来替换件。"
+msgid "Tap what is ruined and say why."
+msgstr "点选报废的物料并说明原因。"
 
 msgid "Text color"
 msgstr "文本颜色"
@@ -4517,6 +4529,9 @@ msgstr "保修"
 
 msgid "Water spider"
 msgstr "物料配送员"
+
+msgid "Water spider brings it"
+msgstr "由物料配送员送来"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "我们已向您发送了登录链接和6位代码。点击该链接或在此处输入代码。"

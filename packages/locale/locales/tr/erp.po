@@ -133,6 +133,7 @@ msgid "{0, plural, one {# day short} other {# days short}}"
 msgstr "{0, plural, one {# gün gecikme} other {# gün gecikme}}"
 
 #. placeholder {0}: Number(value)
+#. placeholder {0}: period.days
 msgid "{0, plural, one {# day} other {# days}}"
 msgstr "{0, plural, one {# gün} other {# gün}}"
 
@@ -1027,6 +1028,9 @@ msgstr "{count, plural, one {# partiyi çöz} other {# partileri çöz}}"
 msgid "{count, plural, one {Dissolved # batch} other {Dissolved # batches}}"
 msgstr "{count, plural, one {# parti çözüldü} other {# partiler çözüldü}}"
 
+msgid "{count, plural, one {Moved # line to {order}} other {Moved # lines to {order}}}"
+msgstr "{count, plural, one {# satır {order} satın alma siparişine taşındı} other {# satır {order} satın alma siparişine taşındı}}"
+
 msgid "{count, plural, one {Overtime set for # person} other {Overtime set for # people}}"
 msgstr "{count, plural, one {# kişi için fazla mesai ayarlandı} other {# kişi için fazla mesai ayarlandı}}"
 
@@ -1044,6 +1048,9 @@ msgstr "{count, plural, one {# parti serbest bırakıldı} other {# partiler ser
 
 msgid "{count, plural, one {Released # job} other {Released # jobs}}"
 msgstr "{count, plural, one {# iş emri serbest bırakıldı} other {# iş emirleri serbest bırakıldı}}"
+
+msgid "{count, plural, one {Repriced # line} other {Repriced # lines}}"
+msgstr "{count, plural, one {# satır yeniden fiyatlandırıldı} other {# satır yeniden fiyatlandırıldı}}"
 
 msgid "{count, plural, one {Select all # matching row} other {Select all # matching rows}}"
 msgstr "Eşleşen # satırın tümünü seç"
@@ -1416,9 +1423,6 @@ msgstr "{percent} toplandı"
 
 msgid "{percentage}%"
 msgstr "{percentage}%"
-
-msgid "{periods, plural, one {period} other {periods}}"
-msgstr "{periods, plural, one {dönem} other {dönem}}"
 
 msgid "{personDays, plural, one {# person-day} other {# person-days}}"
 msgstr "{personDays, plural, one {# kişi-gün} other {# kişi-gün}}"
@@ -2187,6 +2191,9 @@ msgstr "Bir işin durumu değiştirildi"
 msgid "A journal dated on the invoice's posting date moves the line's posted amount to the new account. The period must be open."
 msgstr "Fatura muhasebeleştirme tarihine sahip bir muhasebe fişi, satırın muhasebeleştirilmiş tutarını yeni hesaba taşır. Dönem açık olmalıdır."
 
+msgid "A kanban creates a stock transfer"
+msgstr "Bir Kanban bir stok transferi oluşturur"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Bir işçilik kategorisi, içindeki kişilerin maliyet ve faturalandırma oranlarını belirler."
 
@@ -2713,6 +2720,21 @@ msgstr "Bir adım, bağlı olduğu adımlar bitti veya iptal edildi olduğunda b
 
 msgid "A step needs a name."
 msgstr "Bir adım bir ada ihtiyaç duyuyor."
+
+msgid "A stock transfer is created"
+msgstr "Bir stok transferi oluşturulduğunda"
+
+msgid "A stock transfer is deleted"
+msgstr "Bir stok transferi silindiğinde"
+
+msgid "A stock transfer's assignee changes"
+msgstr "Bir stok transferinin atananı değiştiğinde"
+
+msgid "A stock transfer's location changes"
+msgstr "Bir stok transferinin lokasyonu değiştiğinde"
+
+msgid "A stock transfer's status changes"
+msgstr "Bir stok transferinin durumu değiştiğinde"
 
 msgid "A stored booking of a work center or operator for one operation's placed time span — the materialized output of a scheduling run, and what the Forecast draws."
 msgstr "Bir operasyon'un yerleştirilmiş zaman aralığı için iş merkezi veya operatör'ün saklı bir rezervasyonu — bir planlama çalışmasının gerçekleştirilmiş çıktısı ve Tahmin'in çizdiği şey."
@@ -3341,7 +3363,7 @@ msgid "Add a printer in the printing settings to print labels directly."
 msgstr "Etiketleri doğrudan yazdırmak için yazdırma ayarlarında bir yazıcı ekleyin."
 
 msgid "Add a promised date to {list} before you approve this purchase order."
-msgstr "Bu satın alma siparişini onaylamadan önce {list} için taahhüt tarihi ekleyin."
+msgstr "Bu satın alma siparişini onaylamadan önce {list} için bir taahhüt tarihi ekleyin."
 
 msgid "Add a promised date to {list} before you finalize this purchase order."
 msgstr "Bu satın alma siparişini kesinleştirmeden önce {list} için taahhüt tarihi ekleyin."
@@ -3858,6 +3880,9 @@ msgstr "Bu müşteri için eklendi"
 msgid "Added to the change request"
 msgstr "Değişim isteğine eklendi"
 
+msgid "Added to the emails sent to customers."
+msgstr "Müşterilere gönderilen e-postalara eklenir."
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Seçilen değerler için birim fiyata eklenir, iskontolar ve marjlar öncesi. İndirim için negatif tutar kullanın."
 
@@ -4006,6 +4031,9 @@ msgstr "Tümü"
 msgid "All {0} cells tie out"
 msgstr "Tüm {0} hücre uyumluyor"
 
+msgid "All {remainingPeriods}"
+msgstr "Tümü ({remainingPeriods})"
+
 msgid "All {total} phases are done. Nice work — your team is up and running."
 msgstr "Tüm {total} aşama bitti. Harika iş — ekibiniz çalışıyor."
 
@@ -4090,12 +4118,6 @@ msgstr "Tüm açık iş emirleri"
 
 msgid "All Others"
 msgstr "Diğer tüm"
-
-msgid "All remaining"
-msgstr "Kalan tümü"
-
-msgid "All remaining bills every period left in one invoice."
-msgstr "Her dönemin kalan tüm faturaları tek bir faturada toplanır."
 
 msgid "All returnable lines"
 msgstr "Tüm iade edilebilir satırlar"
@@ -5820,11 +5842,17 @@ msgstr "Otomatik uygula"
 msgid "Auto arrange"
 msgstr "Otomatik düzenle"
 
+msgid "Auto release"
+msgstr "Otomatik serbest bırakma"
+
 msgid "Auto Release"
 msgstr "Otomatik Serbest Bırakma"
 
 msgid "Auto release must be enabled to start a job automatically"
 msgstr "Bir işi otomatik olarak başlatmak için Otomatik Serbest Bırakma etkinleştirilmelidir"
+
+msgid "Auto start job"
+msgstr "Otomatik iş emri başlatma"
 
 msgid "Auto Start Job"
 msgstr "Otomatik İş Başlatma"
@@ -5855,6 +5883,9 @@ msgstr "Talep ve yeniden sipariş noktalarından otomatik satın alma önerileri
 
 msgid "Automate"
 msgstr "Otomatikleştir"
+
+msgid "Automate on"
+msgstr "Otomatikleştirme tarihi"
 
 msgid "Automate quality flags and notifications"
 msgstr "Kalite bayraklarını ve bildirimleri otomatikleştir"
@@ -6333,9 +6364,6 @@ msgstr "Faturalandırılmış"
 
 msgid "Billed Externally"
 msgstr "Harici Olarak Faturalandırıldı"
-
-msgid "Billed On"
-msgstr "Faturalandığı Tarih"
 
 msgid "Billed through"
 msgstr "Faturalandığı tarih"
@@ -7532,9 +7560,6 @@ msgstr "Yarı mamule yüklenen"
 msgid "Charges"
 msgstr "Harcamalar"
 
-msgid "Charges invoice"
-msgstr "Faturalandırılır"
-
 msgid "Charging"
 msgstr "Masraf yapılıyor"
 
@@ -8323,8 +8348,14 @@ msgstr "Tamamlandı"
 msgid "Completed <0/>"
 msgstr "Tamamlandı <0/>"
 
+msgid "Completed at"
+msgstr "Tamamlanma tarihi"
+
 msgid "Completed At"
 msgstr "Tamamlanma Tarihi"
+
+msgid "Completed barcode override"
+msgstr "Tamamlanma barkodu geçersiz kılma"
 
 msgid "Completed date"
 msgstr "Tamamlanma tarihi"
@@ -8962,6 +8993,12 @@ msgstr "ID panoya kopyalandı"
 
 msgid "Copied link to clipboard"
 msgstr "Bağlantı panoya kopyalandı"
+
+msgid "Copied on every customer email. Customers see these addresses."
+msgstr "Müşteriye giden her e-postaya kopyalanır. Müşteriler bu adresleri görür."
+
+msgid "Copied on every invoice email. Customers don't see these addresses."
+msgstr "Her fatura e-postasına kopyalanır. Müşteriler bu adresleri görmez."
 
 msgid "Copied setup prompt to your clipboard"
 msgstr "Hazırlık istemi panonuza kopyalandı"
@@ -9624,6 +9661,9 @@ msgstr "Vardiya katılımı"
 msgid "Coverage changed"
 msgstr "Kapsam değiştirildi"
 
+msgid "Covers"
+msgstr "Kapsam"
+
 msgid "CPI"
 msgstr "CPI"
 
@@ -9719,8 +9759,8 @@ msgstr "Değişiklik Bildirisi Oluştur"
 msgid "Create Contract"
 msgstr "Sözleşme Oluştur"
 
-msgid "Create Draft Invoice"
-msgstr "Taslak Fatura Oluştur"
+msgid "Create Draft"
+msgstr "Taslak Oluştur"
 
 msgid "Create element"
 msgstr "Öğe Oluştur"
@@ -10870,6 +10910,9 @@ msgstr "Periyodik amortisman çalışmaları için varsayılan muhasebe gideri h
 
 msgid "Default horizon (days)"
 msgstr "Varsayılan ufuk (gün)"
+
+msgid "Default Invoice BCC Recipients"
+msgstr "Varsayılan Fatura BCC Alıcıları"
 
 msgid "Default Method"
 msgstr "Varsayılan Yöntem"
@@ -12122,8 +12165,8 @@ msgstr "Vadesi gelen ödemeler için her gün Taslak alış faturaları oluştur
 msgid "Draft Request"
 msgstr "Taslak İstek"
 
-msgid "Drafted on <0/>. Nothing is saved until then."
-msgstr "<0/> tarihinde taslak olarak hazırlandı. Bu zamana kadar hiçbir şey kaydedilmez."
+msgid "Drafted by the daily run on <0/>. Nothing is saved until then."
+msgstr "Günlük çalıştırma tarafından <0/> tarihinde taslak olarak hazırlanır. O zamana kadar hiçbir şey kaydedilmez."
 
 msgid "Drafts a credit memo for the time already invoiced after the end date."
 msgstr "Bitiş Tarihinden Sonra Zaten Faturalandırılan Zaman İçin Bir Alacak Dekontu Taslağı Oluşturur."
@@ -12750,6 +12793,12 @@ msgstr "Saatleri düzenle…"
 msgid "Edit Inspection Plan"
 msgstr "Kontrol Planı Düzenle"
 
+msgid "Edit invoice document"
+msgstr "Fatura belgesini düzenle"
+
+msgid "Edit invoice template"
+msgstr "Fatura şablonunu düzenle"
+
 msgid "Edit Item Group"
 msgstr "Ürün Grubunu Düzenle"
 
@@ -12972,6 +13021,12 @@ msgstr "Vergi Kodunu Düzenle"
 
 msgid "Edit Tax Registration"
 msgstr "Vergi Kaydını Düzenle"
+
+msgid "Edit template"
+msgstr "Şablonu düzenle"
+
+msgid "Edit Template"
+msgstr "Şablonu Düzenle"
 
 msgid "Edit the rule to remove the \"Applies to all\" flag"
 msgstr "Kuralı düzenleyerek \"Tümüne uygulanır\" işaretini kaldırın"
@@ -13742,6 +13797,9 @@ msgstr "Kapsamdaki her test, yapılandırılmış sisteminizde, verilerinizle ge
 
 msgid "Every invoice and memo line posted in a period, with GL tie-out"
 msgstr "Bir dönemde muhasebeleştirilen her fatura ve not satırı, büyük defter mutabakatıyla"
+
+msgid "Every invoice this agreement drafts uses it."
+msgstr "Bu sözleşmenin taslak olarak hazırladığı her fatura bunu kullanır."
 
 msgid "Every job of {name} is complete. Is it done?"
 msgstr "{name}'nin tüm işleri tamamlandı. Bitti mi?"
@@ -15198,6 +15256,9 @@ msgstr "Hiçbir iş emri veya siparişe ayrılmamış stoktan"
 #. placeholder {0}: formatQuantity(data.quantityBuildableFromOnHand)
 msgid "From stock no job or order has claimed. {0} if committed stock were used"
 msgstr "Hiçbir iş emri veya siparişe ayrılmamış stoktan. Rezerve stok kullanılsaydı {0}"
+
+msgid "From storage unit"
+msgstr "Depolama biriminden"
 
 msgid "From Storage Unit"
 msgstr "Depolama biriminden"
@@ -17121,6 +17182,9 @@ msgstr "Fatura muhasebeleştirildi ve Stripe aracılığıyla gönderildi"
 msgid "Invoice posted to the GL"
 msgstr "Fatura büyük deftere muhasebeleştirildi"
 
+msgid "Invoice preview"
+msgstr "Fatura önizlemesi"
+
 msgid "Invoice Rate"
 msgstr "Fatura döviz kuru"
 
@@ -17150,9 +17214,6 @@ msgstr "Fatura tedarikçi konumu"
 
 msgid "Invoice Supplier Location"
 msgstr "Fatura Tedarikçi Konumu"
-
-msgid "Invoice the next"
-msgstr "Sonrakini faturalandır"
 
 msgid "Invoice Total"
 msgstr "Fatura Toplamı"
@@ -17204,6 +17265,9 @@ msgstr "Faturalar fatura tarihleri üzerinde otomatik olarak oluşturulur. Hemen
 
 msgid "Invoices are drafted for review and posted by hand."
 msgstr "Faturalar inceleme için oluşturulur ve elle muhasebeleştirilir."
+
+msgid "Invoices are drafted once the agreement is active."
+msgstr "Sözleşme aktif olduğunda faturalar taslak olarak hazırlanır."
 
 msgid "Invoices are drafted, posted and emailed automatically."
 msgstr "Faturalar otomatik olarak oluşturulur, muhasebeleştirilir ve e-posta ile gönderilir."
@@ -17429,6 +17493,12 @@ msgstr "Durumu ya da onay durumu ne olursa olsun bu satın alma siparişini ve t
 
 msgid "It shows with no hours until you add some."
 msgstr "Saat ekleyene kadar hiçbir saat göstermez."
+
+msgid "It stays a draft until you post it."
+msgstr "Siz muhasebeleştirene kadar taslak olarak kalır."
+
+msgid "It stays a draft until you post it. It needs review:"
+msgstr "Siz muhasebeleştirene kadar taslak olarak kalır. İnceleme gerekiyor:"
 
 msgid "It was removed after this page loaded. Reload the page and try again."
 msgstr "Bu sayfa yüklendikten sonra kaldırıldı. Sayfayı yeniden yükleyin ve tekrar deneyin."
@@ -18545,6 +18615,9 @@ msgstr "Satırlar, bir satış siparişi sevkiyatı muhasebeleştirildiğinde bu
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "Proje çalışmasından faturalandırılan satırlar ve onları faturalandıran faturalar."
 
+msgid "Lines keep their job, price and tax"
+msgstr "Satırlar iş emrini, fiyatını ve vergisini korur"
+
 msgid "Lines need internal part numbers"
 msgstr "Satırlar dahili parça numaralarına ihtiyaç duyuyor"
 
@@ -18707,6 +18780,9 @@ msgstr "Daha fazla satır yükleniyor"
 
 msgid "Loading part files"
 msgstr "Parça dosyaları yükleniyor"
+
+msgid "Loading prices..."
+msgstr "Fiyatlar yükleniyor..."
 
 msgid "Loading related items..."
 msgstr "İlgili öğeler yükleniyor..."
@@ -20061,6 +20137,9 @@ msgstr "İçine Taşı"
 msgid "Move item"
 msgstr "Öğeyi taşı"
 
+msgid "Move Lines"
+msgstr "Satırları taşı"
+
 msgid "Move Out of Sub-Assembly"
 msgstr "Alt Montajdan Taşı"
 
@@ -20081,6 +20160,9 @@ msgstr "Başka bir depolama birimine taşı"
 
 msgid "Move to Group"
 msgstr "Gruba Taşı"
+
+msgid "Move to Purchase Order"
+msgstr "Satın alma siparişine taşı"
 
 msgid "Move to tax codes"
 msgstr "Vergi Kodlarına Taşı"
@@ -20810,6 +20892,9 @@ msgstr "Yeni Transfer Satırı"
 msgid "New Unit of Measure"
 msgstr "Yeni Bir Ölçü Birimi"
 
+msgid "New unit price"
+msgstr "Yeni birim fiyat"
+
 msgid "New Value"
 msgstr "Yeni Değer"
 
@@ -20857,6 +20942,9 @@ msgstr "Son Kalibrasyon"
 
 msgid "Next Calibration Date"
 msgstr "Sonraki Kalibrasyon Tarihi"
+
+msgid "Next charges invoice"
+msgstr "Sonraki ücret faturası"
 
 msgid "Next column"
 msgstr "Sonraki sütun"
@@ -20908,6 +20996,9 @@ msgstr "Sonraki sayfa"
 
 msgid "Next Payment:"
 msgstr "Sonraki Ödeme:"
+
+msgid "Next rent invoice"
+msgstr "Sonraki kira faturası"
 
 msgid "Next Sequence"
 msgstr "Sonraki numaralandırma"
@@ -21437,6 +21528,9 @@ msgstr "Planlanmış fatura yok."
 msgid "No invoices planned. Add one to bill these lines."
 msgstr "Planlanan fatura yok. Bu satırları faturalandırmak için bir tane ekleyin."
 
+msgid "No invoices yet."
+msgstr "Henüz fatura yok."
+
 msgid "No issue types configured"
 msgstr "Hiçbir sorun türü yapılandırılmamış"
 
@@ -21647,6 +21741,9 @@ msgstr "Başka çalışan bulunamadı. Mülkiyet devrini etkinleştirmek için �
 
 msgid "No other tax codes"
 msgstr "Başka vergi kodu yok"
+
+msgid "No outside processing lines"
+msgstr "Fason işlem satırı yok"
 
 msgid "No outstanding trainings"
 msgstr "Bekleyen eğitim yok"
@@ -22049,9 +22146,6 @@ msgstr "Cutover'dan ön tarihlenen muhasebeleştirilmemiş belgeler yok"
 
 msgid "No unstarted, unbatched operations on this process at this location."
 msgstr "Bu konumdaki bu işlemde başlatılmamış, toplu işe eklenmemiş operasyon yok."
-
-msgid "No upcoming invoice."
-msgstr "Yaklaşan fatura yok."
 
 msgid "No value"
 msgstr "Değer yok"
@@ -22696,6 +22790,9 @@ msgstr "Kirada"
 msgid "On Sales Order"
 msgstr "Satış Siparişi'nde"
 
+msgid "On scrap, the operator may take the replacement from the shelf"
+msgstr "Fire durumunda operatör yedek parçayı raftan alabilir"
+
 msgid "On Storage Unit"
 msgstr "Depolama biriminde"
 
@@ -22761,6 +22858,9 @@ msgstr "Yapılan maliyet çizelgesi başına bir CSV. D, F, J, M, N ve O çizelg
 msgid "One firing of a workflow, recorded step by step with the values each step used and produced, acting throughout with the permissions of the workflow's owner."
 msgstr "Bir iş akışının bir kez çalıştırılması, her adımın kullandığı ve ürettiği değerlerle adım adım kaydedilmiş, iş akışının sahibinin izinleriyle hareket eder."
 
+msgid "One invoice for the next periods of every unit."
+msgstr "Her birim için sonraki dönemlere ait tek bir fatura."
+
 msgid "One item of a project's tree, typed System, Requirement, Function, Task, Test Case or Parameter, with a readable id such as ST-12: the project identifier and a sequence number."
 msgstr "Bir projenin ağacının öğesi, Sistem, Gereklilik, İşlev, Görev, Test Durumu veya Parametre olarak yazılan, ST-12 gibi okunabilir kimlikle: proje tanımlayıcısı ve bir numaralandırma numarası."
 
@@ -22769,6 +22869,9 @@ msgstr "Aynı anda bir iş emri"
 
 msgid "One line per CLIN. Time & Materials and Cost Plus lines bill from project cost; a Fixed Price line bills its price. Click a cell to change it."
 msgstr "CLIN başına bir satır. Zaman & Malzeme ve Maliyet Artı satırları proje maliyetinden faturalanır; Sabit Fiyat satırı kendi fiyatından faturalanır. Değiştirmek için bir hücreyi tıklayın."
+
+msgid "One minimum for each process on this order"
+msgstr "Bu siparişteki her proses için bir minimum ücret"
 
 msgid "One of None, View, Create, Edit or Full on a module; each level includes the ones before it, and Full adds deleting records."
 msgstr "Bir modülde Yok, Görüntüle, Oluştur, Düzenle veya Tam düzeylerinden biri; her düzey kendisinden önceki düzeyleri içerir ve Tam düzey kayıt silmeyi de ekler."
@@ -23070,6 +23173,9 @@ msgstr "MES'te Aç"
 msgid "Open in Onshape"
 msgstr "Onshape'da Aç"
 
+msgid "Open Invoice"
+msgstr "Faturayı aç"
+
 msgid "Open Issues"
 msgstr "Açık Sorunlar"
 
@@ -23142,6 +23248,9 @@ msgstr "Açık Proje"
 
 msgid "Open Purchase Invoices"
 msgstr "Açık Alış faturaları"
+
+msgid "Open Purchase Order Value"
+msgstr "Açık Satın Alma Siparişlerinin Değeri"
 
 msgid "Open purchase orders"
 msgstr "Açık satın alma siparişleri"
@@ -23336,6 +23445,9 @@ msgstr "Operatör"
 msgid "Operator gets a warning. Stock still goes through."
 msgstr "Operatöre bir uyarı verilir. Stok yine de geçer."
 
+msgid "Operator Gets Scrap Replacement"
+msgstr "Operatör Fire Yedeğini Alır"
+
 msgid "Operator must pick a different batch/serial."
 msgstr "Operatör farklı bir parti/seri seçmelidir."
 
@@ -23344,6 +23456,9 @@ msgstr "Operatör bu adımı kaydetmelidir"
 
 msgid "Operator or device"
 msgstr "Operatör veya cihaz"
+
+msgid "Operator picks scrap replacement"
+msgstr "Operatörün fire yedeğini toplaması"
 
 msgid "Operator Pool"
 msgstr "Operatör Havuzu"
@@ -24306,6 +24421,9 @@ msgstr "Dönem kilidinin açılmış"
 msgid "Periodic depreciation expense for fixed assets"
 msgstr "Sabit kıymetler için dönemsel amortisman gideri"
 
+msgid "Periods"
+msgstr "Dönemler"
+
 msgid "Periods to invoice"
 msgstr "Faturalandırılacak dönemler"
 
@@ -24867,6 +24985,12 @@ msgstr "<0/> tarihinde <1/> tarafından muhasebeleştirildi"
 msgid "Posted At"
 msgstr "Gönderilen Tarih"
 
+msgid "Posted automatically by the next daily run, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "Bir sonraki günlük çalışmada otomatik olarak muhasebeleştirilir, ardından sözleşmedeki Faturalama ayarına göre gönderilir. Daha erken göndermek için bunu kendiniz muhasebeleştirin."
+
+msgid "Posted automatically on {automateOn}, then sent as the agreement's Invoicing says. Post it yourself to send it sooner."
+msgstr "{automateOn} tarihinde otomatik olarak muhasebeleştirilir, ardından sözleşmenin Faturalama ayarına göre gönderilir. Daha erken göndermek için kendiniz muhasebeleştirin."
+
 msgid "Posted by"
 msgstr "Yayınlayan"
 
@@ -24906,8 +25030,17 @@ msgstr "Muhasebeleştirme tarihi değişti"
 msgid "Posting refunds the advances held for this document."
 msgstr "Muhasebeleştirme, bu belge için tutulan avansları iade eder."
 
+msgid "Posts {automateOn}"
+msgstr "{automateOn} tarihinde muhasebeleştirilir"
+
 msgid "Posts a new entry with every amount negated, on the date you choose, and marks this entry Reversed. The date cannot be before this entry's posting date or in a closed period."
 msgstr "Seçtiğiniz tarihte, tüm tutarların işareti ters çevrilmiş yeni bir kaydı muhasebeleştirir ve bu kaydı Ters kayıt yapıldı olarak işaretler. Tarih, bu kaydın muhasebeleştirme tarihinden önce olamaz ve kapalı bir dönemde yer alamaz."
+
+msgid "Posts next run"
+msgstr "Sonraki çalıştırmada muhasebeleştirilir"
+
+msgid "Posts on {postDate} and is sent as the agreement's Invoicing says."
+msgstr "{postDate} tarihinde muhasebeleştirilir ve sözleşmenin Faturalama ayarına göre gönderilir."
 
 msgid "Posts the invoice and sends it through your connected Stripe account with a payment link. An invoice for a customer with no linked Stripe customer is posted and marked not sent."
 msgstr "Faturayı muhasebeleştirir ve bağlı Stripe hesabınız üzerinden bir ödeme linki ile gönderir. Bağlı Stripe müşterisi olmayan bir müşteri için fatura muhasebeleştirilir ve gönderilmedi olarak işaretlenir."
@@ -25014,14 +25147,16 @@ msgstr "Ekipmanınız için önleyici bakım programları"
 msgid "Preview"
 msgstr "Önizle"
 
+#. placeholder {0}: invoice.invoiceId ?? ""
+#. placeholder {0}: roleLabel(invoice.role)
+msgid "Preview {0}"
+msgstr "{0} önizlemesi"
+
 msgid "Preview and Cancel leave your draft unchanged."
 msgstr "Önizle ve İptal işlemleri taslağınızı değiştirmez."
 
 msgid "Preview failed: {error}"
 msgstr "Önizleme başarısız oldu: {error}"
-
-msgid "Preview PDF"
-msgstr "PDF önizle"
 
 msgid "Preview Quantity"
 msgstr "Önizleme Miktarı"
@@ -25177,6 +25312,9 @@ msgstr "İş emrinin son operasyonu tamamlandığında bu stok kartının seri e
 
 msgid "Print travelers at the pick"
 msgstr "Toplamada iş takip kartlarını yazdır"
+
+msgid "Printed on every invoice"
+msgstr "Her faturada basılır"
 
 msgid "Printed on the purchase orders you approve."
 msgstr "Onayladığınız satın alma siparişlerine yazdırılan."
@@ -25785,6 +25923,9 @@ msgstr "Siparişe göre satın alma"
 
 msgid "Purchase Unit of Measure"
 msgstr "Satın alma ölçü birimi"
+
+msgid "Purchase unit of measure code"
+msgstr "Satın alma ölçü birimi kodu"
 
 msgid "Purchase Unit:"
 msgstr "Satın Alma Birimi:"
@@ -27293,9 +27434,6 @@ msgstr "Yenileme Artışı (%)"
 msgid "Rent"
 msgstr "Kira"
 
-msgid "Rent invoice"
-msgstr "Kira faturası"
-
 msgid "Rental"
 msgstr "Kiralama"
 
@@ -27507,6 +27645,9 @@ msgstr "PDF'yi değiştirmek bu belgede tüm balon yerleştirmelerini kaldırır
 msgid "Replenishment"
 msgstr "Yenileştirme"
 
+msgid "Replenishment level"
+msgstr "Yenileme seviyesi"
+
 msgid "Replenishment Level"
 msgstr "Yenileme Seviyesi"
 
@@ -27545,6 +27686,12 @@ msgstr "Raporlama boyutu"
 
 msgid "Reports"
 msgstr "Raporlar"
+
+msgid "Reprice"
+msgstr "Yeniden fiyatlandır"
+
+msgid "Reprice Outside Processing"
+msgstr "Fason işlemi yeniden fiyatlandır"
 
 msgid "Reprice with current rules"
 msgstr "Mevcut kurallarla yeniden fiyatlandır"
@@ -29052,6 +29199,9 @@ msgstr "Planlama"
 msgid "Schedule {schedule}"
 msgstr "Çizelge {schedule}"
 
+msgid "Schedule Invoice"
+msgstr "Faturayı Çizelgele"
+
 msgid "Schedule jobs against work-center capacity"
 msgstr "İş emirlerini iş merkezi kapasitesine karşı çizelgele"
 
@@ -29090,6 +29240,9 @@ msgstr "Planlanmış Bakımlar"
 
 msgid "Scheduled work days with no time entered, with each manager"
 msgstr "Zaman kaydı yapılmayan planlanan çalışma günleri, her yönetici başına"
+
+msgid "Scheduled: {invoiceId}"
+msgstr "Zamanlandı: {invoiceId}"
 
 msgid "Schedules"
 msgstr "Programlar"
@@ -29436,6 +29589,9 @@ msgstr "{itemReadableId} seç"
 
 msgid "Select {jobReadableId}"
 msgstr "{jobReadableId} seç"
+
+msgid "Select {name}"
+msgstr "{name} seç"
 
 msgid "Select {operationName}"
 msgstr "{operationName} seç"
@@ -29812,11 +29968,17 @@ msgstr "Davet Gönder"
 msgid "Send Invites"
 msgstr "Davet Gönder"
 
+msgid "Send invoice"
+msgstr "Faturayı gönder"
+
 msgid "Send Notifications"
 msgstr "Bildirim Gönder"
 
 msgid "Send order confirmation"
 msgstr "Sipariş onayı gönder"
+
+msgid "Send queued at"
+msgstr "Gönderim kuyrukta olduğu an"
 
 msgid "Send Reminder"
 msgstr "Hatırlatıcı Gönder"
@@ -29848,6 +30010,9 @@ msgstr "Tedarikçi teklifini gönder"
 msgid "Send to Carbon"
 msgstr "Carbon'a Gönder"
 
+msgid "Send via"
+msgstr "Gönderim yolu"
+
 msgid "Send via email"
 msgstr "E-posta ile gönder"
 
@@ -29865,6 +30030,9 @@ msgstr "Hatalı ürünleri hurdalanması yerine, daha önceki bir operasyona dü
 
 msgid "Sending invoice"
 msgstr "Fatura gönderiliyor"
+
+msgid "Sending…"
+msgstr "Gönderiliyor…"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Bu belge aktif hale gelmeden önce onay için gönderilir."
@@ -30696,6 +30864,9 @@ msgstr "Tüm tarafların güvendiği tek bir envanter numarası göster"
 msgid "Show parent items"
 msgstr "Üst öğeleri göster"
 
+msgid "Show QR codes"
+msgstr "QR kodlarını göster"
+
 msgid "Show raw"
 msgstr "Ham göster"
 
@@ -30719,6 +30890,9 @@ msgstr "{label} üzerindeki öğeleri göster"
 
 msgid "Show Trailing Zeros"
 msgstr "Sondaki Sıfırları Göster"
+
+msgid "Show work instructions"
+msgstr "İş talimatlarını göster"
 
 #. placeholder {0}: visible.length
 #. placeholder {1}: filtered.length
@@ -31464,6 +31638,9 @@ msgstr "Stok boyutu — örn. levha kalınlığı veya çubuk çapı"
 
 msgid "Stock that no project owns. A project with project stock draws its own stock first and then this; every other demand, such as a sales shipment, draws only this."
 msgstr "Hiçbir projenin sahip olmadığı stok. Proje stoku olan bir proje, önce kendi stokunu, sonra bunu çeker; satış sevkiyatı gibi diğer her talep, sadece bunu çeker."
+
+msgid "Stock transfer"
+msgstr "Stok transferi"
 
 msgid "Stock Transfer"
 msgstr "Stok Transfer"
@@ -33447,14 +33624,14 @@ msgstr "Entegrasyon hangi hesabın oturum açtığını söylemedi, bu nedenle b
 msgid "The inventory cost recognized when a shipment posts, valued by the item's costing method."
 msgstr "Bir Sevkiyat muhasebeleştirildiğinde tanınan ve Stok kartının Maliyetlendirme yöntemiyle değerlendirilen Envanter Maliyeti."
 
+msgid "The invoice did not go out"
+msgstr "Fatura gönderilmedi"
+
 msgid "The invoice for this payment is drafted on this date"
 msgstr "Bu ödemenin faturası bu tarihte taslak olarak oluşturulur."
 
 msgid "The invoice is posted, so the change is also posted to the Rounding Account and Accounts Payable on the invoice's posting date."
 msgstr "Fatura muhasebeleştirildiği için değişiklik, faturanın muhasebeleştirme tarihinde yuvarlama hesabına ve borç hesaplarına da muhasebeleştirilir."
-
-msgid "The invoice stays a draft. Nothing is posted or emailed."
-msgstr "Fatura taslak olarak kalır. Hiçbir şey muhasebeleştirilmez veya e-posta ile gönderilmez."
 
 msgid "The IRS recovery-period class for this asset under MACRS (3, 5, 7, 10, 15, 20, 27.5, 39-year)."
 msgstr "Bu varlık için MACRS kapsamında IRS kurtarma süresi sınıfı (3, 5, 7, 10, 15, 20, 27.5, 39 yıl)."
@@ -33720,6 +33897,9 @@ msgstr "Prosedürün yeni sürüm numarası"
 msgid "The next {departmentName} work at this location starts {nextWorkDate}."
 msgstr "Bu konumdaki sonraki {departmentName} işi {nextWorkDate} başlıyor."
 
+msgid "The next daily run posts it and sends it as the agreement's Invoicing says."
+msgstr "Bir sonraki günlük çalıştırma faturayı muhasebeleştirir ve sözleşmenin Faturalama ayarına göre gönderir."
+
 msgid "The next scheduled work at this location starts {nextWorkDate}."
 msgstr "Bu lokasyonda sonraki planlanan iş {nextWorkDate} başlıyor."
 
@@ -33870,6 +34050,9 @@ msgstr "Önizleme çizilemedi. Son çizilen önizleme gösteriliyor."
 
 msgid "The preview could not be loaded."
 msgstr "Önizleme yüklenemedi."
+
+msgid "The preview could not be shown."
+msgstr "Önizleme gösterilemedi."
 
 msgid "The price of an hour on a Time & Materials line: the line's rate for the employee, else for the labor category, else the labor category's default Bill Rate, in effect on the day."
 msgstr "Bir Zaman ve Malzeme satırında bir saatin fiyatı: satır için çalışanın oranı, yoksa işçilik kategorisinin oranı, yoksa işçilik kategorisinin varsayılan Faturalandırma Oranı, o gün geçerli."
@@ -34457,9 +34640,6 @@ msgstr "Bu Belgeler Büyük deftere Muhasebeleştirilmedi, bu yüzden tutarları
 
 msgid "These email addresses will be automatically CC'd on all emails sent to suppliers (quotes, purchase orders, etc.)."
 msgstr "Bu e-posta adresleri, tedarikçilere gönderilen tüm e-postalara (teklifler, satın alma siparişleri vb.) otomatik olarak CC'lenecektir."
-
-msgid "These email addresses will be automatically CC'd on all quote emails sent to customers."
-msgstr "Bu e-posta adresleri, müşterilere gönderilen tüm teklif e-postalarına otomatik olarak CC'lenecektir."
 
 msgid "These have no batch number, so a transfer can't pick them. Give them a batch to move them."
 msgstr "Bunların parti numarası yok, bu yüzden transfer bunları toplayamaz. Taşımak için bunlara bir parti atayın."
@@ -35117,9 +35297,6 @@ msgstr "Mutabakat Kontrolü"
 
 msgid "Tie-Out unavailable"
 msgstr "Uzlaştırma kullanılamıyor"
-
-msgid "Tier"
-msgstr "Kademe"
 
 msgid "Ties to Trial Balance"
 msgstr "Mizanla mutabık"
@@ -37497,9 +37674,6 @@ msgstr "Bu malzeme için Hat yanı'na gerçekten toplanmış olan toplama, parç
 msgid "What is {translatedTerm}?"
 msgstr "{translatedTerm} nedir?"
 
-msgid "What is a period?"
-msgstr "Dönem nedir?"
-
 msgid "What is leased, for example Forklift FL-12"
 msgstr "Kiralanan nedir, örneğin Forklift FL-12"
 
@@ -37643,6 +37817,9 @@ msgstr "Bu ayar açıkken hurdaya ayrılan veya tedarikçiye iade edilecek birim
 
 msgid "When expired stock is used"
 msgstr "Süresi dolmuş Stok kullanıldığında"
+
+msgid "When it posts"
+msgstr "Muhasebeleştirildiğinde"
 
 msgid "When MRP starts using this part for the old part's demand"
 msgstr "MRP bu parçayı eski parçanın talebinde kullanmaya başladığında"

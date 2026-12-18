@@ -678,7 +678,8 @@ export const accountsReceivableEmailValidator = z.object({
 });
 
 export const defaultCustomerCcValidator = z.object({
-  defaultCustomerCc: z.array(z.string().email()).optional()
+  defaultCustomerCc: z.array(z.string().email()).optional(),
+  defaultInvoiceBcc: z.array(z.string().email()).optional()
 });
 
 export const subsidiaryValidator = z.object({

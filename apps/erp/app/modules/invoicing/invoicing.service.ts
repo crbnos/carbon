@@ -74,6 +74,10 @@ import {
   loadSalesInvoiceDocumentIds
 } from "@carbon/database/deposit-scope";
 import {
+  SALES_INVOICE_SEND_FAILED,
+  type SalesInvoiceSendVia
+} from "@carbon/database/invoice-automation";
+import {
   type AutomaticJournalStatus,
   assertPostingStatusUnchanged,
   journalPostingStatus,
@@ -144,7 +148,12 @@ import {
   updateRows,
   updateRowsById
 } from "@carbon/database/rows";
-import { withSalesInvoiceSendLock } from "@carbon/database/sales-invoice-send";
+import {
+  queueSalesInvoiceSend as claimSalesInvoiceSend,
+  stampSalesInvoiceSendFailed,
+  stampSalesInvoiceSent,
+  withSalesInvoiceSendLock
+} from "@carbon/database/sales-invoice-send";
 import type {
   SalesPostingAccount,
   SalesPostingJournalLine,
@@ -157,7 +166,6 @@ import {
   roundSalesPostingAmounts,
   type SalesPostingMetadata
 } from "@carbon/database/sales-posting-amounts";
-import { getCompanySandbox } from "@carbon/database/sandbox";
 import { getNextSequence, getNextSequences } from "@carbon/database/sequence";
 import {
   type ComponentTax,
@@ -174,7 +182,6 @@ import {
   type TaxLedgerDocument,
   type TaxLedgerRow
 } from "@carbon/database/tax-ledger";
-import { SalesInvoiceEmail } from "@carbon/documents/email";
 import { createMappingService } from "@carbon/ee/accounting";
 import { adminApprovalApproverIds } from "@carbon/ee/approvals";
 import { getAdminApprovers } from "@carbon/ee/approvals.server";
@@ -185,8 +192,7 @@ import {
   isBlocked
 } from "@carbon/ee/rules.server";
 import { storage, storedDocumentPdfName } from "@carbon/files";
-import { trigger } from "@carbon/jobs";
-import { filterOutbound, sandboxSendRecord } from "@carbon/jobs/outbound";
+import { type SalesInvoiceSendRequest, trigger } from "@carbon/jobs";
 import { isEmailableContact } from "@carbon/lib/party-contact";
 import {
   loadSalesInvoiceDocument,
@@ -210,7 +216,6 @@ import {
 import { credit, debit } from "@carbon/utils/accounting";
 import { chunkArray } from "@carbon/utils/arrays";
 import { calculateDueDate } from "@carbon/utils/calculate-due-date";
-import { EMAIL_ATTACHMENT_URL_SECONDS } from "@carbon/utils/const";
 import { datetime } from "@carbon/utils/datetime";
 import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
 import { classifyIntercompanyPostingLines } from "@carbon/utils/intercompany-capture";
@@ -258,7 +263,6 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Insertable, Selectable, Transaction, Updateable } from "kysely";
 import { sql } from "kysely";
 import { nanoid } from "nanoid";
-import { render } from "react-email";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
@@ -380,7 +384,6 @@ import {
   invokePosting,
   updateSortOrder
 } from "~/modules/shared/shared.service";
-import { getUser } from "~/modules/users/users.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
 import { searchTerms, withSearchLines } from "~/utils/search";
@@ -437,7 +440,7 @@ const PURCHASE_INVOICES_LIST_COLUMNS =
   "id,invoiceId,supplierId,invoiceSupplierId,supplierReference,purchaseOrderIds,purchaseOrderReadableIds,postingDate,dateIssued,dateDue,datePaid,balance,assignee,createdBy,createdAt,updatedBy,updatedAt,customFields,companyId,thumbnailPath,itemType,orderTotal,status,paymentTermName" as const;
 
 const SALES_INVOICES_LIST_COLUMNS =
-  "id,invoiceId,status,customerId,customerReference,invoiceCustomerId,postingDate,dateIssued,dateDue,datePaid,balance,assignee,companyId,customFields,createdAt,createdBy,updatedAt,updatedBy,thumbnailPath,itemType,invoiceTotal,paymentTermName,needsReview,automationHoldReason,sendError,sentAt,customerName,invoiceCustomerName" as const;
+  "id,invoiceId,status,customerId,customerReference,invoiceCustomerId,postingDate,dateIssued,dateDue,datePaid,balance,assignee,companyId,customFields,createdAt,createdBy,updatedAt,updatedBy,thumbnailPath,itemType,invoiceTotal,paymentTermName,needsReview,automationHoldReason,sendError,sentAt,customerName,invoiceCustomerName,sentTo,automateOn,scheduled,state" as const;
 
 /**
  * Compute an invoice's Due Date from its Issue Date and Payment Term.
@@ -7235,13 +7238,98 @@ export async function preflightStripeSend(
 }
 
 /**
+ * Refuses to email an invoice to a contact that is not one of its billing
+ * customer's, or has no email address.
+ */
+export async function refuseUnemailableInvoiceContact(
+  client: SupabaseClient<Database>,
+  args: {
+    companyId: string;
+    customerContactId: string;
+    billingCustomerId: string | null;
+  }
+): Promise<ServiceError | null> {
+  const contact = await client
+    .from("customerContact")
+    .select("customerId, contact(email)")
+    .eq("id", args.customerContactId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+  if (contact.error) {
+    return new InternalFailure({
+      message: "Failed to read the customer contact",
+      cause: contact.error
+    });
+  }
+  if (!contact.data || contact.data.customerId !== args.billingCustomerId) {
+    return new RuleRefusal({
+      message: "The contact is not one of the invoice customer's contacts"
+    });
+  }
+  return contact.data.contact && isEmailableContact(contact.data.contact)
+    ? null
+    : new RuleRefusal({ message: "The contact has no email address" });
+}
+
+export const SALES_INVOICE_ALREADY_SENT = "This invoice has already been sent";
+export const SALES_INVOICE_BEING_SENT = "This invoice is already being sent";
+
+/**
+ * Claims a person's send of a posted invoice and queues the
+ * `sales-invoice-send` job that ends it: the invoice reads "Sending…" until
+ * the mail server or Stripe answers. A job that cannot be queued ends the
+ * claim with why, or the invoice would read "Sending…" until it timed out.
+ */
+export async function queueSalesInvoiceSend(
+  ctx: ServiceContext,
+  request: SalesInvoiceSendRequest
+): Promise<ServiceError | null> {
+  const invoice = {
+    companyId: request.companyId,
+    invoiceId: request.invoiceId
+  };
+  const queuedAt = datetime.timestamp();
+  const claim = await claimSalesInvoiceSend(ctx.asSystem.pg, invoice, {
+    queuedAt,
+    sendVia: request.via
+  });
+  if (!claim.claimed) {
+    return new RuleRefusal({
+      message:
+        claim.reason === "sent"
+          ? SALES_INVOICE_ALREADY_SENT
+          : SALES_INVOICE_BEING_SENT
+    });
+  }
+
+  try {
+    await trigger("sales-invoice-send", { ...request, queuedAt });
+    return null;
+  } catch (cause) {
+    const sendError = SALES_INVOICE_SEND_FAILED[request.via];
+    const ended = await stampSalesInvoiceSendFailed(
+      ctx.asSystem.supabase,
+      invoice,
+      { sendError, owner: { queuedAt } }
+    );
+    if (ended.error) {
+      logger.error("Failed to record a failed sales invoice send", {
+        ...invoice,
+        error: ended.error
+      });
+    }
+    return new InternalFailure({ message: sendError, cause });
+  }
+}
+
+/**
  * File a posted invoice's PDF and send it. Past the post nothing is undone:
  * a failure stamps `sendError` on the invoice (so it shows "Not sent" with a
  * Send retry, as invoice automation does) and is returned as the warning.
  */
 type SendPostedSalesInvoiceArgs = {
   invoiceId: string;
-  notification: "Email" | "Stripe" | null;
+  notification: SalesInvoiceSendVia | null;
   customerContact?: string;
   cc?: string[];
   bcc?: string[];
@@ -7251,21 +7339,25 @@ type SendPostedSalesInvoiceArgs = {
 
 /**
  * Files the posted invoice's PDF and, when asked, emails it or sends it
- * through Stripe. A send runs under the invoice's send lock, as the
- * recurring-billing job's and invoice-automate's sends do, so a person's
- * Post with Email and an automatic send never both reach the customer.
+ * through Stripe. A send through Stripe runs under the invoice's send lock,
+ * as the recurring-billing job's and the send jobs' do, so a person's Post
+ * and an automatic send never both reach the customer. An email is queued on
+ * the `sales-invoice-send` job, which takes the lock itself; the queue
+ * refuses an invoice already sent.
  */
 export async function sendPostedSalesInvoice(
   ctx: ServiceContext,
   args: SendPostedSalesInvoiceArgs
 ): Promise<string | null> {
-  if (!args.notification) return fileAndSendPostedSalesInvoice(ctx, args);
+  if (args.notification !== "Stripe") {
+    return fileAndSendPostedSalesInvoice(ctx, args);
+  }
   const sent = await withSalesInvoiceSendLock(
     ctx.asSystem.pg,
     { companyId: ctx.company.id, invoiceId: args.invoiceId },
     () => fileAndSendPostedSalesInvoice(ctx, args)
   );
-  return sent.locked ? sent.result : "This invoice is already being sent";
+  return sent.locked ? sent.result : SALES_INVOICE_BEING_SENT;
 }
 
 async function fileAndSendPostedSalesInvoice(
@@ -7277,37 +7369,21 @@ async function fileAndSendPostedSalesInvoice(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  const stampSendError = async (sendError: string) => {
-    if (!notification) return;
-    const stamped = await serviceRole
-      .from("salesInvoice")
-      .update({ sendError })
-      .eq("id", invoiceId)
-      .eq("companyId", companyId);
-    if (stamped.error) {
+  // Past the post nothing is undone: a failed send says so on the invoice.
+  const fail = async (warning: string, sendError = warning) => {
+    if (!notification) return warning;
+    const { error } = await stampSalesInvoiceSendFailed(
+      serviceRole,
+      { companyId, invoiceId },
+      { sendError, owner: "automatic", sendVia: notification }
+    );
+    if (error) {
       logger.error("Failed to stamp sales invoice send error", {
         companyId,
         invoiceId,
-        error: stamped.error
+        error
       });
     }
-  };
-  const stampSent = async (sentTo: string) => {
-    const stamped = await serviceRole
-      .from("salesInvoice")
-      .update({ sentAt: datetime.timestamp(), sentTo, sendError: null })
-      .eq("id", invoiceId)
-      .eq("companyId", companyId);
-    if (stamped.error) {
-      logger.error("Failed to stamp sales invoice as sent", {
-        companyId,
-        invoiceId,
-        error: stamped.error
-      });
-    }
-  };
-  const fail = async (warning: string, sendError = warning) => {
-    await stampSendError(sendError);
     return warning;
   };
 
@@ -7320,16 +7396,12 @@ async function fileAndSendPostedSalesInvoice(
     });
     return "Failed to get sales invoice";
   }
-  // Read under the send lock: another sender may have finished first.
+  // Another sender may have finished first: a Stripe send reads this under
+  // the send lock, and an email's queue refuses an invoice sent meanwhile.
   if (notification && salesInvoice.data?.sentAt) {
-    return "This invoice has already been sent";
+    return SALES_INVOICE_ALREADY_SENT;
   }
 
-  let filed: {
-    path: string;
-    fileName: string;
-    document: Awaited<ReturnType<typeof loadSalesInvoiceDocument>>;
-  };
   try {
     const document = await loadSalesInvoiceDocument({
       client: serviceRole,
@@ -7384,7 +7456,6 @@ async function fileAndSendPostedSalesInvoice(
         "Failed to record the invoice PDF"
       );
     }
-    filed = { path, fileName, document };
   } catch (err) {
     logger.error("Failed to generate the sales invoice PDF", {
       companyId,
@@ -7395,114 +7466,28 @@ async function fileAndSendPostedSalesInvoice(
   }
 
   if (notification === "Email") {
-    try {
-      if (!args.customerContact) {
-        return fail("Customer contact is required");
-      }
-      const [customer, seller, sandbox] = await Promise.all([
-        getCustomerContact(serviceRole, args.customerContact, companyId),
-        getUser(serviceRole, userId),
-        getCompanySandbox(serviceRole, companyId)
-      ]);
-      if (sandbox.error) {
-        logger.error("Failed to read the company before an invoice email", {
-          companyId,
-          invoiceId,
-          error: sandbox.error
-        });
-        return fail("Failed to send email");
-      }
-      const contact = customer?.data?.contact;
-      if (!contact) return fail("Failed to get customer contact");
-      if (!isEmailableContact(contact)) {
-        return fail("The invoice contact has no email");
-      }
-      if (!seller.data) return fail("Failed to get user");
-
-      // The same reads the PDF rendered from.
-      const template = SalesInvoiceEmail({
-        ...filed.document.email,
-        recipient: {
-          email: contact.email ?? "",
-          firstName: contact.firstName ?? undefined,
-          lastName: contact.lastName ?? undefined
-        },
-        sender: {
-          email: seller.data.email,
-          firstName: seller.data.firstName,
-          lastName: seller.data.lastName
-        }
-      });
-      const html = await render(template);
-      const text = await render(template, { plainText: true });
-      const signed = await storage(serviceRole)
-        .company(companyId)
-        .createSignedUrl(filed.path, EMAIL_ATTACHMENT_URL_SECONDS);
-      if (signed.error) {
-        logger.error("Failed to create signed URL for attachment", {
-          storagePath: filed.path,
-          error: signed.error
-        });
-      }
-
-      // A sandbox delivers only to its own people (`filterOutbound` in the
-      // job): record who that leaves, as invoice automation does.
-      const sandboxed = sandbox.data.enabled
-        ? await filterOutbound(
-            serviceRole,
-            companyId,
-            {
-              to: [seller.data.email, contact.email ?? ""],
-              cc: args.cc ?? [],
-              bcc: args.bcc ?? []
-            },
-            sandbox.data
-          )
-        : null;
-
-      await trigger("send-email", {
-        document: true,
-        to: [seller.data.email, contact.email ?? ""],
-        cc: args.cc?.length ? args.cc : undefined,
-        bcc: args.bcc?.length ? args.bcc : undefined,
-        from: seller.data.email,
-        subject: `Invoice ${filed.document.invoiceReadableId} from ${filed.document.email.company.name}`,
-        html,
-        text,
-        attachments: signed.data
-          ? [{ path: signed.data.signedUrl, filename: filed.fileName }]
-          : undefined,
-        companyId
-      });
-
-      // trigger() only queues the email, so sentAt here means "queued".
-      const record = sandboxed?.sandbox
-        ? sandboxSendRecord({
-            deliveredTo: [
-              ...sandboxed.kept.to,
-              ...sandboxed.kept.cc,
-              ...sandboxed.kept.bcc
-            ],
-            removed: sandboxed.removed
-          })
-        : null;
-      await stampSent(
-        record
-          ? "sentTo" in record
-            ? record.sentTo
-            : record.sendError
-          : [contact.email, ...(args.cc ?? []), ...(args.bcc ?? [])]
-              .filter(Boolean)
-              .join(", ")
-      );
-    } catch (err) {
-      logger.error("Failed to send sales invoice email", {
+    // Post checked the contact before posting; the job reads its email again.
+    if (!args.customerContact) {
+      return fail("Customer contact is required");
+    }
+    // The post filed the PDF above, so the job files none.
+    const refused = await queueSalesInvoiceSend(ctx, {
+      via: "Email",
+      companyId,
+      invoiceId,
+      customerContactId: args.customerContact,
+      cc: args.cc ?? null,
+      bcc: args.bcc ?? null,
+      senderUserId: userId
+    });
+    if (refused?.category === "internal") {
+      logger.error("Failed to queue the sales invoice email", {
         companyId,
         invoiceId,
-        error: err
+        error: refused
       });
-      return fail("Failed to send email");
     }
+    return refused?.message ?? null;
   }
 
   if (notification === "Stripe") {
@@ -7544,7 +7529,18 @@ async function fileAndSendPostedSalesInvoice(
       );
     }
     // Stripe emails the invoice itself; the stamp names the channel.
-    await stampSent("Stripe");
+    const { error } = await stampSalesInvoiceSent(
+      serviceRole,
+      { companyId, invoiceId },
+      { sentAt: datetime.timestamp(), sentTo: "Stripe", sendVia: "Stripe" }
+    );
+    if (error) {
+      logger.error("Failed to stamp sales invoice as sent", {
+        companyId,
+        invoiceId,
+        error
+      });
+    }
   }
 
   return null;

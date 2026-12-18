@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import type { ApprovalDecision } from "@carbon/ee/approvals";
 import {
@@ -28,6 +29,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
+  LuArrowRightLeft,
+  LuCalculator,
   LuCheckCheck,
   LuChevronDown,
   LuCirclePlus,
@@ -78,10 +81,12 @@ import {
 } from "../../purchasing.models";
 import type { PurchaseOrder, PurchaseOrderLine } from "../../types";
 import ApprovalSignatureModal from "./ApprovalSignatureModal";
+import MovePurchaseOrderLinesModal from "./MovePurchaseOrderLinesModal";
 import PurchaseOrderApprovalModal from "./PurchaseOrderApprovalModal";
 import PurchaseOrderFinalizeModal from "./PurchaseOrderFinalizeModal";
 import { PurchaseOrderForceDeleteModal } from "./PurchaseOrderForceDelete";
 import PurchasingStatus from "./PurchasingStatus";
+import RepriceOutsideProcessingModal from "./RepriceOutsideProcessingModal";
 import {
   usePurchaseOrder,
   usePurchaseOrderRelatedDocuments
@@ -191,6 +196,8 @@ const PurchaseOrderHeader = () => {
   const forceDeleteModal = useDisclosure();
   const cancelModal = useDisclosure();
   const createRevisionModal = useDisclosure();
+  const repriceModal = useDisclosure();
+  const moveLinesModal = useDisclosure();
   const approval = useDrawerItem<ApprovalDecision>();
   // The server checks the same rule on finalize and on approve; this is its
   // refusal in the user's language.
@@ -284,10 +291,37 @@ const PurchaseOrderHeader = () => {
   const invoiceVariant =
     isInvoiceStep && !requiresShipment ? "primary" : "secondary";
 
+  const hasOutsideProcessingLines =
+    routeData?.lines?.some((line) => !!line.jobOperationId) ?? false;
+  // Outside processing lines are repriced or moved only before the order
+  // goes to the supplier.
+  const canStageOutsideProcessing =
+    purchaseOrderStatus.is("staging", routeData?.purchaseOrder?.status) &&
+    permissions.has({ "purchasing.purchaseOrders": "Edit" });
+
   const menuItems = (
     <>
       {auditLogTrigger}
       <DropdownMenuSeparator />
+      {hasOutsideProcessingLines && (
+        <>
+          <DropdownMenuItem
+            disabled={!canStageOutsideProcessing}
+            onClick={repriceModal.onOpen}
+          >
+            <DropdownMenuIcon icon={<LuCalculator />} />
+            <Trans>Reprice Outside Processing</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!canStageOutsideProcessing}
+            onClick={moveLinesModal.onOpen}
+          >
+            <DropdownMenuIcon icon={<LuArrowRightLeft />} />
+            <Trans>Move Lines</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+        </>
+      )}
       <DropdownMenuItem
         disabled={
           ["Draft"].includes(routeData?.purchaseOrder?.status ?? "") ||
@@ -820,6 +854,18 @@ const PurchaseOrderHeader = () => {
           refusal={promisedDateRefusal("approve")}
         />
       )}
+      <RepriceOutsideProcessingModal
+        purchaseOrderId={orderId}
+        currencyCode={routeData?.purchaseOrder?.currencyCode}
+        open={repriceModal.isOpen}
+        onClose={repriceModal.onClose}
+      />
+      <MovePurchaseOrderLinesModal
+        purchaseOrderId={orderId}
+        lines={routeData?.lines ?? []}
+        open={moveLinesModal.isOpen}
+        onClose={moveLinesModal.onClose}
+      />
       <ApprovalSignatureModal
         open={isSignaturePromptOpen}
         onClose={() => setIsSignaturePromptOpen(false)}

@@ -69,6 +69,7 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
@@ -140,6 +141,7 @@ const PartProperties = ({
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
     taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     looseKit?: boolean;
     partSummary: PartSummary;
     files: Promise<ItemFile[]>;
@@ -219,6 +221,7 @@ const PartProperties = ({
       field:
         | "active"
         | "taxable"
+        | "operatorPicksScrapReplacement"
         | "looseKit"
         | "defaultMethodType"
         | "sourcingType"
@@ -847,12 +850,24 @@ const PartProperties = ({
         </ItemChangeNoticeLock>
       )}
       {!embedded && (
-        <TaxableProperty
-          itemId={itemId}
-          taxable={routeDataFromRoute?.taxable}
-          onChange={(value) => onUpdate("taxable", value)}
-          isReadOnly={isReadOnly}
-        />
+        <>
+          <TaxableProperty
+            itemId={itemId}
+            taxable={routeDataFromRoute?.taxable}
+            onChange={(value) => onUpdate("taxable", value)}
+            isReadOnly={isReadOnly}
+          />
+          <ScrapReplacementProperty
+            itemId={itemId}
+            operatorPicksScrapReplacement={
+              routeDataFromRoute?.operatorPicksScrapReplacement
+            }
+            onChange={(value) =>
+              onUpdate("operatorPicksScrapReplacement", value)
+            }
+            isReadOnly={isReadOnly}
+          />
+        </>
       )}
       {/* Manufacturer Part Number is a purchasing attribute — hidden on the CO
           affected-item card; it stays editable on the part page (non-embedded),

@@ -1627,6 +1627,9 @@ msgstr "Ich bestätige diese Erklärung"
 msgid "I understand and want to complete without issuing"
 msgstr "Ich verstehe und möchte ohne Ausgabe abschließen"
 
+msgid "I'll grab it from the shelf"
+msgstr "Ich hole es aus dem Regal"
+
 msgid "I'm Still Working"
 msgstr "Ich arbeite noch"
 
@@ -3185,6 +3188,9 @@ msgstr "Baugruppe wieder öffnen und Ersatzeinheit erstellen"
 msgid "Repairable"
 msgstr "Reparierbar"
 
+msgid "Replacement"
+msgstr "Ersatz"
+
 msgid "Replacement requested: {requested}"
 msgstr "Ersatz angefordert: {requested}"
 
@@ -3301,6 +3307,9 @@ msgstr "Gespeicherte Signatur"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Speichern {0}/{1}"
+
+msgid "Say who gets the replacement"
+msgstr "Angeben, wer den Ersatz erhält"
 
 msgid "Say why"
 msgstr "Grund angeben"
@@ -3421,6 +3430,9 @@ msgstr "Einheit als Ausschuss buchen"
 
 msgid "Scrapped"
 msgstr "Ausschuss"
+
+msgid "Scrapped. Grab replacements from the shelf."
+msgstr "Ausschuss gebucht. Ersatz aus dem Regal holen."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Als Ausschuss gebucht. Der Materialversorger bringt Ersatz."
@@ -3962,8 +3974,8 @@ msgstr "Tippen oder scannen, um fortzufahren"
 msgid "Tap the ruined parts"
 msgstr "Fehlerhafte Teile antippen"
 
-msgid "Tap what is ruined and say why. The water spider brings the replacement."
-msgstr "Fehlerhaftes antippen und Grund angeben. Der Materialläufer bringt den Ersatz."
+msgid "Tap what is ruined and say why."
+msgstr "Beschädigte Teile antippen und Grund angeben."
 
 msgid "Text color"
 msgstr "Textfarbe"
@@ -4517,6 +4529,9 @@ msgstr "Garantie"
 
 msgid "Water spider"
 msgstr "Materialversorger"
+
+msgid "Water spider brings it"
+msgstr "Der Materialversorger bringt es"
 
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Wir haben Ihnen einen Anmeldungslink und einen 6-stelligen Code per E-Mail gesendet. Folgen Sie dem Link, oder geben Sie den Code hier ein."
