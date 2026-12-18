@@ -41,9 +41,9 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 - Coding lives in Ramp — a person codes a transaction in Ramp against the accounts Carbon pushed. With Xero, QuickBooks and Rillet, Carbon codes.
 - Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves the seat to another system and pulls only bill payments. The mode decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
 - `rampOwnsCodingSurface` — the gate on every `accounting:write` call. Ramp has no token revocation endpoint, so a push-only install may still hold that scope from an earlier grant.
-- Request bill — since 2026-11-23 every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left only for invoices already mapped. A paid amount unlike the request's is recorded, and written to Sync Activity as a Warning.
+- Request bill — every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left for invoices already mapped. A paid amount unlike the request's is recorded and shown in Sync Activity as a Warning. Coded to payables, or in push-only from the invoice (`bill-coding.ts`).
 - Spend vendor — the `vendor_id` on a pushed order or bill is a Ramp spend vendor (`POST /vendors`), not an accounting vendor.
-- Latency and correctness — a webhook only nudges `ramp-sync`; the hourly `ramp-sweep` is the guarantee.
+- Latency — a webhook only nudges `ramp-sync`; the hourly `ramp-sweep` is the guarantee.
 
 ### Ramp API facts (live-verified)
 

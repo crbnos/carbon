@@ -152,6 +152,13 @@ The line is coded to a balance-sheet account because the request pays an amount
 that Carbon has already recorded. It does not record a new expense. So the push
 needs no Posted journal, and a pre-cutover invoice works.
 
+That holds where Carbon books the payable. In push-only, Ramp owns the AP family
+and the other system books the payable from the Ramp bill alone, so a bill coded
+to payables books payables on both sides there. A push-only install can turn on
+`codeBillsFromInvoice` (lines from the invoice's posted journal, scaled to the
+request) and `billDefaultCoding` (one value of the other system's fields on
+every line). See `packages/ee/src/ramp/lib/bill-coding.ts`.
+
 The `ramp-outbound-reconcile` step reads Ready requests that have no mapping. It
 uses the request status, not the 7-day posting-date window. So a request on an
 old invoice still goes out. The operation also sends the outbound job after its commit, for speed. The reconcile sweep reads Ready requests anyway. So a missed event delays a request but does not lose it.
