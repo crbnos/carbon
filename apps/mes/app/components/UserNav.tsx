@@ -230,7 +230,8 @@ function useConsoleToggleRefusalToast(
   }, [result, t]);
 }
 
-function ConsoleToggleRefusalText({
+/** Why console.toggle refused, in words. */
+export function ConsoleToggleRefusalText({
   refusal
 }: {
   refusal: ConsoleToggleRefusal;

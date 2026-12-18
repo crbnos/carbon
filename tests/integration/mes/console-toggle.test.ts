@@ -11,7 +11,9 @@ import { setConsolePinIn } from "@carbon/auth/console-pin.server";
 import { setConsoleDevice } from "@carbon/auth/session.server";
 import { setEmployeePin } from "@carbon/ee/console.server";
 import { userMiddleware } from "@mes/middleware/user";
+import { action as pinInAction } from "@mes/routes/x+/console.pin-in";
 import { action } from "@mes/routes/x+/console.toggle";
+import { leaveAfterPinIn } from "@mes/services/console-toggle";
 import type { Company } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
@@ -78,6 +80,34 @@ function toggle(cookie: string, consoleMode: boolean) {
       body
     })
   } as never).catch((thrown: unknown) => thrown);
+}
+
+/** Posts a PIN for the station account itself, as the picker's "Exit console mode" does first. */
+function pinInAsStation(cookie: string, stationId: string, pin: string) {
+  const url = new URL("/x/console/pin-in", "http://mes.test");
+  const body = new FormData();
+  body.set("userId", stationId);
+  body.set("pin", pin);
+  body.set(leaveAfterPinIn.name, leaveAfterPinIn.value);
+  return pinInAction({
+    params: {},
+    url,
+    pattern: "/x/console/pin-in",
+    // What `userMiddleware` leaves for a terminal whose company has console mode on.
+    context: { get: () => ({ consoleEnabled: true }) },
+    request: new Request(url, {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body
+    })
+  } as never).catch((thrown: unknown) => thrown);
+}
+
+/** The pin cookie a pin-in set, as the browser sends it back; `null` when it set none. */
+function pinCookieOf(result: unknown) {
+  const { init } = result as { init?: { headers?: HeadersInit } };
+  const setCookie = new Headers(init?.headers).get("Set-Cookie");
+  return setCookie ? setCookie.split(";")[0]! : null;
 }
 
 type Outcome = {
@@ -156,6 +186,57 @@ describe("leaving console mode", () => {
     await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
+    const result = await toggle(terminal.headers.Cookie, false);
+    expect(outcome(result)).toEqual({
+      status: 403,
+      pinPad: true,
+      deviceCookie: "untouched"
+    });
+  });
+});
+
+// The picker's "Exit console mode": the station's own PIN pins it in as
+// itself, then the switch leaves. Both posts are the routes the picker calls.
+describe("leaving console mode from the operator picker", () => {
+  test("leaves after the station account's PIN", async ({ db, company }) => {
+    await consoleModeOn(db, company);
+    const terminal = await station(db, company, { terminal: true, pin: true });
+
+    const pinIn = await pinInAsStation(
+      terminal.headers.Cookie,
+      terminal.userId,
+      "4821"
+    );
+    const pin = pinCookieOf(pinIn);
+    expect({ status: outcome(pinIn).status, pinned: pin !== null }).toEqual({
+      status: 200,
+      pinned: true
+    });
+
+    const result = await toggle(`${terminal.headers.Cookie}; ${pin}`, false);
+    expect(outcome(result)).toEqual({
+      status: 200,
+      pinPad: false,
+      deviceCookie: "cleared"
+    });
+  });
+
+  test("does not leave after a wrong PIN", async ({ db, company }) => {
+    await consoleModeOn(db, company);
+    const terminal = await station(db, company, { terminal: true, pin: true });
+
+    const pinIn = await pinInAsStation(
+      terminal.headers.Cookie,
+      terminal.userId,
+      "0000"
+    );
+    expect({
+      status: outcome(pinIn).status,
+      error: (pinIn as { data?: { error?: string } }).data?.error,
+      pin: pinCookieOf(pinIn)
+    }).toEqual({ status: 400, error: "Incorrect PIN", pin: null });
+
+    // Nobody is pinned in, so the switch still refuses with the PIN pad.
     const result = await toggle(terminal.headers.Cookie, false);
     expect(outcome(result)).toEqual({
       status: 403,

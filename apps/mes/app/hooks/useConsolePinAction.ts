@@ -4,9 +4,15 @@
 
 import { useAction } from "@carbon/query";
 import { useCallback, useEffect, useRef } from "react";
+import type { ConsoleToggleRefusal } from "#/services/console-toggle";
 import { beginConsolePinChange } from "#/utils/console-pin-activity";
 
-type ConsolePinResult = { success?: boolean; error?: string };
+/** What console.pin-in, console.pin-out and console.toggle answer; only the toggle refuses with a code. */
+type ConsolePinResult = {
+  success?: boolean;
+  error?: string;
+  refusal?: ConsoleToggleRefusal;
+};
 
 /** A router action that pauses operator heartbeats until the PIN change settles. */
 export function useConsolePinAction({

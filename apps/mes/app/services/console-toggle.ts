@@ -13,6 +13,13 @@ export type ConsoleToggle =
   | { leaving: true }
   | { leaving: false; stationHasPin: boolean; terminalOf: string | null };
 
+/**
+ * Marks the station account's pin-in that the picker's "Exit console mode" posts
+ * before it leaves; `console.pin-in` ignores it. The shell does not reload after that
+ * pin-in: a reload would close the picker before it posts the leave.
+ */
+export const leaveAfterPinIn = { name: "then", value: "leaveConsole" } as const;
+
 /** Why console.toggle refused, as a stable code the switch words (`useConsoleToggleRefusalText`). */
 export type ConsoleToggleRefusal =
   | "otherTerminal"

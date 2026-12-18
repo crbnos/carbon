@@ -31,9 +31,15 @@ import {
   LuX
 } from "react-icons/lu";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
+import {
+  type ConsoleToggleRefusal,
+  leaveAfterPinIn
+} from "#/services/console-toggle";
 import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
 import { usePeople } from "#/stores";
+import { beginConsolePinChange } from "#/utils/console-pin-activity";
 import { path } from "#/utils/path";
+import { ConsoleToggleRefusalText } from "./UserNav";
 
 const RECENT_KEY_PREFIX = "console-recent-";
 const MAX_RECENT = 5;
@@ -108,38 +114,80 @@ export function PinInOverlay({
   const [selectedPerson, setSelectedPerson] = useState<Person | null>(null);
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
+  // The PIN pad is the station account's, for "Exit console mode".
+  const [leaving, setLeaving] = useState(false);
+  const [leaveRefusal, setLeaveRefusal] = useState<ConsoleToggleRefusal | null>(
+    null
+  );
+  // Leaving is two posts: the station's pin-in, then console.toggle. One pause
+  // spans both, so other tabs reload once, when it is over; `leavePending`
+  // keeps the picker disabled in the moment between them.
+  const leaveHoldRef = useRef<(() => void) | null>(null);
+  const [leavePending, setLeavePending] = useState(false);
+  const beginLeave = useCallback(() => {
+    leaveHoldRef.current ??= beginConsolePinChange();
+    setLeavePending(true);
+  }, []);
+  const endLeave = useCallback(() => {
+    leaveHoldRef.current?.();
+    leaveHoldRef.current = null;
+    setLeavePending(false);
+  }, []);
+  useEffect(() => endLeave, [endLeave]);
   const pinLabelId = useId();
   const pinErrorId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
   useInertOutside(overlayRef);
 
+  const { action: exitFetcher, submit: submitExitAction } = useConsolePinAction(
+    {
+      // On success console mode is off and the shell drops the picker. A
+      // refusal leaves the station pinned in, which the shell shows.
+      onSuccess: (result) => {
+        endLeave();
+        if (result.refusal) setLeaveRefusal(result.refusal);
+      },
+      onError: (result) => {
+        endLeave();
+        if (result.error) setPinError(result.error);
+      }
+    }
+  );
+
+  // Leaves as the station account, now pinned in as itself: the only caller
+  // console.toggle lets leave.
+  const leaveConsoleMode = () => {
+    const formData = new FormData();
+    formData.append("consoleMode", "false");
+    submitExitAction(formData, path.to.consoleToggle);
+  };
+
   const { action: pinInFetcher, submit: submitPinInAction } =
     useConsolePinAction({
       onSuccess: (result) => {
-        if (result.success) onDismiss?.();
+        if (!result.success) {
+          endLeave();
+        } else if (leaveHoldRef.current) {
+          leaveConsoleMode();
+        } else {
+          onDismiss?.();
+        }
       },
       onError: (result) => {
+        endLeave();
         if (result.error) setPinError(result.error);
         setPin("");
       }
     });
   const { action: pinOutFetcher, submit: submitPinOutAction } =
     useConsolePinAction();
-  const { action: exitFetcher, submit: submitExitAction } =
-    useConsolePinAction();
 
   const recentIds = useMemo(() => getRecentOperators(companyId), [companyId]);
-  const isPinning = pinInFetcher.state !== "idle";
-  const changingPin =
-    isPinning || pinOutFetcher.state !== "idle" || exitFetcher.state !== "idle";
-
-  // Leaving console mode needs no PIN (`console.toggle`), so the picker must
-  // offer it: without it, a terminal with no one to pin in is stuck here.
-  const exitConsoleMode = () => {
-    const formData = new FormData();
-    formData.append("consoleMode", "false");
-    submitExitAction(formData, path.to.consoleToggle);
-  };
+  const isPinning =
+    pinInFetcher.state !== "idle" ||
+    exitFetcher.state !== "idle" ||
+    leavePending;
+  const changingPin = isPinning || pinOutFetcher.state !== "idle";
 
   useShortcutKeys({
     shortcut: DISMISS_PIN_OVERLAY_SHORTCUT,
@@ -148,21 +196,52 @@ export function PinInOverlay({
   });
 
   const submitPinIn = useCallback(
-    (person: Person, pinValue: string) => {
-      addRecentOperator(companyId, person.id);
+    (person: Person, pinValue: string, thenLeave: boolean) => {
       const formData = new FormData();
       // The server looks up name and avatar itself; only the id is trusted.
       formData.append("userId", person.id);
       if (pinValue) formData.append("pin", pinValue);
+      if (thenLeave) {
+        beginLeave();
+        formData.append(leaveAfterPinIn.name, leaveAfterPinIn.value);
+      } else {
+        addRecentOperator(companyId, person.id);
+      }
       submitPinInAction(formData, path.to.consolePinIn);
     },
-    [companyId, submitPinInAction]
+    [companyId, submitPinInAction, beginLeave]
   );
 
   const stationUser = useMemo(
     () => (sessionUserId ? people.find((p) => p.id === sessionUserId) : null),
     [people, sessionUserId]
   );
+
+  // A named variable, not `selectedPerson.name`: Lingui ids a member expression `{0}`.
+  const stationName = selectedPerson?.name ?? "";
+
+  const selectPerson = (person: Person | null) => {
+    setSelectedPerson(person);
+    setLeaving(false);
+    setPin("");
+    setPinError(null);
+    setLeaveRefusal(null);
+  };
+
+  // Leaving hands the browser to the station account, so only that account may
+  // leave (`console.toggle`): the station's PIN pins it in as itself, then it
+  // leaves. Without this a terminal with no one else to pin in is stuck here.
+  const exitConsoleMode = () => {
+    if (!sessionUserId) return;
+    selectPerson(
+      stationUser ?? {
+        id: sessionUserId,
+        name: t`the station account`,
+        avatarUrl: null
+      }
+    );
+    setLeaving(true);
+  };
 
   const operatorList = useMemo(() => {
     const query = search.toLowerCase().trim();
@@ -197,11 +276,11 @@ export function PinInOverlay({
   const handlePinComplete = useCallback(
     (value: string) => {
       if (selectedPerson && value.length === 4) {
-        submitPinIn(selectedPerson, value);
+        submitPinIn(selectedPerson, value, leaving);
         // Don't dismiss here — wait for fetcher to complete
       }
     },
-    [selectedPerson, submitPinIn]
+    [selectedPerson, submitPinIn, leaving]
   );
 
   const handleBackdropClick = useCallback(() => {
@@ -254,9 +333,7 @@ export function PinInOverlay({
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setSelectedPerson(null);
-                setPin("");
-                setPinError(null);
+                selectPerson(null);
               }}
               className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground pr-8"
             />
@@ -284,13 +361,11 @@ export function PinInOverlay({
                         key={person.id}
                         person={person}
                         isSelected={selectedPerson?.id === person.id}
-                        onSelect={(p) => {
-                          setSelectedPerson(
-                            selectedPerson?.id === p.id ? null : p
-                          );
-                          setPin("");
-                          setPinError(null);
-                        }}
+                        onSelect={(p) =>
+                          selectPerson(
+                            selectedPerson?.id === p.id && !leaving ? null : p
+                          )
+                        }
                       />
                     ))}
                     {operatorList.others.length > 0 && (
@@ -303,11 +378,11 @@ export function PinInOverlay({
                     key={person.id}
                     person={person}
                     isSelected={selectedPerson?.id === person.id}
-                    onSelect={(p) => {
-                      setSelectedPerson(selectedPerson?.id === p.id ? null : p);
-                      setPin("");
-                      setPinError(null);
-                    }}
+                    onSelect={(p) =>
+                      selectPerson(
+                        selectedPerson?.id === p.id && !leaving ? null : p
+                      )
+                    }
                   />
                 ))}
               </div>
@@ -322,12 +397,12 @@ export function PinInOverlay({
               </p>
               <OperatorRow
                 person={stationUser}
-                isSelected={selectedPerson?.id === stationUser.id}
-                onSelect={(p) => {
-                  setSelectedPerson(selectedPerson?.id === p.id ? null : p);
-                  setPin("");
-                  setPinError(null);
-                }}
+                isSelected={!leaving && selectedPerson?.id === stationUser.id}
+                onSelect={(p) =>
+                  selectPerson(
+                    selectedPerson?.id === p.id && !leaving ? null : p
+                  )
+                }
               />
             </div>
           )}
@@ -337,7 +412,13 @@ export function PinInOverlay({
             <div className="border-t px-4 py-3">
               <div className="flex flex-col items-center gap-2">
                 <p id={pinLabelId} className="text-xs text-muted-foreground">
-                  <Trans>Enter PIN for {selectedPerson.name}</Trans>
+                  {leaving ? (
+                    <Trans>
+                      Enter the PIN for {stationName} to exit console mode
+                    </Trans>
+                  ) : (
+                    <Trans>Enter PIN for {selectedPerson.name}</Trans>
+                  )}
                 </p>
                 <div className="flex items-center gap-3">
                   <InputOTP
@@ -346,13 +427,16 @@ export function PinInOverlay({
                     onChange={(value) => {
                       setPin(value);
                       setPinError(null);
+                      setLeaveRefusal(null);
                     }}
                     onComplete={handlePinComplete}
                     disabled={changingPin}
                     autoFocus
                     aria-labelledby={pinLabelId}
-                    aria-invalid={pinError ? true : undefined}
-                    aria-describedby={pinError ? pinErrorId : undefined}
+                    aria-invalid={pinError || leaveRefusal ? true : undefined}
+                    aria-describedby={
+                      pinError || leaveRefusal ? pinErrorId : undefined
+                    }
                     containerClassName="[&_[data-slot=input-otp-slot]]:text-[0rem]"
                   >
                     <InputOTPGroup>
@@ -386,13 +470,17 @@ export function PinInOverlay({
                     <LuLoader className="h-4 w-4 animate-spin text-muted-foreground" />
                   )}
                 </div>
-                {pinError && (
+                {(pinError || leaveRefusal) && (
                   <p
                     id={pinErrorId}
                     role="alert"
                     className="text-xs text-destructive"
                   >
-                    {pinError}
+                    {leaveRefusal ? (
+                      <ConsoleToggleRefusalText refusal={leaveRefusal} />
+                    ) : (
+                      pinError
+                    )}
                   </p>
                 )}
               </div>
@@ -419,7 +507,7 @@ export function PinInOverlay({
             variant="ghost"
             size="md"
             className="w-full text-muted-foreground"
-            disabled={changingPin}
+            disabled={changingPin || !sessionUserId}
             onClick={exitConsoleMode}
           >
             <LuMonitorOff className="mr-2 h-4 w-4" aria-hidden />
