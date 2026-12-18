@@ -381,7 +381,7 @@ export async function startOperationByScan(
 
 /** Completes a unit (or the scan's quantity) at the operation (the kanban Complete card). */
 export async function endOperationByScan(
-  deps: Pick<KanbanScanDeps, "client" | "post">,
+  deps: Pick<KanbanScanDeps, "client" | "post" | "db">,
   { request, companyId, userId, operationId }: ScanArgs
 ) {
   const url = new URL(request.url);
@@ -614,7 +614,7 @@ export async function endOperationByScan(
         }
 
         if (willBeFinished) {
-          const finishOperation = await finishJobOperation(serviceRole, {
+          const finishOperation = await finishJobOperation(deps, {
             jobOperationId: jobOperation.data.id,
             userId,
             companyId
@@ -787,7 +787,7 @@ export async function endOperationByScan(
   }
 
   if (willBeFinished) {
-    const finishOperation = await finishJobOperation(serviceRole, {
+    const finishOperation = await finishJobOperation(deps, {
       jobOperationId: jobOperation.data.id,
       userId,
       companyId

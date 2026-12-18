@@ -46,6 +46,7 @@
     "./production/next-job": "./src/production/next-job.ts",
     "./production/occupancy": "./src/production/occupancy.ts",
     "./production/operation-progress": "./src/production/operation-progress.ts",
+    "./production/operation-status": "./src/production/operation-status.ts",
     "./production/queue-order": "./src/production/queue-order.ts",
     "./production/required-scans": "./src/production/required-scans.ts",
     "./production/required-scans-read": "./src/production/required-scans-read.ts",

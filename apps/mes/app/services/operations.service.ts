@@ -29,6 +29,7 @@ import {
   type MachineOccupant,
   occupantFromRow
 } from "@carbon/lib/production/occupancy";
+import { setJobOperationStatus } from "@carbon/lib/production/operation-status";
 import { netTrackedInputs } from "@carbon/lib/production/required-scans";
 import { getFirstOpenOperationsOfMakeMethods } from "@carbon/lib/production/required-scans-read";
 import { getOperationUnitAxis } from "@carbon/lib/production/work-unit-resolve";
@@ -615,114 +616,133 @@ async function writeStepFiles(
   }
 }
 
+/**
+ * Mark an operation Done through the shared writer, so the step order and
+ * status rules the ERP and API meet apply here too. Already Done is a success:
+ * the follow-up work below is safe to repeat, so a retry finishes it.
+ */
 export async function finishJobOperation(
-  client: SupabaseClient<Database>,
+  deps: {
+    client: SupabaseClient<Database>;
+    db: () => Kysely<KyselyDatabase>;
+  },
   args: {
     jobOperationId: string;
     userId: string;
     companyId: string;
   }
 ) {
-  const result = await client.rpc("finish_mes_job_operation", {
-    p_job_operation_id: args.jobOperationId,
-    p_company_id: args.companyId,
-    p_user_id: args.userId
-  });
+  const { client } = deps;
+  const written = await setJobOperationStatus(deps.db(), {
+    companyId: args.companyId,
+    userId: args.userId,
+    id: args.jobOperationId,
+    status: "Done"
+  }).catch((cause: unknown) => ({
+    ok: false as const,
+    reason: "failed" as const,
+    message: "Failed to finish operation",
+    cause
+  }));
 
-  if (!result.error && result.data.length === 0) {
+  if (!written.ok && written.reason === "notFound") {
     log.warning("finishJobOperation: job operation not found in company", {
       companyId: args.companyId,
       jobOperationId: args.jobOperationId
     });
     return notFoundResponse("Job operation not found");
   }
-
-  if (!result.error) {
-    // As the system: every caller passes the service role. A posting that
-    // fails or is skipped is logged in postEventTime; onError catches the
-    // query.
-    async.background(
-      async () => {
-        const unposted = await client
-          .from("productionEvent")
-          .select("id")
-          .eq("jobOperationId", args.jobOperationId)
-          .not("endTime", "is", null)
-          .eq("postedToGL", false);
-        if (unposted.error) throw unposted.error;
-        if (unposted.data.length === 0) return;
-
-        const caller = { companyId: args.companyId, userId: args.userId };
-        await async.map(
-          unposted.data,
-          (event) => postEventTime(caller, event.id),
-          { concurrency: 4 }
-        );
+  if (!written.ok) {
+    return {
+      data: null,
+      error: {
+        message: written.message,
+        cause: "cause" in written ? written.cause : undefined
       },
-      (error) =>
-        log.error("finishJobOperation: posting production events failed", {
-          companyId: args.companyId,
-          jobOperationId: args.jobOperationId,
-          error
-        })
-    );
-
-    // The status='Done' write fires the sync_finish_job_operation trigger, which
-    // completes the job to inventory (job.status → 'Completed') when this was the
-    // last operation. Return any picked-but-unconsumed stock staged at lineside
-    // back to its warehouse source — the SQL trigger can't run app code,
-    // so we orchestrate it here.
-    await returnPickedRemainders(client, args);
-    const jobId = result.data[0]?.jobId;
-
-    if (jobId) {
-      await raiseMoment("production.jobOperationCompleted", {
-        outputs: {
-          job: { id: jobId },
-          jobOperation: { id: args.jobOperationId },
-          completedBy: { id: args.userId }
-        },
-        companyId: args.companyId,
-        actorId: args.userId
-      });
-
-      // The status write above has no prior-status guard, so finishing an
-      // already-Done operation writes again. The idempotency key is the
-      // operation id, so the repeat collapses instead of counting twice.
-      trackWorkEvent("job_operation_finished", {
-        companyId: args.companyId,
-        userId: args.userId,
-        jobOperationId: args.jobOperationId,
-        jobId
-      });
-
-      // The only way to observe the automatic completion. When this was the
-      // last operation, sync_finish_job_operation has already flipped the job
-      // to Completed inside the same transaction as the status write above —
-      // in Postgres, with no application call site in any runtime. Reading the
-      // row back here is what closes the last link of the benchmark chain
-      // (created → released → started → reported → finished → completed).
-      // Keyed on jobId, so it collapses with the manual complete route rather
-      // than counting a second completion.
-      const completed = await client
-        .from("job")
-        .select("status")
-        .eq("id", jobId)
-        .eq("companyId", args.companyId)
-        .maybeSingle();
-
-      if (completed.data?.status === "Completed") {
-        trackWorkEvent("job_completed", {
-          companyId: args.companyId,
-          userId: args.userId,
-          jobId,
-          path: "auto"
-        });
-      }
-    }
+      status: written.reason === "refused" ? 422 : 500
+    };
   }
 
-  return result;
+  // As the system: every caller passes the service role. A posting that
+  // fails or is skipped is logged in postEventTime; onError catches the
+  // query.
+  async.background(
+    async () => {
+      const unposted = await client
+        .from("productionEvent")
+        .select("id")
+        .eq("jobOperationId", args.jobOperationId)
+        .not("endTime", "is", null)
+        .eq("postedToGL", false);
+      if (unposted.error) throw unposted.error;
+      if (unposted.data.length === 0) return;
+
+      const caller = { companyId: args.companyId, userId: args.userId };
+      await async.map(
+        unposted.data,
+        (event) => postEventTime(caller, event.id),
+        { concurrency: 4 }
+      );
+    },
+    (error) =>
+      log.error("finishJobOperation: posting production events failed", {
+        companyId: args.companyId,
+        jobOperationId: args.jobOperationId,
+        error
+      })
+  );
+
+  // The status='Done' write fires the sync_finish_job_operation trigger, which
+  // completes the job to inventory (job.status → 'Completed') when this was the
+  // last operation. Return any picked-but-unconsumed stock staged at lineside
+  // back to its warehouse source — the SQL trigger can't run app code,
+  // so we orchestrate it here.
+  await returnPickedRemainders(client, args);
+  const { jobId } = written;
+  await raiseMoment("production.jobOperationCompleted", {
+    outputs: {
+      job: { id: jobId },
+      jobOperation: { id: args.jobOperationId },
+      completedBy: { id: args.userId }
+    },
+    companyId: args.companyId,
+    actorId: args.userId
+  });
+
+  // Finishing an already-Done operation runs this again; the idempotency
+  // key is the operation id, so the repeat collapses.
+  trackWorkEvent("job_operation_finished", {
+    companyId: args.companyId,
+    userId: args.userId,
+    jobOperationId: args.jobOperationId,
+    jobId
+  });
+
+  // The only way to observe the automatic completion. When this was the
+  // last operation, sync_finish_job_operation has already flipped the job
+  // to Completed inside the same transaction as the status write above —
+  // in Postgres, with no application call site in any runtime. Reading the
+  // row back here is what closes the last link of the benchmark chain
+  // (created → released → started → reported → finished → completed).
+  // Keyed on jobId, so it collapses with the manual complete route rather
+  // than counting a second completion.
+  const completed = await client
+    .from("job")
+    .select("status")
+    .eq("id", jobId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+
+  if (completed.data?.status === "Completed") {
+    trackWorkEvent("job_completed", {
+      companyId: args.companyId,
+      userId: args.userId,
+      jobId,
+      path: "auto"
+    });
+  }
+
+  return { data: [{ id: written.id, jobId }], error: null };
 }
 
 /**

@@ -2,14 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The shop-floor gates on a live database: step order on a timer Start and a
-// kanban Start scan, a paused job on a kanban Start scan, and the pause reason
-// on a timer End. The operation has a
+// The shop-floor gates on a live database: step order on a timer Start, a
+// kanban Start scan and any status move to In Progress or Done (MES Mark as
+// Done, the ERP's status menu), a paused job on a kanban Start scan and an ERP
+// move to In Progress, and the pause reason on a timer End. The operation has a
 // "Prepare" step before it (`mesFloor`, `later`). `interceptErpPostings`
 // stands in for the ERP's posting endpoint (HTTP).
 
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { startOperationByScan } from "@mes/services/kanban-scan.server";
+import { finishJobOperation } from "@mes/services/operations.service";
 import { productionEventAction } from "@mes/services/production-event.server";
 import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
@@ -20,6 +22,9 @@ import {
 } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
+import * as production from "~/modules/production/production.server";
+
+const JOBS = { "production.jobs": "all" } as const;
 
 type Client = Parameters<typeof productionEventAction>[0]["client"];
 
@@ -393,4 +398,84 @@ test("a pause reason in use cannot be deleted", async ({ client, company }) => {
       .where("companyId", "=", company.companyId)
       .execute()
   ).rejects.toMatchObject({ code: "23503" });
+});
+
+const statusOf = (company: Company, id: string) =>
+  company.db
+    .selectFrom("jobOperation")
+    .select("status")
+    .where("id", "=", id)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow()
+    .then((row) => row.status);
+
+test.for(["In Progress", "Done"] as const)(
+  "the ERP refuses moving an operation to %s out of step order under Block, and changes nothing",
+  async (status, { as, client, company }) => {
+    const scene = await gates(client, company, { policy: "Block" });
+    const before = await statusOf(company, scene.op);
+    expect(
+      await production.setJobOperationStatus(as.employee(JOBS), {
+        id: scene.op,
+        status
+      })
+    ).toBeRefused({ category: "rule", message: 'Finish "Prepare" first' });
+    expect(await statusOf(company, scene.op)).toBe(before);
+  }
+);
+
+test("the ERP marks an operation Done under Block once its earlier step is Done, and again as a no-op", async ({
+  as,
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, {
+    policy: "Block",
+    predecessorStatus: "Done"
+  });
+  const done = () =>
+    production.setJobOperationStatus(as.employee(JOBS), {
+      id: scene.op,
+      status: "Done"
+    });
+  expect(await done()).toBeOk();
+  expect(await done()).toBeOk();
+  expect(await statusOf(company, scene.op)).toBe("Done");
+});
+
+test("the ERP refuses moving an operation of a paused job to In Progress", async ({
+  as,
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { jobStatus: "Paused" });
+  const before = await statusOf(company, scene.op);
+  expect(
+    await production.setJobOperationStatus(as.employee(JOBS), {
+      id: scene.op,
+      status: "In Progress"
+    })
+  ).toBeRefused({
+    category: "rule",
+    message:
+      "This job is paused. No time can be logged on it until it's resumed."
+  });
+  expect(await statusOf(company, scene.op)).toBe(before);
+});
+
+test("MES Mark as Done refuses an operation out of step order under Block, and changes nothing", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { policy: "Block" });
+  const before = await statusOf(company, scene.op);
+  const finished = await finishJobOperation(scene.deps, {
+    jobOperationId: scene.op,
+    ...scene.caller
+  });
+  expect(finished).toMatchObject({
+    status: 422,
+    error: { message: 'Finish "Prepare" first' }
+  });
+  expect(await statusOf(company, scene.op)).toBe(before);
 });

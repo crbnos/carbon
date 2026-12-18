@@ -258,7 +258,7 @@ export async function completeOperationQuantity(
     }
 
     if (willBeFinished) {
-      const finishOperation = await finishJobOperation(serviceRole, {
+      const finishOperation = await finishJobOperation(deps, {
         jobOperationId: jobOperation.data.id,
         userId,
         companyId
@@ -336,7 +336,7 @@ export async function completeOperationQuantity(
     }
 
     if (willBeFinished) {
-      const finishOperation = await finishJobOperation(serviceRole, {
+      const finishOperation = await finishJobOperation(deps, {
         jobOperationId: jobOperation.data.id,
         userId,
         companyId
@@ -477,7 +477,7 @@ export async function completeOperationQuantity(
     }
 
     if (willBeFinished) {
-      const finishOperation = await finishJobOperation(serviceRole, {
+      const finishOperation = await finishJobOperation(deps, {
         jobOperationId: jobOperation.data.id,
         userId,
         companyId

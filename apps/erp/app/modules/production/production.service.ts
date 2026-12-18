@@ -16569,58 +16569,6 @@ export async function refuseForeignProductionEvent(
     : new RuleRefusal({ message: "Choose an employee of this company" });
 }
 
-/**
- * Moves a job operation's status with its job's row locked first, as every
- * other writer of a job's time and status locks it (a Start, an office edit,
- * MES Finish, batch completion). Done ends the operation's running timers
- * and, on the job's last operation, locks and completes the job
- * (`sync_finish_job_operation`): written without the job locked first, that
- * order waits in a cycle with a writer holding the job. The move is guarded by
- * the operation's machine; nothing returned means the operation is not found
- * or cannot move to `status`.
- */
-export async function setJobOperationStatusLocked(
-  db: Kysely<KyselyDatabase>,
-  args: {
-    companyId: string;
-    userId: string;
-    id: string;
-    status: Parameters<typeof jobOperationStatus.from>[0];
-  }
-): Promise<{ id: string } | undefined> {
-  return withTransaction(db, async (trx) => {
-    // FOR UPDATE, as the finish handler takes it: a weaker lock would be
-    // upgraded there, while another writer may hold a share of it.
-    await trx
-      .selectFrom("job")
-      .select("job.id")
-      .where(
-        "job.id",
-        "=",
-        trx
-          .selectFrom("jobOperation")
-          .select("jobOperation.jobId")
-          .where("jobOperation.id", "=", args.id)
-          .where("jobOperation.companyId", "=", args.companyId)
-      )
-      .where("job.companyId", "=", args.companyId)
-      .forUpdate()
-      .execute();
-    return trx
-      .updateTable("jobOperation")
-      .set({
-        status: args.status,
-        updatedBy: args.userId,
-        updatedAt: datetime.timestamp()
-      })
-      .where("id", "=", args.id)
-      .where("companyId", "=", args.companyId)
-      .where("status", "in", jobOperationStatus.from(args.status))
-      .returning("id")
-      .executeTakeFirst();
-  });
-}
-
 /** Post an ended event's time to the GL; a skip or failure is the reason, not an error. */
 export async function postEndedEvent(
   ctx: ServiceContext,
