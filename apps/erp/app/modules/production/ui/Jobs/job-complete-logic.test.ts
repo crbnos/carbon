@@ -454,6 +454,28 @@ describe("getSerialCompleteChoice", () => {
     });
   });
 
+  // The job made it and received it. Counted as a unit still to make, it
+  // would stand in for the unit on hold beside it.
+  it.each([
+    ["written off", { status: "Consumed", quantity: 0 }],
+    ["scrapped in stock", { status: "Scrapped" }]
+  ])("does not owe a received unit that stock control has %s", (_, gone) => {
+    expect(
+      choice({
+        trackedEntities: [
+          {
+            ...unit({ id: "gone", readableId: "SN-0001", ...gone }),
+            received: 1
+          },
+          unit({ id: "held", readableId: "SN-0002" })
+        ],
+        heldUnitIds: new Set(["held"]),
+        receivedEntityIds: new Set(["gone"]),
+        jobQuantity: 2
+      })
+    ).toEqual({ mode: "locked" });
+  });
+
   it("numbers on receipt a seed left by a timing that changed back to job creation", () => {
     // Created under a deferred timing, the job still holds its unsplit seed
     // after the item switched to jobCreation: only the receipt can number it.

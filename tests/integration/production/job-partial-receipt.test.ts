@@ -32,6 +32,7 @@ import { sql, type Transaction } from "kysely";
 import { describe, vi } from "vitest";
 import {
   issueMaterial,
+  postInventoryAdjustment,
   postPicking
 } from "~/modules/inventory/inventory.service";
 import {
@@ -745,7 +746,10 @@ describe("a repeated receipt of the same quantity receives nothing", () => {
       }
     };
     const posted = async () => ({
-      receipts: await receipts(company, job.jobId),
+      // One receipt writes the rows of its units in no set order.
+      receipts: (await receipts(company, job.jobId)).sort(
+        (a, b) => Number(a.unit) - Number(b.unit)
+      ),
       valuation: await valuation(company, job)
     });
 
@@ -1324,6 +1328,53 @@ async function sentBack(company: Company, job: OpenJob) {
 const NOTHING_SENT = { reworks: [], operations: 0, reworked: 0 };
 const ONE_UNIT_SENT = { reworks: [1], operations: 1, reworked: 1 };
 
+type Removal = "Negative Adjmt." | "Scrap";
+
+/** Stock control takes received unit `number` out of stock again: written
+ *  off, or scrapped. */
+async function takeOutOfStock(
+  company: Company,
+  number: number,
+  adjustmentType: Removal = "Negative Adjmt."
+) {
+  const trackedEntityId = unit(company, number);
+  const receipt = await company.db
+    .selectFrom("itemLedger")
+    .select(["locationId", "storageUnitId"])
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "Job Receipt")
+    .where("trackedEntityId", "=", trackedEntityId)
+    .executeTakeFirstOrThrow();
+  const scrapReason =
+    adjustmentType === "Scrap"
+      ? await company.db
+          .insertInto("scrapReason")
+          .values({
+            name: "Dropped",
+            companyId: company.companyId,
+            createdBy: USER
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      : undefined;
+  const posted = await invokePosting(
+    handlesOf(company.ctx),
+    "post-inventory-adjustment",
+    {
+      adjustmentType,
+      itemId: company.assemblyId,
+      locationId: receipt.locationId ?? undefined,
+      storageUnitId: receipt.storageUnitId ?? undefined,
+      trackedEntityId,
+      readableId: `SN-00${number}`,
+      scrapReasonId: scrapReason?.id,
+      quantity: 1
+    },
+    postInventoryAdjustment
+  );
+  expect(posted.error).toBeNull();
+}
+
 // A received unit is in stock. The floor refuses to complete a serial the job
 // has received, so operations added for one could never be finished.
 describe("a unit the job has received is not sent to rework or to a correction", () => {
@@ -1420,6 +1471,22 @@ describe("a unit the job has received is not sent to rework or to a correction",
     }
   );
 
+  // A unit written off after its receipt holds no stock. The job still
+  // received it, and the floor has nothing to work on.
+  test.for<[string, Send]>([
+    ["rework", toRework],
+    ["a correction", toCorrection]
+  ])(
+    "to %s, once stock control has taken it out of stock",
+    async ([, send], { company }) => {
+      const job = await oneReceived(company);
+      await takeOutOfStock(company, 1);
+
+      await expect(send(company, job, [1])).rejects.toThrow(RECEIVED_UNIT);
+      expect(await sentBack(company, job)).toEqual(NOTHING_SENT);
+    }
+  );
+
   test("and the unit finished beside it is still received", async ({
     company
   }) => {
@@ -1497,6 +1564,213 @@ describe("a receipt at the same time as a rework of the same unit leaves the uni
     expect(await receivedUnits(company, job.jobId)).toEqual([]);
     expect(await sentBack(company, job)).toEqual(ONE_UNIT_SENT);
   });
+});
+
+// Stock control can take a received unit out of stock again. Its row then
+// holds nothing, but the job made that unit and received it: the receipt is
+// the record, not what the row holds now.
+describe("a unit received and then taken out of stock is still a unit the job made", () => {
+  const BLOCKED = /blocked by a quality issue/;
+  const ONE_RECEIVED = { quantityComplete: 1, quantityReceivedToInventory: 1 };
+
+  /** A completion can number a unit that no row holds yet. */
+  const addSerialSequence = (company: Company) =>
+    seedBatch(company, (trx) =>
+      trx
+        .insertInto("itemSerialSequence")
+        .values({
+          itemId: company.assemblyId,
+          prefix: "NEW-",
+          suffix: "",
+          size: 3,
+          next: 0,
+          step: 1,
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+
+  /** Unit 1 is finished, received and out of stock again. */
+  async function firstUnitGone(
+    company: Company,
+    job: OpenJob,
+    removal: Removal = "Negative Adjmt."
+  ) {
+    await finishUnits(company, job, [1]);
+    expect(
+      await receive(company, { jobId: job.jobId, quantityComplete: 1 })
+    ).toBeOk();
+    await takeOutOfStock(company, 1, removal);
+  }
+
+  /** A two-unit job whose part has a serial sequence. Unit 1 is gone from
+   *  stock, and an open issue holds unit 2, which is not finished. */
+  async function oneGoneOneOnHold(
+    company: Company,
+    removal: Removal = "Negative Adjmt."
+  ) {
+    const job = await openJob(company, 2);
+    await addSerialSequence(company);
+    const issueId = await raiseIssue(company, 2);
+    await firstUnitGone(company, job, removal);
+    return { job, issueId };
+  }
+
+  // Its record at the final operation no longer names a unit in stock. That
+  // must not put the records of the units beside it in doubt. The floor
+  // records some completions by the marker on the unit alone.
+  test.for<[string, (company: Company) => Promise<unknown>]>([
+    ["its completion record", async () => undefined],
+    [
+      "the marker on the unit alone",
+      (company) =>
+        seedBatch(company, (trx) =>
+          trx
+            .deleteFrom("trackedActivityOutput")
+            .where("companyId", "=", company.companyId)
+            .where("trackedEntityId", "=", unit(company, 1))
+            .execute()
+        )
+    ]
+  ])(
+    "the unit finished beside it is still received early (the final operation names the unit gone by %s)",
+    async ([, arrange], { company }) => {
+      const job = await openJob(company, 4);
+      await finishUnits(company, job, [2]);
+      await firstUnitGone(company, job);
+      await arrange(company);
+
+      expect(await readiness(company, job.jobId)).toEqual({
+        finished: [1, 2],
+        reported: 2,
+        unattributable: 0,
+        inconsistent: false
+      });
+      expect(
+        await receive(company, await receiveConfirmation(company, job.jobId, 2))
+      ).toBeOk({ jobId: job.jobId });
+      expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+    }
+  );
+
+  // Counted as a unit nobody has made yet, it would stand in for the unit on
+  // hold: the job would complete around the hold, or number a third unit.
+  test.for<Removal>(["Negative Adjmt.", "Scrap"])(
+    "the ERP's Complete still waits for the unit on hold, and makes no unit in its place (%s)",
+    async (removal, { company }) => {
+      const { job, issueId } = await oneGoneOneOnHold(company, removal);
+
+      const preview = await previewOf(company, job.jobId);
+      expect(preview.tracking.serialReceiptCapacity).toEqual({
+        held: 1,
+        openHeld: 1,
+        receivable: 0
+      });
+      expect(getTrackedReceiptQuantity(preview)?.choice).toEqual({
+        mode: "locked"
+      });
+      for (const quantityComplete of [1, 2]) {
+        expect(
+          await complete(company, { jobId: job.jobId, quantityComplete })
+        ).toBeRefused({ message: expect.stringMatching(BLOCKED) });
+      }
+      expect(await jobState(company, job.jobId)).toEqual({
+        status: "In Progress",
+        ...ONE_RECEIVED
+      });
+
+      await closeIssueWith(company, issueId, [[2, "Scrap"]]);
+      expect(
+        await complete(company, { jobId: job.jobId, quantityComplete: 2 })
+      ).toBeOk({ jobId: job.jobId, warning: null });
+      expect(await jobState(company, job.jobId)).toEqual({
+        status: "Completed",
+        ...ONE_RECEIVED
+      });
+      expect(await receivedUnits(company, job.jobId)).toEqual([1]);
+    }
+  );
+
+  test("the MES Finish still waits for the unit on hold", async ({
+    company
+  }) => {
+    const { job, issueId } = await oneGoneOneOnHold(company);
+
+    const refused = await finishOperation(company, job);
+    expect(refused.error?.message).toMatch(BLOCKED);
+    expect(await jobState(company, job.jobId)).toEqual({
+      status: "In Progress",
+      ...ONE_RECEIVED
+    });
+
+    await closeIssueWith(company, issueId, [[2, "Scrap"]]);
+    expect((await finishOperation(company, job)).error).toBeNull();
+    expect(await jobState(company, job.jobId)).toEqual({
+      status: "Completed",
+      ...ONE_RECEIVED
+    });
+    expect(await receivedUnits(company, job.jobId)).toEqual([1]);
+  });
+
+  // What is left of the job quantity is the units no row holds yet. A
+  // completion makes those, from the part's serial sequence or on the seed.
+  test.for([
+    {
+      source: "the serial sequence",
+      quantity: 2,
+      // Unit 2 is the one unit left of two.
+      short: /has 1 serial unit\(s\) left to receive, fewer than the 2 being/,
+      rest: { unit: 2, quantity: 1 },
+      arrange: (company: Company) => addSerialSequence(company)
+    },
+    {
+      source: "a seed",
+      quantity: 4,
+      // The seed holds two units and no row holds the fourth: three are left.
+      short: /has 3 serial unit\(s\) left to receive, fewer than the 4 being/,
+      rest: { unit: 2, quantity: 3 },
+      // Set after the receipt: finishing a unit on the floor makes the next.
+      arrange: (company: Company) =>
+        seedBatch(company, async (trx) => {
+          await trx
+            .deleteFrom("trackedEntity")
+            .where("companyId", "=", company.companyId)
+            .where("id", "in", [unit(company, 3), unit(company, 4)])
+            .execute();
+          await trx
+            .updateTable("trackedEntity")
+            .set({ quantity: 2, status: "Reserved" })
+            .where("id", "=", unit(company, 2))
+            .where("companyId", "=", company.companyId)
+            .execute();
+        })
+    }
+  ])(
+    "a completion does not make it again from $source",
+    async ({ quantity, short, rest, arrange }, { company }) => {
+      const job = await openJob(company, quantity);
+      await firstUnitGone(company, job);
+      await arrange(company);
+
+      expect(
+        await complete(company, {
+          jobId: job.jobId,
+          quantityComplete: quantity + 1
+        })
+      ).toBeRefused({ message: expect.stringMatching(short) });
+      expect(
+        await complete(company, {
+          jobId: job.jobId,
+          quantityComplete: quantity
+        })
+      ).toBeOk({ jobId: job.jobId, warning: null });
+      expect(await receipts(company, job.jobId)).toEqual([
+        { unit: 1, quantity: 1 },
+        rest
+      ]);
+    }
+  );
 });
 
 // The receipt backflushes the parts its units took. A tracked part nobody

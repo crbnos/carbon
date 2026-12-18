@@ -7,6 +7,12 @@
 -- * util.job_reported_finished_quantity and util.job_finished_serial_state:
 --   what the final operations report as finished, by quantity and by serial.
 --   An early receipt takes no more than that.
+-- * util.job_received_single_serials and util.job_represented_units: what the
+--   job's receipts say about a unit, whatever stock it holds now. A received
+--   serial that stock control takes out of stock again is still a serial the
+--   job received, and a unit the job made.
+-- * util.split_receivable_serial_units: counts the units no row holds yet
+--   the same way.
 -- * util.job_serial_receipt_capacity: also returns open_held, the units an
 --   OPEN issue keeps out. The signature changes, so the old one is dropped.
 -- * util.job_receipt_preview_state: the Complete dialog's state. It adds
@@ -82,6 +88,53 @@ AS $function$
   FROM terminal
 $function$;
 
+-- The serials the job has received as one unit each, whatever stock they
+-- hold now. This is the rule of the jobReceivedSerial view with one
+-- difference: the view takes a unit that holds 1, and an inventory adjustment
+-- that takes a received serial out of stock leaves its row at 0. The receipt
+-- is the record that does not change: one unit, against this row, by this
+-- job. A seed that still holds several units, or one the job received as a
+-- group, names no serial here, as in the view.
+CREATE OR REPLACE FUNCTION util.job_received_single_serials(p_job_id text, p_company_id text)
+RETURNS SETOF text LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
+AS $function$
+  SELECT unit.id
+  FROM "job" j
+  CROSS JOIN LATERAL util.received_job_serials(j.id, j."companyId") AS received(id)
+  JOIN "trackedEntity" unit ON unit.id = received.id AND unit."companyId" = j."companyId"
+  WHERE j.id = p_job_id AND j."companyId" = p_company_id
+    AND j."quantityReceivedToInventory" > 0 AND unit.quantity <= 1
+    AND NOT EXISTS (
+      SELECT 1 FROM "itemLedger" il
+      WHERE il."companyId" = p_company_id AND il."documentId" = p_job_id
+        AND il."documentType" = 'Job Receipt' AND il."trackedEntityId" = unit.id
+      HAVING sum(il.quantity) > 1
+    )
+$function$;
+
+-- The units of the job that its rows stand for. What is left of the job
+-- quantity has no row yet, and a completion may make those units. A row counts
+-- for the quantity it holds, and for no less than the job received against it:
+-- a received unit that stock control has since written off holds 0, and one
+-- scrapped in stock is Scrapped, but the job made both. A unit scrapped before
+-- any receipt does not count: the job still owes it.
+-- util.split_receivable_serial_units writes this count out in its own body:
+-- change the two together.
+CREATE OR REPLACE FUNCTION util.job_represented_units(p_job_id text, p_make_method_id text, p_company_id text)
+RETURNS numeric LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
+AS $function$
+  SELECT COALESCE(SUM(GREATEST(
+    CASE WHEN te.status = 'Scrapped' THEN 0 ELSE te.quantity END,
+    COALESCE((
+      SELECT SUM(il.quantity) FROM "itemLedger" il
+      WHERE il."companyId" = p_company_id AND il."trackedEntityId" = te.id
+        AND il."documentType" = 'Job Receipt' AND il."documentId" = p_job_id
+    ), 0)
+  )), 0)
+  FROM "trackedEntity" te
+  WHERE te."companyId" = p_company_id AND te.attributes->>'Job Make Method' = p_make_method_id
+$function$;
+
 -- The serials the final operations identify as finished, and whether those
 -- records disagree with the quantities the operations report.
 --
@@ -102,6 +155,10 @@ $function$;
 -- a final operation recorded for it before. The test for inconsistent does
 -- not read this, so a unit named on a final operation and again on its rework
 -- branch still marks the job inconsistent, as it does for the MES Finish.
+--
+-- A serial the job received and stock control has since taken out of stock
+-- holds 0. It is still the one unit its record names (received_single), so it
+-- does not put the records of the units finished beside it in doubt.
 CREATE OR REPLACE FUNCTION util.job_finished_serial_state(p_job_id text, p_company_id text)
 RETURNS TABLE(unit_ids text[], inconsistent boolean)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
@@ -120,10 +177,13 @@ AS $function$
         JOIN "jobMakeMethod" method ON method.id = child."jobMakeMethodId"
         WHERE dep."dependsOnId" = jo.id AND method."parentMaterialId" IS NULL
       )
+  ), received_single AS MATERIALIZED (
+    SELECT received.id FROM util.job_received_single_serials(p_job_id, p_company_id) AS received(id)
   ), activity_units AS MATERIALIZED (
     SELECT op.id AS operation_id, op."reworkId", output."trackedEntityId" AS unit_id,
            count(*) = 1 AND sum(output.quantity) = 1 AND
-           bool_and(te.quantity = 1 AND (te.attributes->>'Job Make Method') IS NOT DISTINCT FROM op."jobMakeMethodId") AS valid
+           bool_and((te.quantity = 1 OR te.id IN (SELECT id FROM received_single))
+             AND (te.attributes->>'Job Make Method') IS NOT DISTINCT FROM op."jobMakeMethodId") AS valid
     FROM terminal op
     JOIN "trackedActivity" a ON a."sourceDocument" = 'Job Operation' AND a."sourceDocumentId" = op.id
       AND a.type IN ('Complete', 'Produce') AND a."companyId" = p_company_id
@@ -136,7 +196,8 @@ AS $function$
     FROM terminal op
     JOIN "trackedEntity" te ON te."companyId" = p_company_id
       AND te.attributes->>'Job Make Method' = op."jobMakeMethodId"
-      AND te.quantity = 1 AND te.attributes ? ('Operation ' || op.id)
+      AND (te.quantity = 1 OR te.id IN (SELECT id FROM received_single))
+      AND te.attributes ? ('Operation ' || op.id)
     WHERE op."requiresSerialTracking"
     UNION
     SELECT operation_id, "reworkId", unit_id FROM activity_units WHERE valid
@@ -232,7 +293,8 @@ AS $function$
   -- A held unit keeps its remaining units out. Stock can receive directly
   -- against a seed; capitalization requires individual units and can split
   -- only an untouched seed whose item has a serial sequence. Units no row
-  -- holds yet count when a seed or the sequence can create them.
+  -- holds yet count when a seed or the sequence can create them: what is left
+  -- of the job quantity after util.job_represented_units.
   WITH units AS (
     SELECT te.*, te.id = ANY(p_blocked_unit_ids) AS blocked,
       CASE WHEN p_open_held_unit_ids IS NOT NULL THEN te.id = ANY(p_open_held_unit_ids)
@@ -264,12 +326,12 @@ AS $function$
       COALESCE(SUM(u.remaining) FILTER (WHERE NOT u.blocked AND u.receivable
         AND NOT (u.attributes ? 'Fixed Asset')
         AND (p_asset_target IS NULL OR u.quantity = 1 OR (s.has_sequence AND u.remaining = u.quantity))), 0) AS eligible,
-      COALESCE(SUM(u.quantity), 0) AS represented,
       bool_or(NOT u.blocked AND u.receivable AND u.quantity > 1 AND NOT (u.attributes ? 'Fixed Asset')) AS has_seed
     FROM units u CROSS JOIN sequence s
   )
   SELECT c.held, c.open_held, c.eligible + CASE
-    WHEN (p_asset_target IS NULL AND c.has_seed) OR s.has_sequence THEN GREATEST(j.quantity - c.represented, 0) ELSE 0 END
+    WHEN (p_asset_target IS NULL AND c.has_seed) OR s.has_sequence
+      THEN GREATEST(j.quantity - util.job_represented_units(p_job_id, p_make_method_id, p_company_id), 0) ELSE 0 END
   FROM capacity c CROSS JOIN sequence s CROSS JOIN "job" j
   WHERE j.id = p_job_id AND j."companyId" = p_company_id
 $function$;
@@ -370,6 +432,142 @@ AS $function$
     ) ELSE 0 END AS unattributable
   ) prior
   WHERE j.id = p_job_id AND j."companyId" = p_company_id AND complete.state IS NOT NULL
+$function$;
+
+-- Forked from 20261124083716_close_quality_hold_write_paths.sql. One change:
+-- the units no row holds yet are counted as util.job_represented_units counts
+-- them, so a received unit that has left stock is not made again. The count
+-- is written out here, not called: the published split RPC runs this function
+-- as its caller, and an API role has no access to the util schema.
+CREATE OR REPLACE FUNCTION util.split_receivable_serial_units(
+  p_job_id text,
+  p_make_method_id text,
+  p_company_id text,
+  p_count integer,
+  p_blocked_ids text[]
+)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY INVOKER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_job record;
+  v_seed record;
+  v_template record;
+  v_from_seed integer := 0;
+  v_new_units integer := 0;
+  v_missing integer := 0;
+  v_unstarted numeric;
+BEGIN
+  IF p_count IS NULL OR p_count < 1 THEN
+    RETURN 0;
+  END IF;
+
+  SELECT j."itemId", j.quantity
+  INTO v_job
+  FROM "job" j
+  WHERE j."id" = p_job_id
+    AND j."companyId" = p_company_id;
+  IF NOT FOUND THEN
+    RETURN 0;
+  END IF;
+  PERFORM 1
+  FROM "itemSerialSequence"
+  WHERE "itemId" = v_job."itemId" AND "companyId" = p_company_id;
+  IF NOT FOUND THEN
+    RETURN 0;
+  END IF;
+
+  SELECT *
+  INTO v_seed
+  FROM "trackedEntity" te
+  WHERE te.attributes->>'Job Make Method' = p_make_method_id
+    AND te."companyId" = p_company_id
+    AND te.status NOT IN ('Consumed', 'Rejected', 'Scrapped')
+    AND te.quantity > 1
+    AND NOT (te.id = ANY(p_blocked_ids))
+    AND NOT EXISTS (
+      SELECT 1 FROM "itemLedger" il WHERE il."companyId" = p_company_id
+        AND il."documentId" = p_job_id AND il."documentType" = 'Job Receipt'
+        AND il."trackedEntityId" = te.id
+    )
+  ORDER BY te."createdAt"
+  LIMIT 1
+  FOR UPDATE;
+  IF FOUND THEN
+    v_from_seed := LEAST(p_count, v_seed.quantity::integer);
+    v_new_units := CASE
+      WHEN v_seed.quantity = v_from_seed THEN v_from_seed - 1
+      ELSE v_from_seed
+    END;
+
+    UPDATE "trackedEntity"
+    SET quantity = v_seed.quantity - v_new_units
+    WHERE "id" = v_seed."id"
+      AND "companyId" = p_company_id;
+
+    -- One millisecond apart, after every existing unit: createdAt is the unit
+    -- axis step records are indexed by, so no existing unit moves.
+    INSERT INTO "trackedEntity" (
+      "createdAt", "sourceDocument", "sourceDocumentId", "sourceDocumentReadableId",
+      quantity, status, attributes, "itemId", "expirationDate",
+      "companyId", "createdBy"
+    )
+    SELECT
+      now() + n * interval '1 millisecond',
+      v_seed."sourceDocument", v_seed."sourceDocumentId", v_seed."sourceDocumentReadableId",
+      1, v_seed.status, v_seed.attributes, v_seed."itemId", v_seed."expirationDate",
+      p_company_id, v_seed."createdBy"
+    FROM generate_series(1, v_new_units) AS n;
+  END IF;
+
+  v_missing := p_count - v_from_seed;
+  IF v_missing > 0 THEN
+    SELECT v_job.quantity - COALESCE(SUM(GREATEST(
+      CASE WHEN te.status = 'Scrapped' THEN 0 ELSE te.quantity END,
+      COALESCE((
+        SELECT SUM(il.quantity) FROM "itemLedger" il
+        WHERE il."companyId" = p_company_id AND il."trackedEntityId" = te.id
+          AND il."documentType" = 'Job Receipt' AND il."documentId" = p_job_id
+      ), 0)
+    )), 0)
+    INTO v_unstarted
+    FROM "trackedEntity" te
+    WHERE te.attributes->>'Job Make Method' = p_make_method_id
+      AND te."companyId" = p_company_id;
+    v_missing := LEAST(v_missing, GREATEST(trunc(v_unstarted), 0)::integer);
+  END IF;
+  IF v_missing > 0 THEN
+    SELECT *
+    INTO v_template
+    FROM "trackedEntity" te
+    WHERE te.attributes->>'Job Make Method' = p_make_method_id
+      AND te."companyId" = p_company_id
+    ORDER BY te."createdAt", te."id"
+    LIMIT 1;
+    IF NOT FOUND THEN
+      v_missing := 0;
+    END IF;
+  END IF;
+  IF v_missing > 0 THEN
+    INSERT INTO "trackedEntity" (
+      "createdAt", "sourceDocument", "sourceDocumentId", "sourceDocumentReadableId",
+      quantity, status, attributes, "itemId",
+      "companyId", "createdBy"
+    )
+    SELECT
+      now() + (v_new_units + n) * interval '1 millisecond',
+      v_template."sourceDocument", v_template."sourceDocumentId", v_template."sourceDocumentReadableId",
+      1, 'Reserved'::"trackedEntityStatus",
+      jsonb_build_object('Job', p_job_id, 'Job Make Method', p_make_method_id),
+      v_job."itemId",
+      p_company_id, v_template."createdBy"
+    FROM generate_series(1, v_missing) AS n;
+  END IF;
+
+  RETURN v_from_seed + v_missing;
+END;
 $function$;
 
 DROP FUNCTION IF EXISTS util.receive_job_output(text, numeric, text, text, text, text, text[]);
@@ -1230,8 +1428,8 @@ BEGIN
 
       -- The seed gives the units this job has not received from it, and the
       -- units no row holds yet (the job quantity was raised after the seed was
-      -- made), as the sequence path creates them; a scrapped unit does not
-      -- count: the job still owes it.
+      -- made), as the sequence path creates them: util.job_represented_units
+      -- says which units have a row.
       IF v_tracked_entity.id IS NOT NULL THEN
         SELECT v_tracked_entity.quantity - COALESCE(SUM(il.quantity), 0)
         INTO v_seed_units_left
@@ -1242,15 +1440,12 @@ BEGIN
           AND il."documentId" = p_job_id;
 
         SELECT GREATEST(
-          (SELECT j.quantity FROM "job" j WHERE j.id = p_job_id AND j."companyId" = p_company_id)
-            - COALESCE(SUM(te.quantity), 0),
+          j.quantity - util.job_represented_units(p_job_id, v_job_make_method.id, p_company_id),
           0
         )
         INTO v_units_without_row
-        FROM "trackedEntity" te
-        WHERE te.attributes->>'Job Make Method' = v_job_make_method.id
-          AND te."companyId" = p_company_id
-          AND te.status <> 'Scrapped';
+        FROM "job" j
+        WHERE j.id = p_job_id AND j."companyId" = p_company_id;
       END IF;
 
       -- Genuinely short of units (some scrapped, some already received) rather
