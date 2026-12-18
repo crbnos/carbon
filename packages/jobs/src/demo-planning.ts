@@ -64,7 +64,14 @@ export async function planDemoCompany({
     await runMrp(
       client,
       db,
-      { type: "company", id: companyId, companyId, userId },
+      {
+        type: "company",
+        id: companyId,
+        companyId,
+        userId,
+        trigger: "Manual",
+        triggerReason: "demo company planning"
+      },
       await loadMrpDeps()
     );
   } catch (err) {

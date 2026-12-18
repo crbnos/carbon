@@ -20,7 +20,8 @@ test("an MRP run needs one connection and leaves no lock on it", async ({
     type: "company",
     id: company.companyId,
     companyId: company.companyId,
-    userId: USER
+    userId: USER,
+    trigger: "Manual"
   });
   const { rows } = await sql`
         SELECT 1 FROM pg_locks

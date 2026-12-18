@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { Constants } from "@carbon/database";
+import { formatDateTime } from "@carbon/utils/date";
+import { useLingui } from "@lingui/react/macro";
+import type { ColumnDef } from "@tanstack/react-table";
+import { memo, useMemo } from "react";
+import {
+  LuCalendar,
+  LuClock,
+  LuHash,
+  LuLayers,
+  LuListChecks,
+  LuListTodo,
+  LuStar,
+  LuUser,
+  LuZap
+} from "react-icons/lu";
+import { EmployeeAvatar, Table } from "~/components";
+import { Enumerable } from "~/components/Enumerable";
+import type { InfiniteOptions } from "~/components/Table";
+import type { PlanningRunListItem } from "~/modules/production/types";
+import { usePeople } from "~/stores/people";
+import { PLANNING_RUN_LIST_EXPORT_VALUES } from "./planning-run-list-export";
+import { PlanningRunStatus } from "./PlanningRunStatus";
+
+type PlanningRunsTableProps = {
+  data: PlanningRunListItem[];
+  count: number;
+  infinite: InfiniteOptions;
+};
+
+const PlanningRunsTable = memo((props: PlanningRunsTableProps) => {
+  const { data, count, infinite } = props;
+  const { t } = useLingui();
+  const [people] = usePeople();
+
+  const columns = useMemo<ColumnDef<PlanningRunListItem>[]>(
+    () => [
+      {
+        accessorKey: "startedAt",
+        header: t`Started`,
+        cell: ({ row }) => formatDateTime(row.original.startedAt),
+        meta: { mobile: "P1", icon: <LuCalendar /> }
+      },
+      {
+        accessorKey: "status",
+        header: t`Status`,
+        cell: ({ row }) => <PlanningRunStatus status={row.original.status} />,
+        meta: {
+          mobile: "P2",
+          icon: <LuStar />,
+          filter: {
+            type: "static",
+            options: Constants.public.Enums.planningRunStatus.map((value) => ({
+              value,
+              label: <PlanningRunStatus status={value} />
+            }))
+          }
+        }
+      },
+      {
+        accessorKey: "trigger",
+        header: t`Trigger`,
+        cell: ({ row }) => <Enumerable value={row.original.trigger} />,
+        meta: {
+          mobile: "P3",
+          icon: <LuZap />,
+          filter: {
+            type: "static",
+            options: Constants.public.Enums.planningRunTrigger.map((value) => ({
+              value,
+              label: <Enumerable value={value} />
+            }))
+          }
+        }
+      },
+      {
+        accessorKey: "triggerReason",
+        header: t`Reason`,
+        cell: ({ row }) => row.original.triggerReason ?? "—",
+        meta: { icon: <LuHash /> }
+      },
+      {
+        // computed per row, so it neither sorts nor exports as a column of
+        // the list; the export value is shared with the background export
+        id: "duration",
+        header: t`Duration`,
+        enableSorting: false,
+        cell: ({ row }) =>
+          PLANNING_RUN_LIST_EXPORT_VALUES.duration(row.original),
+        meta: {
+          icon: <LuClock />,
+          exportValue: PLANNING_RUN_LIST_EXPORT_VALUES.duration
+        }
+      },
+      {
+        accessorKey: "itemCount",
+        header: t`Items`,
+        cell: ({ row }) => row.original.itemCount,
+        meta: { icon: <LuListTodo /> }
+      },
+      {
+        accessorKey: "plannedOrdersCreated",
+        header: t`Orders created`,
+        cell: ({ row }) => row.original.plannedOrdersCreated,
+        meta: { icon: <LuLayers /> }
+      },
+      {
+        accessorKey: "plannedOrdersUpdated",
+        header: t`Orders updated`,
+        cell: ({ row }) => row.original.plannedOrdersUpdated,
+        meta: { icon: <LuLayers /> }
+      },
+      {
+        accessorKey: "plannedOrdersDeleted",
+        header: t`Orders deleted`,
+        cell: ({ row }) => row.original.plannedOrdersDeleted,
+        meta: { icon: <LuLayers /> }
+      },
+      {
+        accessorKey: "planningActionsCreated",
+        header: t`Actions created`,
+        cell: ({ row }) => row.original.planningActionsCreated,
+        meta: { icon: <LuListChecks /> }
+      },
+      {
+        accessorKey: "planningActionsUpdated",
+        header: t`Actions updated`,
+        cell: ({ row }) => row.original.planningActionsUpdated,
+        meta: { icon: <LuListChecks /> }
+      },
+      {
+        accessorKey: "planningActionsDeleted",
+        header: t`Actions deleted`,
+        cell: ({ row }) => row.original.planningActionsDeleted,
+        meta: { icon: <LuListChecks /> }
+      },
+      {
+        accessorKey: "openActionCount",
+        header: t`Open actions`,
+        // null: the run did not write the worklist (skipped, failed, or a
+        // newer run wrote it first), so the open count is not its own
+        cell: ({ row }) => row.original.openActionCount ?? "—",
+        meta: { icon: <LuListChecks /> }
+      },
+      {
+        accessorKey: "createdBy",
+        header: t`Started by`,
+        cell: ({ row }) => (
+          <EmployeeAvatar employeeId={row.original.createdBy} />
+        ),
+        meta: {
+          icon: <LuUser />,
+          // the browser export writes the on-screen name; the background
+          // export resolves it through the list's `exportNames`
+          exportValue: (row) =>
+            row.createdBy === "system"
+              ? t`System`
+              : (people.find((person) => person.id === row.createdBy)?.name ??
+                row.createdBy)
+        }
+      },
+      {
+        accessorKey: "errorMessage",
+        header: t`Error`,
+        cell: ({ row }) =>
+          row.original.errorMessage ? (
+            <span className="block max-w-[320px] truncate">
+              {row.original.errorMessage}
+            </span>
+          ) : (
+            "—"
+          ),
+        meta: { icon: <LuHash /> }
+      }
+    ],
+    [t, people]
+  );
+
+  return (
+    <Table<PlanningRunListItem>
+      data={data}
+      columns={columns}
+      count={count}
+      infinite={infinite}
+      title={t`MRP Runs`}
+      table="planningRun"
+    />
+  );
+});
+
+PlanningRunsTable.displayName = "PlanningRunsTable";
+export default PlanningRunsTable;

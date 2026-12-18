@@ -23,7 +23,8 @@ const run = (company: Company, client: Client) =>
     type: "company",
     id: company.companyId,
     companyId: company.companyId,
-    userId: USER
+    userId: USER,
+    trigger: "Manual"
   });
 
 /** The first day of the week `offset` weeks after this one. */

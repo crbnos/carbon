@@ -38,6 +38,7 @@ import type {
   getPauseReasons,
   getPlanningActions,
   getProcedure,
+  getPlanningRuns,
   getProcedureParameters,
   getProcedureSteps,
   getProcedures,
@@ -406,3 +407,8 @@ export type ProductionRecordPageData = InferOk<
 >;
 
 export type { ProductionRecordV1 } from "@carbon/database/production-record";
+
+/** One row of the MRP run log, as the MRP Runs list reads it. */
+export type PlanningRunListItem = NonNullable<
+  Awaited<ReturnType<typeof getPlanningRuns>>["data"]
+>[number];

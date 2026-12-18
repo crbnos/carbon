@@ -10,6 +10,7 @@ import {
   LuChartLine,
   LuCirclePause,
   LuCirclePlay,
+  LuHistory,
   LuLayers,
   LuListChecks,
   LuListTodo,
@@ -87,6 +88,12 @@ export default function useProductionSubmodules() {
           to: path.to.productionPlanning,
           icon: <LuListTodo />,
           table: "production-planning"
+        },
+        {
+          name: t`MRP Runs`,
+          to: path.to.planningRuns,
+          icon: <LuHistory />,
+          table: "planningRun"
         },
         {
           name: t`Resource Planning`,

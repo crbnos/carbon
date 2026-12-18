@@ -35,7 +35,8 @@ type NotLifecycleEnum =
   | "inspectionStatus"
   | "gaugeCalibrationStatus"
   | "modelProcessingStatus"
-  | "documentExtractionStatus";
+  | "documentExtractionStatus"
+  | "planningRunStatus";
 
 type ColumnEnum<
   T extends keyof Tables,

@@ -10,17 +10,20 @@ import {
   getJobOperationBatchMemberStats,
   getJobOperationBatchMembers,
   getJobs,
+  getPlanningRuns,
   getPauseReasons,
   getProcedures,
   getScrapReasons,
   JOB_OPERATION_BATCHES_PAGING,
   JOBS_PAGING,
+  PLANNING_RUNS_PAGING,
   PAUSE_REASONS_PAGING,
   PROCEDURES_PAGING,
   SCRAP_REASONS_PAGING
 } from "~/modules/production/production.service";
 import { BATCH_LIST_EXPORT_VALUES } from "~/modules/production/ui/Batches/batch-list-export";
 import { JOB_LIST_EXPORT_VALUES } from "~/modules/production/ui/Jobs/job-list-export";
+import { PLANNING_RUN_LIST_EXPORT_VALUES } from "~/modules/production/ui/Planning/planning-run-list-export";
 import type { ListDefinition, ListRowsContext } from "./index.server";
 import { searchList } from "./index.server";
 
@@ -169,6 +172,15 @@ export const proceduresList = searchList({
   service: getProcedures
 });
 
+export const planningRunsList = searchList({
+  key: "planning-runs",
+  gate: { "production.materialPlanning": "View" },
+  paging: PLANNING_RUNS_PAGING,
+  service: getPlanningRuns,
+  exportValues: PLANNING_RUN_LIST_EXPORT_VALUES,
+  exportNames: { createdBy: "person" }
+});
+
 export const pauseReasonsList = searchList({
   key: "pause-reasons",
   gate: { "production.pauseReasons": "View" },
@@ -187,6 +199,7 @@ export const productionLists: Record<string, ListDefinition> = {
   [jobsList.key]: jobsList,
   [assemblyInstructionsList.key]: assemblyInstructionsList,
   [operationBatchesList.key]: operationBatchesList,
+  [planningRunsList.key]: planningRunsList,
   [proceduresList.key]: proceduresList,
   [pauseReasonsList.key]: pauseReasonsList,
   [scrapReasonsList.key]: scrapReasonsList

@@ -15,6 +15,7 @@ export {
   type MrpResult,
   runMrp
 } from "./mrp/mrp.ts";
+export type { PlanningRunTrigger } from "./mrp/planning-run-log.ts";
 // When open supply arrives (one rule for the projection, the reschedule check
 // and the item planning chart).
 export {

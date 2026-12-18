@@ -177,6 +177,7 @@ import {
   closeHolidays,
   downtimeOutages,
   type LadderShiftRow,
+  type PlanningRunTrigger,
   remainingWorkHours,
   resolveLocationWindows,
   resolveWorkCenterWindows,
@@ -3280,6 +3281,37 @@ export const PRODUCTION_PLANNING_PAGING: Paging = {
   ]
 };
 
+export const PLANNING_RUNS_PAGING: Paging = {
+  defaultSorts: [{ column: "startedAt", ascending: false }]
+};
+
+/** The MRP run log, newest first. `search` matches the reason or the error. */
+export async function getPlanningRuns(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters & { search: string | null }
+) {
+  let query = client
+    .from("planningRun")
+    .select(
+      "id, trigger, triggerReason, status, startedAt, completedAt, itemCount, plannedOrdersCreated, plannedOrdersUpdated, plannedOrdersDeleted, planningActionsCreated, planningActionsUpdated, planningActionsDeleted, openActionCount, errorMessage, createdBy, createdAt",
+      { count: listCount(args) }
+    )
+    .eq("companyId", companyId);
+
+  if (args?.search) {
+    query = query.or(
+      searchFilter(["triggerReason", "errorMessage"], args.search)
+    );
+  }
+
+  if (args) {
+    query = setGenericQueryFilters(query, args, PLANNING_RUNS_PAGING);
+  }
+
+  return query;
+}
+
 export async function getProductionPlanning(
   client: SupabaseClient<Database>,
   locationId: string,
@@ -4174,6 +4206,9 @@ export async function runMRP(
     id: string;
     companyId: string;
     userId: string;
+    /** What started the run, for the MRP run log. */
+    trigger: PlanningRunTrigger;
+    triggerReason?: string;
   }
 ) {
   // Run MRP IN-PROCESS (Node). The caller's service-role client does
@@ -4211,7 +4246,8 @@ export async function requestMrpRun(ctx: ServiceContext, reason: string) {
     const { trigger } = await import("@carbon/jobs");
     await trigger("mrp-requested", {
       companyId: ctx.company.id,
-      userId: ctx.auditUserId
+      userId: ctx.auditUserId,
+      reason
     });
   } catch (error) {
     logger.error("Failed to queue an MRP run", {
@@ -4238,7 +4274,9 @@ export async function replanAfterChange(
     type: "company",
     id: ctx.company.id,
     companyId: ctx.company.id,
-    userId: ctx.auditUserId
+    userId: ctx.auditUserId,
+    trigger: "Replan",
+    triggerReason: reason
   });
   if (mrp.error) {
     logger.error("MRP failed after a planning input changed", {

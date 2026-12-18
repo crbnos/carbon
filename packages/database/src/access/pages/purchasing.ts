@@ -77,6 +77,7 @@ export const PAGES = [
     readers: [
       "planningAction",
       "plannedOrder",
+      "planningRun",
       "demandForecast",
       "demandForecastSource",
       "supplyForecast",

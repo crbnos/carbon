@@ -721,6 +721,8 @@ export type Events = {
     data: {
       companyId: string;
       userId: string;
+      /** What changed, for the run log. */
+      reason?: string;
     };
   };
   // Sent once an MRP run has committed. Creates the jobs of the items set to
