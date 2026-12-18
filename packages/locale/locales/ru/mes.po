@@ -249,6 +249,9 @@ msgstr "{lost} отсканированных единиц не были спи�
 msgid "{maxSizeMB}MB limit"
 msgstr "Ограничение {maxSizeMB}МБ"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} is already taken"
 msgstr "{name} уже используется"
 
@@ -993,6 +996,12 @@ msgstr "Завершено"
 msgid "Completing"
 msgstr "Завершение"
 
+msgid "Confirm void"
+msgstr ""
+
+msgid "Confirm void of {tagNumber}"
+msgstr ""
+
 msgid "Connecting"
 msgstr "Подключение"
 
@@ -1447,6 +1456,9 @@ msgstr "Не удалось загрузить заявки на материа�
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Не удалось загрузить ячейки. Закройте это окно и попробуйте снова."
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr ""
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Не удалось загрузить записи шагов. Закройте это окно и попробуйте снова."
 
@@ -1489,6 +1501,9 @@ msgstr "Не удалось загрузить изображение"
 
 msgid "Failed to upload signature"
 msgstr "Не удалось загрузить подпись"
+
+msgid "Failed to void the tag"
+msgstr ""
 
 msgid "Failure Mode"
 msgstr "Режим отказа"
@@ -1816,6 +1831,9 @@ msgstr "Производственные заказы"
 
 msgid "Judged against the limits"
 msgstr "Оценено по допускам"
+
+msgid "Keep"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Не сворачивать навигацию"
@@ -2348,6 +2366,9 @@ msgstr "Опция не найдена."
 msgid "No options found."
 msgstr "Варианты не найдены."
 
+msgid "No partial ID tags for this job"
+msgstr ""
+
 msgid "No parts added yet"
 msgstr "Детали ещё не добавлены"
 
@@ -2746,6 +2767,9 @@ msgstr "Частичный"
 
 msgid "Partial Disposition"
 msgstr "Частичное решение"
+
+msgid "Partial ID Tags"
+msgstr ""
 
 msgid "Parts"
 msgstr "Детали"
@@ -3229,6 +3253,9 @@ msgstr "Замена"
 
 msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
+
+msgid "Reprint"
+msgstr ""
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr ""
@@ -3983,6 +4010,9 @@ msgstr "Тег"
 msgid "Tag {n} of {count}"
 msgstr ""
 
+msgid "Tag voided"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "Снять {label}"
 
@@ -4089,6 +4119,9 @@ msgstr "Производственный заказ закрыт"
 
 msgid "The job opens with your clock running."
 msgstr "Производственный заказ открывается с запущенным таймером."
+
+msgid "The job's partial ID tags, newest first"
+msgstr ""
 
 msgid "The jobs and parts that make up this run."
 msgstr "Производственные заказы и детали, которые составляют этот запуск."
@@ -4559,6 +4592,15 @@ msgstr "Просмотр или открытие"
 
 msgid "View Traceability"
 msgstr "Посмотреть прослеживаемость"
+
+msgid "Void"
+msgstr ""
+
+msgid "Void {tagNumber}"
+msgstr ""
+
+msgid "Voided"
+msgstr ""
 
 msgid "Wait for the files to upload"
 msgstr "Дождитесь загрузки файлов"

@@ -115,6 +115,7 @@ import {
   LuQrCode,
   LuSquareChartGantt,
   LuSquareUser,
+  LuTags,
   LuTimer,
   LuTriangleAlert,
   LuWrench
@@ -197,6 +198,7 @@ import {
   type PresetItem
 } from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
+import { PartialIdTagsModal } from "./components/PartialIdTagsModal";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
 import { ReworkModal } from "./components/ReworkModal";
@@ -469,6 +471,7 @@ export const JobOperation = ({
     needMaterialModal.onOpen();
   };
   const stepRecordsModal = useDisclosure();
+  const partialIdTagsModal = useDisclosure();
   const [stepRecordsUnit, setStepRecordsUnit] = useState<TrackedEntity>();
   const showStepRecords = (unit: TrackedEntity) => {
     setStepRecordsUnit(unit);
@@ -3258,6 +3261,22 @@ export const JobOperation = ({
                   <Trans>Need material</Trans>
                 </span>
               </button>
+              {/* A serial part prints a label per unit, never partial ID tags. */}
+              {parentIsSerial ? null : (
+                <button
+                  type="button"
+                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
+                  onClick={() => {
+                    actionsSheet.onClose();
+                    partialIdTagsModal.onOpen();
+                  }}
+                >
+                  <LuTags className="size-4 shrink-0 stroke-muted-foreground" />
+                  <span className="text-base/6 font-medium">
+                    <Trans>Partial ID Tags</Trans>
+                  </span>
+                </button>
+              )}
             </div>
           </BottomSheetBody>
         </BottomSheetContent>
@@ -3429,6 +3448,14 @@ export const JobOperation = ({
         item={requestedItem}
         isOpen={needMaterialModal.isOpen}
         onClose={needMaterialModal.onClose}
+      />
+
+      <PartialIdTagsModal
+        jobId={job.id!}
+        locationId={locationId}
+        workCenterId={operation.workCenterId ?? undefined}
+        open={partialIdTagsModal.isOpen}
+        onClose={partialIdTagsModal.onClose}
       />
 
       {workCenter && (

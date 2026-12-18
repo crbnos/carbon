@@ -249,6 +249,9 @@ msgstr "{lost} स्कैन की गई इकाइयाँ निर्�
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB सीमा"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} is already taken"
 msgstr "{name} पहले से मौजूद है"
 
@@ -993,6 +996,12 @@ msgstr "पूर्ण"
 msgid "Completing"
 msgstr "पूर्ण हो रहा है"
 
+msgid "Confirm void"
+msgstr ""
+
+msgid "Confirm void of {tagNumber}"
+msgstr ""
+
 msgid "Connecting"
 msgstr "जुड़ रहा है"
 
@@ -1447,6 +1456,9 @@ msgstr "सामग्री अनुरोध लोड नहीं हो �
 msgid "Failed to load the bins. Close this and try again."
 msgstr "बिन लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr ""
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "चरण रिकॉर्ड लोड करने में विफल। इसे बंद करें और फिर से कोशिश करें।"
 
@@ -1489,6 +1501,9 @@ msgstr "इमेज अपलोड करने में विफल"
 
 msgid "Failed to upload signature"
 msgstr "हस्ताक्षर अपलोड करने में विफल"
+
+msgid "Failed to void the tag"
+msgstr ""
 
 msgid "Failure Mode"
 msgstr "विफलता मोड"
@@ -1816,6 +1831,9 @@ msgstr "जॉब"
 
 msgid "Judged against the limits"
 msgstr "सीमाओं के अनुसार जांचा गया"
+
+msgid "Keep"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "नेविगेशन खुला रखें"
@@ -2348,6 +2366,9 @@ msgstr "कोई विकल्प नहीं मिला।"
 msgid "No options found."
 msgstr "कोई विकल्प नहीं मिला।"
 
+msgid "No partial ID tags for this job"
+msgstr ""
+
 msgid "No parts added yet"
 msgstr "अभी कोई पार्ट्स नहीं जोड़े गए"
 
@@ -2746,6 +2767,9 @@ msgstr "आंशिक"
 
 msgid "Partial Disposition"
 msgstr "आंशिक निपटान"
+
+msgid "Partial ID Tags"
+msgstr ""
 
 msgid "Parts"
 msgstr "पार्ट्स"
@@ -3229,6 +3253,9 @@ msgstr "प्रतिस्थापन"
 
 msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
+
+msgid "Reprint"
+msgstr ""
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr ""
@@ -3983,6 +4010,9 @@ msgstr "टैग"
 msgid "Tag {n} of {count}"
 msgstr ""
 
+msgid "Tag voided"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "{label} हटाएँ"
 
@@ -4089,6 +4119,9 @@ msgstr "जॉब बंद है"
 
 msgid "The job opens with your clock running."
 msgstr "जॉब खुलता है आपकी घड़ी चलते हुए।"
+
+msgid "The job's partial ID tags, newest first"
+msgstr ""
 
 msgid "The jobs and parts that make up this run."
 msgstr "जॉब्स और पार्ट्स जो इस रन को बनाते हैं।"
@@ -4559,6 +4592,15 @@ msgstr "देखें या खोलें"
 
 msgid "View Traceability"
 msgstr "ट्रेसेबिलिटी देखें"
+
+msgid "Void"
+msgstr ""
+
+msgid "Void {tagNumber}"
+msgstr ""
+
+msgid "Voided"
+msgstr ""
 
 msgid "Wait for the files to upload"
 msgstr "फ़ाइलें अपलोड होने तक प्रतीक्षा करें"

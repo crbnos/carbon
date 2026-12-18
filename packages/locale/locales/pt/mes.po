@@ -249,6 +249,9 @@ msgstr "{lost} peças escaneadas não foram requisitadas. Escaneie-as novamente.
 msgid "{maxSizeMB}MB limit"
 msgstr "limite de {maxSizeMB}MB"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} is already taken"
 msgstr "{name} já está em uso"
 
@@ -993,6 +996,12 @@ msgstr "Concluído"
 msgid "Completing"
 msgstr "Concluindo"
 
+msgid "Confirm void"
+msgstr ""
+
+msgid "Confirm void of {tagNumber}"
+msgstr ""
+
 msgid "Connecting"
 msgstr "Conectando"
 
@@ -1447,6 +1456,9 @@ msgstr "Não foi possível carregar as requisições de material"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Falha ao carregar os compartimentos. Feche isto e tente novamente."
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr ""
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Falha ao carregar os registros de etapas. Feche isto e tente novamente."
 
@@ -1489,6 +1501,9 @@ msgstr "Falha ao enviar arquivo de imagem"
 
 msgid "Failed to upload signature"
 msgstr "Falha ao enviar arquivo assinatura"
+
+msgid "Failed to void the tag"
+msgstr ""
 
 msgid "Failure Mode"
 msgstr "Modo de Falha"
@@ -1816,6 +1831,9 @@ msgstr "Ordens de produção"
 
 msgid "Judged against the limits"
 msgstr "Avaliado conforme os limites"
+
+msgid "Keep"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Manter navegação aberta"
@@ -2348,6 +2366,9 @@ msgstr "Nenhuma opção encontrada."
 msgid "No options found."
 msgstr "Nenhuma opção encontrada."
 
+msgid "No partial ID tags for this job"
+msgstr ""
+
 msgid "No parts added yet"
 msgstr "Nenhuma peça adicionada ainda"
 
@@ -2746,6 +2767,9 @@ msgstr "Parcial"
 
 msgid "Partial Disposition"
 msgstr "Disposição Parcial"
+
+msgid "Partial ID Tags"
+msgstr ""
 
 msgid "Parts"
 msgstr "Peças"
@@ -3229,6 +3253,9 @@ msgstr "Reposição"
 
 msgid "Replacement requested: {requested}"
 msgstr "Reposição solicitada: {requested}"
+
+msgid "Reprint"
+msgstr ""
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr ""
@@ -3983,6 +4010,9 @@ msgstr "Etiqueta"
 msgid "Tag {n} of {count}"
 msgstr ""
 
+msgid "Tag voided"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "Retirar {label}"
 
@@ -4089,6 +4119,9 @@ msgstr "A ordem de produção está fechada"
 
 msgid "The job opens with your clock running."
 msgstr "A ordem de produção abre com seu relógio funcionando."
+
+msgid "The job's partial ID tags, newest first"
+msgstr ""
 
 msgid "The jobs and parts that make up this run."
 msgstr "As ordens de produção e peças que compõem esta execução."
@@ -4559,6 +4592,15 @@ msgstr "Visualizar ou abrir"
 
 msgid "View Traceability"
 msgstr "Visualizar rastreabilidade"
+
+msgid "Void"
+msgstr ""
+
+msgid "Void {tagNumber}"
+msgstr ""
+
+msgid "Voided"
+msgstr ""
 
 msgid "Wait for the files to upload"
 msgstr "Aguarde os arquivos serem enviados"

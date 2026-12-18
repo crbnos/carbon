@@ -249,6 +249,9 @@ msgstr "{lost} taranmış adet çıkış yapılmadı. Yeniden tarayın."
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB sınırı"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} is already taken"
 msgstr "{name} zaten kullanılıyor"
 
@@ -993,6 +996,12 @@ msgstr "Tamamlandı"
 msgid "Completing"
 msgstr "Tamamlanıyor"
 
+msgid "Confirm void"
+msgstr ""
+
+msgid "Confirm void of {tagNumber}"
+msgstr ""
+
 msgid "Connecting"
 msgstr "Bağlanıyor"
 
@@ -1447,6 +1456,9 @@ msgstr "Malzeme talepleri yüklenemedi"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Gözler yüklenemedi. Bunu kapatıp yeniden deneyin."
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr ""
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Adım kayıtları yüklenemedi. Bunu kapatıp yeniden deneyin."
 
@@ -1489,6 +1501,9 @@ msgstr "Görsel yüklenemedi"
 
 msgid "Failed to upload signature"
 msgstr "İmzayı yüklemede başarısız oldu"
+
+msgid "Failed to void the tag"
+msgstr ""
 
 msgid "Failure Mode"
 msgstr "Arıza Modu"
@@ -1816,6 +1831,9 @@ msgstr "İş emirleri"
 
 msgid "Judged against the limits"
 msgstr "Sınırlara göre değerlendirildi"
+
+msgid "Keep"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Gezinmeyi açık tut"
@@ -2348,6 +2366,9 @@ msgstr "Hiç seçenek bulunamadı."
 msgid "No options found."
 msgstr "Seçenek bulunamadı."
 
+msgid "No partial ID tags for this job"
+msgstr ""
+
 msgid "No parts added yet"
 msgstr "Henüz parça eklenmedi"
 
@@ -2746,6 +2767,9 @@ msgstr "Kısmi"
 
 msgid "Partial Disposition"
 msgstr "Kısmi Karar"
+
+msgid "Partial ID Tags"
+msgstr ""
 
 msgid "Parts"
 msgstr "Parçalar"
@@ -3229,6 +3253,9 @@ msgstr "Yedek"
 
 msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
+
+msgid "Reprint"
+msgstr ""
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr ""
@@ -3983,6 +4010,9 @@ msgstr "Etiket"
 msgid "Tag {n} of {count}"
 msgstr ""
 
+msgid "Tag voided"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "{label} öğesini kaldır"
 
@@ -4089,6 +4119,9 @@ msgstr "İş emri kapatıldı"
 
 msgid "The job opens with your clock running."
 msgstr "İş emri açılırken saatin çalışmaya başlar."
+
+msgid "The job's partial ID tags, newest first"
+msgstr ""
 
 msgid "The jobs and parts that make up this run."
 msgstr "Bu çalıştırmayı oluşturan iş emirleri ve parçalar."
@@ -4559,6 +4592,15 @@ msgstr "Görüntüle veya aç"
 
 msgid "View Traceability"
 msgstr "İzlenebilirliği görüntüle"
+
+msgid "Void"
+msgstr ""
+
+msgid "Void {tagNumber}"
+msgstr ""
+
+msgid "Voided"
+msgstr ""
 
 msgid "Wait for the files to upload"
 msgstr "Dosyaların yüklenmesini bekleyin"

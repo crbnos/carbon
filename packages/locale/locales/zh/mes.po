@@ -249,6 +249,9 @@ msgstr "有 {lost} 件已扫码的件未领料，请重新扫码。"
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 限制"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} is already taken"
 msgstr "{name} 已被占用"
 
@@ -993,6 +996,12 @@ msgstr "已完成"
 msgid "Completing"
 msgstr "完成中"
 
+msgid "Confirm void"
+msgstr ""
+
+msgid "Confirm void of {tagNumber}"
+msgstr ""
+
 msgid "Connecting"
 msgstr "连接中"
 
@@ -1447,6 +1456,9 @@ msgstr "无法加载物料申请"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "加载料箱失败。请关闭后重试。"
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr ""
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "加载步骤记录失败。请关闭后重试。"
 
@@ -1489,6 +1501,9 @@ msgstr "图片上传失败"
 
 msgid "Failed to upload signature"
 msgstr "上传签名失败"
+
+msgid "Failed to void the tag"
+msgstr ""
 
 msgid "Failure Mode"
 msgstr "失效模式"
@@ -1816,6 +1831,9 @@ msgstr "工单"
 
 msgid "Judged against the limits"
 msgstr "按限值判定"
+
+msgid "Keep"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "保持导航展开"
@@ -2348,6 +2366,9 @@ msgstr "未找到选项。"
 msgid "No options found."
 msgstr "未找到选项。"
 
+msgid "No partial ID tags for this job"
+msgstr ""
+
 msgid "No parts added yet"
 msgstr "还未添加零件"
 
@@ -2746,6 +2767,9 @@ msgstr "部分"
 
 msgid "Partial Disposition"
 msgstr "部分处置"
+
+msgid "Partial ID Tags"
+msgstr ""
 
 msgid "Parts"
 msgstr "零件"
@@ -3229,6 +3253,9 @@ msgstr "替换件"
 
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
+
+msgid "Reprint"
+msgstr ""
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr ""
@@ -3983,6 +4010,9 @@ msgstr "标签"
 msgid "Tag {n} of {count}"
 msgstr ""
 
+msgid "Tag voided"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "取下 {label}"
 
@@ -4089,6 +4119,9 @@ msgstr "工单已关闭"
 
 msgid "The job opens with your clock running."
 msgstr "工单打开时您的时钟开始运行。"
+
+msgid "The job's partial ID tags, newest first"
+msgstr ""
 
 msgid "The jobs and parts that make up this run."
 msgstr "组成此次运行的工单和零件。"
@@ -4559,6 +4592,15 @@ msgstr "查看或打开"
 
 msgid "View Traceability"
 msgstr "查看可追溯性"
+
+msgid "Void"
+msgstr ""
+
+msgid "Void {tagNumber}"
+msgstr ""
+
+msgid "Voided"
+msgstr ""
 
 msgid "Wait for the files to upload"
 msgstr "请等待文件上传完成"

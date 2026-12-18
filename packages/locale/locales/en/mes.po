@@ -249,6 +249,9 @@ msgstr "{lost} scanned pieces were not issued. Scan them again."
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB limit"
 
+msgid "{n} of {count}"
+msgstr "{n} of {count}"
+
 msgid "{name} is already taken"
 msgstr "{name} is already taken"
 
@@ -993,6 +996,12 @@ msgstr "Completed"
 msgid "Completing"
 msgstr "Completing"
 
+msgid "Confirm void"
+msgstr "Confirm void"
+
+msgid "Confirm void of {tagNumber}"
+msgstr "Confirm void of {tagNumber}"
+
 msgid "Connecting"
 msgstr "Connecting"
 
@@ -1447,6 +1456,9 @@ msgstr "Failed to load material requests"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Failed to load the bins. Close this and try again."
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr "Failed to load the partial ID tags. Close this and try again."
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Failed to load the step records. Close this and try again."
 
@@ -1489,6 +1501,9 @@ msgstr "Failed to upload image"
 
 msgid "Failed to upload signature"
 msgstr "Failed to upload signature"
+
+msgid "Failed to void the tag"
+msgstr "Failed to void the tag"
 
 msgid "Failure Mode"
 msgstr "Failure Mode"
@@ -1816,6 +1831,9 @@ msgstr "Jobs"
 
 msgid "Judged against the limits"
 msgstr "Judged against the limits"
+
+msgid "Keep"
+msgstr "Keep"
 
 msgid "Keep navigation open"
 msgstr "Keep navigation open"
@@ -2348,6 +2366,9 @@ msgstr "No option found."
 msgid "No options found."
 msgstr "No options found."
 
+msgid "No partial ID tags for this job"
+msgstr "No partial ID tags for this job"
+
 msgid "No parts added yet"
 msgstr "No parts added yet"
 
@@ -2746,6 +2767,9 @@ msgstr "Partial"
 
 msgid "Partial Disposition"
 msgstr "Partial Disposition"
+
+msgid "Partial ID Tags"
+msgstr "Partial ID Tags"
 
 msgid "Parts"
 msgstr "Parts"
@@ -3229,6 +3253,9 @@ msgstr "Replacement"
 
 msgid "Replacement requested: {requested}"
 msgstr "Replacement requested: {requested}"
+
+msgid "Reprint"
+msgstr "Reprint"
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr "Reprint them later from Partial ID Tags."
@@ -3983,6 +4010,9 @@ msgstr "Tag"
 msgid "Tag {n} of {count}"
 msgstr "Tag {n} of {count}"
 
+msgid "Tag voided"
+msgstr "Tag voided"
+
 msgid "Take {label} off"
 msgstr "Take {label} off"
 
@@ -4089,6 +4119,9 @@ msgstr "The job is closed"
 
 msgid "The job opens with your clock running."
 msgstr "The job opens with your clock running."
+
+msgid "The job's partial ID tags, newest first"
+msgstr "The job's partial ID tags, newest first"
 
 msgid "The jobs and parts that make up this run."
 msgstr "The jobs and parts that make up this run."
@@ -4559,6 +4592,15 @@ msgstr "View or open"
 
 msgid "View Traceability"
 msgstr "View Traceability"
+
+msgid "Void"
+msgstr "Void"
+
+msgid "Void {tagNumber}"
+msgstr "Void {tagNumber}"
+
+msgid "Voided"
+msgstr "Voided"
 
 msgid "Wait for the files to upload"
 msgstr "Wait for the files to upload"

@@ -249,6 +249,9 @@ msgstr "{lost} zeskanowanych sztuk nie zostało wydanych. Skanuj je ponownie."
 msgid "{maxSizeMB}MB limit"
 msgstr "limit {maxSizeMB}MB"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} is already taken"
 msgstr "{name} jest już zajęte"
 
@@ -993,6 +996,12 @@ msgstr "Ukończone"
 msgid "Completing"
 msgstr "Finalizowanie"
 
+msgid "Confirm void"
+msgstr ""
+
+msgid "Confirm void of {tagNumber}"
+msgstr ""
+
 msgid "Connecting"
 msgstr "Łączenie"
 
@@ -1447,6 +1456,9 @@ msgstr "Nie udało się wczytać zapotrzebowań materiałowych"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "Nie udało się wczytać pojemników. Zamknij to okno i spróbuj ponownie."
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr ""
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Nie udało się wczytać rekordów kroków. Zamknij to okno i spróbuj ponownie."
 
@@ -1489,6 +1501,9 @@ msgstr "Nie udało się przesłać plik"
 
 msgid "Failed to upload signature"
 msgstr "Nie udało się przesłać podpisu"
+
+msgid "Failed to void the tag"
+msgstr ""
 
 msgid "Failure Mode"
 msgstr "Tryb uszkodzenia"
@@ -1816,6 +1831,9 @@ msgstr "Zlecenia produkcyjne"
 
 msgid "Judged against the limits"
 msgstr "Oceniono według limitów"
+
+msgid "Keep"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "Pozostaw nawigację otwartą"
@@ -2348,6 +2366,9 @@ msgstr "Nie znaleziono opcji."
 msgid "No options found."
 msgstr "Nie znaleziono opcji."
 
+msgid "No partial ID tags for this job"
+msgstr ""
+
 msgid "No parts added yet"
 msgstr "Jeszcze nie dodano części"
 
@@ -2746,6 +2767,9 @@ msgstr "Częściowo"
 
 msgid "Partial Disposition"
 msgstr "Częściowa dyspozycja"
+
+msgid "Partial ID Tags"
+msgstr ""
 
 msgid "Parts"
 msgstr "Części"
@@ -3229,6 +3253,9 @@ msgstr "Zamiennik"
 
 msgid "Replacement requested: {requested}"
 msgstr "Zażądano uzupełnienia: {requested}"
+
+msgid "Reprint"
+msgstr ""
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr ""
@@ -3983,6 +4010,9 @@ msgstr "Tag"
 msgid "Tag {n} of {count}"
 msgstr ""
 
+msgid "Tag voided"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "Zdejmij {label}"
 
@@ -4089,6 +4119,9 @@ msgstr "Zlecenie jest zamknięte"
 
 msgid "The job opens with your clock running."
 msgstr "Zlecenie otwiera się z uruchomionym zegarem."
+
+msgid "The job's partial ID tags, newest first"
+msgstr ""
 
 msgid "The jobs and parts that make up this run."
 msgstr "Zlecenia produkcyjne i części, które składają się na ten przebieg."
@@ -4559,6 +4592,15 @@ msgstr "Wyświetl lub otwórz"
 
 msgid "View Traceability"
 msgstr "Wyświetl identyfikowalność"
+
+msgid "Void"
+msgstr ""
+
+msgid "Void {tagNumber}"
+msgstr ""
+
+msgid "Voided"
+msgstr ""
 
 msgid "Wait for the files to upload"
 msgstr "Poczekaj na przesłanie plików"

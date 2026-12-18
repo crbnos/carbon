@@ -249,6 +249,9 @@ msgstr "스캔한 {lost}개는 불출되지 않았습니다. 다시 스캔하세
 msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB 제한"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} is already taken"
 msgstr "{name}은(는) 이미 사용 중입니다"
 
@@ -993,6 +996,12 @@ msgstr "완료됨"
 msgid "Completing"
 msgstr "완료 처리 중"
 
+msgid "Confirm void"
+msgstr ""
+
+msgid "Confirm void of {tagNumber}"
+msgstr ""
+
 msgid "Connecting"
 msgstr "연결 중"
 
@@ -1447,6 +1456,9 @@ msgstr "자재 요청을 불러오지 못했습니다"
 msgid "Failed to load the bins. Close this and try again."
 msgstr "빈을 불러오지 못했습니다. 닫고 다시 시도하세요."
 
+msgid "Failed to load the partial ID tags. Close this and try again."
+msgstr ""
+
 msgid "Failed to load the step records. Close this and try again."
 msgstr "단계 기록을 불러오지 못했습니다. 닫고 다시 시도하세요."
 
@@ -1489,6 +1501,9 @@ msgstr "이미지를 업로드하지 못했습니다"
 
 msgid "Failed to upload signature"
 msgstr "서명 업로드 실패"
+
+msgid "Failed to void the tag"
+msgstr ""
 
 msgid "Failure Mode"
 msgstr "불량 형태"
@@ -1816,6 +1831,9 @@ msgstr "작업 지시"
 
 msgid "Judged against the limits"
 msgstr "한계값 기준으로 판정"
+
+msgid "Keep"
+msgstr ""
 
 msgid "Keep navigation open"
 msgstr "탐색 열어 두기"
@@ -2348,6 +2366,9 @@ msgstr "옵션이 없습니다."
 msgid "No options found."
 msgstr "옵션이 없습니다."
 
+msgid "No partial ID tags for this job"
+msgstr ""
+
 msgid "No parts added yet"
 msgstr "아직 부품이 추가되지 않았습니다"
 
@@ -2746,6 +2767,9 @@ msgstr "부분"
 
 msgid "Partial Disposition"
 msgstr "부분 처분 결정"
+
+msgid "Partial ID Tags"
+msgstr ""
 
 msgid "Parts"
 msgstr "부품"
@@ -3229,6 +3253,9 @@ msgstr "대체품"
 
 msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
+
+msgid "Reprint"
+msgstr ""
 
 msgid "Reprint them later from Partial ID Tags."
 msgstr ""
@@ -3983,6 +4010,9 @@ msgstr "태그"
 msgid "Tag {n} of {count}"
 msgstr ""
 
+msgid "Tag voided"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "{label} 제거"
 
@@ -4089,6 +4119,9 @@ msgstr "작업 지시가 마감됨"
 
 msgid "The job opens with your clock running."
 msgstr "작업 지시가 열리면서 시계가 실행됩니다."
+
+msgid "The job's partial ID tags, newest first"
+msgstr ""
 
 msgid "The jobs and parts that make up this run."
 msgstr "이 실행을 구성하는 작업 지시와 부품입니다."
@@ -4559,6 +4592,15 @@ msgstr "보기 또는 열기"
 
 msgid "View Traceability"
 msgstr "추적성 보기"
+
+msgid "Void"
+msgstr ""
+
+msgid "Void {tagNumber}"
+msgstr ""
+
+msgid "Voided"
+msgstr ""
 
 msgid "Wait for the files to upload"
 msgstr "파일 업로드가 끝날 때까지 기다리세요"
