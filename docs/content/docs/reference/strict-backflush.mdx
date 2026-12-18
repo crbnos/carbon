@@ -5,7 +5,7 @@ description: Backflush each material only from the storage unit on its material 
 
 By default, a <Term>backflush</Term> that finds its material's storage unit short takes the rest from another storage unit with stock. **Strict backflush** turns that off: each material is drawn only from the **Pull From** storage unit on its material line, so on-hand stays correct per storage unit.
 
-<Screenshot label="Settings, Items page, Strict Backflush card with Strict backflush is on, Prevent negative stock on, and the active-methods and open-jobs gap rows" />
+<Screenshot label="Settings, Items page, Strict Backflush card with Use strict backflush on, Prevent negative stock on, and the active-methods and open-jobs gap rows" />
 
 ## Turn it on
 
@@ -16,7 +16,7 @@ You need permission to update settings.
     Open **Settings → Items** and find the **Strict Backflush** card under Bill of Materials.
   </Step>
   <Step>
-    Turn on the first switch. It reads **"Strict backflush is on"**. Nothing asks for confirmation, and no existing method or job changes.
+    Turn on **Use strict backflush**. Nothing asks for confirmation, and no existing method or job changes.
   </Step>
   <Step>
     Choose **Prevent negative stock** (on by default). On, an operation or job that would take its storage unit below zero is stopped until the stock is there. Off, the storage unit goes below zero and the work still completes.
