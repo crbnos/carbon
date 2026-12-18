@@ -17,6 +17,10 @@ import type {
   DocumentTemplateType
 } from "@carbon/documents/template";
 import { toDocumentTemplate } from "@carbon/documents/template";
+import {
+  getJobOperationIssueScope,
+  getPickOrder
+} from "@carbon/lib/production/material-issue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -30,6 +34,11 @@ import {
 } from "#/services/line-feed";
 
 export type { SuggestedAllocationLot };
+export {
+  getAvailableTrackedEntities,
+  getJobOperationIssueScope,
+  getPickOrder
+} from "@carbon/lib/production/material-issue";
 
 /**
  * Load a stored document template as a `DocumentTemplate | null` to pass to a
@@ -57,36 +66,6 @@ export const inventoryAdjustmentValidator = z.object({
   entryType: z.enum(["Positive Adjmt.", "Negative Adjmt."]),
   quantity: zfd.numeric(z.number().min(1, { message: "Quantity is required" }))
 });
-
-/**
- * Where a job operation draws stock: its job's location and stock stripes, in
- * draw order (its project's stock first when the project has project stock,
- * then common stock). One read, plus one for a job charged to a project.
- */
-export async function getJobOperationIssueScope(
-  client: SupabaseClient<Database>,
-  args: { jobOperationId: string; companyId: string }
-): Promise<{ locationId: string | null; stripes: (string | null)[] }> {
-  const operation = await client
-    .from("jobOperation")
-    .select("job(locationId, projectId)")
-    .eq("id", args.jobOperationId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
-  const job = operation.data?.job;
-  const project = job?.projectId
-    ? await client
-        .from("project")
-        .select("projectStock")
-        .eq("id", job.projectId)
-        .eq("companyId", args.companyId)
-        .maybeSingle()
-    : null;
-  return {
-    locationId: job?.locationId ?? null,
-    stripes: project?.data?.projectStock ? [job!.projectId, null] : [null]
-  };
-}
 
 /** An item's id, plus every revision of it when it is a Material. */
 async function getIssueItemIds(
@@ -289,61 +268,6 @@ export async function getCompany(
     },
     error: null
   };
-}
-
-/**
- * Available tracked entities for an item at a location, one row per entity, with
- * its bin, on-hand, and FEFO/FIFO order keys — for the shared TrackedEntityPicker.
- * `excludeLineside` drops lineside (work-center) bins; `excludeNonNettable` drops
- * non-nettable bins (a quarantine area); `excludeAllocated` nets out quantities
- * already allocated to other non-cancelled picking lines.
- */
-export async function getAvailableTrackedEntities(
-  client: SupabaseClient<Database>,
-  args: {
-    itemId: string;
-    companyId: string;
-    locationId: string;
-    excludeLineside?: boolean;
-    excludeNonNettable?: boolean;
-    excludeAllocated?: boolean;
-    excludeLineId?: string | null;
-    sortMethod?: Database["public"]["Enums"]["pickMethodSortMethod"];
-    // The stock stripes to list, in draw order: a project id, or null for
-    // common stock. Common stock only when omitted.
-    projectIds?: (string | null)[];
-  }
-) {
-  return client.rpc("get_available_tracked_entities", {
-    p_item_id: args.itemId,
-    p_company_id: args.companyId,
-    p_location_id: args.locationId,
-    p_exclude_lineside: args.excludeLineside ?? false,
-    p_exclude_allocated: args.excludeAllocated ?? false,
-    p_exclude_line_id: args.excludeLineId ?? undefined,
-    p_sort_method: args.sortMethod ?? undefined,
-    // A null element is common stock; the generated type cannot say so.
-    p_project_ids: args.projectIds as string[] | undefined,
-    p_exclude_non_nettable: args.excludeNonNettable ?? false
-  });
-}
-
-/**
- * The configured tracked-entity pick order for an item at a location, used as
- * the picker's default sort. Falls back to "Default" (smart) when unset.
- */
-export async function getPickOrder(
-  client: SupabaseClient<Database>,
-  args: { itemId: string; locationId: string; companyId: string }
-): Promise<Database["public"]["Enums"]["pickMethodSortMethod"]> {
-  const { data } = await client
-    .from("pickMethod")
-    .select("sortMethod")
-    .eq("itemId", args.itemId)
-    .eq("locationId", args.locationId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
-  return data?.sortMethod ?? "Default";
 }
 
 export type PickingListRecommendation = {

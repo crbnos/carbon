@@ -36,7 +36,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
-- The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
+- Shop-floor writes shared with the MES: `packages/lib/src/production/` (timer, completion, issue, step record). A key names its operator (`floorContext`); `floorError` names refusals.
 - A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
 
 ## Domain terms
@@ -67,7 +67,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 
 - sales — `convertSalesOrderLinesToJobs` makes jobs from order lines.
 - items — Get Method copies the item's make method; strict backflush checks a method's Pull From at activation.
-- inventory — the `issue` posting consumes materials; `issueJobMaterial` runs it for `issuable` jobs; a receipt of an outside processing line restates its operation and locks the job.
+- inventory — the `issue` posting consumes materials; `issueItemToJob` runs it for `issuable` jobs; a receipt of an outside processing line restates its operation and locks the job.
 - purchasing — release raises a PO for outside operations (`purchaseOrderFromJob`); planning shares the worklist and planned orders.
 - accounting — `closeJob` writes the remaining WIP off as variance; a job with a fixed asset target completes to an asset, not to stock.
 - resources — work centers, shifts, abilities and maintenance.

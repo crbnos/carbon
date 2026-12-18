@@ -5,7 +5,8 @@
 // The Rental Site of an agreement: an Active agreement may change it through
 // `setRentalAgreementTerm` (its other terms stay locked), the new site is the
 // bill-to and ship-to of every invoice drafted after, and a site of another customer is
-// refused on insert, on a Draft and on an Active agreement alike.
+// refused on insert, on a Draft and on an Active agreement alike. The
+// customer PO follows the same rule: every invoice drafted copies it.
 //
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { seedBatch } from "@tests/helpers/company";
@@ -178,6 +179,42 @@ test("a site changed on an Active agreement bills and ships only the invoices dr
     second: { billTo: secondSite, shipTo: secondSite },
     agreement: secondSite
   });
+});
+
+test("a customer PO changed on an Active agreement is on only the invoices drafted after it", async ({
+  client,
+  db
+}) => {
+  const rental = await createRental(db);
+  const ctx = await contextOf(rental, client);
+  const setPo = (value: string) =>
+    sales.setRentalAgreementTerm(ctx, {
+      id: rental.agreementId,
+      field: "customerReference",
+      value
+    });
+  const invoicePo = async (invoiceId: string) =>
+    (
+      await db
+        .selectFrom("salesInvoice")
+        .select("customerReference")
+        .where("id", "=", invoiceId)
+        .where("companyId", "=", rental.companyId)
+        .executeTakeFirstOrThrow()
+    ).customerReference;
+
+  expect(await setPo("PO-1001")).toBeOk();
+  const first = await draftInvoice(rental);
+  expect(await setPo("PO-2002")).toBeOk();
+  const second = await draftInvoice(rental);
+  expect(await setPo("")).toBeOk();
+  const third = await draftInvoice(rental);
+
+  expect({
+    first: await invoicePo(first),
+    second: await invoicePo(second),
+    third: await invoicePo(third)
+  }).toEqual({ first: "PO-1001", second: "PO-2002", third: null });
 });
 
 test("an Active agreement refuses a change to a locked term such as the billing cycle", async ({

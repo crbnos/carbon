@@ -14,7 +14,12 @@ import type {
   DocumentTemplate,
   DocumentTemplateType
 } from "./schema";
-import { blockSchema, headerPartsSchema, valueEditsSchema } from "./schema";
+import {
+  blockSchema,
+  headerPartsSchema,
+  type ValueEdits,
+  valueEditsSchema
+} from "./schema";
 import { getTextEntries } from "./texts";
 import type { TextEntry } from "./texts/types";
 import { type TextProblem, validateTemplateText } from "./texts/validate";
@@ -115,10 +120,54 @@ export const DOCUMENT_EDIT_TYPES = [
   "stockTransfer",
   "jobTraveler",
   "issue",
-  "productionRecord"
-] as const satisfies readonly DocumentTemplateType[];
+  "productionRecord",
+  "rentalAgreementInvoice"
+] as const;
 
 export type DocumentEditType = (typeof DOCUMENT_EDIT_TYPES)[number];
+
+/** The template each edit prints with. A rental agreement's edit prints its invoices. */
+const DOCUMENT_EDIT_TEMPLATE_TYPES: Record<
+  DocumentEditType,
+  DocumentTemplateType
+> = {
+  purchaseOrder: "purchaseOrder",
+  purchaseReturnOrder: "purchaseReturnOrder",
+  purchasingRfq: "purchasingRfq",
+  quote: "quote",
+  salesOrder: "salesOrder",
+  salesReturnOrder: "salesReturnOrder",
+  salesInvoice: "salesInvoice",
+  packingSlip: "packingSlip",
+  stockTransfer: "stockTransfer",
+  jobTraveler: "jobTraveler",
+  issue: "issue",
+  productionRecord: "productionRecord",
+  rentalAgreementInvoice: "salesInvoice"
+};
+
+/** The template type an edit type prints with. */
+export function documentEditTemplateType(
+  documentType: DocumentEditType
+): DocumentTemplateType {
+  return DOCUMENT_EDIT_TEMPLATE_TYPES[documentType];
+}
+
+/** Values an edit type keeps as each record prints them, though its template lets one document change them. */
+const EDIT_TYPE_LOCKED_TOKENS: Partial<
+  Record<DocumentEditType, readonly string[]>
+> = {
+  // Each invoice the agreement drafts prints its own dates.
+  rentalAgreementInvoice: ["invoice.dateIssued", "invoice.dateDue"]
+};
+
+/** The values an edit of this type cannot change: its template's locked ones and its own. */
+export function editLockedTokens(documentType: DocumentEditType): Set<string> {
+  return new Set([
+    ...lockedTokens(documentEditTemplateType(documentType)),
+    ...(EDIT_TYPE_LOCKED_TOKENS[documentType] ?? [])
+  ]);
+}
 
 export function isDocumentEditType(type: string): type is DocumentEditType {
   return (DOCUMENT_EDIT_TYPES as readonly string[]).includes(type);
@@ -383,13 +432,14 @@ export function isEmptyDocumentEdit(edit: DocumentEdit): boolean {
  * this document cannot fix it, and it must not stop the document's save.
  */
 export function validateDocumentEdit(
-  documentType: DocumentTemplateType,
+  documentType: DocumentEditType,
   template: Pick<DocumentTemplate, "blocks" | "settings">,
   edit: DocumentEdit
 ): TextProblem[] {
+  const templateType = documentEditTemplateType(documentType);
   const printed = applyDocumentEdit(template, edit);
   return [
-    ...layoutProblems(documentType, template, edit),
+    ...layoutProblems(templateType, template, edit),
     ...hiddenBlockProblems(template, edit),
     ...editTextProblems(documentType, template, edit, printed)
   ];
@@ -466,16 +516,21 @@ function layoutProblems(
 }
 
 function editTextProblems(
-  documentType: DocumentTemplateType,
+  documentType: DocumentEditType,
   template: Pick<DocumentTemplate, "blocks" | "settings">,
   edit: DocumentEdit,
   printed: Pick<DocumentTemplate, "blocks" | "settings">
 ): TextProblem[] {
-  return validateTemplateText({
-    documentType,
-    blocks: printed.blocks,
-    settings: printed.settings
-  }).filter(({ blockId, code, field }) => {
+  // Template type and locks both from the edit type, so no caller can check
+  // an edit without its locks.
+  return validateTemplateText(
+    {
+      documentType: documentEditTemplateType(documentType),
+      blocks: printed.blocks,
+      settings: printed.settings
+    },
+    { locked: editLockedTokens(documentType) }
+  ).filter(({ blockId, code, field }) => {
     if (code === "valueLocked") return true;
     if (blockId === "document") {
       return (
@@ -544,7 +599,8 @@ export async function editToPrint(args: {
   if (!draft) return { refused: "Invalid document" };
 
   const template = await args.readTemplate();
-  const edit = diffDocumentEdit(documentType, template, draft);
+  const templateType = documentEditTemplateType(documentType);
+  const edit = diffDocumentEdit(templateType, template, draft);
   const problems = validateDocumentEdit(documentType, template, edit).filter(
     (problem) => isDownload || isFigureProblem(problem)
   );
@@ -564,28 +620,37 @@ export async function editToPrint(args: {
  * refuses these, so one here predates a variable being locked.
  */
 export function withoutLockedValues(
-  documentType: DocumentTemplateType,
+  documentType: DocumentEditType,
   edit: DocumentEdit
 ): DocumentEdit {
   const valueEdits = edit.settings.valueEdits;
   if (!valueEdits) return edit;
-  const locked = lockedTokens(documentType);
-  const allowed = (values: Record<string, string> = {}) =>
-    Object.fromEntries(
-      Object.entries(values).filter(([token]) => !locked.has(token))
-    );
   return {
     ...edit,
     settings: {
       ...edit.settings,
-      valueEdits: {
-        document: allowed(valueEdits.document),
-        rows: Object.fromEntries(
-          Object.entries(valueEdits.rows ?? {})
-            .map(([key, values]) => [key, allowed(values)] as const)
-            .filter(([, values]) => Object.keys(values).length > 0)
-        )
-      }
+      valueEdits: withoutLockedValueEdits(documentType, valueEdits)
     }
+  };
+}
+
+/** Value edits without any value an edit of this type may not change; a row
+ *  left with none is dropped. */
+export function withoutLockedValueEdits(
+  documentType: DocumentEditType,
+  valueEdits: ValueEdits
+): ValueEdits {
+  const locked = editLockedTokens(documentType);
+  const allowed = (values: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(values).filter(([token]) => !locked.has(token))
+    );
+  return {
+    document: valueEdits.document && allowed(valueEdits.document),
+    rows: Object.fromEntries(
+      Object.entries(valueEdits.rows ?? {})
+        .map(([key, values]) => [key, allowed(values)] as const)
+        .filter(([, values]) => Object.keys(values).length > 0)
+    )
   };
 }

@@ -138,7 +138,13 @@ const operationsBlock = z.object({
   ...baseFields,
   type: z.literal("operations"),
   /** Print the full work instructions / procedure steps under each operation. */
-  showWorkInstructions: z.boolean().default(false)
+  showWorkInstructions: z.boolean().default(false),
+  /**
+   * Print each operation's QR codes: Setup, Labor, Machine and Complete, or
+   * Open in MES on a batched operation. A shop that does not scan turns them
+   * off; the batch heading and its instruction still print.
+   */
+  showQrCodes: z.boolean().default(true)
 });
 /** Issue built-ins (data-bound; render the existing bespoke content). */
 const issueDetailsBlock = builtInBlock("issueDetails");

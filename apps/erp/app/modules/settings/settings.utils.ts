@@ -22,6 +22,7 @@ import {
 import { isIssueLocked } from "~/modules/quality/quality.models";
 import {
   isQuoteLocked,
+  isRentalAgreementLocked,
   isSalesOrderLocked,
   isSalesReturnOrderLocked
 } from "~/modules/sales/sales.models";
@@ -55,7 +56,8 @@ export interface DocumentEditRecord {
     | "shipment"
     | "stockTransfer"
     | "job"
-    | "nonConformance";
+    | "nonConformance"
+    | "rentalAgreement";
   readableId: string;
   isLocked: (status: string | null | undefined) => boolean;
   notesColumn: "externalNotes" | "notes" | "content" | null;
@@ -192,6 +194,14 @@ export const DOCUMENT_EDIT_RECORDS: Record<
     table: "job",
     readableId: "jobId",
     isLocked: () => false,
+    notesColumn: null
+  },
+  // One edit per agreement: every invoice it drafts afterwards starts from it.
+  // The agreement's notes are internal text, so its edit has no Notes column.
+  rentalAgreementInvoice: {
+    table: "rentalAgreement",
+    readableId: "rentalAgreementId",
+    isLocked: isRentalAgreementLocked,
     notesColumn: null
   }
 };

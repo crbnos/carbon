@@ -57,6 +57,7 @@ import type { RentalAgreement, RentalAgreementRouteData } from "./types";
 
 type Term =
   | "customerId"
+  | "customerReference"
   | "customerLocationId"
   | "salesPersonId"
   | "locationId"
@@ -215,8 +216,9 @@ const RentalAgreementProperties = () => {
     !["Draft", "Active"].includes(agreement.status ?? "") ||
     !permissions.has({ "sales.rentalAgreements": "Edit" });
 
-  // Payment terms, tax and the Rental Site are read when each invoice is
-  // drafted, so they stay editable while Active, like Invoicing.
+  // Payment terms, the customer PO, tax and the Rental Site are read when
+  // each invoice is drafted, so they stay editable while Active, like
+  // Invoicing.
   const invoiceTermHelper =
     agreement.status === "Active" && !isInvoicingReadOnly
       ? t`Applies to invoices drafted from now on`
@@ -301,6 +303,23 @@ const RentalAgreementProperties = () => {
           isReadOnly={isDisabled}
           onChange={(value) => {
             if (value?.value) onUpdate("customerId", value.value);
+          }}
+        />
+      </PropertyForm>
+      <PropertyForm
+        name="customerReference"
+        value={agreement.customerReference}
+      >
+        <InputControlled
+          name="customerReference"
+          label={t`Customer PO`}
+          size="sm"
+          inline
+          isReadOnly={isInvoicingReadOnly}
+          helperText={invoiceTermHelper}
+          value={agreement.customerReference ?? ""}
+          onBlur={(e) => {
+            onUpdate("customerReference", e.target.value.trim() || null);
           }}
         />
       </PropertyForm>

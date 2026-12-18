@@ -5666,19 +5666,20 @@ const rentalBooleanTerms = new Set<string>([
 // Read when each invoice is drafted (the Rental Site is its ship-to), so
 // changing them on an Active agreement changes only the invoices not drafted
 // yet.
-const rentalActiveTerms = new Set<string>([
+const rentalActiveTerms = [
   "paymentTermId",
+  "customerReference",
   "taxPercent",
   "taxCodeId",
   "customerLocationId"
-]);
+] as const;
 
 /**
  * Set one term of a rental agreement.
  *
  * @remarks
  * A Draft agreement takes any term. An Active one takes only the payment
- * terms, the tax code, the tax percent and the Rental Site: they apply to the
+ * terms, the customer PO, the tax code, the tax percent and the Rental Site: they apply to the
  * invoices drafted from then on, and invoices already drafted keep theirs.
  * The Rental Site must be a location of the agreement's customer. The terms are checked as a whole (an end date after the start, a purchase
  * option reasonably certain needs an end date), so the stored terms are
@@ -5704,13 +5705,15 @@ export const setRentalAgreementTerm = defineServiceFn({
     const companyId = ctx.company.id;
     const agreement = await service.ownRentalAgreement(ctx, id);
     if (agreement instanceof Error) return agreement;
-    const isActiveTerm =
-      agreement.status === "Active" && rentalActiveTerms.has(field);
-    if (agreement.status !== "Draft" && !isActiveTerm) {
+    const activeTerm =
+      agreement.status === "Active"
+        ? rentalActiveTerms.find((term) => term === field)
+        : undefined;
+    if (agreement.status !== "Draft" && !activeTerm) {
       return new RuleRefusal({
         message:
           agreement.status === "Active"
-            ? "Only the payment terms, tax and Rental Site of an Active rental agreement can be changed"
+            ? "Only the payment terms, customer PO, tax and Rental Site of an Active rental agreement can be changed"
             : "Only a Draft rental agreement's terms can be edited"
       });
     }
@@ -5720,6 +5723,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       unknown
     > = {
       customerId: agreement.customerId,
+      customerReference: agreement.customerReference,
       customerLocationId: agreement.customerLocationId,
       customerContactId: agreement.customerContactId,
       salesPersonId: agreement.salesPersonId,
@@ -5824,23 +5828,31 @@ export const setRentalAgreementTerm = defineServiceFn({
       ...data
     } = validation.data;
 
-    // A tax code, its rate, the payment terms and the Rental Site are read
+    // A tax code, its rate, the payment terms, the PO and the Rental Site are read
     // when each invoice is drafted; an Active agreement writes only those.
-    const update = isActiveTerm
+    const activeTermUpdate = (term: (typeof rentalActiveTerms)[number]) => {
+      switch (term) {
+        case "paymentTermId":
+          return { paymentTermId: data.paymentTermId ?? null };
+        case "customerReference":
+          return { customerReference: data.customerReference ?? null };
+        case "customerLocationId":
+          return { customerLocationId: data.customerLocationId ?? null };
+        case "taxPercent":
+        case "taxCodeId":
+          return {
+            taxPercent: data.taxPercent,
+            taxCodeId: (terms.taxCodeId as string | null) ?? null
+          };
+      }
+    };
+    const update = activeTerm
       ? await service.updateRentalAgreementInvoiceTerms(client, {
           id,
           companyId,
           updatedBy: ctx.auditUserId,
           customerId: agreement.customerId ?? "",
-          terms:
-            field === "paymentTermId"
-              ? { paymentTermId: data.paymentTermId ?? null }
-              : field === "customerLocationId"
-                ? { customerLocationId: data.customerLocationId ?? null }
-                : {
-                    taxPercent: data.taxPercent,
-                    taxCodeId: (terms.taxCodeId as string | null) ?? null
-                  }
+          terms: activeTermUpdate(activeTerm)
         })
       : await service.updateRentalAgreement(client, {
           ...data,
@@ -6472,7 +6484,10 @@ export const previewRentalAgreementInvoice = defineServiceFn({
  *
  * @remarks
  * One Draft invoice for the next N periods of each unit and the unbilled
- * charges dated today or earlier. Never posted or sent on its own. A fixed
+ * charges dated today or earlier. Under an Invoicing mode that posts, the
+ * daily run posts and sends it on its first period's due date (`automateOn`),
+ * unless its lines need review as the run's own would; a person may post it
+ * sooner. Under Draft Only or Manual it stays a draft. A fixed
  * term takes at most the periods left; an open-ended agreement at most 12.
  * A unit treated as a sale is left out: its periods bill on their due dates.
  * N = 0 bills the due charges alone, and only when no period is left.
@@ -6481,6 +6496,7 @@ export const previewRentalAgreementInvoice = defineServiceFn({
  * refused and writes nothing. Periods and charges alone do not need it.
  *
  * @param fromPeriodStart - Required when periods > 0: the first period you expect to bill (YYYY-MM-DD), the earliest periodStart of a Pending, non-adjustment billing period (sales_getRentalBillingPeriods) of a unit not treated as a sale. Omit it or send null for charges alone (periods = 0). When another period would be billed first (an earlier call billed it), the call is refused, so a retry never bills later periods.
+ * @param schedule - Default true: under an Invoicing mode that posts, the daily run posts and sends it on its first period's due date. False leaves it a draft a person posts, held so the run never takes it; under Draft Only or Manual it is a draft either way.
  *
  * @mcp
  */
@@ -6488,7 +6504,8 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
   input: z.object({
     rentalAgreementId: z.string(),
     periods: z.number().int().min(0),
-    fromPeriodStart: z.string().nullable().optional()
+    fromPeriodStart: z.string().nullable().optional(),
+    schedule: z.boolean().optional()
   }),
   permission: {
     "sales.rentalAgreements": "Edit",

@@ -24,7 +24,7 @@ import { buildSalesInvoiceVars, salesInvoiceBlockRegistry } from "./blocks";
 import { documentChrome } from "./blocks/documentChrome";
 import { DocumentPage } from "./blocks/DocumentPage";
 
-interface SalesInvoicePDFProps extends PDF {
+export interface SalesInvoicePDFProps extends PDF {
   valueCollector?: ValueCollector;
   salesInvoice: Database["public"]["Views"]["salesInvoices"]["Row"];
   salesInvoiceLines: Database["public"]["Views"]["salesInvoiceLines"]["Row"][];
@@ -102,9 +102,8 @@ const SalesInvoicePDF = ({
       shippingMethods,
       shippingTerms,
       company,
-      currencyCode,
       formats,
-      numberFormatter,
+      currencyDecimals,
       sellerRegistration
     })
   );

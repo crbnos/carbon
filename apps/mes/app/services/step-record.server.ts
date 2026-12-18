@@ -12,16 +12,12 @@ import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
 import { batchTrigger } from "@carbon/jobs";
+import { recordStep as recordStepResult } from "@carbon/lib/production/step-record";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import { stepRecordValidator } from "#/services/models";
-import {
-  abilityBlockRefusal,
-  completeAllStepsForUnit,
-  getCorrectionSuggestion,
-  insertAttributeRecord
-} from "#/services/operations.service";
+import { completeAllStepsForUnit } from "#/services/operations.service";
 import { resolveWorkUnit } from "#/services/work-unit.server";
 
 const log = getLogger("mes");
@@ -62,70 +58,21 @@ export async function recordStep(
     userId
   }: { request: Request; companyId: string; userId: string }
 ) {
-  const serviceRole = deps.client;
   const formData = await request.formData();
   const validation = await validator(stepRecordValidator).validate(formData);
 
   if (validation.error) {
     return validationError(validation.error);
   }
-  const { trackedEntityId, ...record } = validation.data;
 
-  // A missing step is left to insertAttributeRecord's not-found refusal.
-  const step = await serviceRole
-    .from("jobOperationStep")
-    .select("operationId")
-    .eq("id", record.jobOperationStepId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-
-  // A serial step is recorded for an open unit the request names; its index
-  // is that unit's place in the axis. A tablet on an older page sends only
-  // the index: on a first operation that still names the unit.
-  const work = step.data
-    ? await resolveWorkUnit({
-        client: serviceRole,
-        companyId,
-        operationId: step.data.operationId,
-        requestedUnitId: trackedEntityId,
-        legacyUnitIndex: trackedEntityId ? undefined : record.index,
-        mode: "require"
-      })
-    : null;
-  if (work?.kind === "refuse") {
-    return data({}, await flash(request, error(null, work.message)));
-  }
-  const index = work?.kind === "unit" ? work.unitIndex : record.index;
-
-  const refusal = step.data
-    ? await abilityBlockRefusal(serviceRole, {
-        operationId: step.data.operationId,
-        employeeId: userId,
-        companyId
-      })
-    : null;
-  if (refusal) {
-    return data({}, await flash(request, error(null, refusal)));
-  }
-
-  const attributeRecord = await insertAttributeRecord(deps.db(), {
-    ...record,
-    index,
-    companyId,
-    createdBy: userId
-  });
-
-  if (attributeRecord.refusal) {
-    return data({}, await flash(request, error(null, attributeRecord.refusal)));
-  }
-
-  if (attributeRecord.error) {
+  const recorded = await recordStepResult(
+    { serviceRole: deps.client, db: deps.db },
+    { ...validation.data, companyId, userId }
+  );
+  if (!recorded.ok) {
     return data(
       {},
-      await flash(
-        request,
-        error(attributeRecord.error, "Failed to record attribute")
-      )
+      await flash(request, error(recorded.cause ?? null, recorded.message))
     );
   }
 
@@ -134,23 +81,13 @@ export async function recordStep(
   // (unassigned) on the operation's first step. The operator builds unit by unit
   // and never scans these. A backflush failure (e.g. insufficient stock) never
   // blocks the record; the part just stays manually issuable.
-  await queueStepRecordBackflush([record.jobOperationStepId], {
+  await queueStepRecordBackflush([validation.data.jobOperationStepId], {
     companyId,
     userId
   });
 
-  // A result mapped to a correction asks the operator to confirm it.
-  const correction = await getCorrectionSuggestion(serviceRole, {
-    jobOperationStepId: record.jobOperationStepId,
-    index,
-    value: record.value,
-    numericValue: record.numericValue,
-    booleanValue: record.booleanValue,
-    companyId
-  });
-
   return data(
-    { success: true, correction },
+    { success: true, correction: recorded.correction },
     await flash(request, success("Attribute recorded successfully"))
   );
 }

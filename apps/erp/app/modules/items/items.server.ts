@@ -150,8 +150,9 @@ export const setItemTrackingType = defineServiceFn({
 });
 
 /**
- * Change items' name, description, manufacturer part number, unit of measure
- * or whether each is a kit of loose parts.
+ * Change items' name, description, manufacturer part number, unit of measure,
+ * whether each is a kit of loose parts, or whether an operator may take a
+ * scrapped one's replacement from the shelf.
  *
  * @remarks
  * A field left out is unchanged; every item gets the same value. A
@@ -172,6 +173,12 @@ export const setItemFields = defineServiceFn({
       .optional()
       .describe(
         "A kit: a container of loose parts, such as a tote. The line feed shows it as a kit, and Scrap parts lists the parts inside it, wherever it is stored."
+      ),
+    operatorPicksScrapReplacement: z
+      .boolean()
+      .optional()
+      .describe(
+        "An operator who scraps this untracked part may take its replacement from the shelf (line-side stock such as kanban parts). Off: the scrapJobPart posting refuses Shelf and the water spider brings it."
       )
   }),
   permission: service.itemRule("Edit", { id: "ids" }),
@@ -2049,7 +2056,8 @@ export const createRevision = defineServiceFn({
       replenishmentSystem: z.enum(["Buy", "Make", "Buy and Make"]),
       sourcingType: z.enum(["Specified", "Drop Ship", "Ship from Inventory"]),
       thumbnailPath: z.string().nullable(),
-      looseKit: z.boolean().optional()
+      looseKit: z.boolean().optional(),
+      operatorPicksScrapReplacement: z.boolean().optional()
     }),
     revision: z.string(),
     active: z.boolean().optional()

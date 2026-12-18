@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { expect } from "@carbon/testing/helpers";
 import { mesPage } from "../context.ts";
 import { test } from "../test.ts";
 
@@ -27,7 +28,7 @@ test.describe("users.console-mode", () => {
 
       // A console session is sent to the MES; this one opens the ERP page.
       await carbon.app.goto("/x/settings/people");
-      await ui.sees("Console mode is enabled");
+      await expect(ui.switch("Use console mode")).toBeChecked();
     } finally {
       await carbon.settings.disableConsoleMode();
     }

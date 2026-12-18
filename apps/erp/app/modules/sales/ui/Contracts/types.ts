@@ -9,6 +9,7 @@ import type {
   ContractRevenueRow,
   RevenueMonth
 } from "@carbon/utils/contract-revenue";
+import type { SalesInvoiceStateFields } from "~/modules/invoicing/invoicing.utils";
 import type {
   getContractAmendments,
   getContractInvoiceSchedule,
@@ -62,9 +63,7 @@ export type ContractInvoiceLinks = Record<
   {
     id: string;
     invoiceId: string;
-    status: Enums["salesInvoiceStatus"];
-    automationHoldReason: string | null;
-  }
+  } & SalesInvoiceStateFields
 >;
 
 /** The credit memo a cancellation credit row sits on, keyed by memo id. */

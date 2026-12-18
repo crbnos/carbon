@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 //
-// A workflow issues an item to a job through `issueJobMaterial`: it finds the
+// A workflow issues an item to a job through `issueItemToJob`: it finds the
 // job's line for the item, checks stock, takes batches in pick order, and
 // says what it issued. A refusal changes nothing.
 
@@ -23,7 +23,7 @@ import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe, vi } from "vitest";
-import { issueJobMaterial } from "~/modules/production/production.server";
+import { issueItemToJob } from "~/modules/production/production.server";
 
 type Tracking = "Inventory" | "Batch" | "Serial";
 type JobStatus = "Ready" | "Completed";
@@ -225,7 +225,7 @@ describe("issue material to a job", () => {
   test("issues 5 of an untracked item to a Ready job and returns id and summary", async () => {
     const s = await scenario("untracked");
 
-    const result = await issueJobMaterial(planner(), {
+    const result = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 5
@@ -245,7 +245,7 @@ describe("issue material to a job", () => {
     await s.addLot("LOT-B", 10, later);
     await s.addLot("LOT-A", 3, soon);
 
-    const result = await issueJobMaterial(planner(), {
+    const result = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 5
@@ -264,7 +264,7 @@ describe("issue material to a job", () => {
     await s.addLot("LOT-A", 3, soon);
     await s.addLot("LOT-B", 1, later);
 
-    const result = await issueJobMaterial(planner(), {
+    const result = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 5
@@ -294,7 +294,7 @@ describe("issue material to a job", () => {
       .executeTakeFirstOrThrow();
     await s.addLine(second.id);
 
-    const refused = await issueJobMaterial(planner(), {
+    const refused = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 5
@@ -307,7 +307,7 @@ describe("issue material to a job", () => {
     });
     expect(await s.consumed()).toEqual({});
 
-    const named = await issueJobMaterial(planner(), {
+    const named = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 5,
@@ -321,7 +321,7 @@ describe("issue material to a job", () => {
   test("refuses a Serial item", async () => {
     const s = await scenario("serial", { tracking: "Serial" });
 
-    const result = await issueJobMaterial(planner(), {
+    const result = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 1
@@ -336,7 +336,7 @@ describe("issue material to a job", () => {
   test("refuses a Completed job", async () => {
     const s = await scenario("completed", { status: "Completed" });
 
-    const result = await issueJobMaterial(planner(), {
+    const result = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 5
@@ -353,7 +353,7 @@ describe("issue material to a job", () => {
   test("refuses an over-issue", async () => {
     const s = await scenario("over");
 
-    const result = await issueJobMaterial(planner(), {
+    const result = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 6
@@ -380,7 +380,7 @@ describe("issue material to a job", () => {
       { table: "jobMaterial", id: s.line.id },
       [0, 1].map(
         () => (db: Company["db"]) =>
-          issueJobMaterial(
+          issueItemToJob(
             as.employee({ "production.jobs": "all" }, { pg: db }),
             { jobId: s.jobId, itemId: s.itemId, quantity: 3 }
           )
@@ -441,14 +441,14 @@ describe("issue material to a job", () => {
     const holder = await connect();
     const connections = [await connect(), await connect()];
     const pids = await Promise.all(connections.map(backendPid));
-    const started: ReturnType<typeof issueJobMaterial>[] = [];
+    const started: ReturnType<typeof issueItemToJob>[] = [];
     await holder.transaction().execute(async (trx) => {
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${untrackedDrawLockKey(f.companyId, f.locationId, s.itemId)}, 0))`.execute(
         trx
       );
       started.push(
         ...[s.jobId, other.jobId].map((jobId, i) =>
-          issueJobMaterial(
+          issueItemToJob(
             as.employee({ "production.jobs": "all" }, { pg: connections[i]! }),
             { jobId, itemId: s.itemId, quantity: 4 }
           )
@@ -481,7 +481,7 @@ describe("issue material to a job", () => {
   test("refuses an untracked item the location holds less of", async () => {
     const s = await scenario("no-stock", { onHand: 2 });
 
-    const result = await issueJobMaterial(planner(), {
+    const result = await issueItemToJob(planner(), {
       jobId: s.jobId,
       itemId: s.itemId,
       quantity: 5
@@ -497,7 +497,7 @@ describe("issue material to a job", () => {
   test("refuses a caller without production.jobs Edit", async () => {
     const s = await scenario("viewer");
 
-    const result = await issueJobMaterial(
+    const result = await issueItemToJob(
       as.employee({ "production.jobs": ["view"] }),
       { jobId: s.jobId, itemId: s.itemId, quantity: 5 }
     );

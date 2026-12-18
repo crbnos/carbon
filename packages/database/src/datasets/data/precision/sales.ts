@@ -1258,6 +1258,7 @@ export const RENTAL_AGREEMENTS: RentalAgreementSpec[] = [
   {
     key: "active",
     customer: "Dominion Ag Equipment",
+    customerReference: "DAE-30562",
     primaryContact: "Bertrand",
     contacts: [{ contact: "Holloway", role: "Site contact" }],
     status: "Active",

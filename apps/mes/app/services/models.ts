@@ -117,11 +117,7 @@ export const convertEntityValidator = z.object({
   quantity: z.coerce.number().positive().default(1)
 });
 
-/**
- * The trigger `listValue` that maps a failed Inspection step; the ERP writes it
- * (`inspectionFailedResult` in the items module's models).
- */
-export const inspectionFailedResult = "Failed";
+export { inspectionFailedResult } from "@carbon/lib/production/shop-floor";
 
 // The photos of an Inspection step, already uploaded under the step's folder.
 // Whether each one exists, is an image and is enough is the server's decision
@@ -508,9 +504,8 @@ export const scrapPartsValidator = z.object({
       .min(1, { message: "Pick a part" })
   ),
   scrapReasonId: z.string().min(1, { message: "Pick a reason" }),
-  // The posting also takes "Shelf", but an operator stays at the station: the
-  // water spider brings every replacement.
-  replacement: z.literal("Water Spider"),
+  // The scrapJobPart posting decides which parts may come off the shelf.
+  replacement: z.enum(["Shelf", "Water Spider"]),
   notes: zfd.text(z.string().optional()),
   idempotencyKey: z.string().min(1)
 });

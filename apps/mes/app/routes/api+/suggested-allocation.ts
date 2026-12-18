@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { suggestLotsAtLocation } from "@carbon/lib/production/material-issue";
 import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
 import { getJobOperationIssueScope } from "#/services/inventory.service";
-import { suggestIssueLots } from "#/services/issue.server";
 
 /**
  * On-the-fly batch/lot suggestion for issuing a tracked material with no picking
@@ -38,7 +38,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     : url.searchParams.get("locationId");
   if (!locationId) return { data: [], error: null };
 
-  const data = await suggestIssueLots(getDatabaseClient(), {
+  const data = await suggestLotsAtLocation(getDatabaseClient(), {
     itemId,
     companyId,
     locationId,
