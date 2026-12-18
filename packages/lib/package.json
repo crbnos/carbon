@@ -45,6 +45,7 @@
     "./production/event-writes": "./src/production/event-writes.ts",
     "./production/floor": "./src/production/floor.ts",
     "./production/inspection-results": "./src/production/inspection-results.ts",
+    "./production/issue-lots.server": "./src/production/issue-lots.server.ts",
     "./production/material-issue": "./src/production/material-issue.ts",
     "./production/next-job": "./src/production/next-job.ts",
     "./production/occupancy": "./src/production/occupancy.ts",

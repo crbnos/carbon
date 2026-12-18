@@ -41,6 +41,7 @@ import {
   recordInspectionResult as recordResult,
   resolveInspectionTarget
 } from "@carbon/lib/production/inspection-results";
+import * as issueLots from "@carbon/lib/production/issue-lots.server";
 import * as materialIssue from "@carbon/lib/production/material-issue";
 import {
   getJobCompletionScanShortfall,
@@ -4378,7 +4379,7 @@ export const getSuggestedIssueLots = defineServiceFn({
     if (!operation.data) {
       return new NotFoundRefusal({ message: "Operation not found" });
     }
-    const suggested = await materialIssue.suggestIssueLots(
+    const suggested = await issueLots.suggestIssueLots(
       ctx.asSystem.supabase,
       ctx.asSystem.pg,
       { companyId, ...input }

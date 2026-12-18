@@ -10,10 +10,8 @@ import {
   isBlocked,
   workCenterMaterialBlock
 } from "@carbon/ee/rules.server";
-import {
-  issueUntrackedMaterial,
-  suggestLotsAtLocation
-} from "@carbon/lib/production/material-issue";
+import { suggestLotsAtLocation } from "@carbon/lib/production/issue-lots.server";
+import { issueUntrackedMaterial } from "@carbon/lib/production/material-issue";
 import { getLogger } from "@carbon/logger";
 import { data } from "react-router";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";

@@ -9,7 +9,7 @@
 
 import { parseDate } from "@internationalized/date";
 import { getIssueLotsForItem } from "@mes/services/inventory.service";
-import { suggestIssueLots } from "@mes/services/issue.server";
+import { suggestLotsAtLocation } from "@packages/lib/src/production/issue-lots.server";
 import {
   type Company,
   createCompany,
@@ -274,7 +274,7 @@ describe("issue batch lots", () => {
       ]
     });
 
-    const lots = await suggestIssueLots(f.db, {
+    const lots = await suggestLotsAtLocation(f.db, {
       itemId: s.itemId,
       companyId: f.companyId,
       locationId: f.locationId,

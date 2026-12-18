@@ -106,7 +106,7 @@ test.for([
       onTheFloor ? [operationId] : []
     );
     expect(await open(company, operationId)).toBe(
-      onTheFloor ? `/x/operation/${operationId}` : "/x/operations"
+      onTheFloor ? `/x/operation/${operationId}` : "/x"
     );
   }
 );
@@ -139,7 +139,7 @@ test("a released batch brings to the floor only its own operations of an unrelea
     .executeTakeFirstOrThrow();
 
   expect(await operationsOnTheBoard(company, client)).toEqual([operationId]);
-  expect(await open(company, otherId)).toBe("/x/operations");
+  expect(await open(company, otherId)).toBe("/x");
 });
 
 test("another company's operation cannot be opened", async ({
@@ -151,5 +151,5 @@ test("another company's operation cannot be opened", async ({
     batch: null
   });
 
-  expect(await open(company, operationId)).toBe("/x/operations");
+  expect(await open(company, operationId)).toBe("/x");
 });

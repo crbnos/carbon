@@ -34,7 +34,7 @@ cd tests && pnpm exec vitest list integration/inventory
 - The quantity rules: `settleQuantity`, `statusAfterQuantityChange` (`entity-drain.ts`), `isFullDraw`, `resolvePick` (`pick-guards.ts`).
 - The bin a lot posts at: `resolveTrackedEntityBin`.
 - The graph: `fetchLineageSubgraph`, `fetchJobScopedLineage` (`inventory.service.ts`), then `clusterEntities`.
-- Batch pick order: one pool, `readPickOrderPool` (`@carbon/database/pick-order-reads`), ranked by `sortLotsByPickMethod` (`@carbon/database/pick-order`). It feeds the MES suggestion `suggestIssueLots` (`apps/mes/app/services/issue.server.ts`) and `issueJobMaterial` (production), which fill from it with `greedyFillAllocation`. The MES Issue dialog's list (`getIssueLotsForItem`) and `TrackedEntityPicker` sort with the same ranking.
+- Batch pick order: one pool, `readPickOrderPool` (`@carbon/database/pick-order-reads`), ranked by `sortLotsByPickMethod` (`@carbon/database/pick-order`). It feeds the issue suggestion `suggestLotsAtLocation` (`packages/lib/src/production/issue-lots.server.ts`) and `issueItemToJob` (production), which fill from it with `greedyFillAllocation`. The MES Issue dialog's list (`getIssueLotsForItem`) and `TrackedEntityPicker` sort with the same ranking.
 - The traveler scan: `getTravelerTarget` (`apps/mes/app/services/traveler.server.ts`) calls `get_traveler_target`. A unit consumed into a parent travels with that parent: it walks up the newest unreversed Consume edge while the unit is Consumed, at most 20 steps.
 
 ## Domain terms
