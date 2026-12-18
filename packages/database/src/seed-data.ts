@@ -456,6 +456,15 @@ export const sequences = [
     step: 1
   },
   {
+    table: "partialIdTag",
+    name: "Partial ID Tag",
+    prefix: "PT",
+    suffix: null,
+    next: 0,
+    size: 6,
+    step: 1
+  },
+  {
     table: "quote",
     name: "Quote",
     prefix: "Q",
