@@ -256,6 +256,8 @@ export type JobCompletionScanMaterial = {
  * materials that `backflush_job_materials` would otherwise take for that
  * quantity; it prorates each to `estimatedQuantity × quantityComplete /
  * jobQuantity` and skips tracked ones, so they must already be issued.
+ * `receive_finished_job_output` states the same rule in SQL, for a caller that
+ * reaches it without the operation: change the two together.
  */
 export function jobCompletionScanShortfall<
   T extends JobCompletionScanMaterial

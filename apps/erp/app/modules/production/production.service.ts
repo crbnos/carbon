@@ -1104,14 +1104,14 @@ export async function deleteProductionQuantity(
   const completion = completions[0];
 
   if (completion) {
-    const received = await db
-      .selectFrom("jobReceivedSerial")
-      .select("trackedEntityId")
-      .where("jobId", "=", quantity.jobId)
-      .where("companyId", "=", companyId)
-      .where("trackedEntityId", "=", completion.trackedEntityId)
-      .executeTakeFirst();
-    if (received) {
+    // The job's receipt record, not the jobReceivedSerial view: the view
+    // drops a received unit once stock control takes it out of stock.
+    const received = await sql<{ id: string }>`
+      SELECT received.id
+      FROM util.job_received_single_serials(${quantity.jobId}, ${companyId}) AS received(id)
+      WHERE received.id = ${completion.trackedEntityId}
+    `.execute(db);
+    if (received.rows.length > 0) {
       return new RuleRefusal({
         message:
           "The unit this quantity completed is already received to inventory."

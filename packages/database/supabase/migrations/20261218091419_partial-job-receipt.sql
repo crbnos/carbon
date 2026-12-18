@@ -27,7 +27,9 @@
 --   units completes with nothing new to receive once every unit it has not
 --   received is rejected for good; an open issue still refuses it, on a
 --   named completion (the MES Finish) too.
--- * public.receive_finished_job_output: the early receipt's RPC.
+-- * public.receive_finished_job_output: the early receipt's RPC. The API
+--   publishes it, so it checks the caller's permission on jobs and the tracked
+--   parts issued itself.
 
 -- No SET clause: the planner inlines the function into the view only without
 -- one, and the view is read for every unit a receipt considers.
@@ -2324,11 +2326,13 @@ DECLARE
   v_asset_target boolean;
   v_consume_to_project boolean;
   v_prior numeric;
+  v_job_quantity numeric;
   v_method_id text;
   v_serial boolean;
   v_batch boolean;
   v_state jsonb;
   v_delta numeric;
+  v_unissued text;
   v_reported numeric;
   v_finished_ids text[];
   v_inconsistent boolean;
@@ -2337,14 +2341,18 @@ DECLARE
   v_before text[];
   v_actual text[];
 BEGIN
-  PERFORM assert_company_access(p_company_id);
+  -- A receipt moves stock and posts cost. The API can call this function
+  -- without the operation, so the permission is checked here too.
+  PERFORM assert_company_access(p_company_id, 'production.jobs_update');
 
   -- SECURITY DEFINER bypasses RLS: the company filter binds the call to the
   -- caller's own job.
   SELECT j."jobId", j.status, j."itemId",
          j."fixedAssetId" IS NOT NULL OR j."fixedAssetClassId" IS NOT NULL,
-         COALESCE(j."consumeToProject", false), COALESCE(j."quantityReceivedToInventory", 0)
-  INTO v_job_id_readable, v_job_status, v_item_id, v_asset_target, v_consume_to_project, v_prior
+         COALESCE(j."consumeToProject", false), COALESCE(j."quantityReceivedToInventory", 0),
+         COALESCE(j.quantity, 0)
+  INTO v_job_id_readable, v_job_status, v_item_id, v_asset_target, v_consume_to_project, v_prior,
+       v_job_quantity
   FROM "job" j
   WHERE j.id = p_job_id AND j."companyId" = p_company_id
   FOR UPDATE;
@@ -2405,6 +2413,33 @@ BEGIN
       RAISE EXCEPTION '%', v_stale;
     END IF;
     RETURN;
+  END IF;
+
+  -- The backflush takes no serial or batch part: the units received must
+  -- already have theirs issued. The operation refuses the same receipt first
+  -- (getJobCompletionScanShortfall); this holds for a caller that reaches the
+  -- function without it. Change the two together.
+  IF v_job_quantity > 0 AND (
+    SELECT cs."requireTrackedMaterialsIssued" FROM "companySettings" cs WHERE cs.id = p_company_id
+  ) THEN
+    SELECT string_agg(format('%s (%s of %s)', short.part, short.issued, short.required), ', ' ORDER BY short.id)
+    INTO v_unissued
+    FROM (
+      SELECT jm.id,
+             COALESCE(i."readableIdWithRevision", i."readableId", jm."itemId") AS part,
+             trim_scale(round(COALESCE(jm."quantityIssued", 0), 5)) AS issued,
+             trim_scale(round(COALESCE(jm."estimatedQuantity", 0) * p_quantity_complete / v_job_quantity, 5)) AS required
+      FROM "jobMaterial" jm
+      LEFT JOIN "item" i ON i.id = jm."itemId" AND i."companyId" = jm."companyId"
+      WHERE jm."jobId" = p_job_id AND jm."companyId" = p_company_id
+        AND jm."itemType" IN ('Material', 'Part', 'Consumable')
+        AND jm."methodType" != 'Make to Order'
+        AND (jm."requiresSerialTracking" OR jm."requiresBatchTracking")
+    ) short
+    WHERE short.issued < short.required;
+    IF v_unissued IS NOT NULL THEN
+      RAISE EXCEPTION 'Scan in these parts first: %', v_unissued;
+    END IF;
   END IF;
 
   IF NOT v_serial THEN
