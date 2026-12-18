@@ -50,18 +50,24 @@ export async function apiKeyContext(
 }
 
 /**
- * OAuth requests a user may make in a minute, over v1 and MCP together. Keyed
- * by user, not by token, so minting extra tokens does not multiply it; an API
- * key's own limit is checked in `authorizeApiKey`. Redis, not the Postgres
- * limiter: `apiKeyRateLimit` has a foreign key to `apiKey`, so it cannot count
- * a user.
+ * OAuth requests a user may make in a minute, on each surface (v1, MCP).
+ * Keyed by user, not by token, so minting extra tokens does not multiply it;
+ * an API key's own limit is checked in `authorizeApiKey`. Redis, not the
+ * Postgres limiter: `apiKeyRateLimit` has a foreign key to `apiKey`, so it
+ * cannot count a user.
  */
-export const OAUTH_RATE_LIMIT = 60;
+const OAUTH_RATE_LIMIT = 60;
+
+/**
+ * The OAuth limiter. Each surface counts under its own key prefix
+ * (`v1-oauth:`, `mcp-oauth:`), so one does not spend the other's budget.
+ */
 export const oauthRatelimit = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(OAUTH_RATE_LIMIT, "1 m")
 });
 
+/** The 429 an OAuth caller over its limit gets, with when to retry. */
 export function oauthRateLimitResponse(
   { reset, remaining }: { reset: number; remaining: number },
   headers: Record<string, string> = {}
@@ -90,7 +96,7 @@ export async function resolveApiContext(
       { status: 401 }
     );
   }
-  if (credential.kind === "apiKey") {
+  if (credential.scheme === "apiKey") {
     return apiKeyContext(request, credential.key);
   }
 
@@ -101,7 +107,7 @@ export async function resolveApiContext(
       { status: 401 }
     );
   }
-  const limited = await oauthRatelimit.limit(`oauth:${identity.userId}`);
+  const limited = await oauthRatelimit.limit(`v1-oauth:${identity.userId}`);
   if (!limited.success) throw oauthRateLimitResponse(limited);
 
   const context = await oauthContext(identity, request);

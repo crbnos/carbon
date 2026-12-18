@@ -209,6 +209,7 @@ describe("completeOperation", () => {
     });
 
     expect(result).toBeRefused({
+      _tag: "ScansRequired",
       message: expect.stringMatching(/^Scan in these parts first:/)
     });
     expect(await operation(f, job.operationId)).toEqual({

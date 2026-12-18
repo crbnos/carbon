@@ -39,11 +39,16 @@ type Caller = { companyId: string; userId: string };
  * Where a job operation draws stock: its job's location and stock stripes, in
  * draw order (its project's stock first when the project has project stock,
  * then common stock). One read, plus one for a job charged to a project.
+ * `error` is a failed read; the screens that only suggest read on without it.
  */
 export async function getJobOperationIssueScope(
   client: SupabaseClient<Database>,
   args: { jobOperationId: string; companyId: string }
-): Promise<{ locationId: string | null; stripes: (string | null)[] }> {
+): Promise<{
+  locationId: string | null;
+  stripes: (string | null)[];
+  error: unknown;
+}> {
   const operation = await client
     .from("jobOperation")
     .select("job(locationId, projectId)")
@@ -61,7 +66,8 @@ export async function getJobOperationIssueScope(
     : null;
   return {
     locationId: job?.locationId ?? null,
-    stripes: project?.data?.projectStock ? [job!.projectId, null] : [null]
+    stripes: project?.data?.projectStock ? [job!.projectId, null] : [null],
+    error: operation.error ?? project?.error ?? null
   };
 }
 
@@ -110,14 +116,23 @@ export async function getPickOrder(
   client: SupabaseClient<Database>,
   args: { itemId: string; locationId: string; companyId: string }
 ): Promise<Database["public"]["Enums"]["pickMethodSortMethod"]> {
-  const { data } = await client
+  const { data, error } = await readPickOrder(client, args);
+  // A picker still lists the lots in the default order.
+  if (error) log.warning("Reading the pick order failed", { ...args, error });
+  return data?.sortMethod ?? "Default";
+}
+
+function readPickOrder(
+  client: SupabaseClient<Database>,
+  args: { itemId: string; locationId: string; companyId: string }
+) {
+  return client
     .from("pickMethod")
     .select("sortMethod")
     .eq("itemId", args.itemId)
     .eq("locationId", args.locationId)
     .eq("companyId", args.companyId)
     .maybeSingle();
-  return data?.sortMethod ?? "Default";
 }
 
 /**
@@ -130,6 +145,23 @@ export async function getPickOrder(
  */
 export async function getSuggestedAllocationForMaterial(
   client: SupabaseClient<Database>,
+  args: Parameters<typeof readSuggestedAllocation>[1]
+): Promise<SuggestedAllocationLot[]> {
+  const { lots, error } = await readSuggestedAllocation(client, args);
+  // A screen's suggestion only seeds the picker: the operator picks by hand.
+  if (error) {
+    log.warning("Suggesting lots failed", {
+      companyId: args.companyId,
+      itemId: args.itemId,
+      error
+    });
+  }
+  return lots;
+}
+
+/** `getSuggestedAllocationForMaterial`, with the read that failed as `error`. */
+async function readSuggestedAllocation(
+  client: SupabaseClient<Database>,
   args: {
     itemId: string;
     companyId: string;
@@ -139,14 +171,16 @@ export async function getSuggestedAllocationForMaterial(
     // Common stock only when omitted.
     projectIds?: (string | null)[];
   }
-): Promise<SuggestedAllocationLot[]> {
-  if (args.quantity <= 0) return [];
+): Promise<{ lots: SuggestedAllocationLot[]; error: unknown }> {
+  if (args.quantity <= 0) return { lots: [], error: null };
 
-  const sortMethod = await getPickOrder(client, {
+  const pickOrder = await readPickOrder(client, {
     itemId: args.itemId,
     locationId: args.locationId,
     companyId: args.companyId
   });
+  if (pickOrder.error) return { lots: [], error: pickOrder.error };
+  const sortMethod = pickOrder.data?.sortMethod ?? "Default";
 
   const { data, error } = await getAvailableTrackedEntities(client, {
     itemId: args.itemId,
@@ -158,7 +192,7 @@ export async function getSuggestedAllocationForMaterial(
     sortMethod,
     projectIds: args.projectIds
   });
-  if (error || !data) return [];
+  if (error) return { lots: [], error };
 
   // Never suggest an expired lot. FEFO puts the earliest expiry FIRST, so with
   // expired stock on hand the greedy fill would suggest exactly the lots the
@@ -187,14 +221,14 @@ export async function getSuggestedAllocationForMaterial(
     sortMethod
   );
 
-  return greedyFillAllocation(ordered, args.quantity);
+  return { lots: greedyFillAllocation(ordered, args.quantity), error: null };
 }
 
 /**
  * The lots an issue of `quantity` of a tracked item to a job operation would
  * draw: the job's own location and stock stripes, the item's pick order
  * (FEFO, FIFO), never an expired or allocated lot. Empty when nothing is in
- * stock there.
+ * stock there; a failed read is refused, never read as no stock.
  */
 export async function suggestIssueLots(
   client: Client,
@@ -204,19 +238,30 @@ export async function suggestIssueLots(
     itemId: string;
     quantity: number;
   }
-): Promise<SuggestedAllocationLot[]> {
+): Promise<{ ok: true; lots: SuggestedAllocationLot[] } | FloorRefusal> {
   const scope = await getJobOperationIssueScope(client, {
     jobOperationId: args.jobOperationId,
     companyId: args.companyId
   });
-  if (!scope.locationId) return [];
-  return getSuggestedAllocationForMaterial(client, {
+  if (scope.error) {
+    return floorRefusal("internal", "Failed to read the job's location", {
+      cause: scope.error
+    });
+  }
+  if (!scope.locationId) return { ok: true, lots: [] };
+  const suggested = await readSuggestedAllocation(client, {
     itemId: args.itemId,
     companyId: args.companyId,
     locationId: scope.locationId,
     quantity: args.quantity,
     projectIds: scope.stripes
   });
+  if (suggested.error) {
+    return floorRefusal("internal", "Failed to read the lots in stock", {
+      cause: suggested.error
+    });
+  }
+  return { ok: true, lots: suggested.lots };
 }
 
 export type IssueDeps = {
@@ -239,7 +284,7 @@ export function ruleBlockRefusal(ruleBlock: RuleBlock): FloorRefusal {
   return floorRefusal(
     "rule",
     ruleBlock.violations[0]?.message ?? "A work-center rule blocks this",
-    { code: "ruleBlocked", ruleBlock }
+    { code: "RuleBlocked", ruleBlock }
   );
 }
 
@@ -247,7 +292,7 @@ export function ruleBlockRefusal(ruleBlock: RuleBlock): FloorRefusal {
  * Issues an untracked material to a job operation (or returns it, with a
  * positive adjustment), behind the gates every caller shares: the operation
  * is the company's, the operator's ability, and the work center's rules
- * (refused with code `ruleBlocked` until `acknowledged`).
+ * (refused with code `RuleBlocked` until `acknowledged`).
  */
 export async function issueUntrackedMaterial(
   deps: IssueDeps,
@@ -278,10 +323,6 @@ export async function issueUntrackedMaterial(
     });
   }
   if (!operation.data) {
-    log.warning("Job operation not found for company", {
-      companyId,
-      jobOperationId
-    });
     return floorRefusal("notFound", "Job operation not found");
   }
 
@@ -290,14 +331,7 @@ export async function issueUntrackedMaterial(
     employeeId: userId,
     companyId
   });
-  if (ability) {
-    log.info("Material issue refused by operation ability", {
-      companyId,
-      jobOperationId,
-      userId
-    });
-    return ability;
-  }
+  if (ability) return ability;
 
   const blocked = await deps.ruleBlock({
     jobOperationId,
@@ -323,12 +357,6 @@ export async function issueUntrackedMaterial(
     refuseOverIssue: input.refuseOverIssue
   });
   if (issued.error) {
-    const context = { companyId, jobOperationId, itemId, error: issued.error };
-    if (issued.error.category !== "internal") {
-      log.warning("Material issue refused", context);
-    } else {
-      log.error("Failed to issue material", context);
-    }
     return postingRefusal(issued.error, "Failed to issue material");
   }
   return { ok: true };
@@ -338,7 +366,7 @@ export async function issueUntrackedMaterial(
  * Issues serial or batch tracked material into a unit at a job operation:
  * the operation's open unit (a serial part names it; see `resolveWorkUnit`),
  * the operator's ability, then the posting, which refuses an issue past the
- * material's requirement (code `overIssue`) unless `allowOverIssue`.
+ * material's requirement (code `OverIssue`) unless `allowOverIssue`.
  */
 export async function issueTrackedMaterial(
   deps: Pick<IssueDeps, "serviceRole" | "post">,
@@ -377,7 +405,7 @@ export async function issueTrackedMaterial(
     work.kind === "unit" ? work.unitId : input.parentTrackedEntityId;
   if (!parentTrackedEntityId) {
     return floorRefusal("rule", "Name the unit or lot the material goes into", {
-      code: "unitRequired"
+      code: "UnitRequired"
     });
   }
 
@@ -402,11 +430,6 @@ export async function issueTrackedMaterial(
     allowOverIssue: input.allowOverIssue
   });
   if (issued.error) {
-    log.error("Failed to issue material", {
-      companyId,
-      jobOperationId,
-      error: issued.error
-    });
     return postingRefusal(issued.error, "Failed to issue material");
   }
 

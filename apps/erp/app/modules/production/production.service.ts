@@ -165,9 +165,12 @@ import {
   machineBusyMessage
 } from "@carbon/lib/production/occupancy";
 import {
+  type OperationLabelDeps,
+  printOperationLabel
+} from "@carbon/lib/production/operation-label";
+import {
   type FloorRefusal,
   type FloorRefusalCode,
-  floorRefusal,
   type PostIssue
 } from "@carbon/lib/production/refusal";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
@@ -192,6 +195,7 @@ import {
   subtractDates,
   subtractIntervals
 } from "@carbon/planning";
+import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
 import type { JSONContent } from "@carbon/react";
 import { credit, debit } from "@carbon/utils/accounting";
 import { chunkArray } from "@carbon/utils/arrays";
@@ -16774,23 +16778,23 @@ export function floorWriteDeps(ctx: ServiceContext) {
   };
 }
 
-// The shop-floor refusals an API caller branches on; each `_tag` goes out as
-// the error's `code`.
+// The shop-floor refusals an API caller branches on; each `_tag`, the shared
+// write's own code, goes out as the error's `code`.
 class UnitRequired extends Refusal("UnitRequired", "rule") {}
 class UnitNotOpen extends Refusal("UnitNotOpen", "rule") {}
 class AbilityRequired extends Refusal("AbilityRequired", "forbidden") {}
 class RuleBlocked extends Refusal("RuleBlocked", "rule") {}
-class OverIssueRefused extends Refusal("OverIssue", "conflict") {}
+class OverIssue extends Refusal("OverIssue", "conflict") {}
 class ScansRequired extends Refusal("ScansRequired", "rule") {}
 class OperatorRequired extends Refusal("OperatorRequired", "forbidden") {}
 
 const FLOOR_REFUSALS = {
-  unitRequired: UnitRequired,
-  unitNotOpen: UnitNotOpen,
-  abilityRequired: AbilityRequired,
-  ruleBlocked: RuleBlocked,
-  overIssue: OverIssueRefused,
-  scansRequired: ScansRequired
+  UnitRequired,
+  UnitNotOpen,
+  AbilityRequired,
+  RuleBlocked,
+  OverIssue,
+  ScansRequired
 } as const satisfies Record<FloorRefusalCode, unknown>;
 
 /** A shared shop-floor refusal as the operation's error, named by its code. */
@@ -16809,39 +16813,45 @@ export function floorError(floor: FloorRefusal): ServiceError {
     : refusal(floor.category, props);
 }
 
+/** The refusal of a required-scan shortfall (`getRequiredScanShortfall`). */
+export function scanShortfallError(
+  message: string,
+  error: unknown
+): ServiceError {
+  return error
+    ? new InternalFailure({ message, cause: error })
+    : new ScansRequired({ message });
+}
+
 /**
- * Who a shop-floor write (a timer, a material issue, a tracked completion, a
- * step record) is recorded against: the signed-in user, or the active
- * employee an API key names in `employeeId`. A key acts as its creator, who
- * did not do the work, so a key that names no one is refused before anything
- * is read.
+ * The context a shop-floor write (a timer, a material issue, a completion, a
+ * step record) runs in: the caller's, recording the operator who did the
+ * work. That is the signed-in user, or the active employee an API key names
+ * in `employeeId`. A key acts as its creator, who did not do the work, so a
+ * key that names no one is refused before anything is read, unless
+ * `required` is false (an untracked completion, which a key recorded as its
+ * creator before operators could be named).
  */
-export async function floorOperator(
+export async function floorContext(
   ctx: ServiceContext,
-  employeeId: string | undefined
-): Promise<
-  { userId: string; refusal: null } | { userId: null; refusal: ServiceError }
-> {
+  employeeId: string | undefined,
+  { required = true }: { required?: boolean } = {}
+): Promise<ServiceContext> {
   if (ctx.actor.type === "user") {
     if (employeeId && employeeId !== ctx.actor.userId) {
-      return {
-        userId: null,
-        refusal: new ValidationRefusal({
-          message:
-            "Send employeeId only with an API key: a signed-in operator records as themselves"
-        })
-      };
+      throw new ValidationRefusal({
+        message:
+          "Send employeeId only with an API key: a signed-in operator records as themselves"
+      });
     }
-    return { userId: ctx.actor.userId, refusal: null };
+    return ctx;
   }
   if (!employeeId) {
-    return {
-      userId: null,
-      refusal: new OperatorRequired({
-        message:
-          "This is recorded against the operator who did it: send their employeeId with the API key, or call with the operator's own sign-in"
-      })
-    };
+    if (!required) return ctx;
+    throw new OperatorRequired({
+      message:
+        "This is recorded against the operator who did it: send their employeeId with the API key, or call with the operator's own sign-in"
+    });
   }
   const employee = await Result.tryPromise({
     try: () =>
@@ -16855,30 +16865,55 @@ export async function floorOperator(
     catch: (error) => error
   });
   if (employee.isErr()) {
-    return {
-      userId: null,
-      refusal: new InternalFailure({
-        message: "Failed to read the employee",
-        cause: employee.error
-      })
-    };
+    throw new InternalFailure({
+      message: "Failed to read the employee",
+      cause: employee.error
+    });
   }
   if (!employee.value) {
-    return {
-      userId: null,
-      refusal: new NotFoundRefusal({
-        message: "No active employee of this company has that employeeId"
-      })
-    };
+    throw new NotFoundRefusal({
+      message: "No active employee of this company has that employeeId"
+    });
   }
-  return { userId: employeeId, refusal: null };
+  return ctx.recordedAs(employeeId);
+}
+
+/**
+ * Queues a completed unit's label at the work center's printer, when its
+ * printer assignment has auto-print on (`printOperationLabel` decides
+ * whether the label prints).
+ */
+function operationLabelDeps(ctx: ServiceContext): OperationLabelDeps {
+  const serviceRole = ctx.asSystem.supabase;
+  return {
+    serviceRole,
+    queuePrint: async ({ trackedEntityId, locationId, workCenterId }) => {
+      const config = await getCachedPrinterConfig(
+        serviceRole,
+        ctx.company.id,
+        locationId,
+        "workCenter",
+        workCenterId
+      );
+      if (!(config?.autoPrint ?? true)) return;
+      await trigger("print-job", {
+        sourceDocument: "Job",
+        sourceDocumentId: trackedEntityId,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        locationId,
+        workCenterId
+      });
+    }
+  };
 }
 
 type OperationStatus = Parameters<typeof jobOperationStatus.refusal>[0];
 
 /**
- * `completeOperation` for a serial or batch tracked item: the MES station's
- * checks and posting (`@carbon/lib/production/completion`), then this app's
+ * `completeOperation` for a serial or batch tracked item, in the operator's
+ * context (`floorContext`): the MES station's checks and posting
+ * (`@carbon/lib/production/completion`), its label print, then this app's
  * finish.
  */
 export async function completeTrackedOperation(
@@ -16886,76 +16921,90 @@ export async function completeTrackedOperation(
   args: {
     operation: { id: string; jobId: string; status: OperationStatus };
     trackingType: "Serial" | "Batch";
-    trackedEntityId: string | undefined;
+    trackedEntityId?: string;
     quantity: number;
-    employeeId: string | undefined;
+    notes?: string;
+    setupProductionEventId?: string;
+    laborProductionEventId?: string;
+    machineProductionEventId?: string;
   }
 ) {
-  const operator = await floorOperator(ctx, args.employeeId);
-  if (operator.refusal) return operator.refusal;
   if (args.trackingType === "Serial" && args.quantity !== 1) {
-    return new ValidationRefusal({
+    throw new ValidationRefusal({
       message:
         "A serial item is completed one unit at a time: send quantity 1 with the unit's trackedEntityId"
     });
   }
 
-  const companyId = ctx.company.id;
   const deps = floorWriteDeps(ctx);
   const checked = await completion.checkCompletion(deps.serviceRole, {
-    companyId,
-    userId: operator.userId,
+    companyId: ctx.company.id,
+    userId: ctx.auditUserId,
     jobOperationId: args.operation.id,
     quantity: args.quantity,
     trackingType: args.trackingType,
-    trackedEntityId: args.trackedEntityId
+    trackedEntityId: args.trackedEntityId,
+    productionEventIds: [
+      args.setupProductionEventId,
+      args.laborProductionEventId,
+      args.machineProductionEventId
+    ].filter((id): id is string => Boolean(id))
   });
-  if (!checked.ok) return floorError(checked);
+  if (!checked.ok) throw floorError(checked);
   if (!checked.trackingType || !checked.trackedEntityId) {
-    return new UnitRequired({ message: "Name the unit or batch to complete" });
+    throw new UnitRequired({ message: "Name the unit or batch to complete" });
   }
 
-  let warning: string | null = null;
-  let finishError: ServiceError | null = null;
+  const labels = operationLabelDeps(ctx);
   const posted = await completion.postTrackedCompletion(
     {
       post: deps.post,
-      finish: async () => {
-        const finished = await finishCompletedOperation(ctx, args.operation);
-        warning = finished.warning;
-        finishError = finished.error;
-        return finished.error
-          ? floorRefusal("internal", finished.error.message)
-          : null;
-      }
+      printLabel: ({ trackedEntityId, operation }) =>
+        printOperationLabel(labels, {
+          trackedEntityId,
+          jobOperationId: operation.id,
+          jobMakeMethodId: operation.jobMakeMethodId,
+          workCenterId: operation.workCenterId ?? undefined,
+          companyId: ctx.company.id
+        }),
+      // A refusal here throws on to the operation: the quantity is recorded.
+      finish: async () => ({
+        ok: true,
+        warning: (await finishCompletedOperation(ctx, args.operation)).warning
+      })
     },
     {
       ...checked,
       trackingType: checked.trackingType,
       trackedEntityId: checked.trackedEntityId
     },
-    { quantity: args.quantity }
+    {
+      quantity: args.quantity,
+      notes: args.notes,
+      setupProductionEventId: args.setupProductionEventId,
+      laborProductionEventId: args.laborProductionEventId,
+      machineProductionEventId: args.machineProductionEventId
+    }
   );
-  if (finishError) return finishError;
-  if (!posted.ok) return floorError(posted);
+  if (!posted.ok) throw floorError(posted);
   return {
     operationId: args.operation.id,
     done: posted.done,
-    warning,
+    warning: posted.warning,
     trackedEntityId: checked.trackedEntityId
   };
 }
 
 /**
  * Sets a job operation Done once its quantity is recorded, which completes
- * the job when it was the last operation. Then posts its ended production
- * events to the GL and returns the picked material it did not consume; a
- * failure there is the `warning`.
+ * the job when it was the last operation; refused (thrown) when it cannot be
+ * set Done. Then posts its ended production events to the GL and returns the
+ * picked material it did not consume; a failure there is the `warning`.
  */
 export async function finishCompletedOperation(
   ctx: ServiceContext,
   operation: { id: string; jobId: string; status: OperationStatus }
-): Promise<{ error: ServiceError | null; warning: string | null }> {
+): Promise<{ warning: string | null }> {
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
   const operationId = operation.id;
@@ -16971,22 +17020,16 @@ export async function finishCompletedOperation(
     catch: (error) => error
   });
   if (finished.isErr()) {
-    return {
-      error: new InternalFailure({
-        message:
-          "The quantity is recorded, but the operation could not be finished",
-        cause: finished.error
-      }),
-      warning: null
-    };
+    throw new InternalFailure({
+      message:
+        "The quantity is recorded, but the operation could not be finished",
+      cause: finished.error
+    });
   }
   if (!finished.value) {
-    return {
-      error: new RuleRefusal({
-        message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.status, "Done")}`
-      }),
-      warning: null
-    };
+    throw new RuleRefusal({
+      message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.status, "Done")}`
+    });
   }
 
   const warnings: string[] = [];
@@ -17042,7 +17085,6 @@ export async function finishCompletedOperation(
   });
 
   return {
-    error: null,
     warning:
       warnings.length > 0
         ? `The operation is done, but ${warnings.join(" and ")}.`

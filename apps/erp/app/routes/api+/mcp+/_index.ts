@@ -122,8 +122,7 @@ async function resolveAuth(request: Request): Promise<{
     if (!token.startsWith("crbn_")) {
       const identity = await findOAuthToken(token);
       if (identity) {
-        // One budget per user across MCP and v1 (`oauthRatelimit`).
-        const rl = await oauthRatelimit.limit(`oauth:${identity.userId}`);
+        const rl = await oauthRatelimit.limit(`mcp-oauth:${identity.userId}`);
         if (!rl.success) throw oauthRateLimitResponse(rl, corsHeaders);
 
         const ctx = await oauthContext(identity, request);

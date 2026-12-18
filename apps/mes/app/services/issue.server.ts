@@ -61,6 +61,13 @@ export async function issueMaterialToOperation(
       ruleNames: issued.ruleBlock.ruleNames
     };
   }
+  if (issued.cause) {
+    logger.error("Failed to issue material", {
+      ...caller,
+      jobOperationId: input.jobOperationId,
+      error: issued.cause
+    });
+  }
   return refuse(issued.message);
 }
 

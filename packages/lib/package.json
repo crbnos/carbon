@@ -47,6 +47,7 @@
     "./production/material-issue": "./src/production/material-issue.ts",
     "./production/next-job": "./src/production/next-job.ts",
     "./production/occupancy": "./src/production/occupancy.ts",
+    "./production/operation-label": "./src/production/operation-label.ts",
     "./production/operation-progress": "./src/production/operation-progress.ts",
     "./production/queue-order": "./src/production/queue-order.ts",
     "./production/refusal": "./src/production/refusal.ts",

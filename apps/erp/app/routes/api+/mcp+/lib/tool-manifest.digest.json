@@ -722,7 +722,7 @@
     {"name":"production_clearPersonAbsence","classification":"DESTRUCTIVE","schema":"af98b08c1c0d","response":"3797626bd17e","permission":"production.resourcePlanning:create+update+view","paginates":false},
     {"name":"production_closeJob","classification":"WRITE","schema":"e3efee9a18c7","response":"eeb1d8280187","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_completeJob","classification":"WRITE","schema":"c2233f362c2f","response":"dd0df3093fb6","permission":"production.jobs:create+update+view","paginates":false},
-    {"name":"production_completeOperation","classification":"WRITE","schema":"8e078675eb7d","response":"25fbbe7222fb","permission":"production.jobs:create+update+view","paginates":false},
+    {"name":"production_completeOperation","classification":"WRITE","schema":"276f1532ff14","response":"1cfc3a0f11de","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_configureJob","classification":"WRITE","schema":"1ff7ac888d72","response":"4999bd4be598","permission":"production.jobs:create+update+view","paginates":false},
     {"name":"production_confirmProductionRecord","classification":"DESTRUCTIVE","schema":"bfd5a10b1dbd","response":"4fb8e02d5ab3","permission":"production.jobs:create+delete+update+view","paginates":false},
     {"name":"production_convertAssemblyModel","classification":"WRITE","schema":"6ff676e45a1b","response":"277f7d872d8c","permission":"production.assemblies:create+update+view","paginates":false},

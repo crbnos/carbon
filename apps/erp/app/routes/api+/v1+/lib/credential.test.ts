@@ -14,13 +14,13 @@ describe("requestCredential", () => {
   it("reads an API key sent as the bearer token", () => {
     expect(
       requestCredential(headers({ authorization: "Bearer crbn_abc" }))
-    ).toEqual({ kind: "apiKey", key: "crbn_abc" });
+    ).toEqual({ scheme: "apiKey", key: "crbn_abc" });
   });
 
   it("reads any other bearer token as a user's OAuth access token", () => {
     expect(
       requestCredential(headers({ authorization: "bearer  oauth-token " }))
-    ).toEqual({ kind: "oauth", token: "oauth-token" });
+    ).toEqual({ scheme: "oauth", token: "oauth-token" });
   });
 
   it("finds no credential in a request without one", () => {

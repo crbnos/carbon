@@ -14,7 +14,7 @@ describe("floorError", () => {
   it("names a rule block RuleBlocked, with every blocking rule's message", () => {
     const error = floorError(
       floorRefusal("rule", "A work-center rule blocks this", {
-        code: "ruleBlocked",
+        code: "RuleBlocked",
         ruleBlock: {
           violations: [
             { message: "Check the seal" },

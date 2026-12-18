@@ -118,6 +118,7 @@ import {
   copyPeopleBoardValidator,
   copyPeopleWeekValidator,
   deadlineTypes,
+  floorOperatorInput,
   getAssemblyModelState,
   getDueDateForColumn,
   isAssemblyPlanRunning,
@@ -1987,17 +1988,16 @@ export const startOperationTimer = defineServiceFn({
     type: z.enum(["Setup", "Labor", "Machine"]),
     workCenterId: z.string().optional(),
     trackedEntityId: z.string().optional(),
-    employeeId: z.string().min(1).optional()
+    ...floorOperatorInput
   }),
   permission: { "production.jobs": "Create" },
 
   async run(ctx, input) {
-    const operator = await service.floorOperator(ctx, input.employeeId);
-    if (operator.refusal) return operator.refusal;
-    const { deps, postingErrors } = service.operationTimerDeps(ctx);
+    const floor = await service.floorContext(ctx, input.employeeId);
+    const { deps, postingErrors } = service.operationTimerDeps(floor);
     const started = await timer.startOperationTimer(deps, {
-      companyId: ctx.company.id,
-      employeeId: operator.userId,
+      companyId: floor.company.id,
+      employeeId: floor.auditUserId,
       jobOperationId: input.jobOperationId,
       type: input.type,
       workCenterId: input.workCenterId,
@@ -2047,17 +2047,16 @@ export const endOperationTimer = defineServiceFn({
     productionEventId: z.string().min(1),
     pauseReasonId: z.string().optional(),
     notes: z.string().optional(),
-    employeeId: z.string().min(1).optional()
+    ...floorOperatorInput
   }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { productionEventId, pauseReasonId, notes, employeeId }) {
-    const operator = await service.floorOperator(ctx, employeeId);
-    if (operator.refusal) return operator.refusal;
-    const { deps, postingErrors } = service.operationTimerDeps(ctx);
+    const floor = await service.floorContext(ctx, employeeId);
+    const { deps, postingErrors } = service.operationTimerDeps(floor);
     const ended = await timer.endOperationTimer(deps, {
-      companyId: ctx.company.id,
-      userId: operator.userId,
+      companyId: floor.company.id,
+      userId: floor.auditUserId,
       eventId: productionEventId,
       pauseReasonId,
       notes
@@ -3786,18 +3785,25 @@ export const setJobOperationStatus = defineServiceFn({
  * returned; a failure there is returned as `warning`. A failed backflush
  * leaves the quantity recorded. Refused, before anything is recorded, when
  * the company requires tracked materials issued and the operation's serial or
- * batch materials are short (code `ScansRequired` for a tracked item).
+ * batch materials are short (code `ScansRequired`). Recorded against the
+ * operator: the signed-in caller, or the `employeeId` an API key names (an
+ * untracked item without one is recorded against the key's creator).
  *
  * A serial or batch tracked item is completed as the MES station completes
- * it, by the operator: the signed-in caller, or the `employeeId` an API key
- * names (code `OperatorRequired` without it). A batch records `quantity` on the operation's
- * lot, a serial item one unit at a time (`quantity` 1). First it checks the
- * unit (code `UnitRequired` when none is named, `UnitNotOpen` when the unit
- * is not open here; list them with `production_getOperationOpenUnits`) and
- * the operator's ability (`AbilityRequired`). No label is printed.
+ * it, and an API key must name its operator (code `OperatorRequired`
+ * without it). A batch records `quantity` on the operation's lot, a serial
+ * item one unit at a time (`quantity` 1). First it checks the unit (code
+ * `UnitRequired` when none is named, `UnitNotOpen` when the unit is not open
+ * here; list them with `production_getOperationOpenUnits`) and the
+ * operator's ability (`AbilityRequired`). The unit's label prints at the work
+ * center's printer at the first or last operation, as at the station.
  *
  * @param trackedEntityId - The serial unit, or the batch (lot), being completed. Required for a tracked item.
- * @param employeeId - The operator who completed a tracked item, by user id. Required with an API key for a tracked item; a signed-in operator leaves it out.
+ * @param notes - A note on the completion, kept with the quantity.
+ * @param setupProductionEventId - The running Setup timer the quantity was made under, from production_startOperationTimer. A tracked item only.
+ * @param laborProductionEventId - The running Labor timer the quantity was made under. A tracked item only.
+ * @param machineProductionEventId - The running Machine timer the quantity was made under. A tracked item only.
+ * @param employeeId - The operator who made the quantity, by user id. Required with an API key for a tracked item; a signed-in operator leaves it out.
  * @returns `done`, whether the operation is finished, and `trackedEntityId`, the unit or lot completed.
  *
  * @mcp
@@ -3807,11 +3813,15 @@ export const completeOperation = defineServiceFn({
     operationId: z.string(),
     quantity: z.number().positive(),
     trackedEntityId: z.string().min(1).optional(),
-    employeeId: z.string().min(1).optional()
+    notes: z.string().optional(),
+    setupProductionEventId: z.string().min(1).optional(),
+    laborProductionEventId: z.string().min(1).optional(),
+    machineProductionEventId: z.string().min(1).optional(),
+    ...floorOperatorInput
   }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { operationId, quantity, trackedEntityId, employeeId }) {
+  async run(ctx, { operationId, quantity, notes, employeeId, ...linked }) {
     const companyId = ctx.company.id;
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
@@ -3831,18 +3841,31 @@ export const completeOperation = defineServiceFn({
       return new NotFoundRefusal({ message: "Operation not found" });
     const method = operation.data.jobMakeMethod;
     if (method?.requiresSerialTracking || method?.requiresBatchTracking) {
-      return service.completeTrackedOperation(ctx, {
-        operation: {
-          id: operationId,
-          jobId: operation.data.jobId,
-          status: operation.data.status
-        },
-        trackingType: method.requiresSerialTracking ? "Serial" : "Batch",
-        trackedEntityId,
-        quantity,
-        employeeId
+      return service.completeTrackedOperation(
+        await service.floorContext(ctx, employeeId),
+        {
+          operation: {
+            id: operationId,
+            jobId: operation.data.jobId,
+            status: operation.data.status
+          },
+          trackingType: method.requiresSerialTracking ? "Serial" : "Batch",
+          quantity,
+          notes,
+          ...linked
+        }
+      );
+    }
+    const { trackedEntityId: _unit, ...events } = linked;
+    if (Object.values(events).some(Boolean)) {
+      return new ValidationRefusal({
+        message:
+          "Production events are linked to a tracked item's completion only"
       });
     }
+    const floor = await service.floorContext(ctx, employeeId, {
+      required: false
+    });
 
     const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
       companyId,
@@ -3851,14 +3874,12 @@ export const completeOperation = defineServiceFn({
       quantity
     });
     if (scans.message) {
-      return scans.error
-        ? new InternalFailure({ message: scans.message, cause: scans.error })
-        : new RuleRefusal({ message: scans.message });
+      return service.scanShortfallError(scans.message, scans.error);
     }
 
     // Strict backflush: refuse before the quantity is recorded.
     const check = await invokePosting(
-      ctx,
+      floor,
       "issue",
       { type: "jobOperationDryRun", id: operationId, quantity },
       issueMaterial
@@ -3867,15 +3888,16 @@ export const completeOperation = defineServiceFn({
       return check.error;
     }
 
-    const recorded = await createProductionQuantity(ctx, {
+    const recorded = await createProductionQuantity(floor, {
       jobOperationId: operationId,
       type: "Production",
-      quantity
+      quantity,
+      notes
     });
     if (recorded.isErr()) return recorded.error;
 
     const issued = await invokePosting(
-      ctx,
+      floor,
       "issue",
       { type: "jobOperation", id: operationId, quantity },
       issueMaterial
@@ -3899,12 +3921,11 @@ export const completeOperation = defineServiceFn({
       return { operationId, done: false, warning: null, trackedEntityId: null };
     }
 
-    const finished = await service.finishCompletedOperation(ctx, {
+    const finished = await service.finishCompletedOperation(floor, {
       id: operationId,
       jobId: operation.data.jobId,
       status: operation.data.status
     });
-    if (finished.error) return finished.error;
     return {
       operationId,
       done: true,
@@ -4032,15 +4053,14 @@ export const issueJobMaterial = defineServiceFn({
       "Set Quantity"
     ]),
     acknowledged: z.boolean().optional(),
-    employeeId: z.string().min(1).optional()
+    ...floorOperatorInput
   }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { employeeId, ...input }) {
-    const operator = await service.floorOperator(ctx, employeeId);
-    if (operator.refusal) return operator.refusal;
-    const caller = { companyId: ctx.company.id, userId: operator.userId };
-    const deps = service.floorWriteDeps(ctx);
+    const floor = await service.floorContext(ctx, employeeId);
+    const caller = { companyId: floor.company.id, userId: floor.auditUserId };
+    const deps = service.floorWriteDeps(floor);
     const issued = await materialIssue.issueUntrackedMaterial(
       {
         serviceRole: deps.serviceRole,
@@ -4099,16 +4119,15 @@ export const issueTrackedJobMaterial = defineServiceFn({
     allowOverIssue: z.boolean().optional(),
     overrideExpired: z.boolean().optional(),
     overrideReason: z.string().optional(),
-    employeeId: z.string().min(1).optional()
+    ...floorOperatorInput
   }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { employeeId, ...input }) {
-    const operator = await service.floorOperator(ctx, employeeId);
-    if (operator.refusal) return operator.refusal;
+    const floor = await service.floorContext(ctx, employeeId);
     const issued = await materialIssue.issueTrackedMaterial(
-      service.floorWriteDeps(ctx),
-      { companyId: ctx.company.id, userId: operator.userId },
+      service.floorWriteDeps(floor),
+      { companyId: floor.company.id, userId: floor.auditUserId },
       input
     );
     if (!issued.ok) return service.floorError(issued);
@@ -4160,10 +4179,11 @@ export const getSuggestedIssueLots = defineServiceFn({
     if (!operation.data) {
       return new NotFoundRefusal({ message: "Operation not found" });
     }
-    return materialIssue.suggestIssueLots(ctx.asSystem.supabase, {
-      companyId,
-      ...input
-    });
+    const suggested = await materialIssue.suggestIssueLots(
+      ctx.asSystem.supabase,
+      { companyId, ...input }
+    );
+    return suggested.ok ? suggested.lots : service.floorError(suggested);
   }
 });
 
@@ -8719,20 +8739,22 @@ export const recordJobOperationStep = defineServiceFn({
       )
       .max(MAX_PHOTO_CAPTURES)
       .default([]),
-    employeeId: z.string().min(1).optional()
+    ...floorOperatorInput
   }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { employeeId, ...input }) {
-    const operator = await service.floorOperator(ctx, employeeId);
-    if (operator.refusal) return operator.refusal;
-    const recorded = await stepRecord.recordStep(service.floorWriteDeps(ctx), {
-      ...input,
-      companyId: ctx.company.id,
-      userId: operator.userId
-    });
+    const floor = await service.floorContext(ctx, employeeId);
+    const recorded = await stepRecord.recordStep(
+      service.floorWriteDeps(floor),
+      {
+        ...input,
+        companyId: floor.company.id,
+        userId: floor.auditUserId
+      }
+    );
     if (!recorded.ok) return service.floorError(recorded);
-    await service.queueStepRecordBackflush(ctx, input.jobOperationStepId);
+    await service.queueStepRecordBackflush(floor, input.jobOperationStepId);
     return {
       id: recorded.id,
       index: recorded.index,
@@ -8762,16 +8784,15 @@ export const recordJobOperationStep = defineServiceFn({
 export const deleteJobOperationStepRecord = defineServiceFn({
   input: z.object({
     id: z.string().min(1),
-    employeeId: z.string().min(1).optional()
+    ...floorOperatorInput
   }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, input) {
-    const operator = await service.floorOperator(ctx, input.employeeId);
-    if (operator.refusal) return operator.refusal;
+    const floor = await service.floorContext(ctx, input.employeeId);
     const deleted = await stepRecord.deleteOperatorStepRecord(
-      service.floorWriteDeps(ctx),
-      { id: input.id, companyId: ctx.company.id, userId: operator.userId }
+      service.floorWriteDeps(floor),
+      { id: input.id, companyId: floor.company.id, userId: floor.auditUserId }
     );
     if (!deleted.ok) return service.floorError(deleted);
     return { id: deleted.id };

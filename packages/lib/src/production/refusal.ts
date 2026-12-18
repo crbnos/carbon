@@ -4,7 +4,7 @@
 
 // How a shared shop-floor write (a completion, a material issue, a step
 // record) refuses. The MES words it as a toast; the ERP's operations return it
-// as an error whose `code` an API caller can act on.
+// as an error whose `code`, the same name, an API caller can act on.
 
 import { abilityBlockRefusal } from "./ability";
 import {
@@ -16,17 +16,17 @@ import {
 
 export type FloorRefusalCode =
   /** A serial part, and the write names no open unit: name one. */
-  | "unitRequired"
+  | "UnitRequired"
   /** The named unit can't be worked here (done, on hold, another job). */
-  | "unitNotOpen"
+  | "UnitNotOpen"
   /** The operator lacks the process's ability, and its policy blocks. */
-  | "abilityRequired"
+  | "AbilityRequired"
   /** A work-center rule blocks the write until it is acknowledged. */
-  | "ruleBlocked"
+  | "RuleBlocked"
   /** The material's requirement is already issued: confirm to issue more. */
-  | "overIssue"
+  | "OverIssue"
   /** The company requires tracked materials scanned in before completion. */
-  | "scansRequired";
+  | "ScansRequired";
 
 export type FloorRefusal = {
   ok: false;
@@ -41,9 +41,12 @@ export type FloorRefusal = {
   /** Written for the operator. */
   message: string;
   cause?: unknown;
-  /** A unit refusal the MES screen answers by asking for the unit. */
+  /**
+   * Set on every unit refusal (`unitRefusal`): true when the MES screen
+   * answers it by asking for the unit.
+   */
   pickUnit?: boolean;
-  /** `ruleBlocked`: the rules that block, for a screen that asks to acknowledge them. */
+  /** `RuleBlocked`: the rules that block, for a screen that asks to acknowledge them. */
   ruleBlock?: RuleBlock;
 };
 
@@ -63,15 +66,16 @@ export const floorRefusal = (
 export function unitRefusal(
   work: Extract<WorkUnit, { kind: "refuse" }>
 ): FloorRefusal {
+  const { pickUnit } = work;
   if (work.message === OPERATION_NOT_FOUND) {
-    return floorRefusal("notFound", work.message);
+    return floorRefusal("notFound", work.message, { pickUnit });
   }
   if (work.message === UNIT_CHECK_FAILED) {
-    return floorRefusal("internal", work.message);
+    return floorRefusal("internal", work.message, { pickUnit });
   }
   return floorRefusal("rule", work.message, {
-    code: work.message === SELECT_UNIT_FIRST ? "unitRequired" : "unitNotOpen",
-    pickUnit: work.pickUnit
+    code: work.message === SELECT_UNIT_FIRST ? "UnitRequired" : "UnitNotOpen",
+    pickUnit
   });
 }
 
@@ -81,14 +85,16 @@ export async function abilityRefusal(
 ): Promise<FloorRefusal | null> {
   const message = await abilityBlockRefusal(...args);
   return message
-    ? floorRefusal("forbidden", message, { code: "abilityRequired" })
+    ? floorRefusal("forbidden", message, { code: "AbilityRequired" })
     : null;
 }
 
 /**
  * The ERP's `issue` posting: the MES calls it over HTTP, the ERP in process.
  * Declared here, not imported: `@carbon/api` reaches this package through
- * `@carbon/auth`. Each app's adapter is typed against the real contract.
+ * `@carbon/auth`. Each app's adapter only compiles while this fits the real
+ * contract: the ERP's `floorWriteDeps` passes it to `issueMaterial`, and the
+ * MES's `issuePosting` to `erpPosting("issue", …)`.
  */
 export type IssuePosting =
   | {
@@ -152,8 +158,9 @@ const PASSED_ON = new Set<string>([
 ] satisfies FloorRefusal["category"][]);
 
 /**
- * A refused posting. A refusal the caller can act on keeps its category and
- * message; anything else is a failure, and `fallback` is shown.
+ * A refused posting, with the posting's own message (`fallback` when it has
+ * none). A refusal the caller can act on keeps its category; anything else is
+ * a failure.
  */
 export function postingRefusal(
   error: PostingError,
@@ -161,7 +168,7 @@ export function postingRefusal(
 ): FloorRefusal {
   if (error.overIssue === true) {
     return floorRefusal("conflict", error.message, {
-      code: "overIssue",
+      code: "OverIssue",
       cause: error
     });
   }
@@ -172,5 +179,5 @@ export function postingRefusal(
       { cause: error }
     );
   }
-  return floorRefusal("internal", fallback, { cause: error });
+  return floorRefusal("internal", error.message || fallback, { cause: error });
 }

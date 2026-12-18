@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+/** A request's credential, by the scheme that verifies it. */
 export type RequestCredential =
-  | { kind: "apiKey"; key: string }
-  | { kind: "oauth"; token: string };
+  | { scheme: "apiKey"; key: string }
+  | { scheme: "oauth"; token: string };
 
 /**
  * What a v1 request authenticates with. An API key (`crbn_…`) comes as the
@@ -19,6 +20,7 @@ export function requestCredential(headers: Headers): RequestCredential | null {
   const carbonKey = headers.get("carbon-key")?.trim();
   const raw = carbonKey || bearer;
   if (!raw) return null;
-  if (carbonKey || raw.startsWith("crbn_")) return { kind: "apiKey", key: raw };
-  return { kind: "oauth", token: raw };
+  if (carbonKey || raw.startsWith("crbn_"))
+    return { scheme: "apiKey", key: raw };
+  return { scheme: "oauth", token: raw };
 }

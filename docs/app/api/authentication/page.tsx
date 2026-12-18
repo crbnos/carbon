@@ -57,9 +57,11 @@ export default function ApiAuthenticationPage() {
         against the operator who did it, so timers, material issues, tracked
         completions and step records called with a key name the operator in{" "}
         <Code>employeeId</Code>, an active employee of the company; without it
-        they refuse with code <Code>OperatorRequired</Code>. A shop-floor app
-        can instead sign each operator in over the same OAuth flow a connector
-        uses, and send that operator's access token as the bearer token.
+        they refuse with code <Code>OperatorRequired</Code>. An untracked
+        completion may name the operator too; without one it is recorded against
+        the key's creator. A shop-floor app can instead sign each operator in
+        over the same OAuth flow a connector uses, and send that operator's
+        access token as the bearer token.
       </P>
 
       <H2 id="permissions">Permissions</H2>

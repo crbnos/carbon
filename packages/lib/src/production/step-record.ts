@@ -801,6 +801,11 @@ export async function recordStep(
     .eq("id", record.jobOperationStepId)
     .eq("companyId", companyId)
     .maybeSingle();
+  if (step.error) {
+    return floorRefusal("internal", "Failed to read the step", {
+      cause: step.error
+    });
+  }
 
   const work = step.data
     ? await resolveWorkUnit({
@@ -871,6 +876,11 @@ export async function deleteOperatorStepRecord(
     .eq("id", input.id)
     .eq("companyId", input.companyId)
     .maybeSingle();
+  if (record.error) {
+    return floorRefusal("internal", "Failed to delete step", {
+      cause: record.error
+    });
+  }
   const operationId = record.data?.jobOperationStep?.operationId;
   const refusal = operationId
     ? await abilityRefusal(serviceRole, {

@@ -317,32 +317,6 @@ export async function getJobOperationDependencies(
 }
 
 /**
- * Is this the last operation of its make method's routing? Mirrors
- * the first-operation rule (`isFirstOperationOfMakeMethod`, work-unit.server):
- * "last" means no operation of the same make method depends on this one.
- *
- * Fails closed: an errored lookup reads as "not last".
- */
-export async function isLastOperationOfMakeMethod(
-  client: SupabaseClient<Database>,
-  companyId: string,
-  operationId: string,
-  jobMakeMethodId: string
-): Promise<boolean> {
-  const nextDependency = await client
-    .from("jobOperationDependency")
-    .select(
-      "operation:jobOperation!jobOperationDependency_operationId_fk!inner(jobMakeMethodId)"
-    )
-    .eq("dependsOnId", operationId)
-    .eq("companyId", companyId)
-    .eq("operation.jobMakeMethodId", jobMakeMethodId)
-    .limit(1)
-    .maybeSingle();
-  return !nextDependency.error && !nextDependency.data;
-}
-
-/**
  * Is this the first open operation of its make method? A material with no
  * jobOperationId is consumed there. Fails closed: an errored lookup reads as
  * "not first", and the server's required-scan check refuses on its own read.

@@ -68,18 +68,22 @@ export async function action({ request }: ActionFunctionArgs) {
       }
     );
     if (!issued.ok) {
-      const { code, message } = issued;
-      if (code === "unitRequired" || code === "unitNotOpen") {
-        return data(
-          { success: false, message, pickUnit: issued.pickUnit ?? false },
-          { status: 409 }
-        );
+      const { code, message, pickUnit } = issued;
+      if (issued.cause) {
+        log.error("Failed to issue material", {
+          jobOperationId,
+          error: issued.cause
+        });
       }
-      if (code === "abilityRequired") {
+      // A unit refusal, the operation not found included, asks for the unit.
+      if (pickUnit !== undefined) {
+        return data({ success: false, message, pickUnit }, { status: 409 });
+      }
+      if (code === "AbilityRequired") {
         return data({ success: false, message }, { status: 403 });
       }
       // The requirement is already filled: the dialog asks before issuing more.
-      const overIssue = code === "overIssue";
+      const overIssue = code === "OverIssue";
       return data({ success: false, message, overIssue }, { status: 400 });
     }
     return {

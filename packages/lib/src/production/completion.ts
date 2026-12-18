@@ -9,7 +9,6 @@
 // completion records its quantity in each app's own way after the checks.
 
 import type { Database } from "@carbon/database";
-import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   abilityRefusal,
@@ -21,8 +20,6 @@ import {
 } from "./refusal";
 import { getRequiredScanShortfall } from "./required-scans-read";
 import { resolveWorkUnit, SELECT_UNIT_FIRST } from "./work-unit-resolve";
-
-const log = getLogger("lib", "completion");
 
 type Client = SupabaseClient<Database>;
 
@@ -72,11 +69,6 @@ export async function checkCompletion(
     .eq("companyId", companyId)
     .maybeSingle();
   if (operation.error) {
-    log.error("Failed to read the job operation", {
-      companyId,
-      jobOperationId,
-      error: operation.error
-    });
     return floorRefusal("internal", "Failed to fetch job operation", {
       cause: operation.error
     });
@@ -100,7 +92,7 @@ export async function checkCompletion(
     work.via !== "named" &&
     input.trackingType === "Serial"
   ) {
-    return floorRefusal("rule", SELECT_UNIT_FIRST, { code: "unitRequired" });
+    return floorRefusal("rule", SELECT_UNIT_FIRST, { code: "UnitRequired" });
   }
   const trackingType =
     work.kind === "unit"
@@ -110,12 +102,12 @@ export async function checkCompletion(
         : null;
   const trackedEntityId =
     work.kind === "unit" ? work.unitId : input.trackedEntityId;
+  // The posting would refuse a batch with no lot as a raw input error.
   if (trackingType === "Batch" && !trackedEntityId) {
     return floorRefusal("rule", "Name the batch to complete", {
-      code: "unitRequired"
+      code: "UnitRequired"
     });
   }
-
   const ability = await abilityRefusal(serviceRole, {
     operationId: jobOperationId,
     employeeId: input.userId,
@@ -132,15 +124,13 @@ export async function checkCompletion(
       .select("id")
       .in("id", eventIds)
       .eq("companyId", companyId);
-    if (owned.error || (owned.data ?? []).length !== eventIds.length) {
-      log.error("Production event not found in company", {
-        companyId,
-        productionEventIds: eventIds,
-        error: owned.error
-      });
-      return floorRefusal("notFound", "Production event not found", {
+    if (owned.error) {
+      return floorRefusal("internal", "Failed to read the production events", {
         cause: owned.error
       });
+    }
+    if (owned.data.length !== eventIds.length) {
+      return floorRefusal("notFound", "Production event not found");
     }
   }
 
@@ -154,7 +144,7 @@ export async function checkCompletion(
   if (shortfall.message) {
     return shortfall.error
       ? floorRefusal("internal", shortfall.message, { cause: shortfall.error })
-      : floorRefusal("rule", shortfall.message, { code: "scansRequired" });
+      : floorRefusal("rule", shortfall.message, { code: "ScansRequired" });
   }
 
   // Mirror the database's auto-Done predicate (sync_update_job_operation_quantities):
@@ -183,9 +173,12 @@ export type TrackedCompletionDeps = {
   post: PostIssue;
   /**
    * Sets the operation Done and runs what each app runs after it (posting
-   * its time, returning picked material). The quantity is recorded already.
+   * its time, returning picked material). The quantity is recorded already;
+   * `warning` is a step after Done that failed.
    */
-  finish: (jobOperationId: string) => Promise<FloorRefusal | null>;
+  finish: (
+    jobOperationId: string
+  ) => Promise<{ ok: true; warning: string | null } | FloorRefusal>;
   /** Prints the completed unit's label at the first or last operation. */
   printLabel?: (args: {
     trackedEntityId: string;
@@ -212,7 +205,12 @@ export async function postTrackedCompletion(
     machineProductionEventId?: string;
   }
 ): Promise<
-  | { ok: true; done: boolean; newTrackedEntityId: string | undefined }
+  | {
+      ok: true;
+      done: boolean;
+      newTrackedEntityId: string | undefined;
+      warning: string | null;
+    }
   | FloorRefusal
 > {
   const { operation, trackedEntityId } = checked;
@@ -239,9 +237,15 @@ export async function postTrackedCompletion(
 
   await deps.printLabel?.({ trackedEntityId, operation });
 
-  if (checked.willFinish) {
-    const refused = await deps.finish(operation.id);
-    if (refused) return refused;
+  if (!checked.willFinish) {
+    return { ok: true, done: false, newTrackedEntityId, warning: null };
   }
-  return { ok: true, done: checked.willFinish, newTrackedEntityId };
+  const finished = await deps.finish(operation.id);
+  if (!finished.ok) return finished;
+  return {
+    ok: true,
+    done: true,
+    newTrackedEntityId,
+    warning: finished.warning
+  };
 }

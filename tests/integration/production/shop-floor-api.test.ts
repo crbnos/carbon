@@ -243,6 +243,33 @@ async function batchJob(f: Company, quantity: number) {
   return { ...job, lotId };
 }
 
+/** Who each write of a completion is recorded against. */
+async function authorsOf(f: Company, operationId: string) {
+  const quantities = await f.db
+    .selectFrom("productionQuantity")
+    .select(["createdBy", "notes"])
+    .where("jobOperationId", "=", operationId)
+    .execute();
+  // Everything the backflush took from stock; the seed's receipt is the test's.
+  const ledger = await f.db
+    .selectFrom("itemLedger")
+    .select("createdBy")
+    .distinct()
+    .where("companyId", "=", f.companyId)
+    .where("entryType", "!=", "Positive Adjmt.")
+    .execute();
+  const operation = await f.db
+    .selectFrom("jobOperation")
+    .select("updatedBy")
+    .where("id", "=", operationId)
+    .executeTakeFirstOrThrow();
+  return {
+    quantities,
+    ledger: ledger.map((row) => row.createdBy),
+    finishedBy: operation.updatedBy
+  };
+}
+
 async function operationOf(f: Company, id: string) {
   const row = await f.db
     .selectFrom("jobOperation")
@@ -329,6 +356,59 @@ describe("an API key", () => {
     });
   });
 
+  test("records a tracked completion's quantity, backflush and finish against the employee it names", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await batchJob(f, 2);
+    const employeeId = await createEmployee(f);
+
+    const done = await completeOperation(contextFor(f, "apiKey"), {
+      operationId: job.operationId,
+      quantity: 2,
+      trackedEntityId: job.lotId,
+      notes: "Second shift",
+      employeeId
+    });
+
+    expect(done.unwrap()).toMatchObject({ done: true });
+    expect(await authorsOf(f, job.operationId)).toEqual({
+      quantities: [{ createdBy: employeeId, notes: "Second shift" }],
+      ledger: [employeeId],
+      finishedBy: employeeId
+    });
+  });
+
+  test("records an untracked completion against the employee it names, or else against its creator", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await createJob(f);
+    const employeeId = await createEmployee(f);
+    const ctx = contextFor(f, "apiKey");
+
+    expect(
+      await completeOperation(ctx, {
+        operationId: job.operationId,
+        quantity: 1
+      })
+    ).toBeOk();
+    expect(
+      await completeOperation(ctx, {
+        operationId: job.operationId,
+        quantity: 1,
+        employeeId
+      })
+    ).toBeOk();
+
+    const { quantities } = await authorsOf(f, job.operationId);
+    expect(quantities.map((row) => row.createdBy).sort()).toEqual(
+      [USER, employeeId].sort()
+    );
+  });
+
   test("refuses an employee who is inactive or of another company", async ({
     db
   }) => {
@@ -355,6 +435,40 @@ describe("an API key", () => {
 });
 
 describe("a signed-in operator", () => {
+  test("can't complete an untracked operation in another employee's name", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await createJob(f);
+
+    expect(
+      await completeOperation(contextFor(f, "operator"), {
+        operationId: job.operationId,
+        quantity: 1,
+        employeeId: await createEmployee(f)
+      })
+    ).toBeRefused({ category: "validation" });
+    expect((await operationOf(f, job.operationId)).produced).toBe(0);
+  });
+
+  test("can't link production events to an untracked completion", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await createJob(f);
+
+    expect(
+      await completeOperation(contextFor(f, "operator"), {
+        operationId: job.operationId,
+        quantity: 1,
+        laborProductionEventId: `${f.prefix}-event`
+      })
+    ).toBeRefused({ category: "validation" });
+    expect((await operationOf(f, job.operationId)).produced).toBe(0);
+  });
+
   test("can't record work in another employee's name", async ({ db }) => {
     const f = await createCompany(db);
     const job = await createJob(f);

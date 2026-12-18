@@ -17,7 +17,10 @@ import {
   checkCompletion,
   postTrackedCompletion
 } from "@carbon/lib/production/completion";
-import { floorRefusal } from "@carbon/lib/production/refusal";
+import {
+  type FloorRefusal,
+  floorRefusal
+} from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -76,8 +79,17 @@ export async function completeOperationQuantity(
   // The page the operation was opened from; finishing returns there.
   const origin = readOrigin(formData);
 
-  const refused = async (message: string) =>
-    data({}, await flash(request, { ...error(null, message), flash: "error" }));
+  // A failure's cause is logged by `error`; a refusal the operator caused has none.
+  const refused = async (refusal: FloorRefusal) =>
+    data(
+      {},
+      await flash(request, {
+        ...error(refusal.cause ?? null, refusal.message, {
+          jobOperationId: validation.data.jobOperationId
+        }),
+        flash: "error"
+      })
+    );
 
   const checked = await checkCompletion(serviceRole, {
     companyId,
@@ -92,7 +104,7 @@ export async function completeOperationQuantity(
       validation.data.machineProductionEventId
     ].filter((id): id is string => Boolean(id))
   });
-  if (!checked.ok) return refused(checked.message);
+  if (!checked.ok) return refused(checked);
   const { operation, trackingType, trackedEntityId } = checked;
 
   if (trackingType && trackedEntityId) {
@@ -109,7 +121,7 @@ export async function completeOperationQuantity(
             ? floorRefusal("internal", "Failed to finish operation", {
                 cause: finished.error
               })
-            : null;
+            : { ok: true as const, warning: null };
         },
         // At the first or last operation (autoPrintOperationLabel decides).
         printLabel: ({ trackedEntityId, operation }) =>
@@ -126,7 +138,7 @@ export async function completeOperationQuantity(
       { ...checked, trackingType, trackedEntityId },
       validation.data
     );
-    if (!posted.ok) return refused(posted.message);
+    if (!posted.ok) return refused(posted);
 
     if (posted.done) {
       return redirect(
