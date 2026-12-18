@@ -30433,24 +30433,24 @@ async function assertUnitsOfMakeMethod(
       message: "A unit is not a unit of this operation's part on this job"
     });
   }
-  // A serial the job has received is in stock, and the floor refuses to
-  // complete it again. Read after the job and unit locks a receipt takes, so
-  // a receipt that is still posting is seen.
-  const received = await db
-    .selectFrom("jobReceivedSerial as received")
-    .innerJoin("jobMakeMethod as method", (join) =>
-      join
-        .onRef("method.jobId", "=", "received.jobId")
-        .onRef("method.companyId", "=", "received.companyId")
-    )
-    .select("received.trackedEntityId")
-    .where("received.jobId", "=", args.jobId)
-    .where("received.companyId", "=", args.companyId)
-    .where("received.trackedEntityId", "in", ids)
-    .where("method.parentMaterialId", "is", null)
-    .where("method.requiresSerialTracking", "=", true)
-    .execute();
-  if (received.length > 0) {
+  // A serial the job has received is not on the floor, and the floor refuses
+  // to complete it again. The receipt says so, not the unit's stock: stock
+  // control can take a received unit out of stock, which leaves it holding
+  // nothing. Read after the job and unit locks a receipt takes, so a receipt
+  // that is still posting is seen.
+  const received = await sql<{ id: string }>`
+    SELECT received.id
+    FROM util.job_received_single_serials(${args.jobId}, ${args.companyId}) AS received(id)
+    WHERE received.id = ANY(${ids}::text[])
+      AND EXISTS (
+        SELECT 1 FROM "jobMakeMethod" method
+        WHERE method."jobId" = ${args.jobId}
+          AND method."companyId" = ${args.companyId}
+          AND method."parentMaterialId" IS NULL
+          AND method."requiresSerialTracking"
+      )
+  `.execute(db);
+  if (received.rows.length > 0) {
     throw new ValidationRefusal({
       message: "A unit has already been received to inventory for this job"
     });

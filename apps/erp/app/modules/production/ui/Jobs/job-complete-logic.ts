@@ -176,7 +176,8 @@ export function getSerialCompleteChoice({
   hasSerialSequence,
   jobQuantity
 }: {
-  trackedEntities: JobSerialUnit[];
+  /** `received` is what the job has received against the row. */
+  trackedEntities: (JobSerialUnit & { received?: number | null })[];
   heldUnitIds?: ReadonlySet<string>;
   /** Null when the job's receipts could not be read. */
   receivedEntityIds: ReadonlySet<string> | null;
@@ -193,13 +194,21 @@ export function getSerialCompleteChoice({
   // holding one unit and spawns the rest one at a time, so the rows can hold
   // fewer units than the job quantity. Only a completion that numbers on
   // receipt creates the missing units. A scrapped unit does not count: the job
-  // still owes it.
+  // still owes it. A unit the job received does count, even after stock
+  // control has scrapped it or written it off: the job made it
+  // (util.job_represented_units).
   const unitsWithoutRow = hasSerialSequence
     ? Math.max(
         jobQuantity -
-          trackedEntities
-            .filter((entity) => entity.status !== "Scrapped")
-            .reduce((total, entity) => total + Number(entity.quantity), 0),
+          trackedEntities.reduce(
+            (total, entity) =>
+              total +
+              Math.max(
+                entity.status === "Scrapped" ? 0 : Number(entity.quantity),
+                entity.received ?? 0
+              ),
+            0
+          ),
         0
       )
     : 0;
