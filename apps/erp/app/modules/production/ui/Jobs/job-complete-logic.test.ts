@@ -483,12 +483,35 @@ describe("getSerialCompleteChoice", () => {
 describe("receipt capacity with a held sibling", () => {
   it.each([
     [null, false],
-    [{ held: 0, receivable: 0 }, false],
-    [{ held: 1, receivable: 2 }, false],
-    [{ held: 2, receivable: 0 }, true]
+    [{ held: 0, openHeld: 0, receivable: 0 }, false],
+    [{ held: 1, openHeld: 1, receivable: 2 }, false],
+    [{ held: 2, openHeld: 2, receivable: 0 }, true]
   ])("capacity %j blocks the receipt: %s", (serialReceiptCapacity, blocked) => {
-    expect(isSerialReceiptBlockedByHolds({ serialReceiptCapacity })).toBe(
-      blocked
-    );
+    expect(
+      isSerialReceiptBlockedByHolds({
+        serialReceiptCapacity,
+        quantityReceived: 0
+      })
+    ).toBe(blocked);
   });
+
+  // A unit closed as Scrap or Return to Supplier stays held and never enters
+  // stock. Waiting for it would leave a job that received its good units with
+  // no way to complete.
+  it.each([
+    [{ held: 2, openHeld: 0, receivable: 0 }, 18, false],
+    [{ held: 2, openHeld: 1, receivable: 0 }, 18, true],
+    [{ held: 2, openHeld: 0, receivable: 0 }, 0, true],
+    [{ held: 2, openHeld: 1, receivable: 1 }, 18, false]
+  ])(
+    "capacity %j with %i received blocks the receipt: %s",
+    (serialReceiptCapacity, quantityReceived, blocked) => {
+      expect(
+        isSerialReceiptBlockedByHolds({
+          serialReceiptCapacity,
+          quantityReceived
+        })
+      ).toBe(blocked);
+    }
+  );
 });

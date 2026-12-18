@@ -36,15 +36,27 @@ export function receiptHasTrackedOutput(tracking?: JobReceiptTracking) {
   );
 }
 
-/** A serial completion is refused when quality holds keep out units and
- * nothing else can be received. The database computes both numbers with the
- * receipt's own function (util.job_serial_receipt_capacity), so the dialog
- * never re-derives which units count. */
+/** A serial completion is refused when nothing can be received and an open
+ * quality issue holds a unit. A unit rejected for good refuses it only while
+ * the job has received nothing: after a receipt the job completes at what it
+ * received. The database computes the numbers with the receipt's own function
+ * (util.job_serial_receipt_capacity), so the dialog never re-derives which
+ * units count. */
 export function isSerialReceiptBlockedByHolds(
-  tracking: Pick<JobReceiptTracking, "serialReceiptCapacity">
+  tracking: Pick<
+    JobReceiptTracking,
+    "serialReceiptCapacity" | "quantityReceived"
+  >
 ) {
   const capacity = tracking.serialReceiptCapacity;
-  return !!capacity && capacity.held > 0 && capacity.receivable === 0;
+  if (!capacity || capacity.receivable > 0) return false;
+  // A page loaded before the capacity carried `openHeld` treats every held
+  // unit as open: the refusal it had.
+  const openHeld = capacity.openHeld ?? capacity.held;
+  return (
+    openHeld > 0 ||
+    (capacity.held > 0 && (tracking.quantityReceived ?? 0) === 0)
+  );
 }
 
 /** Values submitted by the serial receipt dialog. Deferred units have a
