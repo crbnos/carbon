@@ -94,7 +94,9 @@ export function RichTextConfig({ block }: { block: RichTextBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="rt-title">Heading (optional)</Label>
+        <Label htmlFor="rt-title">
+          <Trans>Heading (optional)</Trans>
+        </Label>
         <Input
           id="rt-title"
           value={block.title ?? ""}
@@ -164,10 +166,12 @@ export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted-foreground">
-        Prints once the order is approved.
+        <Trans>Prints once the order is approved.</Trans>
       </p>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="approval-heading">Heading</Label>
+        <Label htmlFor="approval-heading">
+          <Trans>Heading</Trans>
+        </Label>
         <Input
           id="approval-heading"
           value={block.heading ?? DEFAULT_APPROVAL_HEADING}
@@ -175,7 +179,7 @@ export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
         />
       </div>
       <ToggleRow
-        label="Show signature"
+        label={t`Show signature`}
         checked={block.showSignature ?? true}
         onChange={(v) => updateBlock(block.id, { showSignature: v })}
       />
@@ -201,7 +205,9 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="kv-title">Heading (optional)</Label>
+        <Label htmlFor="kv-title">
+          <Trans>Heading (optional)</Trans>
+        </Label>
         <Input
           id="kv-title"
           value={block.title ?? ""}
@@ -213,7 +219,7 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
         {rows.map((row, index) => (
           <div key={index} className="flex items-center gap-2">
             <Input
-              placeholder="Label"
+              placeholder={t`Label`}
               aria-label={t`Label ${index + 1}`}
               value={row.label}
               onChange={(e) =>
@@ -225,7 +231,7 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
               }
             />
             <VariableInput
-              placeholder="Value"
+              placeholder={t`Value`}
               aria-label={t`Value ${index + 1}`}
               value={row.value}
               onChange={(value) =>
@@ -244,7 +250,7 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
             <IconButton
               size="sm"
               variant="ghost"
-              aria-label="Remove row"
+              aria-label={t`Remove row`}
               icon={<LuTrash2 />}
               onClick={() => setRows(rows.filter((_, i) => i !== index))}
             />
@@ -255,7 +261,7 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
           leftIcon={<LuPlus />}
           onClick={() => setRows([...rows, { label: "", value: "" }])}
         >
-          Add row
+          <Trans>Add row</Trans>
         </Button>
       </div>
     </div>

@@ -32,7 +32,7 @@ Phase 1 — the template editor (PR 1)
 - [x] Task 4: Validate the template routes' input and check every read
 - [x] Task 5: Keep loader data out of the editor store
 - [x] Task 6: One block row, and block facts in `BLOCK_META`
-- [ ] Task 7: Translate every editor string
+- [x] Task 7: Translate every editor string
 - [x] Task 8: Store only changed texts, check the lock first, insert variables at the cursor
 - [ ] Task 9: Check the record's module on a picked-record preview (needs D6)
 - [ ] Task 10: Delete dead code and duplicate defaults
@@ -65,6 +65,7 @@ Phase 3 — the other hand-built documents (PR 3)
 - Task 5, step 5: the preview posts a draft and gets a PDF back, which neither a fetcher nor `useLoaderQuery` can read. The effect became the named hook `useDraftPdf` with one `status`.
 - Task 6: `BLOCK_META` gains `category` and `hasOptions`. Switches that pick a component, or narrow the block union to read one type's fields, stay. The compound `BlockRow` also has `Icon`, `Toggle`, `Remove` and `Required` parts, which every old row repeated. The warning banner uses `Alert variant="warning"`; the preview selection uses the `ring` token, because dark `primary` is white on the white page.
 - Task 8: `TextConfig`'s insert works on a contentEditable range, so the four plain inputs get `VariableInput` with the same handle. It adds no space before a variable, so barcode values such as `SN-{serial}` stay as typed.
+- Task 7: `documentNames.ts` also holds `SECTION_PLACEMENT_NAMES`, because the section form shows the placement names. Raw literals stay where they are data, not text: block type keys, font family names, and the placeholder variables. `getDocumentLabel` has no callers now; Task 10 deletes it. "Issue Details" names the quality issue block, so each locale uses its glossary word for a nonconformance, not the stock-issue word.
 
 ## Dependencies
 

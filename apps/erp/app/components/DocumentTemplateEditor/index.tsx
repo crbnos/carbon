@@ -8,10 +8,7 @@ import type {
   DocumentTemplateType,
   DocumentTheme
 } from "@carbon/documents/template";
-import {
-  documentDefinition,
-  getDocumentLabel
-} from "@carbon/documents/template";
+import { documentDefinition } from "@carbon/documents/template";
 import type { DocumentFormats } from "@carbon/documents/utils";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -63,6 +60,7 @@ import {
   useEditorStore,
   useIsDirty
 } from "./context";
+import { useDocumentName } from "./documentNames";
 import { FontConfig } from "./FontConfig";
 import { FormatsConfig } from "./FormatsConfig";
 import { RememberedSection } from "./PanelSection";
@@ -103,6 +101,7 @@ export function DocumentTemplateEditor({
   initialLabelSizeId?: string;
   canEdit: boolean;
 }) {
+  const documentName = useDocumentName();
   return (
     <DocumentTemplateProvider
       documentType={documentType}
@@ -122,10 +121,7 @@ export function DocumentTemplateEditor({
       initialLabelSizeId={initialLabelSizeId}
     >
       <div className="flex h-full w-full min-w-0 flex-col bg-background max-md:h-[calc(100dvh-var(--topbar-height)-var(--content-inset,0px))]">
-        <EditorToolbar
-          title={getDocumentLabel(documentType)}
-          canEdit={canEdit}
-        />
+        <EditorToolbar title={documentName(documentType)} canEdit={canEdit} />
         <ConflictBanner documentType={documentType} />
         <EditorPanes actionPath={actionPath} />
       </div>

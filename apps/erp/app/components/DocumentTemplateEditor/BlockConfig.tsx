@@ -59,6 +59,7 @@ import {
   useTextErrors,
   withHeaderPart
 } from "./context";
+import { useBlockName } from "./documentNames";
 import {
   FieldConfig,
   HeaderLogoConfig,
@@ -84,17 +85,20 @@ export function BlockConfig() {
   const isAdded = useEditorStore(
     (s) => s.selectedId !== null && isAddedBlock(s.document, s.selectedId)
   );
+  const blockName = useBlockName();
 
   if (selectedId === HEADER_LOGO_ID) {
     return (
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">Logo</h3>
+            <h3 className="text-sm font-medium">
+              <Trans>Logo</Trans>
+            </h3>
             <BlockCategoryBadge category="page" />
           </div>
           <p className="text-xs text-muted-foreground">
-            Shown in the header of every document.
+            <Trans>Shown in the header of every document.</Trans>
           </p>
         </div>
         <HeaderLogoConfig />
@@ -158,9 +162,7 @@ export function BlockConfig() {
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-medium">
-            {block.type === "shared"
-              ? (sharedName ?? "Shared Section")
-              : meta.label}
+            {sharedName ?? blockName(block.type)}
           </h3>
           <BlockCategoryBadge category={meta.category} />
         </div>
@@ -452,21 +454,23 @@ function BlockFieldErrors({ block }: { block: DocumentBlock }) {
  * edited in a dialog opened right here. Page numbers stay per-template below.
  */
 function HeaderChromeConfig() {
+  const { t } = useLingui();
   return (
     <SharedSectionConfig
       sectionId={BUILT_IN_SECTION_IDS.header}
-      description="The header is shared by every document — same logo, fields, and banner everywhere."
-      editLabel="Edit header section"
+      description={t`The header is shared by every document — same logo, fields, and banner everywhere.`}
+      editLabel={t`Edit header section`}
     />
   );
 }
 
 function FooterChromeConfig() {
+  const { t } = useLingui();
   return (
     <SharedSectionConfig
       sectionId={BUILT_IN_SECTION_IDS.footer}
-      description="The footer is shared by every document."
-      editLabel="Edit footer section"
+      description={t`The footer is shared by every document.`}
+      editLabel={t`Edit footer section`}
     >
       <FooterSettings />
     </SharedSectionConfig>
@@ -507,7 +511,7 @@ function SharedSectionConfig({
         className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
       >
         <LuExternalLink className="size-3" />
-        Open section library
+        <Trans>Open section library</Trans>
       </Link>
 
       {section && (
@@ -543,11 +547,15 @@ function FooterSettings() {
     <div className="flex flex-col gap-3 border-t pt-3">
       {hidden && (
         <p className="text-xs text-muted-foreground">
-          Footer is hidden — turn it on with the eye toggle to apply these.
+          <Trans>
+            Footer is hidden — turn it on with the eye toggle to apply these.
+          </Trans>
         </p>
       )}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm">Page numbers</span>
+        <span className="text-sm">
+          <Trans>Page numbers</Trans>
+        </span>
         <Select
           disabled={hidden}
           value={pageNumbersValue}
@@ -567,9 +575,15 @@ function FooterSettings() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="none">None</SelectItem>
-            <SelectItem value="pageOfTotal">Page 1 of 3</SelectItem>
-            <SelectItem value="page">Page 1</SelectItem>
+            <SelectItem value="none">
+              <Trans>None</Trans>
+            </SelectItem>
+            <SelectItem value="pageOfTotal">
+              <Trans>Page 1 of 3</Trans>
+            </SelectItem>
+            <SelectItem value="page">
+              <Trans>Page 1</Trans>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -587,7 +601,9 @@ function CustomFieldConfig({ block }: { block: CustomFieldBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="cf-label">Label</Label>
+        <Label htmlFor="cf-label">
+          <Trans>Label</Trans>
+        </Label>
         <Input
           id="cf-label"
           value={block.label}
@@ -628,7 +644,9 @@ function SummaryConfig({ block }: { block: SummaryBlock }) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="tax-label">Tax label</Label>
+      <Label htmlFor="tax-label">
+        <Trans>Tax label</Trans>
+      </Label>
       <Input
         id="tax-label"
         value={opts.taxLabel}
@@ -640,33 +658,36 @@ function SummaryConfig({ block }: { block: SummaryBlock }) {
         }
       />
       <p className="text-xs text-muted-foreground">
-        Shown on the tax row, e.g. "VAT 15%".
+        <Trans>Shown on the tax row, e.g. "VAT 15%".</Trans>
       </p>
     </div>
   );
 }
 
 function WatermarkConfig({ block }: { block: WatermarkBlock }) {
+  const { t } = useLingui();
   const updateBlock = useEditorStore((s) => s.updateBlock);
   const { hasWatermark } = useEditorData();
   return (
     <div className="flex flex-col gap-3">
       <NumberRow
-        label="Opacity (%)"
+        label={t`Opacity (%)`}
         minValue={1}
         maxValue={100}
         value={Math.round((block.opacity ?? 0.07) * 100)}
         onChange={(v) => updateBlock(block.id, { opacity: v / 100 })}
       />
       <NumberRow
-        label="Size (% of width)"
+        label={t`Size (% of width)`}
         minValue={10}
         maxValue={100}
         value={block.size ?? 50}
         onChange={(v) => updateBlock(block.id, { size: v })}
       />
       <div className="flex flex-col gap-1.5">
-        <Label>Placement</Label>
+        <Label>
+          <Trans>Placement</Trans>
+        </Label>
         <Select
           value={block.placement ?? "center"}
           onValueChange={(v) =>
@@ -679,16 +700,22 @@ function WatermarkConfig({ block }: { block: WatermarkBlock }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="top">Top</SelectItem>
-            <SelectItem value="center">Center</SelectItem>
-            <SelectItem value="bottom">Bottom</SelectItem>
+            <SelectItem value="top">
+              <Trans>Top</Trans>
+            </SelectItem>
+            <SelectItem value="center">
+              <Trans>Center</Trans>
+            </SelectItem>
+            <SelectItem value="bottom">
+              <Trans>Bottom</Trans>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
       <p className="text-xs text-muted-foreground">
         {hasWatermark
-          ? "Your watermark logo (set in Logos), faint behind the document."
-          : "Upload a watermark logo in Logos to see it."}
+          ? t`Your watermark logo (set in Logos), faint behind the document.`
+          : t`Upload a watermark logo in Logos to see it.`}
       </p>
     </div>
   );
@@ -728,12 +755,12 @@ function LineItemsConfig({ block }: { block: LineItemsBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <ToggleRow
-        label="Show thumbnails"
+        label={t`Show thumbnails`}
         checked={opts.showThumbnails}
         onChange={(v) => set("showThumbnails", v)}
       />
       <ToggleRow
-        label="Striped rows"
+        label={t`Striped rows`}
         checked={opts.zebra}
         onChange={(v) => set("zebra", v)}
       />
@@ -745,7 +772,9 @@ function LineItemsConfig({ block }: { block: LineItemsBlock }) {
         />
       )}
       <div className="flex flex-col gap-1.5">
-        <Label>Item text</Label>
+        <Label>
+          <Trans>Item text</Trans>
+        </Label>
         <Select
           value={opts.textOverflow}
           onValueChange={(v) =>
@@ -756,8 +785,12 @@ function LineItemsConfig({ block }: { block: LineItemsBlock }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="wrap">Wrap to new lines</SelectItem>
-            <SelectItem value="truncate">Truncate to one line</SelectItem>
+            <SelectItem value="wrap">
+              <Trans>Wrap to new lines</Trans>
+            </SelectItem>
+            <SelectItem value="truncate">
+              <Trans>Truncate to one line</Trans>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -766,11 +799,14 @@ function LineItemsConfig({ block }: { block: LineItemsBlock }) {
 }
 
 function SpacerConfig({ block }: { block: SpacerBlock }) {
+  const { t } = useLingui();
   const updateBlock = useEditorStore((s) => s.updateBlock);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label>Style</Label>
+        <Label>
+          <Trans>Style</Trans>
+        </Label>
         <Select
           value={block.variant}
           onValueChange={(variant) =>
@@ -783,16 +819,22 @@ function SpacerConfig({ block }: { block: SpacerBlock }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="space">Empty space</SelectItem>
-            <SelectItem value="divider">Divider line</SelectItem>
-            <SelectItem value="pageBreak">Page break</SelectItem>
+            <SelectItem value="space">
+              <Trans>Empty space</Trans>
+            </SelectItem>
+            <SelectItem value="divider">
+              <Trans>Divider line</Trans>
+            </SelectItem>
+            <SelectItem value="pageBreak">
+              <Trans>Page break</Trans>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
 
       {block.variant === "space" && (
         <NumberRow
-          label="Height (pt)"
+          label={t`Height (pt)`}
           minValue={0}
           maxValue={200}
           value={block.size ?? 16}

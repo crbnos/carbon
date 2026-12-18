@@ -3,12 +3,19 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { DOCUMENT_CATALOG } from "@carbon/documents/template";
+import {
+  DOCUMENT_CATALOG,
+  type DocumentGroup
+} from "@carbon/documents/template";
 import { Badge, Button, cn, ScrollArea, VStack } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuChevronRight, LuFileText, LuLibrary } from "react-icons/lu";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link } from "react-router";
+import {
+  useDocumentGroupName,
+  useDocumentName
+} from "~/components/DocumentTemplateEditor/documentNames";
 import { GroupedContentSidebar } from "~/components/Layout";
 import { SettingsPageHeading } from "~/components/SettingsPage";
 import { useSettingsSubmodules } from "~/modules/settings/ui";
@@ -32,7 +39,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return null;
 }
 
-const GROUP_ORDER = [
+const GROUP_ORDER: DocumentGroup[] = [
   "Sales",
   "Purchasing",
   "Inventory",
@@ -42,6 +49,7 @@ const GROUP_ORDER = [
 ];
 
 export default function DocumentTemplatesIndexRoute() {
+  const groupName = useDocumentGroupName();
   const groups = GROUP_ORDER.map((group) => ({
     group,
     docs: DOCUMENT_CATALOG.filter((entry) => entry.group === group)
@@ -75,7 +83,7 @@ export default function DocumentTemplatesIndexRoute() {
         {groups.map(({ group, docs }) => (
           <section key={group} className="flex w-full flex-col gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {group}
+              {groupName(group)}
             </h2>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {docs.map((doc) => (
@@ -90,13 +98,14 @@ export default function DocumentTemplatesIndexRoute() {
 }
 
 function DocumentCard({ doc }: { doc: (typeof DOCUMENT_CATALOG)[number] }) {
+  const documentName = useDocumentName();
   const inner = (
     <>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
         <LuFileText className="size-4" />
       </span>
       <span className="flex flex-col">
-        <span className="text-sm font-medium">{doc.label}</span>
+        <span className="text-sm font-medium">{documentName(doc.type)}</span>
         {!doc.supported && (
           <span className="text-xs text-muted-foreground">
             <Trans>Coming soon</Trans>

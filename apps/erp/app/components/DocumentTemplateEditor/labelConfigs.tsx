@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useRef } from "react";
 import { useUser } from "~/hooks";
 import { ToggleRow } from "./configHelpers";
@@ -34,13 +35,16 @@ import { VariableInput, type VariableInputHandle } from "./VariableInput";
  * The value is a single-line string (ZPL-safe) and supports merge fields.
  */
 export function FieldConfig({ block }: { block: FieldBlock }) {
+  const { t } = useLingui();
   const updateBlock = useEditorStore((s) => s.updateBlock);
   const valueInput = useRef<VariableInputHandle>(null);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="field-label">Label (optional)</Label>
+        <Label htmlFor="field-label">
+          <Trans>Label (optional)</Trans>
+        </Label>
         <Input
           id="field-label"
           value={block.label ?? ""}
@@ -49,10 +53,12 @@ export function FieldConfig({ block }: { block: FieldBlock }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="field-value">Value</Label>
+          <Label htmlFor="field-value">
+            <Trans>Value</Trans>
+          </Label>
           <MergeFieldMenu
             onInsert={(snippet) => valueInput.current?.insert(snippet)}
-            label="Insert field"
+            label={t`Insert field`}
           />
         </div>
         <VariableInput
@@ -75,13 +81,16 @@ const BARCODE_SYMBOLOGIES: { value: string; label: string }[] = [
 
 /** Symbology + value + height for a barcode block. */
 export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
+  const { t } = useLingui();
   const updateBlock = useEditorStore((s) => s.updateBlock);
   const valueInput = useRef<VariableInputHandle>(null);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label>Type</Label>
+        <Label>
+          <Trans>Type</Trans>
+        </Label>
         <Select
           value={block.symbology}
           onValueChange={(value) =>
@@ -104,10 +113,12 @@ export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="barcode-value">Value</Label>
+          <Label htmlFor="barcode-value">
+            <Trans>Value</Trans>
+          </Label>
           <MergeFieldMenu
             onInsert={(snippet) => valueInput.current?.insert(snippet)}
-            label="Insert field"
+            label={t`Insert field`}
           />
         </div>
         <VariableInput
@@ -118,7 +129,9 @@ export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label>Placement</Label>
+        <Label>
+          <Trans>Placement</Trans>
+        </Label>
         <Select
           value={block.placement}
           onValueChange={(value) =>
@@ -131,14 +144,20 @@ export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="right">Top-right</SelectItem>
-            <SelectItem value="center">Centered</SelectItem>
-            <SelectItem value="full">Full width</SelectItem>
+            <SelectItem value="right">
+              <Trans>Top-right</Trans>
+            </SelectItem>
+            <SelectItem value="center">
+              <Trans>Centered</Trans>
+            </SelectItem>
+            <SelectItem value="full">
+              <Trans>Full width</Trans>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
       <NumberRow
-        label="Height (pt)"
+        label={t`Height (pt)`}
         minValue={16}
         maxValue={300}
         value={block.height ?? 56}
@@ -154,13 +173,16 @@ export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
  * persist with the template on Save.
  */
 export function HeaderLogoConfig() {
+  const { t } = useLingui();
   const { company } = useUser();
   const { section, config, patch } = useHeaderConfig();
 
   if (!section) {
     return (
       <p className="text-xs text-muted-foreground">
-        The header section isn't available yet — save the template first.
+        <Trans>
+          The header section isn't available yet — save the template first.
+        </Trans>
       </p>
     );
   }
@@ -175,11 +197,15 @@ export function HeaderLogoConfig() {
     <div className="flex flex-col gap-3">
       {!config.showLogo && (
         <p className="text-xs text-muted-foreground">
-          Logo is hidden — turn it on with the eye toggle in the list.
+          <Trans>
+            Logo is hidden — turn it on with the eye toggle in the list.
+          </Trans>
         </p>
       )}
       <div className="flex flex-col gap-1.5">
-        <Label>Logo</Label>
+        <Label>
+          <Trans>Logo</Trans>
+        </Label>
         <Select
           value={variant}
           onValueChange={(value) =>
@@ -194,8 +220,12 @@ export function HeaderLogoConfig() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="mark">Wordmark</SelectItem>
-            <SelectItem value="icon">Mark</SelectItem>
+            <SelectItem value="mark">
+              <Trans>Wordmark</Trans>
+            </SelectItem>
+            <SelectItem value="icon">
+              <Trans>Mark</Trans>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -207,11 +237,13 @@ export function HeaderLogoConfig() {
         />
       ) : (
         <p className="text-xs text-muted-foreground">
-          No company logo set — upload one in company settings to crop it.
+          <Trans>
+            No company logo set — upload one in company settings to crop it.
+          </Trans>
         </p>
       )}
       <NumberRow
-        label="Height (pt)"
+        label={t`Height (pt)`}
         minValue={16}
         maxValue={120}
         value={config.logoHeight ?? DEFAULT_HEADER_OPTIONS.logoHeight}
@@ -223,6 +255,7 @@ export function HeaderLogoConfig() {
 
 /** Company logo: B&W toggle + height. */
 export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
+  const { t } = useLingui();
   const updateBlock = useEditorStore((s) => s.updateBlock);
   const { company } = useUser();
   const variant = block.variant ?? "mark";
@@ -233,7 +266,9 @@ export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <Label>Logo</Label>
+        <Label>
+          <Trans>Logo</Trans>
+        </Label>
         <Select
           value={variant}
           onValueChange={(value) =>
@@ -248,8 +283,12 @@ export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="mark">Wordmark</SelectItem>
-            <SelectItem value="icon">Mark</SelectItem>
+            <SelectItem value="mark">
+              <Trans>Wordmark</Trans>
+            </SelectItem>
+            <SelectItem value="icon">
+              <Trans>Mark</Trans>
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -261,23 +300,25 @@ export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
         />
       ) : (
         <p className="text-xs text-muted-foreground">
-          No company logo set — upload one in company settings to crop it.
+          <Trans>
+            No company logo set — upload one in company settings to crop it.
+          </Trans>
         </p>
       )}
       <ToggleRow
-        label="Print in black & white"
+        label={t`Print in black & white`}
         checked={block.monochrome ?? false}
         onChange={(v) => updateBlock(block.id, { monochrome: v })}
       />
       <NumberRow
-        label="Height (pt)"
+        label={t`Height (pt)`}
         minValue={16}
         maxValue={160}
         value={block.height ?? 50}
         onChange={(v) => updateBlock(block.id, { height: v })}
       />
       <p className="text-xs text-muted-foreground">
-        Label printers always print the logo in black & white.
+        <Trans>Label printers always print the logo in black & white.</Trans>
       </p>
     </div>
   );
@@ -285,16 +326,19 @@ export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
 
 /** The identifier line: a single interpolated value (merge fields supported). */
 export function LabelEntityIdConfig({ block }: { block: LabelEntityIdBlock }) {
+  const { t } = useLingui();
   const updateBlock = useEditorStore((s) => s.updateBlock);
   const valueInput = useRef<VariableInputHandle>(null);
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
-        <Label htmlFor="identifier-value">Value</Label>
+        <Label htmlFor="identifier-value">
+          <Trans>Value</Trans>
+        </Label>
         <MergeFieldMenu
           onInsert={(snippet) => valueInput.current?.insert(snippet)}
-          label="Insert field"
+          label={t`Insert field`}
         />
       </div>
       <VariableInput
@@ -317,10 +361,13 @@ const LABEL_FIELD_DEFAULT_NAME: Record<LabelNamedBlock["type"], string> = {
 export function LabelFieldNameConfig({ block }: { block: LabelNamedBlock }) {
   const updateBlock = useEditorStore((s) => s.updateBlock);
   const placeholder = LABEL_FIELD_DEFAULT_NAME[block.type];
+  const printedName = block.label || placeholder;
 
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="label-field-name">Field name</Label>
+      <Label htmlFor="label-field-name">
+        <Trans>Field name</Trans>
+      </Label>
       <Input
         id="label-field-name"
         value={block.label ?? ""}
@@ -328,7 +375,7 @@ export function LabelFieldNameConfig({ block }: { block: LabelNamedBlock }) {
         onChange={(e) => updateBlock(block.id, { label: e.target.value })}
       />
       <p className="text-xs text-muted-foreground">
-        Printed before the value, e.g. “{block.label || placeholder}: …”.
+        <Trans>Printed before the value, e.g. “{printedName}: …”.</Trans>
       </p>
     </div>
   );

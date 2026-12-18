@@ -7,7 +7,6 @@ import {
   type DocumentTemplateType,
   documentDefinition,
   documentTemplateTypeSchema,
-  getDocumentLabel,
   type ResolvedSection,
   resolveTemplate,
   toDocumentTemplate,
@@ -20,6 +19,7 @@ import type { JSONContent } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { DocumentTemplateEditor } from "~/components/DocumentTemplateEditor";
+import { DOCUMENT_NAMES } from "~/components/DocumentTemplateEditor/documentNames";
 import { usePermissions } from "~/hooks";
 import { listPreviewEntities } from "~/modules/settings/document-edit.pdf";
 import { documentTemplateValidator } from "~/modules/settings/settings.models";
@@ -37,7 +37,7 @@ const logger = getLogger("erp", "settings", "templates");
 export const handle: Handle = {
   breadcrumb: (params: { type?: string }) => {
     const type = documentTemplateTypeSchema.safeParse(params.type);
-    return type.success ? getDocumentLabel(type.data) : (params.type ?? "");
+    return type.success ? DOCUMENT_NAMES[type.data] : (params.type ?? "");
   }
 };
 

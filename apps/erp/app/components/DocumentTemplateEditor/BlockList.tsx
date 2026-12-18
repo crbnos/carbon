@@ -38,6 +38,8 @@ import {
   verticalListSortingStrategy
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type ComponentPropsWithoutRef,
@@ -85,27 +87,28 @@ import {
   useEditorStore,
   usePickBlock
 } from "./context";
+import { useBlockName } from "./documentNames";
 import { HEADER_LOGO_ID, useHeaderConfig } from "./useHeaderConfig";
 
 const ADD_OPTIONS: {
   type: AddableBlockType;
   icon: ReactNode;
-  description: string;
+  description: MessageDescriptor;
 }[] = [
   {
     type: "richText",
     icon: <LuType className="size-4" />,
-    description: "Formatted text with merge fields"
+    description: msg`Formatted text with merge fields`
   },
   {
     type: "keyValue",
     icon: <LuTable className="size-4" />,
-    description: "Label / value rows"
+    description: msg`Label / value rows`
   },
   {
     type: "spacer",
     icon: <LuSeparatorHorizontal className="size-4" />,
-    description: "Space, divider, or page break"
+    description: msg`Space, divider, or page break`
   }
 ];
 
@@ -260,6 +263,8 @@ export function HiddenBlockList() {
  * editor can pin it below the list.
  */
 export function AddBlockMenu() {
+  const { t, i18n } = useLingui();
+  const blockName = useBlockName();
   const documentType = useEditorStore((s) => s.documentType);
   const addBlock = useEditorStore((s) => s.addBlock);
   const { sections, customFields } = useEditorData();
@@ -271,7 +276,7 @@ export function AddBlockMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <IconButton
-          aria-label="Add block"
+          aria-label={t`Add block`}
           variant="ghost"
           size="sm"
           icon={<LuPlus />}
@@ -284,24 +289,24 @@ export function AddBlockMenu() {
         {isTextOnly ? (
           <AddMenuItem
             icon={<LuType className="size-4" />}
-            title="Text field"
-            description="A label and a value"
+            title={t`Text field`}
+            description={t`A label and a value`}
             onClick={() => addBlock({ type: "field", withLabel: true })}
           />
         ) : (
           <>
             <AddMenuItem
               icon={<LuType className="size-4" />}
-              title="Text field"
-              description="A label and a value"
+              title={t`Text field`}
+              description={t`A label and a value`}
               onClick={() => addBlock({ type: "field", withLabel: true })}
             />
             {ADD_OPTIONS.map(({ type, icon, description }) => (
               <AddMenuItem
                 key={type}
                 icon={icon}
-                title={BLOCK_META[type].label}
-                description={description}
+                title={blockName(type)}
+                description={i18n._(description)}
                 onClick={() => addBlock({ type })}
               />
             ))}
@@ -310,7 +315,9 @@ export function AddBlockMenu() {
         {!isTextOnly && !isDocument && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Shared sections</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              <Trans>Shared sections</Trans>
+            </DropdownMenuLabel>
             {bodySections.map((section) => (
               <DropdownMenuItem
                 key={section.id}
@@ -328,8 +335,8 @@ export function AddBlockMenu() {
                 <LuPlus className="size-4 text-muted-foreground" />
                 <span className="text-sm">
                   {bodySections.length > 0
-                    ? "New shared section"
-                    : "Create a shared section"}
+                    ? t`New shared section`
+                    : t`Create a shared section`}
                 </span>
               </Link>
             </DropdownMenuItem>
@@ -339,7 +346,9 @@ export function AddBlockMenu() {
         {(!isDocument || customFields.length > 0) && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Custom fields</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              <Trans>Custom fields</Trans>
+            </DropdownMenuLabel>
             {customFields.map((field) => (
               <DropdownMenuItem
                 key={field.id}
@@ -363,8 +372,8 @@ export function AddBlockMenu() {
                   <LuPlus className="size-4 text-muted-foreground" />
                   <span className="text-sm">
                     {customFields.length > 0
-                      ? "Manage custom fields"
-                      : "Create a custom field"}
+                      ? t`Manage custom fields`
+                      : t`Create a custom field`}
                   </span>
                 </Link>
               </DropdownMenuItem>
@@ -404,16 +413,16 @@ function AddMenuItem({
 function blockLabel(
   block: DocumentBlock,
   sections: SectionRef[],
-  deletedSection: string
+  deletedSection: string,
+  typeName: string
 ): string {
-  const meta = BLOCK_META[block.type];
   return block.type === "shared"
     ? (sections.find((s) => s.id === block.sectionId)?.name ?? deletedSection)
     : block.type === "customField"
-      ? block.label || meta.label
+      ? block.label || typeName
       : block.type === "field"
-        ? block.label || block.value || meta.label
-        : meta.label;
+        ? block.label || block.value || typeName
+        : typeName;
 }
 
 /** The badge that says what kind of block a row or panel shows. */
@@ -621,9 +630,10 @@ function BlockRowRemove({ onRemove }: { onRemove: () => void }) {
 
 /** In place of the toggle on a block that always prints. */
 function BlockRowRequired() {
+  const { t } = useLingui();
   return (
     <span
-      title="Required — always shown"
+      title={t`Required — always shown`}
       className="p-1 text-muted-foreground/50"
     >
       <LuLock className="size-3.5" />
@@ -649,6 +659,7 @@ function ChildRows({ children }: { children: ReactNode }) {
 /** A template block row after its leading icon: its name, and remove and show or hide. */
 function TemplateBlockRowBody({ block }: { block: DocumentBlock }) {
   const { t } = useLingui();
+  const blockName = useBlockName();
   const toggleVisible = useEditorStore((s) => s.toggleVisible);
   const removeBlock = useEditorStore((s) => s.removeBlock);
   const { sections } = useEditorData();
@@ -670,7 +681,12 @@ function TemplateBlockRowBody({ block }: { block: DocumentBlock }) {
           )
         }
       >
-        {blockLabel(block, sections, t`Shared Section (deleted)`)}
+        {blockLabel(
+          block,
+          sections,
+          t`Shared Section (deleted)`,
+          blockName(block.type)
+        )}
       </BlockRow.Label>
       <BlockRow.Actions>
         {canRemove && (
@@ -773,7 +789,9 @@ function HeaderRow({ id }: { id: string }) {
       <BlockRow.Icon className="text-muted-foreground/40">
         <LuPanelTop className="size-4" />
       </BlockRow.Icon>
-      <BlockRow.Label>Header</BlockRow.Label>
+      <BlockRow.Label>
+        <Trans>Header</Trans>
+      </BlockRow.Label>
       {!isDocument && (
         <BlockRow.Actions>
           <BlockRow.Toggle
@@ -816,7 +834,9 @@ function HeaderLogoRow() {
         <BlockRow.Icon className="text-muted-foreground/40">
           <LuImage className="size-4" />
         </BlockRow.Icon>
-        <BlockRow.Label>Logo</BlockRow.Label>
+        <BlockRow.Label>
+          <Trans>Logo</Trans>
+        </BlockRow.Label>
         <BlockRow.Actions>
           <BlockRow.Toggle
             hideLabel={t`Hide logo`}
@@ -852,7 +872,9 @@ export function FooterRow() {
       <BlockRow.Icon className="text-muted-foreground/40">
         <LuPanelBottom className="size-4" />
       </BlockRow.Icon>
-      <BlockRow.Label>Footer</BlockRow.Label>
+      <BlockRow.Label>
+        <Trans>Footer</Trans>
+      </BlockRow.Label>
       {!isDocument && (
         <BlockRow.Actions>
           <BlockRow.Toggle
