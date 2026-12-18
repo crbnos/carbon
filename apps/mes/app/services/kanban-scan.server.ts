@@ -737,7 +737,7 @@ export async function endOperationByScan(
       }
 
       const insertProduction = await insertProductionQuantity(
-        serviceRole,
+        deps,
         {
           quantity: quantityToComplete,
           jobOperationId: jobOperation.data.id,
@@ -752,10 +752,12 @@ export async function endOperationByScan(
         return redirect(
           path.to.operation(operationId),
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );

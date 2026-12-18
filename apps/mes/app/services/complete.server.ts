@@ -62,7 +62,7 @@ export async function completeOperationQuantity(
     permissions: Record<string, Permission>;
   }
 ) {
-  const { client, serviceRole } = deps;
+  const { serviceRole } = deps;
   const formData = await request.formData();
   const validation = await validator(completeQuantityValidator).validate(
     formData
@@ -401,7 +401,9 @@ export async function completeOperationQuantity(
           })
         );
       }
-      let inserted: { id: string } | null;
+      let inserted: Awaited<
+        ReturnType<typeof insertProductionQuantityIfCurrent>
+      >;
       try {
         inserted = await insertProductionQuantityIfCurrent(
           deps.db(),
@@ -430,9 +432,18 @@ export async function completeOperationQuantity(
         });
         return data({ alreadyRecorded: true });
       }
+      if ("refused" in inserted) {
+        return data(
+          {},
+          await flash(request, {
+            ...error(null, inserted.refused),
+            flash: "error"
+          })
+        );
+      }
       recorded = [inserted];
     } else {
-      const insertProduction = await insertProductionQuantity(client, {
+      const insertProduction = await insertProductionQuantity(deps, {
         ...d,
         companyId,
         createdBy: userId
@@ -442,10 +453,12 @@ export async function completeOperationQuantity(
         return data(
           {},
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );

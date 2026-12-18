@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The one writer of a job operation's status from a person (ERP status menu,
-// MES Mark as Done, the API). The shop-floor rules a Start or a Finish meets
+// MES Mark as Done, the API), and the step-order check every quantity that can
+// finish an operation meets. The shop-floor rules a Start or a Finish meets
 // are checked here, under the job's row lock, so no client can skip them.
 
 import {
@@ -54,6 +55,61 @@ export function operationStatusRefusal(args: {
     : null;
 }
 
+type Db = Kysely<KyselyDatabase>;
+
+/** The direct predecessors of these operations that are not Done or Canceled, each once. */
+function unfinishedPredecessorsOf(
+  db: Db,
+  companyId: string,
+  jobOperationIds: string[]
+): Promise<StepOrderStep[]> {
+  return db
+    .selectFrom("jobOperationDependency as d")
+    .innerJoin("jobOperation as p", (join) =>
+      join
+        .onRef("p.id", "=", "d.dependsOnId")
+        .onRef("p.companyId", "=", "d.companyId")
+    )
+    .select(["p.id", "p.description", "p.order", "p.status"])
+    .distinct()
+    .where("d.operationId", "in", jobOperationIds)
+    .where("d.companyId", "=", companyId)
+    .where("p.status", "not in", ["Done", "Canceled"])
+    .execute();
+}
+
+/**
+ * The refusal a Production or Rework quantity on these operations meets: the
+ * quantity interceptor sets an operation Done once they reach its target, so
+ * under step order Block they wait for every direct predecessor, as Done
+ * does. Scrap never finishes an operation and is not checked. Run it in the
+ * write's transaction, after the job lock, when the caller has one.
+ */
+export async function quantityStepOrderRefusal(
+  db: Db,
+  args: { companyId: string; jobOperationIds: string[] }
+): Promise<string | null> {
+  const { companyId, jobOperationIds } = args;
+  if (jobOperationIds.length === 0) return null;
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("stepOrderPolicy")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  if (asStepOrderPolicy(settings?.stepOrderPolicy) !== "Block") return null;
+  return operationStatusRefusal({
+    to: "Done",
+    jobStatus: null,
+    stepOrderPolicy: "Block",
+    clocked: false,
+    unfinishedPredecessors: await unfinishedPredecessorsOf(
+      db,
+      companyId,
+      jobOperationIds
+    )
+  });
+}
+
 /**
  * Set a job operation's status. Takes the job's row lock FOR UPDATE first, as
  * every writer of a job's time and status does: Done ends the operation's
@@ -65,7 +121,7 @@ export function operationStatusRefusal(args: {
  * request is safe.
  */
 export async function setJobOperationStatus(
-  db: Kysely<KyselyDatabase>,
+  db: Db,
   args: { companyId: string; userId: string; id: string; status: Status }
 ): Promise<SetOperationStatusResult> {
   const { companyId, id, status } = args;
@@ -115,18 +171,7 @@ export async function setJobOperationStatus(
       asStepOrderPolicy(current.stepOrderPolicy) === "Block";
     const [unfinishedPredecessors, clocked] = gated
       ? await Promise.all([
-          trx
-            .selectFrom("jobOperationDependency as d")
-            .innerJoin("jobOperation as p", (join) =>
-              join
-                .onRef("p.id", "=", "d.dependsOnId")
-                .onRef("p.companyId", "=", "d.companyId")
-            )
-            .select(["p.id", "p.description", "p.order", "p.status"])
-            .where("d.operationId", "=", id)
-            .where("d.companyId", "=", companyId)
-            .where("p.status", "not in", ["Done", "Canceled"])
-            .execute(),
+          unfinishedPredecessorsOf(trx, companyId, [id]),
           status === "In Progress"
             ? trx
                 .selectFrom("productionEvent")

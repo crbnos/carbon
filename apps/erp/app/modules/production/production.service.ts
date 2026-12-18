@@ -162,6 +162,7 @@ import {
   blockingOccupant,
   machineBusyMessage
 } from "@carbon/lib/production/occupancy";
+import { quantityStepOrderRefusal } from "@carbon/lib/production/operation-status";
 import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
 import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
@@ -32020,6 +32021,18 @@ async function completeBatch(
       throw new ValidationRefusal({
         message: `Job ${closed.jobId} is ${closed.status}. Review the batch before completing it.`
       });
+    // Phase 1 records the members' good quantity, which can finish them: step
+    // order under Block refuses it as it refuses Done. A resume has nothing
+    // left to record.
+    if (phase === "slice") {
+      const outOfOrder = await quantityStepOrderRefusal(trx, {
+        companyId,
+        jobOperationIds: members
+          .filter((m) => m.quantity > 0)
+          .map((m) => m.jobOperationId)
+      });
+      if (outOfOrder) throw new RuleRefusal({ message: outOfOrder });
+    }
 
     // A member can name the serial its output belongs to. Check before
     // phase 1 commits any quantity, timer split or status transition.

@@ -33,7 +33,10 @@ import {
   recordInspectionResult as recordResult,
   resolveInspectionTarget
 } from "@carbon/lib/production/inspection-results";
-import { setJobOperationStatus as setOperationStatus } from "@carbon/lib/production/operation-status";
+import {
+  quantityStepOrderRefusal,
+  setJobOperationStatus as setOperationStatus
+} from "@carbon/lib/production/operation-status";
 import {
   getJobCompletionScanShortfall,
   getRequiredScanShortfall
@@ -5985,7 +5988,9 @@ export const assignProductionPlanningActions = defineServiceFn({
  *
  * @remarks
  * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled). A scrap reason is kept only on Scrap. A back-office entry: the
+ * Cancelled), and a good or rework quantity is refused while a direct
+ * predecessor is unfinished under step order Block, since reaching the target
+ * sets the operation Done. A scrap reason is kept only on Scrap. A back-office entry: the
  * work event says it came from the ERP, not the shop floor.
  *
  * @mcp
@@ -6012,6 +6017,13 @@ export const createProductionQuantity = defineServiceFn({
       return new NotFoundRefusal({ message: "Operation not found" });
     if (isJobLocked(operation.data.job?.status)) {
       return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+    }
+    if (quantity.type !== "Scrap") {
+      const outOfOrder = await quantityStepOrderRefusal(ctx.asSystem.pg, {
+        companyId,
+        jobOperationIds: [quantity.jobOperationId]
+      });
+      if (outOfOrder) return new RuleRefusal({ message: outOfOrder });
     }
 
     const scrapReasonId =

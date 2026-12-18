@@ -29,7 +29,10 @@ import {
   type MachineOccupant,
   occupantFromRow
 } from "@carbon/lib/production/occupancy";
-import { setJobOperationStatus } from "@carbon/lib/production/operation-status";
+import {
+  quantityStepOrderRefusal,
+  setJobOperationStatus
+} from "@carbon/lib/production/operation-status";
 import { netTrackedInputs } from "@carbon/lib/production/required-scans";
 import { getFirstOpenOperationsOfMakeMethods } from "@carbon/lib/production/required-scans-read";
 import { getOperationUnitAxis } from "@carbon/lib/production/work-unit-resolve";
@@ -3073,20 +3076,46 @@ export async function completeAllStepsForUnit(
   };
 }
 
+type QuantityDeps = {
+  client: SupabaseClient<Database>;
+  db: () => Kysely<KyselyDatabase>;
+};
+
+/** A quantity the step order refuses, shaped as the insert results are. */
+export type RefusedQuantity = {
+  data: null;
+  error: { message: string };
+  status: 422;
+};
+
+/** The step-order refusal a Production or Rework quantity meets, or null. */
+async function refuseOutOfOrder(
+  deps: QuantityDeps,
+  data: { companyId: string; jobOperationId: string }
+): Promise<RefusedQuantity | null> {
+  const message = await quantityStepOrderRefusal(deps.db(), {
+    companyId: data.companyId,
+    jobOperationIds: [data.jobOperationId]
+  });
+  return message ? { data: null, error: { message }, status: 422 } : null;
+}
+
 export async function insertReworkQuantity(
-  client: SupabaseClient<Database>,
+  deps: QuantityDeps,
   data: z.infer<typeof nonScrapQuantityValidator> & {
     companyId: string;
     createdBy: string;
   }
 ) {
+  const refused = await refuseOutOfOrder(deps, data);
+  if (refused) return refused;
   const {
     trackedEntityId: _trackedEntityId,
     trackingType: _trackingType,
     ...insert
   } = data;
 
-  return client
+  return deps.client
     .from("productionQuantity")
     .insert(
       sanitize({
@@ -3106,7 +3135,7 @@ function withoutTracking<
 }
 
 export async function insertProductionQuantity(
-  client: SupabaseClient<Database>,
+  deps: QuantityDeps,
   data: z.infer<typeof nonScrapQuantityValidator> & {
     companyId: string;
     createdBy: string;
@@ -3118,7 +3147,9 @@ export async function insertProductionQuantity(
   /** Which surface posted it. Telemetry only — the row cannot tell. */
   source: WorkSource = "mes"
 ) {
-  const result = await client
+  const refused = await refuseOutOfOrder(deps, data);
+  if (refused) return refused;
+  const result = await deps.client
     .from("productionQuantity")
     .insert(
       sanitize({
