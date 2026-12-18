@@ -70,8 +70,10 @@ export default function PreviewPages({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const width = useResizeObserver(containerRef)?.contentRect.width;
+  // The file on screen. A newer `file` is drawn out of sight until it is ready.
+  const [shown, setShown] = useState(file);
   // Oldest first: the shown file, then the one being drawn.
-  const [files, setFiles] = useState<string[]>([file]);
+  const files = shown === file ? [file] : [shown, file];
   const marked = useRef<Element | null>(null);
 
   const mark = (run: Element | null) => {
@@ -84,12 +86,6 @@ export default function PreviewPages({
     if (!keepMark) mark(null);
   }, [keepMark]);
 
-  useEffect(() => {
-    setFiles((current) =>
-      current.includes(file) ? current : [current[0], file]
-    );
-  }, [file]);
-
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a shortcut to what the block list and the text picker reach by keyboard
     <div
@@ -98,7 +94,7 @@ export default function PreviewPages({
         const run = (e.target as HTMLElement).closest(RUN);
         const layer = run?.closest(".textLayer");
         if (!run || !layer || !onTextClick) return;
-        if (onTextClick(readPage(layer, run, files[0]))) mark(run);
+        if (onTextClick(readPage(layer, run, shown))) mark(run);
       }}
       className={cn(
         // The scrollbar's space is always kept. Pages are drawn at this box's
@@ -118,7 +114,7 @@ export default function PreviewPages({
               width={width}
               hidden={index > 0}
               onReady={() => {
-                setFiles((current) => current.slice(index));
+                setShown(f);
                 onShown?.(f);
               }}
               onFailed={onDrawFailed}

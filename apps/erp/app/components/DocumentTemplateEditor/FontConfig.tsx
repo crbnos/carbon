@@ -11,11 +11,12 @@ import {
   SelectTrigger,
   SelectValue
 } from "@carbon/react";
-import { useDocumentTemplate } from "./context";
+import { useEditorStore } from "./context";
 
 /** Document body font selector (applies to the whole document). */
 export function FontConfig() {
-  const { settings, setSetting } = useDocumentTemplate();
+  const settings = useEditorStore((s) => s.settings);
+  const setSetting = useEditorStore((s) => s.setSetting);
 
   return (
     <div className="flex flex-col gap-1.5">

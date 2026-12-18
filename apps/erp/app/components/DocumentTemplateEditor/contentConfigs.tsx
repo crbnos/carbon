@@ -20,7 +20,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
 import { ToggleRow } from "./configHelpers";
-import { useDocumentTemplate } from "./context";
+import { useEditorData, useEditorStore } from "./context";
 import { MergeFieldMenu } from "./MergeFieldMenu";
 
 /** Append a `{{token}}` snippet to the end of a tiptap doc (inline if possible). */
@@ -54,7 +54,8 @@ function TokenEditor({
   minHeight: string;
 }) {
   const { t } = useLingui();
-  const { updateBlock, documentType } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
+  const documentType = useEditorStore((s) => s.documentType);
   // Bumped on insert to remount the Editor so the appended token shows (Tiptap
   // only reads `initialValue` on mount).
   const [nonce, setNonce] = useState(0);
@@ -87,7 +88,7 @@ function TokenEditor({
 
 export function RichTextConfig({ block }: { block: RichTextBlock }) {
   const { t } = useLingui();
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
 
   return (
     <div className="flex flex-col gap-3">
@@ -123,7 +124,7 @@ function hasDocContent(content?: JSONContent | null): boolean {
  */
 export function TermsConfig({ block }: { block: TermsBlock }) {
   const { t } = useLingui();
-  const { termsSeed } = useDocumentTemplate();
+  const { termsSeed } = useEditorData();
 
   const initialValue: JSONContent = (hasDocContent(block.content)
     ? block.content
@@ -154,7 +155,7 @@ export function TermsConfig({ block }: { block: TermsBlock }) {
  */
 export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
   const { t } = useLingui();
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const caption = hasDocContent(block.content)
     ? (block.content as JSONContent)
     : DEFAULT_APPROVAL_CAPTION;
@@ -189,7 +190,7 @@ export function ApprovalConfig({ block }: { block: ApprovalBlock }) {
 
 export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
   const { t } = useLingui();
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const rows = block.rows ?? [];
 
   const setRows = (next: KeyValueBlock["rows"]) =>

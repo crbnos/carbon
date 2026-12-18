@@ -21,7 +21,7 @@ import {
 } from "@carbon/react";
 import { useUser } from "~/hooks";
 import { ToggleRow } from "./configHelpers";
-import { useDocumentTemplate } from "./context";
+import { useEditorStore } from "./context";
 import { LogoCropper } from "./LogoCropper";
 import { MergeFieldMenu } from "./MergeFieldMenu";
 import { NumberRow } from "./NumberRow";
@@ -32,7 +32,7 @@ import { useHeaderConfig } from "./useHeaderConfig";
  * The value is a single-line string (ZPL-safe) and supports merge fields.
  */
 export function FieldConfig({ block }: { block: FieldBlock }) {
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const insertField = (snippet: string) =>
     updateBlock(block.id, { value: (block.value ?? "") + snippet });
 
@@ -70,7 +70,7 @@ const BARCODE_SYMBOLOGIES: { value: string; label: string }[] = [
 
 /** Symbology + value + height for a barcode block. */
 export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const insertField = (snippet: string) =>
     updateBlock(block.id, { value: (block.value ?? "") + snippet });
 
@@ -215,7 +215,7 @@ export function HeaderLogoConfig() {
 
 /** Company logo: B&W toggle + height. */
 export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const { company } = useUser();
   const variant = block.variant ?? "mark";
   const src =
@@ -277,7 +277,7 @@ export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
 
 /** The identifier line: a single interpolated value (merge fields supported). */
 export function LabelEntityIdConfig({ block }: { block: LabelEntityIdBlock }) {
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const insertField = (snippet: string) =>
     updateBlock(block.id, { value: (block.value ?? "") + snippet });
 
@@ -304,7 +304,7 @@ const LABEL_FIELD_DEFAULT_NAME: Record<LabelNamedBlock["type"], string> = {
 
 /** Edit the printed name (prefix before the value) of a built-in label field. */
 export function LabelFieldNameConfig({ block }: { block: LabelNamedBlock }) {
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const placeholder = LABEL_FIELD_DEFAULT_NAME[block.type];
 
   return (

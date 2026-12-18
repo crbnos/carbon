@@ -55,7 +55,7 @@ import {
 import {
   FOOTER_BLOCK_ID,
   isAddedBlock,
-  useDocumentTemplate,
+  useEditorData,
   useEditorStore,
   useTextErrors,
   withHeaderPart
@@ -76,7 +76,10 @@ import { DocumentTextConfig, TextConfig } from "./TextConfig";
 import { HEADER_LOGO_ID } from "./useHeaderConfig";
 
 export function BlockConfig() {
-  const { blocks, sections, selectedId, documentType } = useDocumentTemplate();
+  const blocks = useEditorStore((s) => s.blocks);
+  const selectedId = useEditorStore((s) => s.selectedId);
+  const documentType = useEditorStore((s) => s.documentType);
+  const { sections } = useEditorData();
   // One record's document: only its words and printed content, never the layout.
   const isDocument = useEditorStore((s) => s.document !== null);
   const isAdded = useEditorStore(
@@ -462,7 +465,7 @@ function categoryOf(type: DocumentBlockType): BlockCategory {
 
 /** Errors on a block's own fields (its content, a row, its tax label): no text shows them. */
 function BlockFieldErrors({ block }: { block: DocumentBlock }) {
-  const { documentType } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
   const textErrors = useTextErrors();
   const prefix = `${block.id}:`;
   const catalog = new Set(
@@ -532,7 +535,7 @@ function SharedSectionConfig({
   editLabel: string;
   children?: ReactNode;
 }) {
-  const { sections } = useDocumentTemplate();
+  const { sections } = useEditorData();
   const editModal = useDisclosure();
   const section = sections.find((s) => s.id === sectionId);
 
@@ -579,7 +582,9 @@ function SharedSectionConfig({
 /** Footer page-number settings. The registration line is configured on the
  * shared footer section itself (edit the footer section to change it). */
 function FooterSettings() {
-  const { footerSectionId, settings, setSetting } = useDocumentTemplate();
+  const footerSectionId = useEditorStore((s) => s.footerSectionId);
+  const settings = useEditorStore((s) => s.settings);
+  const setSetting = useEditorStore((s) => s.setSetting);
   const hidden = footerSectionId === null;
   const pageNumbersValue = settings.showPageNumbers
     ? settings.pageNumberFormat
@@ -625,7 +630,8 @@ function FooterSettings() {
 
 function CustomFieldConfig({ block }: { block: CustomFieldBlock }) {
   const { t } = useLingui();
-  const { updateBlock, customFields } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
+  const { customFields } = useEditorData();
   const isDocument = useEditorStore((s) => s.document !== null);
   const field = customFields.find((f) => f.id === block.fieldId);
 
@@ -668,7 +674,7 @@ function CustomFieldConfig({ block }: { block: CustomFieldBlock }) {
 }
 
 function SummaryConfig({ block }: { block: SummaryBlock }) {
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   const opts = { ...DEFAULT_SUMMARY_OPTIONS, ...block.options };
 
   return (
@@ -692,7 +698,8 @@ function SummaryConfig({ block }: { block: SummaryBlock }) {
 }
 
 function WatermarkConfig({ block }: { block: WatermarkBlock }) {
-  const { updateBlock, hasWatermark } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
+  const { hasWatermark } = useEditorData();
   return (
     <div className="flex flex-col gap-3">
       <NumberRow
@@ -740,7 +747,7 @@ function WatermarkConfig({ block }: { block: WatermarkBlock }) {
 
 function OperationsConfig({ block }: { block: OperationsBlock }) {
   const { t } = useLingui();
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   return (
     <div className="flex flex-col gap-3">
       <ToggleRow
@@ -763,7 +770,8 @@ function OperationsConfig({ block }: { block: OperationsBlock }) {
  */
 function LineItemsConfig({ block }: { block: LineItemsBlock }) {
   const { t } = useLingui();
-  const { updateBlock, documentType } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
+  const documentType = useEditorStore((s) => s.documentType);
   const opts = { ...DEFAULT_LINE_ITEMS_OPTIONS, ...block.options };
   const set = <K extends keyof typeof opts>(key: K, value: (typeof opts)[K]) =>
     updateBlock(block.id, { options: { ...opts, [key]: value } });
@@ -809,7 +817,7 @@ function LineItemsConfig({ block }: { block: LineItemsBlock }) {
 }
 
 function SpacerConfig({ block }: { block: SpacerBlock }) {
-  const { updateBlock } = useDocumentTemplate();
+  const updateBlock = useEditorStore((s) => s.updateBlock);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">

@@ -32,7 +32,7 @@ import {
 } from "@carbon/react";
 import { labelSizes } from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { LuArrowLeft, LuRefreshCw } from "react-icons/lu";
 import { Link } from "react-router";
 import { CompactTabRow } from "~/components/Layout/CompactTabRow";
@@ -47,14 +47,19 @@ import {
   PageTopRows,
   useHiddenBlockCount
 } from "./BlockList";
-import type { CustomFieldRef, PreviewEntity, SectionRef } from "./context";
+import type {
+  CustomFieldRef,
+  PreviewEntity,
+  SectionRef,
+  TextFocus
+} from "./context";
 import {
   DocumentTemplateProvider,
   PickBlockProvider,
-  useDocumentTemplate,
+  useEditorData,
+  useEditorSave,
   useEditorStore,
-  useIsDirty,
-  useLoadPrintedValues
+  useIsDirty
 } from "./context";
 import { FontConfig } from "./FontConfig";
 import { FormatsConfig } from "./FormatsConfig";
@@ -100,6 +105,7 @@ export function DocumentTemplateEditor({
     <DocumentTemplateProvider
       documentType={documentType}
       actionPath={actionPath}
+      valuesPath={`${actionPath}/values`}
       initialBlocks={initialBlocks}
       initialTheme={initialTheme}
       initialSettings={initialSettings}
@@ -119,18 +125,10 @@ export function DocumentTemplateEditor({
           canEdit={canEdit}
         />
         <ConflictBanner documentType={documentType} />
-        <TemplateValuesLoader actionPath={actionPath} />
         <EditorPanes actionPath={actionPath} />
       </div>
     </DocumentTemplateProvider>
   );
-}
-
-/** The values of the sample or the picked record, for a click on the preview. */
-function TemplateValuesLoader({ actionPath }: { actionPath: string }) {
-  const previewId = useEditorStore((s) => s.previewId);
-  useLoadPrintedValues(`${actionPath}/values`, previewId);
-  return null;
 }
 
 /**
@@ -195,21 +193,30 @@ type CompactPane = "canvas" | "rail" | "config";
 function CompactEditorPanes({ actionPath }: { actionPath: string }) {
   const { t } = useLingui();
   const selectedId = useEditorStore((s) => s.selectedId);
-  const select = useEditorStore((s) => s.select);
-  const [pane, setPane] = useState<CompactPane>("canvas");
-
   const textFocus = useEditorStore((s) => s.textFocus);
+  const select = useEditorStore((s) => s.select);
+  // The tab the user picked, and the selection it was picked over.
+  const [picked, setPicked] = useState<{
+    pane: CompactPane;
+    selectedId: string | null;
+    textFocus: TextFocus | null;
+  }>({ pane: "canvas", selectedId: null, textFocus: null });
   // A newly added block, or a word clicked in the preview, opens its
   // settings, as the desktop config rail does.
-  useEffect(() => {
-    if (selectedId) setPane("config");
-  }, [selectedId, textFocus]);
+  const pane: CompactPane =
+    selectedId !== null &&
+    (selectedId !== picked.selectedId || textFocus !== picked.textFocus)
+      ? "config"
+      : picked.pane;
+  const pickPane = (next: CompactPane) =>
+    setPicked({ pane: next, selectedId, textFocus });
   // Tapping a row always opens its settings: the config sits on another tab,
   // so a second tap must not deselect it.
   const pickBlock = useCallback(
     (id: string) => {
       select(id);
-      setPane("config");
+      // `select` clears the text focus.
+      setPicked({ pane: "config", selectedId: id, textFocus: null });
     },
     [select]
   );
@@ -226,7 +233,7 @@ function CompactEditorPanes({ actionPath }: { actionPath: string }) {
         items={tabs.map((tab) => ({
           ...tab,
           active: pane === tab.id,
-          onClick: () => setPane(tab.id)
+          onClick: () => pickPane(tab.id)
         }))}
       />
       {/* Panes stay mounted (hidden) so the preview keeps its state. */}
@@ -380,8 +387,11 @@ function EditorToolbar({
   });
   const { t } = useLingui();
   const isDirty = useIsDirty();
-  const { isSaving, reset, save, previewEntities, previewId, setPreviewId } =
-    useDocumentTemplate();
+  const reset = useEditorStore((s) => s.reset);
+  const previewId = useEditorStore((s) => s.previewId);
+  const setPreviewId = useEditorStore((s) => s.setPreviewId);
+  const { previewEntities } = useEditorData();
+  const { isSaving, save } = useEditorSave();
   const refreshPreview = useEditorStore((s) => s.refreshPreview);
 
   return (

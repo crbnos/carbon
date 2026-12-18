@@ -70,7 +70,7 @@ import {
   FOOTER_BLOCK_ID,
   isAddedBlock,
   type SectionRef,
-  useDocumentTemplate,
+  useEditorData,
   useEditorStore,
   usePickBlock
 } from "./context";
@@ -132,7 +132,7 @@ function useDocumentModeFlags() {
 
 /** Blocks that print in the body: everything but the header. */
 function useBodyBlocks() {
-  const { blocks } = useDocumentTemplate();
+  const blocks = useEditorStore((s) => s.blocks);
   return blocks.filter((b) => b.type !== "header");
 }
 
@@ -146,7 +146,7 @@ export function useHiddenBlockCount() {
  * pinned (not reorderable).
  */
 export function PageTopRows() {
-  const { blocks } = useDocumentTemplate();
+  const blocks = useEditorStore((s) => s.blocks);
   const headerBlock = blocks.find((b) => b.type === "header");
   const watermark = blocks.find((b) => b.type === "watermark" && b.visible);
   return (
@@ -160,7 +160,7 @@ export function PageTopRows() {
 
 /** The body blocks on the page, in print order and sortable. */
 export function BodyBlockList() {
-  const { reorder } = useDocumentTemplate();
+  const reorder = useEditorStore((s) => s.reorder);
   // The watermark prints behind the whole page, so it sits under "Top of page".
   const shownBlocks = useBodyBlocks().filter(
     (b) => b.visible && b.type !== "watermark"
@@ -249,15 +249,9 @@ export function HiddenBlockList() {
  * editor can pin it below the list.
  */
 export function AddBlockMenu() {
-  const {
-    documentType,
-    addBlock,
-    addSharedBlock,
-    addCustomFieldBlock,
-    addField,
-    sections,
-    customFields
-  } = useDocumentTemplate();
+  const documentType = useEditorStore((s) => s.documentType);
+  const addBlock = useEditorStore((s) => s.addBlock);
+  const { sections, customFields } = useEditorData();
   const isDocument = useEditorStore((s) => s.document !== null);
   const isTextOnly = extensionSupport(documentType) === "text";
   const bodySections = sections.filter((s) => s.placement === "body");
@@ -281,7 +275,7 @@ export function AddBlockMenu() {
             icon={<LuType className="size-4" />}
             title="Text field"
             description="A label and a value"
-            onClick={() => addField(true)}
+            onClick={() => addBlock({ type: "field", withLabel: true })}
           />
         ) : (
           <>
@@ -289,7 +283,7 @@ export function AddBlockMenu() {
               icon={<LuType className="size-4" />}
               title="Text field"
               description="A label and a value"
-              onClick={() => addField(true)}
+              onClick={() => addBlock({ type: "field", withLabel: true })}
             />
             {ADD_OPTIONS.map(({ type, icon, description }) => (
               <AddMenuItem
@@ -297,7 +291,7 @@ export function AddBlockMenu() {
                 icon={icon}
                 title={BLOCK_META[type].label}
                 description={description}
-                onClick={() => addBlock(type)}
+                onClick={() => addBlock({ type })}
               />
             ))}
           </>
@@ -309,7 +303,9 @@ export function AddBlockMenu() {
             {bodySections.map((section) => (
               <DropdownMenuItem
                 key={section.id}
-                onClick={() => addSharedBlock(section.id)}
+                onClick={() =>
+                  addBlock({ type: "shared", sectionId: section.id })
+                }
                 className="flex items-center gap-2.5"
               >
                 <LuLibrary className="size-4 text-muted-foreground" />
@@ -336,7 +332,13 @@ export function AddBlockMenu() {
             {customFields.map((field) => (
               <DropdownMenuItem
                 key={field.id}
-                onClick={() => addCustomFieldBlock(field.id, field.name)}
+                onClick={() =>
+                  addBlock({
+                    type: "customField",
+                    fieldId: field.id,
+                    label: field.name
+                  })
+                }
                 className="flex items-center gap-2.5"
               >
                 <LuTag className="size-4 text-muted-foreground" />
@@ -405,8 +407,11 @@ function blockLabel(
 
 function BlockRow({ id }: { id: string }) {
   const { t } = useLingui();
-  const { blocks, sections, selectedId, toggleVisible, removeBlock } =
-    useDocumentTemplate();
+  const blocks = useEditorStore((s) => s.blocks);
+  const selectedId = useEditorStore((s) => s.selectedId);
+  const toggleVisible = useEditorStore((s) => s.toggleVisible);
+  const removeBlock = useEditorStore((s) => s.removeBlock);
+  const { sections } = useEditorData();
   const pickBlock = usePickBlock();
   const { isDocument, locked } = useDocumentModeFlags();
   const block = blocks.find((b) => b.id === id);
@@ -545,8 +550,11 @@ function BlockRow({ id }: { id: string }) {
  */
 function StaticBlockRow({ id }: { id: string }) {
   const { t } = useLingui();
-  const { blocks, sections, selectedId, toggleVisible, removeBlock } =
-    useDocumentTemplate();
+  const blocks = useEditorStore((s) => s.blocks);
+  const selectedId = useEditorStore((s) => s.selectedId);
+  const toggleVisible = useEditorStore((s) => s.toggleVisible);
+  const removeBlock = useEditorStore((s) => s.removeBlock);
+  const { sections } = useEditorData();
   const pickBlock = usePickBlock();
   const { isDocument, locked } = useDocumentModeFlags();
   const block = blocks.find((b) => b.id === id);
@@ -633,8 +641,9 @@ function StaticBlockRow({ id }: { id: string }) {
  * it opens the header config (a link to its global shared section).
  */
 function HeaderRow({ id }: { id: string }) {
-  const { selectedId, headerSectionId, setHeaderSection } =
-    useDocumentTemplate();
+  const selectedId = useEditorStore((s) => s.selectedId);
+  const headerSectionId = useEditorStore((s) => s.headerSectionId);
+  const setHeaderSection = useEditorStore((s) => s.setHeaderSection);
   const pickBlock = usePickBlock();
   const isSelected = selectedId === id;
   const shown = headerSectionId !== null;
@@ -659,7 +668,8 @@ function HeaderRow({ id }: { id: string }) {
  * Only rendered while the header is shown. Eye toggles `showLogo`.
  */
 function HeaderLogoRow() {
-  const { selectedId, headerSectionId } = useDocumentTemplate();
+  const selectedId = useEditorStore((s) => s.selectedId);
+  const headerSectionId = useEditorStore((s) => s.headerSectionId);
   const pickBlock = usePickBlock();
   const { section, config, patch } = useHeaderConfig();
   const { isDocument } = useDocumentModeFlags();
@@ -725,8 +735,9 @@ function HeaderLogoRow() {
  * footer config (page numbers, registration line).
  */
 export function FooterRow() {
-  const { footerSectionId, setFooterSection, selectedId } =
-    useDocumentTemplate();
+  const footerSectionId = useEditorStore((s) => s.footerSectionId);
+  const setFooterSection = useEditorStore((s) => s.setFooterSection);
+  const selectedId = useEditorStore((s) => s.selectedId);
   const pickBlock = usePickBlock();
   const isSelected = selectedId === FOOTER_BLOCK_ID;
   const shown = footerSectionId !== null;

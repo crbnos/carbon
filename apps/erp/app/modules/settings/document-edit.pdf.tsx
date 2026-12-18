@@ -130,7 +130,7 @@ export async function requireDocumentEditRecord(
 
 /**
  * The formats of the draft on screen, as the editor sends them to a values
- * route (`useLoadPrintedValues`).
+ * route (`usePrintedValues`).
  */
 export function draftFormats(request: Request): FormatOverrides | undefined {
   return knownFormats(Object.fromEntries(new URL(request.url).searchParams));

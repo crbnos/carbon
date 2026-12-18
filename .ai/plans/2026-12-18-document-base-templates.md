@@ -30,7 +30,7 @@ Phase 1 — the template editor (PR 1)
 - [x] Task 2: One record definition per edit type in the ERP
 - [x] Task 3: Remove every "Kind" name
 - [x] Task 4: Validate the template routes' input and check every read
-- [ ] Task 5: Keep loader data out of the editor store
+- [x] Task 5: Keep loader data out of the editor store
 - [ ] Task 6: One block row, and block facts in `BLOCK_META`
 - [ ] Task 7: Translate every editor string
 - [ ] Task 8: Store only changed texts, check the lock first, insert variables at the cursor
@@ -54,6 +54,15 @@ Phase 3 — the other hand-built documents (PR 3)
 - [ ] Task 20: Make the batch list a template document
 - [ ] Task 21: Make the project reader a template document
 - [ ] Task 22: Verify phase 3
+
+## Deviations
+
+- Task 1: a definition has no `type` field; its key is the type. The block layouts and merge-field arrays moved into `documents.ts`, because `schema.ts` builds its enum from it and must not import it in a cycle.
+- Task 2: `DOCUMENT_EDIT_RECORDS` stays the client-safe facts (a client component imports it). The server half is `DOCUMENT_EDIT_PRINTERS` in `document-edit.pdf.tsx`. The label checks read `printsOnLabelStock`; the PO toggle reads `printsSupplierPartIds`.
+- Task 4: the loader reads the stored template through `toDocumentTemplate`, as the guide requires. A preview POST without `blocks` or `theme` answers 422.
+- Task 5, step 3: a version counter would mark a draft dirty after a change undone by hand. `selectIsDirty` compares field by field instead, and caches each object's JSON, so an unchanged field costs a reference check.
+- Task 5, step 4: the values read moved from an effect to `useLoaderQuery` against the existing values route. The route did not move to `api+`.
+- Task 5, step 5: the preview posts a draft and gets a PDF back, which neither a fetcher nor `useLoaderQuery` can read. The effect became the named hook `useDraftPdf` with one `status`.
 
 ## Dependencies
 
