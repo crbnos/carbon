@@ -1302,6 +1302,9 @@ msgstr "{missingSupplier, plural, one {# zaznaczona część wymaga dostawcy. Wy
 msgid "{more} more"
 msgstr "{more} więcej"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} na {station}"
 
@@ -8792,6 +8795,9 @@ msgstr "Kontakty"
 
 msgid "Contained"
 msgstr "Zawarte"
+
+msgid "Container"
+msgstr ""
 
 msgid "Containment"
 msgstr "Zabezpieczenie"
@@ -24024,6 +24030,9 @@ msgstr "Dostawca części utworzony"
 msgid "Partial"
 msgstr "Częściowa"
 
+msgid "Partial ID Tags"
+msgstr ""
+
 msgid "Partial Lot"
 msgstr "Partia Częściowa"
 
@@ -27192,6 +27201,9 @@ msgstr "Pozostałe salda z dostawcami, posortowane według najwcześniejszego te
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Pozostałe salda z dostawcami, posortowane według najwcześniejszego terminu płatności. Zaplanowane żądania to przypomnienia, a gotowe żądania trafiają do Ramp."
+
+msgid "Remarks"
+msgstr ""
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Dowód księgowy przeszacowania (data wejścia w życie i klasyfikacja są sprawdzane podczas potwierdzenia):"
@@ -32487,6 +32499,9 @@ msgstr "Tabela"
 msgid "Table actions"
 msgstr "Akcje tabeli"
 
+msgid "Tag"
+msgstr ""
+
 msgid "Tags"
 msgstr "Tagi"
 
@@ -37380,6 +37395,12 @@ msgstr "Unieważniono <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Unieważniono <0/> przez <1/>"
+
+msgid "Voided At"
+msgstr ""
+
+msgid "Voided By"
+msgstr ""
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Unieważnienie wystornowuje jego księgowania i zachowuje dokument w rejestrze. Zwykle to wystarcza przy pomyłce i nie wymaga zatwierdzenia."

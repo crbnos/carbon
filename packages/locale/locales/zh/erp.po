@@ -1302,6 +1302,9 @@ msgstr "{missingSupplier, plural, one {# 个已勾选的零件需要供应商。
 msgid "{more} more"
 msgstr "另外 {more} 项"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
 
@@ -8792,6 +8795,9 @@ msgstr "联系人"
 
 msgid "Contained"
 msgstr "已控制"
+
+msgid "Container"
+msgstr ""
 
 msgid "Containment"
 msgstr "围堵"
@@ -24024,6 +24030,9 @@ msgstr "零件供应商已创建"
 msgid "Partial"
 msgstr "部分"
 
+msgid "Partial ID Tags"
+msgstr ""
+
 msgid "Partial Lot"
 msgstr "部分批次"
 
@@ -27192,6 +27201,9 @@ msgstr "按最早到期日排序的供应商剩余余额。已计划的请求为
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "按最早到期日排序的供应商剩余余额。已计划的请求为提醒，就绪的请求将发送至 Ramp。"
+
+msgid "Remarks"
+msgstr ""
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "重新计量凭证（确认时检查生效日期和分类）："
@@ -32487,6 +32499,9 @@ msgstr "表"
 msgid "Table actions"
 msgstr "表格操作"
 
+msgid "Tag"
+msgstr ""
+
 msgid "Tags"
 msgstr "标签"
 
@@ -37380,6 +37395,12 @@ msgstr "已作废<0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "已作废<0/>，由<1/>操作"
+
+msgid "Voided At"
+msgstr ""
+
+msgid "Voided By"
+msgstr ""
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "作废会冲销其过账并保留记录。通常只需如此即可修正错误，无需审批。"

@@ -1302,6 +1302,9 @@ msgstr "{missingSupplier, plural, one {# ticked part needs a supplier. Choose on
 msgid "{more} more"
 msgstr "{more} more"
 
+msgid "{n} of {count}"
+msgstr "{n} of {count}"
+
 msgid "{name} at {station}"
 msgstr "{name} at {station}"
 
@@ -8792,6 +8795,9 @@ msgstr "Contacts"
 
 msgid "Contained"
 msgstr "Contained"
+
+msgid "Container"
+msgstr "Container"
 
 msgid "Containment"
 msgstr "Containment"
@@ -24024,6 +24030,9 @@ msgstr "Part supplier created"
 msgid "Partial"
 msgstr "Partial"
 
+msgid "Partial ID Tags"
+msgstr "Partial ID Tags"
+
 msgid "Partial Lot"
 msgstr "Partial Lot"
 
@@ -27192,6 +27201,9 @@ msgstr "Remaining balances with suppliers, sorted by the earliest due. Planned r
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
+
+msgid "Remarks"
+msgstr "Remarks"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Remeasurement journal (the effective date and the classification are checked when you confirm):"
@@ -32487,6 +32499,9 @@ msgstr "Table"
 msgid "Table actions"
 msgstr "Table actions"
 
+msgid "Tag"
+msgstr "Tag"
+
 msgid "Tags"
 msgstr "Tags"
 
@@ -37380,6 +37395,12 @@ msgstr "Voided <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Voided <0/> by <1/>"
+
+msgid "Voided At"
+msgstr "Voided At"
+
+msgid "Voided By"
+msgstr "Voided By"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."

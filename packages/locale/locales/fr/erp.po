@@ -1302,6 +1302,9 @@ msgstr "{missingSupplier, plural, one {# pièce cochée nécessite un fournisseu
 msgid "{more} more"
 msgstr "{more} de plus"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} à {station}"
 
@@ -8792,6 +8795,9 @@ msgstr "Contacts"
 
 msgid "Contained"
 msgstr "Contenu"
+
+msgid "Container"
+msgstr ""
 
 msgid "Containment"
 msgstr "Confinement"
@@ -24024,6 +24030,9 @@ msgstr "Fournisseur de pièces créé"
 msgid "Partial"
 msgstr "Partielle"
 
+msgid "Partial ID Tags"
+msgstr ""
+
 msgid "Partial Lot"
 msgstr "Lot partiel"
 
@@ -27192,6 +27201,9 @@ msgstr "Soldes restants dus aux fournisseurs, triés par échéance la plus proc
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Soldes restants dus aux fournisseurs, triés par échéance la plus proche. Les demandes planifiées sont des rappels, tandis que les demandes prêtes sont transmises à Ramp."
+
+msgid "Remarks"
+msgstr ""
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Journal de réévaluation (la date d'effet et la classification sont vérifiées quand vous confirmez) :"
@@ -32487,6 +32499,9 @@ msgstr "Tableau"
 msgid "Table actions"
 msgstr "Actions du tableau"
 
+msgid "Tag"
+msgstr ""
+
 msgid "Tags"
 msgstr "Étiquettes"
 
@@ -37380,6 +37395,12 @@ msgstr "Invalidé <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Invalidé <0/> par <1/>"
+
+msgid "Voided At"
+msgstr ""
+
+msgid "Voided By"
+msgstr ""
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "L'invalidation extourne ses comptabilisations et la conserve dans l'historique. C'est généralement tout ce qu'une erreur demande, et aucune approbation n'est nécessaire."

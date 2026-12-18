@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// A job's partial ID tags, newest first: read-only, as the MES makes and
+// voids them.
+
+import { error } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
+import { flash } from "@carbon/auth/session.server";
+import { getLogger } from "@carbon/logger";
+import { RecordOutlet, useMount, VStack } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
+import type { LoaderFunctionArgs } from "react-router";
+import { useLoaderData } from "react-router";
+import { usePanels } from "~/components/Layout";
+import { PARTIAL_ID_TAGS_PAGING } from "~/modules/production/production.service";
+import { PartialIdTagsTable } from "~/modules/production/ui/Jobs";
+import { toPage } from "~/utils/cursor";
+import { listErrorPage } from "~/utils/list-registry/load.server";
+import { path, requestReferrer } from "~/utils/path";
+import { getGenericQueryFilters } from "~/utils/query";
+
+const logger = getLogger("erp", "job-partial-id-tags");
+
+export async function loader({ request, params }: LoaderFunctionArgs) {
+  const { companyId, api } = await authorize(request, {
+    "production.jobs": "View"
+  });
+
+  const { jobId } = params;
+  if (!jobId) throw new Error("Could not find jobId");
+
+  const url = new URL(request.url);
+  const searchParams = new URLSearchParams(url.search);
+  const search = searchParams.get("search");
+  const { limit, cursor, sorts, filters } =
+    getGenericQueryFilters(searchParams);
+
+  const result = await api.production.getJobPartialIdTags({
+    jobId,
+    search,
+    limit,
+    cursor,
+    sorts,
+    filters
+  });
+
+  if (result.error) {
+    if (cursor) {
+      logger.error("Failed to load a later page of partial ID tags", {
+        companyId,
+        error: result.error
+      });
+      return listErrorPage("tags");
+    }
+    throw redirect(
+      requestReferrer(request) ?? path.to.job(jobId),
+      await flash(
+        request,
+        error(result.error, "Failed to fetch partial ID tags")
+      )
+    );
+  }
+
+  const page = toPage(
+    result.data.rows ?? [],
+    { limit, sorts },
+    PARTIAL_ID_TAGS_PAGING
+  );
+
+  return {
+    count: result.data.count ?? 0,
+    tags: page.rows,
+    nextCursor: page.nextCursor
+  };
+}
+
+export default function PartialIdTagsRoute() {
+  const { count, tags, nextCursor } = useLoaderData<typeof loader>();
+
+  const { setIsExplorerCollapsed } = usePanels();
+
+  useMount(() => {
+    setIsExplorerCollapsed(true);
+  });
+
+  return (
+    <>
+      <VStack
+        spacing={0}
+        className="h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))]"
+      >
+        <PartialIdTagsTable data={tags} count={count} nextCursor={nextCursor} />
+      </VStack>
+      <RecordOutlet />
+    </>
+  );
+}

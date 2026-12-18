@@ -1302,6 +1302,9 @@ msgstr "{missingSupplier, plural, one {#件のチェックした部品に仕入�
 msgid "{more} more"
 msgstr "他 {more} 件"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name}（{station}）"
 
@@ -8792,6 +8795,9 @@ msgstr "担当者"
 
 msgid "Contained"
 msgstr "含有"
+
+msgid "Container"
+msgstr ""
 
 msgid "Containment"
 msgstr "封じ込め"
@@ -24024,6 +24030,9 @@ msgstr "部品の仕入先が作成されました"
 msgid "Partial"
 msgstr "一部"
 
+msgid "Partial ID Tags"
+msgstr ""
+
 msgid "Partial Lot"
 msgstr "一部ロット"
 
@@ -27192,6 +27201,9 @@ msgstr "仕入先ごとの残高を、支払期限の早い順に並べて表示
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "仕入先ごとの残高を、支払期限の早い順に並べて表示します。計画済の依頼はリマインダーで、準備完了の依頼は Ramp に送られます。"
+
+msgid "Remarks"
+msgstr ""
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "再測定仕訳（有効日と分類は確認時にチェックされます）:"
@@ -32487,6 +32499,9 @@ msgstr "テーブル"
 msgid "Table actions"
 msgstr "テーブルアクション"
 
+msgid "Tag"
+msgstr ""
+
 msgid "Tags"
 msgstr "タグ"
 
@@ -37380,6 +37395,12 @@ msgstr "取消済 <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "取消済 <0/>（<1/>による）"
+
+msgid "Voided At"
+msgstr ""
+
+msgid "Voided By"
+msgstr ""
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "取消は転記を反対仕訳し、記録は残します。通常、誤りの修正はこれだけで足り、承認も不要です。"

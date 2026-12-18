@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { Constants } from "@carbon/database";
+import { useLingui } from "@lingui/react/macro";
+import type { ColumnDef } from "@tanstack/react-table";
+import { memo, useMemo } from "react";
+import { DateTime, EmployeeAvatar, Table } from "~/components";
+import { Enumerable } from "~/components/Enumerable";
+import { usePeople } from "~/stores";
+import type { PartialIdTag } from "../../types";
+
+type PartialIdTagsTableProps = {
+  data: PartialIdTag[];
+  count: number;
+  // The loader's cursor for the next page (infinite scroll).
+  nextCursor: string | null;
+};
+
+/** A job's partial ID tags, read-only: tags are made and voided in the MES. */
+const PartialIdTagsTable = memo(
+  ({ data, count, nextCursor }: PartialIdTagsTableProps) => {
+    const { t } = useLingui();
+    const [people] = usePeople();
+
+    const columns = useMemo<ColumnDef<PartialIdTag>[]>(() => {
+      return [
+        {
+          accessorKey: "partialIdTagId",
+          header: t`Tag`,
+          cell: ({ row }) => row.original.partialIdTagId,
+          meta: { mobile: "P1" }
+        },
+        {
+          accessorKey: "jobOperationId",
+          header: t`Operation`,
+          cell: ({ row }) => row.original.jobOperation?.description ?? null
+        },
+        {
+          id: "item",
+          header: t`Part`,
+          cell: ({ row }) => row.original.item?.readableIdWithRevision
+        },
+        {
+          accessorKey: "quantity",
+          header: t`Quantity`,
+          cell: ({ row }) =>
+            row.original.unitOfMeasureCode
+              ? `${row.original.quantity} ${row.original.unitOfMeasureCode}`
+              : row.original.quantity,
+          meta: { mobile: "P2" }
+        },
+        {
+          accessorKey: "containerNumber",
+          header: t`Container`,
+          cell: ({ row }) => {
+            const { containerNumber: n, containerCount: count } = row.original;
+            return t`${n} of ${count}`;
+          }
+        },
+        {
+          accessorKey: "remarks",
+          header: t`Remarks`,
+          cell: ({ row }) => (
+            <span className="max-w-[200px] truncate block">
+              {row.original.remarks}
+            </span>
+          )
+        },
+        {
+          accessorKey: "status",
+          header: t`Status`,
+          cell: ({ row }) => <Enumerable value={row.original.status} />,
+          meta: {
+            mobile: "P2",
+            filter: {
+              type: "static",
+              options: Constants.public.Enums.partialIdTagStatus.map(
+                (status) => ({
+                  value: status,
+                  label: <Enumerable value={status} />
+                })
+              )
+            }
+          }
+        },
+        {
+          accessorKey: "createdBy",
+          header: t`Created By`,
+          cell: ({ row }) => (
+            <EmployeeAvatar employeeId={row.original.createdBy} />
+          ),
+          meta: {
+            filter: {
+              type: "static",
+              options: people.map((employee) => ({
+                value: employee.id,
+                label: <Enumerable value={employee.name} />
+              }))
+            }
+          }
+        },
+        {
+          accessorKey: "createdAt",
+          header: t`Created At`,
+          cell: ({ row }) => (
+            <DateTime value={row.original.createdAt} variant="absolute" />
+          )
+        },
+        {
+          accessorKey: "voidedBy",
+          header: t`Voided By`,
+          cell: ({ row }) => (
+            <EmployeeAvatar employeeId={row.original.voidedBy} />
+          )
+        },
+        {
+          accessorKey: "voidedAt",
+          header: t`Voided At`,
+          cell: ({ row }) => (
+            <DateTime value={row.original.voidedAt} variant="absolute" />
+          )
+        }
+      ];
+    }, [people, t]);
+
+    return (
+      <Table<PartialIdTag>
+        compact
+        count={count}
+        // Scoped to one job: no list registry entry, so no `listKey`.
+        infinite={{ dataKey: "tags", nextCursor }}
+        columns={columns}
+        data={data}
+        title={t`Partial ID Tags`}
+      />
+    );
+  }
+);
+
+PartialIdTagsTable.displayName = "PartialIdTagsTable";
+
+export default PartialIdTagsTable;

@@ -1302,6 +1302,9 @@ msgstr "{missingSupplier, plural, one {# componente selezionato richiede un forn
 msgid "{more} more"
 msgstr "{more} altri"
 
+msgid "{n} of {count}"
+msgstr ""
+
 msgid "{name} at {station}"
 msgstr "{name} presso {station}"
 
@@ -8792,6 +8795,9 @@ msgstr "Contatti"
 
 msgid "Contained"
 msgstr "Contenuto"
+
+msgid "Container"
+msgstr ""
 
 msgid "Containment"
 msgstr "Contenimento"
@@ -24024,6 +24030,9 @@ msgstr "Fornitore componente creato"
 msgid "Partial"
 msgstr "Parziale"
 
+msgid "Partial ID Tags"
+msgstr ""
+
 msgid "Partial Lot"
 msgstr "Lotto Parziale"
 
@@ -27192,6 +27201,9 @@ msgstr "Saldi residui con i fornitori, ordinati per scadenza più vicina. Le ric
 
 msgid "Remaining balances with suppliers, sorted by the earliest due. Planned requests are reminders while ready requests go to Ramp."
 msgstr "Saldi residui con i fornitori, ordinati per scadenza più vicina. Le richieste pianificate sono promemoria, mentre le richieste pronte vanno a Ramp."
+
+msgid "Remarks"
+msgstr ""
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Prima nota di rivalutazione (la data effettiva e la classificazione vengono verificate al momento della conferma):"
@@ -32487,6 +32499,9 @@ msgstr "Tabella"
 msgid "Table actions"
 msgstr "Azioni tabella"
 
+msgid "Tag"
+msgstr ""
+
 msgid "Tags"
 msgstr "Etichette"
 
@@ -37380,6 +37395,12 @@ msgstr "Stornato <0/>"
 
 msgid "Voided <0/> by <1/>"
 msgstr "Stornato <0/> da <1/>"
+
+msgid "Voided At"
+msgstr ""
+
+msgid "Voided By"
+msgstr ""
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Stornare il documento inverte le sue registrazioni e lo mantiene a registro. Di solito basta questo per correggere un errore, e non serve alcuna approvazione."

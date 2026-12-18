@@ -70,6 +70,7 @@ import {
   LuShoppingCart,
   LuSquareSigma,
   LuTable,
+  LuTags,
   LuTrash,
   LuTriangleAlert,
   LuTvMinimalPlay,
@@ -149,6 +150,8 @@ const JobHeader = () => {
         return t`Production Events`;
       case "quantities":
         return t`Production Quantities`;
+      case "partial-id-tags":
+        return t`Partial ID Tags`;
       case "record":
         return t`Production Record`;
       default:
@@ -243,6 +246,8 @@ const JobHeader = () => {
       return "events";
     if (location.pathname.includes(path.to.jobProductionQuantities(jobId)))
       return "quantities";
+    if (location.pathname.includes(path.to.jobPartialIdTags(jobId)))
+      return "partial-id-tags";
     if (location.pathname.includes(path.to.jobProductionRecord(jobId)))
       return "record";
     if (location.pathname.includes(path.to.jobDag(jobId))) return "dag";
@@ -535,6 +540,7 @@ const JobHeader = () => {
                     {[
                       "events",
                       "quantities",
+                      "partial-id-tags",
                       "step-records",
                       "inspection-results",
                       "record"
@@ -760,6 +766,8 @@ function getExplorerMenuIcon(type: string) {
       return <LuClock />;
     case "quantities":
       return <LuSquareSigma />;
+    case "partial-id-tags":
+      return <LuTags />;
     case "record":
       return <LuFileCheck />;
     default:
@@ -783,6 +791,8 @@ const getExplorePath = (jobId: string, type: string) => {
       return path.to.jobProductionEvents(jobId);
     case "quantities":
       return path.to.jobProductionQuantities(jobId);
+    case "partial-id-tags":
+      return path.to.jobPartialIdTags(jobId);
     case "record":
       return path.to.jobProductionRecord(jobId);
     default:
