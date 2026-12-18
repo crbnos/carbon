@@ -18,7 +18,7 @@ import {
 } from "@tests/helpers/company";
 import type { Connect, Db } from "@tests/helpers/database";
 import { stockPart } from "@tests/helpers/documents";
-import { handlesOf } from "@tests/helpers/handles";
+import { handlesOf, systemServiceOf } from "@tests/helpers/handles";
 import { holdUnits, raiseIssue, serialJob } from "@tests/helpers/job-unit-hold";
 import { createBin, createPickingList } from "@tests/helpers/picking";
 import { createProjectCompany } from "@tests/helpers/project";
@@ -40,7 +40,10 @@ import {
   receiveJobOutput,
   reopenJob
 } from "~/modules/production/production.server";
-import { getJobReceiptPreview } from "~/modules/production/production.service";
+import {
+  getJobReceiptPreview,
+  triggerRework
+} from "~/modules/production/production.service";
 import {
   getReceiptConfirmation,
   getTrackedReceiptQuantity
@@ -212,6 +215,23 @@ async function finishUnits(
     );
     expect(posted.error).toBeNull();
   }
+}
+
+/** The floor sends a unit back from the job's operation to do it again. The
+ *  rework's own operation is returned. */
+async function sendToRework(company: Company, job: OpenJob, number: number) {
+  const dispatched = await triggerRework(
+    systemServiceOf(company.ctx, company.groupId),
+    {
+      jobId: job.jobId,
+      triggeredAtJobOperationId: job.operationId,
+      targetJobOperationId: job.operationId,
+      reason: "Burr",
+      quantity: 1,
+      trackedEntityIds: [unit(company, number)]
+    }
+  );
+  return dispatched.clonedOperationIds[0]!;
 }
 
 /** The floor reports `quantity` good at an operation, with no serial: the
@@ -445,7 +465,7 @@ async function receiveConfirmation(
   return {
     jobId,
     quantityComplete,
-    expectedReceiptPreview: preview.receiptPreview,
+    expectedReceiptPreview: preview.earlyReceiptPreview,
     expectedUnitIds: ready
       .slice(0, quantityComplete - preview.quantityReceivedToInventory)
       .map((entity) => entity.id)
@@ -1178,6 +1198,94 @@ describe("an early receipt receives only finished output", () => {
   );
 });
 
+// A unit sent back for rework is on the floor again, whatever the final
+// operation recorded for it before it was sent.
+describe("a finished unit sent to rework is not received early while its rework is open", () => {
+  /** Units 1 and 2 of four are finished, and the dialog is open on them. */
+  async function twoFinished(company: Company) {
+    const job = await openJob(company, 4);
+    await finishUnits(company, job, [1, 2]);
+    return {
+      job,
+      confirmed: await receiveConfirmation(company, job.jobId, 2)
+    };
+  }
+
+  test("it leaves the units a receipt offers, and a receipt confirmed before it was sent is refused", async ({
+    company
+  }) => {
+    const { job, confirmed } = await twoFinished(company);
+    await sendToRework(company, job, 1);
+
+    expect(await readiness(company, job.jobId)).toEqual({
+      finished: [2],
+      reported: 2,
+      unattributable: 0,
+      inconsistent: false
+    });
+    expect(await receive(company, confirmed)).toBeRefused(STALE_RECEIPT);
+    expect(
+      await receive(company, { jobId: job.jobId, quantityComplete: 2 })
+    ).toBeRefused({
+      message: expect.stringMatching(
+        /Only 1 finished serial unit\(s\) are ready/
+      )
+    });
+    expect(await receivedUnits(company, job.jobId)).toEqual([]);
+  });
+
+  test("the unit finished beside it is received", async ({ company }) => {
+    const { job } = await twoFinished(company);
+    await sendToRework(company, job, 1);
+
+    expect(
+      await receive(company, await receiveConfirmation(company, job.jobId, 1))
+    ).toBeOk({ jobId: job.jobId });
+    expect(await receivedUnits(company, job.jobId)).toEqual([2]);
+  });
+
+  // The final operation and the rework branch now both name unit 1. The floor
+  // counts it twice, so no receipt takes it on those records: the job's
+  // completion receives it, one time.
+  test("its rework is then finished, and the unit is received one time", async ({
+    company
+  }) => {
+    const { job } = await twoFinished(company);
+    const rework = await sendToRework(company, job, 1);
+    expect(
+      await receive(company, { jobId: job.jobId, quantityComplete: 1 })
+    ).toBeOk();
+
+    await finishUnits(company, job, [1], rework);
+    expect(
+      await company.db
+        .selectFrom("jobOperation")
+        .select(["status", "quantityComplete"])
+        .where("id", "=", rework)
+        .where("companyId", "=", company.companyId)
+        .executeTakeFirstOrThrow()
+    ).toEqual({ status: "Done", quantityComplete: 1 });
+    expect(await readiness(company, job.jobId)).toEqual({
+      finished: [],
+      reported: 3,
+      unattributable: 0,
+      inconsistent: true
+    });
+    expect(
+      await receive(company, { jobId: job.jobId, quantityComplete: 2 })
+    ).toBeRefused({
+      message:
+        "The final operations do not identify the serials for every completed unit"
+    });
+    expect(await receivedUnits(company, job.jobId)).toEqual([2]);
+
+    expect(
+      await complete(company, { jobId: job.jobId, quantityComplete: 2 })
+    ).toBeOk({ jobId: job.jobId, warning: null });
+    expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+  });
+});
+
 // The receipt backflushes the parts its units took. A tracked part nobody
 // scanned would be issued from stock with no serial or lot.
 test("an early receipt refuses when the required tracked parts are not scanned in", async ({
@@ -1664,43 +1772,6 @@ describe("a completion is still refused when a unit that is not received has an 
     expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
   });
 
-  // The Finish names the units it worked. With none of them to receive, an
-  // issue open on a unit it never worked still waits for Quality, whether or
-  // not the job has received anything.
-  test("by the MES Finish with nothing to receive, on a job that has received nothing", async ({
-    company
-  }) => {
-    const job = await openJob(company, 2);
-    await finishUnits(company, job, [1]);
-    await seedBatch(company, (trx) =>
-      trx
-        .updateTable("trackedEntity")
-        .set({ status: "Rejected" })
-        .where("id", "=", unit(company, 1))
-        .where("companyId", "=", company.companyId)
-        .execute()
-    );
-    const issue = await raiseIssue(company, 2);
-
-    expect((await finishOperation(company, job)).error?.message).toMatch(
-      BLOCKED
-    );
-    expect(await jobState(company, job.jobId)).toEqual({
-      status: "In Progress",
-      quantityComplete: 1,
-      quantityReceivedToInventory: 0
-    });
-
-    await closeIssueWith(company, issue, [[2, "Scrap"]]);
-    expect((await finishOperation(company, job)).error).toBeNull();
-    expect(await jobState(company, job.jobId)).toEqual({
-      status: "Completed",
-      quantityComplete: 0,
-      quantityReceivedToInventory: 0
-    });
-    expect(await receivedUnits(company, job.jobId)).toEqual([]);
-  });
-
   // A hold keeps its own unit out. It does not stop the units beside it.
   test("and a unit with no issue is received beside the one on hold", async ({
     company
@@ -1717,6 +1788,32 @@ describe("a completion is still refused when a unit that is not received has an 
       quantityReceivedToInventory: 3
     });
   });
+});
+
+// Before a first receipt the Finish keeps the rule it had: it names the units
+// it worked, and an issue on a unit it never worked does not stop it.
+test("the MES Finish with nothing to receive completes a job that has received nothing, with an issue open on a unit it did not work", async ({
+  company
+}) => {
+  const job = await openJob(company, 2);
+  await finishUnits(company, job, [1]);
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("trackedEntity")
+      .set({ status: "Rejected" })
+      .where("id", "=", unit(company, 1))
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+  await raiseIssue(company, 2);
+
+  expect((await finishOperation(company, job)).error).toBeNull();
+  expect(await jobState(company, job.jobId)).toEqual({
+    status: "Completed",
+    quantityComplete: 0,
+    quantityReceivedToInventory: 0
+  });
+  expect(await receivedUnits(company, job.jobId)).toEqual([]);
 });
 
 // Cost that reaches the job after its units are in stock has no unit left to
@@ -2030,6 +2127,78 @@ describe("stale preview refuses an early receipt when eligibility changes", () =
 
     expect(await receive(company, confirmed)).toBeOk({ jobId: job.jobId });
     expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+  });
+});
+
+describe("the Complete dialog and the Receive dialog each confirm what their own action reads", () => {
+  const STALE_COMPLETE = {
+    message: expect.stringMatching(/Reopen the Complete dialog/)
+  };
+
+  /** What both dialogs, opened now, would submit: a completion of the whole
+   *  job, and a receipt of `receiving` more units. */
+  async function bothOpen(company: Company, jobId: string, receiving: number) {
+    const preview = await previewOf(company, jobId);
+    return {
+      completing: {
+        jobId,
+        quantityComplete: preview.tracking.quantity,
+        expectedReceiptPreview: preview.receiptPreview
+      },
+      receiving: await receiveConfirmation(
+        company,
+        jobId,
+        preview.quantityReceivedToInventory + receiving
+      )
+    };
+  }
+
+  // A completion takes units whether or not the final operations name them,
+  // so what the floor reports there changes nothing a Complete dialog showed.
+  // A receipt takes only what they name.
+  test("a Complete confirmed before the floor finishes a unit at another final operation is still good, and a receipt confirmed then is not", async ({
+    company
+  }) => {
+    const job = await openJob(company, 4);
+    const beside = await addOperation(company, job, { quantity: 4 });
+    await finishUnits(company, job, [1, 2]);
+    await finishUnits(company, job, [1], beside);
+    const { completing, receiving } = await bothOpen(company, job.jobId, 1);
+
+    await finishUnits(company, job, [2], beside);
+
+    expect(await receive(company, receiving)).toBeRefused(STALE_RECEIPT);
+    expect(await receivedUnits(company, job.jobId)).toEqual([]);
+    expect(await complete(company, completing)).toBeOk({
+      jobId: job.jobId,
+      warning: null
+    });
+    expect(await receivedUnits(company, job.jobId)).toEqual([1, 2, 3, 4]);
+  });
+
+  // Both actions read the holds, so a decision by Quality after either dialog
+  // opened sends the operator back to it.
+  test.for<[string, (company: Company, issueId: string) => Promise<unknown>]>([
+    ["puts a finished unit on hold", (company) => raiseIssue(company, 1)],
+    [
+      "releases a unit it held",
+      (company, issueId) => closeIssueWith(company, issueId, [[3, "Use As Is"]])
+    ],
+    [
+      "rejects a unit it held",
+      (company, issueId) => closeIssueWith(company, issueId, [[3, "Scrap"]])
+    ]
+  ])("neither is good after Quality %s", async ([, decide], { company }) => {
+    const job = await openJob(company, 4);
+    await finishUnits(company, job, [1, 2]);
+    const issueId = await raiseIssue(company, 3);
+    const { completing, receiving } = await bothOpen(company, job.jobId, 2);
+
+    await decide(company, issueId);
+
+    expect(await receive(company, receiving)).toBeRefused(STALE_RECEIPT);
+    expect(await complete(company, completing)).toBeRefused(STALE_COMPLETE);
+    expect(await receivedUnits(company, job.jobId)).toEqual([]);
   });
 });
 

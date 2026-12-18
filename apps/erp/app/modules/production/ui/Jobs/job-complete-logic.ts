@@ -17,7 +17,11 @@ export type { JobSerialUnit } from "../../types";
 /** What a job has received to inventory, from api+/production.job.$jobId.receipts. */
 export type JobReceiptSnapshot = {
   qualityHoldsEnabled: boolean;
+  /** What `completeJob` confirms. */
   receiptPreview: string;
+  /** What `receiveJobOutput` confirms: it also follows what the final
+   * operations report, which `receiptPreview` does not. */
+  earlyReceiptPreview: string;
   tracking: JobReceiptTracking;
   quantityReceivedToInventory: number;
   trackedEntityIds: string[];

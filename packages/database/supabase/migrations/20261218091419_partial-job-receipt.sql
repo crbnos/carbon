@@ -9,9 +9,13 @@
 --   An early receipt takes no more than that.
 -- * util.job_serial_receipt_capacity: also returns open_held, the units an
 --   OPEN issue keeps out. The signature changes, so the old one is dropped.
--- * util.job_receipt_preview_state: adds openHeld, reportedFinishedQuantity,
+-- * util.job_receipt_preview_state: the Complete dialog's state. It adds
+--   openHeld and nothing else, so its hash changes when a completion would
+--   change.
+-- * util.job_early_receipt_preview_state: that state plus what an early
+--   receipt reads from the final operations: reportedFinishedQuantity,
 --   unattributablePriorQuantity, finishedSerialsInconsistent and, for each
---   unit, finishedAtTerminal. The preview hash covers them all.
+--   unit, finishedAtTerminal. The early receipt confirms its hash.
 -- * util.receive_job_output: takes p_complete_job (default true). With false
 --   it receives and leaves the job open. With true, a job that has received
 --   units completes with nothing new to receive once every unit it has not
@@ -92,6 +96,12 @@ $function$;
 -- on another. Here a serial is finished only when every final operation of the
 -- routing that still counts names it, or a rework branch does. An early
 -- receipt names every unit it takes, so it takes no unit on inference.
+--
+-- A serial sent to rework or to a correction is not in unit_ids while an
+-- operation of that rework is open: the unit is on the floor again, whatever
+-- a final operation recorded for it before. The test for inconsistent does
+-- not read this, so a unit named on a final operation and again on its rework
+-- branch still marks the job inconsistent, as it does for the MES Finish.
 CREATE OR REPLACE FUNCTION util.job_finished_serial_state(p_job_id text, p_company_id text)
 RETURNS TABLE(unit_ids text[], inconsistent boolean)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
@@ -182,9 +192,26 @@ AS $function$
     HAVING count(*) = (SELECT count(*) FROM required_normal)
     UNION
     SELECT unit_id FROM worked WHERE "reworkId" IS NOT NULL
+  ), in_rework AS (
+    -- The units a rework or a correction named when it was sent (the Rework
+    -- activity both write), while one of its operations is still open.
+    SELECT input."trackedEntityId" AS unit_id
+    FROM "rework" r
+    JOIN "trackedActivity" a ON a."sourceDocument" = 'Rework' AND a."sourceDocumentId" = r.id
+      AND a.type = 'Rework' AND a."companyId" = r."companyId"
+    JOIN "trackedActivityInput" input ON input."trackedActivityId" = a.id AND input."companyId" = a."companyId"
+    WHERE r."jobId" = p_job_id AND r."companyId" = p_company_id
+      AND EXISTS (
+        SELECT 1 FROM "jobOperation" op
+        WHERE op."reworkId" = r.id AND op."companyId" = r."companyId"
+          AND op.status NOT IN ('Done', 'Canceled')
+      )
   )
   SELECT CASE WHEN v.inconsistent THEN '{}'::text[]
-              ELSE COALESCE((SELECT array_agg(f.unit_id ORDER BY f.unit_id) FROM finished f), '{}'::text[]) END,
+              ELSE COALESCE((
+                SELECT array_agg(f.unit_id ORDER BY f.unit_id) FROM finished f
+                WHERE NOT EXISTS (SELECT 1 FROM in_rework r WHERE r.unit_id = f.unit_id)
+              ), '{}'::text[]) END,
          v.inconsistent
   FROM verdict v
 $function$;
@@ -247,7 +274,10 @@ AS $function$
   WHERE j.id = p_job_id AND j."companyId" = p_company_id
 $function$;
 
--- Forked from 20261124153817_unit-hold-review-fixes.sql.
+-- Forked from 20261124153817_unit-hold-review-fixes.sql. The Complete dialog
+-- confirms this state. openHeld is the one addition: nothing here follows what
+-- the final operations report, because a completion takes units whether or
+-- not they name them, and a dialog open during a floor report stays good.
 CREATE OR REPLACE FUNCTION util.job_receipt_preview_state(p_job_id text, p_company_id text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
 AS $function$
@@ -288,17 +318,37 @@ AS $function$
         'received', (SELECT SUM(l.quantity) FROM "itemLedger" l
                      WHERE l."trackedEntityId" = u.id AND l."companyId" = u."companyId"
                        AND l."documentType" = 'Job Receipt' AND l."documentId" = j.id)
-      ) || jsonb_build_object(
-        -- What an early receipt may take: a serial the final operations name,
-        -- on a job whose earlier receipts can each be tied to a serial.
-        'finishedAtTerminal', m."requiresSerialTracking" AND NOT fs.inconsistent
-          AND prior.unattributable = 0 AND u.id = ANY(fs.unit_ids)
       ) ORDER BY u."readableId" NULLS LAST, u."createdAt", u.id)
       FROM "trackedEntity" u
       WHERE u."companyId" = m."companyId" AND u.attributes->>'Job Make Method' = m.id
         AND (m."requiresSerialTracking" OR m."requiresBatchTracking")
     ), '[]'::jsonb)
-  ) || jsonb_build_object(
+  )
+  FROM "job" j
+  JOIN "item" item ON item.id = j."itemId" AND item."companyId" = j."companyId"
+  JOIN "jobMakeMethod" m ON m."jobId" = j.id AND m."companyId" = j."companyId"
+                         AND m."parentMaterialId" IS NULL
+  LEFT JOIN "itemSerialSequence" seq ON seq."itemId" = j."itemId" AND seq."companyId" = j."companyId"
+  WHERE j.id = p_job_id AND j."companyId" = p_company_id
+$function$;
+
+-- The Receive dialog confirms this state: the Complete state, so it follows
+-- the same holds, receipts and units, plus what an early receipt alone reads
+-- from the final operations. A floor report, a finished unit or a unit sent
+-- to rework changes it and leaves the Complete state as it was.
+CREATE OR REPLACE FUNCTION util.job_early_receipt_preview_state(p_job_id text, p_company_id text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
+AS $function$
+  SELECT complete.state || jsonb_build_object(
+    'trackedEntities', COALESCE((
+      SELECT jsonb_agg(u.entity || jsonb_build_object(
+        -- What an early receipt may take: a serial the final operations name,
+        -- on a job whose earlier receipts can each be tied to a serial.
+        'finishedAtTerminal', m."requiresSerialTracking" AND NOT fs.inconsistent
+          AND prior.unattributable = 0 AND u.entity->>'id' = ANY(fs.unit_ids)
+      ) ORDER BY u.position)
+      FROM jsonb_array_elements(complete.state->'trackedEntities') WITH ORDINALITY u(entity, position)
+    ), '[]'::jsonb),
     -- The early receipt's limits. An untracked job receives up to the good
     -- quantity its final operations report.
     'reportedFinishedQuantity', util.job_reported_finished_quantity(j.id, j."companyId"),
@@ -309,10 +359,9 @@ AS $function$
     'finishedSerialsInconsistent', m."requiresSerialTracking" AND fs.inconsistent
   )
   FROM "job" j
-  JOIN "item" item ON item.id = j."itemId" AND item."companyId" = j."companyId"
   JOIN "jobMakeMethod" m ON m."jobId" = j.id AND m."companyId" = j."companyId"
                          AND m."parentMaterialId" IS NULL
-  LEFT JOIN "itemSerialSequence" seq ON seq."itemId" = j."itemId" AND seq."companyId" = j."companyId"
+  CROSS JOIN LATERAL (SELECT util.job_receipt_preview_state(j.id, j."companyId") AS state) complete
   CROSS JOIN LATERAL util.job_finished_serial_state(j.id, j."companyId") fs
   CROSS JOIN LATERAL (
     SELECT CASE WHEN m."requiresSerialTracking" THEN GREATEST(
@@ -320,7 +369,7 @@ AS $function$
         - (SELECT count(*) FROM util.received_job_serials(j.id, j."companyId")), 0
     ) ELSE 0 END AS unattributable
   ) prior
-  WHERE j.id = p_job_id AND j."companyId" = p_company_id
+  WHERE j.id = p_job_id AND j."companyId" = p_company_id AND complete.state IS NOT NULL
 $function$;
 
 DROP FUNCTION IF EXISTS util.receive_job_output(text, numeric, text, text, text, text, text[]);
@@ -712,11 +761,13 @@ BEGIN
         END IF;
       END IF;
 
-      -- A named completion that receives nothing reads the capacity too: an
-      -- open issue on a unit the final operations never named must not let
-      -- the job complete around it.
+      -- After a receipt, a named completion that receives nothing reads the
+      -- capacity too: an open issue on a unit the final operations never named
+      -- must not let the job complete around it at what it received. Before
+      -- any receipt a named completion keeps the rule it had, above.
       IF (NOT v_named_only AND cardinality(v_blocked_unit_ids) > 0)
-         OR (p_complete_job AND v_quantity_received_to_inventory = 0 AND cardinality(v_open_held_unit_ids) > 0) THEN
+         OR (p_complete_job AND v_quantity_received_to_inventory = 0
+             AND COALESCE(v_prior_quantity_received, 0) > 0 AND cardinality(v_open_held_unit_ids) > 0) THEN
         -- Count actual remaining units. A multi-unit seed may have been
         -- partly received, a replacement may exceed the original unit count,
         -- and inspection may have rejected a peer with no linked NCR. The
@@ -2111,8 +2162,9 @@ BEGIN
     WHERE m."jobId" = p_job_id AND m."companyId" = p_company_id AND m."parentMaterialId" IS NULL
     ORDER BY u.id FOR UPDATE OF u;
 
+  -- The early receipt's own snapshot, not the Complete dialog's.
   IF p_expected_preview IS NOT NULL THEN
-    v_state := util.job_receipt_preview_state(p_job_id, p_company_id);
+    v_state := util.job_early_receipt_preview_state(p_job_id, p_company_id);
     IF v_state IS NULL OR p_expected_preview IS DISTINCT FROM md5(v_state::text) THEN
       RAISE EXCEPTION '%', v_stale;
     END IF;

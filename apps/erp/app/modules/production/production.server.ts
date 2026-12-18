@@ -1313,9 +1313,11 @@ export const completeJob = defineServiceFn({
  * issued, it refuses while a serial or batch material is issued short of its
  * share of `quantityComplete`.
  *
- * `expectedReceiptPreview` and `expectedUnitIds` are the dialog's snapshot
- * (`getJobReceiptPreview`). The call is refused when the job changed after it
- * was taken.
+ * `expectedReceiptPreview` and `expectedUnitIds` are the dialog's snapshot:
+ * the `earlyReceiptPreview` of `getJobReceiptPreview`, not the
+ * `receiptPreview` that `completeJob` confirms, and the finished serials the
+ * dialog showed. The call is refused when the job changed after it was taken:
+ * a hold, another receipt, a floor report or a unit sent to rework.
  *
  * @mcp
  */
