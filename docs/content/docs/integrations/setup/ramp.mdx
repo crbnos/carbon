@@ -27,10 +27,21 @@ asks which system that is.
   to Ramp and keeps posting the spend. Carbon only reads back which bills were paid.
 
 In both modes, Carbon sends purchase orders and draft bills to Ramp, and creates
-their vendors there. Two things to know:
+their vendors there. Things to know:
 
 - **Each draft bill is sent once.** If you change the invoice in Carbon afterwards,
   update the bill in Ramp too.
+- **Invoice files follow the bill, if you turn that on.** It's off until you switch on
+  **Invoice files** under **Sync**. Files you add on a purchase invoice are then attached
+  to its bill in Ramp, also when you add them after posting. If you split the invoice
+  into several payment requests, each request's bill gets them. The first PDF, PNG or
+  JPEG becomes the bill's invoice document and the others are supporting files.
+  - Files added on the purchase order also show on the invoice, but aren't sent to its
+    bill. Nor are files added on an invoice line. Add the supplier's invoice on the
+    invoice itself.
+  - Deleting a file in Carbon doesn't remove it from Ramp.
+  - When you turn it on, files and bills from the past week are sent too. Older ones
+    aren't.
 - **A paid invoice sends no bill.** When a payment in Carbon settles an invoice, its
   open payment requests are cancelled before they reach Ramp. If Ramp already holds
   the draft bill, Sync Activity asks you to discard it in Ramp.
@@ -104,7 +115,7 @@ their vendors there. Two things to know:
 
   You land back in Carbon. A sandbox connection shows a **Sandbox** badge on the
   Ramp card. Open the Ramp integration and choose what syncs under **Sync**.
-  Everything is on to start with.
+  Everything is on to start with, except **Invoice files**.
 
   If you picked **Carbon is my accounting system**, also fill in the accounts under
   **Accounts**. Card spend can't sync until **Card liability account** is set.
@@ -185,6 +196,7 @@ vendors:write
 | *Your Ramp app is missing* | Enter both the client ID and the client secret of your Ramp app, as Ramp shows them. |
 | *Carbon's Ramp app isn't available here* | Carbon's app connects to Ramp production only, and only when your Carbon has one. Use your own Ramp app. |
 | A bill didn't reach Ramp, and **Sync Activity** says the supplier *needs a contact email*, *a country* or *a two-letter state* | Add the missing detail to the supplier in Carbon. The bill is retried on the next sync. |
+| **Sync Activity** says a file *did not reach its Ramp bill* | The message gives the reason. When Ramp doesn't accept the file, for example its type or size, add a version it accepts to the invoice, or attach the file in Ramp. **Retry** sends the same file again. After any other error, Carbon tries again on each sync for a week. |
 | *Ramp connected but setup didn't finish* | Open the Ramp integration and save its settings to finish setup. If that fails too, uninstall Ramp and connect again. |
 
 ## Change the mode, environment or app
