@@ -224,6 +224,16 @@
       "file": "packages/lib/src/production/event-writes.ts",
       "functions": ["startMachineProductionEvent", "readMachineOccupancy"],
       "tests": ["tests/integration/production/machine-occupancy.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/production/production.server.ts",
+      "functions": ["receiveJobOutput"],
+      "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/production/production.service.ts",
+      "functions": ["assertUnitsOfMakeMethod"],
+      "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
     }
   ]
 }

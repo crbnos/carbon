@@ -4119,6 +4119,9 @@ msgstr "Tous les utilisateurs"
 msgid "All Work Centers"
 msgstr "Tous les Postes de travail"
 
+msgid "Allocate job costs proportionally"
+msgstr "Répartir les coûts de l’ordre de fabrication au prorata"
+
 msgid "Allocated"
 msgstr "Alloué"
 
@@ -4279,6 +4282,9 @@ msgstr "Une écriture automatique écrite avant que la société mette en place 
 
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "Une automation que vous construisez sur un canevas : un déclencheur, puis des étapes qui vérifient les conditions, recherchent les enregistrements et agissent — en notifiant quelqu'un, en créant ou en mettant à jour un enregistrement, ou en appelant une URL externe."
+
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "Une réception antérieure a été enregistrée avant que les unités n’aient de numéros de série, si bien que les unités finies ne peuvent pas lui être rattachées. Terminez l’ordre de fabrication pour réceptionner le reste."
 
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "Un élément marqué comme composant commercial (R&D) pour les rapports fiscaux R&D. Il contient son propre coût et le coût des éléments ci-dessous, jusqu'au prochain composant commercial."
@@ -9169,6 +9175,9 @@ msgstr "Corriger la quantité"
 msgid "Correct Stock Movement"
 msgstr "Corriger le mouvement de stock"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "Corrigez les quantités terminées ou les numéros de série des dernières opérations, puis ouvrez à nouveau cette boîte de dialogue."
+
 msgid "Corrected Quantity"
 msgstr "Quantité corrigée"
 
@@ -9373,6 +9382,9 @@ msgstr "Impossible de charger les unités de stockage exclues du calcul des beso
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Impossible de charger l'aperçu de la réception. Rouvrez la boîte de dialogue Terminer pour réessayer."
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "Impossible de charger l’aperçu de la réception. Ouvrez à nouveau la boîte de dialogue « Réceptionner les unités finies » pour réessayer."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "Impossible de charger ce qui s'est exécuté sur {workCenterName}."
@@ -14639,6 +14651,9 @@ msgstr "Produits Finis"
 
 msgid "Finished Goods (default)"
 msgstr "Produits Finis (par défaut)"
+
+msgid "Finished units received"
+msgstr "Unités finies réceptionnées"
 
 msgid "finishes"
 msgstr "Déduction supplémentaire de première année prise avant le début du calendrier MACRS régulier."
@@ -21201,6 +21216,9 @@ msgstr "Aucun constat"
 msgid "No finished operations with clocked time in this range"
 msgstr "Aucune opération terminée avec du temps pointé sur cette période"
 
+msgid "No finished units ready to receive"
+msgstr "Aucune unité finie prête à être réceptionnée"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "Aucune immobilisation n'a été acquise avant la date limite."
 
@@ -22441,6 +22459,9 @@ msgstr "Sur un compte de contrôle, Carbon ouvre le solde de ses propres article
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "Sur un kanban de transfert, la quantité minimale pour l'unité de stockage de destination. Lorsque le stock disponible plus les transferts entrants ouverts descend au-dessous, Carbon crée un transfert de stock lancé pour la quantité du kanban."
 
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "Sur un ordre de fabrication ouvert, « Réceptionner les unités finies » transfère une partie de l’en-cours actuel aux stocks. Recevoir 3 des 4 unités restantes en transfère 75 %. Si cette option est désactivée, chaque réception transfère la totalité de l’en-cours actuel."
+
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "Le jour du basculement, travaillez la liste de contrôle ci-dessous dans l'ordre. Les tests d'acceptation proviennent de vos exigences dans le périmètre. Les détails du support se trouvent en bas."
 
@@ -22687,6 +22708,9 @@ msgstr "Seuls les employés disposant de la compétence {processName} peuvent ê
 
 msgid "Only empty, open periods can be deleted."
 msgstr "Seules les périodes vides et ouvertes peuvent être supprimées."
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "Seule la production conforme déclarée à la dernière opération peut être réceptionnée tant que l’ordre de fabrication reste ouvert. Déclarez-la d’abord, ou utilisez Terminer pour clôturer l’ordre de fabrication."
 
 msgid "Only if it differs from the customer name"
 msgstr "Uniquement s'il diffère du nom du client"
@@ -25862,6 +25886,9 @@ msgstr "Quantité à créditer pour la ligne {lineNumber}"
 msgid "Quantity to pick of {0}"
 msgstr "Quantité à prélever de {0}"
 
+msgid "Quantity to Receive"
+msgstr "Quantité à réceptionner"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "Quantité à retourner pour {itemReadableId}"
 
@@ -26167,6 +26194,9 @@ msgstr "Prêts à terminer"
 msgid "ready to keep or revert"
 msgstr "prêt à conserver ou à revenir en arrière"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "Prêt à réceptionner : {readyQuantity}. Déjà réceptionné : {receivedQuantity} sur {jobQuantity}."
+
 msgid "Ready: due to pay"
 msgstr "Prêt : à payer, échu"
 
@@ -26314,6 +26344,12 @@ msgstr "Recevoir {0} à l'inventaire"
 
 msgid "Receive against a PO and update inventory"
 msgstr "Recevoir contre un bon de commande et mettre à jour l'inventaire"
+
+msgid "Receive finished units"
+msgstr "Réceptionner les unités finies"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "Réceptionner les unités finies en stock. L’ordre de fabrication et ses opérations restent ouverts."
 
 msgid "Receive Payment"
 msgstr "Recevoir le paiement"
@@ -29785,6 +29821,9 @@ msgstr "Suivi en série"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Les ordres de fabrication suivis par numéro de série doivent être terminés en unités entières."
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "Les ordres de fabrication suivis par numéro de série doivent être réceptionnés par unités entières."
 
 msgid "Serial/Batch #"
 msgstr "Numéro de série/lot"
@@ -33571,6 +33610,9 @@ msgstr "Le fichier de modèle original n'est plus disponible"
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "Le document de comptabilisation sortante qui sort les marchandises du stock vers un client, en comptabilisant le COGS en cours de route."
 
+msgid "The output of this job is received when the job is completed."
+msgstr "La production de cet ordre de fabrication est réceptionnée lorsque l’ordre est terminé."
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "Les fournisseurs externes qui effectuent ce procédé; chacun reçoit une ligne de tarification et de délai d'approvisionnement sur le formulaire de procédé fournisseur."
 
@@ -33881,6 +33923,9 @@ msgstr "la classe sélectionnée"
 
 msgid "The serial numbers were applied"
 msgstr "Les numéros de série ont été appliqués"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "Les numéros de série des dernières opérations ne correspondent pas à leurs quantités"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "L'ordre de prestation s'ouvre lorsque le reçu est comptabilisé."
@@ -34636,6 +34681,9 @@ msgstr "Ce projet n'a pas d'actif en construction."
 
 msgid "this purchase order"
 msgstr "ce bon de commande"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "Cette quantité est déjà réceptionnée. Terminer l'ordre de fabrication ne réceptionne rien de plus."
 
 msgid "This Quarter"
 msgstr "Ce trimestre"
@@ -36340,6 +36388,9 @@ msgstr "Utiliser une adresse e-mail différente"
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "Utiliser un sous-ensemble terminé dans cette étape"
+
+msgid "Use Complete for this job"
+msgstr "Utilisez Terminer pour cet ordre de fabrication"
 
 msgid "Use console mode"
 msgstr "Utiliser le mode console"

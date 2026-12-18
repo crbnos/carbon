@@ -14,6 +14,7 @@ import type {
   bulkJobValidator,
   jobMaterialValidator,
   jobCompleteValidator,
+  jobReceiveValidator,
   jobValidator
 } from "~/modules/production/production.models";
 import { laterDate } from "../made-up.ts";
@@ -23,6 +24,7 @@ const newMaterial =
   form<TestFormInput<typeof jobMaterialValidator>>("job.material");
 const completion =
   form<TestFormInput<typeof jobCompleteValidator>>("job.complete");
+const receipt = form<TestFormInput<typeof jobReceiveValidator>>("job.receive");
 
 export interface JobInput {
   /** A part made in house (`replenishmentSystem: "Make"`), by the ID the item picker lists. */
@@ -87,6 +89,14 @@ export class Job extends TestRecord<Made<typeof create>> {
     await this.ui.save(completion, { quantityComplete: quantity });
   }
 
+  /** Puts finished units in stock and leaves the job open: `quantity` of
+   *  them, or all that its last operation has finished if not said. */
+  async receiveFinishedUnits(quantity?: number) {
+    await this.app.goto(this.page);
+    await this.ui.action("job.receive").tap();
+    await this.ui.save(receipt, { quantityToReceive: quantity });
+  }
+
   async cancel() {
     await this.app.goto(this.page);
     await this.ui.action("job.cancel").tap();
@@ -149,6 +159,16 @@ export class Job extends TestRecord<Made<typeof create>> {
       await ui
         .in("dialog")
         .sees("Best case projection", /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+    },
+    /** Its Receive finished units dialog keeps `quantity` as it was typed,
+     *  and its button to receive it stays off. */
+    cannotReceive: async (quantity: number) => {
+      await this.app.goto(this.page);
+      await this.ui.action("job.receive").tap();
+      await expect(
+        this.ui.save(receipt, { quantityToReceive: quantity })
+      ).rejects.toThrow("it is disabled");
+      await this.ui.form("job.receive").shows({ quantityToReceive: quantity });
     },
     /** Its page offers no way to complete it. */
     cannotBeCompleted: async () => {

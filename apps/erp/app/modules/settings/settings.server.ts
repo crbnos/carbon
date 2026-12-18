@@ -476,7 +476,8 @@ export const updateItemsSettings = defineServiceFn({
  * or the first time the unit is worked on, scrapped or received), and whether
  * one location requires an assigned operator before the scheduler places work
  * there, whether travelers print at the pick, whether an operation needs its
- * tracked parts issued before completion, whether releasing a job creates
+ * tracked parts issued before completion, whether a receipt on an open job
+ * takes a proportional share of WIP or all of it, whether releasing a job creates
  * its picking list, whether that list picks made parts from stock, whether
  * operators must take their work center's next job, whether a Start on an
  * operation whose earlier steps are unfinished is allowed, confirmed or
@@ -506,6 +507,7 @@ export const updateProductionSettings = defineServiceFn({
     serialNumberTiming: z.enum(serialNumberTimings).optional(),
     travelerLabels: z.boolean().optional(),
     requireTrackedMaterialsIssued: z.boolean().optional(),
+    proportionalJobReceiptCost: z.boolean().optional(),
     requireNextJob: z.boolean().optional(),
     stepOrderPolicy: z.enum(stepOrderPolicies).optional(),
     requirePauseReason: z.boolean().optional(),

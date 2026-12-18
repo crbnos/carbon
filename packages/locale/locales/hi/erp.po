@@ -4119,6 +4119,9 @@ msgstr "सभी उपयोगकर्ता"
 msgid "All Work Centers"
 msgstr "सभी वर्क सेंटर"
 
+msgid "Allocate job costs proportionally"
+msgstr "जॉब की लागत अनुपात के अनुसार बाँटें"
+
 msgid "Allocated"
 msgstr "आवंटित"
 
@@ -4279,6 +4282,9 @@ msgstr "एक स्वचालित जर्नल जो कंपनी �
 
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "एक स्वचालन जो आप कैनवास पर बनाते हैं: एक ट्रिगर, फिर चरण जो शर्तों की जांच करते हैं, रिकॉर्ड देखते हैं, और कार्य करते हैं — किसी को सूचित करना, एक रिकॉर्ड बनाना या अपडेट करना, या बाहरी URL को कॉल करना।"
+
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "पहले की एक प्राप्ति उस समय दर्ज हुई थी जब इकाइयों के पास सीरियल नंबर नहीं थे, इसलिए तैयार इकाइयों का उससे मिलान नहीं हो सकता। शेष प्राप्त करने के लिए जॉब पूर्ण करें।"
 
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "R&D कर रिपोर्ट के लिए व्यावसायिक घटक (R&D) के रूप में चिह्नित एक तत्व। यह अपनी स्वयं की लागत और इसके नीचे के तत्वों की लागत को धारण करता है, अगले व्यावसायिक घटक तक।"
@@ -9169,6 +9175,9 @@ msgstr "मात्रा को सही करें"
 msgid "Correct Stock Movement"
 msgstr "स्टॉक आंदोलन को सही करें"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "अंतिम ऑपरेशनों पर पूर्ण मात्राएँ या सीरियल नंबर सुधारें, फिर यह डायलॉग दोबारा खोलें।"
+
 msgid "Corrected Quantity"
 msgstr "सही की गई मात्रा"
 
@@ -9373,6 +9382,9 @@ msgstr "MRP से बाहर स्टोरेज यूनिट लोड 
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "प्राप्ति का पूर्वावलोकन लोड नहीं हो सका। दोबारा कोशिश करने के लिए पूर्ण करें संवाद फिर से खोलें।"
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "प्राप्ति का पूर्वावलोकन लोड नहीं हो सका। दोबारा प्रयास करने के लिए “तैयार इकाइयाँ प्राप्त करें” डायलॉग फिर से खोलें।"
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "{workCenterName} पर चलने वाले डेटा को लोड नहीं कर सके।"
@@ -14639,6 +14651,9 @@ msgstr "तैयार माल"
 
 msgid "Finished Goods (default)"
 msgstr "तैयार माल (डिफ़ॉल्ट)"
+
+msgid "Finished units received"
+msgstr "तैयार इकाइयाँ प्राप्त हुईं"
 
 msgid "finishes"
 msgstr "नियमित MACRS अनुसूची शुरू होने से पहले लिया गया पहले वर्ष का अतिरिक्त कटौती।"
@@ -21201,6 +21216,9 @@ msgstr "कोई निष्कर्ष नहीं"
 msgid "No finished operations with clocked time in this range"
 msgstr "इस अवधि में समय दर्ज वाला कोई पूर्ण ऑपरेशन नहीं है"
 
+msgid "No finished units ready to receive"
+msgstr "प्राप्त करने के लिए कोई तैयार इकाई नहीं है"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "कटऑवर तारीख से पहले कोई अचल संपत्ति खरीदी नहीं गई थी।"
 
@@ -22441,6 +22459,9 @@ msgstr "एक नियंत्रण खाते पर, Carbon अपने
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "एक स्थानांतरण कानबान पर, To भंडारण इकाई के लिए न्यूनतम मात्रा। जब हाथ पर प्लस खुली आने वाली स्थानांतरण इससे नीचे चली जाती है, तो Carbon कानबान मात्रा के लिए एक जारी स्टॉक स्थानांतरण बनाता है।"
 
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "खुली जॉब में “तैयार इकाइयाँ प्राप्त करें” से मौजूदा WIP का एक हिस्सा इन्वेंटरी में जाता है। उदाहरण के लिए, शेष 4 इकाइयों में से 3 प्राप्त करने पर 75% जाता है। यह विकल्प बंद होने पर हर प्राप्ति के साथ पूरा मौजूदा WIP इन्वेंटरी में जाता है।"
+
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "कटओवर दिन पर, नीचे दी गई चेकलिस्ट को क्रम में काम करें। स्वीकृति परीक्षण आपकी स्कोप में शामिल आवश्यकताओं से आते हैं। समर्थन विवरण नीचे हैं।"
 
@@ -22687,6 +22708,9 @@ msgstr "केवल {processName} कौशल वाले कर्मचा�
 
 msgid "Only empty, open periods can be deleted."
 msgstr "केवल खाली, खुली अवधियों को हटाया जा सकता है।"
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "जॉब खुला रहते समय केवल अंतिम ऑपरेशन पर दर्ज किया गया अच्छा उत्पादन प्राप्त किया जा सकता है। पहले उसे दर्ज करें, या जॉब समाप्त करने के लिए “पूर्ण करें” का उपयोग करें।"
 
 msgid "Only if it differs from the customer name"
 msgstr "केवल यदि यह ग्राहक के नाम से भिन्न हो"
@@ -25862,6 +25886,9 @@ msgstr "पंक्ति {lineNumber} के लिए जमा की जा
 msgid "Quantity to pick of {0}"
 msgstr "{0} की पिकिंग मात्रा"
 
+msgid "Quantity to Receive"
+msgstr "प्राप्त करने के लिए मात्रा"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "{itemReadableId} के लिए लौटाई जाने वाली मात्रा"
 
@@ -26167,6 +26194,9 @@ msgstr "पूरा करने के लिए तैयार"
 msgid "ready to keep or revert"
 msgstr "रखने या पूर्ववत् करने के लिए तैयार"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "प्राप्त करने के लिए तैयार मात्रा: {readyQuantity}। पहले ही प्राप्त मात्रा: {jobQuantity} में से {receivedQuantity}।"
+
 msgid "Ready: due to pay"
 msgstr "तैयार: भुगतान के लिए देय"
 
@@ -26314,6 +26344,12 @@ msgstr "{0} को इन्वेंटरी में प्राप्त �
 
 msgid "Receive against a PO and update inventory"
 msgstr "PO के विरुद्ध प्राप्त करें और इन्वेंटरी अपडेट करें"
+
+msgid "Receive finished units"
+msgstr "तैयार इकाइयाँ प्राप्त करें"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "तैयार इकाइयाँ स्टॉक में प्राप्त करें। जॉब और उसके ऑपरेशन खुले रहेंगे।"
 
 msgid "Receive Payment"
 msgstr "भुगतान प्राप्त करें"
@@ -29785,6 +29821,9 @@ msgstr "सीरियल ट्रैकिंग"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "सीरियल नंबर से ट्रैक किए गए जॉब पूरी इकाइयों में पूरे किए जाने चाहिए।"
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "सीरियल-ट्रैक किए गए जॉब पूरी इकाइयों में ही प्राप्त किए जाने चाहिए।"
 
 msgid "Serial/Batch #"
 msgstr "सीरीज़/बैच #"
@@ -33571,6 +33610,9 @@ msgstr "मूल मॉडल फ़ाइल अब उपलब्ध नह�
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "बाहरी पोस्टिंग दस्तावेज़ जो स्टॉक से माल को ग्राहक के पास ले जाता है, रास्ते में COGS पोस्ट करता है।"
 
+msgid "The output of this job is received when the job is completed."
+msgstr "इस जॉब का उत्पादन जॉब पूर्ण होने पर प्राप्त होता है।"
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "बाहरी आपूर्तिकर्ता जो इस प्रक्रिया को करते हैं; प्रत्येक को आपूर्तिकर्ता प्रक्रिया फॉर्म पर मूल्य निर्धारण और लीड समय इनपुट की एक पंक्ति मिलती है।"
 
@@ -33881,6 +33923,9 @@ msgstr "चयनित कक्षा"
 
 msgid "The serial numbers were applied"
 msgstr "सीरियल नंबर लागू किए गए"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "अंतिम ऑपरेशनों के सीरियल रिकॉर्ड उनकी मात्राओं से मेल नहीं खाते"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "रसीद पोस्ट होने पर सेवा जॉब खुलता है।"
@@ -34636,6 +34681,9 @@ msgstr "इस परियोजना के पास निर्माण�
 
 msgid "this purchase order"
 msgstr "यह क्रय आदेश"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "यह मात्रा पहले ही प्राप्त हो चुकी है। जॉब पूरा करने से और कुछ प्राप्त नहीं होगा।"
 
 msgid "This Quarter"
 msgstr "इस त्रैमासिक"
@@ -36340,6 +36388,9 @@ msgstr "एक अलग ईमेल का उपयोग करें"
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "इस चरण में एक तैयार उप-विधानसभा का उपयोग करें"
+
+msgid "Use Complete for this job"
+msgstr "इस जॉब के लिए “पूर्ण करें” का उपयोग करें"
 
 msgid "Use console mode"
 msgstr "कंसोल मोड उपयोग करें"

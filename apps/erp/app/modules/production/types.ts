@@ -367,9 +367,13 @@ export type JobSerialUnit = {
   quantity: number;
   readableId: string | null;
   createdAt: string;
+  /** The final operations name this serial as finished, so a receipt that
+   * leaves the job open may take it (util.job_finished_serial_state). */
+  finishedAtTerminal?: boolean;
 };
 
-/** Fields used by the dialog from util.job_receipt_preview_state. */
+/** Fields used by the dialogs from util.job_early_receipt_preview_state, which
+ * holds util.job_receipt_preview_state (the Complete dialog's part). */
 export type JobReceiptTracking = {
   itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
   itemId: string;
@@ -386,8 +390,22 @@ export type JobReceiptTracking = {
   requiresBatchTracking: boolean;
   sequenceId: string | null;
   /** Serial jobs only: what a completion can still receive and what quality
-   * holds keep out, from util.job_serial_receipt_capacity. */
-  serialReceiptCapacity: { held: number; receivable: number } | null;
+   * holds keep out, from util.job_serial_receipt_capacity. `openHeld` is the
+   * part of `held` an open issue holds; the rest is rejected for good. */
+  serialReceiptCapacity: {
+    held: number;
+    openHeld: number;
+    receivable: number;
+  } | null;
+  /** The good quantity the final operations report: the most a receipt that
+   * leaves the job open takes, cumulative (util.job_reported_finished_quantity). */
+  reportedFinishedQuantity: number;
+  /** Serial jobs: units received against a multi-unit seed, which name no
+   * serial. Above 0 the job has no receipt that leaves it open. */
+  unattributablePriorQuantity: number;
+  /** Serial jobs: the final operations' serial records disagree with the
+   * quantities they report, so no unit counts as finished. */
+  finishedSerialsInconsistent: boolean;
   trackedEntities: (JobSerialUnit & {
     held: boolean;
     issued: boolean;

@@ -1120,14 +1120,14 @@ export async function deleteProductionQuantity(
   const completion = completions[0];
 
   if (completion) {
-    const received = await db
-      .selectFrom("jobReceivedSerial")
-      .select("trackedEntityId")
-      .where("jobId", "=", quantity.jobId)
-      .where("companyId", "=", companyId)
-      .where("trackedEntityId", "=", completion.trackedEntityId)
-      .executeTakeFirst();
-    if (received) {
+    // The job's receipt record, not the jobReceivedSerial view: the view
+    // drops a received unit once stock control takes it out of stock.
+    const received = await sql<{ id: string }>`
+      SELECT received.id
+      FROM util.job_received_single_serials(${quantity.jobId}, ${companyId}) AS received(id)
+      WHERE received.id = ${completion.trackedEntityId}
+    `.execute(db);
+    if (received.rows.length > 0) {
       return new RuleRefusal({
         message:
           "The unit this quantity completed is already received to inventory."
@@ -3885,7 +3885,12 @@ export async function getJobTrackedEntitiesPreview(
 
 /** Materialize the state once so the candidate rows and confirmation identify
  * the same receipt. The route reads the ledger and hold explanations alongside
- * it in a repeatable-read transaction. */
+ * it in a repeatable-read transaction.
+ *
+ * Each action confirms its own hash. `receiptPreview` is the Complete dialog's
+ * (`completeJob`): it does not follow what the final operations report.
+ * `earlyReceiptPreview` is the Receive dialog's (`receiveJobOutput`): it does.
+ * `tracking` is the state the second covers, which holds the first's. */
 export async function getJobReceiptPreview(
   db: Kysely<KyselyDatabase>,
   jobId: string,
@@ -3894,12 +3899,15 @@ export async function getJobReceiptPreview(
   const result = await sql<{
     tracking: JobReceiptTracking;
     receiptPreview: string;
+    earlyReceiptPreview: string;
   }>`
     WITH preview AS MATERIALIZED (
-      SELECT util.job_receipt_preview_state(${jobId}, ${companyId}) AS state
+      SELECT util.job_receipt_preview_state(${jobId}, ${companyId}) AS complete,
+             util.job_early_receipt_preview_state(${jobId}, ${companyId}) AS early
     )
-    SELECT state AS tracking, md5(state::text) AS "receiptPreview"
-    FROM preview WHERE state IS NOT NULL
+    SELECT early AS tracking, md5(complete::text) AS "receiptPreview",
+           md5(early::text) AS "earlyReceiptPreview"
+    FROM preview WHERE complete IS NOT NULL AND early IS NOT NULL
   `.execute(db);
   const preview = result.rows[0];
   if (!preview) return undefined;
@@ -30680,7 +30688,8 @@ export async function triggerRework(
 /**
  * Refuses a unit that is not a unit of the operation's make method. A rework or
  * correction scopes its new operations to the units it names, so a unit of
- * another job would leave an operation no unit of this job can complete.
+ * another job would leave an operation no unit of this job can complete. A
+ * serial the job has already received is refused for the same reason.
  */
 async function assertUnitsOfMakeMethod(
   db: Transaction<KyselyDatabase>,
@@ -30735,6 +30744,28 @@ async function assertUnitsOfMakeMethod(
   if (units.length !== ids.length) {
     throw new ValidationRefusal({
       message: "A unit is not a unit of this operation's part on this job"
+    });
+  }
+  // A serial the job has received is not on the floor, and the floor refuses
+  // to complete it again. The receipt says so, not the unit's stock: stock
+  // control can take a received unit out of stock, which leaves it holding
+  // nothing. Read after the job and unit locks a receipt takes, so a receipt
+  // that is still posting is seen.
+  const received = await sql<{ id: string }>`
+    SELECT received.id
+    FROM util.job_received_single_serials(${args.jobId}, ${args.companyId}) AS received(id)
+    WHERE received.id = ANY(${ids}::text[])
+      AND EXISTS (
+        SELECT 1 FROM "jobMakeMethod" method
+        WHERE method."jobId" = ${args.jobId}
+          AND method."companyId" = ${args.companyId}
+          AND method."parentMaterialId" IS NULL
+          AND method."requiresSerialTracking"
+      )
+  `.execute(db);
+  if (received.rows.length > 0) {
+    throw new ValidationRefusal({
+      message: "A unit has already been received to inventory for this job"
     });
   }
   // Dispatch credits the source operation immediately, including a correction
