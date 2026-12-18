@@ -32,11 +32,11 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 ## Where to start reading
 
 - Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
-- Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory`; on an open job `receiveJobOutput`, then `receive_finished_job_output` (`production.server.ts`).
+- Receipt of finished units: `completeJob`; on an open job `receiveJobOutput` (`production.server.ts`).
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
-- The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
+- Shop-floor writes shared with the MES: `packages/lib/src/production/` (timer, completion, issue, step record). A key names its operator (`floorContext`); `floorError` names refusals.
 - A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
 
 ## Domain terms

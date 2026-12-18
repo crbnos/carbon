@@ -1968,9 +1968,6 @@ msgstr "एक कंपनी एक बार में एक Onshape से 
 msgid "A company connects to one Onshape at a time. Uninstall Onshape, then connect Onshape Government."
 msgstr "एक कंपनी एक बार में एक Onshape से जुड़ती है। Onshape को अनइंस्टॉल करें, फिर Onshape Government को कनेक्ट करें।"
 
-msgid "A company for trying things before you do them for real. Its emails reach only your team and the recipients you allow."
-msgstr "वास्तविक काम से पहले चीज़ें आज़माने के लिए एक कंपनी। इसके ईमेल केवल आपकी टीम और आपके द्वारा अनुमति दिए गए प्राप्तकर्ताओं तक पहुँचते हैं।"
-
 msgid "A company that designs and builds its own finished products end to end (here, the shop building humanoid robots) rather than making parts to another company's specification."
 msgstr "एक कंपनी जो अपने स्वयं के तैयार उत्पादों को अंत तक डिजाइन और निर्मित करती है (यहां, मानवीय रोबोट बनाने वाली दुकान) बजाय किसी अन्य कंपनी के विनिर्देश के अनुसार पार्ट्स बनाने के।"
 
@@ -2028,11 +2025,8 @@ msgstr "एक संचयी ईवेंट केवल इसके पह�
 msgid "A custom solution to meet your needs"
 msgstr "आपकी आवश्यकताओं को पूरा करने के लिए एक कस्टम समाधान"
 
-msgid "A customer contact and location are optional"
-msgstr "ग्राहक संपर्क और स्थान वैकल्पिक हैं"
-
-msgid "A customer contact and location are required"
-msgstr "ग्राहक संपर्क और स्थान आवश्यक हैं"
+msgid "A customer contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "ईमेल के बिना ग्राहक संपर्क सहेजा या आयात नहीं किया जा सकता। मौजूदा संपर्क तभी बदलते हैं जब उन्हें अगली बार संपादित किया जाए।"
 
 msgid "A customer is a business or person who buys your parts or services."
 msgstr "एक ग्राहक एक व्यवसाय या व्यक्ति है जो आपके पार्ट्स या सेवाएं खरीदता है।"
@@ -2042,9 +2036,6 @@ msgstr "एक ग्राहक बनाया गया है"
 
 msgid "A customer is deleted"
 msgstr "एक ग्राहक हटाया गया है"
-
-msgid "A customer must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. The mirror of the supplier requirement under Purchasing; no integration requires it today."
-msgstr "ग्राहक के पास कोटेशन, आदेश और चालान जारी या पोस्ट किए जाने से पहले कम से कम एक ईमेल पते वाला संपर्क और कम से कम एक देश वाला स्थान होना चाहिए — साथ ही यूएस पते के लिए एक राज्य। यह क्रय के तहत आपूर्तिकर्ता आवश्यकता का दर्पण है; आज कोई एकीकरण इसकी आवश्यकता नहीं है।"
 
 msgid "A customer receipt recorded against a sales order or rental agreement, whose unapplied cash is held on the Customer Prepayments liability until it is applied to an invoice or refunded."
 msgstr "एक ग्राहक रसीद जो विक्रय आदेश या किराये के समझौते के विरुद्ध दर्ज की जाती है, जिसकी अप्रयुक्त नकद राशि ग्राहक अग्रिम भुगतान देयता पर रखी जाती है जब तक कि इसे चालान के विरुद्ध लागू नहीं किया जाता या वापस नहीं किया जाता।"
@@ -2093,9 +2084,6 @@ msgstr "एक मूल्यह्रास विधि जो प्रत�
 
 msgid "A depreciation method that charges an equal amount each period across the asset's useful life."
 msgstr "एक मूल्यह्रास विधि जो संपत्ति के उपयोगी जीवन में प्रत्येक अवधि में समान राशि चार्ज करती है।"
-
-msgid "A different inspector is required"
-msgstr "एक अलग निरीक्षक आवश्यक है"
 
 msgid "A discount can end on a date; the line then bills its full rate."
 msgstr "एक छूट किसी तारीख को समाप्त हो सकती है; पंक्ति तब अपनी पूरी दर पर बिल करती है।"
@@ -2250,9 +2238,6 @@ msgstr "सामग्री अनुरोध की स्थिति ब�
 msgid "A measurement instrument (caliper, micrometer, pin gauge, CMM) tracked as a record and held to a recurring calibration schedule."
 msgstr "एक माप उपकरण (कैलिपर, माइक्रोमीटर, पिन गेज, CMM) जिसे एक रिकॉर्ड के रूप में ट्रैक किया जाता है और एक आवर्ती अंशांकन शेड्यूल का पालन किया जाता है।"
 
-msgid "A method version needs a Pull From storage unit on each pulled material before it can be made active."
-msgstr "एक विधि संस्करण को सक्रिय बनाने से पहले प्रत्येक खींची गई सामग्री पर एक खींचने की भंडारण इकाई की आवश्यकता होती है।"
-
 msgid "A name is required to save a view"
 msgstr "एक दृश्य को सहेजने के लिए एक नाम आवश्यक है"
 
@@ -2316,6 +2301,9 @@ msgstr "एक पार्ट में एक विशिष्ट आइट�
 msgid "A part in this step may tip once placed — consider a fixture or a second person."
 msgstr "इस चरण में एक पार्ट रखे जाने के बाद गिर सकता है — एक फिक्स्चर या किसी अन्य की सहायता पर विचार करें।"
 
+msgid "A part's lead time is updated each time a purchase receipt is posted."
+msgstr "किसी पार्ट का लीड टाइम हर बार क्रय प्राप्ति पोस्ट होने पर अपडेट होता है।"
+
 msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "बैलून करने के लिए एक PDF ड्रॉइंग, या एक STEP मॉडल। फ़ाइल चुनने के लिए क्लिक करें।"
 
@@ -2373,12 +2361,6 @@ msgstr "एक परियोजना सेटिंग, कोई नही�
 msgid "A project, or a project and one of its elements, that a job, a purchase order or invoice line, a timesheet entry or a material issue charges its cost to. Only Released projects and chargeable elements in an Unstarted or Started state can be picked."
 msgstr "एक परियोजना, या एक परियोजना और इसके तत्वों में से एक, जिसके लिए एक जॉब, एक क्रय आदेश या चालान पंक्ति, एक टाइमशीट प्रविष्टि या एक सामग्री समस्या अपनी लागत का शुल्क लगाती है। केवल जारी की गई परियोजनाएँ और बिल योग्य तत्व अप्रारंभ या प्रारंभ की गई स्थिति में चुने जा सकते हैं।"
 
-msgid "A promised date is optional to finalize"
-msgstr "पक्का करने के लिए वादा की गई तिथि वैकल्पिक है"
-
-msgid "A promised date is required to finalize"
-msgstr "पक्का करने के लिए वादा की गई तिथि अनिवार्य है"
-
 msgid "A Provisional journal dated before the cutover date; setting up accounting replaces it with the opening journal, and it can never change again."
 msgstr "एक अनंतिम जर्नल जो संक्रमण तिथि से पहले दिनांकित है; लेखांकन सेटअप करते समय इसे प्रारंभिक जर्नल से बदल दिया जाता है, और इसे कभी भी बदला नहीं जा सकता।"
 
@@ -2391,8 +2373,8 @@ msgstr "प्रत्येक नियत तिथि के लिए ए�
 msgid "A purchase invoice is posted"
 msgstr "एक क्रय चालान पोस्ट किया गया है"
 
-msgid "A purchase order cannot be finalized until it has a supplier promised date. A date on the order covers every line. Keep this off if suppliers give you a date after they receive the order."
-msgstr "क्रय आदेश को तब तक पक्का नहीं किया जा सकता जब तक उस पर आपूर्तिकर्ता की वादा की गई तिथि न हो। आदेश पर दी गई एक तिथि हर पंक्ति पर लागू होती है। यदि आपूर्तिकर्ता आदेश मिलने के बाद तिथि बताते हैं, तो इसे बंद रखें।"
+msgid "A purchase order can't be finalized until it has a promised date. A date on the order covers every line."
+msgstr "जब तक क्रय आदेश में वादा की गई तिथि न हो, उसे अंतिम नहीं किया जा सकता। आदेश पर दी गई एक तिथि हर पंक्ति पर लागू होती है।"
 
 msgid "A purchase order is created"
 msgstr "एक क्रय आदेश बनाया गया है"
@@ -2478,12 +2460,6 @@ msgstr "किसी उद्धरण की स्थिति में प�
 msgid "A read-only copy of a project's plan, taken with Take Baseline or when a milestone completes, that you compare with the current plan or with another baseline."
 msgstr "एक परियोजना की योजना की एक केवल-पढ़ने योग्य प्रति, जो टेक बेसलाइन के साथ ली गई है या जब एक मील का पत्थर पूरा हो जाता है, जिसे आप वर्तमान योजना के साथ या दूसरी बेसलाइन के साथ तुलना करते हैं।"
 
-msgid "A readable Customer ID appears on lists, forms and dropdowns."
-msgstr "एक पठनीय ग्राहक ID सूचियों, फॉर्म और ड्रॉपडाउन पर दिखाई देता है।"
-
-msgid "A readable Supplier ID appears on lists, forms and dropdowns."
-msgstr "एक पठनीय आपूर्तिकर्ता ID सूचियों, फॉर्म और ड्रॉपडाउन पर दिखाई देता है।"
-
 msgid "A readiness check fails. <0>Go to Readiness</0>"
 msgstr "एक तैयारी जांच विफल है। <0>तैयारी पर जाएं</0>"
 
@@ -2561,9 +2537,6 @@ msgstr "एक जारी जॉब पर एक रूटिंग चरण
 
 msgid "A run starts when a period locks, or with Run Period. Each run computes the Actual rates, burdens the projects and bills the burden on Cost Plus lines."
 msgstr "एक दौड़ तब शुरू होती है जब एक अवधि लॉक होती है, या चलाएँ अवधि के साथ। प्रत्येक दौड़ वास्तविक दरों की गणना करती है, परियोजनाओं को भारित करती है और लागत-अतिरिक्त पंक्तियों पर भार को बिल करती है।"
-
-msgid "A running timer runs until the operator stops it."
-msgstr "चलने वाला टाइमर तब तक चलता रहता है जब तक ऑपरेटर उसे रोक न दे।"
 
 msgid "A sales document that bills a customer for Service items under an agreement: one-time fees and recurring charges, invoiced on a planned schedule from its confirmation until it ends or is cancelled."
 msgstr "बिक्री दस्तावेज़ जो ग्राहक को सेवा आइटमों के लिए एक समझौते के तहत बिल करता है: एकल शुल्क और आवर्ती शुल्क, पुष्टि से इसके समाप्त होने या रद्द होने तक एक निर्धारित शेड्यूल पर चालान किया गया।"
@@ -2685,12 +2658,6 @@ msgstr "किसी शिपमेंट की स्थिति में �
 msgid "A shipment's tracking number changes"
 msgstr "एक शिपमेंट का ट्रैकिंग नंबर बदल जाता है"
 
-msgid "A short storage unit falls back to another storage unit with stock."
-msgstr "एक अपर्याप्त भंडारण इकाई दूसरी भंडारण इकाई पर वापस आती है जिसमें स्टॉक है।"
-
-msgid "A short storage unit goes below zero, and the operation or job still completes."
-msgstr "एक छोटी भंडारण इकाई शून्य से नीचे चली जाती है, और ऑपरेशन या जॉब फिर भी पूर्ण हो जाता है।"
-
 msgid "A short-term asset cannot run past 12 months from the commencement. End it and enter the extension as a new lease."
 msgstr "एक अल्पकालिक संपत्ति शुरुआत से 12 महीने के बाद नहीं चल सकती। इसे समाप्त करें और विस्तार को एक नई पट्टा के रूप में दर्ज करें।"
 
@@ -2702,12 +2669,6 @@ msgstr "एक अल्पकालिक संपत्ति सक्रि
 
 msgid "A short-term lease has no schedule. Each invoice is expensed."
 msgstr "एक अल्पकालीन पट्टा का कोई शेड्यूल नहीं है। प्रत्येक चालान पर खर्च किया जाता है।"
-
-msgid "A signature is optional to approve"
-msgstr "अनुमोदित करने के लिए एक हस्ताक्षर वैकल्पिक है"
-
-msgid "A signature is required to approve"
-msgstr "अनुमोदित करने के लिए एक हस्ताक्षर आवश्यक है"
 
 msgid "A step can have at most {MAX_PHOTO_CAPTURES} photos"
 msgstr "एक चरण में अधिकतम {MAX_PHOTO_CAPTURES} फ़ोटो हो सकती हैं"
@@ -2745,20 +2706,14 @@ msgstr "एक SubCLIN: एक ही अनुबंध पर इसके म
 msgid "A suggestion MRP writes after each run: Order or Make new supply; Expedite, Defer, Increase, Decrease or Cancel an open purchase order line, job or planned order; Overdue for an open order that is late and still needed; Release a planned document; Transfer or Borrow stock between owners. Apply it from the planning page, dismiss it, or assign it."
 msgstr "MRP हर रन के बाद यह सुझाव लिखता है: नई आपूर्ति का ऑर्डर करें या निर्माण करें; खुली क्रय आदेश पंक्ति, खुले जॉब या योजनाबद्ध ऑर्डर को तेज़ करें, टालें, बढ़ाएँ, घटाएँ या रद्द करें; देर से चल रहे और अब भी ज़रूरत वाले खुले ऑर्डर पर अतिदेय; योजनाबद्ध दस्तावेज़ जारी करें; मालिकों के बीच स्टॉक का स्थानांतरण या उधार लें। इसे योजना पृष्ठ से लागू करें, खारिज करें या असाइन करें।"
 
-msgid "A supplier contact and location are optional"
-msgstr "आपूर्तिकर्ता संपर्क और स्थान वैकल्पिक हैं"
-
-msgid "A supplier contact and location are required"
-msgstr "आपूर्तिकर्ता संपर्क और स्थान आवश्यक हैं"
+msgid "A supplier contact can't be saved or imported without an email. Existing contacts change only when they are next edited."
+msgstr "ईमेल के बिना आपूर्तिकर्ता संपर्क सहेजा या आयात नहीं किया जा सकता। मौजूदा संपर्क तभी बदलते हैं जब उन्हें अगली बार संपादित किया जाए।"
 
 msgid "A supplier is created"
 msgstr "एक आपूर्तिकर्ता बनाया गया है"
 
 msgid "A supplier is deleted"
 msgstr "एक आपूर्तिकर्ता हटा दिया गया है"
-
-msgid "A supplier must have at least one contact with an email address and at least one location with a country — plus a state, for US addresses — before its quotes, orders and invoices can be issued or posted. Spend platforms cannot create a vendor without all of them, so a supplier missing any has its bills rejected after the fact."
-msgstr "आपूर्तिकर्ता के पास कोटेशन, आदेश और चालान जारी या पोस्ट किए जाने से पहले कम से कम एक ईमेल पते वाला संपर्क और कम से कम एक देश वाला स्थान होना चाहिए — साथ ही यूएस पते के लिए एक राज्य। व्यय प्लेटफॉर्म सभी के बिना विक्रेता नहीं बना सकते, इसलिए कोई भी कमी होने वाले आपूर्तिकर्ता के बिल बाद में अस्वीकार कर दिए जाते हैं।"
 
 msgid "A supplier return sends previously received goods back to the supplier for credit or replacement."
 msgstr "एक आपूर्तिकर्ता रिटर्न पहले से प्राप्त सामानों को क्रेडिट या प्रतिस्थापन के लिए आपूर्तिकर्ता को वापस भेजता है।"
@@ -3353,9 +3308,6 @@ msgstr "दस्तावेज़ में एक पंक्ति जो�
 msgid "Add a List, Inspection or Measurement (with a min or max) step to an operation to map its results to corrections."
 msgstr "किसी ऑपरेशन में सूची, निरीक्षण या माप (न्यूनतम या अधिकतम सहित) चरण जोड़ें, ताकि उसके परिणामों को सुधारों से जोड़ा जा सके।"
 
-msgid "Add a materials section that lists each item on the bill of materials with its quantity."
-msgstr "बिल ऑफ मेटेरियल्स पर प्रत्येक आइटम और उसकी मात्रा को सूचीबद्ध करने वाली एक सामग्री अनुभाग जोड़ें।"
-
 msgid "Add a parameter (procedures only)"
 msgstr "एक पैरामीटर जोड़ें (केवल कार्यविधि के लिए)"
 
@@ -3406,9 +3358,6 @@ msgstr "प्रभावित आइटम जोड़ें"
 
 msgid "Add an extra layer of security by requiring a code from an authenticator app when signing in."
 msgstr "साइन इन करते समय एक प्रमाणक ऐप से कोड मांगकर सुरक्षा की एक अतिरिक्त परत जोड़ें।"
-
-msgid "Add an operations section that lists each routing operation with its expected times and scan barcodes."
-msgstr "एक ऑपरेशन सेक्शन जोड़ें जो प्रत्येक रूटिंग ऑपरेशन को उसके अपेक्षित समय और स्कैन बारकोड के साथ सूचीबद्ध करता है।"
 
 msgid "Add another option"
 msgstr "एक और विकल्प जोड़ें"
@@ -4061,14 +4010,14 @@ msgstr "सभी प्राधिकरण"
 msgid "All change requests"
 msgstr "सभी परिवर्तन अनुरोध"
 
-msgid "All changes to auditable entities are being recorded."
-msgstr "सभी ऑडिट योग्य संस्थाओं में किए गए परिवर्तन रिकॉर्ड किए जा रहे हैं।"
-
 msgid "All classes"
 msgstr "सभी वर्ग"
 
 msgid "All Companies"
 msgstr "सभी कंपनियां"
+
+msgid "All customer invoices show one billing address, such as your head office, instead of each location's."
+msgstr "सभी ग्राहक चालानों पर हर स्थान का पता दिखाने के बजाय एक ही बिलिंग पता दिखता है, जैसे आपका मुख्य कार्यालय।"
 
 msgid "All Customers"
 msgstr "सभी ग्राहक"
@@ -4140,6 +4089,9 @@ msgstr "सभी चरण"
 msgid "All stock owners"
 msgstr "सभी स्टॉक स्वामी"
 
+msgid "All supplier invoices go to one address, such as your head office, instead of to each buyer."
+msgstr "सभी आपूर्तिकर्ता चालान हर क्रेता के बजाय एक ही पते पर जाते हैं, जैसे आपका मुख्य कार्यालय।"
+
 msgid "All Suppliers"
 msgstr "सभी आपूर्तिकर्ता"
 
@@ -4209,6 +4161,9 @@ msgstr "अपने भंडारण प्रकार {sourceName} के �
 msgid "also at {otherStationNames}"
 msgstr "यह भी {otherStationNames} पर"
 
+msgid "Also needs {needs}"
+msgstr "{needs} भी चाहिए"
+
 msgid "Also notify"
 msgstr "साथ ही सूचित करें"
 
@@ -4271,17 +4226,14 @@ msgstr "राशि प्रकार"
 msgid "Amounts and quantities can't be changed on one document."
 msgstr "एक दस्तावेज़ पर राशि और मात्रा नहीं बदली जा सकती।"
 
-msgid "Amounts are padded to their currency's decimal places."
-msgstr "राशियों को उनकी मुद्रा के दशमलव स्थानों तक पैड किया जाता है।"
-
 msgid "Amounts exclude tax."
 msgstr "राशियों में कर शामिल नहीं है।"
 
 msgid "Amounts include tax."
 msgstr "राशियों में कर शामिल है।"
 
-msgid "Amounts show only the digits that carry value."
-msgstr "राशियां केवल मूल्य ले जाने वाले अंकों को दिखाती हैं।"
+msgid "Amounts show every decimal place, like 300.00, so columns line up. Printed documents and stored amounts don't change."
+msgstr "राशियाँ हर दशमलव स्थान के साथ दिखती हैं, जैसे 300.00, ताकि कॉलम एक पंक्ति में रहें। छपे दस्तावेज़ और संग्रहित राशियाँ नहीं बदलतीं।"
 
 msgid "An ability is a process's qualification. Only processes without one are listed."
 msgstr "कौशल एक प्रक्रिया की योग्यता है। केवल बिना कौशल की प्रक्रियाएं सूचीबद्ध हैं।"
@@ -4309,12 +4261,6 @@ msgstr "एक सतर्कता कि कुछ को एक व्यक
 
 msgid "An approval requirement on a non-conformance whose reviewers (seeded Engineering and Quality) must sign off before the issue can close."
 msgstr "एक गैर-अनुरूपता पर एक अनुमोदन आवश्यकता जिसके समीक्षकों (सीडेड इंजीनियरिंग और गुणवत्ता) को समस्या बंद होने से पहले हस्ताक्षर करने चाहिए।"
-
-msgid "An approver must have a signature in Account → Profile before they can approve a purchase order. The purchase order PDF prints the signature of the person who approved it."
-msgstr "क्रय आदेश को स्वीकृति देने से पहले एक अनुमोदक के पास खाता → प्रोफ़ाइल में हस्ताक्षर होना चाहिए। क्रय आदेश PDF उस व्यक्ति के हस्ताक्षर को प्रिंट करता है जिसने इसे स्वीकृति दी।"
-
-msgid "An approver with no signature on file is asked to add one before they approve."
-msgstr "फाइल पर कोई हस्ताक्षर न होने वाले एक अनुमोदक को अनुमोदन से पहले एक जोड़ने के लिए कहा जाता है।"
 
 msgid "An asset is a finance lease when any of these is true, and an operating lease when none is."
 msgstr "एक संपत्ति एक वित्त पट्टा है जब इनमें से कोई भी सत्य है, और एक ऑपरेटिंग पट्टा है जब कोई भी नहीं है।"
@@ -4351,18 +4297,6 @@ msgstr "नियंत्रण खाता चालू के साथ ए�
 
 msgid "An element's code in the work breakdown structure, such as 1.3.2. Carbon numbers the tree by position unless the code is pinned, for example to match the contract WBS; a pinned code stays when the element moves."
 msgstr "कार्य विभाजन संरचना में एक तत्व का कोड, जैसे 1.3.2। जब तक कोड को पिन न किया जाए, Carbon पेड़ को स्थिति के अनुसार क्रमांकित करता है, उदाहरण के लिए अनुबंध WBS से मेल खाने के लिए; एक पिन किया गया कोड रहता है जब तत्व को स्थानांतरित किया जाता है।"
-
-msgid "An email is optional on customer contacts"
-msgstr "ग्राहक संपर्कों पर ईमेल वैकल्पिक है"
-
-msgid "An email is optional on supplier contacts"
-msgstr "आपूर्तिकर्ता संपर्कों पर ईमेल वैकल्पिक है"
-
-msgid "An email is required on customer contacts"
-msgstr "ग्राहक संपर्कों पर ईमेल अनिवार्य है"
-
-msgid "An email is required on supplier contacts"
-msgstr "आपूर्तिकर्ता संपर्कों पर ईमेल अनिवार्य है"
 
 msgid "An employee's rate wins over a labor category's. With neither, an hour bills at the labor category's default bill rate."
 msgstr "कर्मचारी की दर श्रम श्रेणी की दर को हराती है। न ही के साथ, एक घंटा श्रम श्रेणी की डिफ़ॉल्ट बिल दर पर बिल होता है।"
@@ -4490,26 +4424,14 @@ msgstr "एक खुला पट्टा नोटिस पर समाप�
 msgid "An open-ended lease is short-term: activating it posts no journal, and each invoice is expensed."
 msgstr "एक खुला पट्टा अल्पकालिक है: इसे सक्रिय करते समय कोई जर्नल पोस्ट नहीं होता है, और प्रत्येक चालान को खर्च के रूप में दर्ज किया जाता है।"
 
-msgid "An operation cannot complete until every serial and batch part on it is issued."
-msgstr "जब तक इस ऑपरेशन के हर सीरियल और बैच पार्ट जारी नहीं होते, तब तक ऑपरेशन पूर्ण नहीं हो सकता।"
-
 msgid "An operation done by an outside supplier rather than an in-house work center, covered by a subcontracting purchase order."
 msgstr "एक आपूर्तिकर्ता द्वारा किया गया एक ऑपरेशन एक इन-हाउस वर्क सेंटर के बजाय, एक उप-अनुबंध क्रय आदेश द्वारा कवर किया गया।"
 
 msgid "An operation on this job runs in this batch"
 msgstr "इस जॉब की एक प्रक्रिया इस बैच में चल रही है"
 
-msgid "An operation or job that would take its storage unit below zero is stopped until the stock is there."
-msgstr "एक ऑपरेशन या जॉब जो इसकी भंडारण इकाई को शून्य से नीचे ले जाएगा, तब तक रुक जाता है जब तक स्टॉक उपलब्ध नहीं हो।"
-
 msgid "An operation's position in its work center's queue — the order the floor picks work up. The engine numbers it from placement order (earliest projected start first); reordering cards on the Work Centers board overrides it without changing dates."
 msgstr "एक ऑपरेशन की वर्क सेंटर की कतार में स्थिति — वह क्रम जिसमें फ्लोर काम लेता है। इंजन इसे प्लेसमेंट क्रम से संख्या देता है (सबसे पहली अनुमानित शुरुआत पहले); वर्क सेंटर बोर्ड पर कार्ड्स को पुनः क्रमित करना तारीख बदले बिना इसे निरस्त करता है।"
-
-msgid "An order raised from Material Planning follows the same approval rule as any other purchase order."
-msgstr "सामग्री योजना से उठाया गया आदेश किसी भी अन्य क्रय आदेश के समान अनुमोदन नियम का पालन करता है।"
-
-msgid "An order raised from Material Planning is released as soon as it is finalized, without an approval request."
-msgstr "सामग्री योजना से उठाया गया आदेश अनुमोदन के अनुरोध के बिना, अंतिम रूप देते ही जारी कर दिया जाता है।"
 
 msgid "An unexpected error occurred while connecting to Onshape. Save the integration settings to try again."
 msgstr "Onshape से कनेक्ट करते समय एक अप्रत्याशित त्रुटि हुई। एकीकरण सेटिंग्स को सहेजें और फिर से कोशिश करें।"
@@ -4648,9 +4570,6 @@ msgstr "देय खाते की आयु"
 msgid "AP Clerk"
 msgstr "देय खाते क्लर्क"
 
-msgid "AP invoices are routed to a single billing address."
-msgstr "देय खाते चालान एक एकल बिलिंग पते पर भेजे जाते हैं।"
-
 msgid "AP Outstanding"
 msgstr "देय खाते शेष राशि"
 
@@ -4731,9 +4650,6 @@ msgstr "अब से ड्राफ्ट किए गए चालानो�
 
 msgid "Applies to Projects"
 msgstr "प्रोजेक्ट पर लागू होता है"
-
-msgid "Applies when strict backflush is on."
-msgstr "सख्त बैकफ्लश चालू होने पर लागू होता है।"
 
 msgid "Apply"
 msgstr "लागू करें"
@@ -4882,6 +4798,9 @@ msgstr "पर अनुमोदित"
 msgid "Approver"
 msgstr "अनुमोदनकर्ता"
 
+msgid "Approvers need a signature in Account → Profile before they can approve a purchase order. The PDF prints it."
+msgstr "क्रय आदेश अनुमोदित करने से पहले अनुमोदकर्ताओं को Account → Profile में हस्ताक्षर चाहिए। PDF में यह छपता है।"
+
 msgid "Approving deletes {readableId} now. This cannot be undone."
 msgstr "अनुमोदन करते ही {readableId} हट जाएगा। इसे वापस नहीं लाया जा सकता।"
 
@@ -4914,9 +4833,6 @@ msgstr "प्राप्य खाते पुरानिता"
 
 msgid "AR Clerk"
 msgstr "प्राप्य खाते लिपिक"
-
-msgid "AR invoices are routed to a single billing address."
-msgstr "प्राप्य खाते चालान एक एकल बिलिंग पते पर भेजे जाते हैं।"
 
 msgid "AR Outstanding"
 msgstr "प्राप्य खाते बकाया"
@@ -5755,8 +5671,8 @@ msgstr "फ़ाइल संलग्न करें"
 msgid "Attach Job"
 msgstr "जॉब संलग्न करें"
 
-msgid "Attach Part Files Automatically"
-msgstr "पार्ट फ़ाइलें अपने-आप अटैच करें"
+msgid "Attach part files automatically"
+msgstr "पार्ट फ़ाइलें स्वचालित रूप से संलग्न करें"
 
 msgid "Attach supporting documents"
 msgstr "सहायक दस्तावेज़ संलग्न करें"
@@ -5805,15 +5721,6 @@ msgstr "ऑडिट लॉग"
 
 msgid "Audit logging"
 msgstr "ऑडिट लॉगिंग"
-
-msgid "Audit Logging"
-msgstr "ऑडिट लॉगिंग"
-
-msgid "Audit logging is disabled"
-msgstr "ऑडिट लॉगिंग अक्षम है"
-
-msgid "Audit logging is enabled"
-msgstr "ऑडिट लॉगिंग सक्षम है"
 
 msgid "Audit logging is not enabled"
 msgstr "ऑडिट लॉगिंग सक्षम नहीं है"
@@ -5901,9 +5808,6 @@ msgstr "स्वचालित"
 
 msgid "Automatic Cost Updates"
 msgstr "स्वचालित लागत अपडेट"
-
-msgid "Automatic Lead Time Updates"
-msgstr "स्वचालित लीड टाइम अपडेट"
 
 msgid "Automatic Updates"
 msgstr "स्वचालित अपडेट"
@@ -6174,12 +6078,6 @@ msgstr "{itemReadableId} के लिए बैच संख्या"
 msgid "Batch number is required"
 msgstr "बैच संख्या आवश्यक है"
 
-msgid "Batch numbers are entered by hand"
-msgstr "बैच नंबर हाथ से दर्ज किए जाते हैं"
-
-msgid "Batch numbers are generated"
-msgstr "बैच नंबर स्वतः जनरेट होते हैं"
-
 msgid "Batch or Serial"
 msgstr "बैच या सीरियल"
 
@@ -6215,6 +6113,9 @@ msgstr "बैच योग्य प्रक्रिया"
 
 msgid "Batches"
 msgstr "बैच"
+
+msgid "Batches received on a purchase order are numbered from the order and the day, such as PO000123-20261116. A second delivery that day gets -2. Receivers can still change them."
+msgstr "क्रय आदेश पर प्राप्त बैच आदेश और दिन के आधार पर क्रमांकित होते हैं, जैसे PO000123-20261116। उसी दिन दूसरी डिलीवरी को -2 मिलता है। प्राप्तकर्ता इन्हें अब भी बदल सकते हैं।"
 
 msgid "Batches to return"
 msgstr "वापस करने के लिए बैच"
@@ -6541,9 +6442,6 @@ msgstr "BOM"
 msgid "BoM + BoP"
 msgstr "BoM + BoP"
 
-msgid "BoM Explorer"
-msgstr "BoM Explorer"
-
 msgid "BoM explorer setting updated"
 msgstr "BOM एक्सप्लोरर सेटिंग अपडेट की गई"
 
@@ -6705,6 +6603,9 @@ msgstr "निर्माण योग्य मात्रा"
 
 msgid "Builds"
 msgstr "बिल्ड"
+
+msgid "Builds raw material IDs and descriptions from the material's properties."
+msgstr "सामग्री की विशेषताओं से कच्ची सामग्री की ID और विवरण बनाता है।"
 
 msgid "Built after this step"
 msgstr "इस चरण के बाद निर्मित"
@@ -6890,9 +6791,6 @@ msgstr "गणना प्रकार"
 
 msgid "Calendar"
 msgstr "कैलेंडर"
-
-msgid "Calendar Weeks"
-msgstr "कैलेंडर सप्ताह"
 
 msgid "Calibration"
 msgstr "अंशांकन"
@@ -7300,15 +7198,6 @@ msgstr "सीसी ईमेल"
 
 msgid "Ceiling"
 msgstr "छत"
-
-msgid "Centralized Billing Address"
-msgstr "केंद्रीकृत बिलिंग पता"
-
-msgid "Centralized billing is disabled"
-msgstr "केंद्रीकृत बिलिंग अक्षम है"
-
-msgid "Centralized billing is enabled"
-msgstr "केंद्रीकृत बिलिंग सक्षम है"
 
 msgid "Cert Version"
 msgstr "सर्ट संस्करण"
@@ -7794,9 +7683,6 @@ msgstr "वह पोस्ट किया गया भुगतान चु�
 msgid "Choose the services this contract bills. Each is added as a recurring line you can price in the grid."
 msgstr "उन सेवाओं को चुनें जिनका यह अनुबंध बिल करता है। प्रत्येक को एक आवर्ती पंक्ति के रूप में जोड़ा जाता है जिसे आप ग्रिड में मूल्य निर्धारित कर सकते हैं।"
 
-msgid "Choose what a new receipt fills in as each line's received quantity: what is still to receive, or zero so the receiver enters what actually arrived."
-msgstr "चुनें कि एक नई प्राप्ति प्रत्येक पंक्ति की प्राप्त मात्रा को क्या भरता है: जो अभी भी प्राप्त करने के लिए है, या शून्य ताकि प्राप्तकर्ता दर्ज करे कि वास्तव में क्या आया।"
-
 msgid "Choose what appears on the printed job traveler."
 msgstr "मुद्रित जॉब ट्रैवलर पर क्या दिखाई दे, इसे चुनें।"
 
@@ -7811,9 +7697,6 @@ msgstr "चुनें कि यह कहाँ से आता है"
 
 msgid "Choose where it goes"
 msgstr "गंतव्य चुनें"
-
-msgid "Choose whether the bill of material explorer on items, quotes, and jobs labels each line with its description or its item ID."
-msgstr "चुनें कि आइटम, कोटेशन और जॉब पर बिल ऑफ मैटेरियल एक्सप्लोरर प्रत्येक पंक्ति को इसके विवरण या आइटम ID के साथ दिखाएगा।"
 
 msgid "Choose which column Carbon should read for each field."
 msgstr "हर फ़ील्ड के लिए चुनें कि Carbon किस कॉलम से डेटा पढ़े।"
@@ -8376,9 +8259,6 @@ msgstr "अचल संपत्ति वर्ग {0} को पूर्ण 
 msgid "Completing"
 msgstr "पूरा कर रहा है"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "जॉब के पहले ऑपरेशन को पूर्ण करने पर उसके इकाई लेबल प्रिंट होते हैं।"
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "इस प्रशिक्षण को पूरा करने से चयनित कौशल प्रदान किया जाता है या नवीनीकृत होता है।"
 
@@ -8715,12 +8595,6 @@ msgstr "कंसोल मोड सक्षम है, लेकिन {0}।
 msgid "Console mode has been enabled. Use this PIN to identify yourself at MES terminals."
 msgstr "कंसोल मोड सक्षम हो गया है। MES टर्मिनल पर अपनी पहचान करने के लिए इस PIN का उपयोग करें।"
 
-msgid "Console mode is disabled"
-msgstr "कंसोल मोड अक्षम है"
-
-msgid "Console mode is enabled"
-msgstr "कंसोल मोड सक्षम है"
-
 msgid "Console mode settings updated"
 msgstr "कंसोल मोड सेटिंग्स अपडेट की गईं"
 
@@ -8732,9 +8606,6 @@ msgstr "कंसोल ऑपरेटर खाते अनुमोदित
 
 msgid "Console Operator Created"
 msgstr "कंसोल ऑपरेटर बनाया गया"
-
-msgid "Console terminals start the timer"
-msgstr "कंसोल टर्मिनल टाइमर शुरू करते हैं"
 
 msgid "Construction in Progress"
 msgstr "निर्माण प्रगति में"
@@ -8930,9 +8801,6 @@ msgstr "नियंत्रित करें कि ऑपरेटर श�
 
 msgid "Control how parts and labels move from the pick to the finished unit."
 msgstr "नियंत्रित करें कि पार्ट्स और लेबल पिकिंग से लेकर तैयार इकाई तक कैसे चलें।"
-
-msgid "Control whether item IDs (parts, materials, consumables, tools, and services) may contain lowercase characters."
-msgstr "नियंत्रित करें कि क्या आइटम ID (पार्ट्स, सामग्री, उपभोग्य सामग्री, टूल और सेवा) में लोअरकेस वर्ण हो सकते हैं।"
 
 msgid "Controller, Accountant"
 msgstr "नियंत्रक, लेखाकार"
@@ -9726,6 +9594,9 @@ msgstr "इसके बजाय एक नया Stripe ग्राहक ब
 msgid "Create a new version"
 msgstr "एक नया संस्करण बनाएं"
 
+msgid "Create a picking list on release"
+msgstr "जारी करने पर पिकिंग सूची बनाएँ"
+
 msgid "Create a purchase order"
 msgstr "एक क्रय आदेश बनाएँ"
 
@@ -9812,9 +9683,6 @@ msgstr "नया नियम बनाएं"
 
 msgid "Create Operator"
 msgstr "ऑपरेटर बनाएँ"
-
-msgid "Create picking lists on release"
-msgstr "जारी करने पर पिकिंग सूचियाँ बनाएँ"
 
 msgid "Create PO"
 msgstr "PO बनाएँ"
@@ -10374,12 +10242,6 @@ msgstr "ग्राहक ID"
 
 msgid "Customer ID cannot be changed after creation"
 msgstr "ग्राहक ID निर्माण के बाद नहीं बदला जा सकता"
-
-msgid "Customer IDs are hidden"
-msgstr "ग्राहक ID छिपे हुए हैं"
-
-msgid "Customer IDs are shown"
-msgstr "ग्राहक ID दिखाए गए हैं"
 
 msgid "Customer IDs hidden"
 msgstr "ग्राहक आईडी छुपाई गई"
@@ -12482,9 +12344,6 @@ msgstr "प्रत्येक पंक्ति इस कंपनी क�
 msgid "Each line is a link from this company's data to a row it doesn't own. Removing those rows lets the restore run."
 msgstr "प्रत्येक पंक्ति इस कंपनी के डेटा से एक ऐसी पंक्ति के लिए एक लिंक है जिसका यह मालिक नहीं है। उन पंक्तियों को हटाने से पुनः स्थापन चल जाता है।"
 
-msgid "Each line shows its item ID and revision."
-msgstr "प्रत्येक पंक्ति अपना आइटम ID और रिवीजन दिखाती है।"
-
 msgid "Each line starts as One-time. Set it to Recurring for a service billed every period."
 msgstr "हर पंक्ति ‘एक बार’ से शुरू होती है। हर अवधि में बिल होने वाली सेवा के लिए इसे ‘आवर्ती’ पर सेट करें।"
 
@@ -12539,9 +12398,6 @@ msgstr "प्रत्येक भौतिक इकाई को अपन�
 msgid "Each point is one run. The dotted lines are the average of each method version across the runs made with it."
 msgstr "हर बिंदु एक रन है। बिंदीदार रेखाएँ हर विधि संस्करण के उन रनों का औसत हैं जो उसके साथ बनाए गए थे।"
 
-msgid "Each released job gets one picking list. Its parts go to the lineside storage unit of each work center that uses them."
-msgstr "हर जारी किए गए जॉब को एक पिकिंग सूची मिलती है। इसके पार्ट्स उन सभी वर्क सेंटर की लाइनसाइड भंडारण इकाई पर जाते हैं जो उन्हें उपयोग करते हैं।"
-
 msgid "Each rental agreement's or contract's salesperson (or its creator) gets a daily summary of its invoices."
 msgstr "प्रत्येक किराये की समझौते या अनुबंध के विक्रय प्रतिनिधि (या इसके निर्माता) को इसके चालानों का दैनिक सारांश मिलता है।"
 
@@ -12553,9 +12409,6 @@ msgstr "प्रत्येक आपूर्तिकर्ता की ब
 
 msgid "Each unit's fair value and economic life decide whether the term covers most of it. Click a cell to change it."
 msgstr "प्रत्येक इकाई का उचित मूल्य और आर्थिक जीवन तय करता है कि क्या अवधि इसके अधिकांश को कवर करती है। इसे बदलने के लिए एक सेल पर क्लिक करें।"
-
-msgid "Each week is headed with its ISO 8601 week of the year: Week 44, Week 45, Week 46."
-msgstr "प्रत्येक सप्ताह के शीर्ष पर वर्ष का ISO 8601 सप्ताह होता है: सप्ताह 44, सप्ताह 45, सप्ताह 46।"
 
 msgid "Each, lb, ft…"
 msgstr "प्रत्येक, lb, ft…"
@@ -13170,9 +13023,6 @@ msgstr "ईमेल किया गया"
 msgid "Emails"
 msgstr "ईमेल"
 
-msgid "Emails get [Sandbox] in the subject. Stripe sends are off."
-msgstr "ईमेल के विषय में [Sandbox] जोड़ा जाता है। Stripe से भेजना बंद है।"
-
 msgid "Emails go only to your team"
 msgstr "ईमेल केवल आपकी टीम को जाते हैं"
 
@@ -13221,6 +13071,9 @@ msgstr "कर्मचारी अब इस प्रशिक्षण क�
 
 msgid "Employees certify their week with this text when they submit a timesheet."
 msgstr "कर्मचारी जब टाइमशीट सबमिट करते हैं तो इस पाठ के साथ अपने सप्ताह को प्रमाणित करते हैं।"
+
+msgid "Employees clock in and out of their shifts."
+msgstr "कर्मचारी अपनी शिफ्ट में कार्य प्रारंभ और कार्य समाप्ति करते हैं।"
 
 msgid "Employees complete a training in Carbon"
 msgstr "कर्मचारी Carbon में प्रशिक्षण को पूर्ण करते हैं"
@@ -13279,68 +13132,8 @@ msgstr "इस नियम को सक्षम करें ताकि म
 msgid "Enable timecard tracking for work shifts."
 msgstr "कार्य शिफ्ट के लिए टाइमकार्ड ट्रैकिंग सक्षम करें।"
 
-msgid "Enable to allow lowercase characters in item IDs."
-msgstr "आइटम आईडी में लोअरकेस वर्णों की अनुमति देने के लिए सक्षम करें।"
-
-msgid "Enable to allow shared workstation mode."
-msgstr "साझा वर्कस्टेशन मोड की अनुमति देने के लिए सक्षम करें।"
-
-msgid "Enable to block approval from anyone with no signature on file."
-msgstr "फाइल पर कोई हस्ताक्षर न होने वाले किसी के भी अनुमोदन को ब्लॉक करने के लिए सक्षम करें।"
-
-msgid "Enable to block issuing or posting for a customer with no contact or no location."
-msgstr "संपर्क या स्थान के बिना ग्राहक के लिए जारी करना या पोस्टिंग को ब्लॉक करने के लिए सक्षम करें।"
-
-msgid "Enable to block issuing or posting for a supplier with no contact or no location."
-msgstr "संपर्क या स्थान के बिना आपूर्तिकर्ता के लिए जारी करना या पोस्टिंग को ब्लॉक करने के लिए सक्षम करें।"
-
 msgid "Enable to configure tax-specific depreciation methods on asset classes (e.g., MACRS, accelerated)."
 msgstr "परिसंपत्ति वर्गों पर कर-विशिष्ट मूल्यह्रास विधियों को कॉन्फ़िगर करने के लिए सक्षम करें (उदा., MACRS, त्वरित)।"
-
-msgid "Enable to fill in each purchase order receipt's batch numbers instead of typing them."
-msgstr "चालू करने पर हर क्रय आदेश प्राप्ति के बैच नंबर टाइप करने के बजाय भरे जाएँगे।"
-
-msgid "Enable to generate IDs and descriptions for raw materials."
-msgstr "कच्चे माल के लिए ID और विवरण उत्पन्न करने के लिए सक्षम करें।"
-
-msgid "Enable to make receivers enter the quantity on each line instead of confirming the quantity still to receive."
-msgstr "प्राप्तकर्ताओं को अभी प्राप्त करने के लिए मात्रा की पुष्टि करने के बजाय, प्रत्येक पंक्ति पर मात्रा दर्ज करने में सक्षम करें।"
-
-msgid "Enable to require an authenticator app before anyone can open this company."
-msgstr "कोई भी इस कंपनी को खोलने से पहले प्रमाणकर्ता ऐप की आवश्यकता होने के लिए सक्षम करें।"
-
-msgid "Enable to route all AP invoices to a single billing address."
-msgstr "सभी देय खाते चालान को एक एकल बिलिंग पते पर भेजने के लिए सक्षम करें।"
-
-msgid "Enable to route all AR invoices to a single billing address."
-msgstr "सभी प्राप्य खाते चालान को एक एकल बिलिंग पते पर भेजने के लिए सक्षम करें।"
-
-msgid "Enable to send email only to your team and the recipients you allow."
-msgstr "केवल आपकी टीम और आपके द्वारा अनुमति दिए गए प्राप्तकर्ताओं को ईमेल भेजने के लिए सक्षम करें।"
-
-msgid "Enable to show a readable Customer ID on lists, forms and dropdowns."
-msgstr "सूचियों, फॉर्म और ड्रॉपडाउन पर एक पठनीय ग्राहक ID दिखाने के लिए सक्षम करें।"
-
-msgid "Enable to show a readable Supplier ID on lists, forms and dropdowns."
-msgstr "सूचियों, फॉर्म और ड्रॉपडाउन पर एक पठनीय आपूर्तिकर्ता ID दिखाने के लिए सक्षम करें।"
-
-msgid "Enable to show the item ID and revision instead of the description."
-msgstr "विवरण के बजाय आइटम ID और रिवीजन दिखाने के लिए सक्षम करें।"
-
-msgid "Enable to start tracking changes to your data."
-msgstr "अपने डेटा में परिवर्तन ट्रैक करना शुरू करने के लिए सक्षम करें।"
-
-msgid "Enable to start tracking work shifts."
-msgstr "कार्य शिफ्ट को ट्रैक करना शुरू करने के लिए सक्षम करें।"
-
-msgid "Enable to update part lead times from posted purchase receipts."
-msgstr "पोस्ट की गई क्रय प्राप्तियों से पार्ट लीड टाइम अपडेट करने के लिए सक्षम करें।"
-
-msgid "Enable to use metric units for material dimensions."
-msgstr "सामग्री आयामों के लिए मीट्रिक इकाइयों का उपयोग करने के लिए सक्षम करें।"
-
-msgid "Enable to warn when the inspector also received the item."
-msgstr "जब निरीक्षक ने भी आइटम प्राप्त किया हो तो चेतावनी देने के लिए सक्षम करें।"
 
 msgid "Enabled"
 msgstr "सक्षम"
@@ -13514,9 +13307,6 @@ msgstr "कटओवर से पहले के दिन की तरह �
 
 msgid "Enter the quantity counted"
 msgstr "गणना की गई मात्रा दर्ज करें"
-
-msgid "Enter the quantity on each line that arrived. A line left at zero is not received when the receipt is posted."
-msgstr "प्रत्येक पंक्ति पर जो मात्रा आई है दर्ज करें। शून्य पर छोड़ी गई कोई भी पंक्ति प्राप्ति पोस्ट होने पर प्राप्त नहीं होती है।"
 
 msgid "Enter the quantity this movement should have been. An opposite movement for the difference is posted next to the original, in the original's time period."
 msgstr "वह मात्रा दर्ज करें जो यह आंदोलन होना चाहिए था। अंतर के लिए एक विपरीत आंदोलन मूल के बगल में, मूल की समय अवधि में पोस्ट किया जाता है।"
@@ -13789,9 +13579,6 @@ msgstr "हर कंपनी-स्कोप्ड रिकॉर्ड। �
 msgid "Every condition must match"
 msgstr "हर शर्त मेल खानी चाहिए"
 
-msgid "Every customer contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "प्रत्येक ग्राहक संपर्क का एक ईमेल पता होना चाहिए। बिना ईमेल वाले संपर्क को सहेजा या आयात नहीं किया जा सकता। मौजूदा संपर्क तब तक नहीं बदलते जब तक उन्हें अगली बार संपादित न किया जाए।"
-
 msgid "Every delivery carries a Carbon-Signature header signed with this secret. Verify it to know a request came from Carbon."
 msgstr "प्रत्येक डिलीवरी इस रहस्य के साथ हस्ताक्षरित एक Carbon-Signature हेडर ले जाती है। यह सत्यापित करें कि अनुरोध Carbon से आया है।"
 
@@ -13835,11 +13622,8 @@ msgstr "हर मेल"
 msgid "Every other tax code. Pick a different provider rate to re-map."
 msgstr "बाकी हर कर कोड। फिर से मैप करने के लिए प्रदाता की कोई अलग दर चुनें।"
 
-msgid "Every part file starts ticked; untick any you don't want to send."
-msgstr "हर पार्ट फ़ाइल पहले से चिह्नित होती है; जो फ़ाइल नहीं भेजनी हो उसका चिह्न हटा दें।"
-
-msgid "Every part file starts unticked; tick the ones to send."
-msgstr "हर पार्ट फ़ाइल पहले से बिना टिक के होती है; जो भेजनी हो उस पर टिक करें।"
+msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
+msgstr "हर पार्ट फ़ाइल, जैसे ड्रॉइंग, RFQ या कोटेशन भेजते समय पहले से चिह्नित रहती है। जो नहीं भेजनी हों, उनका चिह्न हटा दें।"
 
 msgid "Every posted journal line in a period"
 msgstr "किसी अवधि की प्रत्येक पोस्ट की गई जर्नल पंक्ति"
@@ -13856,9 +13640,6 @@ msgstr "हर पंक्ति सफलतापूर्वक आयात
 msgid "Every storage unit of this type is non-nettable: MRP and picking ignore the stock in it."
 msgstr "इस प्रकार की हर भंडारण इकाई MRP से बाहर है: MRP और पिकिंग इसके स्टॉक को अनदेखा करते हैं।"
 
-msgid "Every supplier contact must have an email address. A contact with no email cannot be saved or imported. Existing contacts are not changed until they are next edited."
-msgstr "प्रत्येक आपूर्तिकर्ता संपर्क का एक ईमेल पता होना चाहिए। बिना ईमेल वाले संपर्क को सहेजा या आयात नहीं किया जा सकता। मौजूदा संपर्क तब तक नहीं बदलते जब तक उन्हें अगली बार संपादित न किया जाए।"
-
 msgid "Every tax code in use is mapped"
 msgstr "उपयोग में आने वाले हर कर कोड को मैप किया गया है"
 
@@ -13871,8 +13652,8 @@ msgstr "सूची के फ़िल्टर से मेल खाने 
 msgid "Everyone is assigned"
 msgstr "सभी असाइन किए गए हैं"
 
-msgid "Everyone must set up an authenticator app before opening this company."
-msgstr "इस कंपनी को खोलने से पहले सभी को प्रमाणकर्ता ऐप सेट अप करना होगा।"
+msgid "Everyone needs an authenticator app to open this company. Their other companies don't change. See each person's status on the <0>employee accounts page</0>."
+msgstr "इस कंपनी को खोलने के लिए हर किसी को ऑथेंटिकेटर ऐप चाहिए। उनकी अन्य कंपनियाँ नहीं बदलतीं। हर व्यक्ति की स्थिति <0>कर्मचारी खाता पृष्ठ</0> पर देखें।"
 
 msgid "Everyone working any day of the week you pick stays on past their shift by the hours you set. Only the departments and shifts you're filtering by are affected."
 msgstr "जो कोई भी आपके चुने गए सप्ताह के किसी भी दिन काम कर रहा है वह आपके द्वारा निर्धारित घंटों तक अपनी शिफ्ट के बाद रहता है। केवल आप जिन विभागों और शिफ्ट को फ़िल्टर कर रहे हैं वे प्रभावित होते हैं।"
@@ -15091,11 +14872,17 @@ msgstr "उदाहरण के लिए साइट या ऑर्डर 
 msgid "For Form 6765 Section E"
 msgstr "फॉर्म 6765 खंड E के लिए"
 
+msgid "For items with a Fixed Reorder Quantity or Maximum Quantity policy, only the reorder point and maximum order new supply."
+msgstr "जिन आइटम की नीति Fixed Reorder Quantity या Maximum Quantity है, उनके लिए केवल पुनः ऑर्डर बिंदु और अधिकतम ही नई आपूर्ति का ऑर्डर देते हैं।"
+
 msgid "For job {jobReadableId}"
 msgstr "जॉब {jobReadableId} के लिए"
 
 msgid "For new units with shelf life set to {mode}, include Expiration Date in YYYY-MM-DD format. Leave it blank for other parts."
 msgstr "जिन नई इकाइयों की शेल्फ लाइफ ‘{mode}’ पर सेट है, उनके लिए समाप्ति तिथि YYYY-MM-DD प्रारूप में दर्ज करें। अन्य पार्ट्स के लिए इसे खाली छोड़ें।"
+
+msgid "For trying things before you do them for real. Emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off."
+msgstr "असली काम से पहले प्रयोग के लिए। ईमेल केवल आपकी टीम और अनुमति वाले प्राप्तकर्ताओं को जाते हैं, विषय में [Sandbox] के साथ, और Stripe भेजना बंद रहता है।"
 
 msgid "Force delete"
 msgstr "ज़बरदस्ती हटाएँ"
@@ -15451,8 +15238,8 @@ msgstr "उत्पन्न करें"
 msgid "Generate and send customer invoices"
 msgstr "ग्राहक चालान उत्पन्न करें और भेजें"
 
-msgid "Generate Batch Numbers from the Purchase Order"
-msgstr "क्रय आदेश से बैच नंबर जनरेट करें"
+msgid "Generate batch numbers"
+msgstr "बैच नंबर उत्पन्न करें"
 
 msgid "Generate Billable Items"
 msgstr "बिल योग्य आइटम उत्पन्न करें"
@@ -15463,8 +15250,8 @@ msgstr "वित्तीय वर्ष उत्पन्न करें"
 msgid "Generate Fiscal Year"
 msgstr "वित्तीय वर्ष उत्पन्न करें"
 
-msgid "Generate material IDs and descriptions based on the properties of the material."
-msgstr "सामग्री के गुणों के आधार पर सामग्री आईडी और विवरण उत्पन्न करें।"
+msgid "Generate material IDs"
+msgstr "सामग्री ID उत्पन्न करें"
 
 msgid "Generate Picking List"
 msgstr "पिकिंग सूची जेनरेट करें"
@@ -15483,15 +15270,6 @@ msgstr "किराये के समझौते से उत्पन्�
 
 msgid "Generated from contract <0>{readableId}</0>"
 msgstr "अनुबंध <0>{readableId}</0> से उत्पन्न"
-
-msgid "Generated IDs are disabled"
-msgstr "जेनरेट की गई आईडी अक्षम हैं"
-
-msgid "Generated IDs are enabled"
-msgstr "जेनरेट की गई आईडी सक्षम हैं"
-
-msgid "Generated material IDs"
-msgstr "उत्पन्न आइटम ID"
 
 msgid "Generating suggestions…"
 msgstr "सुझाव उत्पन्न जा रहे हैं…"
@@ -15983,6 +15761,9 @@ msgstr "आइटम को रोकें"
 msgid "Hold the journal as a warning to fix."
 msgstr "जर्नल को ठीक करने के लिए एक चेतावनी के रूप में रखें।"
 
+msgid "Hold units with an open issue"
+msgstr "खुली समस्या वाली इकाइयाँ रोकें"
+
 msgid "Hold, release, write off or reprice items in <0>Projects → Approvals</0>, on the Billing tab."
 msgstr "होल्ड, रिलीज़, हटाएँ या <0>परियोजना → अनुमोदन</0> में आइटम को फिर से मूल्य दें, बिलिंग टैब पर।"
 
@@ -16192,9 +15973,6 @@ msgstr "कितने वास्तव में चुने गए?"
 msgid "How many, and the rate each one bills."
 msgstr "कितने, और वह दर जिस पर प्रत्येक बिल करता है।"
 
-msgid "How MRP plans items whose reordering policy is Fixed Reorder Quantity or Maximum Quantity."
-msgstr "MRP उन आइटमों की योजना कैसे बनाता है जिनकी पुनः ऑर्डर नीति निश्चित पुनः ऑर्डर मात्रा या अधिकतम मात्रा है।"
-
 msgid "How often the customer is invoiced, and from when. The invoices below follow."
 msgstr "ग्राहक को कितनी बार चालान भेजा जाता है, और कब से। नीचे दिए गए चालान अनुसरण करते हैं।"
 
@@ -16230,9 +16008,6 @@ msgstr "नमूना आकार कैसे तय किया जात�
 
 msgid "How the unit price of each quantity was calculated."
 msgstr "प्रत्येक मात्रा की इकाई मूल्य की गणना कैसे की गई।"
-
-msgid "How the weekly columns of Material Planning, Production Planning and Demand Forecasts are numbered."
-msgstr "सामग्री योजना, उत्पादन योजना और मांग पूर्वानुमान के साप्ताहिक कॉलम कैसे क्रमांकित होते हैं।"
 
 msgid "How the whole build is turned on a step, such as flipped to fit parts on its underside. Later steps of the same build keep it until a step turns the build again."
 msgstr "किसी चरण में पूरी असेंबली को किस तरह घुमाया गया है, जैसे नीचे की ओर लगे पार्ट्स के लिए उसे पलटना। उसी असेंबली के बाद के चरण तब तक यही स्थिति रखते हैं, जब तक कोई चरण असेंबली को फिर से न घुमाए."
@@ -16360,20 +16135,11 @@ msgstr "निष्क्रियता जाँच बंद"
 msgid "Idle check enabled"
 msgstr "निष्क्रियता जाँच चालू"
 
-msgid "Idle timers are stopped"
-msgstr "निष्क्रियता टाइमर रोके गए हैं"
-
-msgid "Idle timers keep running"
-msgstr "निष्क्रिय टाइमर चलते रहते हैं"
-
 msgid "IdP Metadata URL"
 msgstr "IdP मेटाडेटा URL"
 
 msgid "IdP Metadata XML"
 msgstr "IdP मेटाडेटा XML"
-
-msgid "IDs and descriptions are generated for raw materials."
-msgstr "कच्चे माल के लिए ID और विवरण उत्पन्न किए जाते हैं।"
 
 msgid "If"
 msgstr "यदि"
@@ -16401,6 +16167,9 @@ msgstr "यदि ऑर्डर किया जाता है, तो अ�
 
 msgid "If something is off track"
 msgstr "अगर कुछ गलत रास्ते पर है"
+
+msgid "If the shop floor app sits unused while a timer runs, it asks if the operator is still working. With no answer in a minute, the time stops at their last input."
+msgstr "यदि टाइमर चलते समय शॉप फ्लोर ऐप बिना उपयोग के खुला रहे, तो वह पूछता है कि क्या ऑपरेटर अब भी कार्य कर रहा है। एक मिनट में कोई उत्तर न मिलने पर, समय उनके अंतिम इनपुट पर रुक जाता है।"
 
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "यदि आप पार्ट नंबर बदलना चाहते हैं, तो कृपया रद्द करें पर क्लिक करें और परिवर्तित करने से पहले प्रत्येक पंक्ति आइटम के लिए पार्ट्स को मैन्युअल रूप से असाइन करें।"
@@ -16657,11 +16426,11 @@ msgstr "रिस्टोर में शामिल करें"
 msgid "Include Inactive"
 msgstr "निष्क्रिय शामिल करें"
 
-msgid "Include materials on the traveler"
-msgstr "ट्रैवलर पर सामग्री शामिल करें"
+msgid "Include materials"
+msgstr "सामग्री शामिल करें"
 
-msgid "Include operations on the traveler"
-msgstr "ट्रैवलर पर ऑपरेशन शामिल करें"
+msgid "Include operations"
+msgstr "ऑपरेशन शामिल करें"
 
 msgid "Include outliers"
 msgstr "आउटलायर शामिल करें"
@@ -16826,9 +16595,6 @@ msgstr "आइटम का निरीक्षण करें"
 msgid "Inspected by"
 msgstr "निरीक्षक"
 
-msgid "Inspecting an item you received shows a warning."
-msgstr "आपके द्वारा प्राप्त आइटम का निरीक्षण एक चेतावनी दिखाता है।"
-
 msgid "Inspection"
 msgstr "निरीक्षण"
 
@@ -16908,9 +16674,6 @@ msgstr "निरीक्षण, गैर-अनुरूपता, और CAP
 
 msgid "Inspections, Nonconformance, CAPA"
 msgstr "निरीक्षण, गैर-अनुरूपता, और CAPA"
-
-msgid "Inspections: Require Different Inspector"
-msgstr "निरीक्षण: विभिन्न निरीक्षक की आवश्यकता है"
 
 msgid "Install"
 msgstr "इंस्टॉल करें"
@@ -17461,9 +17224,6 @@ msgstr "प्रकार के अनुसार समस्याएँ, �
 msgid "Issues opened and closed by week"
 msgstr "सप्ताह के अनुसार खुली और बंद समस्याएँ"
 
-msgid "Issues: Hold Units"
-msgstr "समस्याएं: इकाइयां होल्ड पर रखें"
-
 msgid "It also reverses its receipts {receipts}: the stock they brought in is removed and their postings are reversed. It is refused if that stock was used since."
 msgstr "यह अपनी प्राप्तियाँ {receipts} भी प्रतिवर्तित करता है: वे जो स्टॉक लाई थीं, उसे निकाल दिया जाता है और उनकी पोस्टिंग प्रतिवर्तित कर दी जाती है। यदि उस स्टॉक का तब से उपयोग हो चुका है, तो यह अस्वीकार कर दिया जाता है।"
 
@@ -17563,14 +17323,8 @@ msgstr "आइटम आईडी"
 msgid "Item ID casing setting updated"
 msgstr "आइटम ID केसिंग सेटिंग अपडेट की गई"
 
-msgid "Item IDs"
-msgstr "आइटम आईडी"
-
-msgid "Item IDs are forced to uppercase"
-msgstr "आइटम आईडी को अपरकेस में जबरदस्ती किया जाता है"
-
-msgid "Item IDs keep the casing you type."
-msgstr "आइटम आईडी आपके द्वारा टाइप किए गए केसिंग को बनाए रखते हैं।"
+msgid "Item IDs keep the casing you type. When off, they are changed to uppercase."
+msgstr "आइटम ID में आप जिस तरह अक्षर टाइप करें, वैसे ही रहते हैं। बंद होने पर उन्हें बड़े अक्षरों (uppercase) में बदला जाता है।"
 
 msgid "Item ledger"
 msgstr "आइटम बहीखाता"
@@ -17898,6 +17652,9 @@ msgstr "खुला रखें"
 msgid "Keep picking"
 msgstr "पिकिंग जारी रखें"
 
+msgid "Keep this off if suppliers give you a date after they get the order."
+msgstr "अगर आपूर्तिकर्ता ऑर्डर मिलने के बाद तिथि देते हैं, तो इसे बंद रखें।"
+
 msgid "Keep your numbers through plan updates?"
 msgstr "योजना अपडेट होने पर भी आपके आंकड़े रखे जाएँ?"
 
@@ -17974,9 +17731,6 @@ msgstr "लेबल प्रकार"
 
 msgid "Labels"
 msgstr "लेबल"
-
-msgid "Labels print at the first operation"
-msgstr "लेबल पहले ऑपरेशन पर प्रिंट होते हैं"
 
 msgid "Labor"
 msgstr "श्रम"
@@ -18207,12 +17961,6 @@ msgstr "{lineLabel} के लिए लीड टाइम, मात्रा 
 
 msgid "Lead time for quantity {quantity}"
 msgstr "मात्रा {quantity} के लिए लीड टाइम"
-
-msgid "Lead time updates are disabled"
-msgstr "लीड टाइम अपडेट अक्षम हैं"
-
-msgid "Lead time updates are enabled"
-msgstr "लीड टाइम अपडेट सक्षम हैं"
 
 msgid "Lead time updates on receipt disabled"
 msgstr "प्राप्ति पर लीड टाइम अपडेट अक्षम"
@@ -18627,6 +18375,9 @@ msgstr "पंक्तियाँ यहाँ दिखाई देती �
 msgid "Lines billed from project work, and the invoices that billed them."
 msgstr "परियोजना कार्य से बिल की गई पंक्तियां, और उन्हें बिल किए गए चालान।"
 
+msgid "Lines in the bill of materials explorer on items, quotes and jobs show their item ID and revision instead of the description."
+msgstr "आइटम, कोटेशन और जॉब पर सामग्री सूची एक्सप्लोरर की पंक्तियाँ विवरण के बजाय उनकी आइटम ID और रिवीजन दिखाती हैं।"
+
 msgid "Lines keep their job, price and tax"
 msgstr "पंक्तियाँ अपना जॉब, मूल्य और कर बनाए रखती हैं"
 
@@ -18635,12 +18386,6 @@ msgstr "लाइनों को आंतरिक भाग संख्य�
 
 msgid "Lines need prices or lead times"
 msgstr "पंक्तियों को मूल्य या लीड टाइम की आवश्यकता है"
-
-msgid "Lines show descriptions"
-msgstr "पंक्तियां विवरण दिखाती हैं"
-
-msgid "Lines show item IDs"
-msgstr "पंक्तियां आइटम ID दिखाती हैं"
 
 msgid "Lineside"
 msgstr "लाइनसाइड"
@@ -18999,9 +18744,6 @@ msgstr "निम्न"
 msgid "Lower value"
 msgstr "कम मूल्य"
 
-msgid "Lowercase item IDs are allowed"
-msgstr "लोअरकेस आइटम आईडी की अनुमति है"
-
 msgid "Machine"
 msgstr "मशीन"
 
@@ -19076,9 +18818,6 @@ msgstr "बने हुए पार्ट्स पिकिंग सूच�
 
 msgid "Made parts are picked from stock"
 msgstr "बने हुए पार्ट्स स्टॉक से पिकिंग करके लिए जाते हैं"
-
-msgid "Made parts come from their own line, so the picking list made on release leaves them out. Turn on when finished sub-assemblies are kept on the shelf."
-msgstr "बने हुए पार्ट्स की अपनी अलग पंक्ति होती है, इसलिए जारी करने पर बनी पिकिंग सूची में वे शामिल नहीं होते। जब तैयार उप-असेंबली शेल्फ़ पर रखी जाती हैं, तब इसे चालू करें।"
 
 msgid "Magic link"
 msgstr "मैजिक लिंक"
@@ -19207,6 +18946,9 @@ msgstr "अंतिम निर्णय लें - आगे बढ़ें
 
 msgid "Make the go / no-go decision"
 msgstr "जाएं / न जाएं का निर्णय लें"
+
+msgid "Make this company a sandbox"
+msgstr "इस कंपनी को सैंडबॉक्स बनाएँ"
 
 msgid "Make to Asset"
 msgstr "परिसंपत्ति के लिए निर्माण"
@@ -19493,9 +19235,6 @@ msgstr "सामग्री आयाम"
 msgid "Material Dimensions"
 msgstr "सामग्री आयाम"
 
-msgid "Material dimensions use metric units."
-msgstr "सामग्री के आयाम मीट्रिक इकाइयों का उपयोग करते हैं।"
-
 msgid "Material Finish"
 msgstr "सामग्री फिनिश"
 
@@ -19520,14 +19259,8 @@ msgstr "सामग्री ग्रेड"
 msgid "Material ID"
 msgstr "सामग्री ID"
 
-msgid "Material IDs"
-msgstr "सामग्री आईडी"
-
 msgid "Material IDs setting updated"
 msgstr "सामग्री ID सेटिंग अपडेट की गई"
-
-msgid "Material is pre-selected"
-msgstr "सामग्री पूर्व-चयनित है"
 
 msgid "Material Issued and Goods Received"
 msgstr "सामग्री जारी और माल प्राप्त"
@@ -19627,12 +19360,6 @@ msgstr "सामग्रियां"
 
 msgid "Materials"
 msgstr "सामग्री"
-
-msgid "Materials are included"
-msgstr "सामग्री शामिल है"
-
-msgid "Materials are not included"
-msgstr "सामग्री शामिल नहीं है"
 
 msgid "Materials Issued"
 msgstr "जारी की गई सामग्री"
@@ -19788,15 +19515,6 @@ msgstr "तरीके"
 
 msgid "Metric"
 msgstr "मीट्रिक"
-
-msgid "Metric units"
-msgstr "मीट्रिक इकाइयाँ"
-
-msgid "Metric units are disabled"
-msgstr "मीट्रिक इकाइयाँ अक्षम हैं"
-
-msgid "Metric units are enabled"
-msgstr "मीट्रिक इकाइयाँ सक्षम हैं"
 
 msgid "Metrics"
 msgstr "मेट्रिक्स"
@@ -20694,6 +20412,9 @@ msgstr "नई सामग्री"
 msgid "New Material Dimension"
 msgstr "नया सामग्री आयाम"
 
+msgid "New material dimensions use metric units."
+msgstr "नई सामग्री के आयाम मीट्रिक इकाइयों में होते हैं।"
+
 msgid "New Material Finish"
 msgstr "नई सामग्री फिनिश"
 
@@ -20768,9 +20489,6 @@ msgstr "नया परियोजना स्टॉक स्थानां
 
 msgid "New purchase order"
 msgstr "नया क्रय आदेश"
-
-msgid "New purchase order receipts fill in batch numbers. Receivers can still change them before posting."
-msgstr "नई क्रय आदेश प्राप्तियाँ बैच नंबर स्वतः भरती हैं। माल प्राप्त करने वाले उन्हें पोस्ट करने से पहले भी बदल सकते हैं।"
 
 msgid "New Quality Document"
 msgstr "नया गुणवत्ता दस्तावेज़"
@@ -22525,12 +22243,6 @@ msgstr "कुछ भी देय नहीं है। जब अवधि �
 msgid "Nothing is short for {0}"
 msgstr "{0} के लिए कुछ भी कम नहीं है"
 
-msgid "Nothing is synced until you turn sync on."
-msgstr "जब तक आप सिंक को चालू नहीं करते, तब तक कुछ भी सिंक नहीं होता है।"
-
-msgid "Nothing is synced until you turn sync on. Every required account is mapped."
-msgstr "जब तक आप सिंक चालू नहीं करते, कुछ भी सिंक नहीं होता है। हर आवश्यक खाता मैप किया गया है।"
-
 msgid "Nothing lent"
 msgstr "कुछ भी उधार नहीं दिया"
 
@@ -22625,9 +22337,6 @@ msgstr "अभी"
 msgid "Number"
 msgstr "संख्या"
 
-msgid "Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2."
-msgstr "क्रय आदेश के विरुद्ध प्राप्त हर बैच को क्रय आदेश और प्राप्ति की तारीख के साथ नंबर दिया जाता है, जैसे PO000123-20261116। उसी दिन दूसरी डिलीवरी को -2 मिलता है।"
-
 msgid "Number format"
 msgstr "संख्या प्रारूप"
 
@@ -22653,9 +22362,6 @@ msgstr "समय के हिसाब से रनों की संख्
 
 msgid "Number weeks by calendar week"
 msgstr "सप्ताहों को कैलेंडर सप्ताह के अनुसार क्रमांकित करें"
-
-msgid "Number weeks from the present week"
-msgstr "सप्ताहों को वर्तमान सप्ताह से क्रमांकित करें"
 
 msgid "Numbering sequence"
 msgstr "संख्या अनुक्रम"
@@ -22982,8 +22688,8 @@ msgstr "वहाँ सीरियल नंबर वाले केवल {
 msgid "Only {remaining} left to invoice on the order"
 msgstr "ऑर्डर पर चालान के लिए केवल {remaining} बचा है"
 
-msgid "Only Carbon staff can turn on sandbox mode."
-msgstr "केवल Carbon स्टाफ़ सैंडबॉक्स मोड चालू कर सकता है।"
+msgid "Only Carbon staff can change this."
+msgstr "इसे केवल Carbon स्टाफ ही बदल सकता है।"
 
 msgid "Only Draft procedures are editable. Create a new version to change an Active or Archived procedure."
 msgstr "केवल ड्राफ्ट कार्यविधियाँ संपादन योग्य हैं। सक्रिय या संग्रहीत कार्यविधि को बदलने के लिए एक नया संस्करण बनाएँ।"
@@ -23020,9 +22726,6 @@ msgstr "केवल सीरियल नंबर वाली इकाइ�
 
 msgid "Only the latest {RUN_LIMIT} runs are plotted."
 msgstr "केवल नवीनतम {RUN_LIMIT} रन प्लॉट किए गए हैं।"
-
-msgid "Only the reorder point and maximum order new supply. Sales orders, job materials and the demand of parent items are shown but not planned. Demand for a project with its own project stock is still planned."
-msgstr "केवल पुनः ऑर्डर बिंदु और अधिकतम मात्रा ही नई आपूर्ति का ऑर्डर देते हैं। विक्रय आदेश, जॉब सामग्री और पैरेंट आइटमों की मांग दिखाई जाती है, लेकिन उनकी योजना नहीं बनाई जाती। जिस प्रोजेक्ट का अपना प्रोजेक्ट स्टॉक है, उसकी मांग की अब भी योजना बनाई जाती है।"
 
 msgid "Only these employees can charge time to the project in DCAA timekeeping."
 msgstr "केवल ये कर्मचारी DCAA समयपत्रण में परियोजना के लिए समय प्रभारित कर सकते हैं।"
@@ -23199,9 +22902,6 @@ msgstr "खुले मुद्दे"
 
 msgid "Open issues by criticality and weeks open"
 msgstr "गंभीरता और खुले सप्ताहों के अनुसार खुली समस्याएँ"
-
-msgid "Open issues do not stop work"
-msgstr "खुली समस्याएं काम नहीं रोकतीं"
 
 msgid "Open issues no longer stop work"
 msgstr "खुली समस्याएं अब काम नहीं रोकतीं"
@@ -23448,12 +23148,6 @@ msgstr "ऑपरेशन"
 msgid "Operations / steps"
 msgstr "ऑपरेशन / चरण"
 
-msgid "Operations are included"
-msgstr "ऑपरेशन शामिल हैं"
-
-msgid "Operations are not included"
-msgstr "ऑपरेशन शामिल नहीं हैं"
-
 msgid "Operations Type"
 msgstr "ऑपरेशन प्रकार"
 
@@ -23493,32 +23187,14 @@ msgstr "ऑपरेटर लापता वस्तुओं को दे�
 msgid "Operators"
 msgstr "ऑपरेटर"
 
-msgid "Operators can open and start any job on the schedule."
-msgstr "ऑपरेटर शेड्यूल में दिया कोई भी जॉब खोल और शुरू कर सकते हैं।"
-
 msgid "Operators can start any step."
 msgstr "ऑपरेटर कोई भी चरण शुरू कर सकते हैं।"
-
-msgid "Operators can start only their work center's next job on the schedule, or one they already started. Other jobs still open to read. People who can edit Priorities can pick any job."
-msgstr "ऑपरेटर केवल अपने वर्क सेंटर का अगला शेड्यूल्ड जॉब, या वह जॉब शुरू कर सकते हैं जो वे पहले ही शुरू कर चुके हैं। अन्य जॉब पढ़ने के लिए खुले रहते हैं। जो लोग प्राथमिकताएँ संपादित कर सकते हैं, वे कोई भी जॉब चुन सकते हैं।"
-
-msgid "Operators can use shared workstations with PIN authentication."
-msgstr "ऑपरेटर PIN प्रमाणीकरण के साथ साझा वर्कस्टेशन का उपयोग कर सकते हैं।"
 
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "ऑपरेटर टाइमर रोकते समय उत्पादन → रोकने के कारण से कोई कारण चुनते हैं।"
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "चरण दर्ज करने से पहले ऑपरेटर को हर आवश्यक फ़ोटो लेनी होगी।"
-
-msgid "Operators see a warning about unissued serial and batch parts and can still complete."
-msgstr "ऑपरेटर को बिना जारी किए गए सीरियल और बैच पार्ट्स की चेतावनी दिखती है, और वे फिर भी पूर्ण कर सकते हैं।"
-
-msgid "Operators start on the Scan tab"
-msgstr "ऑपरेटर Scan टैब से शुरू करते हैं"
-
-msgid "Operators start the timer themselves when they begin an operation."
-msgstr "ऑपरेटर जब कोई ऑपरेशन शुरू करते हैं तो टाइमर को स्वयं शुरू करते हैं।"
 
 msgid "Opportunity"
 msgstr "अवसर"
@@ -23886,9 +23562,6 @@ msgstr "स्वामित्व: {0}"
 msgid "Packing Slip"
 msgstr "पैकिंग स्लिप"
 
-msgid "Pad amounts to their currency's decimal places, so 300 appears as 300.00 and columns of figures stay aligned. Turn this off to show only the digits that carry value. Printed documents and stored amounts are unaffected either way."
-msgstr "राशियों को उनकी मुद्रा के दशमलव स्थानों तक पैड करें, इसलिए 300 को 300.00 के रूप में दिखाया जाता है और आंकड़ों के स्तंभ संरेखित रहते हैं। इसे बंद करें ताकि केवल वे अंक दिखें जिनका मूल्य है। मुद्रित दस्तावेज़ और संग्रहीत राशियां दोनों ही तरीकों से प्रभावित नहीं होती हैं।"
-
 msgid "Page"
 msgstr "पृष्ठ"
 
@@ -23991,12 +23664,6 @@ msgstr "पार्ट फील्ड"
 msgid "Part files"
 msgstr "पार्ट फ़ाइलें"
 
-msgid "Part files are attached automatically"
-msgstr "पार्ट फ़ाइलें स्वचालित रूप से संलग्न होती हैं"
-
-msgid "Part files are attached only when picked"
-msgstr "पार्ट फ़ाइलें केवल पिक किए जाने पर अटैच होती हैं"
-
 msgid "Part files attached automatically"
 msgstr "अपने-आप अटैच की गई पार्ट फ़ाइलें"
 
@@ -24011,9 +23678,6 @@ msgstr "भाग विनिर्माण के लिए कॉन्फ�
 
 msgid "Part issued"
 msgstr "पार्ट निर्गम किया गया"
-
-msgid "Part lead times update from posted purchase receipts."
-msgstr "पार्ट लीड टाइम पोस्ट की गई क्रय प्राप्तियों से अपडेट होते हैं।"
 
 msgid "Part Number"
 msgstr "भाग संख्या"
@@ -24556,8 +24220,8 @@ msgstr "इस आइटम पर जांच लागू करना शु
 msgid "Pick List"
 msgstr "पिक लिस्ट"
 
-msgid "Pick made parts on release"
-msgstr "जारी करने पर बने पार्ट्स की पिकिंग करें"
+msgid "Pick made parts from stock"
+msgstr "स्टॉक से बने पार्ट्स की पिकिंग करें"
 
 msgid "Pick one of its fields"
 msgstr "इसके एक फील्ड को चुनें"
@@ -24620,9 +24284,6 @@ msgstr "पिकिंग सूची नोट्स"
 
 msgid "Picking Lists"
 msgstr "पिकिंग सूचियाँ"
-
-msgid "Picking lists are created by hand"
-msgstr "पिकिंग सूचियाँ हाथ से बनाई जाती हैं"
 
 msgid "Picking lists on release disabled"
 msgstr "जारी करने पर पिकिंग सूचियाँ बंद"
@@ -24689,9 +24350,6 @@ msgstr "योजना"
 msgid "Plan ahead by projecting demand per item and location, then feed it straight into MRP and scheduling."
 msgstr "आइटम और स्थान के अनुसार मांग का अनुमान लगाकर आगे की योजना बनाएं, फिर इसे सीधे MRP और शेड्यूलिंग में डालें।"
 
-msgid "Plan from stock levels and demand"
-msgstr "स्टॉक स्तर और मांग से योजना बनाएँ"
-
 msgid "Plan from stock levels only"
 msgstr "केवल स्टॉक स्तर से योजना बनाएँ"
 
@@ -24703,9 +24361,6 @@ msgstr "निरीक्षण योजनाओं के नाम"
 
 msgid "Plan order"
 msgstr "योजना आदेश"
-
-msgid "Plan reorder-point items from stock levels only"
-msgstr "पुनः ऑर्डर बिंदु वाले आइटमों की योजना केवल स्टॉक स्तर से बनाएँ"
 
 msgid "Plan several projects as one, buy once for all of them, and see which project each order is for."
 msgstr "कई प्रोजेक्ट को एक के रूप में योजना बनाएँ, सभी के लिए एक बार खरीद करें, और देखें कि प्रत्येक आदेश किस प्रोजेक्ट के लिए है।"
@@ -25870,9 +25525,6 @@ msgstr "क्रय आदेश {target} की नियत तिथि {dat
 msgid "Purchase Order Amount"
 msgstr "क्रय आदेश राशि"
 
-msgid "Purchase Order Approval"
-msgstr "क्रय आदेश अनुमोदन"
-
 msgid "Purchase order for {supplierName}"
 msgstr "{supplierName} के लिए क्रय आदेश"
 
@@ -25903,8 +25555,8 @@ msgstr "क्रय आदेश"
 msgid "Purchase Orders and Planning"
 msgstr "क्रय आदेश और योजना"
 
-msgid "Purchase orders created from Material Planning can be finalized without going through the approval rule. Adding, changing or deleting a line on one by hand sends it back through approval."
-msgstr "सामग्री योजना से बनाए गए क्रय आदेशों को अनुमोदन नियम से गुजरे बिना अंतिम रूप दिया जा सकता है। किसी एक पर हाथ से पंक्ति जोड़ना, बदलना या हटाना इसे अनुमोदन के लिए वापस भेज देता है।"
+msgid "Purchase orders from Material Planning are released as soon as they are finalized. Adding, changing or deleting a line by hand sends one back for approval."
+msgstr "सामग्री योजना से बने क्रय आदेश अंतिम होते ही जारी हो जाते हैं। किसी पंक्ति को हाथ से जोड़ने, बदलने या हटाने पर आदेश अनुमोदन के लिए वापस भेजा जाता है।"
 
 msgid "Purchase orders required"
 msgstr "क्रय आदेश आवश्यक हैं"
@@ -26338,11 +25990,11 @@ msgstr "उद्धरण"
 msgid "Quotes with Lines"
 msgstr "पंक्तियों के साथ उद्धरण"
 
-msgid "Quotes, orders and invoices are blocked until the customer has a contact with an email address and a location with a country."
-msgstr "कोटेशन, आदेश और चालान को ब्लॉक किया जाता है जब तक ग्राहक के पास एक ईमेल पते वाला संपर्क और एक देश वाला स्थान न हो।"
+msgid "Quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "जब तक ग्राहक के पास ईमेल वाला संपर्क और देश वाला स्थान न हो (अमेरिकी पतों के लिए राज्य भी), तब तक कोटेशन, ऑर्डर और चालान न भेजे और न पोस्ट किए जा सकते हैं।"
 
-msgid "Quotes, orders and invoices are blocked until the supplier has a contact with an email address and a location with a country."
-msgstr "कोटेशन, आदेश और चालान को ब्लॉक किया जाता है जब तक आपूर्तिकर्ता के पास एक ईमेल पते वाला संपर्क और एक देश वाला स्थान न हो।"
+msgid "Quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country (and a state for US addresses)."
+msgstr "जब तक आपूर्तिकर्ता के पास ईमेल वाला संपर्क और देश वाला स्थान न हो (अमेरिकी पतों के लिए राज्य भी), तब तक कोटेशन, ऑर्डर और चालान न भेजे और न पोस्ट किए जा सकते हैं।"
 
 msgid "Quotes, orders, invoices and RFQs"
 msgstr "कोटेशन, आदेश, चालान और RFQ"
@@ -26731,12 +26383,6 @@ msgstr "निरीक्षण की आवश्यकता वाले �
 msgid "Received Qty"
 msgstr "प्राप्त मात्रा"
 
-msgid "Received quantities start at the quantity to receive"
-msgstr "प्राप्त मात्रा प्राप्त करने के लिए मात्रा से शुरू होती है"
-
-msgid "Received quantities start at zero"
-msgstr "प्राप्त मात्रा शून्य से शुरू होती है"
-
 msgid "Received quantity for {itemName}"
 msgstr "{itemName} के लिए प्राप्त मात्रा"
 
@@ -26751,6 +26397,9 @@ msgstr "प्राप्त: {assetName}"
 
 msgid "Receiver Email (To)"
 msgstr "प्राप्तकर्ता ईमेल (को)"
+
+msgid "Receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive."
+msgstr "प्राप्तकर्ता हर पंक्ति पर पहुँची मात्रा दर्ज करते हैं, और शून्य पर छोड़ी गई पंक्ति प्राप्त नहीं मानी जाती। बंद होने पर हर पंक्ति उस मात्रा से शुरू होती है जो अभी प्राप्त होनी बाकी है।"
 
 msgid "Receives the invoice email"
 msgstr "चालान ईमेल प्राप्त करता है"
@@ -26845,6 +26494,9 @@ msgstr "ग्राहक के लिए क्रेडिट नोट र�
 msgid "Record a customer payment, supplier payment, refund, or employee reimbursement. Applications to invoices, memos or reimbursements are added after the payment is created."
 msgstr "एक ग्राहक भुगतान, आपूर्तिकर्ता भुगतान, वापसी, या कर्मचारी प्रतिपूर्ति रिकॉर्ड करें। भुगतान बनाने के बाद चालान, मेमो या प्रतिपूर्ति पर लागू किए जाते हैं।"
 
+msgid "Record changes"
+msgstr "बदलाव दर्ज करें"
+
 msgid "Record deleted"
 msgstr "रिकॉर्ड हटाया गया"
 
@@ -26896,8 +26548,8 @@ msgstr "दर्ज किए गए मान वैसे ही प्रि
 msgid "Records"
 msgstr "रिकॉर्ड"
 
-msgid "Records and posted journals are being sent to and received from this provider."
-msgstr "रिकॉर्ड और पोस्ट किए गए जर्नल इस प्रदाता को भेजे जा रहे हैं और प्राप्त किए जा रहे हैं।"
+msgid "Records every change to invoices, orders, customers, suppliers and other key records."
+msgstr "चालान, ऑर्डर, ग्राहक, आपूर्तिकर्ता और अन्य मुख्य रिकॉर्ड में हर बदलाव दर्ज करता है।"
 
 msgid "Records here appear as plain text — {appLabel} doesn't support links in this field."
 msgstr "{appLabel} इस फ़ील्ड में लिंक्स का समर्थन नहीं करता है — यहां के रिकॉर्ड सादे पाठ के रूप में दिखाई देंगे।"
@@ -27195,9 +26847,6 @@ msgstr "जारी रिवीजन लॉक है"
 #. placeholder {0}: data.warnings .map((w) => `${w.readableId} (${w.message})`) .join(", ")
 msgid "Released with problems: {0}"
 msgstr "समस्याओं के साथ जारी: {0}"
-
-msgid "Releasing a job creates its picking list"
-msgstr "जॉब जारी करने पर उसकी पिकिंग सूची बनती है"
 
 msgid "Releasing the batch releases its jobs, and each one must be ready for the floor."
 msgstr "बैच जारी करने से इसकी जॉब्स जारी हो जाती हैं, और प्रत्येक को शॉप फ्लोर के लिए तैयार होना चाहिए।"
@@ -27594,9 +27243,6 @@ msgstr "पुनः ऑर्डर मात्रा"
 msgid "Reorder Quantity:"
 msgstr "पुनः ऑर्डर मात्रा:"
 
-msgid "Reorder-Point Items"
-msgstr "पुनः ऑर्डर बिंदु आइटम"
-
 msgid "Reorder-point items plan from stock levels only"
 msgstr "पुनः ऑर्डर बिंदु वाले आइटमों की योजना केवल स्टॉक स्तर से बनती है"
 
@@ -27797,35 +27443,29 @@ msgstr "प्रति मिनट अनुरोध"
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "साइन इन करते समय ऑथेंटिकेटर ऐप से 6-अंकीय कोड की आवश्यकता है।"
 
-msgid "Require a Customer Contact and Location"
-msgstr "ग्राहक संपर्क और स्थान की आवश्यकता है"
+msgid "Require a contact and location"
+msgstr "संपर्क और स्थान आवश्यक करें"
+
+msgid "Require a different inspector"
+msgstr "अलग निरीक्षक आवश्यक करें"
 
 msgid "Require a pause reason"
 msgstr "रोकने का कारण अनिवार्य करें"
 
-msgid "Require a Promised Date to Finalize Purchase Orders"
-msgstr "क्रय आदेशों को अंतिम रूप देने के लिए वादा की गई तिथि आवश्यक करें"
+msgid "Require a promised date"
+msgstr "वादा की गई तिथि आवश्यक करें"
 
-msgid "Require a Signature to Approve Purchase Orders"
-msgstr "क्रय आदेशों को अनुमोदित करने के लिए हस्ताक्षर की आवश्यकता है"
-
-msgid "Require a Supplier Contact and Location"
-msgstr "आपूर्तिकर्ता संपर्क और स्थान की आवश्यकता है"
+msgid "Require a signature to approve"
+msgstr "अनुमोदन के लिए हस्ताक्षर आवश्यक करें"
 
 msgid "Require an assigned operator before the scheduler places work at a location. When on, unstaffed work centers get no work and an operation with no manned coverage shows as unschedulable. Lights-out (24×7) work centers are exempt."
 msgstr "शेड्यूलर किसी स्थान पर काम रखने से पहले एक असाइन किया गया ऑपरेटर आवश्यक करें। जब सक्षम हो, तो अनस्टाफ्ड वर्क सेंटर को कोई काम नहीं मिलते और कोई मानव कवरेज के बिना एक ऑपरेशन गैर-शेड्यूल करने योग्य दिखाई देता है। लाइट-आउट (24×7) वर्क सेंटर छूट प्राप्त हैं।"
 
-msgid "Require an authenticator app before anyone can open this company. Their other companies are unaffected. Visit the <0>employee accounts page</0> to see each person's status."
-msgstr "किसी को भी इस कंपनी को खोलने से पहले एक प्रमाणकर्ता ऐप की आवश्यकता है। उनकी अन्य कंपनियां प्रभावित नहीं हैं। प्रत्येक व्यक्ति की स्थिति देखने के लिए <0>कर्मचारी खातों पृष्ठ</0> पर जाएं।"
-
 msgid "Require an element on every project charge"
 msgstr "प्रत्येक परियोजना प्रभार पर एक तत्व की आवश्यकता करें"
 
-msgid "Require an Email on Customer Contacts"
-msgstr "ग्राहक संपर्कों पर ईमेल अनिवार्य करें"
-
-msgid "Require an Email on Supplier Contacts"
-msgstr "आपूर्तिकर्ता संपर्कों पर ईमेल अनिवार्य करें"
+msgid "Require an email on contacts"
+msgstr "संपर्कों पर ईमेल आवश्यक करें"
 
 msgid "Require approval before a change request changes a project's plan"
 msgstr "परिवर्तन अनुरोध परियोजना की योजना को बदलने से पहले अनुमोदन की आवश्यकता करें"
@@ -28669,12 +28309,6 @@ msgstr "राउंडिंग खाता (डिफ़ॉल्ट)"
 msgid "Rounding adjusted"
 msgstr "राउंडिंग समायोजित"
 
-msgid "Route all AP invoices to one address (e.g. corporate headquarters) instead of individual purchasers."
-msgstr "सभी देय खाते चालान को एक पते पर मार्गित करें (उदाहरण के लिए कॉर्पोरेट मुख्यालय) व्यक्तिगत खरीदारों के बजाय।"
-
-msgid "Route all AR invoices to one address (e.g. corporate headquarters) instead of individual locations."
-msgstr "सभी प्राप्य खाते चालान को एक पते पर मार्गित करें (उदाहरण के लिए कॉर्पोरेट मुख्यालय) व्यक्तिगत स्थानों के बजाय।"
-
 msgid "Routing"
 msgstr "रूटिंग"
 
@@ -28933,9 +28567,6 @@ msgstr "विक्रय आदेश"
 
 msgid "Sales Orders"
 msgstr "विक्रय आदेश"
-
-msgid "Sales orders, job materials and the demand of parent items take stock down, and the reorder point orders more."
-msgstr "विक्रय आदेश, जॉब सामग्री और मूल आइटमों की मांग स्टॉक घटाते हैं, और पुनः ऑर्डर बिंदु अधिक ऑर्डर देता है।"
 
 msgid "Sales Person"
 msgstr "विक्रय प्रतिनिधि"
@@ -30052,9 +29683,6 @@ msgstr "भेजने वाले का ईमेल"
 msgid "Sender Name"
 msgstr "भेजने वाले का नाम"
 
-msgid "Sending an RFQ or a supplier quote lists each line item's model and the files on its Files tab, such as drawings. Only the files ticked there are attached to the email and shown on the supplier's quote page."
-msgstr "RFQ या आपूर्तिकर्ता कोटेशन भेजने पर हर पंक्ति के आइटम का मॉडल और उसके फ़ाइलें टैब की फ़ाइलें, जैसे ड्रॉइंग, सूचीबद्ध होती हैं। केवल वहाँ टिक की गई फ़ाइलें ईमेल में अटैच की जाती हैं और आपूर्तिकर्ता के कोटेशन पेज पर दिखाई जाती हैं।"
-
 msgid "Sending defective units back to an earlier operation to be corrected instead of scrapping them."
 msgstr "दोषपूर्ण इकाइयों को उन्हें स्क्रैप करने के बजाय सुधारने के लिए पहली ऑपरेशन में वापस भेजना।"
 
@@ -30063,6 +29691,9 @@ msgstr "चालान भेज रहे हैं"
 
 msgid "Sending…"
 msgstr "भेजा जा रहा है…"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "रिकॉर्ड और पोस्ट किए गए जर्नल इस प्रदाता को भेजता है और उसके बदलाव वापस लाता है।"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"
@@ -30754,6 +30385,9 @@ msgstr "शॉप फ्लोर और शेड्यूलिंग"
 msgid "Shop Floor leads, Planner"
 msgstr "शॉप फ्लोर लीड्स, प्लानर"
 
+msgid "Shop floor work stops on a serial unit while an issue linked to it is open."
+msgstr "जब तक उससे जुड़ी गुणवत्ता समस्या खुली है, शॉप फ्लोर पर उस सीरियल इकाई का काम रुका रहता है।"
+
 msgid "Shop-floor app and scheduling"
 msgstr "शॉप-फ्लोर ऐप और शेड्यूलिंग"
 
@@ -30815,12 +30449,6 @@ msgstr "{hidden} और दिखाएं"
 msgid "Show {label}"
 msgstr "{label} दिखाएँ"
 
-msgid "Show a readable Customer ID column on the customer list, customer forms, and dropdowns. Customers are still identified internally either way."
-msgstr "ग्राहक सूची, ग्राहक फॉर्म और ड्रॉपडाउन पर एक पठनीय ग्राहक आईडी कॉलम दिखाएं। ग्राहकों की पहचान आंतरिक रूप से किसी भी तरह से की जाती है।"
-
-msgid "Show a readable Supplier ID column on the supplier list, supplier forms, and dropdowns. Suppliers are still identified internally either way."
-msgstr "आपूर्तिकर्ता सूची, आपूर्तिकर्ता फॉर्म और ड्रॉपडाउन पर एक पठनीय आपूर्तिकर्ता ID कॉलम दिखाएं। आपूर्तिकर्ता अभी भी किसी भी तरह से आंतरिक रूप से पहचाने जाते हैं।"
-
 msgid "Show a warning on the shop floor, but let them work."
 msgstr "शॉप फ्लोर पर एक चेतावनी दिखाएं, लेकिन उन्हें काम करने दें।"
 
@@ -30846,8 +30474,8 @@ msgstr "ब्लॉक दिखाएँ"
 msgid "Show calculation"
 msgstr "गणना दिखाएं"
 
-msgid "Show Customer IDs"
-msgstr "ग्राहक आईडी दिखाएं"
+msgid "Show customer IDs"
+msgstr "ग्राहक ID दिखाएँ"
 
 msgid "Show Details"
 msgstr "विवरण दिखाएं"
@@ -30867,8 +30495,8 @@ msgstr "अवधि दिखाएं"
 msgid "Show fewer"
 msgstr "कम दिखाएं"
 
-msgid "Show item IDs on BoM Explorer lines"
-msgstr "BoM Explorer की पंक्तियों पर आइटम ID दिखाएँ"
+msgid "Show item IDs on lines"
+msgstr "पंक्तियों पर आइटम ID दिखाएँ"
 
 msgid "Show keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट दिखाएँ"
@@ -30906,8 +30534,8 @@ msgstr "कच्चा दिखाएं"
 msgid "Show summary"
 msgstr "सारांश दिखाएं"
 
-msgid "Show Supplier IDs"
-msgstr "आपूर्तिकर्ता आईडी दिखाएं"
+msgid "Show supplier IDs"
+msgstr "आपूर्तिकर्ता ID दिखाएँ"
 
 msgid "Show Supplier Part ID"
 msgstr "आपूर्तिकर्ता पार्ट ID दिखाएं"
@@ -30921,8 +30549,8 @@ msgstr "इस प्रविष्टि में परिवर्तन �
 msgid "Show the items on {label}"
 msgstr "{label} पर आइटम्स दिखाएं"
 
-msgid "Show Trailing Zeros"
-msgstr "अनुगामी शून्य दिखाएं"
+msgid "Show trailing zeros"
+msgstr "अंत के शून्य दिखाएँ"
 
 msgid "Show work instructions"
 msgstr "कार्य निर्देश दिखाएँ"
@@ -30974,6 +30602,12 @@ msgstr "चालान पर ग्राहक को दिखाया ज�
 
 msgid "Shown to the user when this rule fails."
 msgstr "जब यह नियम विफल हो तब उपयोगकर्ता को दिखाया जाता है।"
+
+msgid "Shows each customer's readable ID on lists, forms and dropdowns."
+msgstr "सूचियों, फ़ॉर्म और ड्रॉपडाउन में हर ग्राहक की पठनीय ID दिखाता है।"
+
+msgid "Shows each supplier's readable ID on lists, forms and dropdowns."
+msgstr "सूचियों, फ़ॉर्म और ड्रॉपडाउन में हर आपूर्तिकर्ता की पठनीय ID दिखाता है।"
 
 msgid "Shuffle"
 msgstr "शफ़ल करें"
@@ -31080,8 +30714,8 @@ msgstr "आकार"
 msgid "Skip"
 msgstr "छोड़ें"
 
-msgid "Skip approval for planning purchase orders"
-msgstr "योजना क्रय आदेशों के लिए अनुमोदन छोड़ें"
+msgid "Skip approval for planning orders"
+msgstr "योजना आदेशों के लिए अनुमोदन छोड़ें"
 
 msgid "Skip corrupted rows and retry"
 msgstr "भ्रष्ट पंक्तियों को छोड़ें और पुनः प्रयास करें"
@@ -31345,6 +30979,9 @@ msgstr "विशिष्ट आइटम"
 msgid "Spend by supplier, item, or category — your biggest cost drivers"
 msgstr "आपूर्तिकर्ता, आइटम, या श्रेणी द्वारा व्यय — आपके सबसे बड़े लागत ड्राइवर"
 
+msgid "Spend platforms can't create a vendor without these, so their bills for that supplier get rejected."
+msgstr "स्पेंड प्लेटफ़ॉर्म इनके बिना विक्रेता नहीं बना सकते, इसलिए उस आपूर्तिकर्ता के उनके बिल अस्वीकृत हो जाते हैं।"
+
 msgid "SPI"
 msgstr "SPI"
 
@@ -31374,9 +31011,6 @@ msgstr "शिपमेंट पंक्ति को विभाजित �
 
 msgid "SSO/SAML"
 msgstr "SSO/SAML"
-
-msgid "Staffing optional"
-msgstr "कर्मचारी वैकल्पिक है"
 
 msgid "Staffing required"
 msgstr "स्टाफिंग आवश्यक"
@@ -31463,11 +31097,11 @@ msgstr "वित्तीय वर्ष की शुरुआत"
 msgid "Start of Tax Year"
 msgstr "कर वर्ष की शुरुआत"
 
-msgid "Start Receipt Quantities at Zero"
-msgstr "प्राप्ति मात्रा को शून्य से शुरू करें"
+msgid "Start received quantities at zero"
+msgstr "प्राप्त मात्रा शून्य से शुरू करें"
 
-msgid "Start the timer on a console terminal"
-msgstr "कंसोल टर्मिनल पर टाइमर शुरू करें"
+msgid "Start the timer automatically"
+msgstr "टाइमर स्वचालित रूप से शुरू करें"
 
 msgid "Start Time"
 msgstr "शुरुआत का समय"
@@ -31480,9 +31114,6 @@ msgstr "शुरू किया गया"
 
 msgid "Starting"
 msgstr "शुरुआत"
-
-msgid "Starting a picking list prints one traveler per unit. The first operation prints no label."
-msgstr "पिकिंग सूची शुरू करने पर हर इकाई के लिए एक ट्रैवलर प्रिंट होता है। पहले ऑपरेशन पर कोई लेबल प्रिंट नहीं होता।"
 
 msgid "Starting a step before the steps it depends on are done asks the operator to confirm."
 msgstr "जिन चरणों पर यह चरण निर्भर है, उनके हो जाने से पहले कोई चरण शुरू करने पर ऑपरेटर से पुष्टि माँगी जाती है।"
@@ -31703,6 +31334,9 @@ msgstr "स्टॉक आउट"
 msgid "Stop clock and complete"
 msgstr "घड़ी बंद करें और पूर्ण करें"
 
+msgid "Stop idle timers"
+msgstr "निष्क्रिय टाइमर रोकें"
+
 msgid "Stop raising purchase orders after this date"
 msgstr "इस तारीख के बाद क्रय आदेश जारी करना बंद करें"
 
@@ -31711,9 +31345,6 @@ msgstr "प्राप्ति को रोकें"
 
 msgid "Stop Shipping"
 msgstr "शिपिंग बंद करें"
-
-msgid "Stop shop floor work on a serial unit while an issue linked to it is open."
-msgstr "जब तक सीरियल नंबर वाली इकाई से जुड़ी कोई समस्या खुली है, उस पर शॉप फ्लोर का काम रोकता है।"
 
 #. placeholder {0}: used.title
 msgid "Stop using {0} in this step"
@@ -31812,17 +31443,8 @@ msgstr "वित्त पट्टा उपयोग के अधिका�
 msgid "Straight-line lease cost of operating leases, and the payments of short-term leases"
 msgstr "परिचालन पट्टा की सरल-रेखा पट्टा लागत, और अल्पकालिक पट्टा का भुगतान"
 
-msgid "Strict backflush"
-msgstr "सख्त बैकफ्लश"
-
 msgid "Strict Backflush"
 msgstr "सख्त बैकफ्लश"
-
-msgid "Strict backflush is off"
-msgstr "सख्त बैकफ्लश बंद है"
-
-msgid "Strict backflush is on"
-msgstr "सख्त बैकफ्लश चालू है"
 
 msgid "Strict backflush is on. Set a Pull From storage unit on these materials before releasing:"
 msgstr "सख्त बैकफ्लश चालू है। इन सामग्रियों पर खींचने की भंडारण इकाई सेट करें रिलीज़ करने से पहले:"
@@ -31865,9 +31487,6 @@ msgstr "शैली का डिफ़ॉल्ट"
 
 msgid "Style of kanban output to show in the Kanban table"
 msgstr "कानबान तालिका में दिखाने के लिए कानबान आउटपुट की शैली"
-
-msgid "Sub-assemblies and other made parts are picked from the shelf with the rest of the job's parts."
-msgstr "उप-असेंबली और अन्य बने हुए पार्ट्स जॉब के बाकी पार्ट्स के साथ शेल्फ़ से पिकिंग करके लिए जाते हैं।"
 
 msgid "Sub-assembly"
 msgstr "उप-असेंबली"
@@ -32184,12 +31803,6 @@ msgstr "आपूर्तिकर्ता ID"
 
 msgid "Supplier ID cannot be changed after creation"
 msgstr "आपूर्तिकर्ता ID निर्माण के बाद नहीं बदला जा सकता"
-
-msgid "Supplier IDs are hidden"
-msgstr "आपूर्तिकर्ता ID छिपे हुए हैं"
-
-msgid "Supplier IDs are shown"
-msgstr "आपूर्तिकर्ता ID दिखाए गए हैं"
 
 msgid "Supplier IDs hidden"
 msgstr "आपूर्तिकर्ता आईडी छुपाई गई"
@@ -33534,9 +33147,6 @@ msgstr "वह पहला दिन जब कर घटक लागू ह�
 msgid "The first day of a lease month (day {commencementDay}) where a payment period starts, after the last posted lease run"
 msgstr "पट्टे के महीने का पहला दिन (दिन {commencementDay}) जहां भुगतान अवधि शुरू होती है, अंतिम पोस्ट की गई पट्टे की अवधि के बाद"
 
-msgid "The first time an operator opens an operation on a console terminal, its timer starts, so time is tracked from the moment work begins."
-msgstr "जब कोई ऑपरेटर कंसोल टर्मिनल पर कोई ऑपरेशन पहली बार खोलता है, तो उसका टाइमर शुरू हो जाता है, ताकि काम शुरू होते ही समय दर्ज होने लगे।"
-
 msgid "The fixed number of units to inspect from the front of each lot, regardless of lot size."
 msgstr "लॉट के आगे से निरीक्षण करने के लिए इकाइयों की निश्चित संख्या, लॉट के आकार की परवाह किए बिना।"
 
@@ -34284,9 +33894,6 @@ msgstr "विक्रय आदेश पढ़ा नहीं जा सक�
 msgid "The sales order line this job was created to supply, tying the job to the customer demand behind it."
 msgstr "विक्रय आदेश पंक्ति जिसे आपूर्ति के लिए यह जॉब बनाया गया था, जॉब को इसके पीछे ग्राहक मांग से जोड़ता है।"
 
-msgid "The same person may inspect"
-msgstr "एक ही व्यक्ति निरीक्षण कर सकता है"
-
 msgid "The SAML metadata URL published by your identity provider"
 msgstr "आपके आइडेंटिटी प्रदाता द्वारा प्रकाशित SAML मेटाडेटा URL"
 
@@ -34470,9 +34077,6 @@ msgstr "आपके संदेश का पाठ। Block Kit ब्लॉ�
 msgid "The thread linking a sales RFQ, its quote, and the resulting sales order — a join, not a document with its own status."
 msgstr "बिक्री RFQ, इसके कोटेशन, और परिणामी विक्रय आदेश को जोड़ने वाली श्रृंखला — एक संबंध, अपनी स्थिति के साथ एक दस्तावेज़ नहीं।"
 
-msgid "The timer starts manually"
-msgstr "टाइमर मैन्युअल रूप से शुरू होता है"
-
 msgid "The tooling and fixtures your operations rely on"
 msgstr "उपकरण और फिक्स्चर जिन पर आपके ऑपरेशन निर्भर करते हैं"
 
@@ -34490,12 +34094,6 @@ msgstr "प्रशिक्षण ड्राफ्ट पर वापस �
 
 msgid "The training goes back to Pending for {employeeName}. The employee keeps any ability this training granted. Remove it on their Abilities page if needed."
 msgstr "प्रशिक्षण {employeeName} के लिए लंबित पर वापस जाता है। कर्मचारी इस प्रशिक्षण द्वारा प्रदान किए गए किसी भी कौशल को रखता है। यदि आवश्यक हो तो इसे उनके कौशल पृष्ठ पर निकालें।"
-
-msgid "The traveler lists each item on the bill of materials with its quantity."
-msgstr "ट्रैवलर सामग्री सूची पर प्रत्येक आइटम को इसकी मात्रा के साथ सूचीबद्ध करता है।"
-
-msgid "The traveler lists each routing operation with its expected times and scan barcodes."
-msgstr "ट्रैवलर प्रत्येक रूटिंग ऑपरेशन को उसके अपेक्षित समय और स्कैन बारकोड के साथ सूचीबद्ध करता है।"
 
 msgid "The type sets this person's access, and changes to it reach them too."
 msgstr "प्रकार इस व्यक्ति की पहुँच तय करता है, और उसमें बदलाव उन तक भी पहुँचते हैं।"
@@ -34790,12 +34388,6 @@ msgstr "यह परिवर्तन सूचना अनुमोदन �
 msgid "This company already synced with another Ramp environment"
 msgstr "यह कंपनी पहले ही किसी दूसरे Ramp परिवेश के साथ सिंक हो चुकी है"
 
-msgid "This company is a sandbox"
-msgstr "यह कंपनी एक सैंडबॉक्स है"
-
-msgid "This company is live"
-msgstr "यह कंपनी लाइव है"
-
 msgid "This company is now a sandbox"
 msgstr "यह कंपनी अब एक सैंडबॉक्स है"
 
@@ -34927,8 +34519,8 @@ msgstr "इस चालान को Stripe ग्राहक को बिल
 msgid "This is a controlled environment, so an authenticator app is required."
 msgstr "यह एक नियंत्रित वातावरण है, इसलिए एक प्रमाणकर्ता ऐप की आवश्यकता है।"
 
-msgid "This is a controlled environment, so two-factor authentication is required for everyone and cannot be turned off."
-msgstr "यह एक नियंत्रित वातावरण है, इसलिए सभी के लिए दो-कारक प्रमाणीकरण आवश्यक है और इसे बंद नहीं किया जा सकता।"
+msgid "This is a controlled environment, so this is always on."
+msgstr "यह एक नियंत्रित वातावरण है, इसलिए यह हमेशा चालू रहता है।"
 
 msgid "This is a pass / fail check. Press P or F."
 msgstr "यह पास / फ़ेल जाँच है। P या F दबाएँ।"
@@ -35762,9 +35354,6 @@ msgstr "ट्रेस लिंक"
 msgid "Traceability"
 msgstr "ट्रेसेबिलिटी"
 
-msgid "Track changes to key business entities including invoices, orders, customers, suppliers, and more."
-msgstr "चालान, ऑर्डर, ग्राहक, आपूर्तिकर्ता और अन्य सहित मुख्य व्यावसायिक संस्थाओं में परिवर्तन को ट्रैक करें।"
-
 msgid "Track every change to your orders, invoices, customers, and more."
 msgstr "आपके आदेश, चालान, ग्राहक और बहुत कुछ का हर परिवर्तन ट्रैक करें।"
 
@@ -35810,15 +35399,6 @@ msgstr "ट्रैक किया गया इकाई ID आवश्य�
 msgid "Tracked entity ID, serial, or batch"
 msgstr "ट्रैक की गई इकाई ID, सीरियल, या बैच"
 
-msgid "Tracked material is pre-selected by pick order (FEFO), even without a picking list."
-msgstr "ट्रैक की गई सामग्री को पिकिंग क्रम (FEFO) द्वारा पूर्व-चयनित किया जाता है, भले ही पिकिंग सूची के बिना।"
-
-msgid "Tracked parts are not required"
-msgstr "ट्रैक किए गए पार्ट्स आवश्यक नहीं हैं"
-
-msgid "Tracked parts must be scanned in"
-msgstr "ट्रैक किए गए पार्ट्स को स्कैन करके अंदर लेना होगा"
-
 msgid "Tracking"
 msgstr "ट्रैकिंग"
 
@@ -35842,12 +35422,6 @@ msgstr "ट्रैकिंग प्रकार"
 
 msgid "Tracking URL"
 msgstr "ट्रैकिंग URL"
-
-msgid "Trailing zeros are hidden"
-msgstr "पिछली शून्य छिपी हुई हैं"
-
-msgid "Trailing zeros are shown"
-msgstr "पिछली शून्य दिखाई गई हैं"
 
 msgid "Train"
 msgstr "प्रशिक्षण"
@@ -35969,9 +35543,6 @@ msgstr "ट्रैवलर ऑपरेशन अक्षम किए ग�
 msgid "Traveler operations enabled"
 msgstr "ट्रैवलर ऑपरेशन सक्षम किए गए"
 
-msgid "Travelers print at the pick"
-msgstr "पिकिंग पर ट्रैवलर प्रिंट होते हैं"
-
 msgid "Treatment"
 msgstr "व्यवहार"
 
@@ -36029,9 +35600,6 @@ msgstr "सरकारी ठेकेदारी को चालू कर�
 msgid "Turn on the built-in pieces"
 msgstr "बिल्ट-इन पीसेस को चालू करें"
 
-msgid "Turn on to create one picking list for each job when it is released."
-msgstr "जारी होने पर हर जॉब के लिए एक पिकिंग सूची बनाने हेतु चालू करें।"
-
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "योजनाबद्ध ऑर्डरों को दस्तावेज़ों में बदलें: किसी सप्ताह के ऑर्डर या निर्माण सुझाव का ऑर्डर देने पर योजनाबद्ध जॉब या योजनाबद्ध क्रय आदेश पंक्तियाँ बनती हैं, और उस सप्ताह के योजनाबद्ध ऑर्डर “परिवर्तित” चिह्नित हो जाते हैं, बनाए गए प्रत्येक जॉब या पंक्ति के लिए एक। यह जारी करें से अलग है, जो योजनाबद्ध जॉब या क्रय आदेश को उसकी अगली स्थिति में ले जाता है।"
 
@@ -36073,12 +35641,6 @@ msgstr "दो-कारक प्रमाणीकरण सक्षम न�
 
 msgid "Two-factor authentication is now required"
 msgstr "दो-कारक प्रमाणीकरण अब आवश्यक है"
-
-msgid "Two-factor authentication is optional"
-msgstr "दो-कारक प्रमाणीकरण वैकल्पिक है"
-
-msgid "Two-factor authentication is required"
-msgstr "दो-कारक प्रमाणीकरण आवश्यक है"
 
 msgid "Type"
 msgstr "प्रकार"
@@ -36336,6 +35898,9 @@ msgstr "इकाइयाँ मेल नहीं खातीं"
 msgid "Units excluded from this receipt"
 msgstr "इस प्राप्ति से बाहर रखी गई इकाइयाँ"
 
+msgid "Units marked Scrap or Return to Supplier stay blocked after the issue closes."
+msgstr "स्क्रैप या आपूर्तिकर्ता को वापसी के रूप में चिह्नित इकाइयाँ गुणवत्ता समस्या बंद होने के बाद भी अवरुद्ध रहती हैं।"
+
 msgid "Units of base currency per one unit of this currency; used to translate amounts on posting."
 msgstr "मूल मुद्रा की इकाइयाँ प्रति इस मुद्रा की एक इकाई; पोस्टिंग पर राशि का अनुवाद करने के लिए उपयोग किया जाता है।"
 
@@ -36356,9 +35921,6 @@ msgstr "यहाँ इस ग्राहक द्वारा खरीद�
 
 msgid "Units with an open issue are now on hold"
 msgstr "खुली समस्या वाली इकाइयां अब होल्ड पर रहती हैं"
-
-msgid "Units with an open issue are on hold"
-msgstr "खुली समस्या वाली इकाइयां होल्ड पर हैं"
 
 msgid "Unknown"
 msgstr "अज्ञात"
@@ -36596,11 +36158,11 @@ msgstr "Jira समस्या को अपडेट करें"
 msgid "Update Kanban"
 msgstr "कानबान को अपडेट करें"
 
+msgid "Update lead times from receipts"
+msgstr "प्राप्तियों से लीड टाइम अपडेट करें"
+
 msgid "Update Linear issue"
 msgstr "Linear समस्या को अपडेट करें"
-
-msgid "Update part lead times from posted purchase receipts."
-msgstr "पोस्ट किए गए क्रय प्राप्तियों से पार्ट लीड टाइम को अपडेट करें।"
 
 msgid "Update Permissions"
 msgstr "अनुमतियों को अपडेट करें"
@@ -36824,6 +36386,9 @@ msgstr "इस चरण में एक तैयार उप-विधान
 msgid "Use Complete for this job"
 msgstr "इस जॉब के लिए “पूर्ण करें” का उपयोग करें"
 
+msgid "Use console mode"
+msgstr "कंसोल मोड उपयोग करें"
+
 msgid "Use Current View"
 msgstr "वर्तमान दृश्य का उपयोग करें"
 
@@ -36833,14 +36398,20 @@ msgstr "कस्टम ID का उपयोग करें"
 msgid "Use DCAA controls"
 msgstr "DCAA नियंत्रण का उपयोग करें"
 
-msgid "Use metric system for default material dimensions."
-msgstr "डिफ़ॉल्ट सामग्री आयामों के लिए मीट्रिक सिस्टम का उपयोग करें।"
+msgid "Use metric units"
+msgstr "मीट्रिक इकाइयाँ उपयोग करें"
+
+msgid "Use one billing address"
+msgstr "एक बिलिंग पता उपयोग करें"
 
 msgid "Use one row per serialized unit with the PO part number and serial number."
 msgstr "हर इकाई के लिए अलग पंक्ति में क्रय आदेश का पार्ट नंबर और सीरियल नंबर लिखें।"
 
 msgid "Use separate columns for part numbers and serial numbers."
 msgstr "पार्ट नंबर और सीरियल नंबर अलग-अलग कॉलम में रखें।"
+
+msgid "Use strict backflush"
+msgstr "सख़्त बैकफ्लश उपयोग करें"
 
 msgid "Use Sub-Assembly"
 msgstr "उप-विधानसभा का उपयोग करें"
@@ -37483,14 +37054,14 @@ msgstr "समाप्ति से पहले इतने दिन पह�
 msgid "Warn when a sales order line's promised date, or a quote's lead time, can't be met. To use a different check for one item, set it on the item's Planning tab."
 msgstr "जब किसी बिक्री ऑर्डर लाइन की वादा की गई तारीख या किसी कोटेशन का लीड टाइम पूरा नहीं हो सकता, तो चेतावनी देता है। किसी एक आइटम के लिए अलग जाँच इस्तेमाल करने हेतु, उसे आइटम के योजना टैब पर सेट करें।"
 
-msgid "Warn when the person inspecting an inbound item is the same person who received it."
-msgstr "चेतावनी दें जब आने वाली वस्तु का निरीक्षण करने वाला व्यक्ति वही व्यक्ति हो जिसने इसे प्राप्त किया था।"
-
 msgid "Warning"
 msgstr "चेतावनी"
 
 msgid "Warns when a sales order line's promised date can't be met, and suggests the earliest date that can."
 msgstr "जब किसी बिक्री ऑर्डर लाइन की वादा की गई तारीख पूरी नहीं हो सकती, तो चेतावनी देता है और सबसे पहली ऐसी तारीख सुझाता है जो पूरी हो सकती है।"
+
+msgid "Warns when the person inspecting an incoming item is the same person who received it."
+msgstr "जब आने वाले आइटम का निरीक्षण करने वाला व्यक्ति वही हो जिसने उसे प्राप्त किया था, तब चेतावनी देता है।"
 
 msgid "Warranty"
 msgstr "वारंटी"
@@ -37597,6 +37168,9 @@ msgstr "साप्ताहिक दर"
 msgid "Weekly"
 msgstr "साप्ताहिक"
 
+msgid "Weekly columns in Material Planning, Production Planning and Demand Forecasts show the week of the year, like Week 44. When off, they count from today: Present Week, Week 2."
+msgstr "सामग्री योजना, उत्पादन योजना और मांग पूर्वानुमान में साप्ताहिक कॉलम वर्ष का सप्ताह दिखाते हैं, जैसे सप्ताह 44। बंद होने पर वे आज से गिनते हैं: वर्तमान सप्ताह, सप्ताह 2।"
+
 msgid "Weekly demand"
 msgstr "साप्ताहिक मांग"
 
@@ -37619,9 +37193,6 @@ msgstr "सप्ताह 5 से 7"
 
 msgid "Weeks 7 to 8"
 msgstr "सप्ताह 7 से 8"
-
-msgid "Weeks are counted from today: Present Week, Week 2, Week 3."
-msgstr "सप्ताह आज से गिने जाते हैं: वर्तमान सप्ताह, सप्ताह 2, सप्ताह 3।"
 
 msgid "Weeks are numbered by calendar week"
 msgstr "सप्ताह कैलेंडर सप्ताह के अनुसार क्रमांकित हैं"
@@ -37857,9 +37428,6 @@ msgstr "जब आस्थगित, संचित और पट्टा-ब
 msgid "When each billing period of a rental agreement or contract falls due for invoicing: Advance on its first day, before the period is used, or Arrears on its last day, after it is earned."
 msgstr "जब किराये के समझौते या अनुबंध की प्रत्येक बिलिंग अवधि बिलिंग के लिए आती है: अग्रिम में इसके पहले दिन, अवधि का उपयोग करने से पहले, या बकाया इसके अंतिम दिन, इसे अर्जित करने के बाद।"
 
-msgid "When enabled, units marked Scrap or Return to Supplier stay blocked after the issue closes."
-msgstr "यह विकल्प चालू होने पर स्क्रैप या आपूर्तिकर्ता को वापसी के लिए चिह्नित इकाइयाँ समस्या बंद होने के बाद भी अवरुद्ध रहती हैं।"
-
 msgid "When expired stock is used"
 msgstr "जब समाप्त हो चुका स्टॉक उपयोग किया जाता है"
 
@@ -37872,20 +37440,59 @@ msgstr "जब MRP इस पार्ट का उपयोग पुरान
 msgid "When MRP uses the successor for new demand"
 msgstr "जब MRP नई मांग के लिए उत्तराधिकारी का उपयोग करता है"
 
+msgid "When off, amounts show only the digits they need, like 300."
+msgstr "बंद होने पर राशियाँ केवल ज़रूरी अंक दिखाती हैं, जैसे 300।"
+
 msgid "When on, a line's share of the document's header shipping joins its taxable amount, so the tax code taxes it at the same rate as the goods. A line's own shipping charge is always taxed."
 msgstr "चालू होने पर, दस्तावेज़ की हेडर शिपिंग में से पंक्ति का हिस्सा उसकी कर-योग्य राशि में जुड़ जाता है, ताकि कर कोड उसे सामान की समान दर पर कर लगाए। पंक्ति का अपना शिपिंग शुल्क हमेशा कर-योग्य होता है।"
+
+msgid "When on, an operation can't be completed until every serial and batch part on it is issued. When off, operators see a warning but can still complete."
+msgstr "चालू होने पर, किसी ऑपरेशन को तब तक पूर्ण नहीं किया जा सकता जब तक उस पर मौजूद हर सीरियल और बैच वाले पार्ट का निर्गम न हो जाए। बंद होने पर ऑपरेटर को चेतावनी दिखती है, लेकिन वे फिर भी पूर्ण कर सकते हैं।"
+
+msgid "When on, an operation or job that would take its storage unit below zero stops until the stock is there. When off, the storage unit goes below zero and the work still completes."
+msgstr "चालू होने पर, जो ऑपरेशन या जॉब अपनी भंडारण इकाई को शून्य से नीचे ले जाएगा, वह तब तक रुका रहेगा जब तक स्टॉक उपलब्ध न हो। बंद होने पर भंडारण इकाई शून्य से नीचे चली जाती है और काम फिर भी पूर्ण हो जाता है।"
+
+msgid "When on, an operation's timer starts the first time an operator opens it on a console terminal. When off, operators start it themselves."
+msgstr "चालू होने पर, ऑपरेशन का टाइमर तब शुरू होता है जब कोई ऑपरेटर उसे कंसोल टर्मिनल पर पहली बार खोलता है। बंद होने पर ऑपरेटर खुद टाइमर शुरू करते हैं।"
 
 msgid "When on, attributes in this category show up on a person's public profile; otherwise they're visible to admins only."
 msgstr "जब सक्षम हो, तो इस श्रेणी की विशेषताएँ किसी के सार्वजनिक प्रोफ़ाइल पर दिखाई देती हैं; अन्यथा वे केवल व्यवस्थापकों के लिए दृश्यमान हैं।"
 
+msgid "When on, each material is taken only from the storage unit on its line, and every pulled material needs one before a method can be made active. When off, a short storage unit falls back to another with stock."
+msgstr "चालू होने पर, हर सामग्री केवल उसकी पंक्ति की भंडारण इकाई से ली जाती है, और विधि सक्रिय करने से पहले हर निकाली गई सामग्री के लिए एक भंडारण इकाई होना ज़रूरी है। बंद होने पर कम स्टॉक वाली भंडारण इकाई की जगह स्टॉक वाली दूसरी इकाई इस्तेमाल होती है।"
+
+msgid "When on, each released job gets one picking list. Its parts go to the lineside storage of each work center that uses them."
+msgstr "चालू होने पर, हर जारी किए गए जॉब को एक पिकिंग सूची मिलती है। उसके पार्ट्स उन हर वर्क सेंटर के लाइनसाइड भंडारण में जाते हैं जो उन्हें इस्तेमाल करता है।"
+
 msgid "When on, employees can edit this attribute's value on their own profile; otherwise only admins can."
 msgstr "जब चालू हो, तो कर्मचारी अपने प्रोफाइल पर इस विशेषता का मान संपादित कर सकते हैं; अन्यथा केवल प्रशासक कर सकते हैं।"
+
+msgid "When on, operators can start only their work center's next job, or one they already started. People who can edit Priorities can still pick any job. When off, operators can start any job."
+msgstr "चालू होने पर, ऑपरेटर केवल अपने वर्क सेंटर का अगला जॉब, या जो वे पहले ही शुरू कर चुके हैं, शुरू कर सकते हैं। जो लोग प्राथमिकताएँ संपादित कर सकते हैं वे अब भी कोई भी जॉब चुन सकते हैं। बंद होने पर ऑपरेटर कोई भी जॉब शुरू कर सकते हैं।"
+
+msgid "When on, operators share shop floor terminals and sign in with a PIN."
+msgstr "चालू होने पर, ऑपरेटर शॉप फ़्लोर टर्मिनल साझा करते हैं और PIN से साइन इन करते हैं।"
 
 msgid "When on, pricing rules (volume discounts, promotions) still apply on top of this override; when off, this override is the final price."
 msgstr "जब चालू हो, तो मूल्य नियम (मात्रा छूट, प्रचार) इस ओवरराइड के शीर्ष पर अभी भी लागू होते हैं; जब बंद हो, तो यह ओवरराइड अंतिम मूल्य है।"
 
+msgid "When on, sales orders and job materials are shown but not planned. When off, they are planned too."
+msgstr "चालू होने पर विक्रय आदेश और जॉब सामग्री दिखाए जाते हैं, पर उनकी योजना नहीं बनती। बंद होने पर उनकी भी योजना बनती है।"
+
 msgid "When on, scanning this process's operation barcode reports all remaining open quantity as complete in one action; turn off when operators routinely report partials."
 msgstr "जब सक्षम हो, तो इस प्रक्रिया की ऑपरेशन बारकोड स्कैन करने से सभी शेष खुली मात्रा एक कार्रवाई में पूर्ण के रूप में रिपोर्ट होती है; जब ऑपरेटर नियमित रूप से आंशिक रिपोर्ट करते हैं तो अक्षम करें।"
+
+msgid "When on, starting a picking list prints one traveler per unit. When off, labels print when the job's first operation is completed."
+msgstr "चालू होने पर, पिकिंग सूची शुरू करते ही हर इकाई के लिए एक ट्रैवलर प्रिंट होता है। बंद होने पर जॉब के पहले ऑपरेशन के पूर्ण होने पर लेबल प्रिंट होते हैं।"
+
+msgid "When on, sub-assemblies and other made parts are added to the picking list. Turn this on if you keep them on the shelf."
+msgstr "चालू होने पर, सब-असेंबली और अन्य बनाए गए पार्ट्स पिकिंग सूची में जोड़े जाते हैं। यह चालू करें यदि आप उन्हें शेल्फ पर रखते हैं।"
+
+msgid "When on, the traveler lists each material from the bill of materials with its quantity."
+msgstr "चालू होने पर, ट्रैवलर में सामग्री सूची की हर सामग्री उसकी मात्रा के साथ दिखती है।"
+
+msgid "When on, the traveler lists each operation with its expected times and scan barcodes."
+msgstr "चालू होने पर, ट्रैवलर में हर ऑपरेशन उसके अपेक्षित समय और स्कैन बारकोड के साथ दिखता है।"
 
 msgid "When on, this party's invoices skip tax calculation; the party is responsible for keeping the exemption certificate current."
 msgstr "जब सक्षम हो, तो इस पक्ष के चालान कर गणना को छोड़ देते हैं; पक्ष छूट प्रमाणपत्र को वर्तमान रखने के लिए जिम्मेदार है।"
@@ -37895,6 +37502,9 @@ msgstr "जब सक्षम हो, तो यह मूल्य ओवर�
 
 msgid "When on, this rule fires for every target of its type. Assignment rows are ignored but preserved."
 msgstr "जब चालू हो, तो यह नियम अपने प्रकार के प्रत्येक लक्ष्य के लिए सक्रिय होता है। असाइनमेंट पंक्तियों को अनदेखा किया जाता है लेकिन संरक्षित रखा जाता है।"
+
+msgid "When on, tracked material is chosen for the operator in pick order, even without a picking list. When off, operators pick it from the Scan tab."
+msgstr "चालू होने पर, ट्रैक की जाने वाली सामग्री ऑपरेटर के लिए पिकिंग क्रम में चुनी जाती है, भले ही कोई पिकिंग सूची न हो। बंद होने पर ऑपरेटर उसकी पिकिंग स्कैन टैब से करते हैं।"
 
 msgid "When replying to a thread, also make the message visible to everyone in the channel (only applicable when Thread Timestamp is provided)"
 msgstr "किसी थ्रेड का जवाब देते समय, संदेश को चैनल में सभी के लिए दृश्यमान भी बनाएँ (केवल तब लागू होता है जब थ्रेड टाइमस्टैम्प प्रदान किया जाता है)"
@@ -37955,9 +37565,6 @@ msgstr "प्राप्ति स्थान को स्टॉक के �
 
 msgid "When the rental starts, and whether it has an end."
 msgstr "जब किराया शुरू होता है, और क्या इसका कोई अंत है।"
-
-msgid "When the shop floor app goes unused while the operator's timer runs, it asks whether they are still working. With no answer in a minute, their setup and labor time stop at their last input. If the app was closed, the time stops a few minutes later."
-msgstr "जब ऑपरेटर का टाइमर चल रहा हो और शॉप फ्लोर ऐप का उपयोग न हो, तो ऐप पूछता है कि क्या वे अभी भी काम कर रहे हैं। एक मिनट में कोई उत्तर न मिलने पर, उनका सेटअप और श्रम समय उनके आखिरी इनपुट पर रुक जाता है। यदि ऐप बंद कर दिया गया था, तो समय कुछ मिनट बाद रुक जाता है।"
 
 msgid "When the supplier committed to deliver; planning uses this date for the inbound-stock arrival projection."
 msgstr "जब आपूर्तिकर्ता डिलीवरी के लिए प्रतिबद्ध हुआ; योजना आवक-स्टॉक आगमन प्रक्षेपण के लिए इस तारीख का उपयोग करती है।"
@@ -38284,9 +37891,6 @@ msgstr "पिछले के साथ"
 msgid "Withdraw"
 msgstr "वापस लें"
 
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "पिकिंग सूची के बिना, ऑपरेटर Scan टैब से सामग्री पिकिंग करते हैं।"
-
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "बिना अंतिम तिथि के यह हमेशा किराये के रूप में माना जाता है: एक इकाई केवल एक निश्चित अवधि में ग्राहक को पास हो सकती है। यह परीक्षण करने के लिए एक अंतिम तिथि जोड़ें कि यह बिक्री है या नहीं।"
 
@@ -38391,9 +37995,6 @@ msgstr "कार्य पैकेज"
 msgid "Work Phone"
 msgstr "कार्य फोन"
 
-msgid "Work shift tracking is active."
-msgstr "कार्य शिफ्ट ट्रैकिंग सक्रिय है।"
-
 msgid "Work Site"
 msgstr "कार्य स्थल"
 
@@ -38417,6 +38018,9 @@ msgstr "वर्कफ़्लो"
 
 msgid "Working sessions on configuration and data"
 msgstr "कॉन्फ़िगरेशन और डेटा पर कार्य सत्र"
+
+msgid "Works only when strict backflush is on."
+msgstr "यह केवल तब काम करता है जब सख्त बैकफ्लश चालू हो।"
 
 msgid "Worst Performing Machines"
 msgstr "सबसे खराब प्रदर्शन करने वाली मशीनें"
