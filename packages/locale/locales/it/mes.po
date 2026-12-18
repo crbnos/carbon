@@ -1349,8 +1349,7 @@ msgstr "Inserisci il codice a 6 cifre dalla tua app di autenticazione"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Inserisci il codice a 6 cifre dalla tua app di autenticazione per riprendere."
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter the PIN for {0} to exit console mode"
+msgid "Enter the PIN for {stationName} to exit console mode"
 msgstr ""
 
 msgid "Error"

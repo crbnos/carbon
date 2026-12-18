@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { holdsGate } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { VStack } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type {
@@ -13,16 +15,20 @@ import type {
 } from "react-router";
 import { useLoaderData } from "react-router";
 import { DateTime } from "~/components";
-import { useSettings } from "~/hooks";
+import { usePermissions, useSettings } from "~/hooks";
 import { closeReportViewValidator } from "~/modules/accounting/accounting.models";
 import {
+  accountLedgerPermission,
   productionTies,
   wipMovements
 } from "~/modules/accounting/accounting.utils";
 import CloseReportBar, {
   TieOutStatus
 } from "~/modules/accounting/ui/Reports/CloseReports/CloseReportBar";
-import { useCloseReportLink } from "~/modules/accounting/ui/Reports/CloseReports/closeReportLinks";
+import {
+  closeReportPath,
+  useCloseReportLink
+} from "~/modules/accounting/ui/Reports/CloseReports/closeReportLinks";
 import ProductionExceptionsTable from "~/modules/accounting/ui/Reports/CloseReports/ProductionExceptionsTable";
 import ProductionItemsTable from "~/modules/accounting/ui/Reports/CloseReports/ProductionItemsTable";
 import ProductionJobsTable from "~/modules/accounting/ui/Reports/CloseReports/ProductionJobsTable";
@@ -58,7 +64,18 @@ export const shouldRevalidate = revalidateOnSearchChange;
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const report = await resolveCloseReportRequest(request, "production");
-  const { api, companyId, tab, period, query, offset } = report;
+  const { api, companyId, permissions, tab, period, query, offset } = report;
+
+  // The Lines tab lists journal lines. A link or saved view to it opens the
+  // Summary for a person without Journal Entries: a refusal would replace the page.
+  if (
+    tab === "lines" &&
+    !holdsGate(permissions, accountLedgerPermission, companyId)
+  ) {
+    throw redirect(
+      closeReportPath("production", {}, new URL(request.url).searchParams)
+    );
+  }
 
   if (tab === "summary" || tab === "tie-out") {
     const [data, frame] = await Promise.all([
@@ -118,6 +135,8 @@ export default function ProductionReportRoute() {
   const linkTo = useCloseReportLink("production");
   const movementLabels = useWipMovementLabels();
   const { accountingCutoverDate } = useSettings();
+  // The Lines tab lists journal lines: offered only with Journal Entries View.
+  const canReadLines = usePermissions().has(accountLedgerPermission);
   const views = {
     reportKey: "production",
     tab: report.tab,
@@ -138,7 +157,7 @@ export default function ProductionReportRoute() {
           { key: "summary", name: t`Summary` },
           { key: "jobs", name: t`By Job` },
           { key: "items", name: t`By Item` },
-          { key: "lines", name: t`Lines` },
+          ...(canReadLines ? [{ key: "lines" as const, name: t`Lines` }] : []),
           { key: "exceptions", name: t`Exceptions` },
           { key: "tie-out", name: t`Tie-Out` }
         ]}

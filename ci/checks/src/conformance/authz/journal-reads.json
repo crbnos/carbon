@@ -79,8 +79,7 @@
       "reason": "the Production tie-out (getProductionReport: accounting.reporting View, refuseWithoutReporting); sums the absorption accounts' lines by source against the Trial Balance; totals, no journal rows"
     },
     "readProductionLines": {
-      "reason": "the Production report's Lines tab and its CSV and XLSX (getProductionReportLines, getProductionReportTab: accounting.reporting View, refuseWithoutReporting) list each WIP journal line with its journal number, description, posting date and amount, not Journal Entries; gating needs the tab hidden too (accountLedgerPermission, as the Trial Balance drill-down), a product decision",
-      "knownGap": true
+      "reason": "the Production report's Lines tab and its CSV and XLSX list each WIP journal line; gated on accounting.reporting and accounting.journalEntries View (accountLedgerPermission): getProductionReportLines' gate, and getProductionReportTab refuses the lines tab with ctx.lacks"
     },
     "readProductionExceptions": {
       "reason": "the Production report's Exceptions list (accounting.reporting View, refuseWithoutReporting); tests whether a time entry has a journal line; returns production events, stock movements and closed jobs' WIP balances, no journal rows"

@@ -25,9 +25,12 @@ export async function resolveCloseReportRequest<K extends CloseReportKey>(
   request: Request,
   reportKey: K
 ) {
-  const { api, client, companyId, userId } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { api, client, companyId, userId, permissions } = await authorize(
+    request,
+    {
+      "accounting.reporting": "View"
+    }
+  );
 
   const { searchParams } = new URL(request.url);
   // Invalid dates fall back to the default range: a bad bookmark must not 500.
@@ -48,6 +51,7 @@ export async function resolveCloseReportRequest<K extends CloseReportKey>(
     client,
     companyId,
     userId,
+    permissions,
     tab: tabs.find((key) => key === searchParams.get("tab")) ?? tabs[0]!,
     period: {
       startDate: parsed.data?.startDate ?? range.startDate,

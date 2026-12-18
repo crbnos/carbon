@@ -65,6 +65,7 @@ import {
 } from "./accounting.models";
 import * as service from "./accounting.service";
 import {
+  accountLedgerPermission,
   accountMoveRefusal,
   depreciationRunLinesMatch,
   getNextPeriodEnd,
@@ -6324,7 +6325,7 @@ export const getProductionReportItems = defineServiceFn({
  * In posting order, with the day the work was done beside the day it posted.
  * The reversal of an edited time entry is one line in the ledger and one row
  * per movement here. People are named only to a caller who can view employees.
- * Needs View on Reporting.
+ * Needs View on Reporting and Journal Entries.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6334,10 +6335,13 @@ export const getProductionReportItems = defineServiceFn({
  */
 export const getProductionReportLines = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  // Two pages are never widened: the rows are journal lines
+  // (accountLedgerPermission, written out for the manifest).
+  permission: {
+    "accounting.reporting": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
-    if (refused) return refused;
     const { rows } = await service.loadProductionReportLines(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6382,7 +6386,8 @@ export const getProductionReportExceptions = defineServiceFn({
 /**
  * The first load of a Production list: one read of the period for the rows on
  * screen, their totals and the filter lists. Later pages and the downloads
- * call the list's own operation.
+ * call the list's own operation. The Lines tab also needs View on Journal
+ * Entries, as `getProductionReportLines` does.
  */
 export const getProductionReportTab = defineServiceFn({
   input: reportRowsInput.extend({
@@ -6433,6 +6438,8 @@ export const getProductionReportTab = defineServiceFn({
         };
       }
       case "lines": {
+        const lacking = ctx.lacks(accountLedgerPermission);
+        if (lacking) return lacking;
         const { all, rows } = await service.loadProductionReportLines(
           db,
           args,
