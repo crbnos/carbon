@@ -15695,8 +15695,17 @@ msgstr "Masquer les documents et l'activité"
 msgid "Hide drawing"
 msgstr "Masquer le plan"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "Masquer les lignes"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "Masquer le menu"
@@ -30459,6 +30468,12 @@ msgstr "Afficher les durées"
 msgid "Show fewer"
 msgstr "Afficher moins"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "Afficher les identifiants d'article sur les lignes"
 
@@ -30467,6 +30482,9 @@ msgstr "Afficher les raccourcis clavier"
 
 msgid "Show lines"
 msgstr "Afficher les lignes"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "Afficher le menu"

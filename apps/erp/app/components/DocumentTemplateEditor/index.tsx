@@ -15,6 +15,8 @@ import {
 import type { DocumentFormats } from "@carbon/documents/utils";
 import type { JSONContent } from "@carbon/react";
 import {
+  Alert,
+  AlertDescription,
   Button,
   cn,
   IconButton,
@@ -355,22 +357,27 @@ function ConflictBanner({
   if (!conflict) return null;
 
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 py-2">
-      <p className="text-sm text-amber-700 dark:text-amber-400">
-        <Trans>
-          Someone else just saved this template. Refresh to load their version,
-          or keep editing to overwrite it when you save.
-        </Trans>
-      </p>
-      <div className="flex shrink-0 items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={dismiss}>
-          <Trans>Keep mine</Trans>
-        </Button>
-        <Button size="sm" onClick={() => window.location.reload()}>
-          <Trans>Refresh</Trans>
-        </Button>
-      </div>
-    </div>
+    <Alert
+      variant="warning"
+      className="items-center rounded-none border-x-0 border-t-0 px-4 py-2"
+    >
+      <AlertDescription className="flex items-center justify-between gap-3 text-sm">
+        <p>
+          <Trans>
+            Someone else just saved this template. Refresh to load their
+            version, or keep editing to overwrite it when you save.
+          </Trans>
+        </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={dismiss}>
+            <Trans>Keep mine</Trans>
+          </Button>
+          <Button size="sm" onClick={() => window.location.reload()}>
+            <Trans>Refresh</Trans>
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
   );
 }
 

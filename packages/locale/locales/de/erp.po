@@ -15695,8 +15695,17 @@ msgstr "Dokumente und Aktivität ausblenden"
 msgid "Hide drawing"
 msgstr "Zeichnung ausblenden"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "Positionen ausblenden"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "Menü ausblenden"
@@ -30459,6 +30468,12 @@ msgstr "Dauern anzeigen"
 msgid "Show fewer"
 msgstr "Weniger anzeigen"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "Artikel-IDs auf Positionen anzeigen"
 
@@ -30467,6 +30482,9 @@ msgstr "Tastaturkürzel anzeigen"
 
 msgid "Show lines"
 msgstr "Positionen anzeigen"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "Menü anzeigen"

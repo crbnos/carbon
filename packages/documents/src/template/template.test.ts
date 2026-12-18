@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { BLOCK_META } from "./blockMeta";
 import {
   getDefaultTemplate,
   keepSummaryWithLineItems,
@@ -12,6 +13,16 @@ import { interpolateContent } from "./merge";
 import { documentTemplateSchema } from "./schema";
 
 const DEFAULT_INVOICE = getDefaultTemplate("salesInvoice");
+
+describe("BLOCK_META", () => {
+  it("badges a block as page or built-in exactly when it is built in", () => {
+    for (const meta of Object.values(BLOCK_META)) {
+      expect(meta.isBuiltIn).toBe(
+        meta.category === "page" || meta.category === "built-in"
+      );
+    }
+  });
+});
 
 describe("resolveTemplate", () => {
   it("prints a block the editor cannot hide, even when a stored template hides or drops it", () => {

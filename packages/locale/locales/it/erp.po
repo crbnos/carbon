@@ -15695,8 +15695,17 @@ msgstr "Nascondi documenti e attività"
 msgid "Hide drawing"
 msgstr "Nascondi disegno"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "Nascondi righe"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "Nascondi menu"
@@ -30459,6 +30468,12 @@ msgstr "Mostra durate"
 msgid "Show fewer"
 msgstr "Mostra meno"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "Mostra gli ID articolo sulle righe"
 
@@ -30467,6 +30482,9 @@ msgstr "Mostra i tasti di scelta rapida"
 
 msgid "Show lines"
 msgstr "Mostra righe"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "Mostra menu"

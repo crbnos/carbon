@@ -5,7 +5,6 @@
 import type {
   CustomFieldBlock,
   DocumentBlock,
-  DocumentBlockType,
   LineItemsBlock,
   OperationsBlock,
   SpacerBlock,
@@ -27,7 +26,6 @@ import {
   type PartNumberParty
 } from "@carbon/documents/utils";
 import {
-  Badge,
   Button,
   Input,
   Label,
@@ -45,6 +43,7 @@ import { LuExternalLink, LuPencil, LuSlidersHorizontal } from "react-icons/lu";
 import { Link } from "react-router";
 import { usePartNumberDisplayOptions } from "~/components/Form";
 import { path } from "~/utils/path";
+import { BlockCategoryBadge } from "./BlockList";
 import { ToggleRow } from "./configHelpers";
 import {
   ApprovalConfig,
@@ -92,7 +91,7 @@ export function BlockConfig() {
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-medium">Logo</h3>
-            <TypeBadge category="page" />
+            <BlockCategoryBadge category="page" />
           </div>
           <p className="text-xs text-muted-foreground">
             Shown in the header of every document.
@@ -111,7 +110,7 @@ export function BlockConfig() {
             <h3 className="text-sm font-medium">
               <Trans>Footer</Trans>
             </h3>
-            <TypeBadge category="page" />
+            <BlockCategoryBadge category="page" />
           </div>
           <p className="text-xs text-muted-foreground">
             <Trans>Shown at the bottom of every page.</Trans>
@@ -146,14 +145,13 @@ export function BlockConfig() {
 
   const meta = BLOCK_META[block.type];
   const hasTexts = getTextEntries(documentType, block.type).length > 0;
-  const hasOptions = OPTION_TYPES.has(block.type);
   const sharedName =
     block.type === "shared"
       ? (sections.find((s) => s.id === block.sectionId)?.name ?? null)
       : null;
   // Built-in blocks that now expose real options shouldn't show the generic
   // "reorder / toggle" placeholder.
-  const hasOwnConfig = hasOptions || hasTexts;
+  const hasOwnConfig = meta.hasOptions || hasTexts;
 
   return (
     <div className="flex flex-col gap-4">
@@ -164,7 +162,7 @@ export function BlockConfig() {
               ? (sharedName ?? "Shared Section")
               : meta.label}
           </h3>
-          <TypeBadge category={categoryOf(block.type)} />
+          <BlockCategoryBadge category={meta.category} />
         </div>
         {meta.isBuiltIn && !hasOwnConfig && !isDocument && (
           <p className="text-xs text-muted-foreground">
@@ -202,7 +200,7 @@ export function BlockConfig() {
       )}
       {isDocument && block.type === "notes" && <NotesConfig />}
       {isDocument && block.type === "lineItems" && <PartNumberDisplayConfig />}
-      {hasOptions && !isDocument && (
+      {meta.hasOptions && !isDocument && (
         <RememberedSection
           id={`options:${block.type}`}
           title={<Trans>Options</Trans>}
@@ -397,28 +395,7 @@ function NotesConfig() {
   );
 }
 
-/** Blocks with settings of their own, shown under "Options". */
-const OPTION_TYPES = new Set<DocumentBlockType>([
-  "header",
-  "watermark",
-  "lineItems",
-  "operations",
-  "summary",
-  "terms",
-  "approval",
-  "labelRevision",
-  "labelQuantity",
-  "labelTracking",
-  "richText",
-  "keyValue",
-  "spacer",
-  "field",
-  "labelBarcode",
-  "labelLogo",
-  "labelEntityId",
-  "customField"
-]);
-
+/** Which panel edits a block's options: one per block type `BLOCK_META` marks `hasOptions`. */
 function BlockOptions({ block }: { block: DocumentBlock }) {
   return (
     <>
@@ -446,23 +423,6 @@ function BlockOptions({ block }: { block: DocumentBlock }) {
   );
 }
 
-type BlockCategory = "page" | "built-in" | "custom" | "shared";
-
-function categoryOf(type: DocumentBlockType): BlockCategory {
-  if (type === "header") return "page";
-  if (type === "shared") return "shared";
-  if (
-    type === "richText" ||
-    type === "keyValue" ||
-    type === "spacer" ||
-    type === "field" ||
-    type === "customField"
-  ) {
-    return "custom";
-  }
-  return "built-in";
-}
-
 /** Errors on a block's own fields (its content, a row, its tax label): no text shows them. */
 function BlockFieldErrors({ block }: { block: DocumentBlock }) {
   const documentType = useEditorStore((s) => s.documentType);
@@ -484,17 +444,6 @@ function BlockFieldErrors({ block }: { block: DocumentBlock }) {
       ))}
     </div>
   );
-}
-
-function TypeBadge({ category }: { category: BlockCategory }) {
-  const { t } = useLingui();
-  const label: Record<BlockCategory, string> = {
-    page: t`Page`,
-    "built-in": t`Built-in`,
-    custom: t`Custom`,
-    shared: t`Shared`
-  };
-  return <Badge variant="secondary">{label[category]}</Badge>;
 }
 
 /**

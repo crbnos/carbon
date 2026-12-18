@@ -102,8 +102,10 @@ export default function PreviewPages({
         // as tall as the box then brings it back and removes it forever.
         "relative h-full overflow-x-auto overflow-y-scroll",
         onTextClick &&
-          "[&_.textLayer_span]:cursor-pointer [&_.textLayer_span:hover]:bg-blue-500/15",
-        "[&_.textLayer_span[data-selected]]:bg-blue-500/15 [&_.textLayer_span[data-selected]]:outline-2 [&_.textLayer_span[data-selected]]:outline-blue-500"
+          "[&_.textLayer_span]:cursor-pointer [&_.textLayer_span:hover]:bg-ring/15",
+        // `ring`, not `primary`: the page stays white in dark mode, where the
+        // default theme's primary is white too.
+        "[&_.textLayer_span[data-selected]]:bg-ring/15 [&_.textLayer_span[data-selected]]:outline-2 [&_.textLayer_span[data-selected]]:outline-ring"
       )}
     >
       {width

@@ -15695,8 +15695,17 @@ msgstr "隐藏文档和活动"
 msgid "Hide drawing"
 msgstr "隐藏图纸"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "隐藏行"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "隐藏菜单"
@@ -30459,6 +30468,12 @@ msgstr "显示时长"
 msgid "Show fewer"
 msgstr "收起"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "在行上显示物料 ID"
 
@@ -30467,6 +30482,9 @@ msgstr "显示键盘快捷键"
 
 msgid "Show lines"
 msgstr "显示行"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "显示菜单"

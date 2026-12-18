@@ -15695,8 +15695,17 @@ msgstr "Belgeler ve aktiviteyi gizle"
 msgid "Hide drawing"
 msgstr "Teknik resmi gizle"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "Satırları Gizle"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "Menüyü gizle"
@@ -30459,6 +30468,12 @@ msgstr "Süreleri Göster"
 msgid "Show fewer"
 msgstr "Daha azını göster"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "Satırlarda stok kartı ID'lerini göster"
 
@@ -30467,6 +30482,9 @@ msgstr "Klavye kısayollarını göster"
 
 msgid "Show lines"
 msgstr "Satırları Göster"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "Menüyü göster"

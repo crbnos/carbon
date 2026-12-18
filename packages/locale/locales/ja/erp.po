@@ -15695,8 +15695,17 @@ msgstr "ドキュメントと活動を隠す"
 msgid "Hide drawing"
 msgstr "図面を非表示"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "明細を非表示"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "メニューを非表示"
@@ -30459,6 +30468,12 @@ msgstr "期間を表示"
 msgid "Show fewer"
 msgstr "表示を減らす"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "明細に品目IDを表示"
 
@@ -30467,6 +30482,9 @@ msgstr "キーボードショートカットを表示"
 
 msgid "Show lines"
 msgstr "明細を表示"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "メニューを表示"

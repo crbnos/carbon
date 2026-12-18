@@ -31,7 +31,7 @@ Phase 1 — the template editor (PR 1)
 - [x] Task 3: Remove every "Kind" name
 - [x] Task 4: Validate the template routes' input and check every read
 - [x] Task 5: Keep loader data out of the editor store
-- [ ] Task 6: One block row, and block facts in `BLOCK_META`
+- [x] Task 6: One block row, and block facts in `BLOCK_META`
 - [ ] Task 7: Translate every editor string
 - [ ] Task 8: Store only changed texts, check the lock first, insert variables at the cursor
 - [ ] Task 9: Check the record's module on a picked-record preview (needs D6)
@@ -63,6 +63,8 @@ Phase 3 — the other hand-built documents (PR 3)
 - Task 5, step 3: a version counter would mark a draft dirty after a change undone by hand. `selectIsDirty` compares field by field instead, and caches each object's JSON, so an unchanged field costs a reference check.
 - Task 5, step 4: the values read moved from an effect to `useLoaderQuery` against the existing values route. The route did not move to `api+`.
 - Task 5, step 5: the preview posts a draft and gets a PDF back, which neither a fetcher nor `useLoaderQuery` can read. The effect became the named hook `useDraftPdf` with one `status`.
+- Task 6: `BLOCK_META` gains `category` and `hasOptions`. Switches that pick a component, or narrow the block union to read one type's fields, stay. The compound `BlockRow` also has `Icon`, `Toggle`, `Remove` and `Required` parts, which every old row repeated. The warning banner uses `Alert variant="warning"`; the preview selection uses the `ring` token, because dark `primary` is white on the white page.
+- Task 8: `TextConfig`'s insert works on a contentEditable range, so the four plain inputs get `VariableInput` with the same handle. It adds no space before a variable, so barcode values such as `SN-{serial}` stay as typed.
 
 ## Dependencies
 

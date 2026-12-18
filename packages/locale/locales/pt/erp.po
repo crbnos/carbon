@@ -15695,8 +15695,17 @@ msgstr "Ocultar documentos e atividade"
 msgid "Hide drawing"
 msgstr "Ocultar desenho"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "Ocultar linhas"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "Ocultar menu"
@@ -30459,6 +30468,12 @@ msgstr "Mostrar Durações"
 msgid "Show fewer"
 msgstr "Mostrar menos"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "Mostrar IDs de itens nas linhas"
 
@@ -30467,6 +30482,9 @@ msgstr "Mostrar atalhos do teclado"
 
 msgid "Show lines"
 msgstr "Mostrar linhas"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "Mostrar menu"

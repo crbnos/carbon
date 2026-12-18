@@ -15695,8 +15695,17 @@ msgstr "दस्तावेज़ और गतिविधि छिपाए
 msgid "Hide drawing"
 msgstr "ड्राइंग छिपाएं"
 
+msgid "Hide Footer"
+msgstr ""
+
+msgid "Hide Header"
+msgstr ""
+
 msgid "Hide lines"
 msgstr "पंक्तियां छुपाएं"
+
+msgid "Hide logo"
+msgstr ""
 
 msgid "Hide menu"
 msgstr "मेन्यू छिपाएँ"
@@ -30459,6 +30468,12 @@ msgstr "अवधि दिखाएं"
 msgid "Show fewer"
 msgstr "कम दिखाएं"
 
+msgid "Show Footer"
+msgstr ""
+
+msgid "Show Header"
+msgstr ""
+
 msgid "Show item IDs on lines"
 msgstr "पंक्तियों पर आइटम ID दिखाएँ"
 
@@ -30467,6 +30482,9 @@ msgstr "कीबोर्ड शॉर्टकट दिखाएँ"
 
 msgid "Show lines"
 msgstr "पंक्तियां दिखाएं"
+
+msgid "Show logo"
+msgstr ""
 
 msgid "Show menu"
 msgstr "मेन्यू दिखाएँ"
