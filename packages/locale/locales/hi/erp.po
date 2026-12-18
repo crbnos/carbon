@@ -4119,6 +4119,9 @@ msgstr "सभी उपयोगकर्ता"
 msgid "All Work Centers"
 msgstr "सभी वर्क सेंटर"
 
+msgid "Allocate job costs proportionally"
+msgstr "जॉब की लागत अनुपात के अनुसार बाँटें"
+
 msgid "Allocated"
 msgstr "आवंटित"
 
@@ -22455,6 +22458,9 @@ msgstr "एक नियंत्रण खाते पर, Carbon अपने
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "एक स्थानांतरण कानबान पर, To भंडारण इकाई के लिए न्यूनतम मात्रा। जब हाथ पर प्लस खुली आने वाली स्थानांतरण इससे नीचे चली जाती है, तो Carbon कानबान मात्रा के लिए एक जारी स्टॉक स्थानांतरण बनाता है।"
+
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "खुली जॉब में “तैयार इकाइयाँ प्राप्त करें” से मौजूदा WIP का एक हिस्सा इन्वेंटरी में जाता है। उदाहरण के लिए, शेष 4 इकाइयों में से 3 प्राप्त करने पर 75% जाता है। यह विकल्प बंद होने पर हर प्राप्ति के साथ पूरा मौजूदा WIP इन्वेंटरी में जाता है।"
 
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "कटओवर दिन पर, नीचे दी गई चेकलिस्ट को क्रम में काम करें। स्वीकृति परीक्षण आपकी स्कोप में शामिल आवश्यकताओं से आते हैं। समर्थन विवरण नीचे हैं।"

@@ -124629,6 +124629,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.proportionalJobReceiptCost"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -125033,6 +125036,9 @@ export default {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
           },
           {
+            $ref: "#/parameters/rowFilter.companySettings.proportionalJobReceiptCost"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -125389,6 +125395,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.companySettings.defaultInvoiceBcc"
+          },
+          {
+            $ref: "#/parameters/rowFilter.companySettings.proportionalJobReceiptCost"
           },
           {
             $ref: "#/parameters/body.companySettings"
@@ -206976,7 +206985,8 @@ export default {
         "language",
         "dateFormat",
         "numberFormat",
-        "defaultInvoiceBcc"
+        "defaultInvoiceBcc",
+        "proportionalJobReceiptCost"
       ],
       properties: {
         id: {
@@ -207590,6 +207600,11 @@ export default {
             type: "string"
           },
           type: "array"
+        },
+        proportionalJobReceiptCost: {
+          default: false,
+          format: "boolean",
+          type: "boolean"
         }
       },
       type: "object"
@@ -275200,6 +275215,12 @@ export default {
     },
     "rowFilter.companySettings.defaultInvoiceBcc": {
       name: "defaultInvoiceBcc",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.companySettings.proportionalJobReceiptCost": {
+      name: "proportionalJobReceiptCost",
       required: false,
       in: "query",
       type: "string"

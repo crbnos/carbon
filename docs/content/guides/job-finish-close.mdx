@@ -32,9 +32,16 @@ A job does not have to finish before its good units go to stock. On a **"Ready"*
 
 Take a job for 20 serial-tracked units. Fifteen pass the final operation and five are on hold. Receive the 15 now. Quality then releases three units and scraps two. Finish the three and receive them. Complete the job at 18: it receives nothing more, because all 18 good units are already in stock. While an issue is still open on a unit that is not received, and nothing else is left to receive, the job cannot complete.
 
-<Callout tone="amber" badge="SAME VALUATION" title="An early receipt takes the job's whole WIP balance, as a completion does.">
-The units you receive first carry all the cost the job has accumulated at that moment. Cost that arrives later goes to the next receipt. If nothing more is received, it stays in WIP until close posts it to Production Variance.
-</Callout>
+By default, each early receipt moves the job's entire positive WIP balance to inventory. To leave a share in WIP for the units still in production, turn on **"Allocate job costs proportionally"** under **Settings → Production → Line Flow**. The setting applies to the company's next early receipts, including those on jobs already in progress. Earlier receipts keep their original costs.
+
+With the setting on, Carbon divides current WIP among the planned units still to receive. Each receipt takes the share for the units it puts in stock.
+
+| Receipt on a job for 20 | WIP before receipt | Cost moved to inventory | WIP left |
+| --- | ---: | ---: | ---: |
+| Receive 15 of 20 | $2,000 | $1,500 | $500 |
+| Add $300 of labor, then receive 2 of the remaining 5 | $800 | $320 | $480 |
+
+**"Complete Job"** still transfers all remaining WIP when it receives units. If Quality scraps the last three and completion receives nothing, the $480 stays in WIP until close posts it to Production Variance.
 
 Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project, and jobs for non-stocked items have no early receipt. Their output is received when the job completes.
 
@@ -43,7 +50,7 @@ Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project
 A make-to-order job links to a <Term>sales order</Term> line but follows the same costing flow as a stock job. Completion receives the output into inventory, and the sales order ships it from inventory. Job completion and shipment are separate postings.
 
 <Callout tone="amber" badge="MTO = MTS, FOR COSTING" title="A make-to-order job receives to stock, then ships from stock.">
-Finished goods never ship directly from a job. Stock and make-to-order jobs both complete into inventory before shipment.
+Finished goods never ship directly from a job. Stock and make-to-order jobs both receive units into inventory before shipment.
 </Callout>
 
 ## Sell it

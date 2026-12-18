@@ -8807,6 +8807,7 @@ export type Database = {
           preventNegativeBackflush: boolean;
           printing: Json | null;
           productLabelSize: string | null;
+          proportionalJobReceiptCost: boolean;
           purchasePriceUpdateTiming: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup: string[] | null;
           qualityIssueTarget: number;
@@ -8925,6 +8926,7 @@ export type Database = {
           preventNegativeBackflush?: boolean;
           printing?: Json | null;
           productLabelSize?: string | null;
+          proportionalJobReceiptCost?: boolean;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup?: string[] | null;
           qualityIssueTarget?: number;
@@ -9042,6 +9044,7 @@ export type Database = {
           preventNegativeBackflush?: boolean;
           printing?: Json | null;
           productLabelSize?: string | null;
+          proportionalJobReceiptCost?: boolean;
           purchasePriceUpdateTiming?: Database["public"]["Enums"]["purchasePriceUpdateTiming"];
           qualityDispatchNotificationGroup?: string[] | null;
           qualityIssueTarget?: number;
