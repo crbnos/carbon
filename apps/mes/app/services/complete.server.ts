@@ -13,6 +13,14 @@ import type { Database } from "@carbon/database";
 import { holdsGate } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { validationError, validator } from "@carbon/form";
+import {
+  checkCompletion,
+  postTrackedCompletion
+} from "@carbon/lib/production/completion";
+import {
+  type FloorRefusal,
+  floorRefusal
+} from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -25,15 +33,11 @@ import {
 import {
   abilityBlockRefusal,
   finishJobOperation,
-  getRequiredScanShortfall,
   insertProductionQuantity
 } from "#/services/operations.service";
 import { autoPrintOperationLabel } from "#/services/printing.server";
 import { checkStrictBackflush } from "#/services/quality.server";
-import {
-  resolveWorkUnit,
-  SELECT_UNIT_FIRST
-} from "#/services/work-unit.server";
+import { resolveWorkUnit } from "#/services/work-unit.server";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 import { insertProductionQuantityIfCurrent } from "./production-quantity.server";
@@ -75,205 +79,68 @@ export async function completeOperationQuantity(
   // The page the operation was opened from; finishing returns there.
   const origin = readOrigin(formData);
 
-  // Get current job operation and production quantities to check if operation will be finished
-  const jobOperation = await serviceRole
-    .from("jobOperation")
-    .select("*")
-    .eq("id", validation.data.jobOperationId)
-    .eq("companyId", companyId)
-    .maybeSingle();
-
-  if (jobOperation.error || !jobOperation.data) {
-    log.error("Job operation not found in company", {
-      companyId,
-      jobOperationId: validation.data.jobOperationId,
-      error: jobOperation.error
-    });
-    return data(
+  // A failure's cause is logged by `error`; a refusal the operator caused has none.
+  const refused = async (refusal: FloorRefusal) =>
+    data(
       {},
       await flash(request, {
-        ...error(jobOperation.error, "Failed to fetch job operation"),
+        ...error(refusal.cause ?? null, refusal.message, {
+          jobOperationId: validation.data.jobOperationId
+        }),
         flash: "error"
       })
     );
-  }
 
-  // A serial completion names the unit the operator scanned or picked, open
-  // here; the server never picks one for them (only the one left).
-  const work = await resolveWorkUnit({
-    client: serviceRole,
+  const checked = await checkCompletion(serviceRole, {
     companyId,
-    operationId: jobOperation.data.id,
-    requestedUnitId: validation.data.trackedEntityId,
-    mode: "require"
+    userId,
+    jobOperationId: validation.data.jobOperationId,
+    quantity: validation.data.quantity,
+    trackingType: validation.data.trackingType || undefined,
+    trackedEntityId: validation.data.trackedEntityId,
+    productionEventIds: [
+      validation.data.setupProductionEventId,
+      validation.data.laborProductionEventId,
+      validation.data.machineProductionEventId
+    ].filter((id): id is string => Boolean(id))
   });
-  if (work.kind === "refuse") {
-    return data(
-      {},
-      await flash(request, { ...error(null, work.message), flash: "error" })
-    );
-  }
-  // A serial Complete form describes the unit the operator was viewing. A
-  // stale or empty selection must not silently complete its only eligible sibling.
-  if (
-    work.kind === "unit" &&
-    work.via !== "named" &&
-    validation.data.trackingType === "Serial"
-  ) {
-    return data(
-      {},
-      await flash(request, {
-        ...error(null, SELECT_UNIT_FIRST),
-        flash: "error"
-      })
-    );
-  }
-  const trackingType =
-    work.kind === "unit"
-      ? ("Serial" as const)
-      : validation.data.trackingType === "Batch"
-        ? ("Batch" as const)
-        : undefined;
-  const trackedEntityId =
-    work.kind === "unit" ? work.unitId : validation.data.trackedEntityId;
+  if (!checked.ok) return refused(checked);
+  const { operation, trackingType, trackedEntityId } = checked;
 
-  const refusal = await abilityBlockRefusal(serviceRole, {
-    operationId: jobOperation.data.id,
-    employeeId: userId,
-    companyId
-  });
-  if (refusal) {
-    return data(
-      {},
-      await flash(request, { ...error(null, refusal), flash: "error" })
-    );
-  }
-
-  // The production event ids ride along into the productionQuantity row and
-  // the issue call; RLS does not check a foreign key's tenant, so verify them.
-  const productionEventIds = [
-    validation.data.setupProductionEventId,
-    validation.data.laborProductionEventId,
-    validation.data.machineProductionEventId
-  ].filter((id): id is string => Boolean(id));
-  if (productionEventIds.length > 0) {
-    const uniqueEventIds = [...new Set(productionEventIds)];
-    const ownedEvents = await serviceRole
-      .from("productionEvent")
-      .select("id")
-      .in("id", uniqueEventIds)
-      .eq("companyId", companyId);
-    if (
-      ownedEvents.error ||
-      (ownedEvents.data ?? []).length !== uniqueEventIds.length
-    ) {
-      log.error("Production event not found in company", {
-        companyId,
-        productionEventIds: uniqueEventIds,
-        error: ownedEvents.error
-      });
-      return data(
-        {},
-        await flash(request, {
-          ...error(ownedEvents.error, "Production event not found"),
-          flash: "error"
-        })
-      );
-    }
-  }
-
-  const shortfall = await getRequiredScanShortfall(serviceRole, {
-    companyId,
-    jobOperationId: jobOperation.data.id,
-    trackedEntityId,
-    parentIsSerial: trackingType === "Serial",
-    quantity: validation.data.quantity
-  });
-  if (shortfall.message) {
-    return data(
-      {},
-      await flash(request, {
-        ...error(null, shortfall.message),
-        flash: "error"
-      })
-    );
-  }
-
-  // Mirror the DB auto-Done predicate (sync_update_job_operation_quantities,
-  // 20260807090629): scrap does NOT count toward targetQuantity — the op is
-  // finished only once GOOD (+ reworked) quantity reaches the target.
-  const totalAccountedQuantity =
-    (jobOperation.data.quantityComplete ?? 0) +
-    (jobOperation.data.quantityReworked ?? 0) +
-    validation.data.quantity;
-
-  const willBeFinished =
-    totalAccountedQuantity >=
-    (jobOperation.data.targetQuantity ??
-      jobOperation.data.operationQuantity ??
-      0);
-
-  if (trackingType === "Serial") {
-    const response = await deps.post(
-      "issue",
-      { companyId, userId },
+  if (trackingType && trackedEntityId) {
+    const posted = await postTrackedCompletion(
       {
-        type: "jobOperationSerialComplete",
-        ...validation.data,
-        trackedEntityId: trackedEntityId!
-      }
-    );
-
-    const newTrackedEntityId = response.data?.newTrackedEntityId as
-      | string
-      | undefined;
-    if (response.error) {
-      return data(
-        {},
-        await flash(request, {
-          ...error(
-            response.error,
-            response.error.message || "Failed to complete job operation"
-          ),
-          flash: "error"
-        })
-      );
-    }
-
-    // Print the entity that was just completed, not the new reserved one
-    const completedEntityId = trackedEntityId;
-
-    // Auto-print the unit label at the first or last operation (autoPrintOperationLabel decides)
-    const printEntityId = completedEntityId || newTrackedEntityId;
-    if (printEntityId) {
-      await autoPrintOperationLabel({
-        serviceRole,
-        trackedEntityId: printEntityId,
-        jobOperationId: jobOperation.data.id,
-        jobMakeMethodId: jobOperation.data.jobMakeMethodId,
-        workCenterId: jobOperation.data.workCenterId ?? undefined,
-        companyId,
-        userId
-      });
-    }
-
-    if (willBeFinished) {
-      const finishOperation = await finishJobOperation(serviceRole, {
-        jobOperationId: jobOperation.data.id,
-        userId,
-        companyId
-      });
-
-      if (finishOperation.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(finishOperation.error, "Failed to finish operation"),
-            flash: "error"
+        post: (input) => deps.post("issue", { companyId, userId }, input),
+        finish: async (jobOperationId) => {
+          const finished = await finishJobOperation(serviceRole, {
+            jobOperationId,
+            userId,
+            companyId
+          });
+          return finished.error
+            ? floorRefusal("internal", "Failed to finish operation", {
+                cause: finished.error
+              })
+            : { ok: true as const, warning: null };
+        },
+        // At the first or last operation (autoPrintOperationLabel decides).
+        printLabel: ({ trackedEntityId, operation }) =>
+          autoPrintOperationLabel({
+            serviceRole,
+            trackedEntityId,
+            jobOperationId: operation.id,
+            jobMakeMethodId: operation.jobMakeMethodId,
+            workCenterId: operation.workCenterId ?? undefined,
+            companyId,
+            userId
           })
-        );
-      }
+      },
+      { ...checked, trackingType, trackedEntityId },
+      validation.data
+    );
+    if (!posted.ok) return refused(posted);
 
+    if (posted.done) {
       return redirect(
         origin ?? path.to.operations,
         await flash(request, {
@@ -283,79 +150,17 @@ export async function completeOperationQuantity(
       );
     }
 
-    // Not finished: complete this unit and let the client (useOperation for the
-    // operation view, AssemblyView for assembly ops) decide how to advance —
-    // auto-select the next unit on the first operation, or open the scan/select
-    // picker on later operations. Returning data (instead of redirecting to a
-    // specific next unit) keeps the just-completed unit in the URL and revalidates
-    // the loader, so the client is the single advancement authority and nothing
-    // races it. The `{ completed: true }` marker lets AssemblyView tell a
-    // successful completion apart from a failure (which returns an empty `{}`).
-    return data(
-      { completed: true },
-      await flash(request, {
-        ...success("Completed"),
-        flash: "success"
-      })
-    );
-  } else if (trackingType === "Batch") {
-    const response = await deps.post(
-      "issue",
-      { companyId, userId },
-      {
-        type: "jobOperationBatchComplete",
-        ...validation.data,
-        trackedEntityId: validation.data.trackedEntityId!
-      }
-    );
-
-    if (response.error) {
+    if (trackingType === "Serial") {
+      // Not finished: the client (useOperation for the operation view,
+      // AssemblyView for assembly ops) decides how to advance: the next unit
+      // on the first operation, or the scan/select picker on later ones.
+      // Returning data keeps the just-completed unit in the URL and
+      // revalidates the loader, so nothing races the client. `completed`
+      // tells AssemblyView a success from a failure (an empty `{}`).
       return data(
-        {},
+        { completed: true },
         await flash(request, {
-          ...error(
-            response.error,
-            response.error.message || "Failed to complete job operation"
-          ),
-          flash: "error"
-        })
-      );
-    }
-
-    // Auto-print the unit label at the first or last operation (autoPrintOperationLabel decides)
-    if (validation.data.trackedEntityId) {
-      await autoPrintOperationLabel({
-        serviceRole,
-        trackedEntityId: validation.data.trackedEntityId,
-        jobOperationId: jobOperation.data.id,
-        jobMakeMethodId: jobOperation.data.jobMakeMethodId,
-        workCenterId: jobOperation.data.workCenterId ?? undefined,
-        companyId,
-        userId
-      });
-    }
-
-    if (willBeFinished) {
-      const finishOperation = await finishJobOperation(serviceRole, {
-        jobOperationId: jobOperation.data.id,
-        userId,
-        companyId
-      });
-
-      if (finishOperation.error) {
-        return data(
-          {},
-          await flash(request, {
-            ...error(finishOperation.error, "Failed to finish operation"),
-            flash: "error"
-          })
-        );
-      }
-
-      return redirect(
-        origin ?? path.to.operations,
-        await flash(request, {
-          ...success("Operation finished successfully"),
+          ...success("Completed"),
           flash: "success"
         })
       );
@@ -411,7 +216,7 @@ export async function completeOperationQuantity(
       } catch (err) {
         log.error("Failed to record production quantity", {
           companyId,
-          jobOperationId: jobOperation.data.id,
+          jobOperationId: operation.id,
           error: err
         });
         return data(
@@ -425,7 +230,7 @@ export async function completeOperationQuantity(
       if (!inserted) {
         log.info("Completion skipped: the unit is already recorded", {
           companyId,
-          jobOperationId: jobOperation.data.id,
+          jobOperationId: operation.id,
           expectedQuantityComplete
         });
         return data({ alreadyRecorded: true });
@@ -476,9 +281,9 @@ export async function completeOperationQuantity(
       );
     }
 
-    if (willBeFinished) {
+    if (checked.willFinish) {
       const finishOperation = await finishJobOperation(serviceRole, {
-        jobOperationId: jobOperation.data.id,
+        jobOperationId: operation.id,
         userId,
         companyId
       });
