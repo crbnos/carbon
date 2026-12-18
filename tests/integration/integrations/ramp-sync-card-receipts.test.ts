@@ -23,7 +23,8 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const RECEIPT_URL = "https://files.ramp.test/receipts/receipt.jpg?Signature=s";
-const RECEIPT_NAME = "Ramp card receipt 0a1b2c3d - receipt.jpg";
+const RECEIPT_NAME =
+  "Ramp card receipt 0a1b2c3d-0000-0000-0000-000000000001 - receipt.jpg";
 
 /** A received order known to Ramp, with one card charge matched to it in Ramp. */
 async function chargedOrder(...args: Parameters<typeof createReceivedOrder>) {
@@ -178,7 +179,7 @@ describe("A card charge matched to a Carbon purchase order in Ramp", () => {
     expect(await t.run()).toEqual({ created: 1, reconfirmed: 1, failed: 0 });
     expect((await t.documents()).map((document) => document.name)).toEqual([
       RECEIPT_NAME,
-      "Ramp card receipt 9f8e7d6c - second.pdf"
+      "Ramp card receipt 9f8e7d6c-0000-0000-0000-000000000002 - second.pdf"
     ]);
   });
 });
@@ -288,5 +289,8 @@ describe("A receipt that could not be stored", () => {
 
     expect(await t.run()).toEqual({ created: 1, reconfirmed: 0, failed: 0 });
     expect(await t.documents()).toHaveLength(1);
+    // The retry writes over the first run's file rather than leaving a second.
+    const path = `${t.companyId}/${t.folder}/${RECEIPT_NAME}`;
+    expect(api.uploads.map(decodeURIComponent)).toEqual([path, path]);
   });
 });

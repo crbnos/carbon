@@ -5,8 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { rampReceiptFileName } from "../receipts";
 
+const RECEIPT_ID = "0193f2aa-1111-2222-3333-444455556666";
+const named = (file: string) => `Ramp card receipt ${RECEIPT_ID} - ${file}`;
+
 const receipt = (path: string) => ({
-  id: "0193f2aa-1111-2222-3333-444455556666",
+  id: RECEIPT_ID,
   receipt_url: `https://files.ramp.test/receipts/${path}?Expires=1&Signature=s`
 });
 
@@ -15,18 +18,15 @@ const receipt = (path: string) => ({
 describe("rampReceiptFileName", () => {
   it("keeps the uploaded name behind the receipt's id", () => {
     expect(rampReceiptFileName(receipt("IMG_0042.jpg"), "image/jpeg")).toBe(
-      "Ramp card receipt 0193f2aa - IMG_0042.jpg"
+      named("IMG_0042.jpg")
     );
   });
 
   it.each([
-    ["image/png", "Ramp card receipt 0193f2aa - scan.png"],
-    [
-      "application/pdf; charset=binary",
-      "Ramp card receipt 0193f2aa - scan.pdf"
-    ],
-    ["application/octet-stream", "Ramp card receipt 0193f2aa - scan"],
-    [null, "Ramp card receipt 0193f2aa - scan"]
+    ["image/png", named("scan.png")],
+    ["application/pdf; charset=binary", named("scan.pdf")],
+    ["application/octet-stream", named("scan")],
+    [null, named("scan")]
   ])(
     "adds the extension a %s download names when the upload had none",
     (type, name) => {
@@ -36,7 +36,7 @@ describe("rampReceiptFileName", () => {
 
   it("names a receipt whose address ends in nothing", () => {
     expect(rampReceiptFileName(receipt(""), "image/jpeg")).toBe(
-      "Ramp card receipt 0193f2aa - receipt.jpg"
+      named("receipt.jpg")
     );
   });
 });

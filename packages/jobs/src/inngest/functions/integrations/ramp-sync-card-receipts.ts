@@ -28,6 +28,7 @@ import {
   rampReceiptFileName
 } from "@carbon/ee/ramp.server";
 import { getLogger } from "@carbon/logger";
+import { chunkArray } from "@carbon/utils/arrays";
 import { now } from "@internationalized/date";
 import { downloadRampFile, storeRampFile } from "./ramp-sync-files";
 import { recordRampFamilyError } from "./ramp-sync-observability";
@@ -99,21 +100,24 @@ async function loadChargedOrders(
   }));
 }
 
-/** The receipts of one charge Carbon already stored, by their Ramp id. */
+/** Of these receipts, the ones Carbon already stored, by their Ramp id. */
 async function loadStoredReceiptIds(
   ctx: RampSyncContext,
   receiptIds: string[]
 ): Promise<Set<string>> {
-  if (receiptIds.length === 0) return new Set();
-  const rows = await ctx.db
-    .selectFrom("externalIntegrationMapping")
-    .select("externalId")
-    .where("companyId", "=", ctx.companyId)
-    .where("integration", "=", "ramp")
-    .where("entityType", "=", RAMP_CARD_RECEIPT_ENTITY)
-    .where("externalId", "in", receiptIds)
-    .execute();
-  return new Set(rows.map((row) => row.externalId!));
+  const stored = new Set<string>();
+  for (const batch of chunkArray([...new Set(receiptIds)], 100)) {
+    const rows = await ctx.db
+      .selectFrom("externalIntegrationMapping")
+      .select("externalId")
+      .where("companyId", "=", ctx.companyId)
+      .where("integration", "=", "ramp")
+      .where("entityType", "=", RAMP_CARD_RECEIPT_ENTITY)
+      .where("externalId", "in", batch)
+      .execute();
+    for (const row of rows) stored.add(row.externalId!);
+  }
+  return stored;
 }
 
 /** One charge's receipts. Ramp's filter is checked, not trusted. */
@@ -211,37 +215,40 @@ export async function syncRampOrderCardReceipts(
         ctx,
         page.filter((order) => isRampEntityInScope(entityId, order.entity_id))
       );
+      const found: { order: ChargedOrder; receipt: RampReceipt }[] = [];
       for (const order of orders) {
         for (const transactionId of order.transactionIds) {
-          const receipts = await readChargeReceipts(ramp, transactionId);
-          const stored = await loadStoredReceiptIds(
-            ctx,
-            receipts.map((receipt) => receipt.id)
-          );
-          for (const receipt of receipts) {
-            if (stored.has(receipt.id)) {
-              result.reconfirmed += 1;
-              continue;
-            }
-            try {
-              await storeReceipt(ctx, order, receipt);
-              stored.add(receipt.id);
-              result.created += 1;
-            } catch (error) {
-              logger.error("Ramp card receipt was not stored", {
-                companyId: ctx.companyId,
-                receiptId: receipt.id,
-                purchaseOrderId: order.orderId,
-                error
-              });
-              failed.push({
-                id: receipt.id,
-                message: `The receipt of a card charge on purchase order ${order.readableId} was not stored: ${
-                  error instanceof Error ? error.message : String(error)
-                }`
-              });
-            }
+          for (const receipt of await readChargeReceipts(ramp, transactionId)) {
+            found.push({ order, receipt });
           }
+        }
+      }
+      const stored = await loadStoredReceiptIds(
+        ctx,
+        found.map(({ receipt }) => receipt.id)
+      );
+      for (const { order, receipt } of found) {
+        if (stored.has(receipt.id)) {
+          result.reconfirmed += 1;
+          continue;
+        }
+        try {
+          await storeReceipt(ctx, order, receipt);
+          stored.add(receipt.id);
+          result.created += 1;
+        } catch (error) {
+          logger.error("Ramp card receipt was not stored", {
+            companyId: ctx.companyId,
+            receiptId: receipt.id,
+            purchaseOrderId: order.orderId,
+            error
+          });
+          failed.push({
+            id: receipt.id,
+            message: `The receipt of a card charge on purchase order ${order.readableId} was not stored: ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          });
         }
       }
     }

@@ -226,7 +226,9 @@ const ENTITY_LABELS: Record<string, string> = {
   rampFamily: "Ramp Sync",
   // A vendor of Ramp a person has to match, by its id there.
   rampVendor: "Ramp Vendor",
-  billPostingDate: "Bill Posting Date"
+  billPostingDate: "Bill Posting Date",
+  // A receipt file of a card charge on an order, by its id in Ramp.
+  cardReceipt: "Card Receipt"
 };
 
 /**
