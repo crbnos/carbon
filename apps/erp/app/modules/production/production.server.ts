@@ -1215,7 +1215,7 @@ export const completeJob = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
 
-    const scans = await getJobCompletionScanShortfall(ctx.asSystem.supabase, {
+    const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
       companyId,
       jobId,
       quantityComplete
