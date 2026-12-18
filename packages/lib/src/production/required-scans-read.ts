@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The required-scan check (`companySettings.requireTrackedMaterialsIssued`):
-// one read of the tracked materials an operation completion needs issued,
-// for the MES completions and the ERP's `completeOperation`.
+// one read of the tracked materials a completion needs issued, for the MES
+// completions and the ERP's `completeOperation` and `completeJob`.
 
 import { type Database, fetchAllByIds } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
@@ -13,6 +13,7 @@ import {
   batchRequiredScanMessage,
   firstOpenOperationIds,
   issuedByJobMaterial,
+  jobCompletionScanShortfall,
   netTrackedInputs,
   requiredScanMessage,
   requiredScanShortfall
@@ -352,6 +353,99 @@ export async function getBatchRequiredScanShortfall(
       args.members.map((member, index) => ({
         label: member.label,
         rows: result.data[index]?.rows ?? []
+      }))
+    ),
+    error: null
+  };
+}
+
+/**
+ * When the company requires tracked materials to be issued, the message that
+ * refuses a job-level completion to a cumulative `quantityComplete` while any
+ * serial or batch material is issued short of what the backflush would take
+ * for it. The backflush skips tracked materials and the remainder sweep then
+ * returns their picked lots, so without this gate the job completes with its
+ * tracked parts back on the shelf. A failed read refuses.
+ */
+export async function getJobCompletionScanShortfall(
+  client: SupabaseClient<Database>,
+  args: { companyId: string; jobId: string; quantityComplete: number }
+): Promise<{ message: string | null; error: unknown | null }> {
+  const { companyId, jobId, quantityComplete } = args;
+  const fail = (what: string, error: unknown) => {
+    log.error("getJobCompletionScanShortfall: a read failed", {
+      read: what,
+      companyId,
+      jobId,
+      error
+    });
+    return { message: REQUIRED_SCAN_CHECK_FAILED, error };
+  };
+
+  const [settings, job] = await Promise.all([
+    client
+      .from("companySettings")
+      .select("requireTrackedMaterialsIssued")
+      .eq("id", companyId)
+      .maybeSingle(),
+    client
+      .from("job")
+      .select("quantity")
+      .eq("id", jobId)
+      .eq("companyId", companyId)
+      .maybeSingle()
+  ]);
+  if (settings.error) return fail("reading company settings", settings.error);
+  if (!settings.data?.requireTrackedMaterialsIssued) {
+    return { message: null, error: null };
+  }
+  if (job.error) return fail("reading the job", job.error);
+  // A missing job is refused by the completion itself.
+  if (!job.data) return { message: null, error: null };
+
+  // The same lines `backflush_job_materials` would take, less the untracked.
+  // Paged: a kit can hold more tracked lines than the row cap.
+  const materials = await fetchAllByIds([jobId], (batch) =>
+    client
+      .from("jobMaterial")
+      .select("id, itemId, estimatedQuantity, quantityIssued")
+      .in("jobId", batch)
+      .eq("companyId", companyId)
+      .in("itemType", ["Material", "Part", "Consumable"])
+      .neq("methodType", "Make to Order")
+      .or("requiresSerialTracking.eq.true,requiresBatchTracking.eq.true")
+      .order("id")
+  );
+  if (materials.error)
+    return fail("reading tracked materials", materials.error);
+
+  const short = jobCompletionScanShortfall({
+    materials: materials.data ?? [],
+    jobQuantity: Number(job.data.quantity ?? 0),
+    quantityComplete
+  });
+  if (short.length === 0) return { message: null, error: null };
+
+  const items = await client
+    .from("item")
+    .select("id, readableId, readableIdWithRevision")
+    .in("id", [...new Set(short.map((row) => row.material.itemId))])
+    .eq("companyId", companyId);
+  if (items.error) return fail("reading item ids", items.error);
+  const readableIdById = new Map(
+    (items.data ?? []).map((item) => [
+      item.id,
+      item.readableIdWithRevision ?? item.readableId
+    ])
+  );
+
+  return {
+    message: requiredScanMessage(
+      short.map((row) => ({
+        itemReadableId:
+          readableIdById.get(row.material.itemId) ?? row.material.itemId,
+        issued: row.issued,
+        required: row.required
       }))
     ),
     error: null

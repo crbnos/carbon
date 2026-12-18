@@ -34,7 +34,10 @@ import {
   recordInspectionResult as recordResult,
   resolveInspectionTarget
 } from "@carbon/lib/production/inspection-results";
-import { getRequiredScanShortfall } from "@carbon/lib/production/required-scans-read";
+import {
+  getJobCompletionScanShortfall,
+  getRequiredScanShortfall
+} from "@carbon/lib/production/required-scans-read";
 import { JOB_PAUSED_REFUSAL } from "@carbon/lib/production/shop-floor";
 import * as timer from "@carbon/lib/production/timer";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
@@ -1177,7 +1180,9 @@ export const closeJob = defineServiceFn({
  * job's own), backflushes materials, rolls up cost and, for a Make to Asset
  * job, creates the fixed assets. It refuses a quantity of zero or below what
  * was received, a fractional quantity on a serial job, and the Make to Asset
- * rules; its message says what to fix (a `rule` error). Units it takes that
+ * rules; its message says what to fix (a `rule` error). When the company
+ * requires tracked materials issued, it refuses while a serial or batch
+ * material is issued short of its share of `quantityComplete`. Units it takes that
  * have no serial number yet (a deferred serial number timing) are numbered by
  * the same function, so a refused completion spends no numbers. Then the
  * picked material the job did not consume is returned to the warehouse; a
@@ -1209,6 +1214,17 @@ export const completeJob = defineServiceFn({
   ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
+
+    const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
+      companyId,
+      jobId,
+      quantityComplete
+    });
+    if (scans.message) {
+      return scans.error
+        ? new InternalFailure({ message: scans.message, cause: scans.error })
+        : new RuleRefusal({ message: scans.message });
+    }
 
     // It must NOT write job.quantityShipped: that column is advanced only by
     // post-shipment, and the shipment builder ships quantityComplete less it.
