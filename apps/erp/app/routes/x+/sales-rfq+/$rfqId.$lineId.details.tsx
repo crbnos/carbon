@@ -25,7 +25,7 @@ import {
   getOpportunityLineDocuments,
   getSalesRFQ,
   getSalesRFQLine,
-  upsertSalesRFQLine
+  updateSalesRFQLine
 } from "~/modules/sales/sales.service";
 import type { SalesRFQ } from "~/modules/sales/types";
 import {
@@ -109,7 +109,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id, ...d } = validation.data;
 
-  const updateLine = await upsertSalesRFQLine(client, {
+  const updateLine = await updateSalesRFQLine(client, {
     id: lineId,
     ...d,
     updatedBy: userId,

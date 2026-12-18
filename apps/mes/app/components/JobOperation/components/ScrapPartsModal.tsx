@@ -10,6 +10,7 @@ import { Hidden, ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Button,
+  Combobox,
   cn,
   IconButton,
   Input,
@@ -217,12 +218,12 @@ function useScrapTicket(
         }
   );
   // A tracked part scrapped by count also needs its replacement scanned in.
-  const anyTracked = counted.some((u) => u.entity || u.part.isTracked);
+  const anyTracked = counted.some((u) => u.entity || u.part.trackingType);
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
   // A hint only: the posting refuses the shelf for any other part.
   const canPickShelf =
     counted.length > 0 &&
-    counted.every((u) => !u.entity && shelfReplacementAllowed(u.part));
+    counted.every((u) => shelfReplacementAllowed(u.entity ?? u.part));
 
   return {
     units,
@@ -334,7 +335,25 @@ function ScrapPartsForm({
     ticketReasons
   } = useScrapReasonChoice();
 
-  const missing = useMissingStep(total, reasonId, replacement);
+  // The batch taken off the shelf for each scrapped batch, by tile.
+  const [taken, setTaken] = useState<Record<string, string>>({});
+  const shelfBatches =
+    replacement === "Shelf" ? counted.filter((u) => u.entity) : [];
+  const postedLines =
+    replacement === "Shelf"
+      ? lines.map((line, i) =>
+          counted[i].entity
+            ? { ...line, replacementTrackedEntityId: taken[counted[i].key] }
+            : line
+        )
+      : lines;
+
+  const missing = useMissingStep(
+    total,
+    reasonId,
+    replacement,
+    shelfBatches.some((u) => !taken[u.key])
+  );
 
   const action = useScrapAction({
     reasonId,
@@ -353,7 +372,7 @@ function ScrapPartsForm({
     >
       <Hidden name="jobOperationId" value={operationId} />
       <Hidden name="idempotencyKey" value={idempotencyKey} />
-      <Hidden name="lines" value={JSON.stringify(lines)} />
+      <Hidden name="lines" value={JSON.stringify(postedLines)} />
       <Hidden name="scrapReasonId" value={reasonId ?? ""} />
       <Hidden name="replacement" value={replacement ?? ""} />
       <ModalHeader className="mb-3">
@@ -419,6 +438,16 @@ function ScrapPartsForm({
                   onPick={setPickedReplacement}
                 />
               )}
+              {shelfBatches.length > 0 && (
+                <TicketTakenBatches
+                  units={shelfBatches}
+                  operationId={operationId}
+                  taken={taken}
+                  onTake={(key, id) =>
+                    setTaken((prev) => ({ ...prev, [key]: id }))
+                  }
+                />
+              )}
             </div>
 
             <div className="flex flex-col gap-2 border-t bg-card p-4 md:p-5">
@@ -481,12 +510,14 @@ function useScrapAction({
 function useMissingStep(
   total: number,
   reasonId: string | null,
-  replacement: Replacement | null
+  replacement: Replacement | null,
+  batchToScan: boolean
 ) {
   const { t } = useLingui();
   if (total === 0) return t`Tap the ruined parts`;
   if (!reasonId) return t`Say why`;
   if (!replacement) return t`Say who gets the replacement`;
+  if (batchToScan) return t`Scan the batch you took`;
   return null;
 }
 
@@ -633,6 +664,91 @@ function TicketReplacement({
         </Tile>
       </div>
     </Section>
+  );
+}
+
+/**
+ * The batch the operator took off the shelf for each scrapped batch: scanned
+ * or picked from the item's lots here, each shown with its bin. The posting
+ * issues it to the unit from that bin.
+ */
+function TicketTakenBatches({
+  units,
+  operationId,
+  taken,
+  onTake
+}: {
+  units: Unit[];
+  operationId: string;
+  taken: Record<string, string>;
+  onTake: (key: string, trackedEntityId: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Section title={t`Batch you took`}>
+      {units.map((unit) => (
+        <TakenBatch
+          key={unit.key}
+          unit={unit}
+          operationId={operationId}
+          value={taken[unit.key] ?? ""}
+          onChange={(id) => onTake(unit.key, id)}
+        />
+      ))}
+    </Section>
+  );
+}
+
+function TakenBatch({
+  unit,
+  operationId,
+  value,
+  onChange
+}: {
+  unit: Unit;
+  operationId: string;
+  value: string;
+  onChange: (trackedEntityId: string) => void;
+}) {
+  const { t } = useLingui();
+  const lots = useLoaderQuery<{
+    data: {
+      id: string;
+      readableId: string | null;
+      status: string | null;
+      quantity: number;
+      storageUnitName: string | null;
+    }[];
+  }>(path.to.api.batchNumbers(unit.part.itemId, operationId));
+  const replaced = unit.entity!.readableId;
+  const options = (lots.data?.data ?? [])
+    .filter(
+      (lot) =>
+        lot.status === "Available" && lot.id !== unit.entity!.trackedEntityId
+    )
+    .map((lot) => ({
+      value: lot.id,
+      label: lot.readableId ?? lot.id,
+      helper: [
+        lot.storageUnitName ?? t`Location not known`,
+        t`${lot.quantity} available`
+      ].join(" · ")
+    }));
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm text-muted-foreground">
+        <Trans>
+          {unit.part.readableId} for {replaced}
+        </Trans>
+      </span>
+      <Combobox
+        aria-label={t`Batch taken for ${replaced}`}
+        placeholder={t`Scan or pick the batch`}
+        value={value}
+        onChange={onChange}
+        options={options}
+      />
+    </div>
   );
 }
 

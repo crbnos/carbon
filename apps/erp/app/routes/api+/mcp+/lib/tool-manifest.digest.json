@@ -1541,7 +1541,7 @@
     {"name":"sales_createSalesReturnOrderCredit","classification":"WRITE","schema":"7d3fa8a003a5","response":"00404e686415","permission":"invoicing.creditMemos:create+view","paginates":false},
     {"name":"sales_createSalesRfq","classification":"WRITE","schema":"5a13db64af98","response":"0c1a1b93cca3","permission":"sales.rfqs:create+view","paginates":false},
     {"name":"sales_createSalesRFQ","classification":"WRITE","schema":"aa8fe0d57d22","response":"8394fbabd845","permission":"sales.rfqs:create+view","paginates":false},
-    {"name":"sales_createSalesRFQLine","classification":"WRITE","schema":"889e4dd96104","response":"3797626bd17e","permission":"sales.rfqs:create+view","paginates":false},
+    {"name":"sales_createSalesRFQLine","classification":"WRITE","schema":"7296053bc963","response":"3797626bd17e","permission":"sales.rfqs:create+view","paginates":false},
     {"name":"sales_createSalesRule","classification":"WRITE","schema":"df252fdd1e3a","response":"3797626bd17e","permission":"sales.salesRules:create+view","paginates":false},
     {"name":"sales_deleteContractFunding","classification":"DESTRUCTIVE","schema":"5c1c28888eb0","response":"3797626bd17e","permission":"sales.serviceContracts:create+delete+update+view","paginates":false},
     {"name":"sales_deleteContractLaborRate","classification":"DESTRUCTIVE","schema":"3797626bd17e","response":"3797626bd17e","permission":"sales.serviceContracts:create+update+view","paginates":false},

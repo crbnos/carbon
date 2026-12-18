@@ -24,7 +24,7 @@ import {
   getSupplierQuote,
   getSupplierQuoteLine,
   getSupplierQuoteLinePrices,
-  upsertSupplierQuoteLine
+  updateSupplierQuoteLine
 } from "~/modules/purchasing/purchasing.service";
 import type {
   SupplierQuote,
@@ -124,22 +124,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id: _id, ...d } = validation.data;
 
-  const updateSupplierQuoteLine = await upsertSupplierQuoteLine(client, {
+  const updatedLine = await updateSupplierQuoteLine(client, {
     id: lineId,
     ...d,
     updatedBy: userId,
     customFields: setCustomFields(formData)
   });
 
-  if (updateSupplierQuoteLine.error) {
+  if (updatedLine.error) {
     throw redirect(
       path.to.supplierQuoteLine(id, lineId),
       await flash(
         request,
-        error(
-          updateSupplierQuoteLine.error,
-          "Failed to update supplierQuote line"
-        )
+        error(updatedLine.error, "Failed to update supplierQuote line")
       )
     );
   }

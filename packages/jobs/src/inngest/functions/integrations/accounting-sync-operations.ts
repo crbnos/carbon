@@ -42,6 +42,7 @@ import {
   countedAttempts,
   enqueueSyncOperation,
   failOperation,
+  getAttachmentFollowUp,
   getAttemptedEntityIds,
   getJournalEntrySyncEntityId,
   getJournalPostingPolicyDecision,
@@ -953,6 +954,70 @@ export function getSyncOperationCloseDecision(
 }
 
 /**
+ * Queue a document's files after the document reached the ledger
+ * (`getAttachmentFollowUp`): the drain's next claim sends them. Best effort:
+ * the document is already closed, so a failed enqueue is logged and the
+ * files wait for "Send files for earlier documents".
+ */
+async function enqueueAttachmentFollowUp(
+  args: {
+    client: SupabaseClient<Database>;
+    companyId: string;
+    integration: string;
+    provider: SyncProvider;
+    integrationMetadata: unknown;
+  },
+  operation: SyncOperation,
+  decision: SyncOperationCloseDecision
+): Promise<void> {
+  const entityType = getAttachmentFollowUp({
+    entityType: operation.entityType,
+    direction: operation.direction,
+    outcome: decision.outcome,
+    externalId:
+      decision.outcome === "completed" ? decision.externalId : undefined,
+    integrationMetadata: args.integrationMetadata,
+    providerSupports: (candidate) =>
+      SyncFactory.supports(args.provider.id, candidate)
+  });
+  if (!entityType) return;
+
+  try {
+    const { error } = await enqueueSyncOperation(args.client, {
+      companyId: args.companyId,
+      integration: args.integration,
+      entityType,
+      entityId: operation.entityId,
+      direction: "push-to-accounting",
+      // Follows the document's completed push, so the cooldown never holds it.
+      trigger: "reconcile",
+      idempotencyKey: getSyncOperationIdempotencyKey({
+        entityType,
+        entityId: operation.entityId,
+        direction: "push-to-accounting",
+        scope: `after:${operation.id}:${operation.attemptCount}`
+      }),
+      createdBy: operation.createdBy
+    });
+    if (error) {
+      logger.error("Could not queue a document's files for the ledger", {
+        companyId: args.companyId,
+        entityType,
+        entityId: operation.entityId,
+        error
+      });
+    }
+  } catch (error) {
+    logger.error("Queueing a document's files for the ledger threw", {
+      companyId: args.companyId,
+      entityType,
+      entityId: operation.entityId,
+      error
+    });
+  }
+}
+
+/**
  * Drain the ledger for one company + integration: claim Pending (and stale
  * In Flight) operations, run the same entity syncers the entry points used
  * to call directly, and close every claimed operation out. Claimed rows are
@@ -1182,6 +1247,7 @@ export async function drainSyncOperations(args: {
             });
           } else if (closed.data) {
             summary[decision.outcome]++;
+            await enqueueAttachmentFollowUp(args, operation, decision);
           }
         }
 

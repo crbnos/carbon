@@ -239,7 +239,8 @@ import {
   designatedApproverId,
   resolveAccountingPeriod,
   upsertExternalLink,
-  updateSortOrder
+  updateSortOrder,
+  withItemDescription
 } from "../shared/shared.service";
 import type {
   leasePaymentValidator,
@@ -4152,7 +4153,7 @@ export async function upsertPurchaseOrderLine(
     );
   }
 
-  const [existing, delivery] = await Promise.all([
+  const [existing, delivery, described] = await Promise.all([
     client
       .from("purchaseOrderLine")
       .select("sortOrder")
@@ -4162,9 +4163,11 @@ export async function upsertPurchaseOrderLine(
       .select("receiptRequestedDate, receiptPromisedDate")
       .eq("id", normalized.purchaseOrderId)
       .eq("companyId", normalized.companyId)
-      .maybeSingle()
+      .maybeSingle(),
+    withItemDescription(client, normalized.companyId, normalized)
   ]);
   if (delivery.error) return { data: null, error: delivery.error };
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -4175,7 +4178,7 @@ export async function upsertPurchaseOrderLine(
     .from("purchaseOrderLine")
     .insert([
       {
-        ...normalized,
+        ...described.data,
         requiredDate:
           normalized.requiredDate ??
           delivery.data?.receiptRequestedDate ??
@@ -5427,33 +5430,38 @@ export async function updateSupplierQuote(
     .single();
 }
 
-export async function upsertSupplierQuoteLine(
+export function updateSupplierQuoteLine(
   client: SupabaseClient<Database>,
-  supplierQuoteLine:
-    | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
-) {
-  if ("id" in supplierQuoteLine) {
-    return client
-      .from("supplierQuoteLine")
-      .update(sanitize(supplierQuoteLine))
-      .eq("id", supplierQuoteLine.id)
-      .select("id")
-      .single();
+  supplierQuoteLine: Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
+    id: string;
+    updatedBy: string;
+    customFields?: NonNullable<Json>;
   }
-
-  const existing = await client
+) {
+  return client
     .from("supplierQuoteLine")
-    .select("sortOrder")
-    .eq("supplierQuoteId", supplierQuoteLine.supplierQuoteId);
+    .update(sanitize(supplierQuoteLine))
+    .eq("id", supplierQuoteLine.id)
+    .select("id")
+    .single();
+}
+
+export async function insertSupplierQuoteLine(
+  client: SupabaseClient<Database>,
+  supplierQuoteLine: Omit<z.infer<typeof supplierQuoteLineValidator>, "id"> & {
+    companyId: string;
+    createdBy: string;
+    customFields?: NonNullable<Json>;
+  }
+) {
+  const [existing, described] = await Promise.all([
+    client
+      .from("supplierQuoteLine")
+      .select("sortOrder")
+      .eq("supplierQuoteId", supplierQuoteLine.supplierQuoteId),
+    withItemDescription(client, supplierQuoteLine.companyId, supplierQuoteLine)
+  ]);
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -5464,8 +5472,8 @@ export async function upsertSupplierQuoteLine(
     .from("supplierQuoteLine")
     .insert([
       {
-        ...supplierQuoteLine,
-        description: supplierQuoteLine.description ?? "",
+        ...described.data,
+        description: described.data.description ?? "",
         sortOrder: maxSortOrder + 1
       }
     ])
@@ -5767,48 +5775,44 @@ export async function upsertPurchasingRFQ(
     .single();
 }
 
-export async function upsertPurchasingRFQLine(
+type PurchasingRfqLineWrite = {
+  purchasingRfqId: string;
+  itemId: string;
+  description?: string;
+  quantity: number[];
+  purchaseUnitOfMeasureCode: string;
+  inventoryUnitOfMeasureCode: string;
+  conversionFactor?: number;
+  order: number;
+  companyId: string;
+  customFields?: NonNullable<Json>;
+};
+
+export function updatePurchasingRFQLine(
   client: SupabaseClient<Database>,
-  purchasingRfqLine:
-    | {
-        purchasingRfqId: string;
-        itemId: string;
-        description?: string;
-        quantity: number[];
-        purchaseUnitOfMeasureCode: string;
-        inventoryUnitOfMeasureCode: string;
-        conversionFactor?: number;
-        order: number;
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      }
-    | {
-        id: string;
-        purchasingRfqId: string;
-        itemId: string;
-        description?: string;
-        quantity: number[];
-        purchaseUnitOfMeasureCode: string;
-        inventoryUnitOfMeasureCode: string;
-        conversionFactor?: number;
-        order: number;
-        companyId: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      }
+  purchasingRfqLine: PurchasingRfqLineWrite & { id: string; updatedBy: string }
 ) {
-  if ("id" in purchasingRfqLine) {
-    return client
-      .from("purchasingRfqLine")
-      .update(sanitize(purchasingRfqLine))
-      .eq("id", purchasingRfqLine.id)
-      .select("id")
-      .single();
-  }
   return client
     .from("purchasingRfqLine")
-    .insert([purchasingRfqLine])
+    .update(sanitize(purchasingRfqLine))
+    .eq("id", purchasingRfqLine.id)
+    .select("id")
+    .single();
+}
+
+export async function insertPurchasingRFQLine(
+  client: SupabaseClient<Database>,
+  purchasingRfqLine: PurchasingRfqLineWrite & { createdBy: string }
+) {
+  const described = await withItemDescription(
+    client,
+    purchasingRfqLine.companyId,
+    purchasingRfqLine
+  );
+  if (described.error) return { data: null, error: described.error };
+  return client
+    .from("purchasingRfqLine")
+    .insert([described.data])
     .select("id")
     .single();
 }

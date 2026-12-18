@@ -382,7 +382,9 @@ import {
   designatedApproverId,
   invokeCreate,
   invokePosting,
-  updateSortOrder
+  takesItemDescription,
+  updateSortOrder,
+  withItemDescription
 } from "~/modules/shared/shared.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
@@ -1781,6 +1783,13 @@ export function insertDraftPurchaseInvoiceLine(
       .insertInto("purchaseInvoiceLine")
       .values((eb) => ({
         ...line,
+        description: takesItemDescription(line)
+          ? eb
+              .selectFrom("item")
+              .select("name")
+              .where("id", "=", line.itemId!)
+              .where("companyId", "=", line.companyId)
+          : line.description,
         sortOrder: eb
           .selectFrom("purchaseInvoiceLine")
           .select(sql<number>`coalesce(max("sortOrder"), 0) + 1`.as("next"))
@@ -2259,11 +2268,15 @@ export async function upsertSalesInvoiceLine(
       .single();
   }
 
-  const existing = await client
-    .from("salesInvoiceLine")
-    .select("sortOrder")
-    .eq("invoiceId", line.invoiceId)
-    .eq("companyId", line.companyId);
+  const [existing, described] = await Promise.all([
+    client
+      .from("salesInvoiceLine")
+      .select("sortOrder")
+      .eq("invoiceId", line.invoiceId)
+      .eq("companyId", line.companyId),
+    withItemDescription(client, line.companyId, line)
+  ]);
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -2272,7 +2285,9 @@ export async function upsertSalesInvoiceLine(
 
   return client
     .from("salesInvoiceLine")
-    .insert([{ ...line, ...servicePeriod, sortOrder: maxSortOrder + 1 }])
+    .insert([
+      { ...described.data, ...servicePeriod, sortOrder: maxSortOrder + 1 }
+    ])
     .select("id")
     .single();
 }

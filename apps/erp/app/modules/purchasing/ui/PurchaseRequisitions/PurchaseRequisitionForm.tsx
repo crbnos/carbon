@@ -76,7 +76,7 @@ const PurchaseRequisitionForm = ({
               <VStack spacing={4}>
                 <Item
                   name="itemId"
-                  label={t`Part`}
+                  label={t`Item`}
                   type="Item"
                   validItemTypes={["Part", "Material", "Tool", "Consumable"]}
                   replenishmentSystem="Buy"

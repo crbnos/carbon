@@ -39,6 +39,14 @@ export const SyncFactory = {
     registries[providerId] = { ...registries[providerId], ...registry };
   },
 
+  /** Whether the provider has a syncer for the entity type. */
+  supports(
+    providerId: SyncProviderID,
+    entityType: AccountingEntityType
+  ): boolean {
+    return registries[providerId]?.[entityType] !== undefined;
+  },
+
   /**
    * Instantiates the correct Syncer class based on the Provider and the
    * Entity Type from context.
