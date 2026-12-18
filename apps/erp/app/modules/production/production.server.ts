@@ -1294,6 +1294,95 @@ export const completeJob = defineServiceFn({
 });
 
 /**
+ * Receive a job's finished units to inventory and leave the job open.
+ *
+ * @remarks
+ * `quantityComplete` is CUMULATIVE, as it is for `completeJob`: the total the
+ * job has received after this call. `receive_finished_job_output` receives the
+ * difference from what was already received, so a repeated call at the same
+ * quantity receives nothing. The job keeps its status, its operations, its
+ * running timers, its picked material and its kanban; completing it later
+ * receives only what is left.
+ *
+ * It receives finished output only. A serial job gives the serials its final
+ * operations name, in receipt order, less those a quality issue holds; an
+ * untracked job gives the good quantity its final operations report. It
+ * refuses more than that, a job that is not Ready, In Progress or Paused, and
+ * a batch-tracked, Make to Asset, consume-to-project or non-stocked job: those
+ * are received by `completeJob`. When the company requires tracked materials
+ * issued, it refuses while a serial or batch material is issued short of its
+ * share of `quantityComplete`.
+ *
+ * `expectedReceiptPreview` and `expectedUnitIds` are the dialog's snapshot
+ * (`getJobReceiptPreview`). The call is refused when the job changed after it
+ * was taken.
+ *
+ * @mcp
+ */
+export const receiveJobOutput = defineServiceFn({
+  input: z.object({
+    jobId: z.string(),
+    expectedUnitIds: z.array(z.string()).optional(),
+    expectedReceiptPreview: z.string().optional(),
+    quantityComplete: z.number().min(0),
+    locationId: z.string().optional(),
+    storageUnitId: z.string().optional()
+  }),
+  permission: { "production.jobs": "Edit" },
+
+  async run(
+    ctx,
+    {
+      jobId,
+      quantityComplete,
+      locationId,
+      storageUnitId,
+      expectedUnitIds,
+      expectedReceiptPreview
+    }
+  ) {
+    const companyId = ctx.company.id;
+
+    const scans = await getJobCompletionScanShortfall(ctx.asCaller.supabase, {
+      companyId,
+      jobId,
+      quantityComplete
+    });
+    if (scans.message) {
+      return scans.error
+        ? new InternalFailure({ message: scans.message, cause: scans.error })
+        : new RuleRefusal({ message: scans.message });
+    }
+
+    const previewed =
+      expectedReceiptPreview !== undefined || expectedUnitIds !== undefined;
+    const rpc = await ctx.asCaller.supabase.rpc("receive_finished_job_output", {
+      p_job_id: jobId,
+      p_quantity_complete: quantityComplete,
+      p_company_id: companyId,
+      p_user_id: ctx.auditUserId,
+      p_expected_preview: expectedReceiptPreview,
+      p_expected_unit_ids: expectedUnitIds,
+      p_storage_unit_id: storageUnitId,
+      p_location_id: locationId
+    });
+    if (rpc.error) {
+      return new RuleRefusal({
+        message:
+          previewed && classify(rpc.error)?.kind === "contention"
+            ? "The finished units available for this receipt changed. Reopen the Receive finished units dialog and review the units."
+            : rpc.error.message || "Failed to receive finished units",
+        cause: rpc.error
+      });
+    }
+
+    // The job is still open: its picked material stays picked and no
+    // completion is counted. completeJob does both when the job completes.
+    return { jobId };
+  }
+});
+
+/**
  * Release a batch's Draft / Planned member jobs.
  *
  * @remarks

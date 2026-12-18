@@ -116910,6 +116910,19 @@ export type Database = {
           supplierName: string;
         }[];
       };
+      receive_finished_job_output: {
+        Args: {
+          p_company_id: string;
+          p_expected_preview?: string;
+          p_expected_unit_ids?: string[];
+          p_job_id: string;
+          p_location_id?: string;
+          p_quantity_complete: number;
+          p_storage_unit_id?: string;
+          p_user_id: string;
+        };
+        Returns: undefined;
+      };
       recompute_service_line_fulfillment: {
         Args: {
           p_company_id: string;
