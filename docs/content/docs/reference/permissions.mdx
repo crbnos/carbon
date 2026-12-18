@@ -64,6 +64,8 @@ A person without View on a page does not see it in the MES menu, and opening its
 These two screens list picking-list data, so they also need View on **Inventory → Picking Lists**. Without it they stay hidden even with their MES page checked. The permission grid notes this under both pages.
 </Callout>
 
+Adding or removing stock from the MES (**Add Inventory**, **Remove Inventory**, and **Add stock** on a delivery) changes inventory levels, so it needs Edit on **Inventory → Quantities**, the same level the ERP asks for an inventory adjustment. Without it those buttons are hidden.
+
 Employee types that existed before the MES module was added hold View on every MES page, so nobody lost a screen. A new employee type starts with **MES** checked at View, which you can uncheck before saving. The Console Operator type gets View on every MES page when console mode creates it; edit that type under **Users → Employee Types** to hide screens from every console operator.
 
 ## Personal overrides and bulk edits
@@ -165,6 +167,9 @@ Saving clears the cached access of the person, or of everyone on an edited type.
 
 ### A screen is missing from the MES menu
 The person has None on that page of the **MES** module, through their employee type or a personal override. Line feed and Material requests also need View on **Inventory → Picking Lists**. Opening a hidden screen's address redirects with "Access Denied". In console mode, the menu follows the pinned operator's levels, not the station account's. A person with no MES page sees "No MES screens are shared with you. Ask your admin for access." when they open the MES. The pages are `mes.schedule`, `mes.assigned`, `mes.active`, `mes.recent`, `mes.jobs`, `mes.maintenance`, `mes.picking`, `mes.service`, `mes.inspections`, `mes.lineFeed` and `mes.materialRequests` (module enum `Mes`).
+
+### Add Inventory is missing from the MES
+Adding or removing stock needs Edit on **Inventory → Quantities**. Below it, **Add Inventory**, **Remove Inventory** and a delivery's **Add stock** are hidden. In console mode they follow the pinned operator's level.
 
 ### The Operators screen isn't there
 **Users → Operators** (shop-floor PIN accounts) shows only when console mode is enabled for the company. Without it, there is no place to add PIN operators; regular users are invited by email under **Accounts** instead.

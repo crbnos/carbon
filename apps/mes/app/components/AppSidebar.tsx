@@ -54,7 +54,10 @@ import {
   useMatches,
   useNavigate
 } from "react-router";
-import { useAllowedQueues } from "#/hooks/useAllowedQueues";
+import {
+  useAllowedQueues,
+  useCanAdjustInventory
+} from "#/hooks/useAllowedQueues";
 import type { Location } from "#/services/types";
 import { MES_NAV_SHORTCUTS } from "#/shortcuts";
 import type { PinnedInUser } from "#/types";
@@ -114,6 +117,7 @@ export function AppSidebar({
   const { optimisticLocation } = useLocationSwitch(location);
   // With no queue shared, an empty Operations group leaves a stray divider.
   const hasQueues = useAllowedQueues().length > 0;
+  const canAdjustInventory = useCanAdjustInventory();
 
   const queues = (
     <QueueLinks
@@ -145,10 +149,12 @@ export function AppSidebar({
   );
   const tools = (
     <>
-      <NavRailGroup label={t`Inventory Adjustments`}>
-        <AdjustInventory add={true} />
-        <AdjustInventory add={false} />
-      </NavRailGroup>
+      {canAdjustInventory ? (
+        <NavRailGroup label={t`Inventory Adjustments`}>
+          <AdjustInventory add={true} />
+          <AdjustInventory add={false} />
+        </NavRailGroup>
+      ) : null}
       <NavRailGroup label={t`Tools`}>
         <EndShift />
         <Suggestion />

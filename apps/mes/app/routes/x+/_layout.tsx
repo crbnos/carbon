@@ -94,6 +94,7 @@ import { userContext } from "#/context";
 import { useIdle } from "#/hooks";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
+import { ADJUST_INVENTORY_GATE } from "#/services/inventory.service";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -288,10 +289,14 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       companyId
     );
   // The menu follows the acting user: on a console, the pinned operator.
-  const queues = allowedQueues(
+  const actingPermissions =
     effectiveUserId === userId
       ? sessionClaims.permissions
-      : (await getUserClaims(effectiveUserId, companyId)).permissions,
+      : (await getUserClaims(effectiveUserId, companyId)).permissions;
+  const queues = allowedQueues(actingPermissions, companyId);
+  const canAdjustInventory = holdsGate(
+    actingPermissions,
+    ADJUST_INVENTORY_GATE,
     companyId
   );
 
@@ -342,6 +347,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
     queues,
+    canAdjustInventory,
     company,
     companies: companies.data ?? [],
     consoleEnabled,

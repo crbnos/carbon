@@ -8,8 +8,16 @@ import type { QueueKey } from "#/utils/queues";
 
 const NONE: QueueKey[] = [];
 
+type ShellAccess = { queues: QueueKey[]; canAdjustInventory: boolean };
+
 /** The queues the acting user may open, as the MES shell loader worked them out. */
 export function useAllowedQueues(): QueueKey[] {
-  const data = useRouteData<{ queues: QueueKey[] }>(path.to.authenticatedRoot);
+  const data = useRouteData<ShellAccess>(path.to.authenticatedRoot);
   return data?.queues ?? NONE;
+}
+
+/** Whether the acting user may add or remove stock (Add Inventory, Add stock). */
+export function useCanAdjustInventory(): boolean {
+  const data = useRouteData<ShellAccess>(path.to.authenticatedRoot);
+  return data?.canAdjustInventory ?? false;
 }
