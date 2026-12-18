@@ -70,6 +70,7 @@ import {
 } from "@carbon/ee/onshape.server";
 import { isIntegrationWhitelisted } from "@carbon/ee/plan";
 import { requireFeature } from "@carbon/ee/plan.server";
+import { rampBillPaymentAccountsShown } from "@carbon/ee/ramp.server";
 import { LEDGER_FAMILY_KEYS, type LedgerFamilyKey } from "@carbon/ee/sync";
 import { STRIPE_SECRET_KEY } from "@carbon/env";
 import { validationError, validator } from "@carbon/form";
@@ -631,6 +632,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // stored connection).
   if (integrationId === "rillet") {
     flattenedMetadata = unfoldRilletCredentials(flattenedMetadata);
+  }
+  // A push-only Ramp install shows the accounts its bill payments come out of,
+  // including the ones from an earlier mode that it falls back to.
+  if (integrationId === "ramp") {
+    flattenedMetadata = {
+      ...flattenedMetadata,
+      ...rampBillPaymentAccountsShown(flattenedMetadata)
+    };
   }
 
   // (Ramp's account-mapping `dynamicOptions` are computed above, before the
