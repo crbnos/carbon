@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 ## Where to start reading
 
 - Every path to Ready: `releaseJobs`, which ends in `releaseCheckedJobs` (`production.server.ts`).
-- Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory` (`production.server.ts`).
+- Receipt of finished units: `completeJob`, then SQL `complete_job_to_inventory`; on an open job `receiveJobOutput`, then `receive_finished_job_output` (`production.server.ts`).
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).

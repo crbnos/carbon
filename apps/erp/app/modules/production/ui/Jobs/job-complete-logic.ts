@@ -2,14 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Pure logic for the job Complete dialog. No JSX or lingui, so it can be unit
-// tested directly (apps/erp/app/modules/production/ui/Jobs/job-complete-logic.test.ts).
+// Pure logic for the job Complete dialog and the Receive finished units dialog.
+// No JSX or lingui, so it can be unit tested directly
+// (apps/erp/app/modules/production/ui/Jobs/job-complete-logic.test.ts).
 //
 // The completed quantity is CUMULATIVE: complete_job_to_inventory receives the
 // difference between it and what the job has already received. Everything here
 // works on the units the job has not received yet, so the dialog and the
 // database always agree on which units a completion takes.
 
+import { round } from "@carbon/database/precision";
 import type { JobReceiptTracking, JobSerialUnit } from "../../types";
 
 export type { JobSerialUnit } from "../../types";
@@ -329,7 +331,13 @@ export function getTrackedReceiptQuantity(
     choice,
     quantity:
       choice.mode === "locked"
-        ? getFinishedQuantity(eligible, issuedEntityIds)
+        ? // A received unit that was scrapped in stock or put on hold since is
+          // no longer counted as finished, and the database refuses a
+          // completion below what the job received.
+          Math.max(
+            getFinishedQuantity(eligible, issuedEntityIds),
+            receipts.quantityReceivedToInventory
+          )
         : getDefaultSerialCompleteQuantity({
             finishedUnreceivedQuantity: getFinishedUnreceivedQuantity(
               eligible,
@@ -343,5 +351,203 @@ export function getTrackedReceiptQuantity(
                 ? choice.serials.length
                 : choice.receivableCount
           })
+  };
+}
+
+// The receipt order of receive_finished_job_output and complete_job_to_inventory:
+// finished units (Available on the shop floor, or issued since) first, then
+// reserved ones.
+function receiptRank(
+  entity: JobSerialUnit,
+  issuedEntityIds: ReadonlySet<string>
+) {
+  return isFinished(entity, issuedEntityIds)
+    ? 0
+    : entity.status === "Reserved"
+      ? 1
+      : 2;
+}
+
+/**
+ * The serials a receipt that leaves the job open can take, in the order
+ * receive_finished_job_output takes them: only single units the final
+ * operations name as finished (`finishedAtTerminal`), less the units a quality
+ * issue holds and the units the job already received.
+ *
+ * Unlike getReceivableSerialUnits it also returns a unit with no serial number:
+ * the receipt names every unit it takes by id, so it never locks.
+ */
+export function getFinishedReceivableSerialUnits(
+  trackedEntities: (JobSerialUnit & { held?: boolean })[],
+  receivedEntityIds: ReadonlySet<string> = new Set(),
+  issuedEntityIds: ReadonlySet<string> = new Set()
+): JobSerialUnit[] {
+  // A stable sort keeps the database's serial-number, creation-time and id
+  // order within a rank. Browser collation can disagree with the receipt SQL.
+  return trackedEntities
+    .filter(
+      (entity) =>
+        entity.finishedAtTerminal === true &&
+        !entity.held &&
+        Number(entity.quantity) === 1 &&
+        isUnreceived(entity, receivedEntityIds, issuedEntityIds)
+    )
+    .sort(
+      (a, b) =>
+        receiptRank(a, issuedEntityIds) - receiptRank(b, issuedEntityIds)
+    );
+}
+
+/**
+ * What the Receive finished units dialog offers. `maxReceive` is this
+ * receipt's part, not the cumulative total: the most the dialog accepts on top
+ * of `priorReceived`.
+ *
+ * - `serial`: `finishedUnits` are the serials the receipt takes, in order. It
+ *   offers none while `unattributablePrior` (an earlier receipt names no
+ *   serial) or `inconsistent` (the final operations disagree on the finished
+ *   serials) holds.
+ * - `untracked`: the good quantity the final operations report, less what the
+ *   job received. It can be a fraction.
+ */
+export type EarlyReceiptSummary =
+  | {
+      tracking: "serial";
+      finishedUnits: JobSerialUnit[];
+      maxReceive: number;
+      priorReceived: number;
+      inconsistent: boolean;
+      unattributablePrior: boolean;
+    }
+  | { tracking: "untracked"; maxReceive: number; priorReceived: number };
+
+/**
+ * What a job can receive while it stays open, or null for a job that is
+ * received only when it completes: batch-tracked, Make to Asset,
+ * consume-to-project or non-stocked. receive_finished_job_output refuses the
+ * same jobs.
+ */
+export function getEarlyReceiptSummary(
+  receipts: Pick<
+    JobReceiptSnapshot,
+    | "tracking"
+    | "trackedEntityIds"
+    | "issuedTrackedEntityIds"
+    | "quantityReceivedToInventory"
+  >
+): EarlyReceiptSummary | null {
+  const { tracking } = receipts;
+  if (
+    !receiptHasTrackedOutput(tracking) ||
+    tracking.requiresBatchTracking ||
+    tracking.fixedAssetId ||
+    tracking.fixedAssetClassId
+  ) {
+    return null;
+  }
+  const priorReceived = receipts.quantityReceivedToInventory;
+
+  if (!tracking.requiresSerialTracking) {
+    return {
+      tracking: "untracked",
+      maxReceive: Math.max(
+        round((tracking.reportedFinishedQuantity ?? 0) - priorReceived),
+        0
+      ),
+      priorReceived
+    };
+  }
+
+  const inconsistent = Boolean(tracking.finishedSerialsInconsistent);
+  const unattributablePrior = (tracking.unattributablePriorQuantity ?? 0) > 0;
+  const finishedUnits = getFinishedReceivableSerialUnits(
+    tracking.trackedEntities,
+    new Set(receipts.trackedEntityIds),
+    new Set(receipts.issuedTrackedEntityIds)
+  );
+  return {
+    tracking: "serial",
+    finishedUnits,
+    maxReceive: inconsistent || unattributablePrior ? 0 : finishedUnits.length,
+    priorReceived,
+    inconsistent,
+    unattributablePrior
+  };
+}
+
+/** The cumulative quantity an early receipt posts: receiveJobOutput takes the
+ * job's total received after the call, as completeJob does. */
+export function getEarlyReceiptCumulativeQuantity(
+  priorReceived: number,
+  quantityToReceive: number
+): number {
+  return round(priorReceived + quantityToReceive);
+}
+
+/** Why the Receive dialog cannot post a quantity. */
+export type EarlyReceiptRefusal =
+  | "notOffered"
+  | "unattributablePrior"
+  | "inconsistent"
+  | "nothingFinished"
+  | "quantity";
+
+/**
+ * Why the Receive dialog cannot post `quantityToReceive`, or null when it can.
+ * A hint only: receive_finished_job_output refuses the same receipts.
+ */
+export function getEarlyReceiptRefusal(
+  summary: EarlyReceiptSummary | null,
+  quantityToReceive: number
+): EarlyReceiptRefusal | null {
+  if (!summary) return "notOffered";
+  if (summary.tracking === "serial") {
+    if (summary.unattributablePrior) return "unattributablePrior";
+    if (summary.inconsistent) return "inconsistent";
+  }
+  if (!(summary.maxReceive > 0)) return "nothingFinished";
+  if (
+    !(quantityToReceive > 0) ||
+    quantityToReceive > summary.maxReceive ||
+    (summary.tracking === "serial" && !Number.isInteger(quantityToReceive))
+  ) {
+    return "quantity";
+  }
+  return null;
+}
+
+/**
+ * Values the Receive dialog posts for `quantityToReceive` more units, or null
+ * for a job with no early receipt. `expectedReceiptPreview` is the early
+ * receipt's own hash (`earlyReceiptPreview`), never the Complete dialog's:
+ * receiveJobOutput refuses the other as stale. `units` are the serials the
+ * receipt takes and the dialog lists; null for an untracked job, which names
+ * none.
+ */
+export function getEarlyReceiptConfirmation(
+  receipts: Pick<
+    JobReceiptSnapshot,
+    | "tracking"
+    | "trackedEntityIds"
+    | "issuedTrackedEntityIds"
+    | "quantityReceivedToInventory"
+    | "earlyReceiptPreview"
+  >,
+  quantityToReceive: number
+) {
+  const summary = getEarlyReceiptSummary(receipts);
+  if (!summary) return null;
+  return {
+    expectedReceiptPreview: receipts.earlyReceiptPreview,
+    quantityComplete: getEarlyReceiptCumulativeQuantity(
+      summary.priorReceived,
+      quantityToReceive
+    ),
+    units:
+      summary.tracking === "serial"
+        ? Number.isInteger(quantityToReceive) && quantityToReceive > 0
+          ? summary.finishedUnits.slice(0, quantityToReceive)
+          : []
+        : null
   };
 }

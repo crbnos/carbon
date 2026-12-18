@@ -4334,6 +4334,9 @@ msgstr "Автоматическая операция, написанная до
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "Автоматизация, которую вы создаете на холсте: один триггер, затем шаги, которые проверяют условия, ищут записи и действуют — уведомляя кого-то, создавая или обновляя запись или вызывая внешний URL."
 
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "Более раннее поступление было оформлено до того, как у единиц появились серийные номера, поэтому готовые единицы нельзя сопоставить с ним. Завершите производственный заказ, чтобы оприходовать остальное."
+
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "Элемент, отмеченный как компонент бизнеса (R&D) для отчетов налога на R&D. Он содержит собственную стоимость и стоимость элементов ниже него, вплоть до следующего компонента бизнеса."
 
@@ -9301,6 +9304,9 @@ msgstr "Исправить Количество"
 msgid "Correct Stock Movement"
 msgstr "Исправить Движение Запаса"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "Исправьте количество завершённых единиц или серийные номера на последних операциях, затем откройте этот диалог снова."
+
 msgid "Corrected Quantity"
 msgstr "Исправленное Количество"
 
@@ -9505,6 +9511,9 @@ msgstr "Не удалось загрузить единицы хранения, 
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Не удалось загрузить предпросмотр поступления. Откройте окно «Завершить» заново и попробуйте еще раз."
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "Не удалось загрузить предварительный просмотр поступления. Откройте диалог «Оприходовать готовые единицы» заново и повторите попытку."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "Не удалось загрузить то, что выполнялось на {workCenterName}."
@@ -14858,6 +14867,9 @@ msgstr "Готовая продукция"
 
 msgid "Finished Goods (default)"
 msgstr "Готовая продукция (по умолчанию)"
+
+msgid "Finished units received"
+msgstr "Готовые единицы оприходованы"
 
 msgid "finishes"
 msgstr "Дополнительное вычитание в первый год, произведённое до начала обычного графика МАКРС."
@@ -21483,6 +21495,9 @@ msgstr "Нет выводов"
 msgid "No finished operations with clocked time in this range"
 msgstr "Нет завершенных операций с отмеченным временем за выбранный период"
 
+msgid "No finished units ready to receive"
+msgstr "Нет готовых единиц для оприходования"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "Ни одно основное средство не было приобретено до даты переходу."
 
@@ -22981,6 +22996,9 @@ msgstr "Только сотрудники с навыком {processName} мог
 
 msgid "Only empty, open periods can be deleted."
 msgstr "Удалять можно только пустые открытые периоды."
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "Пока производственный заказ открыт, можно оприходовать только годный выпуск, подтверждённый на последней операции. Сначала подтвердите его или используйте «Завершить», чтобы завершить производственный заказ."
 
 msgid "Only if it differs from the customer name"
 msgstr "Только если отличается от имени покупателя"
@@ -26210,6 +26228,9 @@ msgstr "Количество к кредитованию по строке {line
 msgid "Quantity to pick of {0}"
 msgstr "Количество к отбору: {0}"
 
+msgid "Quantity to Receive"
+msgstr "Количество к приёмке"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "Количество к возврату для {itemReadableId}"
 
@@ -26515,6 +26536,9 @@ msgstr "Готовы к завершению"
 msgid "ready to keep or revert"
 msgstr "готово к сохранению или восстановлению"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "Готово к приемке: {readyQuantity}. Уже принято: {receivedQuantity} из {jobQuantity}."
+
 msgid "Ready: due to pay"
 msgstr "Готов: к оплате"
 
@@ -26662,6 +26686,12 @@ msgstr "Получить {0} в инвентарь"
 
 msgid "Receive against a PO and update inventory"
 msgstr "Получить товар по заказу и обновить инвентарь"
+
+msgid "Receive finished units"
+msgstr "Оприходовать готовые единицы"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "Оприходовать готовые единицы на склад. Производственный заказ и его операции остаются открытыми."
 
 msgid "Receive Payment"
 msgstr "Получить платеж"
@@ -30154,6 +30184,9 @@ msgstr "Отслеживание по серийным номерам"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Производственные заказы с учётом по серийным номерам должны завершаться целыми единицами."
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "Производственные заказы с серийным учётом необходимо оприходовать целыми единицами."
 
 msgid "Serial/Batch #"
 msgstr "Серийный номер/Партия №"
@@ -33961,6 +33994,9 @@ msgstr "Исходный файл модели больше недоступен
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "Исходящий документ проведения, который выводит товары из запаса покупателю, проводя COGS по пути."
 
+msgid "The output of this job is received when the job is completed."
+msgstr "Выпуск этого производственного заказа оприходуется при его завершении."
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "Внешние поставщики, которые выполняют этот процесс; каждый получает строку входных данных по ценообразованию и сроку поставки в форме процесса поставщика."
 
@@ -34274,6 +34310,9 @@ msgstr "выбранный класс"
 
 msgid "The serial numbers were applied"
 msgstr "Серийные номера присвоены"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "Серийные записи последних операций не соответствуют их количествам"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "Задача обслуживания открывается при проведении квитанции."
@@ -35044,6 +35083,9 @@ msgstr "Этот проект не имеет активов в процессе
 
 msgid "this purchase order"
 msgstr "этот заказ поставщику"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "Это количество уже принято. Завершение производственного заказа ничего больше не принимает."
 
 msgid "This Quarter"
 msgstr "Этот квартал"
@@ -36778,6 +36820,9 @@ msgstr "Использовать другой адрес электронной 
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "Использовать завершённую под-сборку на этом шаге"
+
+msgid "Use Complete for this job"
+msgstr "Используйте «Завершить» для этого производственного заказа"
 
 msgid "Use Current View"
 msgstr "Использовать текущий просмотр"
