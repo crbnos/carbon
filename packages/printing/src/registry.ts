@@ -50,6 +50,14 @@ export const documentTypeRegistry = [
     description: "Labels for shelves, bins, and storage locations"
   },
   {
+    id: "partialIdTag",
+    displayName: "Partial ID Tag",
+    sourceDocuments: ["PartialIdTag"],
+    builtInRenderer: "zpl" as const,
+    defaultFormat: "zpl" as const,
+    description: "Container tags for a job's finished quantity"
+  },
+  {
     id: "packingSlip",
     displayName: "Packing Slip",
     sourceDocuments: ["PackingSlip"],

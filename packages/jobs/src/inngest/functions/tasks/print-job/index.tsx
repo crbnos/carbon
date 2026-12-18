@@ -33,6 +33,7 @@ import {
   type KanbanCardItem,
   resolveKanbanData,
   resolvePackingSlipData,
+  resolvePartialIdTagData,
   resolveSalesInvoiceData,
   resolveStorageUnitData,
   resolveTrackedEntityData
@@ -235,6 +236,20 @@ async function resolveDocumentItems(
         readableId: resolved?.readableId ?? null
       };
     }
+    case "partialIdTag": {
+      const resolved = await resolvePartialIdTagData(
+        client,
+        sourceDocumentId,
+        companyId
+      );
+      return {
+        docs: resolved.items.map((item) => ({
+          type: "partialIdTag" as const,
+          item
+        })),
+        readableId: resolved.readableId
+      };
+    }
     case "packingSlip": {
       const resolved = await resolvePackingSlipData(
         client,
@@ -281,6 +296,10 @@ function describeDocument(
     case "kanbanCard":
       if (doc.item.itemId) parts.push(doc.item.itemId);
       parts.push(KANBAN_CARD_NAMES[doc.item.action]);
+      break;
+    case "partialIdTag":
+      parts.push(doc.item.itemReadableId);
+      parts.push(`${doc.item.containerNumber} of ${doc.item.containerCount}`);
       break;
     case "storageUnitLabel":
     case "packingSlip":

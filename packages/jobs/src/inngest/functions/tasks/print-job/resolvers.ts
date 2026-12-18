@@ -4,12 +4,17 @@
 
 import type { Database } from "@carbon/database";
 import { getPickingListTravelerEntities } from "@carbon/database/travelers";
-import { type KanbanLabelAction, kanbanLabelCode } from "@carbon/documents/zpl";
+import {
+  type KanbanLabelAction,
+  kanbanLabelCode,
+  type PartialIdTagLabelItem
+} from "@carbon/documents/zpl";
 import { ERP_URL } from "@carbon/env";
 import {
   loadPackingSlipDocument,
   type PackingSlipPDFProps
 } from "@carbon/lib/packing-slip-document.server";
+import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
 import {
   loadSalesInvoiceDocument,
   type SalesInvoicePDFProps
@@ -133,6 +138,24 @@ export async function resolveStorageUnitData(
     items: [{ name: unit.name, id: unit.id }],
     readableId: unit.name
   };
+}
+
+/** One tag's label. A void tag throws, so its reprint fails in the print queue. */
+export async function resolvePartialIdTagData(
+  client: SupabaseClient<Database>,
+  sourceDocumentId: string,
+  companyId: string
+): Promise<ResolvedData<PartialIdTagLabelItem>> {
+  const [tag] = await loadPartialIdTagLabels(client, {
+    companyId,
+    ids: [sourceDocumentId]
+  });
+  if (!tag) throw new Error(`Partial ID tag ${sourceDocumentId} not found`);
+  if (tag.status === "Void") {
+    throw new Error(`Partial ID tag ${tag.partialIdTagId} is void`);
+  }
+  const { status: _status, ...item } = tag;
+  return { items: [item], readableId: tag.partialIdTagId };
 }
 
 async function queryTrackedEntities(
