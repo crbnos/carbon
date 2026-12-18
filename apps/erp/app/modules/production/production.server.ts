@@ -17,7 +17,6 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { fetchAllByIds, type Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
-import { jobOperationStatus } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { scrapAllowance } from "@carbon/database/precision";
 import {
@@ -36,6 +35,10 @@ import {
   resolveInspectionTarget
 } from "@carbon/lib/production/inspection-results";
 import * as materialIssue from "@carbon/lib/production/material-issue";
+import {
+  quantityStepOrderRefusal,
+  setJobOperationStatus as setOperationStatus
+} from "@carbon/lib/production/operation-status";
 import {
   getJobCompletionScanShortfall,
   getRequiredScanShortfall
@@ -3698,10 +3701,14 @@ export const reorderJobOperations = defineServiceFn({
  * Set a job operation's status; marking it Done can complete the job.
  *
  * @remarks
- * Marking it Done may complete the job (a database trigger), so the picked
- * material the operation (or the job) did not consume is then returned to the
- * warehouse; a failure there leaves the status changed and is returned as
- * `warning`.
+ * Refused as the shop floor refuses it: In Progress on a Paused job, In
+ * Progress or Done while a direct predecessor is unfinished under step order
+ * Block (In Progress is allowed once time is on the operation), and Done while
+ * required tracked parts are not scanned. Setting the status it already has
+ * succeeds without a write. Marking it Done may complete the job (a database
+ * trigger), so the picked material the operation (or the job) did not consume
+ * is then returned to the warehouse; a failure there leaves the status changed
+ * and is returned as `warning`.
  *
  * @mcp
  */
@@ -3710,10 +3717,26 @@ export const setJobOperationStatus = defineServiceFn({
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, { id, status }) {
+    const companyId = ctx.company.id;
+    if (status === "Done") {
+      // As the MES Mark as Done does: the required parts must be scanned.
+      const scans = await getRequiredScanShortfall(ctx.asSystem.supabase, {
+        companyId,
+        jobOperationId: id,
+        parentIsSerial: false,
+        quantity: 0
+      });
+      if (scans.message) {
+        return scans.error
+          ? new InternalFailure({ message: scans.message, cause: scans.error })
+          : new RuleRefusal({ message: scans.message });
+      }
+    }
+
     const updatedResult = await Result.tryPromise({
       try: () =>
-        service.setJobOperationStatusLocked(ctx.asSystem.pg, {
-          companyId: ctx.company.id,
+        setOperationStatus(ctx.asSystem.pg, {
+          companyId,
           userId: ctx.auditUserId,
           id,
           status
@@ -3727,24 +3750,10 @@ export const setJobOperationStatus = defineServiceFn({
       });
     }
     const updated = updatedResult.value;
-    if (!updated) {
-      const current = await ctx.asCaller.supabase
-        .from("jobOperation")
-        .select("status")
-        .eq("id", id)
-        .eq("companyId", ctx.company.id)
-        .maybeSingle();
-      if (current.error) {
-        return new InternalFailure({
-          message: "Failed to update status",
-          cause: current.error
-        });
-      }
-      if (!current.data)
-        return new NotFoundRefusal({ message: "Operation not found" });
-      return new RuleRefusal({
-        message: jobOperationStatus.refusal(current.data.status, status)
-      });
+    if (!updated.ok) {
+      return updated.reason === "notFound"
+        ? new NotFoundRefusal({ message: updated.message })
+        : new RuleRefusal({ message: updated.message });
     }
 
     if (status === "Done") {
@@ -6208,7 +6217,9 @@ export const assignProductionPlanningActions = defineServiceFn({
  *
  * @remarks
  * Refused when the operation's job is locked (Completed, Closed or
- * Cancelled). A scrap reason is kept only on Scrap. A back-office entry: the
+ * Cancelled), and a good or rework quantity is refused while a direct
+ * predecessor is unfinished under step order Block, since reaching the target
+ * sets the operation Done. A scrap reason is kept only on Scrap. A back-office entry: the
  * work event says it came from the ERP, not the shop floor.
  *
  * @mcp
@@ -6235,6 +6246,13 @@ export const createProductionQuantity = defineServiceFn({
       return new NotFoundRefusal({ message: "Operation not found" });
     if (isJobLocked(operation.data.job?.status)) {
       return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+    }
+    if (quantity.type !== "Scrap") {
+      const outOfOrder = await quantityStepOrderRefusal(ctx.asSystem.pg, {
+        companyId,
+        jobOperationIds: [quantity.jobOperationId]
+      });
+      if (outOfOrder) return new RuleRefusal({ message: outOfOrder });
     }
 
     const scrapReasonId =
