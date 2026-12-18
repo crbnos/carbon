@@ -689,6 +689,10 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // duplicates (Intuit fault 6240) and caps names at 100 characters.
   "NAME_EXISTS",
   "NAME_TOO_LONG",
+  // A pulled customer or vendor with no link matches several Carbon records
+  // by name or email. Nothing is created; a person makes one match, then
+  // Retry.
+  "PARTY_MATCH_AMBIGUOUS",
   // Decision-time Warnings (recorded at enqueue by the posting policy):
   // a doc-represented journal whose backing document sync is off, a
   // journals-mode family whose document sync is contradictorily on, and a

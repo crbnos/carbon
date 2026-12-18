@@ -27,6 +27,7 @@ import {
   storedRampEnvironment
 } from "../hosts";
 import type { RampCredentials, RampCursors } from "./models";
+import { rampBillPaymentFallbacksCleared } from "./modes";
 
 const RAMP = "ramp";
 
@@ -64,6 +65,11 @@ function settingsPatch(metadata: Record<string, unknown>) {
     } else {
       patch[path] = value as Json;
     }
+  }
+
+  for (const path of rampBillPaymentFallbacksCleared(metadata)) {
+    delete patch[path];
+    if (!remove.includes(path)) remove.push(path);
   }
 
   return { patch, remove };

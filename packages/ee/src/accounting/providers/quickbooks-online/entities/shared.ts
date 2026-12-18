@@ -262,6 +262,46 @@ export function qboNameTooLongError(args: {
   });
 }
 
+const AMBIGUOUS_MATCHES_NAMED = 5;
+
+/**
+ * Structured PARTY_MATCH_AMBIGUOUS failure (Warning): a pulled customer or
+ * vendor with no link matches several Carbon records, so none is linked and
+ * none is created. User-fixable by leaving one record with the exact name (or
+ * the email), then Retry.
+ */
+export function partyMatchAmbiguousError(args: {
+  table: "customer" | "supplier";
+  entityType: "customer" | "vendor";
+  name: string;
+  email?: string | null;
+  by: "name" | "email";
+  matches: { id: string; name: string }[];
+}): JournalEntrySyncError {
+  const named = args.matches
+    .slice(0, AMBIGUOUS_MATCHES_NAMED)
+    .map((match) => `"${match.name}"`)
+    .join(", ");
+  const more =
+    args.matches.length > AMBIGUOUS_MATCHES_NAMED
+      ? ` and ${args.matches.length - AMBIGUOUS_MATCHES_NAMED} more`
+      : "";
+  const fix =
+    args.by === "name"
+      ? `Give one of them the exact name "${args.name}"`
+      : `Leave the email ${args.email?.trim()} on only one of them`;
+  return new JournalEntrySyncError({
+    errorCode: "PARTY_MATCH_AMBIGUOUS",
+    message: `QuickBooks Online ${args.entityType} "${args.name}" matches ${args.matches.length} Carbon ${args.table === "customer" ? "customers" : "suppliers"} by ${args.by}: ${named}${more}. Nothing was linked or created. ${fix}, then retry.`,
+    warning: true,
+    metadata: {
+      name: args.name,
+      matchedBy: args.by,
+      matchedIds: args.matches.map((match) => match.id)
+    }
+  });
+}
+
 /**
  * Convert QBO's Duplicate Name Exists fault (Intuit code 6240 — QBO
  * customers, vendors and employees share one name namespace) into the
@@ -535,8 +575,10 @@ export abstract class QboEntitySyncer<
 
   /**
    * The Carbon customer or supplier a pulled record with no link stands for:
-   * by name, then, where the company chose it, by email. Null when none or
-   * several do.
+   * by name, then, where the company chose it, by email. Null when none does.
+   *
+   * @throws the PARTY_MATCH_AMBIGUOUS Warning when several do: a new record
+   * would be a near-duplicate of each.
    */
   protected async findUnlinkedParty(
     tx: KyselyTx,
@@ -557,7 +599,11 @@ export abstract class QboEntitySyncer<
       ...search,
       name: party.name
     });
-    if (byName.length > 0) return pickPartyByName(party.name, byName);
+    if (byName.length > 0) {
+      const picked = pickPartyByName(party.name, byName);
+      if (picked) return picked;
+      throw partyMatchAmbiguousError({ ...party, by: "name", matches: byName });
+    }
     if (!party.email?.trim()) return null;
     if (!(await this.getPostingSyncSettings(tx)).matchPartiesByEmail)
       return null;
@@ -565,7 +611,14 @@ export abstract class QboEntitySyncer<
       ...search,
       email: party.email
     });
-    return byEmail.length === 1 ? byEmail[0]!.id : null;
+    if (byEmail.length > 1) {
+      throw partyMatchAmbiguousError({
+        ...party,
+        by: "email",
+        matches: byEmail
+      });
+    }
+    return byEmail[0]?.id ?? null;
   }
 
   /**

@@ -43,23 +43,37 @@ function offeredSettings(mode: keyof typeof RAMP_MODE_PROFILES): string[] {
     .map((setting) => setting.name);
 }
 
-const PUSH_ONLY_SETTINGS = [
-  "billPaymentBankAccountId",
-  "billPaymentCardAccountId",
-  "pullOrderBills",
-  "pushBillAdjustments",
-  "pullPaidBills",
-  "pullOrderCardReceipts",
-  "pullVendors"
-];
+function offeredSwitches(
+  mode: keyof typeof RAMP_MODE_PROFILES
+): Record<string, string | undefined> {
+  const capabilities = resolveCapabilities(
+    RAMP_MODE_PROFILES[mode].capabilities
+  );
+  return Object.fromEntries(
+    (Ramp.settings as IntegrationSetting[])
+      .filter(
+        (setting) =>
+          setting.type === "switch" &&
+          setting.availableWhen?.(capabilities) !== false
+      )
+      .map((setting) => [setting.name, setting.value as string | undefined])
+  );
+}
 
 describe("Ramp settings by install mode", () => {
-  it("offers every setting but the push-only ones in provider mode", () => {
-    expect(offeredSettings("provider")).toEqual(
-      (Ramp.settings as IntegrationSetting[])
-        .map((s) => s.name)
-        .filter((name) => !PUSH_ONLY_SETTINGS.includes(name))
-    );
+  it("offers the account mapping, the inbound pulls and the outbound pushes in provider mode", () => {
+    expect(offeredSettings("provider")).toEqual([
+      "entityId",
+      "cardLiabilityAccountId",
+      "statementBankAccountId",
+      "cashbackIncomeAccountId",
+      "reimbursementBankAccountId",
+      "pullTransactions",
+      "pullBills",
+      "pullReimbursements",
+      "pushPurchaseOrders",
+      "pushInvoices"
+    ]);
   });
 
   it("offers the entity scope, the outbound pushes and its own settings in push-only mode", () => {
@@ -71,24 +85,26 @@ describe("Ramp settings by install mode", () => {
       "pushInvoices",
       "pullOrderBills",
       "pushBillAdjustments",
+      "pullBills",
       "pullPaidBills",
       "pullOrderCardReceipts",
       "pullVendors"
     ]);
   });
 
-  it("shows the push-only switches as off until someone turns them on", () => {
-    const switches = (Ramp.settings as IntegrationSetting[]).filter(
-      (setting) =>
-        setting.type === "switch" && PUSH_ONLY_SETTINGS.includes(setting.name)
-    );
-    expect(switches.map((setting) => setting.value)).toEqual([
-      "false",
-      "false",
-      "false",
-      "false",
-      "false"
-    ]);
+  it("shows the push-only switches as off until someone turns them on, but bill payments as on", () => {
+    // Bill payments ran in push-only before the switch was shown, and an
+    // install with no stored value still reads them as on (`readRampSyncGate`).
+    expect(offeredSwitches("push-only")).toEqual({
+      pushPurchaseOrders: "true",
+      pushInvoices: "true",
+      pullOrderBills: "false",
+      pushBillAdjustments: "false",
+      pullBills: "true",
+      pullPaidBills: "false",
+      pullOrderCardReceipts: "false",
+      pullVendors: "false"
+    });
   });
 
   it("keeps the card liability account optional in the schema", () => {
