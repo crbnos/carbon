@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Saving a document's edits, carrying them to a quote revision, and who may
-// preview a template on a record.
+// Saving a document's edits, carrying them to a quote revision, who may
+// preview a template on a record, and what a template route refuses.
 //
 import {
+  type CollectedValues,
   DEFAULT_DOCUMENT_SETTINGS,
   type DocumentBlock,
   type DocumentSettings,
@@ -15,7 +16,12 @@ import {
   getDocumentEdit,
   getPrintedDocument
 } from "@packages/lib/src/document-edit.server";
-import { createJob, USER, seedBatch } from "@tests/helpers/company";
+import {
+  type Company,
+  createJob,
+  USER,
+  seedBatch
+} from "@tests/helpers/company";
 import { employeeSession } from "@tests/helpers/session";
 import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -29,6 +35,7 @@ import {
   saveDocumentTemplate
 } from "~/modules/settings/settings.server";
 import { saveDocumentEditRow } from "~/modules/settings/settings.service";
+import { action as templatePreview } from "~/routes/x+/templates+/$type.preview";
 import { loader as templateValues } from "~/routes/x+/templates+/$type.values";
 
 // The gateway knows the local stack's anonymous key, not the stub the app holds.
@@ -390,36 +397,147 @@ test("a revision keeps each line's changed values, even on identical lines", asy
   ).toBeUndefined();
 });
 
-// A draft can reword or hide anything, so printing one on a record is editing
-// that record's document.
-test("a template preview on a record needs the record's own permission", async ({
-  company
-}) => {
-  const { jobId } = await createJob(company);
-  const { headers } = await employeeSession(company, [
-    { module: "Settings", page: "settings.documentTemplates", level: "Edit" }
-  ]);
-  const refusal = (previewId?: string) =>
-    templateValues({
-      params: { type: "jobTraveler" },
+/** A sales order of the company: a document type the preview picker offers. */
+async function createSalesOrder(company: Company) {
+  const id = `${company.prefix}-so`;
+  const readableId = `${company.prefix}-SO-1`;
+  await seedBatch(company, async (trx) => {
+    await trx
+      .insertInto("salesOrder")
+      .values({
+        id,
+        salesOrderId: readableId,
+        customerId: company.customerId,
+        currencyCode: "USD",
+        exchangeRate: 1,
+        locationId: company.locationId,
+        companyId: company.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .insertInto("salesOrderShipment")
+      .values({ id, companyId: company.companyId })
+      .execute();
+  });
+  return { id, readableId };
+}
+
+const templateEditGrant = {
+  module: "Settings",
+  page: "settings.documentTemplates",
+  level: "Edit"
+} as const;
+
+/** What the preview values route answers: the printed order number, or the redirect it threw. */
+async function previewValues(
+  headers: Record<string, string>,
+  previewId: string | null
+) {
+  const search = previewId ? `?previewId=${previewId}` : "";
+  try {
+    const result = (await templateValues({
+      params: { type: "salesOrder" },
       request: new Request(
-        `http://localhost/x/templates/jobTraveler/values${
-          previewId ? `?previewId=${previewId}` : ""
-        }`,
+        `http://localhost/x/templates/salesOrder/values${search}`,
         { headers }
       ),
       context: {}
-    } as never).then(
-      () => null,
-      (thrown: unknown) => {
-        if (!(thrown instanceof Response)) throw thrown;
-        return {
-          status: thrown.status,
-          location: thrown.headers.get("Location")
-        };
-      }
-    );
+    } as never)) as { data: { data: CollectedValues } };
+    return { orderNumber: result.data.data.document["order.number"] };
+  } catch (thrown) {
+    if (!(thrown instanceof Response)) throw thrown;
+    return {
+      status: thrown.status,
+      location: thrown.headers.get("Location")
+    };
+  }
+}
 
-  expect(await refusal(jobId)).toEqual({ status: 302, location: "/x" });
-  expect(await refusal()).toBeNull();
+// A draft can reword or hide anything, so printing one on a record is editing
+// that record's document.
+test("a template preview on a record needs Edit on the record's own page", async ({
+  company
+}) => {
+  const order = await createSalesOrder(company);
+  const { headers } = await employeeSession(company, [templateEditGrant]);
+
+  expect(await previewValues(headers, order.id)).toEqual({
+    status: 302,
+    location: "/x"
+  });
+  // The sample needs no record permission.
+  expect(await previewValues(headers, null)).toEqual({
+    orderNumber: "SO-001042"
+  });
+});
+
+test("a template preview prints the picked record for who may edit its document", async ({
+  company
+}) => {
+  const order = await createSalesOrder(company);
+  const { headers } = await employeeSession(company, [
+    templateEditGrant,
+    { module: "Sales", page: "sales.salesOrders", level: "Edit" }
+  ]);
+
+  expect(await previewValues(headers, order.id)).toEqual({
+    orderNumber: order.readableId
+  });
+});
+
+/** The status a route answered with, returned or thrown. */
+async function answeredStatus(run: () => Promise<unknown>) {
+  try {
+    const result = await run();
+    return (result as { init?: ResponseInit | null }).init?.status ?? 200;
+  } catch (thrown) {
+    if (!(thrown instanceof Response)) throw thrown;
+    return thrown.status;
+  }
+}
+
+test("a template route answers 404 for a document type that does not exist", async ({
+  company
+}) => {
+  const { headers } = await employeeSession(company, [templateEditGrant]);
+
+  expect(
+    await answeredStatus(() =>
+      templateValues({
+        params: { type: "notADocument" },
+        request: new Request(
+          "http://localhost/x/templates/notADocument/values",
+          { headers }
+        ),
+        context: {}
+      } as never)
+    )
+  ).toBe(404);
+});
+
+test("a template preview refuses a draft whose blocks are missing or not JSON", async ({
+  company
+}) => {
+  const { headers } = await employeeSession(company, [templateEditGrant]);
+  const { theme, settings } = resolveTemplate("salesOrder", null);
+  const preview = (blocks: string | null) => {
+    const form = new FormData();
+    if (blocks !== null) form.set("blocks", blocks);
+    form.set("theme", JSON.stringify(theme));
+    form.set("settings", JSON.stringify(settings));
+    return answeredStatus(() =>
+      templatePreview({
+        params: { type: "salesOrder" },
+        request: new Request(
+          "http://localhost/x/templates/salesOrder/preview",
+          { method: "POST", headers, body: form }
+        ),
+        context: {}
+      } as never)
+    );
+  };
+
+  expect(await preview(null)).toBe(422);
+  expect(await preview("{not json")).toBe(422);
 });
