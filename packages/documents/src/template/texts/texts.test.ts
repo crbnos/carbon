@@ -3,7 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { makeText } from "./index";
+import { DEFAULT_DOCUMENT_SETTINGS, type DocumentTemplate } from "../schema";
+import { makeText, withoutDefaultTexts } from "./index";
 import type { TextEntry } from "./types";
 
 describe("makeText rows", () => {
@@ -33,5 +34,54 @@ describe("makeText values", () => {
     expect(
       makeText(owned, { hidden: ["customer"] }, vars).prints("customerValue")
     ).toBe(false);
+  });
+});
+
+describe("withoutDefaultTexts", () => {
+  // Only changed texts are stored, so a default changed in code reaches the template.
+  it("drops a text that equals its default and keeps a changed, an empty and an unknown one", () => {
+    const template: Pick<
+      DocumentTemplate,
+      "documentType" | "blocks" | "settings"
+    > = {
+      documentType: "purchaseOrder" as const,
+      blocks: [
+        {
+          id: "parties",
+          type: "parties",
+          visible: true,
+          text: { supplier: "Supplier", orderInfo: "", currency: "Money" },
+          hidden: ["date"]
+        },
+        {
+          id: "notes",
+          type: "notes",
+          visible: true,
+          text: { notes: "Notes" }
+        }
+      ],
+      settings: {
+        ...DEFAULT_DOCUMENT_SETTINGS,
+        text: { title: "Purchase Order", madeUp: "Purchase Order" }
+      }
+    };
+
+    expect(withoutDefaultTexts(template)).toEqual({
+      documentType: "purchaseOrder",
+      blocks: [
+        {
+          id: "parties",
+          type: "parties",
+          visible: true,
+          text: { orderInfo: "", currency: "Money" },
+          hidden: ["date"]
+        },
+        { id: "notes", type: "notes", visible: true }
+      ],
+      settings: {
+        ...DEFAULT_DOCUMENT_SETTINGS,
+        text: { madeUp: "Purchase Order" }
+      }
+    });
   });
 });

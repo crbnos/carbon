@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@carbon/react";
+import { useRef } from "react";
 import { useUser } from "~/hooks";
 import { ToggleRow } from "./configHelpers";
 import { useEditorStore } from "./context";
@@ -26,6 +27,7 @@ import { LogoCropper } from "./LogoCropper";
 import { MergeFieldMenu } from "./MergeFieldMenu";
 import { NumberRow } from "./NumberRow";
 import { useHeaderConfig } from "./useHeaderConfig";
+import { VariableInput, type VariableInputHandle } from "./VariableInput";
 
 /**
  * A single authored line. With a `label` it's a key-value; without, plain text.
@@ -33,8 +35,7 @@ import { useHeaderConfig } from "./useHeaderConfig";
  */
 export function FieldConfig({ block }: { block: FieldBlock }) {
   const updateBlock = useEditorStore((s) => s.updateBlock);
-  const insertField = (snippet: string) =>
-    updateBlock(block.id, { value: (block.value ?? "") + snippet });
+  const valueInput = useRef<VariableInputHandle>(null);
 
   return (
     <div className="flex flex-col gap-3">
@@ -49,12 +50,16 @@ export function FieldConfig({ block }: { block: FieldBlock }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="field-value">Value</Label>
-          <MergeFieldMenu onInsert={insertField} label="Insert field" />
+          <MergeFieldMenu
+            onInsert={(snippet) => valueInput.current?.insert(snippet)}
+            label="Insert field"
+          />
         </div>
-        <Input
+        <VariableInput
           id="field-value"
           value={block.value ?? ""}
-          onChange={(e) => updateBlock(block.id, { value: e.target.value })}
+          onChange={(value) => updateBlock(block.id, { value })}
+          handleRef={valueInput}
         />
       </div>
     </div>
@@ -71,8 +76,7 @@ const BARCODE_SYMBOLOGIES: { value: string; label: string }[] = [
 /** Symbology + value + height for a barcode block. */
 export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
   const updateBlock = useEditorStore((s) => s.updateBlock);
-  const insertField = (snippet: string) =>
-    updateBlock(block.id, { value: (block.value ?? "") + snippet });
+  const valueInput = useRef<VariableInputHandle>(null);
 
   return (
     <div className="flex flex-col gap-3">
@@ -101,12 +105,16 @@ export function LabelBarcodeConfig({ block }: { block: LabelBarcodeBlock }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
           <Label htmlFor="barcode-value">Value</Label>
-          <MergeFieldMenu onInsert={insertField} label="Insert field" />
+          <MergeFieldMenu
+            onInsert={(snippet) => valueInput.current?.insert(snippet)}
+            label="Insert field"
+          />
         </div>
-        <Input
+        <VariableInput
           id="barcode-value"
           value={block.value ?? ""}
-          onChange={(e) => updateBlock(block.id, { value: e.target.value })}
+          onChange={(value) => updateBlock(block.id, { value })}
+          handleRef={valueInput}
         />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -278,19 +286,22 @@ export function LabelLogoConfig({ block }: { block: LabelLogoBlock }) {
 /** The identifier line: a single interpolated value (merge fields supported). */
 export function LabelEntityIdConfig({ block }: { block: LabelEntityIdBlock }) {
   const updateBlock = useEditorStore((s) => s.updateBlock);
-  const insertField = (snippet: string) =>
-    updateBlock(block.id, { value: (block.value ?? "") + snippet });
+  const valueInput = useRef<VariableInputHandle>(null);
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
         <Label htmlFor="identifier-value">Value</Label>
-        <MergeFieldMenu onInsert={insertField} label="Insert field" />
+        <MergeFieldMenu
+          onInsert={(snippet) => valueInput.current?.insert(snippet)}
+          label="Insert field"
+        />
       </div>
-      <Input
+      <VariableInput
         id="identifier-value"
         value={block.value ?? ""}
-        onChange={(e) => updateBlock(block.id, { value: e.target.value })}
+        onChange={(value) => updateBlock(block.id, { value })}
+        handleRef={valueInput}
       />
     </div>
   );

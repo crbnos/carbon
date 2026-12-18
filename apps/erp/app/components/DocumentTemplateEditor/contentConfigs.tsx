@@ -17,11 +17,12 @@ import type { JSONContent } from "@carbon/react";
 import { Button, IconButton, Input, Label } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
 import { ToggleRow } from "./configHelpers";
 import { useEditorData, useEditorStore } from "./context";
 import { MergeFieldMenu } from "./MergeFieldMenu";
+import { VariableInput, type VariableInputHandle } from "./VariableInput";
 
 /** Append a `{{token}}` snippet to the end of a tiptap doc (inline if possible). */
 function appendText(content: JSONContent, text: string): JSONContent {
@@ -192,6 +193,7 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
   const { t } = useLingui();
   const updateBlock = useEditorStore((s) => s.updateBlock);
   const rows = block.rows ?? [];
+  const valueInputs = useRef<(VariableInputHandle | null)[]>([]);
 
   const setRows = (next: KeyValueBlock["rows"]) =>
     updateBlock(block.id, { rows: next });
@@ -222,26 +224,21 @@ export function KeyValueConfig({ block }: { block: KeyValueBlock }) {
                 )
               }
             />
-            <Input
+            <VariableInput
               placeholder="Value"
               aria-label={t`Value ${index + 1}`}
               value={row.value}
-              onChange={(e) =>
-                setRows(
-                  rows.map((r, i) =>
-                    i === index ? { ...r, value: e.target.value } : r
-                  )
-                )
+              onChange={(value) =>
+                setRows(rows.map((r, i) => (i === index ? { ...r, value } : r)))
               }
+              handleRef={(handle) => {
+                valueInputs.current[index] = handle;
+              }}
             />
             <MergeFieldMenu
               label=""
               onInsert={(snippet) =>
-                setRows(
-                  rows.map((r, i) =>
-                    i === index ? { ...r, value: r.value + snippet } : r
-                  )
-                )
+                valueInputs.current[index]?.insert(snippet)
               }
             />
             <IconButton

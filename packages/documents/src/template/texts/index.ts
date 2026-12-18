@@ -4,7 +4,7 @@
 
 import { DOCUMENT_DEFINITIONS, mapDocumentDefinitions } from "../documents";
 import { interpolateString, tokensAllEmpty } from "../merge";
-import type { DocumentTemplateType } from "../schema";
+import type { DocumentTemplate, DocumentTemplateType } from "../schema";
 import type { DocumentTextCatalog, TextCatalog, TextEntry } from "./types";
 import { HIDEABLE_ROLES } from "./types";
 
@@ -98,6 +98,43 @@ export const FOOTER_LINE_TEXT_KEYS = ["page", "of", "issueNumber"];
 
 export function isHideable(entry: TextEntry): boolean {
   return HIDEABLE_ROLES.includes(entry.role);
+}
+
+/**
+ * The template without the texts that equal their catalog default, so a
+ * default changed in code reaches every template that never changed it. A key
+ * the catalog does not know is kept, for the validator to refuse.
+ */
+export function withoutDefaultTexts<
+  T extends Pick<DocumentTemplate, "documentType" | "blocks" | "settings">
+>(template: T): T {
+  const keepChanged = <S extends StoredText>(
+    entries: readonly TextEntry[],
+    stored: S
+  ): S => {
+    if (!stored.text) return stored;
+    const defaults = new Map(
+      entries.map((entry) => [entry.key, entry.default])
+    );
+    const { text, ...rest } = stored;
+    const changed = Object.entries(text).filter(
+      ([key, value]) => defaults.get(key) !== value
+    );
+    return (
+      changed.length > 0 ? { ...rest, text: Object.fromEntries(changed) } : rest
+    ) as S;
+  };
+  const { documentType } = template;
+  return {
+    ...template,
+    blocks: template.blocks.map((block) =>
+      keepChanged(getTextEntries(documentType, block.type), block)
+    ),
+    settings: keepChanged(
+      getTextEntries(documentType, "document"),
+      template.settings
+    )
+  } as T;
 }
 
 export * from "./validate";

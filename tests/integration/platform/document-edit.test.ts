@@ -4,7 +4,12 @@
 
 // Saving a document's edits, and carrying them to a quote revision.
 //
-import { DEFAULT_DOCUMENT_SETTINGS } from "@packages/documents/src/template";
+import {
+  DEFAULT_DOCUMENT_SETTINGS,
+  type DocumentBlock,
+  type DocumentSettings,
+  resolveTemplate
+} from "@packages/documents/src/template";
 import {
   getDocumentEdit,
   getPrintedDocument
@@ -15,6 +20,10 @@ import {
   type GetMethodResult,
   getMethod
 } from "~/modules/production/production.service";
+import {
+  saveDocumentEdit,
+  saveDocumentTemplate
+} from "~/modules/settings/settings.server";
 import { saveDocumentEditRow } from "~/modules/settings/settings.service";
 
 const titled = (title: string) => ({
@@ -75,6 +84,80 @@ test("a locked record refuses a save and keeps what it had", async ({
       edit: titled("Gone")
     })
   ).toBe("notFound");
+});
+
+test("a save on a locked record is refused as locked, before validation", async ({
+  as,
+  company
+}) => {
+  const { jobId } = await createJob(company);
+  await seedBatch(company, (trx) =>
+    trx
+      .updateTable("job")
+      .set({ status: "Cancelled" })
+      .where("id", "=", jobId)
+      .where("companyId", "=", company.companyId)
+      .execute()
+  );
+  const traveler = resolveTemplate("jobTraveler", null);
+  const operations = traveler.blocks.find((b) => b.id === "operations")!;
+
+  // An added built-in block alone would be refused as invalid: the lock answers first.
+  const result = await saveDocumentEdit(
+    as.employee({ "production.jobs": "all" }),
+    {
+      documentType: "jobTraveler",
+      documentId: jobId,
+      blocks: [...traveler.blocks, { ...operations, id: "moreOperations" }],
+      settings: traveler.settings
+    }
+  );
+
+  expect(result).toBeRefused({
+    category: "rule",
+    message: "This document is locked."
+  });
+});
+
+test("a template stores no text that equals its default", async ({
+  as,
+  company,
+  db
+}) => {
+  const traveler = resolveTemplate("jobTraveler", null);
+  const blocks = traveler.blocks.map((block) =>
+    block.id === "jobDetails"
+      ? { ...block, text: { jobId: "Job ID:", partId: "Part:" } }
+      : block
+  );
+
+  const result = await saveDocumentTemplate(
+    as.employee({ "settings.documentTemplates": "all" }),
+    {
+      documentType: "jobTraveler",
+      blocks,
+      theme: traveler.theme,
+      settings: {
+        ...traveler.settings,
+        text: { title: "Job Traveler", salesOrderPrefix: "" }
+      }
+    }
+  );
+
+  expect(result).toBeOk({ documentType: "jobTraveler" });
+  const stored = await db
+    .selectFrom("documentTemplate")
+    .select(["blocks", "settings"])
+    .where("companyId", "=", company.companyId)
+    .where("documentType", "=", "jobTraveler")
+    .executeTakeFirstOrThrow();
+  expect(
+    (stored.blocks as DocumentBlock[]).find((b) => b.id === "jobDetails")?.text
+  ).toEqual({ partId: "Part:" });
+  // An empty text prints nothing, which is not the default.
+  expect((stored.settings as DocumentSettings).text).toEqual({
+    salesOrderPrefix: ""
+  });
 });
 
 test("a document keeps its added section, order and header parts, and prints them", async ({

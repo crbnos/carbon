@@ -226,12 +226,18 @@ function WordsSection({
         isHidden={hidden.includes(entry.key)}
         error={textErrors[`${scope}:${entry.key}`]}
         focusNonce={target?.caret ? target.nonce : undefined}
-        onText={(value) =>
+        onText={(value) => {
+          // A text typed back to its default is not stored, so it follows the default.
+          const { [entry.key]: _, ...others } = stored.text ?? {};
+          const text =
+            value === entry.default
+              ? others
+              : { ...others, [entry.key]: value };
           onChange({
-            text: { ...stored.text, [entry.key]: value },
+            text: Object.keys(text).length > 0 ? text : undefined,
             hidden: stored.hidden
-          })
-        }
+          });
+        }}
         onShown={(shown) => {
           const others = hidden.filter((k) => k !== entry.key);
           const next = shown ? others : [...others, entry.key];
