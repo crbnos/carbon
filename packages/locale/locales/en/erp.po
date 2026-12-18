@@ -30259,6 +30259,9 @@ msgstr "Shipped Date"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Shipped lines for this customer with quantity remaining to return"
 
+msgid "Shipped on"
+msgstr "Shipped on"
+
 msgid "Shipped Qty"
 msgstr "Shipped Qty"
 

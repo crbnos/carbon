@@ -30259,6 +30259,9 @@ msgstr "Дата отгрузки"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Отгруженные строки для этого покупателя с количеством, оставшимся для возврата"
 
+msgid "Shipped on"
+msgstr "Отгружено"
+
 msgid "Shipped Qty"
 msgstr "Отправленное кол-во"
 

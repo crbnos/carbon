@@ -30259,6 +30259,9 @@ msgstr "भेजी गई तिथि"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "इस ग्राहक के लिए भेजी गई लाइनें जिनमें वापसी के लिए मात्रा बाकी है"
 
+msgid "Shipped on"
+msgstr "को भेजा गया"
+
 msgid "Shipped Qty"
 msgstr "भेजी गई मात्रा"
 

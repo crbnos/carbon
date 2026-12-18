@@ -30259,6 +30259,9 @@ msgstr "发运日期"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "该客户已发货行项中剩余待退货的数量"
 
+msgid "Shipped on"
+msgstr "发运于"
+
 msgid "Shipped Qty"
 msgstr "已发货数量"
 

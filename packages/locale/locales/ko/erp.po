@@ -30259,6 +30259,9 @@ msgstr "출하일"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "이 고객의 배송 라인 중 반품할 수량이 남아 있는 라인"
 
+msgid "Shipped on"
+msgstr "출하일"
+
 msgid "Shipped Qty"
 msgstr "출하 수량"
 

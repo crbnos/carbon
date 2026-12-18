@@ -28,6 +28,10 @@ Creating a shipment does not affect inventory. **<Term id="posting">Posting</Ter
 Posting decrements inventory and bumps the source line's sent quantity; a sales order line's *sent complete* flag flips only once the cumulative shipped quantity reaches the ordered quantity. Posting a shipment does **not** create the <Term id="invoice">invoice</Term> — billing is a separate step.
 </Callout>
 
+## Shipment date
+
+The post dialog of a sales order shipment asks for **"Shipped on"**: the day the goods left. It is today by default and cannot be later. The shipment, its stock movements, its cost of goods sold and its journal entry take that date, and the packing slip prints it. After [accounting setup](/docs/reference/accounting#setting-up-accounting), the date cannot be before the cutover and its accounting period must be open. A shipment that sells a fixed asset posts today.
+
 ## Shipping units a job builds
 
 A serial-tracked sales order line can be fulfilled by a job. **Ship** puts on the shipment only the units that job has finished and that are in stock at the shipping location. A partly built job ships the units it has built, and that partial shipment posts like any other.
@@ -76,6 +80,18 @@ The Warn-policy counterpart of the error above — the shipment posted, this is 
 
 ### "Batch has insufficient quantity"
 The quantity allocated to the line exceeds what that batch has on hand. Reduce the allocation or pick an additional batch.
+
+### "The shipment date cannot be after today."
+The **"Shipped on"** date of a sales order shipment is after the company's today. Pick today or an earlier day.
+
+### "The shipment date cannot be before the accounting cutover (…)."
+A sales order shipment cannot post on a day before the company's accounting cutover. Pick a day on or after the cutover.
+
+### "The accounting period of … is closed. Reopen it, or post on a date in an open period."
+The **"Shipped on"** date falls in a Closed or Locked [accounting period](/docs/reference/accounting). Reopen or unlock the period, or pick a day in an open period.
+
+### "A shipment that sells a fixed asset posts today."
+A sales order shipment with a fixed asset line cannot post on a past day: the asset's disposal and depreciation take the day the sale posts. Post it today.
 
 ### "Can only void posted shipments"
 Voiding applies only to a shipment at **"Posted"**. A Draft or Pending shipment can be edited or deleted instead.

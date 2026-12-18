@@ -30259,6 +30259,9 @@ msgstr "Fecha de envío"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Líneas enviadas para este cliente con cantidad pendiente de devolver"
 
+msgid "Shipped on"
+msgstr "Enviado el"
+
 msgid "Shipped Qty"
 msgstr "Cantidad Enviada"
 

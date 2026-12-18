@@ -21,6 +21,15 @@ export class Shipment extends TestRecord<{ id: string }> {
     await this.ui.dialog("shipment.post").submit();
   }
 
+  /** Posts a sales order shipment as shipped on `date` (`YYYY-MM-DD`). */
+  async postShippedOn(date: string) {
+    const { ui } = this;
+    await this.app.goto(this.page);
+    await ui.action("shipment.post").tap();
+    await ui.dialog("shipment.post").type("Shipped on", date);
+    await ui.dialog("shipment.post").submit();
+  }
+
   /** Posts a contract's delivery, which asks the day it was delivered:
    *  today, as it opens. */
   async postDelivery() {

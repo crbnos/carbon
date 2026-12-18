@@ -30259,6 +30259,9 @@ msgstr "Data wysyłki"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Wysłane linie dla tego klienta z pozostałą ilością do zwrotu"
 
+msgid "Shipped on"
+msgstr "Wysłano dnia"
+
 msgid "Shipped Qty"
 msgstr "Wysłana Ilość"
 
