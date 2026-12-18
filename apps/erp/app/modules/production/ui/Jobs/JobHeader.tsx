@@ -122,6 +122,7 @@ import { getJobMethodTree } from "../../production.utils";
 import type { Job } from "../../types";
 import {
   type EarlyReceiptRefusal,
+  type EarlyReceiptSummary,
   getEarlyReceiptConfirmation,
   getEarlyReceiptRefusal,
   getEarlyReceiptSummary,
@@ -2358,11 +2359,15 @@ function JobCompleteModal({
   );
 }
 
+type EarlyReceiptConfirmation = NonNullable<
+  ReturnType<typeof getEarlyReceiptConfirmation>
+>;
+
 /** The preview the Receive finished units form posts for the server to check. */
 function JobReceiveConfirmation({
   confirmation
 }: {
-  confirmation: NonNullable<ReturnType<typeof getEarlyReceiptConfirmation>>;
+  confirmation: EarlyReceiptConfirmation;
 }) {
   return (
     <>
@@ -2464,6 +2469,100 @@ function JobReceiveRefusal({
 }
 
 /**
+ * Where the units go. As in the Complete dialog, a make to order job receives
+ * where the job says, so its fields are posted and not shown.
+ */
+function JobReceiveStorage({
+  tracking
+}: {
+  tracking: JobReceiptSnapshot["tracking"] | undefined;
+}) {
+  const { t } = useLingui();
+  if (!tracking || (tracking.salesOrderId && tracking.salesOrderLineId)) {
+    return (
+      <>
+        <Hidden name="locationId" />
+        <Hidden name="storageUnitId" />
+      </>
+    );
+  }
+  return (
+    <>
+      <Location name="locationId" label={t`Location`} isReadOnly />
+      <StorageUnit
+        name="storageUnitId"
+        locationId={tracking.locationId ?? undefined}
+        label={t`Storage Unit`}
+      />
+    </>
+  );
+}
+
+function JobReceiveQuantity({
+  receipts,
+  summary,
+  value,
+  onChange
+}: {
+  receipts: JobReceiptSnapshot | null;
+  summary: EarlyReceiptSummary | null;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const { t } = useLingui();
+  const formatQuantity = useQuantityFormatter();
+  const maxReceive = summary?.maxReceive ?? 0;
+  const readyQuantity = formatQuantity(maxReceive);
+  const receivedQuantity = formatQuantity(summary?.priorReceived ?? 0);
+  const jobQuantity = formatQuantity(receipts?.tracking?.quantity ?? 0);
+  const hasFractionalSerialQuantity =
+    summary?.tracking === "serial" &&
+    Number.isFinite(value) &&
+    !Number.isInteger(value);
+
+  return (
+    <NumberControlled
+      name="quantityToReceive"
+      label={t`Quantity to Receive`}
+      value={value}
+      onChange={onChange}
+      // The person always states it, though the action reads the total.
+      isRequired
+      // No minimum, maximum or step: with one, the field changes what was
+      // typed to fit it, and the dialog receives that instead.
+      formatOptions={INPUT_FORMAT.quantity}
+      isDisabled={!(maxReceive > 0)}
+      helperText={
+        hasFractionalSerialQuantity
+          ? t`Serial-tracked jobs must be received in whole units.`
+          : receipts
+            ? t`Ready to receive: ${readyQuantity}. Already received: ${receivedQuantity} of ${jobQuantity}.`
+            : undefined
+      }
+    />
+  );
+}
+
+/** The serials this receipt takes. An untracked job names none. */
+function JobReceiveSerials({
+  units
+}: {
+  units: EarlyReceiptConfirmation["units"] | undefined;
+}) {
+  if (!units?.length) return null;
+  return (
+    <VStack spacing={1} className="w-full">
+      <span className="text-xs text-muted-foreground">
+        <Trans>Serial numbers received</Trans>
+      </span>
+      <span className="text-sm">
+        {units.map((unit) => unit.readableId ?? unit.id).join(", ")}
+      </span>
+    </VStack>
+  );
+}
+
+/**
  * The Receive finished units form. It shows this receipt's part and posts the
  * job's cumulative total, with the hash and the serials of the preview it
  * showed, so the server refuses a receipt the job has moved past.
@@ -2483,7 +2582,6 @@ function JobReceiveForm({
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const formatQuantity = useQuantityFormatter();
   const tracking = receipts?.tracking;
   const summary = receipts ? getEarlyReceiptSummary(receipts) : null;
   const maxReceive = summary?.maxReceive ?? 0;
@@ -2495,17 +2593,7 @@ function JobReceiveForm({
     ? getEarlyReceiptConfirmation(receipts, quantityToReceive)
     : null;
   const refusal = getEarlyReceiptRefusal(summary, quantityToReceive);
-  const readyQuantity = formatQuantity(maxReceive);
-  const receivedQuantity = formatQuantity(summary?.priorReceived ?? 0);
-  const jobQuantity = formatQuantity(tracking?.quantity ?? 0);
   const unitsOnHold = receipts?.holds ?? [];
-  // As the Complete dialog: a make to order job receives where the job says.
-  const choosesStorage =
-    !!tracking && !(tracking.salesOrderId && tracking.salesOrderLineId);
-  const hasFractionalSerialQuantity =
-    summary?.tracking === "serial" &&
-    Number.isFinite(quantityToReceive) &&
-    !Number.isInteger(quantityToReceive);
 
   return (
     <ValidatedForm
@@ -2528,12 +2616,6 @@ function JobReceiveForm({
         </ModalDescription>
       </ModalHeader>
       {confirmation && <JobReceiveConfirmation confirmation={confirmation} />}
-      {!choosesStorage && (
-        <>
-          <Hidden name="locationId" />
-          <Hidden name="storageUnitId" />
-        </>
-      )}
       <ModalBody>
         <VStack spacing={4}>
           {!receipts && (
@@ -2547,34 +2629,12 @@ function JobReceiveForm({
               </AlertTitle>
             </Alert>
           )}
-          {choosesStorage && (
-            <>
-              <Location name="locationId" label={t`Location`} isReadOnly />
-              <StorageUnit
-                name="storageUnitId"
-                locationId={tracking?.locationId ?? undefined}
-                label={t`Storage Unit`}
-              />
-            </>
-          )}
-          <NumberControlled
-            name="quantityToReceive"
-            label={t`Quantity to Receive`}
+          <JobReceiveStorage tracking={tracking} />
+          <JobReceiveQuantity
+            receipts={receipts}
+            summary={summary}
             value={quantityToReceive}
             onChange={setEnteredQuantity}
-            // The person always states it, though the action reads the total.
-            isRequired
-            // No minimum, maximum or step: with one, the field changes what
-            // was typed to fit it, and the dialog receives that instead.
-            formatOptions={INPUT_FORMAT.quantity}
-            isDisabled={!(maxReceive > 0)}
-            helperText={
-              hasFractionalSerialQuantity
-                ? t`Serial-tracked jobs must be received in whole units.`
-                : receipts
-                  ? t`Ready to receive: ${readyQuantity}. Already received: ${receivedQuantity} of ${jobQuantity}.`
-                  : undefined
-            }
           />
 
           {receipts && <JobReceiveRefusal refusal={refusal} />}
@@ -2591,18 +2651,7 @@ function JobReceiveForm({
             </Alert>
           )}
 
-          {!!confirmation?.units?.length && (
-            <VStack spacing={1} className="w-full">
-              <span className="text-xs text-muted-foreground">
-                <Trans>Serial numbers received</Trans>
-              </span>
-              <span className="text-sm">
-                {confirmation.units
-                  .map((unit) => unit.readableId ?? unit.id)
-                  .join(", ")}
-              </span>
-            </VStack>
-          )}
+          <JobReceiveSerials units={confirmation?.units} />
         </VStack>
       </ModalBody>
       <ModalFooter>
