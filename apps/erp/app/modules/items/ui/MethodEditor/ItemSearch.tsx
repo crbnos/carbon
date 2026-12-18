@@ -4,7 +4,6 @@
 
 import { useLoaderQuery } from "@carbon/query";
 import {
-  Button,
   Command,
   CommandEmpty,
   CommandGroup,
@@ -12,13 +11,15 @@ import {
   CommandItem,
   CommandList,
   CommandLoading,
+  CommandTrigger,
+  FormControl,
+  FormLabel,
   Modal,
   ModalContent,
   ModalTitle
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useDeferredValue, useState } from "react";
-import { LuSearch } from "react-icons/lu";
 import type { loader as itemSearchLoader } from "~/routes/api+/items.search";
 import { path } from "~/utils/path";
 import { useLabels, useMethodEditorStore } from "./state/hooks";
@@ -159,30 +160,28 @@ export function ItemSearchButton({
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const item = useLabels().items[value ?? ""];
+  // Drawn like the form's other pickers, so it lines up with the inputs beside it.
   return (
-    <>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <Button
-        variant="secondary"
-        className="w-full justify-start"
-        rightIcon={<LuSearch className="ml-auto" />}
-        isDisabled={isDisabled}
+    <FormControl isDisabled={isDisabled}>
+      <FormLabel>{label}</FormLabel>
+      <CommandTrigger
+        disabled={isDisabled}
         aria-label={t`Change ${label}`}
         onClick={() => setOpen(true)}
       >
         {item ? (
-          <span className="flex min-w-0 gap-2">
-            <span className="shrink-0 font-medium whitespace-nowrap">
-              {item.readableIdWithRevision}
-            </span>
-            <span className="truncate text-muted-foreground">{item.name}</span>
+          // The trigger line-clamps its child spans, which undoes flex, so
+          // the gap is a margin.
+          <span className="min-w-0 flex-1 truncate text-left">
+            {item.readableIdWithRevision}
+            <span className="ml-2 text-muted-foreground">{item.name}</span>
           </span>
         ) : (
-          <span className="text-muted-foreground">
+          <span className="min-w-0 flex-1 text-left text-muted-foreground">
             <Trans>Choose…</Trans>
           </span>
         )}
-      </Button>
+      </CommandTrigger>
       <ItemSearchDialog
         open={open}
         title={label}
@@ -193,6 +192,6 @@ export function ItemSearchButton({
           onPick(picked);
         }}
       />
-    </>
+    </FormControl>
   );
 }

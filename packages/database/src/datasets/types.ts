@@ -427,6 +427,46 @@ export type BomLineSpec = {
   kit?: boolean;
   /** The `order` of a bop operation in the same method; written as `methodOperationId`. */
   operation?: number;
+  /**
+   * Names of steps of `operation` that use the whole line (methodMaterialStep).
+   * Not on a kit line: a kit's parts go to their steps through `uses`.
+   */
+  steps?: string[];
+  /**
+   * A kit line's parts, each at one step of `operation` (methodMaterialUse).
+   * `item` is a line of the kit item's own method.
+   */
+  uses?: { item: string; quantity: number; step: string }[];
+};
+
+/** A step of a method operation (methodOperationStep), recorded in the MES. */
+export type MethodStepSpec = {
+  name: string;
+  type:
+    | "Task"
+    | "Checkbox"
+    | "Measurement"
+    | "Value"
+    | "List"
+    | "Person"
+    | "Timestamp"
+    | "File";
+  /** The step's rich-text description. */
+  instruction?: string;
+  required?: boolean;
+  unitOfMeasureCode?: string;
+  minValue?: number;
+  maxValue?: number;
+  listValues?: string[];
+};
+
+export type OperationToolSpec = {
+  tool: string;
+  quantity: number;
+  /** The tool's place among the operation's parts and tools (a BOM line's `order`). */
+  order?: number;
+  /** Names of steps of the operation that use the tool (methodOperationToolStep). */
+  steps?: string[];
 };
 
 /**
@@ -445,7 +485,11 @@ export type BopOperationSpec = {
   laborTime?: number;
   laborUnit?: string;
   setupTime?: number;
+  /** Default "Total Hours". */
+  setupUnit?: string;
   machineTime?: number;
+  /** Default "Hours/Piece". */
+  machineUnit?: string;
   operationType?: OperationType;
   /** key into ctx.refs.misc, e.g. "sp:AstroMill Machining:Outside Processing" */
   supplierProcess?: string;
@@ -458,10 +502,48 @@ export type BopOperationSpec = {
    * instruction would never show.
    */
   workInstruction?: WorkInstructionSpec;
-  tools?: { tool: string; quantity: number }[];
+  tools?: OperationToolSpec[];
   parameters?: { key: string; value: string }[];
   /** Required on (and only on) an "Inspection" operation. */
   inspectionPlan?: string;
+  /** In run order; a step's name is unique on its operation. */
+  steps?: MethodStepSpec[];
+};
+
+/**
+ * A step result that suggests a correction (methodCorrectionTrigger): a List
+ * step's value, or a Measurement step outside the limit it tests.
+ */
+export type CorrectionTriggerSpec = {
+  /** The `order` of a bop operation of the method. */
+  operation: number;
+  /** The name of a step of that operation. */
+  step: string;
+} & (
+  | { listValue: string }
+  | { measurementCondition: "Below Minimum" | "Above Maximum" }
+);
+
+/**
+ * A rework routing of a make method (methodCorrection). Its operations are
+ * methodOperation rows with methodCorrectionId set, which normal units never
+ * run and a job's routing never copies.
+ */
+export type CorrectionSpec = {
+  /** Unique on the method. */
+  name: string;
+  description?: string;
+  returnTo: "Re-inspect" | "Continue" | "Earlier Operation";
+  /** How many times one unit may take it; omitted = no limit. */
+  maxAttempts?: number;
+  /**
+   * With (and only with) returnTo "Earlier Operation": the `order` of the bop
+   * operation the unit goes back to, before every trigger's operation.
+   */
+  backTo?: number;
+  triggers: CorrectionTriggerSpec[];
+  /** The rework itself, numbered from 1. */
+  operations: BopOperationSpec[];
 };
 
 export type MakeMethodSpec = {
@@ -469,6 +551,7 @@ export type MakeMethodSpec = {
   readableId: string;
   bom: BomLineSpec[];
   bop: BopOperationSpec[];
+  corrections?: CorrectionSpec[];
 };
 
 /**

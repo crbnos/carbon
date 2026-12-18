@@ -120,7 +120,7 @@ export const Constants = {
       contractRevenueStatus: ["Planned", "Recognized", "Recognized Externally"],
       contractRevenueType: ["One-time", "Recurring"],
       correctionMeasurementCondition: ["Below Minimum", "Above Maximum"],
-      correctionReturnTo: ["Re-inspect", "Continue"],
+      correctionReturnTo: ["Re-inspect", "Continue", "Earlier Operation"],
       costLedgerType: [
         "Direct Cost",
         "Revaluation",

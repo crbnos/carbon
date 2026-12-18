@@ -105,16 +105,12 @@ msgstr "{0} bakım ekranı"
 
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
-#. placeholder {0}: operation.quantityComplete
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.targetQuantity
 #. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} adet {1}"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
 #. placeholder {0}: item.quantityCompleted
-#. placeholder {1}: attributes.length
 #. placeholder {1}: item.targetQuantity
 msgid "{0} of {1} complete"
 msgstr "{0} adet / {1} adet tamamlandı"
@@ -122,7 +118,7 @@ msgstr "{0} adet / {1} adet tamamlandı"
 #. placeholder {0}: lot.inspected
 #. placeholder {1}: inspection.sampleSize
 msgid "{0} of {1} inspected"
-msgstr ""
+msgstr "{0} / {1} muayene edildi"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -136,10 +132,8 @@ msgstr "{0} kaydedildi"
 msgid "{0} running"
 msgstr "{0} çalışıyor"
 
-#. placeholder {0}: running.workType
 #. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
-#. placeholder {1}: running.elapsed
+#. placeholder {1}: formatDurationMilliseconds( elapsed[runningType], { style: "short" } )
 msgid "{0} running: {1}"
 msgstr "{0} çalışıyor: {1}"
 
@@ -185,8 +179,8 @@ msgstr "{complete} tamamlandı · hedef {target}"
 msgid "{completed} of {quantity}"
 msgstr "{completed} / {quantity}"
 
-msgid "{completed} of {total} completed"
-msgstr "{total} içinden {completed} tamamlandı"
+msgid "{completed} of {target}"
+msgstr "{completed} / {target}"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} geçti birim(ler) tamamlanacak."
@@ -200,15 +194,17 @@ msgstr "{days, plural, one {Hedeften # gün geride} other {Hedeften # gün gerid
 msgid "{done} of {total}"
 msgstr "{done} / {total}"
 
+msgid "{done} of {total} complete"
+msgstr "{done} / {total} tamamlandı"
+
+msgid "{done} of {total} done"
+msgstr "{done} / {total} bitti"
+
 msgid "{doneCount} / {total} done"
 msgstr "{doneCount} / {total} bitti"
 
 msgid "{doneCount} completed"
 msgstr "{doneCount} tamamlandı"
-
-#. placeholder {0}: attributes.length
-msgid "{doneCount} of {0} done"
-msgstr ""
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} başarısız"
@@ -362,7 +358,7 @@ msgid "Accept"
 msgstr "Kabul Et"
 
 msgid "Accept / reject at"
-msgstr ""
+msgstr "Kabul / red noktası"
 
 msgid "Accept inspection?"
 msgstr "Muayene kabul edilsin mi?"
@@ -374,7 +370,7 @@ msgid "Accept lot?"
 msgstr "Lotu kabul et?"
 
 msgid "Accept unlocks when every sample is recorded in spec."
-msgstr ""
+msgstr "Her numune spesifikasyon içinde kaydedildiğinde Kabul et açılır."
 
 msgid "Account"
 msgstr "Hesap"
@@ -435,6 +431,9 @@ msgstr "Filtre ekle"
 msgid "Add Inventory"
 msgstr "Envantere Ekle"
 
+msgid "Add new record set"
+msgstr "Yeni kayıt kümesi ekle"
+
 msgid "Add option"
 msgstr "Seçenek ekle"
 
@@ -442,7 +441,7 @@ msgid "Add Option"
 msgstr "Seçenek Ekle"
 
 msgid "Add part"
-msgstr ""
+msgstr "Parça ekle"
 
 msgid "Add Part"
 msgstr "Parça Ekle"
@@ -625,7 +624,7 @@ msgid "Assignee"
 msgstr "Atanan"
 
 msgid "Attach a file"
-msgstr ""
+msgstr "Dosya ekle"
 
 msgid "Attach file"
 msgstr "Dosya ekle"
@@ -663,6 +662,9 @@ msgstr "Onay Bekleniyor"
 
 msgid "Back"
 msgstr "Geri"
+
+msgid "Back to a removed operation"
+msgstr "Kaldırılmış bir operasyona dön"
 
 msgid "Back to batch"
 msgstr "Partiye geri dön"
@@ -774,7 +776,7 @@ msgid "Build kit"
 msgstr "Seti oluştur"
 
 msgid "Built from a method version that is not released"
-msgstr ""
+msgstr "Serbest bırakılmamış bir yöntem sürümünden oluşturuldu"
 
 msgid "Busy"
 msgstr "Meşgul"
@@ -857,7 +859,7 @@ msgid "Chart of {series}"
 msgstr "{series} grafiği"
 
 msgid "Check off"
-msgstr ""
+msgstr "İşaretle"
 
 msgid "Check your email"
 msgstr "E-postanızı kontrol edin"
@@ -884,7 +886,7 @@ msgid "Choose how Carbon reaches you."
 msgstr "Carbon'un sizi nasıl ulaştığını seçin."
 
 msgid "Choose one"
-msgstr ""
+msgstr "Birini seçin"
 
 msgid "Choose Pass or Fail"
 msgstr "Uygun veya Uygun değil seçin"
@@ -959,9 +961,6 @@ msgstr "Özellikler tablosunu daralt"
 msgid "Collapse navigation"
 msgstr "Gezinmeyi daralt"
 
-msgid "Collapse panel"
-msgstr ""
-
 msgid "Color"
 msgstr "Renk"
 
@@ -1015,7 +1014,7 @@ msgid "Complete All"
 msgstr "Tümünü Tamamla"
 
 msgid "Complete all steps"
-msgstr ""
+msgstr "Tüm adımları tamamla"
 
 msgid "Complete batch"
 msgstr "Partiyi tamamla"
@@ -1030,7 +1029,7 @@ msgid "Completed"
 msgstr "Tamamlandı"
 
 msgid "Completed · scrap · rework"
-msgstr ""
+msgstr "Tamamlandı · fire · yeniden işleme"
 
 msgid "Completing"
 msgstr "Tamamlanıyor"
@@ -1297,7 +1296,7 @@ msgid "Draw it, or upload an image of it."
 msgstr "Çizin veya bir görüntüsünü yükleyin."
 
 msgid "Drawing"
-msgstr ""
+msgstr "Çizim"
 
 msgid "Drop an image of your signature"
 msgstr "İmzanızın bir görüntüsünü bırakın"
@@ -1308,9 +1307,9 @@ msgstr "Tek bir görsel dosyası bırakın"
 msgid "Due"
 msgstr "Vade"
 
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
 #. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(item.dueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
 msgid "Due {0}"
 msgstr "Süresi dolacak {0}"
 
@@ -1382,7 +1381,7 @@ msgid "End Operations"
 msgstr "Operasyonları Sonlandır"
 
 msgid "Enter a value"
-msgstr ""
+msgstr "Bir değer girin"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Her iş emrinin değerini girin veya ilk satırdan tüm iş emirlerini bir kez doldurun. Boş satırlar atlanır."
@@ -1411,9 +1410,6 @@ msgstr "Konsol modundan çık"
 
 msgid "Expand characteristics table"
 msgstr "Özellikler tablosunu genişlet"
-
-msgid "Expand panel"
-msgstr ""
 
 msgid "Expired"
 msgstr "Süresi doldu"
@@ -1663,7 +1659,7 @@ msgid "Hide drawing"
 msgstr "Teknik resmi gizle"
 
 msgid "Hide instructions"
-msgstr ""
+msgstr "Talimatları gizle"
 
 msgid "Hide pins"
 msgstr "İşaretleri gizle"
@@ -1736,7 +1732,7 @@ msgid "Increase {fieldLabel}"
 msgstr "{fieldLabel} alanını artır"
 
 msgid "Inspect"
-msgstr ""
+msgstr "Muayene et"
 
 msgid "Inspect Item"
 msgstr "Ürünü İncele"
@@ -1900,9 +1896,6 @@ msgstr "İşçilik oranları ayarlanmamıştır. Zaman ayarlanana kadar kaydedil
 msgid "Labor until <0/>"
 msgstr "İşçilik <0/> kadar"
 
-msgid "Labor, timer running"
-msgstr ""
-
 msgid "Large"
 msgstr "Büyük"
 
@@ -1955,7 +1948,7 @@ msgid "Link URL"
 msgstr "Bağlantı URL'si"
 
 msgid "Links"
-msgstr ""
+msgstr "Bağlantılar"
 
 msgid "List view"
 msgstr "Liste görünümü"
@@ -2030,7 +2023,7 @@ msgid "Lot numbers missing"
 msgstr "Lot numaraları eksik"
 
 msgid "Lot size"
-msgstr ""
+msgstr "Parti büyüklüğü"
 
 msgid "Lot tracked"
 msgstr "Lot izlendi"
@@ -2055,9 +2048,6 @@ msgstr "Makine şu anda bakım için kapalı mı?"
 
 msgid "Machine sensor"
 msgstr "Makine sensörü"
-
-msgid "Machine, timer running"
-msgstr "Makine, zamanlayıcı çalışıyor"
 
 msgid "Made here"
 msgstr "Burada üretildi"
@@ -2133,7 +2123,7 @@ msgid "Maximum number of records reached"
 msgstr "Maksimum kayıt sayısına ulaşıldı"
 
 msgid "Measure"
-msgstr ""
+msgstr "Ölç"
 
 msgid "Message"
 msgstr "Mesaj"
@@ -2164,9 +2154,6 @@ msgstr "{children} için daha fazla seçenek"
 
 msgid "More actions"
 msgstr "Daha fazla işlem"
-
-msgid "More Actions"
-msgstr ""
 
 msgid "More options"
 msgstr "Daha fazla seçenek"
@@ -2237,8 +2224,11 @@ msgstr "En yeniden önce"
 msgid "Next"
 msgstr "Sonraki"
 
+msgid "Next record set"
+msgstr "Sonraki kayıt kümesi"
+
 msgid "Next sample"
-msgstr ""
+msgstr "Sonraki numune"
 
 msgid "Next step"
 msgstr "Sonraki adım"
@@ -2348,7 +2338,7 @@ msgid "No inspections assigned to you"
 msgstr "Size atanmış muayene yok"
 
 msgid "No instructions for this operation."
-msgstr ""
+msgstr "Bu operasyon için talimat yok."
 
 msgid "No issue types configured"
 msgstr "Sorun türü yapılandırılmadı"
@@ -2382,6 +2372,9 @@ msgstr "Atanmış malzeme yok"
 
 msgid "No materials on this batch."
 msgstr "Bu Partide Malzeme yok."
+
+msgid "No notes on this operation yet."
+msgstr "Bu operasyon için henüz not yok."
 
 msgid "No open inspections"
 msgstr "Açık muayene yok"
@@ -2510,7 +2503,7 @@ msgid "No time entries for this week"
 msgstr "Bu hafta için zaman girişi yok"
 
 msgid "No unit"
-msgstr ""
+msgstr "Adet yok"
 
 msgid "No unit selected"
 msgstr "Adet seçilmedi"
@@ -2738,10 +2731,8 @@ msgstr "Operasyon"
 msgid "Operation due"
 msgstr "Operasyon son tarihi"
 
-#. placeholder {0}: formatDate( operation.operationDueDate )
-#. placeholder {0}: formatDate( operation.operationDueDate )
-msgid "Operation needed by {0}"
-msgstr "Operasyon için gereken tarih: {0}"
+msgid "Operation needed by {neededBy}"
+msgstr "Operasyon {neededBy} tarihine kadar gerekli"
 
 msgid "Operation sections"
 msgstr "Operasyon bölümleri"
@@ -2802,7 +2793,7 @@ msgid "Outside limits"
 msgstr "Sınırların dışında"
 
 msgid "Over the reject limit: this lot can only be rejected."
-msgstr ""
+msgstr "Red sınırının üzerinde: bu lot yalnızca reddedilebilir."
 
 msgid "Overall result"
 msgstr "Genel sonuç"
@@ -2864,13 +2855,7 @@ msgid "Pause"
 msgstr "Duraklat"
 
 msgid "Pause {label} timer"
-msgstr ""
-
-msgid "Pause {workType}"
-msgstr "{workType} duraklat"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "{workTypeLabel} zamanlayıcısını duraklat"
+msgstr "{label} zamanlayıcısını duraklat"
 
 msgid "Pause reason"
 msgstr "Duraklatma nedeni"
@@ -2992,7 +2977,7 @@ msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "Yakınlaştırmak için kıstırın veya kaydırın · kaydırmak için sürükleyin · sıfırlamak için iki kez dokunun"
 
 msgid "Plan"
-msgstr ""
+msgstr "Plan"
 
 msgid "Planned"
 msgstr "Planlı"
@@ -3030,8 +3015,11 @@ msgstr "Önceki"
 msgid "Preventive"
 msgstr "Önleyici"
 
+msgid "Previous record set"
+msgstr "Önceki kayıt kümesi"
+
 msgid "Previous sample"
-msgstr ""
+msgstr "Önceki numune"
 
 msgid "Previous step"
 msgstr "Önceki adım"
@@ -3187,13 +3175,12 @@ msgstr "Son kullanılanlar"
 msgid "Record"
 msgstr "Kaydet"
 
-#. placeholder {0}: activeStep + 1
-msgid "Record {0}"
-msgstr "Kayıt {0}"
-
 #. placeholder {0}: changed.length
 msgid "Record {0} jobs"
 msgstr "{0} iş emrini kaydet"
+
+msgid "Record {recordNumber}"
+msgstr "Kayıt {recordNumber}"
 
 msgid "Record {stepLabel}"
 msgstr "{stepLabel} kaydet"
@@ -3208,7 +3195,7 @@ msgid "Record sections"
 msgstr "Kayıt bölümleri"
 
 msgid "Record the time"
-msgstr ""
+msgstr "Süreyi kaydet"
 
 msgid "Record this step from each job"
 msgstr "Bu adımı her iş emrinden kaydedin"
@@ -3297,10 +3284,10 @@ msgid "Replacement requested: {requested}"
 msgstr "Yedek istendi: {requested}"
 
 msgid "Report a problem"
-msgstr ""
+msgstr "Sorun bildir"
 
 msgid "Report problem"
-msgstr ""
+msgstr "Sorun bildir"
 
 msgid "Request"
 msgstr "Talep"
@@ -3388,7 +3375,7 @@ msgstr "Çalışıyor"
 
 #. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
 msgid "Running on {0}"
-msgstr ""
+msgstr "{0} üzerinde çalışıyor"
 
 msgid "S/N"
 msgstr "S/N"
@@ -3406,13 +3393,13 @@ msgid "Sample"
 msgstr "Örnek"
 
 msgid "Samples"
-msgstr ""
+msgstr "Numuneler"
 
 msgid "Samples inspected"
-msgstr ""
+msgstr "Muayene edilen numuneler"
 
 msgid "Sampling plan"
-msgstr ""
+msgstr "Örnekleme planı"
 
 msgid "Save"
 msgstr "Kaydet"
@@ -3432,7 +3419,7 @@ msgid "Saving {0}/{1}"
 msgstr "Kaydediliyor {0}/{1}"
 
 msgid "Saving readings…"
-msgstr ""
+msgstr "Okumalar kaydediliyor…"
 
 msgid "Say why"
 msgstr "Nedenini yazın"
@@ -3781,9 +3768,6 @@ msgstr "Parti planlandığında ayarlandı."
 msgid "Setup"
 msgstr "Kurulum"
 
-msgid "Setup, timer running"
-msgstr "Hazırlık, zamanlayıcı çalışıyor"
-
 msgid "Shelf short"
 msgstr "Rafta eksik"
 
@@ -3818,7 +3802,7 @@ msgid "Show incomplete"
 msgstr "Tamamlanmayanları göster"
 
 msgid "Show instructions"
-msgstr ""
+msgstr "Talimatları göster"
 
 msgid "Show keyboard shortcuts"
 msgstr "Klavye kısayollarını göster"
@@ -3855,7 +3839,7 @@ msgid "Sign in with Passkey"
 msgstr "Geçiş anahtarı ile oturum aç"
 
 msgid "Sign off"
-msgstr ""
+msgstr "Onayla"
 
 msgid "Sign out"
 msgstr "Oturumu kapat"
@@ -3928,13 +3912,7 @@ msgid "Start {0}"
 msgstr "Başlat {0}"
 
 msgid "Start {label} timer"
-msgstr ""
-
-msgid "Start {workType}"
-msgstr "{workType} başlat"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "{workTypeLabel} zamanlayıcısını başlat"
+msgstr "{label} zamanlayıcısını başlat"
 
 msgid "Start a correction?"
 msgstr "Düzeltme başlatılsın mı?"
@@ -3990,7 +3968,7 @@ msgstr "Adım {number}"
 
 #. placeholder {0}: step.name
 msgid "step {stepNumber}: {0}"
-msgstr ""
+msgstr "adım {stepNumber}: {0}"
 
 msgid "Step Records"
 msgstr "Adım Kayıtları"
@@ -4014,7 +3992,7 @@ msgid "Stock that came by transfer, or was missing from the count. It is added t
 msgstr "Transferle gelen ya da sayımda eksik çıkan stok. Göze eklenir, ardından oradan teslim edilir."
 
 msgid "Stop"
-msgstr ""
+msgstr "Durdur"
 
 msgid "Storage Unit"
 msgstr "Depolama Birimi"
@@ -4065,7 +4043,7 @@ msgstr "Beni şaşırt"
 
 #. placeholder {0}: dispatch.suspectedFailureMode.name
 msgid "Suspected failure: <0>{0}</0>"
-msgstr ""
+msgstr "Şüphelenilen arıza: <0>{0}</0>"
 
 msgid "Switch Operator"
 msgstr "Operatörü Değiştir"
@@ -4232,6 +4210,10 @@ msgstr "Temalar"
 msgid "then"
 msgstr "sonra"
 
+#. placeholder {0}: correction.targetOperationPosition
+msgid "Then back to Op {0}"
+msgstr "Ardından Op {0}'a dön"
+
 msgid "Then continues to the next operation"
 msgstr "Ardından sonraki operasyona geçilir"
 
@@ -4332,7 +4314,7 @@ msgid "This sample was removed"
 msgstr "Bu numune kaldırıldı"
 
 msgid "This sample's part was removed."
-msgstr ""
+msgstr "Bu numunenin parçası kaldırıldı."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Bu, saatini durdurur ve iş emrinin süresini muhasebeleştirir. İş emri artık değiştirilemez."
@@ -4356,7 +4338,7 @@ msgid "This week"
 msgstr "Bu hafta"
 
 msgid "This work takes the work center offline."
-msgstr ""
+msgstr "Bu iş, iş merkezini çevrimdışına alır."
 
 msgid "Thumbnail"
 msgstr "Küçük Resim"
@@ -4379,18 +4361,15 @@ msgstr "Zaman ve maliyet, miktar ile orantılı olarak iş emirleri arasında b�
 msgid "Time Entries"
 msgstr "Zaman Girişleri"
 
-#. placeholder {0}: operation.itemUnitOfMeasure
+#. placeholder {0}: summary.unitOfMeasure
 msgid "Time per {0}:"
 msgstr "{0} başına süre:"
 
 msgid "Time per piece:"
 msgstr "Parça başına süre:"
 
-msgid "Time type"
-msgstr ""
-
 msgid "Time worked"
-msgstr ""
+msgstr "Harcanan süre"
 
 msgid "to bring lineside"
 msgstr "hat yanına getirilecek"
@@ -4438,7 +4417,7 @@ msgid "Total Quantity"
 msgstr "Toplam Miktar"
 
 msgid "Total time"
-msgstr ""
+msgstr "Toplam süre"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -4504,17 +4483,14 @@ msgstr "Yayımlanmamış seri/parti malzemeleri"
 msgid "Unit"
 msgstr "Adet"
 
-#. placeholder {0}: unitPosition + 1
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
-#. placeholder {1}: operation.operationQuantity
-msgid "Unit {0} of {1}"
-msgstr ""
-
 msgid "Unit {number}"
 msgstr "Adet {number}"
 
 msgid "Unit {position} / {count}"
 msgstr "Adet {position} / {count}"
+
+msgid "Unit {shown} of {count}"
+msgstr "Adet {shown} / {count}"
 
 msgid "Units"
 msgstr "Adetler"
@@ -4718,7 +4694,7 @@ msgid "WIP"
 msgstr "Yarı Mamul"
 
 msgid "Work"
-msgstr ""
+msgstr "İş"
 
 msgid "Work Center"
 msgstr "İş Merkezi"

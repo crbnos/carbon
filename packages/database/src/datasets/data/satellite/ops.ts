@@ -516,7 +516,8 @@ export const CUSTOM_FIELDS: CustomFieldSpec[] = [
 export const SERIAL_SEQUENCES: SerialSequenceSpec[] = [
   // Continues the supplier's numbering already on the shelf (…-0054).
   { item: "RW-010", prefix: "RW010-SN-", size: 4, next: 54 },
-  { item: "SAT-1000", prefix: "SAT1000-SN-", size: 4, next: 1 }
+  { item: "SAT-1000", prefix: "SAT1000-SN-", size: 4, next: 1 },
+  { item: "FS-1000", prefix: "FS1000-SN-", size: 5, next: 1 }
 ];
 
 export const PRINT_JOBS: PrintJobSpec[] = [

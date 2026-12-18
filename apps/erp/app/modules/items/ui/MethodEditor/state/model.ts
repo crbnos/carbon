@@ -9,6 +9,7 @@ import type {
   MethodEntity
 } from "../../../items.models";
 import {
+  canWriteField,
   METHOD_ROOT_TABLES,
   METHOD_ROW_ENTITIES,
   type MethodDocument,
@@ -596,6 +597,127 @@ export function rowsListedUnder(
   );
 }
 
+/**
+ * PURE. An operation's parts and tools listed together under one of its steps
+ * (`step`) or under the operation (`null`): one list on one order, the `order`
+ * both carry (edits included). A row with no order yet (a tool saved before
+ * tools had one, or a new row) keeps its place after those that have one.
+ */
+export function listedRows(
+  m: MethodModel,
+  operation: RowKey,
+  step: RowKey | null
+): RowKey[] {
+  return sortListed(m, [
+    ...rowsListedUnder(m, operation, step, "material"),
+    ...rowsListedUnder(m, operation, step, "tool")
+  ]);
+}
+
+function sortListed(
+  m: MethodModel,
+  rows: readonly RowKey[],
+  saved?: RowKey
+): RowKey[] {
+  const numbers = listedNumbers(m, rows, saved);
+  return rows
+    .map((key, i) => ({ key, i, n: numbers.get(key)! }))
+    .sort((a, b) => a.n - b.n || a.i - b.i)
+    .map((r) => r.key);
+}
+
+/**
+ * Each row's order; one with none is numbered after the highest, in turn.
+ * `saved` reads that row's saved order, without its edit.
+ */
+function listedNumbers(
+  m: MethodModel,
+  rows: readonly RowKey[],
+  saved?: RowKey
+): Map<RowKey, number> {
+  const numbers = new Map<RowKey, number>();
+  let high = 0;
+  const missing: RowKey[] = [];
+  for (const key of rows) {
+    const row = m.rows.get(key)!;
+    const value =
+      key === saved ? row.data.order : rowValues(row, m.edits.get(key)).order;
+    const n = value == null || value === "" ? Number.NaN : Number(value);
+    if (Number.isFinite(n)) {
+      numbers.set(key, n);
+      high = Math.max(high, n);
+    } else missing.push(key);
+  }
+  for (const key of missing) numbers.set(key, ++high);
+  return numbers;
+}
+
+/**
+ * PURE. The order that puts `key` at `at` in the list of `operation`'s parts
+ * and tools under `step`: beside one of them, or last. Halfway between its new
+ * neighbours, so no other row's order changes. Null when it would not move.
+ */
+export function listedOrderAt(
+  m: MethodModel,
+  key: RowKey,
+  operation: RowKey,
+  step: RowKey | null,
+  at: { side: "before" | "after"; of: RowKey } | "last"
+): number | null {
+  const shown = listedRows(m, operation, step);
+  const rest = shown.filter((k) => k !== key);
+  const index =
+    at === "last"
+      ? rest.length
+      : rest.indexOf(at.of) + (at.side === "after" ? 1 : 0);
+  if (at !== "last" && rest.indexOf(at.of) === -1) return null;
+  const placed = [...rest.slice(0, index), key, ...rest.slice(index)];
+  if (placed.length === shown.length && placed.every((k, i) => k === shown[i]))
+    return null;
+  // Back where its saved order puts it: the saved order, so no edit is left.
+  const saved = m.rows.get(key)!.data.order;
+  if (
+    saved != null &&
+    !m.created.has(key) &&
+    sortListed(m, [...rest, key], key).every((k, i) => k === placed[i])
+  )
+    return Number(saved);
+  const numbers = listedNumbers(m, rest);
+  const prev = index > 0 ? numbers.get(rest[index - 1]!)! : null;
+  const next = index < rest.length ? numbers.get(rest[index]!)! : null;
+  if (prev !== null && next !== null) return (prev + next) / 2;
+  if (prev !== null) return prev + 1;
+  if (next !== null) return next - 1;
+  return 1;
+}
+
+/** A part's or tool's only edit is its order. */
+const onlyReordered = (m: MethodModel, key: RowKey) => {
+  const edits = m.edits.get(key);
+  const row = m.rows.get(key);
+  return (
+    !!edits &&
+    edits.size === 1 &&
+    edits.has("order") &&
+    (row?.entity === "material" || row?.entity === "tool")
+  );
+};
+
+/**
+ * Its order puts it somewhere else in the list it is in than its saved order
+ * would. A new order that leaves it in place is no change to show.
+ */
+const placeChanged = (m: MethodModel, key: RowKey) => {
+  const operation = m.parent.get(key);
+  if (!operation || m.rows.get(operation)?.entity !== "operation") return true;
+  const steps = m.children.get(groupKey(operation, "step")) ?? EMPTY_KEYS;
+  const list = [null, ...steps]
+    .map((step) => listedRows(m, operation, step))
+    .find((rows) => rows.includes(key));
+  if (!list) return true;
+  return sortListed(m, list, key).some((k, i) => k !== list[i]);
+};
+
 /** Where a dragged row is dropped among its new siblings. */
 export type DropAt =
   | "first"
@@ -644,6 +766,78 @@ export function deleteRows(
     }
     unplace(tx, m, key);
     tx.flag(m.deleted, key, true);
+  }
+  return done(tx);
+}
+
+/** A step's key names it in inspection results: a copy starts without one. */
+const NOT_COPIED: Partial<Record<MethodRowEntity, readonly string[]>> = {
+  step: ["key"]
+};
+
+/**
+ * Copies a row right after itself under the same parent, in one command. An
+ * operation's copy takes copies of its steps, parts, tools and parameters; a
+ * step's, of its slides. Each copied step keeps its links, pointed at the
+ * copies when the parts and tools were copied with it. A part or tool copied
+ * where it is listed under a step (`listedUnder`) is linked to that step, so
+ * the copy is listed right under it.
+ */
+export function duplicateRow(
+  m: MethodModel,
+  key: RowKey,
+  newLineageId: () => string,
+  listedUnder: RowKey | null = null
+): Command | null {
+  if (!m.rows.has(key) || isGone(m, key)) return null;
+  const tx = new Recorder();
+  const copies = new Map<RowKey, RowKey>();
+
+  const copyOne = (from: RowKey, parent: RowKey | null, after: After) => {
+    const row = m.rows.get(from)!;
+    const skip = NOT_COPIED[row.entity] ?? [];
+    const fields = Object.fromEntries(
+      Object.entries(rowValues(row, m.edits.get(from))).filter(
+        ([field, value]) =>
+          value !== undefined &&
+          !skip.includes(field) &&
+          canWriteField(m.root.type, row.entity, field)
+      )
+    );
+    const copy = insertRow(
+      tx,
+      m,
+      { entity: row.entity, parent, after, fields },
+      newLineageId()
+    );
+    copies.set(from, copy);
+    const childEntities =
+      row.entity === "operation"
+        ? (["material", "tool", "parameter", "step"] as const)
+        : row.entity === "step"
+          ? (["slide"] as const)
+          : [];
+    for (const entity of childEntities)
+      for (const child of m.children.get(groupKey(from, entity)) ?? EMPTY_KEYS)
+        if (!isGone(m, child)) copyOne(child, copy, undefined);
+    return copy;
+  };
+
+  const copy = copyOne(key, m.parent.get(key) ?? null, key);
+  const link = listedUnder
+    ? (m.links.get(listedUnder) ?? EMPTY_LINKS).find((l) => l.target === key)
+    : undefined;
+  if (listedUnder && link)
+    linkIn(tx, m, listedUnder, { ...link, target: copy });
+  for (const [from, copy] of copies) {
+    const links = m.links.get(from);
+    if (!links || !copy.startsWith("step:")) continue;
+    for (const link of links)
+      if (!isGone(m, link.target))
+        linkIn(tx, m, copy, {
+          ...link,
+          target: copies.get(link.target) ?? link.target
+        });
   }
   return done(tx);
 }
@@ -741,8 +935,14 @@ function linksChanged(m: MethodModel, step: RowKey): boolean {
 
 export function rowChange(m: MethodModel, key: RowKey): RowChange {
   const isNew = m.created.has(key);
-  const edited = !isNew && (m.edits.has(key) || linksChanged(m, key));
-  const moved = !isNew && m.moved.has(key) && !inPlace(m, key);
+  // A part or tool given a new place in its list is Moved, not edited.
+  const reordered = onlyReordered(m, key);
+  const edited =
+    !isNew && ((m.edits.has(key) && !reordered) || linksChanged(m, key));
+  const moved =
+    !isNew &&
+    ((reordered && placeChanged(m, key)) ||
+      (m.moved.has(key) && !inPlace(m, key)));
   return ROW_CHANGES[+isNew | (+edited << 1) | (+moved << 2)]!;
 }
 
@@ -765,7 +965,11 @@ export function countChanges(m: MethodModel): ChangeCounts {
   const counts: ChangeCounts = { edited: 0, created: 0, moved: 0, deleted: 0 };
   for (const key of m.created) if (!isGone(m, key)) counts.created++;
   for (const key of m.edits.keys())
-    if (!m.created.has(key) && !isGone(m, key)) counts.edited++;
+    if (!m.created.has(key) && !isGone(m, key))
+      if (onlyReordered(m, key)) {
+        if ((!m.moved.has(key) || inPlace(m, key)) && placeChanged(m, key))
+          counts.moved++;
+      } else counts.edited++;
   // A step whose only change is its links is edited too.
   for (const step of new Set([...m.links.keys(), ...m.baseLinks.keys()]))
     if (
@@ -843,6 +1047,24 @@ export function toChangeset(m: MethodModel): {
   }
 
   const baseValues: Record<string, unknown> = {};
+  // Where each moved row sat at the base, so an approval can see a newer
+  // move of it: its operation's lineage and its order.
+  for (const change of changes) {
+    if (change.op !== "move") continue;
+    const key = rowKey(change.entity as MethodRowEntity, change.lineageId);
+    const row = m.rows.get(key);
+    const column = ORDER_COLUMN[change.entity as MethodRowEntity];
+    if (!row || !column) continue;
+    const k = `${change.entity}:${change.lineageId}:position`;
+    const parent = row.baseParent ? m.rows.get(row.baseParent) : undefined;
+    baseValues[k] =
+      k in m.baseValues
+        ? m.baseValues[k]
+        : {
+            operation: parent?.entity === "operation" ? parent.lineageId : null,
+            order: row.data[column] == null ? null : Number(row.data[column])
+          };
+  }
   for (const [key, fields] of m.edits) {
     if (m.created.has(key) || isGone(m, key)) continue;
     const row = m.rows.get(key)!;
@@ -1061,40 +1283,32 @@ const operationNumberCache = new WeakMap<
 
 /**
  * PURE. The number each operation carries once saved ("Op 2"), as the server
- * gives it (`renumberOperations` in `items.utils.ts`): the saved operations
- * keep their numbers, handed out in their order here, so two that swap places
- * swap numbers; a new one takes a number between its neighbours, one past the
- * last or one before the first. Cached by the operation list, which a
- * create, move or delete replaces.
+ * gives it (`renumberOperations` in `items.utils.ts`): 1, 2, 3… by its place,
+ * so a create, move or delete renumbers the operations after it. Cached by
+ * the operation list, which a create, move or delete replaces.
  */
 export function operationNumbers(m: MethodModel): ReadonlyMap<RowKey, number> {
   const list = m.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
   const cached = operationNumberCache.get(list);
   if (cached) return cached;
-  const isSaved = (key: RowKey) => !m.created.has(key);
-  const saved = list
-    .filter(isSaved)
-    .map((key) => Number(m.rows.get(key)?.data.order))
-    .filter(Number.isFinite)
-    .sort((a, b) => a - b);
-  const numbers = new Map<RowKey, number>();
-  let next = 0;
-  let previous: number | null = null;
-  for (const key of list) {
-    const following = saved[next] ?? null;
-    const number: number =
-      isSaved(key) && following !== null
-        ? saved[next++]!
-        : previous === null
-          ? following === null
-            ? 1
-            : following - 1
-          : following === null
-            ? previous + 1
-            : (previous + following) / 2;
-    numbers.set(key, number);
-    previous = number;
-  }
+  const numbers = new Map(list.map((key, i) => [key, i + 1] as const));
   operationNumberCache.set(list, numbers);
   return numbers;
+}
+
+/**
+ * PURE. The number each saved operation had before the draft: 1, 2, 3… by
+ * its saved order, whatever gap the stored numbers leave. A new operation has none.
+ */
+export function savedOperationNumber(
+  m: MethodModel,
+  key: RowKey
+): number | null {
+  if (m.created.has(key) || !m.rows.has(key)) return null;
+  const order = (k: RowKey) => Number(m.rows.get(k)!.data.order);
+  const saved = [...m.rows.keys()]
+    .filter((k) => k.startsWith("operation:") && !m.created.has(k))
+    .sort((a, b) => order(a) - order(b));
+  const index = saved.indexOf(key);
+  return index === -1 ? null : index + 1;
 }

@@ -415,7 +415,13 @@ export type MethodRecorded = {
 export type MethodFlowCorrection = {
   id: string;
   name: string;
-  returnTo: "Re-inspect" | "Continue";
+  returnTo: "Re-inspect" | "Continue" | "Earlier Operation";
+  /**
+   * Where "Earlier Operation" sends the unit: a method operation id or a job
+   * operation id as read; the flow's operation key after `flowInputOf`. Null
+   * for the other return rules, or when its operation was deleted.
+   */
+  targetOperationKey: string | null;
   maxAttempts: number | null;
   operations: {
     /** The operation's id: a method operation id, or a job snapshot's `key`. */
@@ -471,6 +477,8 @@ export type MethodDocument = {
     itemId: string;
     /** The record a person knows the method by: the item's readable id and revision, the quote's or the job's id. */
     readableId: string;
+    /** The name of the item the method makes. */
+    itemName: string | null;
     /** An item method's version; null for a quote or job. */
     version: number | null;
     /** An item method's item type, for links back to the item; null for a quote or job. */
@@ -850,12 +858,28 @@ const METHOD_ID_PREFIX: Record<
   }
 };
 
+/**
+ * The column that places a row among its siblings. An operation's tools share
+ * one line of numbers with its materials: the editor lists them together.
+ */
 const ORDER_COLUMN: Partial<Record<MethodRowEntity, string>> = {
   operation: "order",
   material: "order",
+  tool: "order",
   step: "sortOrder",
   slide: "sortOrder"
 };
+
+/**
+ * PURE. The field a conflict check names for `field` of `entity`: its order
+ * column is its place, `position`, as a move is, so a reorder sent as an
+ * update meets a reorder recorded as a move.
+ */
+export function conflictField(entity: MethodEntity, field: string): string {
+  const row = entity === "workInstruction" ? "operation" : entity;
+  const column = (ORDER_COLUMN as Partial<Record<string, string>>)[row];
+  return column === field ? "position" : field;
+}
 
 /** The fields a changeset may write. Everything else (ids, parents, quantities the floor writes) is the engine's. */
 export const EDITABLE_FIELDS: Record<MethodRowEntity, readonly string[]> = {
@@ -1168,6 +1192,11 @@ export function planMethodChange(
       : undefined;
   };
 
+  /**
+   * The rows `row` is ordered among: an operation's or a material's across the
+   * method, a step's or a parameter's on its operation, a slide's on its step,
+   * and a tool's among its operation's parts and tools (one line of numbers).
+   */
   const siblingsOf = (entity: MethodRowEntity, row: MethodRow): MethodRow[] => {
     const parent =
       entity === "operation" || entity === "material"
@@ -1176,16 +1205,32 @@ export function planMethodChange(
           ? (["stepId", row.stepId] as const)
           : (["operationId", row.operationId] as const);
     const column = ORDER_COLUMN[entity]!;
-    return [...rows[entity].values()]
+    const candidates =
+      entity === "tool"
+        ? [
+            ...rows.tool.values(),
+            ...[...rows.material.values()].filter(
+              (material) => material[t.materialOperation] === row.operationId
+            )
+          ].filter((other) => other[column] != null)
+        : [...rows[entity].values()];
+    return candidates
       .filter(
         (other) =>
-          other.id !== row.id && (!parent || other[parent[0]] === parent[1])
+          other.id !== row.id &&
+          (!parent ||
+            (entity === "tool" && rows.material.has(other.id)) ||
+            other[parent[0]] === parent[1])
       )
       .sort(
         (a, b) =>
           Number(a[column]) - Number(b[column]) || a.id.localeCompare(b.id)
       );
   };
+
+  /** The order that puts a tool last among its operation's parts and tools. */
+  const lastInOperation = (tool: MethodRow) =>
+    orderFor("tool", tool, undefined);
 
   /** The order that puts `row` after `after` (null: first; undefined: last). */
   const orderFor = (
@@ -1761,6 +1806,19 @@ export function planMethodChange(
         }
       }
       const column = ORDER_COLUMN[moved];
+      // A tool moved to another operation without a place goes last there.
+      if (
+        column &&
+        !change.position &&
+        moved === "tool" &&
+        fields.operationId
+      ) {
+        const order = lastInOperation(row);
+        if (order !== row[column]) {
+          fields[column] = { before: row[column] ?? null, after: order };
+          row[column] = order;
+        }
+      }
       if (column && change.position) {
         const position = positionAfter(moved, change.position);
         if (!position.ok) {
@@ -1839,37 +1897,19 @@ export function planMethodChange(
   return { ...diffWorking(), changes: entries, refusals, created };
 
   /**
-   * Operators know an operation by its number. A move places an operation
-   * between its neighbours; once every move is in, the operations that were
-   * there take their own numbers back in their new order, so two operations
-   * swap and a moved one never becomes Op 0 or Op 1.5. A new operation takes
-   * a number between its new neighbours.
+   * Operators know an operation by its number: 1, 2, 3… by its place. Once
+   * every change is in, each operation takes its place's number, so a
+   * reorder, an insert or a delete renumbers the ones after it.
    */
   function renumberOperations() {
     const sequence = [...rows.operation.values()].sort(
       (a, b) => Number(a.order) - Number(b.order) || a.id.localeCompare(b.id)
     );
-    const numbers = sequence
-      .filter((row) => operationNumbers.has(row.id))
-      .map((row) => operationNumbers.get(row.id)!)
-      .sort((a, b) => a - b);
-    let next = 0;
-    let previous: number | null = null;
-    for (const row of sequence) {
-      const following = numbers[next] ?? null;
-      const number: number = operationNumbers.has(row.id)
-        ? numbers[next++]!
-        : previous === null
-          ? following === null
-            ? 1
-            : following - 1
-          : following === null
-            ? previous + 1
-            : (previous + following) / 2;
-      previous = number;
+    sequence.forEach((row, i) => {
+      const number = i + 1;
       row.order = number;
       settleNumber(row.lineageId, operationNumbers.get(row.id) ?? null, number);
-    }
+    });
   }
 
   /**
@@ -1945,7 +1985,12 @@ export function planMethodChange(
             {
               operationId: step.operationId,
               toolId: tool.toolId,
-              quantity: tool.quantity
+              quantity: tool.quantity,
+              order: lastInOperation({
+                id: "",
+                lineageId: "",
+                operationId: step.operationId
+              })
             },
             true
           );
@@ -2219,19 +2264,32 @@ export function methodConflictValues(
   });
 }
 
+/** A row's place among its siblings: the operation it hangs from (by lineage) and its order. */
+export type RequestPosition = {
+  operation: string | null;
+  order: number | null;
+};
+
 /** A request's change that the target method no longer allows: a field another commit changed, or a row it removed. */
 export type RequestConflict = {
   entity: MethodEntity;
   lineageId: string;
-  /** The field whose value changed; absent when the row is not on the target. */
+  /** The field whose value changed (`position` for a row's place); absent when the row is not on the target. */
   field?: string;
   /** The field when the author started the request. */
   base?: unknown;
   /** The field on the target now. */
   theirs?: unknown;
-  /** The field in the request. */
+  /** The field in the request; absent for a move, whose new place the client describes. */
   yours?: unknown;
 };
+
+/** An approver's pick for one conflict: keep the target's value, or take the request's. */
+export type ConflictResolution = "current" | "request";
+
+/** A conflict's key, as an approver's `resolutions` name it: `"{entity}:{lineageId}:{field}"`. */
+export const requestConflictKey = (conflict: RequestConflict) =>
+  `${conflict.entity}:${conflict.lineageId}:${conflict.field ?? ""}`;
 
 type SnapshotEntry = {
   values: Record<string, unknown>;
@@ -2298,11 +2356,103 @@ const createParentEntity = (entity: MethodEntity): MethodRowEntity =>
     ? "step"
     : "operation";
 
+/** A row's place on a snapshot: its operation's lineage (none for an operation or a whole-method part) and its order. */
+function snapshotPosition(
+  entity: MethodEntity,
+  values: Record<string, unknown>
+): RequestPosition {
+  const row = rowEntity(entity);
+  const column = row ? ORDER_COLUMN[row] : undefined;
+  const order = column ? values[column] : null;
+  const operation =
+    row && SNAPSHOT_PARENT[row] === "operation" ? values.operation : null;
+  return {
+    operation: typeof operation === "string" ? operation : null,
+    order: order === undefined || order === null ? null : Number(order)
+  };
+}
+
+/** A client's base place, `{ operation, order }`; null when it is not one. */
+function basePosition(value: unknown): RequestPosition | null {
+  if (!value || typeof value !== "object") return null;
+  const { operation, order } = value as Record<string, unknown>;
+  return {
+    operation: typeof operation === "string" ? operation : null,
+    order: order === undefined || order === null ? null : Number(order)
+  };
+}
+
+const samePosition = (a: RequestPosition, b: RequestPosition) =>
+  a.operation === b.operation && valuesEqual(a.order, b.order);
+
+/**
+ * The conflicts one change of a request meets on a target: its row or its
+ * new row's parent is gone, a field it sets changed since the request's base,
+ * or the row it places (a move, or an update of its order column) was placed
+ * elsewhere since. A move without a base place (an older request) does not
+ * conflict.
+ */
+function changeConflicts(
+  index: Map<string, SnapshotEntry>,
+  change: MethodChange,
+  baseValues: Readonly<Record<string, unknown>>
+): RequestConflict[] {
+  const entry = (entity: MethodEntity, lineageId: string) => {
+    const key = entryKey(entity, lineageId);
+    return key ? index.get(key) : undefined;
+  };
+  if (change.op === "create") {
+    const parent = createParentEntity(change.entity);
+    return change.parent &&
+      "lineageId" in change.parent &&
+      !entry(parent, change.parent.lineageId)
+      ? [{ entity: parent, lineageId: change.parent.lineageId }]
+      : [];
+  }
+  const { entity, lineageId } = change;
+  const row = entry(entity, lineageId);
+  if (!row) return [{ entity, lineageId }];
+  if (change.op === "move") {
+    const base = basePosition(baseValues[`${entity}:${lineageId}:position`]);
+    const theirs = snapshotPosition(entity, row.values);
+    return base && !samePosition(theirs, base)
+      ? [{ entity, lineageId, field: "position", base, theirs }]
+      : [];
+  }
+  if (change.op !== "update") return [];
+  const conflicts: RequestConflict[] = [];
+  for (const [field, yours] of Object.entries(change.fields)) {
+    const base = baseValues[`${entity}:${lineageId}:${field}`];
+    const theirs = row.values[field];
+    if (valuesEqual(theirs, base) || valuesEqual(theirs, yours)) continue;
+    if (conflictField(entity, field) === "position") {
+      const place = snapshotPosition(entity, row.values);
+      const at = (order: unknown): RequestPosition => ({
+        operation: place.operation,
+        order: order === undefined || order === null ? null : Number(order)
+      });
+      conflicts.push({
+        entity,
+        lineageId,
+        field: "position",
+        base: at(base),
+        theirs: place,
+        yours: at(yours)
+      });
+    } else {
+      conflicts.push({ entity, lineageId, field, base, theirs, yours });
+    }
+  }
+  return conflicts;
+}
+
 /**
  * PURE. The changes of a request that `target` no longer allows, in change
- * order. Rows pair by lineage, so the target may be another version than the
- * one the author edited. A field conflicts when the target's value differs
- * from the author's base value and from the request's value.
+ * order, one per key (`requestConflictKey`). Rows pair by lineage, so the
+ * target may be another version than the one the author edited. A field
+ * conflicts when the target's value differs from the author's base value and
+ * from the request's value; a row's place (`position`) when the target placed
+ * it elsewhere since the base.
  */
 export function requestConflicts(
   target: MethodDocument,
@@ -2310,41 +2460,73 @@ export function requestConflicts(
   baseValues: Readonly<Record<string, unknown>>
 ): RequestConflict[] {
   const index = snapshotIndex(buildMethodSnapshot(target));
-  const entry = (entity: MethodEntity, lineageId: string) => {
-    const key = entryKey(entity, lineageId);
-    return key ? index.get(key) : undefined;
-  };
-  const conflicts: RequestConflict[] = [];
+  const conflicts = new Map<string, RequestConflict>();
   for (const change of changes) {
-    if (change.op === "create") {
-      if (
-        change.parent &&
-        "lineageId" in change.parent &&
-        !entry(createParentEntity(change.entity), change.parent.lineageId)
-      ) {
-        conflicts.push({
-          entity: createParentEntity(change.entity),
-          lineageId: change.parent.lineageId
-        });
-      }
-      continue;
-    }
-    const { entity, lineageId } = change;
-    const row = entry(entity, lineageId);
-    if (!row) {
-      conflicts.push({ entity, lineageId });
-      continue;
-    }
-    if (change.op !== "update") continue;
-    for (const [field, yours] of Object.entries(change.fields)) {
-      const base = baseValues[`${entity}:${lineageId}:${field}`];
-      const theirs = row.values[field];
-      if (!valuesEqual(theirs, base) && !valuesEqual(theirs, yours)) {
-        conflicts.push({ entity, lineageId, field, base, theirs, yours });
-      }
+    for (const conflict of changeConflicts(index, change, baseValues)) {
+      const key = requestConflictKey(conflict);
+      if (!conflicts.has(key)) conflicts.set(key, conflict);
     }
   }
-  return conflicts;
+  return [...conflicts.values()];
+}
+
+/**
+ * PURE. A request's changes after the approver's pick for each conflict on
+ * `target`: "current" drops the request's change of that field or place (a
+ * gone row drops the change, and every new row under it), "request" keeps it.
+ * An error when a conflict has no pick, or "request" is picked for a row the
+ * target no longer has.
+ */
+export function resolveRequestConflicts(
+  target: MethodDocument,
+  changes: readonly MethodChange[],
+  baseValues: Readonly<Record<string, unknown>>,
+  resolutions: Readonly<Record<string, ConflictResolution>>
+): { changes: MethodChange[] } | { error: string } {
+  const index = snapshotIndex(buildMethodSnapshot(target));
+  const perChange = changes.map((change) =>
+    changeConflicts(index, change, baseValues)
+  );
+  for (const conflict of perChange.flat()) {
+    const pick = resolutions[requestConflictKey(conflict)];
+    if (pick !== "current" && pick !== "request") {
+      return { error: "Choose a value for each conflict" };
+    }
+    if (pick === "request" && !conflict.field) {
+      return {
+        error:
+          "The method no longer has a row this request changes: keep the current method for it"
+      };
+    }
+  }
+
+  const droppedRefs = new Set<string>();
+  const kept: MethodChange[] = [];
+  for (const [i, change] of changes.entries()) {
+    const current = perChange[i]!.filter(
+      (c) => resolutions[requestConflictKey(c)] === "current"
+    );
+    const gone =
+      namedRefs(change).some((ref) => droppedRefs.has(ref)) ||
+      current.some((c) => !c.field) ||
+      (change.op === "move" && current.length > 0);
+    if (gone) {
+      if (change.op === "create") droppedRefs.add(change.ref);
+      continue;
+    }
+    if (current.length === 0 || change.op !== "update") {
+      kept.push(change);
+      continue;
+    }
+    const dropped = new Set(current.map((c) => c.field));
+    const fields = Object.fromEntries(
+      Object.entries(change.fields).filter(
+        ([field]) => !dropped.has(conflictField(change.entity, field))
+      )
+    );
+    if (Object.keys(fields).length > 0) kept.push({ ...change, fields });
+  }
+  return { changes: kept };
 }
 
 /** A change's row key: `"{entity}:{lineageId}"`, or `"{entity}:{ref}"` for a create. */
@@ -2604,7 +2786,9 @@ export function mergeMethodUpgrade(
       }
       const update: Record<string, unknown> = {};
       for (const field of Object.keys(their)) {
-        if (!fields.has(field) || !(field in our)) continue;
+        // A base snapshot older than the column (a tool's order) cannot
+        // say who changed it: this method keeps its own value.
+        if (!fields.has(field) || !(field in our) || !(field in was)) continue;
         const [b, t, o] = [was[field], their[field], our[field]];
         if (valuesEqual(b, t) || valuesEqual(o, t)) continue;
         if (valuesEqual(o, b)) update[field] = t;

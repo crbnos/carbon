@@ -8,16 +8,8 @@ import { ownsLooseMaterial } from "@carbon/lib/production/step-backflush";
 import { getLogger } from "@carbon/logger";
 import { PrintButton } from "@carbon/printing/ui";
 import {
-  Badge,
-  BottomSheet,
-  BottomSheetBody,
-  BottomSheetContent,
   Button,
-  Count,
-  cn,
   hasOpenDialog,
-  IconButton,
-  ImageZoomViewer,
   isBareKeyForAnotherControl,
   Modal,
   ModalBody,
@@ -26,55 +18,31 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
-  Status,
+  SidebarTrigger,
   toast,
   useDisclosure,
   useKeyboardWedge,
   useMode,
   useRouteData,
-  useShortcutKeys
+  useShortcutKeys,
+  useViewport
 } from "@carbon/react";
 import type { AssemblyBarItem } from "@carbon/shop-floor";
 import {
   assemblyBarItems,
   issuedForUnit,
-  measurementInRange
+  measurementInRange,
+  ownOpenEvent
 } from "@carbon/shop-floor";
 import {
-  AssemblyActionSheetButton,
-  AssemblyBody,
-  AssemblyBottomBar,
-  AssemblyContainment,
-  AssemblyCount,
-  AssemblyCurrentStep,
-  AssemblyDetails,
-  AssemblyJobPanel,
-  AssemblyMain,
-  AssemblyNotice,
-  AssemblyParameterRow,
-  AssemblyPartRow,
-  AssemblyPhoneContext,
-  AssemblyProgress,
-  AssemblyReference,
-  AssemblyScreen,
-  AssemblySection,
-  AssemblySidebar,
+  AssemblyRun,
   type AssemblySlide,
-  AssemblyStepActions,
   AssemblyStepDone,
   AssemblyStepPrimary,
-  AssemblyStepsBar,
-  AssemblyStepsBarUnitPager,
-  AssemblyTab,
-  AssemblyTabs,
-  type AssemblyTimerButton,
-  AssemblyToolRow,
-  AssemblyUnitNavigator,
-  defaultReferenceSelection,
+  joinDetails,
   type MentionTarget,
-  referenceImage
+  ScreenAppBarBack
 } from "@carbon/shop-floor/ui";
-import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { recordsResults } from "@carbon/utils/inspection-spec";
 import { distinctItemText } from "@carbon/utils/items";
 import type { AssemblyStep, CameraPose, Fastener } from "@carbon/viewer";
@@ -87,29 +55,8 @@ import {
 } from "@carbon/viewer";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { Trans, useLingui } from "@lingui/react/macro";
-import {
-  type ComponentProps,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from "react";
-import {
-  LuBarcode,
-  LuCheck,
-  LuCirclePlus,
-  LuEllipsisVertical,
-  LuFlag,
-  LuGitPullRequest,
-  LuHistory,
-  LuListChecks,
-  LuPackageSearch,
-  LuPackageX,
-  LuTrash,
-  LuTriangleAlert,
-  LuWrench
-} from "react-icons/lu";
-import { useFetcher, useSearchParams } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useFetcher, useSearchParams } from "react-router";
 import {
   OperationChat,
   useOperationNotes
@@ -139,15 +86,8 @@ import { TimerControl } from "#/components/JobOperation/components/TimerControl"
 import { UnitStepRecordsModal } from "#/components/JobOperation/components/UnitStepRecordsModal";
 import { useTravelerScan } from "#/components/JobOperation/hooks/useTravelerScan";
 import { useWorkUnit } from "#/components/JobOperation/hooks/useWorkUnit";
-import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
-import {
-  completeButtonClass,
-  MesHeader,
-  MesHeaderAction,
-  MesHeaderTimer,
-  joinDetails
-} from "#/components/MesHeader";
+import { MesHeaderBack } from "#/components/MesHeader";
 import {
   MethodVersionBadge,
   releasedMethodVersion,
@@ -157,7 +97,6 @@ import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
-import { useEventTotals } from "#/hooks/useEventTotals";
 import type { MethodVersion } from "#/services/operations.service";
 import type {
   JobMaterial,
@@ -166,7 +105,6 @@ import type {
   ProductionEvent as ProductionEventType,
   TrackedEntity
 } from "#/services/types";
-import { ownOpenEvent } from "#/utils/eventTime";
 import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
@@ -477,6 +415,7 @@ export function AssemblyView({
   productionQuantities = { scrap: 0, production: 0, rework: 0 }
 }: Props) {
   const bottomBarRef = useMesBottomBar();
+  const { isPhone } = useViewport();
   const user = useUser();
   const { carbon } = useCarbon();
   const mode = useMode();
@@ -484,8 +423,6 @@ export function AssemblyView({
   const { t } = useLingui();
   const photoCountLabel = usePhotoCountLabel();
   const origin = useOrigin();
-  // Which main panel is shown: the assembly details, the 3D model, or chat.
-  const [tab, setTab] = useState<"details" | "model" | "chat">("details");
   const notes = useOperationNotes(operation?.id);
   useAutoStartTimer(
     operationId,
@@ -508,17 +445,6 @@ export function AssemblyView({
   const reworkModal = useDisclosure();
   const finishModal = useDisclosure();
   const maintenanceModal = useDisclosure();
-  const actionsSheet = useDisclosure();
-  // One sheet, two lists: what went wrong, and everything else.
-  const [sheetView, setSheetView] = useState<"problem" | "more">("more");
-  const openSheet = (view: "problem" | "more") => () => {
-    setSheetView(view);
-    actionsSheet.onOpen();
-  };
-  const runFromSheet = (open: () => void) => () => {
-    actionsSheet.onClose();
-    open();
-  };
   const completeAllModal = useDisclosure();
   const completeAllFetcher = useFetcher<{ success?: boolean }>();
   // Silent auto-completion of a single unit once its final step is recorded
@@ -529,18 +455,6 @@ export function AssemblyView({
   }>();
   // Lazily creates NCR containment inspection steps for this operation (see effect below).
   const inspectionStepsFetcher = useFetcher();
-  const imageViewer = useDisclosure();
-  // Which reference image fills the main panel: a step photo (index) or the
-  // finished-product image ("finished").
-  const [selected, setSelected] = useState<number | "finished" | "playback">(
-    "finished"
-  );
-  // Operator toggle for the reference-image annotation pins (always-on vs tap-to-hide).
-  const [showPins, setShowPins] = useState(true);
-  // Steps-bar filter: which steps the segmented bar shows for the current unit.
-  const [stepFilter, setStepFilter] = useState<
-    "all" | "completed" | "incomplete"
-  >("all");
   // For non-tracked material inline issue
   const [selectedMaterial, setSelectedMaterial] = useState<any | null>(null);
 
@@ -1095,7 +1009,6 @@ export function AssemblyView({
     caption: slide.caption,
     annotations: slide.annotations
   }));
-  const mainImage = referenceImage(selected, referenceSlides, assemblyImage);
 
   // Step-aware 3D playback: when this BOP step was synced from an assembly
   // instruction (assemblyInstructionStepId marker) and the instruction's model
@@ -1178,43 +1091,6 @@ export function AssemblyView({
           item.kind === "subAssembly" && item.headerId === openSubAssemblyId
       )?.indices) ||
     [];
-  // Annotation pins for the shown slide (empty for the finished-item view).
-  const selectedCaption =
-    typeof selected === "number"
-      ? (stepSlides[selected]?.caption ?? null)
-      : null;
-  const selectedAnnotations =
-    typeof selected === "number"
-      ? (stepSlides[selected]?.annotations ?? [])
-      : [];
-
-  // Smart hotspots: link a pin's toolId to the step's tools. `toolNameById` names a pin's
-  // tool on hover; `pinSeqByToolId` lets the Tools sidebar badge each tool with the pin
-  // sequence number(s) that point at it — i.e. the fastener/assembly order.
-  const toolNameById = new Map<string, string>();
-  for (const t of stepTools) {
-    if (t.item?.id) toolNameById.set(t.item.id, t.item.name);
-  }
-  const pinSeqByToolId = new Map<string, number[]>();
-  selectedAnnotations.forEach((pin, i) => {
-    if (!pin.toolId) return;
-    const seq = pinSeqByToolId.get(pin.toolId) ?? [];
-    seq.push(i + 1);
-    pinSeqByToolId.set(pin.toolId, seq);
-  });
-
-  // On step change, default the main panel to the animated step playback when this
-  // step maps to an instruction step; otherwise the step's first slide, and only
-  // fall back to the finished-assembly image when the step has neither.
-  useEffect(() => {
-    setSelected(
-      defaultReferenceSelection({
-        slideCount: stepSlides.length,
-        playbackAvailable
-      })
-    );
-  }, [currentStep, stepSlides.length, playbackAvailable]);
-
   function goToStep(n: number) {
     setSearchParams(
       (prev) => {
@@ -1620,86 +1496,9 @@ export function AssemblyView({
     done: isStepDone(s),
     bad: isStepBadResult(s)
   }));
-  // The job panel shows only what nothing else does: the units of a
-  // multi-unit build and containment. The item, time and step count live in
-  // the header and the steps bar.
-  const showJobPanel =
-    isMultiQuantity ||
-    nonConformanceActions.some(
-      (a) => a.notes && Object.keys(a.notes as object).length > 0
-    );
-  const renderStepsBar = (className?: string) => (
-    <AssemblyStepsBar
-      className={className}
-      steps={barSteps}
-      items={barItems}
-      currentStep={currentStep}
-      filter={stepFilter}
-      onFilterChange={setStepFilter}
-      openSubAssembly={
-        openSubAssemblyId
-          ? { headerId: openSubAssemblyId, indices: openIndices }
-          : null
-      }
-      subAssembly={(headerId) => ({
-        number: String(subAssemblyNumber(headerId)),
-        title: subAssemblyTitle(headerId)
-      })}
-      onGoToStep={goToStep}
-      onOpenSubAssembly={openSubAssembly}
-      onCloseSubAssembly={closeSubAssembly}
-      // What the job panel used to repeat, reduced to what nothing else
-      // shows: the unit's serial and the time against standard.
-      status={
-        <>
-          {!isMultiQuantity && workEntity ? (
-            <span className="flex shrink-0 items-center gap-1.5 text-xs max-md:hidden">
-              <Badge variant="secondary" className="font-mono text-[0.625rem]">
-                {requiresBatchTracking ? t`Batch` : t`S/N`}
-              </Badge>
-              <span className="font-medium">
-                {workEntity.readableId ?? workEntity.id.slice(0, 8)}
-              </span>
-            </span>
-          ) : null}
-          <TimeBudget
-            events={events}
-            setupDuration={operation?.setupDuration ?? 0}
-            laborDuration={operation?.laborDuration ?? 0}
-            machineDuration={operation?.machineDuration ?? 0}
-          />
-        </>
-      }
-      // Narrow screens hide the job panel's unit list: the bar pages units.
-      trailing={
-        isMultiQuantity ? (
-          <AssemblyStepsBarUnitPager
-            index={currentUnitIndex}
-            noneSelected={shownIndex === null}
-            count={units.length}
-            maxIndex={maxNavigableUnitIndex}
-            onGoToUnit={goToUnit}
-          />
-        ) : null
-      }
-    />
-  );
-
-  // Phones: the item ID and the steps bar scroll with the Details content,
-  // and sit over the tab content on Model and Chat. md+ keeps the bar above.
-  const detailsShown = !(
-    (tab === "model" && modelPath) ||
-    (tab === "chat" && operation)
-  );
   const phoneItemId = operation?.jobReadableId
     ? job?.itemReadableIdWithRevision
     : null;
-  const renderPhoneContext = () => (
-    <AssemblyPhoneContext
-      itemId={phoneItemId}
-      stepsBar={steps.length > 0 ? renderStepsBar("border-b-0") : null}
-    />
-  );
 
   // The process requires an ability this operator lacks and its policy is
   // Block: no production work here. The routes refuse it too.
@@ -1762,503 +1561,344 @@ export function AssemblyView({
     active: !abilityBlocked
   });
 
-  // The header's actions; the md+ header and the phone app bar share them.
-  // One timer per work type the operation uses: the header and the phone
-  // app bar mount one of them at a time.
-  const headerTimers = operation
-    ? headerWorkTypes.map((wt) => (
-        <TimerControl
-          key={wt}
-          operationId={operation.id}
-          workCenterId={operation.workCenterId ?? undefined}
-          events={events}
-          openEvent={openEventForWorkType(wt)}
-          workType={wt}
-          trackedEntityId={isTracked ? workEntity?.id : undefined}
-          unitIndex={activeIndex}
-          startDisabled={startBlocked(gates, wt)}
-          requirePauseReason={gates.requirePauseReason}
-          TimerButton={MesTimerButton}
-        />
-      ))
-    : null;
-  const moreActions = operation ? (
-    <MesHeaderAction
-      aria-label={t`More actions`}
-      icon={<LuEllipsisVertical />}
-      onClick={openSheet("more")}
-    />
-  ) : null;
+  // One timer per work type the operation uses. `phone` mounts one chrome,
+  // so each timer's form exists once on the page.
+  const renderTimer = (wt: "Setup" | "Labor" | "Machine") =>
+    operation ? (
+      <TimerControl
+        operationId={operation.id}
+        workCenterId={operation.workCenterId ?? undefined}
+        events={events}
+        openEvent={openEventForWorkType(wt)}
+        workType={wt}
+        trackedEntityId={isTracked ? workEntity?.id : undefined}
+        unitIndex={activeIndex}
+        startDisabled={startBlocked(gates, wt)}
+        requirePauseReason={gates.requirePauseReason}
+      />
+    ) : null;
 
   return (
-    <AssemblyScreen className="h-dvh">
-      {/* ── HEADER ── */}
-      <MesAppBar
-        title={
-          operation?.jobReadableId ?? job?.itemReadableIdWithRevision ?? "—"
-        }
-        subtitle={withMethodVersion(methodVersion, origin.label)}
-        back={{ to: origin.to }}
-        actions={
-          <>
-            {moreActions}
-            {headerTimers}
-          </>
-        }
-      />
-      {/* Phones use the app bar above; one header mounts so its timers do too. */}
-      <MesHeader
-        title={
-          operation?.jobReadableId ?? job?.itemReadableIdWithRevision ?? "—"
-        }
-        subtitle={joinDetails(
-          job?.itemReadableIdWithRevision,
-          releasedMethodVersion(methodVersion),
-          distinctItemText(
-            job?.itemReadableIdWithRevision ?? "—",
-            operation?.itemDescription
-          )
-            ? operation?.itemDescription
-            : null,
-          operation?.description
-        )}
-        badges={
-          <>
-            <MethodVersionBadge methodVersion={methodVersion} />
-            {operation?.reworkId ? (
-              <ReworkBadge correctionName={correctionName} />
-            ) : null}
-          </>
-        }
-        back={origin}
-        timers={headerTimers}
-      >
-        <MesHeaderAction
-          // An icon beside ⋮: a secondary action, named for assistive tech.
-          aria-label={t`Report problem`}
-          title={t`Report problem`}
-          icon={<LuTriangleAlert />}
-          onClick={openSheet("problem")}
-        />
-        {moreActions}
-        {canPickUnit ? (
-          <MesHeaderAction
-            tone="primary"
-            icon={<LuBarcode />}
-            onClick={workUnit.askForUnit}
-          >
-            <Trans>Select a unit</Trans>
-          </MesHeaderAction>
-        ) : null}
-        {operation ? (
-          <MesHeaderAction
-            tone="complete"
-            icon={<LuCheck />}
-            disabled={abilityBlocked || writesBlocked}
-            onClick={completeModal.onOpen}
-          >
-            <Trans>Complete</Trans>
-          </MesHeaderAction>
-        ) : null}
-      </MesHeader>
-
-      {renderStepsBar("op-max-md:hidden")}
-      {!detailsShown && renderPhoneContext()}
-
-      <StartGateBanners
-        gates={gates}
-        runsMachine={headerWorkTypes.includes("Machine")}
-        className="shrink-0 px-4 pt-3"
-      />
-      {shownUnitHolds.length > 0 && (
-        <AssemblyNotice>
-          <UnitHoldBanner
-            serialNumber={workUnit.unit?.readableId}
-            issues={shownUnitHolds}
-          />
-        </AssemblyNotice>
+    <AssemblyRun
+      phone={isPhone}
+      className="h-dvh"
+      title={operation?.jobReadableId ?? job?.itemReadableIdWithRevision ?? "—"}
+      subtitle={joinDetails(
+        job?.itemReadableIdWithRevision,
+        releasedMethodVersion(methodVersion),
+        distinctItemText(
+          job?.itemReadableIdWithRevision ?? "—",
+          operation?.itemDescription
+        )
+          ? operation?.itemDescription
+          : null,
+        operation?.description
       )}
-
-      <AssemblyBody>
-        {showJobPanel && (
-          <AssemblyJobPanel>
-            {/* Units completed, reworked and scrapped, as on the operation view.
-                Only shown when building more than one. */}
-            {isMultiQuantity && (
-              <AssemblyProgress>
-                <AssemblyCount
-                  label={<Trans>Quantity</Trans>}
-                  done={Math.min(quantityComplete, unitCount)}
-                  total={unitCount}
-                  segments={[
-                    {
-                      value: Math.min(quantityComplete, unitCount),
-                      className: "bg-emerald-500"
-                    },
-                    {
-                      value: productionQuantities.rework,
-                      className: "bg-yellow-500"
-                    },
-                    {
-                      value: productionQuantities.scrap,
-                      className: "bg-red-500"
-                    }
-                  ]}
-                />
-              </AssemblyProgress>
-            )}
-            {isMultiQuantity && (
-              <AssemblyUnitNavigator
-                units={units}
-                // No unit held: none is marked as the one being worked.
-                currentUnitIndex={noUnitHeld ? -1 : currentUnitIndex}
-                maxNavigableIndex={maxNavigableUnitIndex}
-                title={
-                  isTracked ? (
-                    requiresBatchTracking ? (
-                      <Trans>Batch</Trans>
-                    ) : (
-                      <Trans>S/N</Trans>
-                    )
-                  ) : (
-                    <Trans>Units</Trans>
-                  )
-                }
-                labelByEntity={requiresSerialTracking}
-                // Print the current unit's serial/lot label. Only tracked units have
-                // an entity to print; untracked builds have nothing to label.
-                headerAction={
-                  isTracked && workEntity?.id ? (
-                    <PrintButton
-                      isIcon
-                      variant="ghost"
-                      size="lg"
-                      sourceDocument="Entity"
-                      sourceDocumentId={workEntity.id}
-                      locationId={locationId}
-                      context="workCenter"
-                      workCenterId={operation?.workCenterId ?? undefined}
-                      fileRoutes={{
-                        pdf: path.to.file.trackedEntityLabelPdf,
-                        zpl: path.to.file.trackedEntityLabelZpl
-                      }}
-                    />
-                  ) : null
-                }
-                unitHasBadResult={unitHasBadResult}
-                unitIsRecorded={unitIsRecorded}
-                onSelectUnit={goToUnit}
-              />
-            )}
-
-            <AssemblyContainment actions={nonConformanceActions} />
-          </AssemblyJobPanel>
-        )}
-
-        {/* ── MAIN: tabbed — details (image + step) · model · chat ── */}
-        <AssemblyMain>
-          <AssemblyTabs label={t`Assembly view`}>
-            <AssemblyTab
-              active={tab === "details"}
-              onClick={() => setTab("details")}
-            >
-              <Trans>Instructions</Trans>
-            </AssemblyTab>
-            {modelPath ? (
-              <AssemblyTab
-                active={tab === "model"}
-                onClick={() => setTab("model")}
-              >
-                <Trans>Model</Trans>
-              </AssemblyTab>
-            ) : null}
-            <AssemblyTab active={tab === "chat"} onClick={() => setTab("chat")}>
-              <span className="flex items-center gap-1.5">
-                <Trans>Notes</Trans>
-                {notes.messages.length > 0 && (
-                  <Count count={notes.messages.length} />
-                )}
-              </span>
-            </AssemblyTab>
-          </AssemblyTabs>
-
-          {tab === "model" && modelPath ? (
-            <div className="min-h-0 flex-1">
-              <ModelPreview
-                key={`model-${modelPath}`}
-                glbUrl={optimizedModelPreviewUrl(modelPath)}
-                rawUrl={`/file/preview/private/${modelPath}`}
-                mode={mode}
-                className="rounded-none"
-              />
-            </div>
-          ) : tab === "chat" && operation ? (
-            <div className="min-h-0 flex-1 overflow-hidden">
-              <OperationChat
-                operation={operation as unknown as OperationWithDetails}
-                notes={notes}
-              />
-            </div>
-          ) : (
-            <AssemblyDetails>
-              {renderPhoneContext()}
-              <AssemblyReference
-                selected={selected}
-                onSelect={setSelected}
-                slides={referenceSlides}
-                finishedImage={assemblyImage}
-                // Animated instruction playback pinned to the operator's current
-                // step. The player owns orbit/zoom; replay via the step's motion.
-                playback={
-                  playbackAvailable && assemblyPlayback
-                    ? () => (
-                        <AssemblyPlayer
-                          glbUrl={getPrivateUrl(assemblyPlayback.glbPath)}
-                          graphUrl={getPrivateUrl(assemblyPlayback.graphPath)}
-                          steps={viewerSteps}
-                          scopeStepIds={scopeStepIds}
-                          isolationLabel={isolationLabel}
-                          carryInLabel={carryInLabel}
-                          activeStepIndex={playbackIndex ?? 0}
-                          playStepNonce={currentStep}
-                          autoPlay
-                          loop
-                          readOnly
-                          // The step's name and description show below the player.
-                          hideCaption
-                          mode={mode}
-                          className="h-full"
-                        />
-                      )
-                    : null
-                }
-                renderModel={(slide, index) => {
-                  const media = slideMedia[index];
-                  return (
-                    <ModelPreview
-                      key={`slide-model-${slide.url}`}
-                      glbUrl={media?.kind === "model" ? media.glbUrl : null}
-                      rawUrl={media?.kind === "model" ? media.rawUrl : null}
-                      mode={mode}
-                      className="h-full w-full rounded-lg"
-                    />
-                  );
-                }}
-                toolNameById={toolNameById}
-                showPins={showPins}
-                onShowPinsChange={setShowPins}
-                onOpenImage={imageViewer.onOpen}
-              />
-              <AssemblyCurrentStep
-                step={step ?? null}
-                number={currentStep + 1}
-                done={step ? isStepDone(step) : false}
-                bad={step ? isStepBadResult(step) : false}
-                value={currentStepValue}
-                renderMention={renderMention}
-              >
-                {/* A result step: the position in focus, before and after
-                    the station fires it. */}
-                {step && recordsResults(step.inspectionSpec) ? (
-                  <InspectionResultPanel
-                    step={step as unknown as JobOperationStep}
-                    activeStep={shownIndex ?? activeIndex}
-                  />
-                ) : null}
-              </AssemblyCurrentStep>
-            </AssemblyDetails>
-          )}
-        </AssemblyMain>
-
-        {/* ── SIDEBAR: materials, tools, NCRs, parameters ── */}
-        <AssemblySidebar
-          footer={
-            // Tracked parts of this step must be scanned before it completes;
-            // Skip is the escape hatch when the operator can't finish it.
-            <AssemblyStepActions
-              ref={primaryStepActionContainerRef}
-              pendingScans={
-                step && !isStepDone(step) ? pendingScanMaterials.length : 0
-              }
-              isLastStep={isLastStep}
-              onSkip={() => goToStep(currentStep + 1)}
-            >
-              {step ? (
-                <StepCompleteAction
-                  step={step}
-                  activeIndex={activeIndex}
-                  unitId={navigatesByEntity ? workEntity?.id : undefined}
-                  done={isStepDone(step)}
-                  disabled={hasPendingScans || abilityBlocked || writesBlocked}
-                  actionRef={primaryStepActionRef}
-                  onScrap={scrapModal.onOpen}
-                  onQualityIssue={qualityModal.onOpen}
-                />
-              ) : null}
-            </AssemblyStepActions>
-          }
-        >
-          {/* This step's parts and the general ones. Each part shows once, with
-              its quantity for the unit, so a requirement is never counted twice. */}
-          <AssemblySection
-            title={<Trans>Parts</Trans>}
-            scrollable={visibleMaterialsWithState.length > 0}
-            action={
-              <IconButton
-                aria-label={t`Issue another material`}
-                variant="ghost"
-                size="lg"
-                icon={<LuCirclePlus />}
-                isDisabled={abilityBlocked || issueDialogBlocked}
-                onClick={() => {
-                  // Clear any per-row selection so the modal opens in
-                  // "pick any item" mode → issue a part not on the BOM.
-                  setSelectedMaterial(null);
-                  issueModal.onOpen();
-                }}
-              />
-            }
-          >
-            {visibleMaterialsWithState.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                {visibleMaterialsWithState.map(
-                  ({ m, stepNumbers, issuedIsPerUnit, issuedOverride }, i) => (
-                    <AssemblyPartRow
-                      key={m.id ?? i}
-                      part={m}
-                      usedHere={stepNumbers.includes(currentStep + 1)}
-                      unitIndex={activeIndex}
-                      issuedIsPerUnit={issuedIsPerUnit}
-                      issuedOverride={issuedOverride}
-                      badges={
-                        <>
-                          <MaterialSource material={m} size="compact" />
-                          <ShortStockBadge
-                            material={m}
-                            className="min-h-5 px-2 text-xs"
-                          />
-                        </>
-                      }
-                      onIssue={
-                        abilityBlocked || issueDialogBlocked
-                          ? undefined
-                          : () => {
-                              setSelectedMaterial(m);
-                              issueModal.onOpen();
-                            }
-                      }
-                      onScrap={
-                        abilityBlocked || m.methodType !== "Pull from Inventory"
-                          ? undefined
-                          : () => scrapParts.open(m.id)
-                      }
-                    />
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col items-start gap-2">
-                <p className="text-xs text-muted-foreground">
-                  <Trans>No materials assigned</Trans>
-                </p>
-                <Button
-                  variant="secondary"
-                  leftIcon={<LuPackageX />}
-                  isDisabled={abilityBlocked}
-                  onClick={() => scrapParts.open()}
-                >
-                  <Trans>Scrap parts</Trans>
-                </Button>
-              </div>
-            )}
-          </AssemblySection>
-
-          {stepTools.length > 0 && (
-            <AssemblySection title={<Trans>Tools</Trans>} scrollable>
-              <div className="flex flex-col gap-1.5">
-                {stepTools.map((tool, i) => (
-                  <AssemblyToolRow
-                    key={tool.item?.id ?? i}
-                    name={tool.item?.name}
-                    readableId={tool.item?.readableId}
-                    quantity={tool.quantity}
-                    // The shown picture's pins that point at this tool.
-                    pins={
-                      tool.item?.id
-                        ? pinSeqByToolId.get(tool.item.id)
-                        : undefined
-                    }
-                  />
-                ))}
-              </div>
-            </AssemblySection>
-          )}
-
-          {ncrs.length > 0 && (
-            <AssemblySection title={<Trans>Open NCRs</Trans>}>
-              {ncrs.map((ncr, i) => {
-                const nc = ncr.nonConformance;
-                const isClosed = nc?.status === "Closed";
-                const readableId = nc?.nonConformanceId ?? ncr.nonConformanceId;
-                return (
-                  <div key={readableId ?? i} className="py-1">
-                    <Status color={isClosed ? "green" : "red"}>
-                      {readableId}
-                    </Status>
-                  </div>
-                );
-              })}
-            </AssemblySection>
-          )}
-
-          {parameters.length > 0 ? (
-            <AssemblySection title={<Trans>Parameters</Trans>}>
-              {parameters.map((p, i) => (
-                <AssemblyParameterRow
-                  key={p.id ?? p.key ?? i}
-                  name={p.key}
-                  value={p.value}
-                />
-              ))}
-            </AssemblySection>
+      appBarSubtitle={withMethodVersion(methodVersion, origin.label)}
+      badges={
+        <>
+          <MethodVersionBadge methodVersion={methodVersion} />
+          {operation?.reworkId ? (
+            <ReworkBadge correctionName={correctionName} />
           ) : null}
-        </AssemblySidebar>
-      </AssemblyBody>
-
-      {/* Phones: the completing action in thumb reach. */}
-      {operation ? (
-        <AssemblyBottomBar ref={bottomBarRef}>
-          {canPickUnit ? (
-            <Button
-              size="lg"
-              leftIcon={<LuBarcode />}
-              onClick={workUnit.askForUnit}
-              className="h-12 flex-1"
-            >
-              <Trans>Select a unit</Trans>
-            </Button>
-          ) : (
-            <Button
-              size="lg"
-              leftIcon={<LuCheck />}
-              isDisabled={abilityBlocked || writesBlocked}
-              onClick={completeModal.onOpen}
-              className={cn("h-12 flex-1", completeButtonClass)}
-            >
-              <Trans>Complete</Trans>
-            </Button>
-          )}
-          <IconButton
-            size="lg"
-            variant="secondary"
-            aria-label={t`Report problem`}
-            icon={<LuTriangleAlert />}
-            onClick={openSheet("problem")}
-            className="!size-12 !flex-none"
+        </>
+      }
+      leading={<SidebarTrigger className="size-9" />}
+      back={<MesHeaderBack to={origin.to} label={origin.label} />}
+      appBarBack={
+        <ScreenAppBarBack>
+          <Link to={origin.to} />
+        </ScreenAppBarBack>
+      }
+      workTypes={headerWorkTypes}
+      renderTimer={renderTimer}
+      onComplete={operation ? completeModal.onOpen : undefined}
+      completeDisabled={abilityBlocked || writesBlocked}
+      onSelectUnit={canPickUnit ? workUnit.askForUnit : undefined}
+      bottomBarRef={bottomBarRef}
+      banners={
+        <>
+          <StartGateBanners
+            gates={gates}
+            runsMachine={headerWorkTypes.includes("Machine")}
+            className="shrink-0"
           />
-        </AssemblyBottomBar>
-      ) : null}
-
+          {shownUnitHolds.length > 0 && (
+            <UnitHoldBanner
+              serialNumber={workUnit.unit?.readableId}
+              issues={shownUnitHolds}
+            />
+          )}
+        </>
+      }
+      actions={{
+        scrap: operation
+          ? {
+              onSelect: scrapModal.onOpen,
+              disabled: abilityBlocked || writesBlocked
+            }
+          : undefined,
+        rework: operation
+          ? {
+              onSelect: reworkModal.onOpen,
+              disabled: abilityBlocked || writesBlocked
+            }
+          : undefined,
+        scrapParts: {
+          onSelect: () => scrapParts.open(),
+          disabled: abilityBlocked
+        },
+        qualityIssue: { onSelect: qualityModal.onOpen },
+        needMaterial: { onSelect: () => requestMaterial() },
+        maintenance:
+          workCenter && !workCenter.isBlocked
+            ? { onSelect: maintenanceModal.onOpen }
+            : undefined,
+        markDone: operation
+          ? { onSelect: finishModal.onOpen, disabled: abilityBlocked }
+          : undefined,
+        stepRecords:
+          requiresSerialTracking && reviewEntity
+            ? { onSelect: stepRecordsModal.onOpen }
+            : undefined,
+        // Manager-only override: record every remaining step for this unit at
+        // once. Shown only with Jobs at Full (the pinned operator's, on a
+        // console), and only when there are unrecorded steps left.
+        completeAllSteps:
+          canOverrideComplete && steps.length > 0 && doneCount < steps.length
+            ? {
+                onSelect: completeAllModal.onOpen,
+                disabled: abilityBlocked || writesBlocked
+              }
+            : undefined
+      }}
+      steps={barSteps}
+      barItems={barItems}
+      currentStep={currentStep}
+      onGoToStep={goToStep}
+      subAssemblies={{
+        open: openSubAssemblyId
+          ? { headerId: openSubAssemblyId, indices: openIndices }
+          : null,
+        label: (headerId) => ({
+          number: String(subAssemblyNumber(headerId)),
+          title: subAssemblyTitle(headerId)
+        }),
+        onOpen: openSubAssembly,
+        onClose: closeSubAssembly
+      }}
+      unitBadge={
+        workEntity
+          ? {
+              tracking: requiresBatchTracking ? "Batch" : "Serial",
+              label: workEntity.readableId ?? workEntity.id.slice(0, 8)
+            }
+          : null
+      }
+      timeBudget={{
+        events,
+        setupDuration: operation?.setupDuration ?? 0,
+        laborDuration: operation?.laborDuration ?? 0,
+        machineDuration: operation?.machineDuration ?? 0
+      }}
+      units={
+        isMultiQuantity
+          ? {
+              list: units,
+              current: currentUnitIndex,
+              noneHeld: noUnitHeld,
+              noneShown: shownIndex === null,
+              maxIndex: maxNavigableUnitIndex,
+              title: isTracked ? (
+                requiresBatchTracking ? (
+                  <Trans>Batch</Trans>
+                ) : (
+                  <Trans>S/N</Trans>
+                )
+              ) : (
+                <Trans>Units</Trans>
+              ),
+              labelByEntity: requiresSerialTracking,
+              // Print the current unit's serial/lot label. Only tracked units
+              // have an entity to print; untracked builds have nothing to label.
+              headerAction:
+                isTracked && workEntity?.id ? (
+                  <PrintButton
+                    isIcon
+                    variant="ghost"
+                    size="lg"
+                    sourceDocument="Entity"
+                    sourceDocumentId={workEntity.id}
+                    locationId={locationId}
+                    context="workCenter"
+                    workCenterId={operation?.workCenterId ?? undefined}
+                    fileRoutes={{
+                      pdf: path.to.file.trackedEntityLabelPdf,
+                      zpl: path.to.file.trackedEntityLabelZpl
+                    }}
+                  />
+                ) : null,
+              completed: quantityComplete,
+              rework: productionQuantities.rework,
+              scrap: productionQuantities.scrap,
+              total: unitCount,
+              hasBadResult: unitHasBadResult,
+              isRecorded: unitIsRecorded,
+              onGoTo: goToUnit
+            }
+          : null
+      }
+      containment={nonConformanceActions}
+      phoneItemId={phoneItemId}
+      model={
+        modelPath ? (
+          <ModelPreview
+            key={`model-${modelPath}`}
+            glbUrl={optimizedModelPreviewUrl(modelPath)}
+            rawUrl={`/file/preview/private/${modelPath}`}
+            mode={mode}
+            className="rounded-none"
+          />
+        ) : null
+      }
+      notes={
+        operation ? (
+          <OperationChat
+            operation={operation as unknown as OperationWithDetails}
+            notes={notes}
+          />
+        ) : null
+      }
+      notesCount={notes.messages.length}
+      reference={{
+        slides: referenceSlides,
+        finishedImage: assemblyImage,
+        // Animated instruction playback pinned to the operator's current
+        // step. The player owns orbit/zoom; replay via the step's motion.
+        playback:
+          playbackAvailable && assemblyPlayback
+            ? () => (
+                <AssemblyPlayer
+                  glbUrl={getPrivateUrl(assemblyPlayback.glbPath)}
+                  graphUrl={getPrivateUrl(assemblyPlayback.graphPath)}
+                  steps={viewerSteps}
+                  scopeStepIds={scopeStepIds}
+                  isolationLabel={isolationLabel}
+                  carryInLabel={carryInLabel}
+                  activeStepIndex={playbackIndex ?? 0}
+                  playStepNonce={currentStep}
+                  autoPlay
+                  loop
+                  readOnly
+                  // The step's name and description show below the player.
+                  hideCaption
+                  mode={mode}
+                  className="h-full"
+                />
+              )
+            : null,
+        renderModel: (slide, index) => {
+          const media = slideMedia[index];
+          return (
+            <ModelPreview
+              key={`slide-model-${slide.url}`}
+              glbUrl={media?.kind === "model" ? media.glbUrl : null}
+              rawUrl={media?.kind === "model" ? media.rawUrl : null}
+              mode={mode}
+              className="h-full w-full rounded-lg"
+            />
+          );
+        }
+      }}
+      step={step ?? null}
+      stepDone={step ? isStepDone(step) : false}
+      stepBad={step ? isStepBadResult(step) : false}
+      stepValue={currentStepValue}
+      renderMention={renderMention}
+      stepResults={
+        // A result step: the position in focus, before and after the station
+        // fires it.
+        step && recordsResults(step.inspectionSpec) ? (
+          <InspectionResultPanel
+            step={step as unknown as JobOperationStep}
+            activeStep={shownIndex ?? activeIndex}
+          />
+        ) : null
+      }
+      stepAction={
+        step ? (
+          <StepCompleteAction
+            step={step}
+            activeIndex={activeIndex}
+            unitId={navigatesByEntity ? workEntity?.id : undefined}
+            done={isStepDone(step)}
+            disabled={hasPendingScans || abilityBlocked || writesBlocked}
+            actionRef={primaryStepActionRef}
+            onScrap={scrapModal.onOpen}
+            onQualityIssue={qualityModal.onOpen}
+          />
+        ) : null
+      }
+      stepActionRef={primaryStepActionContainerRef}
+      pendingScans={step && !isStepDone(step) ? pendingScanMaterials.length : 0}
+      parts={visibleMaterialsWithState.map(
+        ({ m, stepNumbers, issuedIsPerUnit, issuedOverride }, i) => ({
+          key: m.id ?? String(i),
+          part: m,
+          usedHere: stepNumbers.includes(currentStep + 1),
+          issuedIsPerUnit,
+          issuedOverride,
+          badges: (
+            <>
+              <MaterialSource material={m} size="compact" />
+              <ShortStockBadge material={m} className="min-h-5 px-2 text-xs" />
+            </>
+          ),
+          onIssue:
+            abilityBlocked || issueDialogBlocked
+              ? undefined
+              : () => {
+                  setSelectedMaterial(m);
+                  issueModal.onOpen();
+                },
+          onScrap:
+            abilityBlocked || m.methodType !== "Pull from Inventory"
+              ? undefined
+              : () => scrapParts.open(m.id)
+        })
+      )}
+      unitIndex={activeIndex}
+      issueOther={{
+        // Clear any per-row selection so the modal opens in "pick any item"
+        // mode → issue a part not on the BOM.
+        onSelect: () => {
+          setSelectedMaterial(null);
+          issueModal.onOpen();
+        },
+        disabled: abilityBlocked || issueDialogBlocked
+      }}
+      tools={stepTools.map((tool, i) => ({
+        key: tool.item?.id ?? String(i),
+        itemId: tool.item?.id,
+        name: tool.item?.name,
+        readableId: tool.item?.readableId,
+        quantity: tool.quantity
+      }))}
+      ncrs={ncrs.map((ncr, i) => {
+        const readableId =
+          ncr.nonConformance?.nonConformanceId ?? ncr.nonConformanceId;
+        return {
+          id: readableId ?? String(i),
+          readableId,
+          closed: ncr.nonConformance?.status === "Closed"
+        };
+      })}
+      parameters={parameters.map((p, i) => ({
+        key: p.id ?? p.key ?? String(i),
+        name: p.key,
+        value: p.value
+      }))}
+    >
       <IssueMaterialModal
         open={issueModal.isOpen}
         operationId={operationId}
@@ -2404,91 +2044,6 @@ export function AssemblyView({
         onSelect={(entity) => workUnit.pick(entity.id)}
       />
 
-      <BottomSheet
-        open={actionsSheet.isOpen}
-        onOpenChange={(open) => {
-          if (!open) actionsSheet.onClose();
-        }}
-      >
-        <BottomSheetContent className="mx-auto max-w-md">
-          <BottomSheetBody>
-            {sheetView === "problem" ? (
-              <div className="flex flex-col gap-2 pb-2">
-                {operation ? (
-                  <>
-                    <AssemblyActionSheetButton
-                      icon={<LuTrash className="size-4 shrink-0" />}
-                      label={t`Scrap`}
-                      disabled={abilityBlocked || writesBlocked}
-                      onClick={runFromSheet(scrapModal.onOpen)}
-                    />
-                    <AssemblyActionSheetButton
-                      icon={<LuGitPullRequest className="size-4 shrink-0" />}
-                      label={t`Rework`}
-                      disabled={abilityBlocked || writesBlocked}
-                      onClick={runFromSheet(reworkModal.onOpen)}
-                    />
-                    <AssemblyActionSheetButton
-                      icon={<LuPackageX className="size-4 shrink-0" />}
-                      label={t`Scrap parts`}
-                      disabled={abilityBlocked}
-                      onClick={runFromSheet(() => scrapParts.open())}
-                    />
-                  </>
-                ) : null}
-                <AssemblyActionSheetButton
-                  icon={<LuFlag className="size-4 shrink-0" />}
-                  label={t`Quality Issue`}
-                  onClick={runFromSheet(qualityModal.onOpen)}
-                />
-                <AssemblyActionSheetButton
-                  icon={<LuPackageSearch className="size-4 shrink-0" />}
-                  label={t`Need material`}
-                  onClick={runFromSheet(() => requestMaterial())}
-                />
-                {workCenter && !workCenter.isBlocked ? (
-                  <AssemblyActionSheetButton
-                    icon={<LuWrench className="size-4 shrink-0" />}
-                    label={t`Maintenance`}
-                    onClick={runFromSheet(maintenanceModal.onOpen)}
-                  />
-                ) : null}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2 pb-2">
-                <AssemblyActionSheetButton
-                  icon={<LuCheck className="size-4 shrink-0" />}
-                  label={t`Mark as Done`}
-                  disabled={abilityBlocked}
-                  onClick={runFromSheet(finishModal.onOpen)}
-                />
-                {requiresSerialTracking && reviewEntity ? (
-                  <AssemblyActionSheetButton
-                    icon={<LuHistory className="size-4 shrink-0" />}
-                    label={t`Step Records`}
-                    onClick={runFromSheet(stepRecordsModal.onOpen)}
-                  />
-                ) : null}
-                {/* Manager-only override: record every remaining step for
-                    this unit at once. Shown only with Jobs at Full (the pinned
-                    operator's, on a console), and only when there are
-                    unrecorded steps left. */}
-                {canOverrideComplete &&
-                  steps.length > 0 &&
-                  doneCount < steps.length && (
-                    <AssemblyActionSheetButton
-                      icon={<LuListChecks className="size-4 shrink-0" />}
-                      label={t`Complete all steps`}
-                      disabled={abilityBlocked || writesBlocked}
-                      onClick={runFromSheet(completeAllModal.onOpen)}
-                    />
-                  )}
-              </div>
-            )}
-          </BottomSheetBody>
-        </BottomSheetContent>
-      </BottomSheet>
-
       <Modal
         open={completeAllModal.isOpen}
         onOpenChange={(open) => {
@@ -2539,16 +2094,7 @@ export function AssemblyView({
           </ModalFooter>
         </ModalContent>
       </Modal>
-
-      <ImageZoomViewer
-        open={imageViewer.isOpen}
-        src={mainImage}
-        caption={selectedCaption}
-        annotations={selectedAnnotations}
-        toolNameById={toolNameById}
-        onClose={imageViewer.onClose}
-      />
-    </AssemblyScreen>
+    </AssemblyRun>
   );
 }
 
@@ -2687,61 +2233,5 @@ function StepCompleteAction({
         onQualityIssue={onQualityIssue}
       />
     </>
-  );
-}
-
-// ── Cumulative production event timer ───────────────────────────────────────
-
-// The header's work-type timer: `TimerControl` posts the press, this draws it.
-function MesTimerButton({
-  workTypeLabel,
-  buttonRef,
-  // MesHeaderTimer names its own elapsed time.
-  elapsedId: _elapsedId,
-  ...props
-}: ComponentProps<typeof AssemblyTimerButton>) {
-  return <MesHeaderTimer ref={buttonRef} label={workTypeLabel} {...props} />;
-}
-
-// Time against standard per work type, inline in the step strip. The live
-// tick stays inside this component so the per-second re-render never reaches
-// the view (it would disrupt an open RecordModal's number entry).
-function TimeBudget({
-  events,
-  setupDuration,
-  laborDuration,
-  machineDuration
-}: {
-  events: ProductionEvent[];
-  setupDuration: number;
-  laborDuration: number;
-  machineDuration: number;
-}) {
-  const { t } = useLingui();
-  const progress = useEventTotals(events);
-  const rows = [
-    { label: t`Setup`, elapsed: progress.setup, total: setupDuration },
-    { label: t`Labor`, elapsed: progress.labor, total: laborDuration },
-    { label: t`Machine`, elapsed: progress.machine, total: machineDuration }
-  ].filter((r) => r.total > 0);
-  if (rows.length === 0) return null;
-  return (
-    <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground max-md:hidden">
-      {rows.map((r) => (
-        <span key={r.label} className="whitespace-nowrap">
-          {r.label}{" "}
-          <span
-            className={cn(
-              "font-mono tabular-nums",
-              r.elapsed > r.total ? "text-red-500" : "text-foreground"
-            )}
-          >
-            {formatDurationMilliseconds(r.elapsed, { style: "short" })}
-          </span>
-          {" / "}
-          {formatDurationMilliseconds(r.total, { style: "short" })}
-        </span>
-      ))}
-    </span>
   );
 }

@@ -87,7 +87,9 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-card">
+    // Each row's panel mounts fresh: a short fade from half opacity marks the
+    // change without slowing arrow-key browsing.
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto bg-card animate-in fade-in-50 duration-150 ease-out motion-reduce:animate-none">
       <header className="sticky top-0 z-20 flex items-start gap-2 border-b border-border bg-card/95 px-4 py-3 backdrop-blur">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">{header}</div>
         <div className="flex shrink-0 items-center gap-1">

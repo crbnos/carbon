@@ -93,7 +93,11 @@ export function CorrectionPrompt({
               <span className="text-sm text-muted-foreground">
                 {correction.returnTo === "Continue"
                   ? t`Then continues to the next operation`
-                  : t`Then re-inspects here`}
+                  : correction.returnTo === "Earlier Operation"
+                    ? correction.targetOperationPosition !== null
+                      ? t`Then back to Op ${correction.targetOperationPosition}`
+                      : t`Back to a removed operation`
+                    : t`Then re-inspects here`}
                 {correction.maxAttempts !== null &&
                   ` · ${t`Used ${correction.uses} of ${correction.maxAttempts}`}`}
               </span>

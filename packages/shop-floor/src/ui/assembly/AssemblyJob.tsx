@@ -13,17 +13,9 @@ import {
   generateHTML,
   IconButton
 } from "@carbon/react";
-import { formatDurationMilliseconds } from "@carbon/utils/duration";
-import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useRef } from "react";
-import {
-  LuChevronLeft,
-  LuChevronRight,
-  LuHammer,
-  LuHardHat,
-  LuTimer
-} from "react-icons/lu";
+import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 
 function PanelLabel({
   children,
@@ -44,67 +36,7 @@ function PanelLabel({
   );
 }
 
-/**
- * The part being built: its number, its description when that says more,
- * and on a one-unit build the serial or lot being worked.
- */
-export function AssemblyPartInfo({
-  itemId,
-  description,
-  unit
-}: {
-  itemId: string;
-  description?: string | null;
-  /** The serial or lot on a one-unit build. */
-  unit?: {
-    id: string;
-    readableId?: string | null;
-    tracking: "Serial" | "Batch";
-  } | null;
-}) {
-  return (
-    <div className="shrink-0 border-b border-border px-3 py-2.5">
-      <p className="truncate text-[0.6875rem] font-semibold text-muted-foreground uppercase tracking-wider">
-        {itemId}
-      </p>
-      {distinctItemText(itemId, description) && (
-        <p className="mt-0.5 line-clamp-2 text-xs text-foreground/80">
-          {description}
-        </p>
-      )}
-      {unit ? (
-        <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
-          <Badge
-            variant="secondary"
-            className="font-mono text-[0.625rem] shrink-0"
-          >
-            {unit.tracking === "Batch" ? (
-              <Trans>Batch</Trans>
-            ) : (
-              <Trans>S/N</Trans>
-            )}
-          </Badge>
-          {unit.readableId ? (
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[0.625rem] font-medium">
-                {unit.readableId}
-              </span>
-              <span className="truncate font-mono text-[0.625rem] text-muted-foreground">
-                {unit.id.slice(0, 8)}
-              </span>
-            </span>
-          ) : (
-            <span className="truncate font-mono text-[0.625rem] text-muted-foreground">
-              {unit.id.slice(0, 8)}
-            </span>
-          )}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** The Progress section: the timers, then the quantity and steps bars. */
+/** The Progress section: the quantity bar. */
 export function AssemblyProgress({ children }: { children: ReactNode }) {
   return (
     <div className="flex shrink-0 flex-col gap-3 border-b border-border px-3 py-3">
@@ -138,105 +70,6 @@ export function AssemblyCount({
         </span>
       </div>
       <BarProgress max={total || 1} progress={done} segments={segments} />
-    </div>
-  );
-}
-
-type WorkType = "Setup" | "Labor" | "Machine";
-
-/**
- * The Setup, Labor and Machine read-outs of the operations's planned times
- * that are above 0. The host passes the elapsed time of each, and keeps the
- * per-second tick in the component that renders this, so the tick never
- * renders the rest of the screen (an open record window would lose its input).
- */
-export function AssemblyTimerRows({
-  planned,
-  elapsed,
-  running
-}: {
-  planned: Readonly<Record<WorkType, number>>;
-  elapsed: Readonly<Record<WorkType, number>>;
-  running: (workType: WorkType) => boolean;
-}) {
-  const { t } = useLingui();
-  const rows: { type: WorkType; icon: ReactNode; label: string }[] = [
-    { type: "Setup", icon: <LuTimer className="size-3" />, label: t`Setup` },
-    { type: "Labor", icon: <LuHardHat className="size-3" />, label: t`Labor` },
-    {
-      type: "Machine",
-      icon: <LuHammer className="size-3" />,
-      label: t`Machine`
-    }
-  ];
-  return (
-    <>
-      {rows.map(({ type, icon, label }) =>
-        planned[type] > 0 ? (
-          <AssemblyTimerRow
-            key={type}
-            icon={icon}
-            label={label}
-            elapsed={elapsed[type]}
-            total={planned[type]}
-            running={running(type)}
-          />
-        ) : null
-      )}
-    </>
-  );
-}
-
-/** One timer: a running dot, its name, `elapsed / planned`, and a bar that turns red past the plan. */
-export function AssemblyTimerRow({
-  icon,
-  label,
-  elapsed,
-  total,
-  running
-}: {
-  icon: ReactNode;
-  label: ReactNode;
-  elapsed: number;
-  total: number;
-  running?: boolean;
-}) {
-  const overrun = total > 0 && elapsed > total;
-  return (
-    <div className="flex w-full flex-col gap-1 px-1.5 py-1 text-left">
-      <div className="flex items-center justify-between gap-1">
-        <span
-          className={cn(
-            "flex items-center gap-1 text-[0.625rem]",
-            running ? "font-semibold text-foreground" : "text-muted-foreground"
-          )}
-        >
-          <span
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              running ? "bg-emerald-500" : "bg-muted-foreground/40"
-            )}
-          />
-          {icon}
-          {label}
-        </span>
-        <span
-          className={cn(
-            "font-mono text-[0.625rem] tabular-nums",
-            overrun ? "text-red-500" : "text-muted-foreground"
-          )}
-        >
-          {formatDurationMilliseconds(elapsed, { style: "short" })}
-          {total > 0 && (
-            <>/{formatDurationMilliseconds(total, { style: "short" })}</>
-          )}
-        </span>
-      </div>
-      <BarProgress
-        max={total || 1}
-        progress={total > 0 ? elapsed : 0}
-        activeClassName={overrun ? "bg-red-500" : "bg-emerald-500"}
-      />
     </div>
   );
 }
@@ -455,43 +288,6 @@ export function AssemblyContainment({
           </AccordionItem>
         ))}
       </Accordion>
-    </div>
-  );
-}
-
-/** The Status section at the foot of the job panel, of `AssemblyStatusRow`s. */
-export function AssemblyStatus({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-auto flex shrink-0 flex-col gap-1.5 border-t border-border px-3 py-3">
-      <PanelLabel>
-        <Trans>Status</Trans>
-      </PanelLabel>
-      {children}
-    </div>
-  );
-}
-
-/** A label and its value in the Status section. */
-export function AssemblyStatusRow({
-  label,
-  value,
-  mono
-}: {
-  label: ReactNode;
-  value: ReactNode;
-  mono?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      <span
-        className={cn(
-          "min-w-0 truncate text-xs font-medium text-foreground",
-          mono && "font-mono"
-        )}
-      >
-        {value}
-      </span>
     </div>
   );
 }

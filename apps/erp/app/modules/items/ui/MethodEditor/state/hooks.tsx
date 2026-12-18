@@ -19,6 +19,7 @@ import {
   type RowChange,
   type RowKey,
   rowChange,
+  listedRows,
   rowsListedUnder,
   type StepLink,
   rowValues
@@ -124,6 +125,16 @@ export function useListedRows(
 ): readonly RowKey[] {
   return useMethodEditor(
     useShallow((s) => rowsListedUnder(s.model, operation, step, entity))
+  );
+}
+
+/** An operation's parts and tools listed together under a step or the operation, in their order. */
+export function useListedAll(
+  operation: RowKey,
+  step: RowKey | null
+): readonly RowKey[] {
+  return useMethodEditor(
+    useShallow((s) => listedRows(s.model, operation, step))
   );
 }
 

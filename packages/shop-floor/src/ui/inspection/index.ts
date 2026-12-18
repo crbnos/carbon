@@ -7,26 +7,23 @@ export type {
   InspectionScreenConfig,
   InspectionSend
 } from "./context";
-export { InspectionScreenProvider, useInspectionScreen } from "./context";
-export type { InspectionLotAction } from "./InspectionLotActions";
-export {
-  CompletePassedButton,
-  InspectionHeaderAction,
-  InspectionLotActions,
-  InspectionLotPhoneBar,
-  InspectionTimerButton,
-  timerToggleColor
+export { InspectionScreenProvider } from "./context";
+export type {
+  InspectionAddSample,
+  InspectionLotAction,
+  InspectionRunMode
 } from "./InspectionLotActions";
-export {
-  InspectionLotBody,
-  InspectionLotHeader,
-  InspectionLotMetaBar,
-  InspectionLotProduction
-} from "./InspectionLotLayout";
-export { FAIL_TONE, PASS_TONE, PassFailButtons } from "./PassFail";
+// Slot-sized: what a host returns from `renderCompletePassed`.
+export { CompletePassedButton } from "./InspectionLotActions";
+export type {
+  InspectionRunBack,
+  InspectionRunProps,
+  InspectionTimerType,
+  ScreenChrome
+} from "./InspectionRun";
+export { InspectionRun } from "./InspectionRun";
+// Slot-sized: a step row's and a result's pass or fail.
+export { PassFailButtons } from "./PassFail";
 export type * from "./types";
 export type { InspectionLotState } from "./useInspectionLotState";
-export {
-  inspectionStatusVariant,
-  useInspectionLotState
-} from "./useInspectionLotState";
+export { useInspectionLotState } from "./useInspectionLotState";

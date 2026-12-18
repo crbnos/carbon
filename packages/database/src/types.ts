@@ -32422,6 +32422,7 @@ export type Database = {
           name: string;
           order: number;
           returnTo: Database["public"]["Enums"]["correctionReturnTo"];
+          targetJobOperationId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
         };
@@ -32440,6 +32441,7 @@ export type Database = {
           name: string;
           order?: number;
           returnTo: Database["public"]["Enums"]["correctionReturnTo"];
+          targetJobOperationId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -32457,6 +32459,7 @@ export type Database = {
           name?: string;
           order?: number;
           returnTo?: Database["public"]["Enums"]["correctionReturnTo"];
+          targetJobOperationId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -32586,6 +32589,34 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "methodCorrection";
             referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "jobCorrection_targetJobOperationId_fkey";
+            columns: ["targetJobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperation";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobCorrection_targetJobOperationId_fkey";
+            columns: ["targetJobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationQueueTime";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobCorrection_targetJobOperationId_fkey";
+            columns: ["targetJobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithDependencies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "jobCorrection_targetJobOperationId_fkey";
+            columns: ["targetJobOperationId"];
+            isOneToOne: false;
+            referencedRelation: "jobOperationsWithMakeMethods";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "jobCorrection_updatedBy_fkey";
@@ -36138,6 +36169,7 @@ export type Database = {
           id: string;
           lineageId: string | null;
           operationId: string;
+          order: number | null;
           quantity: number;
           toolId: string;
           updatedAt: string;
@@ -36151,6 +36183,7 @@ export type Database = {
           id?: string;
           lineageId?: string | null;
           operationId: string;
+          order?: number | null;
           quantity?: number;
           toolId: string;
           updatedAt?: string;
@@ -36163,6 +36196,7 @@ export type Database = {
           id?: string;
           lineageId?: string | null;
           operationId?: string;
+          order?: number | null;
           quantity?: number;
           toolId?: string;
           updatedAt?: string;
@@ -43299,6 +43333,7 @@ export type Database = {
           name: string;
           order: number;
           returnTo: Database["public"]["Enums"]["correctionReturnTo"];
+          targetMethodOperationId: string | null;
           updatedAt: string | null;
           updatedBy: string | null;
         };
@@ -43314,6 +43349,7 @@ export type Database = {
           name: string;
           order?: number;
           returnTo?: Database["public"]["Enums"]["correctionReturnTo"];
+          targetMethodOperationId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -43328,6 +43364,7 @@ export type Database = {
           name?: string;
           order?: number;
           returnTo?: Database["public"]["Enums"]["correctionReturnTo"];
+          targetMethodOperationId?: string | null;
           updatedAt?: string | null;
           updatedBy?: string | null;
         };
@@ -43422,6 +43459,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "quoteOperationsWithMakeMethods";
             referencedColumns: ["makeMethodId"];
+          },
+          {
+            foreignKeyName: "methodCorrection_targetMethodOperationId_fkey";
+            columns: ["targetMethodOperationId"];
+            isOneToOne: false;
+            referencedRelation: "methodOperation";
+            referencedColumns: ["id"];
           },
           {
             foreignKeyName: "methodCorrection_updatedBy_fkey";
@@ -45113,6 +45157,7 @@ export type Database = {
           id: string;
           lineageId: string | null;
           operationId: string;
+          order: number | null;
           quantity: number;
           toolId: string;
           updatedAt: string;
@@ -45126,6 +45171,7 @@ export type Database = {
           id?: string;
           lineageId?: string | null;
           operationId: string;
+          order?: number | null;
           quantity?: number;
           toolId: string;
           updatedAt?: string;
@@ -45138,6 +45184,7 @@ export type Database = {
           id?: string;
           lineageId?: string | null;
           operationId?: string;
+          order?: number | null;
           quantity?: number;
           toolId?: string;
           updatedAt?: string;
@@ -71451,6 +71498,7 @@ export type Database = {
           id: string;
           lineageId: string | null;
           operationId: string;
+          order: number | null;
           quantity: number;
           toolId: string;
           updatedAt: string;
@@ -71464,6 +71512,7 @@ export type Database = {
           id?: string;
           lineageId?: string | null;
           operationId: string;
+          order?: number | null;
           quantity?: number;
           toolId: string;
           updatedAt?: string;
@@ -71476,6 +71525,7 @@ export type Database = {
           id?: string;
           lineageId?: string | null;
           operationId?: string;
+          order?: number | null;
           quantity?: number;
           toolId?: string;
           updatedAt?: string;
@@ -120112,7 +120162,7 @@ export type Database = {
       contractRevenueStatus: "Planned" | "Recognized" | "Recognized Externally";
       contractRevenueType: "One-time" | "Recurring";
       correctionMeasurementCondition: "Below Minimum" | "Above Maximum";
-      correctionReturnTo: "Re-inspect" | "Continue";
+      correctionReturnTo: "Re-inspect" | "Continue" | "Earlier Operation";
       costLedgerType:
         | "Direct Cost"
         | "Revaluation"

@@ -5491,6 +5491,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationTool.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationTool.order"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -5580,6 +5583,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodOperationTool.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.methodOperationTool.order"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -5621,6 +5627,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodOperationTool.lineageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodOperationTool.order"
           },
           {
             $ref: "#/parameters/body.methodOperationTool"
@@ -35487,6 +35496,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobCorrection.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.jobCorrection.targetJobOperationId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -35591,6 +35603,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobCorrection.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.jobCorrection.targetJobOperationId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -35647,6 +35662,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobCorrection.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobCorrection.targetJobOperationId"
           },
           {
             $ref: "#/parameters/body.jobCorrection"
@@ -39114,6 +39132,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationTool.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationTool.order"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -39203,6 +39224,9 @@ export default {
             $ref: "#/parameters/rowFilter.jobOperationTool.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.jobOperationTool.order"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -39244,6 +39268,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.jobOperationTool.lineageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.jobOperationTool.order"
           },
           {
             $ref: "#/parameters/body.jobOperationTool"
@@ -78879,6 +78906,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodCorrection.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.methodCorrection.targetMethodOperationId"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -78974,6 +79004,9 @@ export default {
             $ref: "#/parameters/rowFilter.methodCorrection.updatedAt"
           },
           {
+            $ref: "#/parameters/rowFilter.methodCorrection.targetMethodOperationId"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -79021,6 +79054,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.methodCorrection.updatedAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.methodCorrection.targetMethodOperationId"
           },
           {
             $ref: "#/parameters/body.methodCorrection"
@@ -91617,6 +91653,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperationTool.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperationTool.order"
+          },
+          {
             $ref: "#/parameters/select"
           },
           {
@@ -91706,6 +91745,9 @@ export default {
             $ref: "#/parameters/rowFilter.quoteOperationTool.lineageId"
           },
           {
+            $ref: "#/parameters/rowFilter.quoteOperationTool.order"
+          },
+          {
             $ref: "#/parameters/preferReturn"
           }
         ],
@@ -91747,6 +91789,9 @@ export default {
           },
           {
             $ref: "#/parameters/rowFilter.quoteOperationTool.lineageId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.quoteOperationTool.order"
           },
           {
             $ref: "#/parameters/body.quoteOperationTool"
@@ -151840,6 +151885,10 @@ export default {
           default: "public.id('lin'::text)",
           format: "text",
           type: "string"
+        },
+        order: {
+          format: "double precision",
+          type: "number"
         }
       },
       type: "object"
@@ -166025,7 +166074,7 @@ export default {
           type: "string"
         },
         returnTo: {
-          enum: ["Re-inspect", "Continue"],
+          enum: ["Re-inspect", "Continue", "Earlier Operation"],
           format: 'public."correctionReturnTo"',
           type: "string"
         },
@@ -166060,6 +166109,12 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        targetJobOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `jobOperation.id`.<fk table='jobOperation' column='id'/>",
+          format: "text",
           type: "string"
         }
       },
@@ -167734,6 +167789,10 @@ export default {
           default: "public.id('lin'::text)",
           format: "text",
           type: "string"
+        },
+        order: {
+          format: "double precision",
+          type: "number"
         }
       },
       type: "object"
@@ -186069,7 +186128,7 @@ export default {
         },
         returnTo: {
           default: "Re-inspect",
-          enum: ["Re-inspect", "Continue"],
+          enum: ["Re-inspect", "Continue", "Earlier Operation"],
           format: 'public."correctionReturnTo"',
           type: "string"
         },
@@ -186101,6 +186160,12 @@ export default {
         },
         updatedAt: {
           format: "timestamp with time zone",
+          type: "string"
+        },
+        targetMethodOperationId: {
+          description:
+            "Note:\nThis is a Foreign Key to `methodOperation.id`.<fk table='methodOperation' column='id'/>",
+          format: "text",
           type: "string"
         }
       },
@@ -192158,6 +192223,10 @@ export default {
           default: "public.id('lin'::text)",
           format: "text",
           type: "string"
+        },
+        order: {
+          format: "double precision",
+          type: "number"
         }
       },
       type: "object"
@@ -213517,6 +213586,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.methodOperationTool.order": {
+      name: "order",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.quoteShipment": {
       name: "quoteShipment",
       description: "quoteShipment",
@@ -229480,6 +229555,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.jobCorrection.targetJobOperationId": {
+      name: "targetJobOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.supplierShipping": {
       name: "supplierShipping",
       description: "supplierShipping",
@@ -231366,6 +231447,12 @@ export default {
     },
     "rowFilter.jobOperationTool.lineageId": {
       name: "lineageId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.jobOperationTool.order": {
+      name: "order",
       required: false,
       in: "query",
       type: "string"
@@ -251729,6 +251816,12 @@ export default {
       in: "query",
       type: "string"
     },
+    "rowFilter.methodCorrection.targetMethodOperationId": {
+      name: "targetMethodOperationId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
     "body.customerContractRevenue": {
       name: "customerContractRevenue",
       description: "customerContractRevenue",
@@ -258435,6 +258528,12 @@ export default {
     },
     "rowFilter.quoteOperationTool.lineageId": {
       name: "lineageId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.quoteOperationTool.order": {
+      name: "order",
       required: false,
       in: "query",
       type: "string"

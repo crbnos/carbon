@@ -105,16 +105,12 @@ msgstr "Instandhaltungsanzeige von {0}"
 
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
-#. placeholder {0}: operation.quantityComplete
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.targetQuantity
 #. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} von {1}"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
 #. placeholder {0}: item.quantityCompleted
-#. placeholder {1}: attributes.length
 #. placeholder {1}: item.targetQuantity
 msgid "{0} of {1} complete"
 msgstr "{0} von {1} abgeschlossen"
@@ -122,7 +118,7 @@ msgstr "{0} von {1} abgeschlossen"
 #. placeholder {0}: lot.inspected
 #. placeholder {1}: inspection.sampleSize
 msgid "{0} of {1} inspected"
-msgstr ""
+msgstr "{0} von {1} geprüft"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -136,10 +132,8 @@ msgstr "{0} registriert"
 msgid "{0} running"
 msgstr "{0} läuft"
 
-#. placeholder {0}: running.workType
 #. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
-#. placeholder {1}: running.elapsed
+#. placeholder {1}: formatDurationMilliseconds( elapsed[runningType], { style: "short" } )
 msgid "{0} running: {1}"
 msgstr "{0} läuft: {1}"
 
@@ -185,8 +179,8 @@ msgstr "{complete} abgeschlossen · Ziel {target}"
 msgid "{completed} of {quantity}"
 msgstr "{completed} von {quantity}"
 
-msgid "{completed} of {total} completed"
-msgstr "{completed} von {total} fertiggestellt"
+msgid "{completed} of {target}"
+msgstr "{completed} von {target}"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} bestandene Einheit(en) werden abgeschlossen."
@@ -200,15 +194,17 @@ msgstr "{days, plural, one {Hinter dem Ziel um # Tag} other {Hinter dem Ziel um 
 msgid "{done} of {total}"
 msgstr "{done} von {total}"
 
+msgid "{done} of {total} complete"
+msgstr "{done} von {total} abgeschlossen"
+
+msgid "{done} of {total} done"
+msgstr "{done} von {total} erledigt"
+
 msgid "{doneCount} / {total} done"
 msgstr "{doneCount} / {total} erledigt"
 
 msgid "{doneCount} completed"
 msgstr "{doneCount} fertiggestellt"
-
-#. placeholder {0}: attributes.length
-msgid "{doneCount} of {0} done"
-msgstr ""
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} fehlgeschlagen"
@@ -362,7 +358,7 @@ msgid "Accept"
 msgstr "Annehmen"
 
 msgid "Accept / reject at"
-msgstr ""
+msgstr "Annehmen / Ablehnen bei"
 
 msgid "Accept inspection?"
 msgstr "Prüfung annehmen?"
@@ -374,7 +370,7 @@ msgid "Accept lot?"
 msgstr "Charge annehmen?"
 
 msgid "Accept unlocks when every sample is recorded in spec."
-msgstr ""
+msgstr "Annehmen wird freigeschaltet, wenn jede Probe innerhalb der Spezifikation erfasst ist."
 
 msgid "Account"
 msgstr "Konto"
@@ -435,6 +431,9 @@ msgstr "Filter hinzufügen"
 msgid "Add Inventory"
 msgstr "Bestand hinzufügen"
 
+msgid "Add new record set"
+msgstr "Neue Messreihe hinzufügen"
+
 msgid "Add option"
 msgstr "Option hinzufügen"
 
@@ -442,7 +441,7 @@ msgid "Add Option"
 msgstr "Option hinzufügen"
 
 msgid "Add part"
-msgstr ""
+msgstr "Teil hinzufügen"
 
 msgid "Add Part"
 msgstr "Teil hinzufügen"
@@ -625,7 +624,7 @@ msgid "Assignee"
 msgstr "Bearbeiter"
 
 msgid "Attach a file"
-msgstr ""
+msgstr "Datei anhängen"
 
 msgid "Attach file"
 msgstr "Datei anhängen"
@@ -663,6 +662,9 @@ msgstr "Genehmigung ausstehend"
 
 msgid "Back"
 msgstr "Zurück"
+
+msgid "Back to a removed operation"
+msgstr "Zurück zu einem entfernten Arbeitsgang"
 
 msgid "Back to batch"
 msgstr "Zurück zum Los"
@@ -774,7 +776,7 @@ msgid "Build kit"
 msgstr "Set bauen"
 
 msgid "Built from a method version that is not released"
-msgstr ""
+msgstr "Aus einer Methodenversion erstellt, die nicht veröffentlicht ist."
 
 msgid "Busy"
 msgstr "Belegt"
@@ -857,7 +859,7 @@ msgid "Chart of {series}"
 msgstr "Diagramm von {series}"
 
 msgid "Check off"
-msgstr ""
+msgstr "Abhaken"
 
 msgid "Check your email"
 msgstr "Prüfen Sie Ihre E-Mail"
@@ -884,7 +886,7 @@ msgid "Choose how Carbon reaches you."
 msgstr "Wählen Sie, wie Carbon Sie erreicht."
 
 msgid "Choose one"
-msgstr ""
+msgstr "Eine auswählen"
 
 msgid "Choose Pass or Fail"
 msgstr "Bestanden oder Nicht bestanden auswählen"
@@ -959,9 +961,6 @@ msgstr "Merkmalstabelle einklappen"
 msgid "Collapse navigation"
 msgstr "Navigation einklappen"
 
-msgid "Collapse panel"
-msgstr ""
-
 msgid "Color"
 msgstr "Farbe"
 
@@ -1015,7 +1014,7 @@ msgid "Complete All"
 msgstr "Alles abschließen"
 
 msgid "Complete all steps"
-msgstr ""
+msgstr "Alle Schritte abschließen"
 
 msgid "Complete batch"
 msgstr "Los abschließen"
@@ -1030,7 +1029,7 @@ msgid "Completed"
 msgstr "Abgeschlossen"
 
 msgid "Completed · scrap · rework"
-msgstr ""
+msgstr "Fertiggestellt · Ausschuss · Nacharbeit"
 
 msgid "Completing"
 msgstr "Abschluss läuft"
@@ -1297,7 +1296,7 @@ msgid "Draw it, or upload an image of it."
 msgstr "Zeichnen Sie es, oder laden Sie ein Bild davon hoch."
 
 msgid "Drawing"
-msgstr ""
+msgstr "Zeichnung"
 
 msgid "Drop an image of your signature"
 msgstr "Legen Sie ein Bild Ihrer Signatur ab"
@@ -1308,9 +1307,9 @@ msgstr "Eine Bilddatei ablegen"
 msgid "Due"
 msgstr "Fällig"
 
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
 #. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(item.dueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
 msgid "Due {0}"
 msgstr "Fällig {0}"
 
@@ -1382,7 +1381,7 @@ msgid "End Operations"
 msgstr "Arbeitsgänge beenden"
 
 msgid "Enter a value"
-msgstr ""
+msgstr "Wert eingeben"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Geben Sie den Wert jedes Fertigungsauftrags ein oder füllen Sie alle Fertigungsaufträge auf einmal aus der ersten Zeile. Leere Zeilen werden übersprungen."
@@ -1411,9 +1410,6 @@ msgstr "Konsolenmodus beenden"
 
 msgid "Expand characteristics table"
 msgstr "Merkmalstabelle ausklappen"
-
-msgid "Expand panel"
-msgstr ""
 
 msgid "Expired"
 msgstr "Abgelaufen"
@@ -1663,7 +1659,7 @@ msgid "Hide drawing"
 msgstr "Zeichnung ausblenden"
 
 msgid "Hide instructions"
-msgstr ""
+msgstr "Anleitung ausblenden"
 
 msgid "Hide pins"
 msgstr "Markierungen ausblenden"
@@ -1736,7 +1732,7 @@ msgid "Increase {fieldLabel}"
 msgstr "{fieldLabel} erhöhen"
 
 msgid "Inspect"
-msgstr ""
+msgstr "Prüfen"
 
 msgid "Inspect Item"
 msgstr "Artikel prüfen"
@@ -1900,9 +1896,6 @@ msgstr "Personalsätze sind nicht festgelegt. Die Zeit kann nicht protokolliert 
 msgid "Labor until <0/>"
 msgstr "Personal bis <0/>"
 
-msgid "Labor, timer running"
-msgstr ""
-
 msgid "Large"
 msgstr "Groß"
 
@@ -1955,7 +1948,7 @@ msgid "Link URL"
 msgstr "Link-URL"
 
 msgid "Links"
-msgstr ""
+msgstr "Verknüpfungen"
 
 msgid "List view"
 msgstr "Listenansicht"
@@ -2030,7 +2023,7 @@ msgid "Lot numbers missing"
 msgstr "Chargennummern fehlen"
 
 msgid "Lot size"
-msgstr ""
+msgstr "Losgröße"
 
 msgid "Lot tracked"
 msgstr "Chargenverfolgt"
@@ -2055,9 +2048,6 @@ msgstr "Maschine jetzt zur Instandhaltung außer Betrieb?"
 
 msgid "Machine sensor"
 msgstr "Maschinensensor"
-
-msgid "Machine, timer running"
-msgstr "Maschine, Timer läuft"
 
 msgid "Made here"
 msgstr "Hier gefertigt"
@@ -2133,7 +2123,7 @@ msgid "Maximum number of records reached"
 msgstr "Maximale Anzahl an Datensätzen erreicht"
 
 msgid "Measure"
-msgstr ""
+msgstr "Messen"
 
 msgid "Message"
 msgstr "Nachricht"
@@ -2164,9 +2154,6 @@ msgstr "Weitere Optionen {children}"
 
 msgid "More actions"
 msgstr "Weitere Aktionen"
-
-msgid "More Actions"
-msgstr ""
 
 msgid "More options"
 msgstr "Weitere Optionen"
@@ -2237,8 +2224,11 @@ msgstr "Neueste zuerst"
 msgid "Next"
 msgstr "Weiter"
 
+msgid "Next record set"
+msgstr "Nächste Messreihe"
+
 msgid "Next sample"
-msgstr ""
+msgstr "Nächste Probe"
 
 msgid "Next step"
 msgstr "Nächster Schritt"
@@ -2348,7 +2338,7 @@ msgid "No inspections assigned to you"
 msgstr "Keine Prüfungen für Sie zugeordnet"
 
 msgid "No instructions for this operation."
-msgstr ""
+msgstr "Keine Anleitung für diesen Arbeitsgang."
 
 msgid "No issue types configured"
 msgstr "Keine Problemtypen konfiguriert"
@@ -2382,6 +2372,9 @@ msgstr "Keine Materialien zugewiesen"
 
 msgid "No materials on this batch."
 msgstr "Keine Werkstoffe in diesem Los."
+
+msgid "No notes on this operation yet."
+msgstr "Noch keine Notizen zu diesem Arbeitsgang."
 
 msgid "No open inspections"
 msgstr "Keine offenen Prüfungen"
@@ -2510,7 +2503,7 @@ msgid "No time entries for this week"
 msgstr "Keine Zeiteinträge für diese Woche"
 
 msgid "No unit"
-msgstr ""
+msgstr "Keine Einheit"
 
 msgid "No unit selected"
 msgstr "Keine Einheit ausgewählt"
@@ -2738,10 +2731,8 @@ msgstr "Arbeitsgang"
 msgid "Operation due"
 msgstr "Arbeitsgang fällig"
 
-#. placeholder {0}: formatDate( operation.operationDueDate )
-#. placeholder {0}: formatDate( operation.operationDueDate )
-msgid "Operation needed by {0}"
-msgstr "Arbeitsgang benötigt bis {0}"
+msgid "Operation needed by {neededBy}"
+msgstr "Arbeitsgang benötigt bis {neededBy}"
 
 msgid "Operation sections"
 msgstr "Abschnitte des Arbeitsgangs"
@@ -2802,7 +2793,7 @@ msgid "Outside limits"
 msgstr "Außerhalb der Grenzwerte"
 
 msgid "Over the reject limit: this lot can only be rejected."
-msgstr ""
+msgstr "Über der Ablehnungsgrenze: Diese Charge kann nur abgelehnt werden."
 
 msgid "Overall result"
 msgstr "Gesamtergebnis"
@@ -2864,13 +2855,7 @@ msgid "Pause"
 msgstr "Unterbrechen"
 
 msgid "Pause {label} timer"
-msgstr ""
-
-msgid "Pause {workType}"
-msgstr "{workType} unterbrechen"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "Timer für {workTypeLabel} unterbrechen"
+msgstr "{label}-Timer unterbrechen"
 
 msgid "Pause reason"
 msgstr "Grund für die Unterbrechung"
@@ -2992,7 +2977,7 @@ msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "Zum Zoomen zusammenziehen oder scrollen · zum Verschieben ziehen · zum Zurücksetzen doppelt tippen"
 
 msgid "Plan"
-msgstr ""
+msgstr "Plan"
 
 msgid "Planned"
 msgstr "Geplant"
@@ -3030,8 +3015,11 @@ msgstr "Zurück"
 msgid "Preventive"
 msgstr "Vorbeugend"
 
+msgid "Previous record set"
+msgstr "Vorherige Messreihe"
+
 msgid "Previous sample"
-msgstr ""
+msgstr "Vorherige Probe"
 
 msgid "Previous step"
 msgstr "Vorheriger Schritt"
@@ -3187,13 +3175,12 @@ msgstr "Zuletzt verwendet"
 msgid "Record"
 msgstr "Erfassen"
 
-#. placeholder {0}: activeStep + 1
-msgid "Record {0}"
-msgstr "Datensatz {0}"
-
 #. placeholder {0}: changed.length
 msgid "Record {0} jobs"
 msgstr "{0} Fertigungsaufträge aufzeichnen"
+
+msgid "Record {recordNumber}"
+msgstr "Datensatz {recordNumber}"
 
 msgid "Record {stepLabel}"
 msgstr "{stepLabel} erfassen"
@@ -3208,7 +3195,7 @@ msgid "Record sections"
 msgstr "Abschnitte des Datensatzes"
 
 msgid "Record the time"
-msgstr ""
+msgstr "Zeit erfassen"
 
 msgid "Record this step from each job"
 msgstr "Diesen Schritt in jedem Fertigungsauftrag erfassen"
@@ -3297,10 +3284,10 @@ msgid "Replacement requested: {requested}"
 msgstr "Ersatz angefordert: {requested}"
 
 msgid "Report a problem"
-msgstr ""
+msgstr "Problem melden"
 
 msgid "Report problem"
-msgstr ""
+msgstr "Problem melden"
 
 msgid "Request"
 msgstr "Anfordern"
@@ -3388,7 +3375,7 @@ msgstr "Läuft"
 
 #. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
 msgid "Running on {0}"
-msgstr ""
+msgstr "Läuft auf {0}"
 
 msgid "S/N"
 msgstr "S/N"
@@ -3406,13 +3393,13 @@ msgid "Sample"
 msgstr "Probe"
 
 msgid "Samples"
-msgstr ""
+msgstr "Proben"
 
 msgid "Samples inspected"
-msgstr ""
+msgstr "Geprüfte Proben"
 
 msgid "Sampling plan"
-msgstr ""
+msgstr "Stichprobenplan"
 
 msgid "Save"
 msgstr "Speichern"
@@ -3432,7 +3419,7 @@ msgid "Saving {0}/{1}"
 msgstr "Speichern {0}/{1}"
 
 msgid "Saving readings…"
-msgstr ""
+msgstr "Messwerte werden gespeichert…"
 
 msgid "Say why"
 msgstr "Grund angeben"
@@ -3781,9 +3768,6 @@ msgstr "Eingestellt, wenn das Los geplant wurde."
 msgid "Setup"
 msgstr "Rüsten"
 
-msgid "Setup, timer running"
-msgstr "Rüsten, Timer läuft"
-
 msgid "Shelf short"
 msgstr "Im Regal zu wenig"
 
@@ -3818,7 +3802,7 @@ msgid "Show incomplete"
 msgstr "Nicht abgeschlossene anzeigen"
 
 msgid "Show instructions"
-msgstr ""
+msgstr "Anleitung anzeigen"
 
 msgid "Show keyboard shortcuts"
 msgstr "Tastaturkürzel anzeigen"
@@ -3855,7 +3839,7 @@ msgid "Sign in with Passkey"
 msgstr "Mit Passkey anmelden"
 
 msgid "Sign off"
-msgstr ""
+msgstr "Genehmigen"
 
 msgid "Sign out"
 msgstr "Abmelden"
@@ -3928,13 +3912,7 @@ msgid "Start {0}"
 msgstr "{0} starten"
 
 msgid "Start {label} timer"
-msgstr ""
-
-msgid "Start {workType}"
-msgstr "{workType} starten"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "Timer für {workTypeLabel} starten"
+msgstr "{label}-Timer starten"
 
 msgid "Start a correction?"
 msgstr "Korrektur starten?"
@@ -3990,7 +3968,7 @@ msgstr "Schritt {number}"
 
 #. placeholder {0}: step.name
 msgid "step {stepNumber}: {0}"
-msgstr ""
+msgstr "Schritt {stepNumber}: {0}"
 
 msgid "Step Records"
 msgstr "Schrittdatensätze"
@@ -4014,7 +3992,7 @@ msgid "Stock that came by transfer, or was missing from the count. It is added t
 msgstr "Bestand, der durch Umlagerung eingegangen ist oder bei der Zählung fehlte. Er wird dem Lagerplatz hinzugefügt und danach von dort geliefert."
 
 msgid "Stop"
-msgstr ""
+msgstr "Stoppen"
 
 msgid "Storage Unit"
 msgstr "Lagereinheit"
@@ -4065,7 +4043,7 @@ msgstr "Überrasch mich"
 
 #. placeholder {0}: dispatch.suspectedFailureMode.name
 msgid "Suspected failure: <0>{0}</0>"
-msgstr ""
+msgstr "Vermuteter Fehler: <0>{0}</0>"
 
 msgid "Switch Operator"
 msgstr "Werker wechseln"
@@ -4232,6 +4210,10 @@ msgstr "Designs"
 msgid "then"
 msgstr "dann"
 
+#. placeholder {0}: correction.targetOperationPosition
+msgid "Then back to Op {0}"
+msgstr "Dann zurück zu AG {0}"
+
 msgid "Then continues to the next operation"
 msgstr "Danach weiter zum nächsten Arbeitsgang"
 
@@ -4332,7 +4314,7 @@ msgid "This sample was removed"
 msgstr "Diese Probe wurde entfernt"
 
 msgid "This sample's part was removed."
-msgstr ""
+msgstr "Das Teil dieser Probe wurde entfernt."
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "Dies stoppt Ihre Uhr und bucht die Zeit des Fertigungsauftrags. Der Fertigungsauftrag kann sich nicht mehr ändern."
@@ -4356,7 +4338,7 @@ msgid "This week"
 msgstr "Diese Woche"
 
 msgid "This work takes the work center offline."
-msgstr ""
+msgstr "Diese Arbeit nimmt den Arbeitsplatz außer Betrieb."
 
 msgid "Thumbnail"
 msgstr "Vorschaubild"
@@ -4379,18 +4361,15 @@ msgstr "Zeit und Kosten werden proportional zur Menge auf die Fertigungsaufträg
 msgid "Time Entries"
 msgstr "Zeiteinträge"
 
-#. placeholder {0}: operation.itemUnitOfMeasure
+#. placeholder {0}: summary.unitOfMeasure
 msgid "Time per {0}:"
 msgstr "Zeit pro {0}:"
 
 msgid "Time per piece:"
 msgstr "Zeit pro Stück:"
 
-msgid "Time type"
-msgstr ""
-
 msgid "Time worked"
-msgstr ""
+msgstr "Gearbeitete Zeit"
 
 msgid "to bring lineside"
 msgstr "um es ans Linienlager zu bringen"
@@ -4438,7 +4417,7 @@ msgid "Total Quantity"
 msgstr "Gesamtmenge"
 
 msgid "Total time"
-msgstr ""
+msgstr "Gesamtzeit"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -4504,17 +4483,14 @@ msgstr "Nicht ausgegebene Serien-/Chargenmaterialien"
 msgid "Unit"
 msgstr "Einheit"
 
-#. placeholder {0}: unitPosition + 1
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
-#. placeholder {1}: operation.operationQuantity
-msgid "Unit {0} of {1}"
-msgstr ""
-
 msgid "Unit {number}"
 msgstr "Einheit {number}"
 
 msgid "Unit {position} / {count}"
 msgstr "Einheit {position} / {count}"
+
+msgid "Unit {shown} of {count}"
+msgstr "Einheit {shown} von {count}"
 
 msgid "Units"
 msgstr "Einheiten"
@@ -4718,7 +4694,7 @@ msgid "WIP"
 msgstr "WIP"
 
 msgid "Work"
-msgstr ""
+msgstr "Arbeit"
 
 msgid "Work Center"
 msgstr "Arbeitsplatz"

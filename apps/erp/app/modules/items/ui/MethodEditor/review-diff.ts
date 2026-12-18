@@ -16,6 +16,7 @@ import {
   EMPTY_KEYS,
   groupKey,
   issueKey,
+  listedRows,
   type MethodModel,
   operationNumbers,
   type RowKey,
@@ -244,6 +245,101 @@ export type ReviewContext = {
   opOrder: (lineageId: string) => string | null;
 };
 
+/** PURE. A row's own name: a description, a step name, an item's ID and name. */
+export function rowNameOf(
+  labels: MethodLabels,
+  entity: ReviewRow["entity"],
+  values: Record<string, unknown>
+): string | null {
+  switch (entity) {
+    case "operation":
+      return text(values.description);
+    case "step":
+      return text(values.name);
+    case "tool": {
+      const item =
+        typeof values.toolId === "string"
+          ? labels.items[values.toolId]
+          : undefined;
+      return item ? `${item.readableIdWithRevision} · ${item.name}` : null;
+    }
+    case "material": {
+      const item =
+        typeof values.itemId === "string"
+          ? labels.items[values.itemId]
+          : undefined;
+      return item ? `${item.readableIdWithRevision} · ${item.name}` : null;
+    }
+    case "parameter":
+      return text(values.key);
+    case "slide":
+      return text(values.caption);
+    default:
+      return null;
+  }
+}
+
+/** Where a row sits: its operation's number, the step it is listed under, its place in its list, and the row below it. */
+export type ReviewPlace = {
+  operation: string | null;
+  step: string | null;
+  at: number;
+  of: number;
+  above: string | null;
+};
+
+/**
+ * PURE. Where `key` sits in `model`: among its siblings, or for a part or
+ * tool, in the list of parts and tools it is shown in. Null when it is not
+ * there.
+ */
+export function placeOfRow(
+  model: MethodModel,
+  labels: MethodLabels,
+  key: RowKey
+): ReviewPlace | null {
+  const row = model.rows.get(key);
+  if (!row) return null;
+  const parent = model.parent.get(key) ?? null;
+  const listed =
+    (row.entity === "material" || row.entity === "tool") && parent !== null;
+  const steps = parent
+    ? (model.children.get(groupKey(parent, "step")) ?? EMPTY_KEYS)
+    : EMPTY_KEYS;
+  const step =
+    listed && parent
+      ? ([null, ...steps].find((s) =>
+          listedRows(model, parent, s).includes(key)
+        ) ?? null)
+      : null;
+  const list =
+    listed && parent
+      ? listedRows(model, parent, step)
+      : (model.children.get(groupKey(parent, row.entity)) ?? EMPTY_KEYS);
+  const at = list.indexOf(key);
+  if (at < 0) return null;
+  const name = (k: RowKey) => {
+    const r = model.rows.get(k)!;
+    return rowNameOf(
+      labels,
+      r.entity as ReviewRow["entity"],
+      rowValues(r, model.edits.get(k))
+    );
+  };
+  const next = list[at + 1];
+  const operation =
+    parent && model.rows.get(parent)?.entity === "operation"
+      ? (operationNumbers(model).get(parent) ?? null)
+      : null;
+  return {
+    operation: operation === null ? null : String(operation),
+    step: step ? name(step) : null,
+    at: at + 1,
+    of: list.length,
+    above: next ? name(next) : null
+  };
+}
+
 /** PURE. The context of a review; `diff` gives the numbers the server planned. */
 export function reviewContext(
   model: MethodModel,
@@ -430,34 +526,7 @@ export function reviewGroups(
   const rowName = (
     entity: ReviewRow["entity"],
     values: Record<string, unknown>
-  ) => {
-    switch (entity) {
-      case "operation":
-        return text(values.description);
-      case "step":
-        return text(values.name);
-      case "tool": {
-        const item =
-          typeof values.toolId === "string"
-            ? labels.items[values.toolId]
-            : undefined;
-        return item ? `${item.readableIdWithRevision} · ${item.name}` : null;
-      }
-      case "material": {
-        const item =
-          typeof values.itemId === "string"
-            ? labels.items[values.itemId]
-            : undefined;
-        return item ? `${item.readableIdWithRevision} · ${item.name}` : null;
-      }
-      case "parameter":
-        return text(values.key);
-      case "slide":
-        return text(values.caption);
-      default:
-        return null;
-    }
-  };
+  ) => rowNameOf(labels, entity, values);
   /** A link's lineage is `"{tool or part lineage}:…:{step lineage}"`. */
   const linkParts = (entity: MethodEntity, lineageId: string) => {
     const parts = lineageId.split(":");

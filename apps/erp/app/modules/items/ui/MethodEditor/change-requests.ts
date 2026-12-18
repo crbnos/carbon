@@ -81,11 +81,16 @@ export function useApproveRequests(
     mutationFn: async ({
       ids,
       rows,
-      target
+      target,
+      resolutions
     }: {
       ids: string[];
       rows?: string[];
       target: string;
+      /** The approver's pick for each conflict, by `requestConflictKey`. Without it, a conflict returns the request to its author. */
+      resolutions?: Record<string, "current" | "request">;
+      /** Approve without picks: a conflict returns the request to its author. */
+      sendBack?: boolean;
       /** Which button sent it, so only that one shows busy. */
       scope?: "selected" | "all";
     }) => {
@@ -95,6 +100,7 @@ export function useApproveRequests(
         {
           requestIds: ids,
           rows,
+          ...(resolutions && { resolutions }),
           ...(root.type === "make" ? mergeTargetBody(target) : {})
         },
         t`The requests were not approved`

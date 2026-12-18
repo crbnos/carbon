@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { MethodDocument, RevisionChange } from "../../items.utils";
 import {
+  placeOfRow,
   plainText,
   reviewContext,
   reviewGroups,
@@ -27,6 +28,7 @@ const doc = (): MethodDocument => ({
     status: "Draft",
     itemId: "ASSY",
     readableId: "ASSY",
+    itemName: null,
     version: 1,
     itemType: "Part",
     scope: {}
@@ -142,8 +144,8 @@ describe("reviewGroups", () => {
     setFields(model, "operation:o20", { description: "TIG weld" });
     const groups = reviewGroups(reviewContext(model, labels, diff), diff, []);
     expect(groups.map((g) => [g.order, g.name])).toEqual([
-      ["10", "Cut"],
-      ["20", "TIG weld"],
+      ["1", "Cut"],
+      ["2", "TIG weld"],
       [null, null]
     ]);
     expect(groups[0]!.rows[0]).toMatchObject({
@@ -224,10 +226,10 @@ describe("reviewGroups", () => {
       }
     ];
     const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
-    expect(group!.order).toBe("20");
+    expect(group!.order).toBe("2");
     expect(group!.rows[0]!.move).toEqual({
-      from: { type: "operation", order: "10" },
-      to: { type: "operation", order: "20" }
+      from: { type: "operation", order: "1" },
+      to: { type: "operation", order: "2" }
     });
   });
 
@@ -280,7 +282,7 @@ describe("reviewGroups", () => {
       }
     ];
     const [group] = reviewGroups(reviewContext(model, labels, diff), diff, []);
-    expect(group!.order).toBe("20");
+    expect(group!.order).toBe("2");
     expect(group!.rows[0]).toMatchObject({
       auto: true,
       name: "TL-PROBE · Probe"
@@ -391,7 +393,7 @@ describe("reviewValue", () => {
     const ctx = reviewContext(model, labels);
     expect(reviewValue(ctx, "material", "methodOperationId", "o20")).toEqual({
       type: "operation",
-      order: "20"
+      order: "2"
     });
     expect(reviewValue(ctx, "material", "methodOperationId", null)).toEqual({
       type: "operation",
@@ -415,5 +417,28 @@ describe("plainText", () => {
     expect(plainText(doc)).toBe("Safety Wear gloves.");
     expect(plainText(JSON.stringify(doc), 10)).toBe("Safety We…");
     expect(plainText("<p>Hold <b>firmly</b></p>")).toBe("Hold firmly");
+  });
+});
+
+describe("placeOfRow", () => {
+  it("places a step among its operation's steps, above the next one", () => {
+    const { model, labels } = setup();
+    expect(placeOfRow(model, labels, "step:s1")).toEqual({
+      operation: "1",
+      step: null,
+      at: 1,
+      of: 2,
+      above: "Inspect"
+    });
+  });
+
+  it("places a tool in its operation's list of parts and tools, last", () => {
+    const { model, labels } = setup();
+    expect(placeOfRow(model, labels, "tool:t1")).toMatchObject({
+      operation: "1",
+      at: 1,
+      of: 1,
+      above: null
+    });
   });
 });

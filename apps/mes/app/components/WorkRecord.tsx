@@ -15,15 +15,12 @@ import {
   TabsList,
   TabsTrigger
 } from "@carbon/react";
+import { ScreenHeaderAction } from "@carbon/shop-floor/ui";
 import { useLingui } from "@lingui/react/macro";
 import { Children, type ReactNode } from "react";
 import { LuEllipsisVertical, LuPlus } from "react-icons/lu";
 import { MesAppBar } from "#/components/MesAppBar";
-import {
-  MesBottomBar,
-  MesHeader,
-  MesHeaderAction
-} from "#/components/MesHeader";
+import { MesBottomBar, MesHeader } from "#/components/MesHeader";
 
 /**
  * The frame of a record a technician works like an operation: maintenance
@@ -60,7 +57,7 @@ export function WorkRecordShell({
   chips?: ReactNode;
   /** The record's ⋮ menu items. */
   menu?: ReactNode;
-  /** `MesHeaderAction`s, md and up. */
+  /** `ScreenHeaderAction`s, md and up. */
   actions?: ReactNode;
   /** The clock segment, in the header and in the phone app bar. */
   clock?: ReactNode;
@@ -73,7 +70,7 @@ export function WorkRecordShell({
   const menuButton = menu ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <MesHeaderAction
+        <ScreenHeaderAction
           aria-label={t`More options`}
           icon={<LuEllipsisVertical />}
         />

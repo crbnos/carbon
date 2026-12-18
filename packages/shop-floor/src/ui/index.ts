@@ -2,24 +2,28 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+// The operator screens, each whole: `JobOperationRun`, `AssemblyRun`,
+// `InspectionRun`. A host passes data, callbacks and slots; the layout parts
+// stay inside this package. Besides the screens this exports only their prop
+// types, their providers and config, the pieces a host draws inside a slot,
+// and the header family the MES's other work screens use. The
+// `shop-floor-ui-exports` check in `@carbon/checks` holds this list.
 export * from "./assembly";
 export type { InstructionsConfig } from "./context";
-export { InstructionsProvider, useInstructions } from "./context";
-export {
-  ButtonWithTooltip,
-  Dock,
-  DockActions,
-  DockBody,
-  DockFacts,
-  DockStart,
-  IconButtonWithTooltip,
-  PauseButton,
-  PlayButton,
-  WorkTypeToggle
-} from "./Dock";
 export * from "./inspection";
-export type { InstructionStepsProps } from "./InstructionSteps";
-export { InstructionSteps } from "./InstructionSteps";
+export type {
+  Deferred,
+  JobOperationChrome,
+  JobOperationDue,
+  JobOperationFacts,
+  JobOperationLink,
+  JobOperationProcedure,
+  JobOperationRecordSet,
+  JobOperationRunProps,
+  JobOperationSheetActions,
+  JobOperationSummary
+} from "./JobOperationRun";
+export { JobOperationRun } from "./JobOperationRun";
 export {
   MentionCard,
   MentionCardActions,
@@ -29,23 +33,20 @@ export {
   MentionCardNote
 } from "./MentionCard";
 export type { MentionTarget, RenderMention } from "./MentionLinks";
-export { MentionLinks } from "./MentionLinks";
-export type { OperationInstructionsProps } from "./OperationInstructions";
-export { OperationInstructions } from "./OperationInstructions";
-export type { OperatorScreenTab } from "./OperatorScreen";
-export {
-  OPERATOR_SCREEN_CONTAINER,
-  OperationContext,
-  OperationFact,
-  OperatorScreen,
-  OperatorScreenHeader,
-  OperatorScreenTabs
-} from "./OperatorScreen";
-export { ParameterRow } from "./ParameterRow";
+export { OPERATOR_SCREEN_CONTAINER } from "./OperatorScreen";
 export { ProcedureStepTypeIcon } from "./ProcedureStepTypeIcon";
+export {
+  completeButtonClass,
+  joinDetails,
+  ScreenAppBar,
+  ScreenAppBarBack,
+  ScreenBottomBar,
+  ScreenHeader,
+  ScreenHeaderAction,
+  ScreenHeaderBack,
+  ScreenHeaderClock,
+  ScreenHeaderTimer
+} from "./ScreenHeader";
 export { StepMedia } from "./StepMedia";
-export { StepProgress } from "./StepProgress";
-export type { StepRowProps, StepRowVariant } from "./StepRow";
-export { StepFocus, StepRow } from "./StepRow";
+export { useEventTotals } from "./useEventTotals";
 export { useMeasurementLimits } from "./useMeasurementLimits";
-export { WorkInstruction } from "./WorkInstruction";

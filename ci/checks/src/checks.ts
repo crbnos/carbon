@@ -63,6 +63,7 @@ import { moduleShape } from "./conformance/modules/module-shape";
 import { noDuplicatedAppFile } from "./conformance/modules/no-duplicated-app-file";
 import { noServerCodeInClient } from "./conformance/modules/no-server-code-in-client";
 import { serviceFnFile } from "./conformance/modules/service-fn-file";
+import { shopFloorUiSurface } from "./conformance/modules/shop-floor-ui-surface";
 import { sideEffectImportDeclared } from "./conformance/modules/side-effect-import-declared";
 import { noCurrencyStringInJsx } from "./conformance/numbers/no-currency-string-in-jsx";
 import { noInlineFractionDigits } from "./conformance/numbers/no-inline-fraction-digits";
@@ -162,6 +163,7 @@ export const CHECKS: Check[] = [
   noDuplicatedAppFile,
   noServerCodeInClient,
   sideEffectImportDeclared,
+  shopFloorUiSurface,
   noRawRounding,
   noInlineFractionDigits,
   noCurrencyStringInJsx,

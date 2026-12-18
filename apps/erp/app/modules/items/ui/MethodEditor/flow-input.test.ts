@@ -22,6 +22,7 @@ const head: MethodDocument = {
     status: "Planned",
     itemId: "ASSY",
     readableId: "J-1",
+    itemName: null,
     version: null,
     itemType: null,
     scope: { jobId: "job" }
@@ -123,7 +124,10 @@ describe("flowInputOf", () => {
         id: "s20",
         name: "Torque check",
         type: "List",
-        listValues: ["OK", "Loose"]
+        listValues: ["OK", "Loose"],
+        minValue: null,
+        maxValue: null,
+        unitOfMeasureCode: null
       }
     ]);
     expect(operations[0]).toMatchObject({
@@ -174,6 +178,45 @@ describe("flowInputOf", () => {
   });
 
   it("lists parts with no operation", () => {
-    expect(input().unassignedParts).toEqual(["material:L-glue"]);
+    expect(input().unassignedParts.map((part) => part.key)).toEqual([
+      "material:L-glue"
+    ]);
+  });
+
+  it("lists the parts in a saved kit line, and none on any other line", () => {
+    const model = buildModel(head);
+    const { operations, unassignedParts } = flowInputOf(model, {
+      ...head,
+      kitContents: new Map([["sub", new Map([["GLUE", 2]])]])
+    });
+    expect(operations[1]!.parts[0]!.kitItemIds).toEqual(["GLUE"]);
+    expect(unassignedParts[0]!.kitItemIds).toEqual([]);
+  });
+
+  it("names the operation a correction goes back to by its flow key", () => {
+    const correction = (targetOperationKey: string | null) => ({
+      id: "rework",
+      name: "Re-cut",
+      returnTo: "Earlier Operation" as const,
+      targetOperationKey,
+      maxAttempts: 2,
+      operations: [],
+      materials: [],
+      triggers: []
+    });
+    const withTargets = {
+      ...head,
+      corrections: [correction("op10"), correction("gone"), correction(null)]
+    };
+    const keys = (edit?: (model: ReturnType<typeof buildModel>) => void) => {
+      const model = buildModel(withTargets);
+      edit?.(model);
+      return flowInputOf(model, withTargets).corrections.map(
+        (c) => c.targetOperationKey
+      );
+    };
+    expect(keys()).toEqual([OP10, null, null]);
+    // A deleted operation keeps its key, so the flow can tell it is gone.
+    expect(keys((model) => deleteRows(model, [OP10]))[0]).toBe(OP10);
   });
 });

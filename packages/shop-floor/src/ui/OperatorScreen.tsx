@@ -14,15 +14,11 @@ import type { ReactNode } from "react";
 export const OPERATOR_SCREEN_CONTAINER =
   "@container/operator-screen operator-screen-frame";
 
-/** The screen's sections, the values of its tabs. */
-export type OperatorScreenTab = "details" | "model" | "procedure" | "chat";
-
 /**
  * The operator screen of one operation: an application shell, a grid of
  * named areas (`header`, `context`, `sep`, `main`, `status`, `dock`) where
- * each pane scrolls on its own. Below `lg` the dock is a bottom action bar;
- * from `lg` it is a column beside the work and the status bar. The host
- * gives it its height and puts each part in its area.
+ * each pane scrolls on its own. The `dock` area holds the phone bottom bar.
+ * `JobOperationRun` gives it its height and puts each part in its area.
  */
 export function OperatorScreen({
   value,
@@ -46,28 +42,6 @@ export function OperatorScreen({
     >
       {children}
     </Tabs>
-  );
-}
-
-/** The bar over the screen: the host's way back on the left (from `md`), the tabs on the right. */
-export function OperatorScreenHeader({
-  leading,
-  children
-}: {
-  leading?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <header className="flex h-[var(--header-height)] shrink-0 items-center gap-2 border-b px-2 op-max-md:h-auto op-max-md:py-0">
-      <HStack className="w-full justify-between op-max-md:flex-wrap op-max-md:gap-y-1">
-        <div className="flex items-center gap-0 op-max-md:hidden">
-          {leading}
-        </div>
-        <div className="flex min-w-0 items-center gap-2 overflow-x-auto scrollbar-hide scroll-fade-x op-max-md:w-full">
-          {children}
-        </div>
-      </HStack>
-    </header>
   );
 }
 

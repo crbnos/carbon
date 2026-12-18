@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { MethodFlowCorrection } from "../../items.utils";
-import type { FlowInput, FlowOperation } from "./flow-input";
+import type { FlowInput, FlowOperation, FlowPart } from "./flow-input";
 import { methodFlowWarnings } from "./flow-warnings";
 import type { RowKey } from "./state/model";
 
@@ -27,12 +27,24 @@ const op = (overrides: Partial<FlowOperation> = {}): FlowOperation => ({
   ...overrides
 });
 
+const part = (name: string, itemId: string): FlowPart => ({
+  key: `material:${name}` as RowKey,
+  itemId,
+  quantity: 1,
+  methodType: "Pull from Inventory",
+  childMethodId: null,
+  kitItemIds: []
+});
+
 const listStep = {
   key: "step:check" as RowKey,
   id: "check",
   name: "Torque check",
   type: "List" as const,
-  listValues: ["OK", "Loose"]
+  listValues: ["OK", "Loose"],
+  minValue: null,
+  maxValue: null,
+  unitOfMeasureCode: null
 };
 
 const correction = (
@@ -41,6 +53,7 @@ const correction = (
   id: "retorque",
   name: "Re-torque",
   returnTo: "Re-inspect",
+  targetOperationKey: null,
   maxAttempts: 3,
   operations: [],
   materials: [],
@@ -101,9 +114,51 @@ describe("methodFlowWarnings", () => {
   });
 
   it("fires part-no-operation for each part with no operation", () => {
-    expect(warnings({ unassignedParts: ["material:glue" as RowKey] })).toEqual([
+    expect(warnings({ unassignedParts: [part("glue", "GLUE")] })).toEqual([
       { code: "part-no-operation", target: "material:glue" }
     ]);
+  });
+
+  it("fires kit-part-listed-twice on the operation of a line whose part is also in a kit", () => {
+    const kit = {
+      ...part("kit", "FS-1200"),
+      kitItemIds: ["FS-3001", "FS-3002"]
+    };
+    expect(
+      warnings({
+        operations: [
+          op({ parts: [kit] }),
+          op({
+            key: "operation:op20" as RowKey,
+            id: "op20",
+            number: 20,
+            parts: [part("bolt", "FS-3001"), part("nut", "FS-3002")]
+          })
+        ]
+      })
+    ).toEqual([{ code: "kit-part-listed-twice", target: "operation:op20" }]);
+  });
+
+  it("fires kit-part-listed-twice on a line with no operation whose part is in a kit", () => {
+    const kit = { ...part("kit", "FS-1200"), kitItemIds: ["FS-3001"] };
+    expect(
+      warnings({
+        operations: [op({ parts: [kit] })],
+        unassignedParts: [part("bolt", "FS-3001")]
+      })
+    ).toEqual([
+      { code: "part-no-operation", target: "material:bolt" },
+      { code: "kit-part-listed-twice", target: "material:bolt" }
+    ]);
+  });
+
+  it("stays silent on kit-part-listed-twice when no line repeats a kit's part", () => {
+    const kit = { ...part("kit", "FS-1200"), kitItemIds: ["FS-3001"] };
+    expect(
+      warnings({
+        operations: [op({ parts: [kit, part("washer", "FS-3009")] })]
+      })
+    ).toEqual([]);
   });
 
   it("stays silent on part-no-operation when every part has an operation", () => {
@@ -143,6 +198,73 @@ describe("methodFlowWarnings", () => {
         corrections: [correction({ returnTo: "Continue", maxAttempts: null })]
       })
     ).toEqual([]);
+  });
+
+  it("stays silent on an Earlier Operation correction with a limit and an operation before its trigger", () => {
+    expect(
+      warnings({
+        operations: [
+          op({ key: "operation:op5" as RowKey, id: "op5", number: 5 }),
+          op({ steps: [listStep] })
+        ],
+        corrections: [
+          correction({
+            returnTo: "Earlier Operation",
+            targetOperationKey: "operation:op5"
+          })
+        ]
+      })
+    ).toEqual([]);
+  });
+
+  it("fires unlimited-return on an Earlier Operation correction with no attempt limit", () => {
+    expect(
+      warnings({
+        operations: [
+          op({ key: "operation:op5" as RowKey, id: "op5", number: 5 }),
+          op({ steps: [listStep] })
+        ],
+        corrections: [
+          correction({
+            returnTo: "Earlier Operation",
+            targetOperationKey: "operation:op5",
+            maxAttempts: null
+          })
+        ]
+      })
+    ).toEqual([{ code: "unlimited-return", target: "correction:retorque" }]);
+  });
+
+  it("fires no-return-target when the operation to go back to is unset or deleted", () => {
+    for (const targetOperationKey of [null, "operation:gone"]) {
+      expect(
+        warnings({
+          operations: [op({ steps: [listStep] })],
+          corrections: [
+            correction({ returnTo: "Earlier Operation", targetOperationKey })
+          ]
+        })
+      ).toEqual([{ code: "no-return-target", target: "correction:retorque" }]);
+    }
+  });
+
+  it("fires return-target-not-earlier when the operation does not come before its trigger", () => {
+    expect(
+      warnings({
+        operations: [
+          op({ steps: [listStep] }),
+          op({ key: "operation:op20" as RowKey, id: "op20", number: 20 })
+        ],
+        corrections: [
+          correction({
+            returnTo: "Earlier Operation",
+            targetOperationKey: "operation:op20"
+          })
+        ]
+      })
+    ).toEqual([
+      { code: "return-target-not-earlier", target: "correction:retorque" }
+    ]);
   });
 
   it("stays silent on a List step that leads some values to a correction and lets the rest continue", () => {

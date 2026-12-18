@@ -8,8 +8,6 @@ import {
   Badge,
   Button,
   Checkbox,
-  cn,
-  IconButton,
   Modal,
   ModalBody,
   ModalContent,
@@ -24,20 +22,15 @@ import {
 } from "@carbon/react";
 import {
   type DrawingBalloonRow,
-  InspectionHeaderAction,
   type InspectionLot,
-  InspectionLotBody,
-  InspectionLotHeader,
-  InspectionLotMetaBar,
+  InspectionRun,
   useInspectionLotState
 } from "@carbon/shop-floor/ui";
 import { formatSpecLabel } from "@carbon/utils/inspection-entry";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LuCheck, LuScan, LuX } from "react-icons/lu";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useQueueTitles } from "#/components/AppSidebar";
-import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import type {
   InspectionGauge,
@@ -49,7 +42,7 @@ import type {
 import { OriginInput, readOrigin, useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 import { InspectionDrawing } from "./InspectionDrawing";
-import { InspectionBackLink, MesInspectionScreen } from "./MesInspectionScreen";
+import { MesInspectionScreen } from "./MesInspectionScreen";
 import ScanInspectionSample from "./ScanInspectionSample";
 
 type ManualInspectionViewProps = {
@@ -181,179 +174,86 @@ export function ManualInspectionView({
 
   return (
     <MesInspectionScreen>
-      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
-        {/* ── HEADER ── */}
-        <MesAppBar
-          title={inspection.inspectionId}
-          subtitle={back.label}
-          back={{ to: back.to }}
-          actions={
-            canAddSample ? (
-              <IconButton
-                aria-label={t`Add Sample`}
-                variant="ghost"
-                size="lg"
-                icon={<LuScan />}
-                onClick={scannerDisclosure.onOpen}
-              />
-            ) : null
-          }
-        />
-        <InspectionLotHeader
-          inspection={inspection}
-          lot={lot}
-          itemLabel={inspection.itemReadableId ?? inspection.item?.readableId}
-          detail={workCenterName}
-          back={<InspectionBackLink to={back.to} label={back.label} />}
-        >
-          {canAddSample ? (
-            <InspectionHeaderAction
-              icon={<LuScan />}
-              onClick={scannerDisclosure.onOpen}
-              className={cn(
-                samples.length < inspection.sampleSize && "text-primary"
-              )}
-            >
-              <span className="hidden lg:inline">
-                <Trans>Add Sample</Trans>
-              </span>
-            </InspectionHeaderAction>
-          ) : null}
-
-          <InspectionHeaderAction
-            tone="danger"
-            title={t`Reject`}
-            aria-label={t`Reject`}
-            icon={<LuX />}
-            onClick={rejectDisclosure.onOpen}
-            disabled={!canReject}
-          >
-            <span className="hidden lg:inline">
-              <Trans>Reject</Trans>
-            </span>
-          </InspectionHeaderAction>
-          <InspectionHeaderAction
-            tone="complete"
-            title={t`Accept`}
-            aria-label={t`Accept`}
-            icon={<LuCheck />}
-            onClick={acceptDisclosure.onOpen}
-            disabled={!canAccept}
-          >
-            <span className="hidden lg:inline">
-              <Trans>Accept</Trans>
-            </span>
-          </InspectionHeaderAction>
-        </InspectionLotHeader>
-
-        <InspectionLotBody
-          inspection={inspection}
-          lot={lot}
-          isSerial={isSerial}
-          features={features}
-          samples={samples}
-          measurements={measurements}
-          gauges={gauges}
-          recentGaugeIds={recentGaugeIds}
-          parameters={parameters}
-          workInstruction={workInstruction}
-          drawing={
-            <InspectionDrawing lot={lot} pdfUrl={pdfUrl} model={model} />
-          }
-          metaBar={
-            <InspectionLotMetaBar
-              inspection={inspection}
-              lot={lot}
-              documentName={documentName}
-              badges={
-                receiptVoided ? (
-                  <Badge variant="red" className="shrink-0">
-                    <Trans>Receipt voided</Trans>
-                  </Badge>
-                ) : null
+      <InspectionRun
+        mode="verdict"
+        className="h-dvh"
+        phone={isPhone}
+        barRef={bottomBarRef}
+        inspection={inspection}
+        lot={lot}
+        isSerial={isSerial}
+        features={features}
+        samples={samples}
+        measurements={measurements}
+        gauges={gauges}
+        recentGaugeIds={recentGaugeIds}
+        parameters={parameters}
+        workInstruction={workInstruction}
+        documentName={documentName}
+        drawing={<InspectionDrawing lot={lot} pdfUrl={pdfUrl} model={model} />}
+        itemLabel={inspection.itemReadableId ?? inspection.item?.readableId}
+        detail={workCenterName}
+        back={{ label: back.label, link: <Link to={back.to} /> }}
+        addSample={
+          canAddSample
+            ? {
+                onPress: scannerDisclosure.onOpen,
+                prompt: samples.length < inspection.sampleSize
               }
-            >
-              {inspection.notes ? (
-                <span className="min-w-0 truncate text-xs text-muted-foreground">
-                  {inspection.notes}
-                </span>
-              ) : null}
-            </InspectionLotMetaBar>
-          }
-        />
+            : null
+        }
+        reject={{ onPress: rejectDisclosure.onOpen, disabled: !canReject }}
+        accept={{ onPress: acceptDisclosure.onOpen, disabled: !canAccept }}
+        metaBadges={
+          receiptVoided ? (
+            <Badge variant="red" className="shrink-0">
+              <Trans>Receipt voided</Trans>
+            </Badge>
+          ) : null
+        }
+        metaNotes={inspection.notes}
+        overlays={
+          <>
+            <VerdictModal
+              open={acceptDisclosure.isOpen}
+              decision="Accept"
+              inspectionId={inspection.id}
+              onClose={acceptDisclosure.onClose}
+              description={
+                fails > 0
+                  ? t`The inspection will be marked Passed. Its units are released to Available, except the ${fails} that failed a sample, which stay Rejected.`
+                  : t`The inspection will be marked Passed and its units released to Available.`
+              }
+            />
 
-        {/* Phones: the verdict as labelled 48px buttons in thumb reach. */}
-        {isPhone && (
-          <div
-            ref={bottomBarRef}
-            data-mes-bottom-bar
-            className="flex shrink-0 gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden [&>button]:min-w-0 [&>button]:flex-1"
-          >
-            <Button
-              size="lg"
-              variant="secondary"
-              leftIcon={<LuX />}
-              isDisabled={!canReject}
-              onClick={rejectDisclosure.onOpen}
-              className="h-12 text-red-600 dark:text-red-400"
-            >
-              <span className="truncate">
-                <Trans>Reject</Trans>
-              </span>
-            </Button>
-            <Button
-              size="lg"
-              leftIcon={<LuCheck />}
-              isDisabled={!canAccept}
-              onClick={acceptDisclosure.onOpen}
-              className="h-12"
-            >
-              <span className="truncate">
-                <Trans>Accept</Trans>
-              </span>
-            </Button>
-          </div>
-        )}
+            <VerdictModal
+              open={rejectDisclosure.isOpen}
+              decision="Reject"
+              inspectionId={inspection.id}
+              onClose={rejectDisclosure.onClose}
+              requireReason={!failedStatistically}
+              failedFeatureLabels={failedFeatureLabels}
+              description={
+                failedStatistically
+                  ? t`The inspection failed: ${passes} sample(s) passed and ${fails} failed. All ${inspection.lotSize} unit(s) will be Rejected.`
+                  : t`Nothing has failed yet, so say why the units are rejected. All ${inspection.lotSize} unit(s) will be Rejected.`
+              }
+            />
 
-        {/* ── MODALS ── */}
-        <VerdictModal
-          open={acceptDisclosure.isOpen}
-          decision="Accept"
-          inspectionId={inspection.id}
-          onClose={acceptDisclosure.onClose}
-          description={
-            fails > 0
-              ? t`The inspection will be marked Passed. Its units are released to Available, except the ${fails} that failed a sample, which stay Rejected.`
-              : t`The inspection will be marked Passed and its units released to Available.`
-          }
-        />
-
-        <VerdictModal
-          open={rejectDisclosure.isOpen}
-          decision="Reject"
-          inspectionId={inspection.id}
-          onClose={rejectDisclosure.onClose}
-          requireReason={!failedStatistically}
-          failedFeatureLabels={failedFeatureLabels}
-          description={
-            failedStatistically
-              ? t`The inspection failed: ${passes} sample(s) passed and ${fails} failed. All ${inspection.lotSize} unit(s) will be Rejected.`
-              : t`Nothing has failed yet, so say why the units are rejected. All ${inspection.lotSize} unit(s) will be Rejected.`
-          }
-        />
-
-        <ScanInspectionSample
-          open={scannerDisclosure.isOpen}
-          inspectionId={inspection.id}
-          isSerial={isSerial}
-          remaining={remaining}
-          inspected={inspected}
-          sampleSize={inspection.sampleSize}
-          fails={fails}
-          acceptanceNumber={inspection.acceptanceNumber}
-          onClose={scannerDisclosure.onClose}
-        />
-      </div>
+            <ScanInspectionSample
+              open={scannerDisclosure.isOpen}
+              inspectionId={inspection.id}
+              isSerial={isSerial}
+              remaining={remaining}
+              inspected={inspected}
+              sampleSize={inspection.sampleSize}
+              fails={fails}
+              acceptanceNumber={inspection.acceptanceNumber}
+              onClose={scannerDisclosure.onClose}
+            />
+          </>
+        }
+      />
     </MesInspectionScreen>
   );
 }

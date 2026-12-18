@@ -22,6 +22,11 @@ import {
   Status,
   useDisclosure
 } from "@carbon/react";
+import {
+  completeButtonClass,
+  ScreenHeaderAction,
+  ScreenHeaderClock
+} from "@carbon/shop-floor/ui";
 import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
@@ -46,11 +51,6 @@ import EmployeeAvatar from "#/components/EmployeeAvatar";
 import { MaintenanceAddPartModal } from "#/components/MaintenanceDispatch";
 import MaintenanceOeeImpact from "#/components/MaintenanceOeeImpact";
 import MaintenanceSeverity from "#/components/MaintenanceSeverity";
-import {
-  completeButtonClass,
-  MesHeaderAction,
-  MesHeaderClock
-} from "#/components/MesHeader";
 import {
   WorkRecordChip,
   WorkRecordPane,
@@ -298,7 +298,7 @@ export default function MaintenanceDetailRoute() {
   };
 
   const completeAction = isCompleted ? null : (
-    <MesHeaderAction
+    <ScreenHeaderAction
       tone="complete"
       icon={<LuCheck />}
       disabled={isBusy}
@@ -306,7 +306,7 @@ export default function MaintenanceDetailRoute() {
       className="max-md:hidden"
     >
       <Trans>Complete</Trans>
-    </MesHeaderAction>
+    </ScreenHeaderAction>
   );
 
   const clock = isCompleted ? null : (
@@ -327,7 +327,7 @@ export default function MaintenanceDetailRoute() {
       <Hidden name="workCenterId" value={dispatch.workCenterId ?? ""} />
       <Hidden name="eventId" value={myActiveEvent?.id ?? ""} />
       <Hidden name="action" value={isWorking ? "End" : "Start"} />
-      <MesHeaderClock
+      <ScreenHeaderClock
         type="submit"
         startTime={myActiveEvent?.startTime ?? null}
         baseMs={totalDuration * 1000}

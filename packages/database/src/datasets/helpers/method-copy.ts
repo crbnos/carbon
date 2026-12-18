@@ -336,6 +336,8 @@ async function copyLevel(
        ON pm."itemId" = mm."itemId" AND pm."locationId" = $3
       AND pm."companyId" = mm."companyId"
      WHERE mm."makeMethodId" = $1 AND mm."companyId" = $2
+       -- A correction's rows are rework, never the bill of materials.
+       AND mm."methodCorrectionId" IS NULL
      ORDER BY mm."order"`,
     [makeMethodId, ctx.companyId, target.locationId]
   );
@@ -412,6 +414,8 @@ async function copyOperations(
      LEFT JOIN "workCenter" wc
        ON wc.id = mo."workCenterId" AND wc."companyId" = mo."companyId"
      WHERE mo."makeMethodId" = $1 AND mo."companyId" = $2
+       -- A correction's rows are rework, never the routing.
+       AND mo."methodCorrectionId" IS NULL
      ORDER BY mo."order"`,
     [makeMethodId, ctx.companyId]
   );
@@ -454,8 +458,8 @@ async function copyOperationChildren(
   const params = [op.id, operationId, ctx.companyId, ctx.userId];
   await ctx.client.query(
     `INSERT INTO "${tables.tool}"
-       ("operationId", "toolId", "quantity", "lineageId", "companyId", "createdBy")
-     SELECT $2, t."toolId", t."quantity", t."lineageId", $3, $4
+       ("operationId", "toolId", "quantity", "order", "lineageId", "companyId", "createdBy")
+     SELECT $2, t."toolId", t."quantity", t."order", t."lineageId", $3, $4
      FROM "methodOperationTool" t
      WHERE t."operationId" = $1 AND t."companyId" = $3`,
     params

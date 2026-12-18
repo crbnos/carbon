@@ -1955,7 +1955,8 @@ export const decideChangeNoticeApproval = defineServiceFn({
  * Refused when the version's status cannot become Active, when the revision
  * is locked (with release control on warn, the call goes ahead and `notice`
  * says why), or, with strict backflush on, when a pulled line has no Pull
- * From storage unit.
+ * From storage unit. When an approval rule covers the item's method changes,
+ * only an approver of that rule may make a version active.
  *
  * @param id - The make method version to activate (`make_…`).
  *
@@ -1975,6 +1976,27 @@ export const activateMethodVersion = defineServiceFn({
       [{ kind: "makeMethod", id: input.id }]
     );
     if (!lock.ok) return new RuleRefusal({ message: lock.message });
+    // Under an approval rule, the approver decides what the floor builds.
+    const covered = await service.methodApprovalRule(
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      { type: "make", id: input.id },
+      ctx.company.id
+    );
+    if (
+      covered &&
+      !(await canApproveMethodChanges(
+        ctx.asSystem.supabase,
+        ctx.company.id,
+        covered.scope.itemId,
+        ctx.auditUserId
+      ))
+    ) {
+      return new ForbiddenRefusal({
+        message:
+          "Only an approver of this item's changes can make a version active"
+      });
+    }
     return service.withLockNotice(
       lock,
       unwrap(
@@ -8649,6 +8671,9 @@ export const submitMethodChange = defineServiceFn({
         userId,
         companyId
       });
+      // The changes live on the request now: the editor's draft of them goes,
+      // or they come back as unsaved changes on the author's next visit.
+      await service.discardMethodDraft(tx, requestRoot, userId, companyId);
       if (!approve || request.replayed) return { request, approved: null };
       const approved = await service.approveMethodChangeRequest(tx, {
         requestId: request.id,
@@ -8716,10 +8741,14 @@ export const submitMethodChange = defineServiceFn({
  * the first request's version, made in that request's transaction once it
  * merges without conflict. `rows` approves only those rows of one request;
  * the rest go back to the author. A request that conflicts with the target
- * goes back to its author with the conflicts, and approving stops there.
+ * goes back to its author with the conflicts, and approving stops there,
+ * unless `resolutions` picks, for each conflict of one request, the method's
+ * current value or the request's; a conflict without a pick is refused and
+ * the request stays open.
  *
  * @param requestIds - The requests, of one item
  * @param rows - Row keys `"{entity}:{lineageId}"` (`"{entity}:{ref}"` for a new row) of one request
+ * @param resolutions - Per conflict key `"{entity}:{lineageId}:{field}"`, `current` or `request`; one request only
  * @param targetMakeMethodId - The Draft version an item's requests merge into
  * @param newVersion - Merge an item's requests into a new Draft version instead
  *
@@ -8728,7 +8757,10 @@ export const submitMethodChange = defineServiceFn({
 export const approveMethodChanges = defineServiceFn({
   input: methodChangeApproveValidator,
   permission: "employee",
-  async run(ctx, { requestIds, rows, targetMakeMethodId, newVersion }) {
+  async run(
+    ctx,
+    { requestIds, rows, resolutions, targetMakeMethodId, newVersion }
+  ) {
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     const requests = await ctx.asSystem.pg
@@ -8790,6 +8822,7 @@ export const approveMethodChanges = defineServiceFn({
         service.approveMethodChangeRequest(tx, {
           requestId: request.id,
           rows,
+          resolutions,
           ...(intoVersion
             ? { newVersion: { client: ctx.asCaller.supabase } }
             : { targetMakeMethodId: target }),
@@ -8946,16 +8979,24 @@ export const resubmitMethodChange = defineServiceFn({
           "No approval rule covers this method now: withdraw the request and save directly."
       });
     }
-    const result = await service.inMethodRequestTransaction(ctx, (tx) =>
-      service.resubmitMethodChangeRequest(tx, {
+    const result = await service.inMethodRequestTransaction(ctx, async (tx) => {
+      const resubmitted = await service.resubmitMethodChangeRequest(tx, {
         requestId,
         baseRevision,
         changes: { changes, baseValues },
         message,
         userId,
         companyId
-      })
-    );
+      });
+      // The edited changes are on the request again: drop the editor's draft.
+      await service.discardMethodDraft(
+        tx,
+        service.methodRequestRootOf(current),
+        userId,
+        companyId
+      );
+      return resubmitted;
+    });
     if (isServiceError(result)) return result;
     await service.notifyMethodChangeRequest({
       event: NotificationEvent.ApprovalRequested,
@@ -9078,8 +9119,9 @@ export const getMethodChangeRequest = defineServiceFn({
  * @remarks
  * Plans the request's changes, or the ticked `rows`, on the method an
  * approval would merge them into, and writes nothing. `diff` and `refusals`
- * are as a commit preview's. `requestConflicts` are the fields the target
- * changed under the request: approving would return it to its author.
+ * are as a commit preview's. `requestConflicts` are the fields and places
+ * (`position`) the target changed under the request: approving returns it to
+ * its author unless the approver picks a value for each.
  *
  * @param requestId - The request
  * @param targetMakeMethodId - A version of the request's item; the request's own version when absent. Ignored for a job's request.

@@ -10,7 +10,10 @@ import {
   countChanges,
   createRow,
   deleteRows,
+  duplicateRow,
   groupKey,
+  listedOrderAt,
+  listedRows,
   loadModel,
   type MethodModel,
   moveRows,
@@ -19,6 +22,7 @@ import {
   redoCommand,
   rowChange,
   rowsListedUnder,
+  savedOperationNumber,
   linkStep,
   setFields,
   toChangeset,
@@ -35,6 +39,7 @@ const doc = (type: "make" | "job" = "make"): MethodDocument => ({
     status: "Draft",
     itemId: "ASSY",
     readableId: "ASSY",
+    itemName: null,
     version: 1,
     itemType: "Part",
     scope: {}
@@ -421,7 +426,11 @@ describe("loadModel", () => {
     );
     expect(toChangeset(restored)).toEqual({
       ...saved,
-      baseValues: { "operation:o10:description": "Saw" }
+      // A moved row carries where it sat at the base.
+      baseValues: {
+        "operation:o10:description": "Saw",
+        "step:s2:position": { operation: "o10", order: 2 }
+      }
     });
     expect(countChanges(restored)).toEqual(countChanges(m));
   });
@@ -589,19 +598,17 @@ describe("step links", () => {
 
 describe("operationNumbers", () => {
   // The worked numbers follow the server's (renumberOperations in
-  // items.utils.ts): the operations that were saved keep their numbers in
-  // their new order; a new one takes its neighbours' midpoint, one more than
-  // the last or one less than the first.
+  // items.utils.ts): operations are numbered 1, 2, 3… by their place.
   const numbers = (m: MethodModel) => Object.fromEntries(operationNumbers(m));
 
-  it("numbers saved operations by their saved order", () => {
+  it("numbers saved operations 1, 2, 3… in their saved order", () => {
     expect(numbers(fresh())).toEqual({
       "operation:o10": 1,
       "operation:o20": 2
     });
   });
 
-  it("numbers a new operation by its place: between, last or first", () => {
+  it("numbers a new operation by its place and shifts the ones after it", () => {
     const m = fresh();
     run(
       createRow(
@@ -624,12 +631,30 @@ describe("operationNumbers", () => {
       )
     );
     expect(numbers(m)).toEqual({
-      "operation:start": 0,
-      "operation:o10": 1,
-      "operation:mid": 1.5,
-      "operation:o20": 2,
-      "operation:end": 3
+      "operation:start": 1,
+      "operation:o10": 2,
+      "operation:mid": 3,
+      "operation:o20": 4,
+      "operation:end": 5
     });
+  });
+
+  it("closes a gap left in the saved numbers and after a delete", () => {
+    const m = fresh();
+    run(deleteRows(m, ["operation:o10"]));
+    expect(numbers(m)).toEqual({ "operation:o20": 1 });
+  });
+
+  it("gives a saved operation its saved place's number, whatever gap the stored numbers leave", () => {
+    const gapped = doc();
+    gapped.rows.operation.forEach((row) => {
+      row.order = Number(row.order) + 5;
+    });
+    const m = buildModel(gapped);
+    run(moveRows(m, ["operation:o10"], { after: "operation:o20" }));
+    expect(savedOperationNumber(m, "operation:o10")).toBe(1);
+    expect(savedOperationNumber(m, "operation:o20")).toBe(2);
+    expect(numbers(m)).toEqual({ "operation:o20": 1, "operation:o10": 2 });
   });
 
   it("swaps the numbers of two operations that swap places, and back when undone", () => {
@@ -659,8 +684,8 @@ describe("operationNumbers", () => {
     );
     expect(numbers(m)).toEqual({
       "operation:o20": 1,
-      "operation:mid": 1.5,
-      "operation:o10": 2
+      "operation:mid": 2,
+      "operation:o10": 3
     });
   });
 });
@@ -882,5 +907,227 @@ describe("moves that carry links", () => {
     expect(rowsListedUnder(m, "operation:o10", "step:s1", "material")).toEqual(
       []
     );
+  });
+});
+
+describe("duplicateRow", () => {
+  it("copies a step right after it, with its links and without its key, as one undo step", () => {
+    const m = fresh();
+    run(setFields(m, "step:s2", { key: "torque" }));
+    const command = run(duplicateRow(m, "step:s2", lineage));
+    expect(m.children.get(groupKey("operation:o10", "step"))).toEqual([
+      "step:s1",
+      "step:s2",
+      "step:new1"
+    ]);
+    expect(m.links.get("step:new1")).toEqual(m.links.get("step:s2"));
+    const create = changes(m).find(
+      (c) => c.op === "create" && c.entity === "step"
+    );
+    expect(create).toMatchObject({
+      lineageId: "new1",
+      parent: { lineageId: "o10" },
+      position: { after: { lineageId: "s2" } },
+      fields: { name: "Inspect" }
+    });
+    expect(create && "fields" in create && create.fields).not.toHaveProperty(
+      "key"
+    );
+    expect(create && "fields" in create && create.fields).not.toHaveProperty(
+      "id"
+    );
+
+    undoCommand(command);
+    expect(m.children.get(groupKey("operation:o10", "step"))).toEqual([
+      "step:s1",
+      "step:s2"
+    ]);
+    expect(m.links.has("step:new1")).toBe(false);
+  });
+
+  it("copies an operation after it with its steps, parts and tools, linked to the copies", () => {
+    const m = fresh();
+    run(duplicateRow(m, "operation:o10", lineage));
+    expect(m.children.get(groupKey(null, "operation"))).toEqual([
+      "operation:o10",
+      "operation:new1",
+      "operation:o20"
+    ]);
+    const steps = m.children.get(groupKey("operation:new1", "step")) ?? [];
+    expect(steps.map((k) => m.rows.get(k)!.data.name)).toEqual([
+      "Deburr",
+      "Inspect"
+    ]);
+    const [part] = m.children.get(groupKey("operation:new1", "material"))!;
+    expect(m.children.get(groupKey("operation:new1", "tool"))).toHaveLength(1);
+    expect(m.links.get(steps[1]!)).toEqual([
+      { entity: "materialStep", target: part, quantity: 2 }
+    ]);
+    // The original keeps its own rows and links.
+    expect(m.children.get(groupKey("operation:o10", "step"))).toEqual([
+      "step:s1",
+      "step:s2"
+    ]);
+  });
+
+  it("copies a part listed under a step right under it, linked to that step", () => {
+    const m = fresh();
+    run(duplicateRow(m, "material:m1", lineage, "step:s2"));
+    expect(rowsListedUnder(m, "operation:o10", "step:s2", "material")).toEqual([
+      "material:m1",
+      "material:new1"
+    ]);
+    expect(m.links.get("step:s2")).toContainEqual({
+      entity: "materialStep",
+      target: "material:new1",
+      quantity: 2
+    });
+  });
+
+  it("copies a tool listed under a step right under it", () => {
+    const m = fresh();
+    run(
+      linkStep(m, "step:s1", {
+        entity: "toolStep",
+        target: "tool:t1",
+        quantity: null
+      })
+    );
+    run(duplicateRow(m, "tool:t1", lineage, "step:s1"));
+    expect(rowsListedUnder(m, "operation:o10", "step:s1", "tool")).toEqual([
+      "tool:t1",
+      "tool:new1"
+    ]);
+  });
+
+  it("does not copy a deleted row", () => {
+    const m = fresh();
+    run(deleteRows(m, ["step:s1"]));
+    expect(duplicateRow(m, "step:s1", lineage)).toBeNull();
+  });
+});
+
+describe("parts and tools in one list", () => {
+  // o10 lists two parts (orders 1 and 3) and two tools: one at 2, one saved
+  // before tools had an order.
+  const listed = (): MethodDocument => {
+    const d = doc();
+    return {
+      ...d,
+      materialSteps: [],
+      rows: {
+        ...d.rows,
+        material: [
+          {
+            id: "ma",
+            lineageId: "ma",
+            order: 1,
+            methodOperationId: "op10",
+            quantity: 1
+          },
+          {
+            id: "mb",
+            lineageId: "mb",
+            order: 3,
+            methodOperationId: "op10",
+            quantity: 1
+          }
+        ],
+        tool: [
+          {
+            id: "ta",
+            lineageId: "ta",
+            operationId: "op10",
+            order: 2,
+            quantity: 1
+          },
+          {
+            id: "tb",
+            lineageId: "tb",
+            operationId: "op10",
+            order: null,
+            quantity: 1
+          }
+        ]
+      }
+    };
+  };
+
+  it("lists an operation's parts and tools together on their order, one with no order last", () => {
+    const m = buildModel(listed());
+    expect(listedRows(m, "operation:o10", null)).toEqual([
+      "material:ma",
+      "tool:ta",
+      "material:mb",
+      "tool:tb"
+    ]);
+  });
+
+  it("puts a tool between two parts halfway between their orders, and calls it Moved", () => {
+    const m = buildModel(listed());
+    const order = listedOrderAt(m, "tool:tb", "operation:o10", null, {
+      side: "before",
+      of: "material:mb"
+    });
+    expect(order).toBe(2.5);
+    setFields(m, "tool:tb", { order });
+    expect(listedRows(m, "operation:o10", null)).toEqual([
+      "material:ma",
+      "tool:ta",
+      "tool:tb",
+      "material:mb"
+    ]);
+    expect(rowChange(m, "tool:tb")).toMatchObject({
+      moved: true,
+      edited: false
+    });
+    expect(countChanges(m)).toMatchObject({ moved: 1, edited: 0 });
+    expect(toChangeset(m).changes).toContainEqual({
+      op: "update",
+      entity: "tool",
+      lineageId: "tb",
+      fields: { order: 2.5 }
+    });
+  });
+
+  it("puts a part first, before a tool, by an order under the first", () => {
+    const m = buildModel(listed());
+    expect(
+      listedOrderAt(m, "material:mb", "operation:o10", null, {
+        side: "before",
+        of: "material:ma"
+      })
+    ).toBe(0);
+  });
+
+  it("gives no order to a row that would stay where it is", () => {
+    const m = buildModel(listed());
+    expect(
+      listedOrderAt(m, "tool:ta", "operation:o10", null, {
+        side: "after",
+        of: "material:ma"
+      })
+    ).toBeNull();
+  });
+
+  it("shows no move when new orders leave every row where it was", () => {
+    const m = buildModel(listed());
+    setFields(m, "tool:ta", { order: 1.5 });
+    expect(rowChange(m, "tool:ta")).toMatchObject({
+      moved: false,
+      edited: false
+    });
+    expect(countChanges(m)).toMatchObject({ moved: 0, edited: 0 });
+  });
+
+  it("gives a row put back in its saved place its saved order", () => {
+    const m = buildModel(listed());
+    setFields(m, "tool:ta", { order: 5 });
+    expect(
+      listedOrderAt(m, "tool:ta", "operation:o10", null, {
+        side: "after",
+        of: "material:ma"
+      })
+    ).toBe(2);
   });
 });

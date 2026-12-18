@@ -121,10 +121,10 @@ export class Operation extends TestRecord<Made<typeof create>> {
   }
 
   /** Asks the line feeder for `quantity` of a part, as the operator does
-   *  from the operation's More actions. */
+   *  from the operation's Report problem sheet. */
   async requestMaterial(part: { readableId: string }, quantity: number) {
     await this.openInMes();
-    await this.ui.press("More actions");
+    await this.ui.press("Report problem");
     await this.ui.press("Need material");
     await this.ui.in("dialog").press(part.readableId);
     await this.ui.save(requested, { quantity });

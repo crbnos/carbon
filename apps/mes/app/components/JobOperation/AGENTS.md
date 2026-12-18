@@ -29,9 +29,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 
 ## Where to start reading
 
-- The operation screen's shell, header, context row, dock and the Instructions tab are `@carbon/shop-floor/ui` parts (`packages/shop-floor/AGENTS.md`), shared with the ERP's shop floor preview. `JobOperation.tsx` passes them the job's data and its handlers; change the look there, not here.
-- The assembly screen (`apps/mes/app/components/AssemblyView.tsx`) is drawn by the `@carbon/shop-floor/ui` assembly parts too. The view keeps its data, unit axis, shortcuts, fetchers, dialogs, the 3D viewer and the timer and record forms, and passes them in; change the look in `packages/shop-floor/src/ui/assembly/`.
-- The inspection screens (`apps/mes/app/components/Inspection/InspectionView.tsx` and `ManualInspectionView.tsx`) are drawn by the `@carbon/shop-floor/ui` inspection parts: the lot header, its actions, meta bar, body, measurement matrix and lot state. Each view keeps its data, fetchers, timers, dialogs, the app bar and the drawing (`InspectionDrawing`), and wraps itself in `MesInspectionScreen`, which posts the matrix's saves to the lot routes. Change the look in `packages/shop-floor/src/ui/inspection/`.
+- The screens are `JobOperationRun`, `AssemblyRun` and `InspectionRun` from `@carbon/shop-floor/ui`, shared with the ERP's shop floor preview (`packages/shop-floor/AGENTS.md`). `JobOperation.tsx`, `apps/mes/app/components/AssemblyView.tsx` and the inspection views (`apps/mes/app/components/Inspection/`, inside `MesInspectionScreen`, which posts the matrix's saves) keep the data, fetchers, realtime, scans, dialogs and business rules, and pass the screen data, handlers and slots. Change the look in the package, not here.
 - Which view an operation opens: `resolveOperationView`. The view's data: `apps/mes/app/routes/x+/operation.$operationId.tsx`. Writes are separate routes under `x+/`.
 - Timer Start and End, for the MES and the ERP's API alike: `startOperationTimer`, `endOperationTimer` (`apps/erp/app/modules/production/production.server.ts`). Start gates: `apps/mes/app/components/JobOperation/docs/start-gates.md`.
 - What delivering a material request does: `materialRequestDelivery`; see `apps/mes/app/components/JobOperation/docs/material-requests.md`.
@@ -58,7 +56,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 
 - Write a serial unit from an MES route or service without `resolveWorkUnit`, unless the function is in `UNIT_WRITE_ALLOW_LIST` with its reason. The `mes-unit-write-resolves-unit` check fails it.
 - Gate a timer End on the floor rule. Closing a timer is never blocked.
-- Render `Controls` twice. It owns the start/stop form; the layout moves it with CSS.
+- Mount a `StartStopButton` twice. It owns the start/stop form and the Space shortcut: `JobOperation` passes `phone` to `JobOperationRun`, so only the header or the phone app bar renders the timers.
 - Use `lg:` or `md:` in a class passed to a shared operator screen part: use `op-lg:` and `op-md:`, so the ERP preview's frame lays it out the same.
 - Change the step upload path without `parseJobFilePath`, which gates the customer portal's file route.
 - Redirect from `batch.$batchId.complete.tsx`. Its own writes revalidate the page mid-action and React Router drops the redirect; it returns `completed`, and `JobOperation` navigates when the fetcher settles.

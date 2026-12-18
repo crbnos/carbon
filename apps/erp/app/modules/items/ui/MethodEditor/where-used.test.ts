@@ -22,6 +22,7 @@ const head: MethodDocument = {
     status: "Draft",
     itemId: "ASSY",
     readableId: "ASSY",
+    itemName: null,
     version: 1,
     itemType: "Part",
     scope: {}

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { ValidatedForm } from "@carbon/form";
+import { useControlField, ValidatedForm } from "@carbon/form";
 import {
   Badge,
   Button,
@@ -67,6 +67,7 @@ type RoutingStep = Pick<
   maxValue?: number | null;
 };
 type RoutingResultOperation = {
+  id: string;
   description: string;
   methodOperationStep?: RoutingStep[] | null;
 };
@@ -161,6 +162,21 @@ export default function MethodCorrections({
   const [deleting, setDeleting] = useState<Correction | null>(null);
   const deleteModal = useDisclosure();
 
+  // Op N is an operation's place in the routing, as the flow numbers it.
+  const operationNumber = new Map(
+    routingOperations.map((operation, i) => [operation.id, i + 1])
+  );
+  const returnBadge = (correction: Correction) => {
+    if (correction.returnTo === "Continue") return t`Then continue`;
+    if (correction.returnTo === "Re-inspect") return t`Then re-inspect`;
+    const number = correction.targetMethodOperationId
+      ? operationNumber.get(correction.targetMethodOperationId)
+      : undefined;
+    return number === undefined
+      ? t`Back to an earlier operation`
+      : t`Back to Op ${number}`;
+  };
+
   const openNew = () => {
     setEditing(null);
     formModal.onOpen();
@@ -208,11 +224,7 @@ export default function MethodCorrections({
               <HStack className="w-full justify-between">
                 <HStack spacing={2}>
                   <span className="font-semibold">{correction.name}</span>
-                  <Badge variant="outline">
-                    {correction.returnTo === "Continue"
-                      ? t`Then continue`
-                      : t`Then re-inspect`}
-                  </Badge>
+                  <Badge variant="outline">{returnBadge(correction)}</Badge>
                   {correction.maxAttempts !== null && (
                     <Badge variant="secondary">
                       {t`Max ${correction.maxAttempts} per unit`}
@@ -292,6 +304,7 @@ export default function MethodCorrections({
         onClose={formModal.onClose}
         makeMethodId={makeMethod.id}
         correction={editing}
+        routingOperations={routingOperations}
       />
 
       <ConfirmDelete
@@ -312,12 +325,14 @@ function CorrectionFormModal({
   open,
   onClose,
   makeMethodId,
-  correction
+  correction,
+  routingOperations
 }: {
   open: boolean;
   onClose: () => void;
   makeMethodId: string;
   correction: Correction | null;
+  routingOperations: RoutingResultOperation[];
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher<{ id?: string | null; fieldErrors?: unknown }>();
@@ -350,6 +365,8 @@ function CorrectionFormModal({
             name: correction?.name ?? "",
             description: correction?.description ?? "",
             returnTo: correction?.returnTo ?? "Re-inspect",
+            targetMethodOperationId:
+              correction?.targetMethodOperationId ?? undefined,
             maxAttempts: correction?.maxAttempts ?? undefined,
             order: correction?.order ?? undefined
           }}
@@ -381,9 +398,12 @@ function CorrectionFormModal({
                   label:
                     value === "Continue"
                       ? t`Continue to the next operation`
-                      : t`Re-inspect at the operation that found it`
+                      : value === "Earlier Operation"
+                        ? t`Go back to an earlier operation`
+                        : t`Re-inspect at the operation that found it`
                 }))}
               />
+              <TargetOperationField routingOperations={routingOperations} />
               <NumberForm
                 name="maxAttempts"
                 label={t`Max attempts per unit`}
@@ -402,6 +422,37 @@ function CorrectionFormModal({
         </ValidatedForm>
       </ModalContent>
     </Modal>
+  );
+}
+
+/**
+ * The operation a correction goes back to, shown only when it goes back.
+ * Unmounted otherwise, so a saved operation is cleared when the rule changes.
+ */
+function TargetOperationField({
+  routingOperations
+}: {
+  routingOperations: RoutingResultOperation[];
+}) {
+  const { t } = useLingui();
+  const [returnTo] = useControlField<string>("returnTo");
+  if (returnTo !== "Earlier Operation") return null;
+  return (
+    <SelectForm
+      name="targetMethodOperationId"
+      label={t`Operation to go back to`}
+      helperText={t`The unit runs this operation and every one after it again, through the one that found the problem.`}
+      options={routingOperations.map((operation, i) => {
+        const number = i + 1;
+        const description = operation.description;
+        return {
+          value: operation.id,
+          label: description
+            ? t`Op ${number} · ${description}`
+            : t`Op ${number}`
+        };
+      })}
+    />
   );
 }
 

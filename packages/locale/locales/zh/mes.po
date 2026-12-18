@@ -105,16 +105,12 @@ msgstr "{0} 维护显示"
 
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
-#. placeholder {0}: operation.quantityComplete
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.targetQuantity
 #. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} / {1}"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
 #. placeholder {0}: item.quantityCompleted
-#. placeholder {1}: attributes.length
 #. placeholder {1}: item.targetQuantity
 msgid "{0} of {1} complete"
 msgstr "{0} / {1} 已完成"
@@ -122,7 +118,7 @@ msgstr "{0} / {1} 已完成"
 #. placeholder {0}: lot.inspected
 #. placeholder {1}: inspection.sampleSize
 msgid "{0} of {1} inspected"
-msgstr ""
+msgstr "已检验 {0}（共 {1}）"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -136,10 +132,8 @@ msgstr "{0} 已登记"
 msgid "{0} running"
 msgstr "运行中 {0} 个"
 
-#. placeholder {0}: running.workType
 #. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
-#. placeholder {1}: running.elapsed
+#. placeholder {1}: formatDurationMilliseconds( elapsed[runningType], { style: "short" } )
 msgid "{0} running: {1}"
 msgstr "{0} 进行中：{1}"
 
@@ -185,8 +179,8 @@ msgstr "{complete} 已完成 · 目标 {target}"
 msgid "{completed} of {quantity}"
 msgstr "{completed} 的 {quantity}"
 
-msgid "{completed} of {total} completed"
-msgstr "已完成 {completed} / {total}"
+msgid "{completed} of {target}"
+msgstr "{completed} / {target}"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} 个已通过的件将被完成。"
@@ -200,15 +194,17 @@ msgstr "{days, plural, other {落后于目标 # 天}}"
 msgid "{done} of {total}"
 msgstr "{done} / {total}"
 
+msgid "{done} of {total} complete"
+msgstr "已完成 {done} / {total}"
+
+msgid "{done} of {total} done"
+msgstr "已完成 {done} / {total}"
+
 msgid "{doneCount} / {total} done"
 msgstr "{doneCount} / {total} 已完成"
 
 msgid "{doneCount} completed"
 msgstr "{doneCount} 已完成"
-
-#. placeholder {0}: attributes.length
-msgid "{doneCount} of {0} done"
-msgstr ""
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} 项不合格"
@@ -362,7 +358,7 @@ msgid "Accept"
 msgstr "接受"
 
 msgid "Accept / reject at"
-msgstr ""
+msgstr "接收 / 拒收于"
 
 msgid "Accept inspection?"
 msgstr "接受检验？"
@@ -374,7 +370,7 @@ msgid "Accept lot?"
 msgstr "接受批次？"
 
 msgid "Accept unlocks when every sample is recorded in spec."
-msgstr ""
+msgstr "所有样本记录均符合规格后，接收即可解锁。"
 
 msgid "Account"
 msgstr "账户"
@@ -435,6 +431,9 @@ msgstr "添加筛选"
 msgid "Add Inventory"
 msgstr "添加库存管理"
 
+msgid "Add new record set"
+msgstr "添加新记录组"
+
 msgid "Add option"
 msgstr "添加选项"
 
@@ -442,7 +441,7 @@ msgid "Add Option"
 msgstr "添加选项"
 
 msgid "Add part"
-msgstr ""
+msgstr "添加零件"
 
 msgid "Add Part"
 msgstr "添加零件"
@@ -625,7 +624,7 @@ msgid "Assignee"
 msgstr "经办人"
 
 msgid "Attach a file"
-msgstr ""
+msgstr "附加文件"
 
 msgid "Attach file"
 msgstr "附加文件"
@@ -663,6 +662,9 @@ msgstr "等待审批"
 
 msgid "Back"
 msgstr "返回"
+
+msgid "Back to a removed operation"
+msgstr "返回已删除的工序"
 
 msgid "Back to batch"
 msgstr "返回生产批次"
@@ -774,7 +776,7 @@ msgid "Build kit"
 msgstr "组装套件"
 
 msgid "Built from a method version that is not released"
-msgstr ""
+msgstr "基于未发布的方法版本构建"
 
 msgid "Busy"
 msgstr "忙碌"
@@ -857,7 +859,7 @@ msgid "Chart of {series}"
 msgstr "{series}图表"
 
 msgid "Check off"
-msgstr ""
+msgstr "勾选确认"
 
 msgid "Check your email"
 msgstr "请查收邮件"
@@ -884,7 +886,7 @@ msgid "Choose how Carbon reaches you."
 msgstr "选择 Carbon 如何与您联系。"
 
 msgid "Choose one"
-msgstr ""
+msgstr "选择一项"
 
 msgid "Choose Pass or Fail"
 msgstr "选择合格或不合格"
@@ -959,9 +961,6 @@ msgstr "折叠特性表格"
 msgid "Collapse navigation"
 msgstr "收起导航"
 
-msgid "Collapse panel"
-msgstr ""
-
 msgid "Color"
 msgstr "颜色"
 
@@ -1015,7 +1014,7 @@ msgid "Complete All"
 msgstr "全部完成"
 
 msgid "Complete all steps"
-msgstr ""
+msgstr "完成所有步骤"
 
 msgid "Complete batch"
 msgstr "完成生产批次"
@@ -1030,7 +1029,7 @@ msgid "Completed"
 msgstr "已完成"
 
 msgid "Completed · scrap · rework"
-msgstr ""
+msgstr "已完成 · 报废 · 返工"
 
 msgid "Completing"
 msgstr "完成中"
@@ -1297,7 +1296,7 @@ msgid "Draw it, or upload an image of it."
 msgstr "绘制它，或上传它的图像。"
 
 msgid "Drawing"
-msgstr ""
+msgstr "图纸"
 
 msgid "Drop an image of your signature"
 msgstr "放下您签名的图像"
@@ -1308,9 +1307,9 @@ msgstr "拖放一个图片文件"
 msgid "Due"
 msgstr "应交期"
 
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
 #. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(item.dueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
 msgid "Due {0}"
 msgstr "截止 {0}"
 
@@ -1382,7 +1381,7 @@ msgid "End Operations"
 msgstr "结束工序"
 
 msgid "Enter a value"
-msgstr ""
+msgstr "输入数值"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "为每个工单输入值，或从第一行同时填充所有工单。空行将被跳过。"
@@ -1411,9 +1410,6 @@ msgstr "退出控制台模式"
 
 msgid "Expand characteristics table"
 msgstr "展开特性表格"
-
-msgid "Expand panel"
-msgstr ""
 
 msgid "Expired"
 msgstr "已过期"
@@ -1663,7 +1659,7 @@ msgid "Hide drawing"
 msgstr "隐藏图纸"
 
 msgid "Hide instructions"
-msgstr ""
+msgstr "隐藏说明"
 
 msgid "Hide pins"
 msgstr "隐藏标记点"
@@ -1736,7 +1732,7 @@ msgid "Increase {fieldLabel}"
 msgstr "增加{fieldLabel}"
 
 msgid "Inspect"
-msgstr ""
+msgstr "检验"
 
 msgid "Inspect Item"
 msgstr "检验物品"
@@ -1900,9 +1896,6 @@ msgstr "人工费率未设置。在设置之前，无法记录或计费时间。
 msgid "Labor until <0/>"
 msgstr "人工直到 <0/>"
 
-msgid "Labor, timer running"
-msgstr ""
-
 msgid "Large"
 msgstr "大"
 
@@ -1955,7 +1948,7 @@ msgid "Link URL"
 msgstr "链接 URL"
 
 msgid "Links"
-msgstr ""
+msgstr "链接"
 
 msgid "List view"
 msgstr "列表视图"
@@ -2030,7 +2023,7 @@ msgid "Lot numbers missing"
 msgstr "缺少批次号"
 
 msgid "Lot size"
-msgstr ""
+msgstr "批量"
 
 msgid "Lot tracked"
 msgstr "批次已追踪"
@@ -2055,9 +2048,6 @@ msgstr "机器现在正在维护吗？"
 
 msgid "Machine sensor"
 msgstr "机器传感器"
-
-msgid "Machine, timer running"
-msgstr "机器，计时器运行中"
 
 msgid "Made here"
 msgstr "本厂自制"
@@ -2133,7 +2123,7 @@ msgid "Maximum number of records reached"
 msgstr "已达到最大记录数"
 
 msgid "Measure"
-msgstr ""
+msgstr "测量"
 
 msgid "Message"
 msgstr "消息"
@@ -2164,9 +2154,6 @@ msgstr "更多{children}选项"
 
 msgid "More actions"
 msgstr "更多操作"
-
-msgid "More Actions"
-msgstr ""
 
 msgid "More options"
 msgstr "更多选项"
@@ -2237,8 +2224,11 @@ msgstr "最新优先"
 msgid "Next"
 msgstr "下一个"
 
+msgid "Next record set"
+msgstr "下一组记录"
+
 msgid "Next sample"
-msgstr ""
+msgstr "下一个样本"
 
 msgid "Next step"
 msgstr "下一步骤"
@@ -2348,7 +2338,7 @@ msgid "No inspections assigned to you"
 msgstr "没有分配给您的检验"
 
 msgid "No instructions for this operation."
-msgstr ""
+msgstr "此工序暂无说明。"
 
 msgid "No issue types configured"
 msgstr "未配置问题类型"
@@ -2382,6 +2372,9 @@ msgstr "未分配物料"
 
 msgid "No materials on this batch."
 msgstr "此生产批次上没有物料。"
+
+msgid "No notes on this operation yet."
+msgstr "此工序暂无备注。"
 
 msgid "No open inspections"
 msgstr "没有未结的检验"
@@ -2510,7 +2503,7 @@ msgid "No time entries for this week"
 msgstr "本周无考勤记录"
 
 msgid "No unit"
-msgstr ""
+msgstr "无件"
 
 msgid "No unit selected"
 msgstr "未选择件"
@@ -2738,10 +2731,8 @@ msgstr "工序"
 msgid "Operation due"
 msgstr "工序到期"
 
-#. placeholder {0}: formatDate( operation.operationDueDate )
-#. placeholder {0}: formatDate( operation.operationDueDate )
-msgid "Operation needed by {0}"
-msgstr "工序需求日期：{0}"
+msgid "Operation needed by {neededBy}"
+msgstr "工序需于 {neededBy} 前完成"
 
 msgid "Operation sections"
 msgstr "工序分区"
@@ -2802,7 +2793,7 @@ msgid "Outside limits"
 msgstr "超出限值"
 
 msgid "Over the reject limit: this lot can only be rejected."
-msgstr ""
+msgstr "超出拒收限值：该批次只能拒收。"
 
 msgid "Overall result"
 msgstr "总体结果"
@@ -2864,13 +2855,7 @@ msgid "Pause"
 msgstr "暂停"
 
 msgid "Pause {label} timer"
-msgstr ""
-
-msgid "Pause {workType}"
-msgstr "暂停{workType}"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "暂停{workTypeLabel}计时器"
+msgstr "暂停 {label} 计时器"
 
 msgid "Pause reason"
 msgstr "暂停原因"
@@ -2992,7 +2977,7 @@ msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "双指捏合或滚动以缩放 · 拖动以平移 · 双击以重置"
 
 msgid "Plan"
-msgstr ""
+msgstr "计划"
 
 msgid "Planned"
 msgstr "已计划"
@@ -3030,8 +3015,11 @@ msgstr "上一个"
 msgid "Preventive"
 msgstr "预防性"
 
+msgid "Previous record set"
+msgstr "上一组记录"
+
 msgid "Previous sample"
-msgstr ""
+msgstr "上一个样本"
 
 msgid "Previous step"
 msgstr "上一步骤"
@@ -3187,13 +3175,12 @@ msgstr "最近使用"
 msgid "Record"
 msgstr "记录"
 
-#. placeholder {0}: activeStep + 1
-msgid "Record {0}"
-msgstr "记录 {0}"
-
 #. placeholder {0}: changed.length
 msgid "Record {0} jobs"
 msgstr "记录 {0} 个工单"
+
+msgid "Record {recordNumber}"
+msgstr "记录 {recordNumber}"
 
 msgid "Record {stepLabel}"
 msgstr "记录{stepLabel}"
@@ -3208,7 +3195,7 @@ msgid "Record sections"
 msgstr "记录分区"
 
 msgid "Record the time"
-msgstr ""
+msgstr "记录工时"
 
 msgid "Record this step from each job"
 msgstr "在每个工单中记录此步骤"
@@ -3297,10 +3284,10 @@ msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
 
 msgid "Report a problem"
-msgstr ""
+msgstr "报告问题"
 
 msgid "Report problem"
-msgstr ""
+msgstr "报告问题"
 
 msgid "Request"
 msgstr "申请"
@@ -3388,7 +3375,7 @@ msgstr "运行中"
 
 #. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
 msgid "Running on {0}"
-msgstr ""
+msgstr "正在 {0} 上运行"
 
 msgid "S/N"
 msgstr "S/N"
@@ -3406,13 +3393,13 @@ msgid "Sample"
 msgstr "样本"
 
 msgid "Samples"
-msgstr ""
+msgstr "样本"
 
 msgid "Samples inspected"
-msgstr ""
+msgstr "已检验样本"
 
 msgid "Sampling plan"
-msgstr ""
+msgstr "抽样方案"
 
 msgid "Save"
 msgstr "保存"
@@ -3432,7 +3419,7 @@ msgid "Saving {0}/{1}"
 msgstr "正在保存 {0}/{1}"
 
 msgid "Saving readings…"
-msgstr ""
+msgstr "正在保存读数…"
 
 msgid "Say why"
 msgstr "说明原因"
@@ -3781,9 +3768,6 @@ msgstr "在规划生产批次时设置。"
 msgid "Setup"
 msgstr "换型"
 
-msgid "Setup, timer running"
-msgstr "换型，计时器运行中"
-
 msgid "Shelf short"
 msgstr "货架数量不足"
 
@@ -3818,7 +3802,7 @@ msgid "Show incomplete"
 msgstr "显示未完成"
 
 msgid "Show instructions"
-msgstr ""
+msgstr "显示说明"
 
 msgid "Show keyboard shortcuts"
 msgstr "显示键盘快捷键"
@@ -3855,7 +3839,7 @@ msgid "Sign in with Passkey"
 msgstr "使用通行密钥登录"
 
 msgid "Sign off"
-msgstr ""
+msgstr "审批"
 
 msgid "Sign out"
 msgstr "登出"
@@ -3928,13 +3912,7 @@ msgid "Start {0}"
 msgstr "开始 {0}"
 
 msgid "Start {label} timer"
-msgstr ""
-
-msgid "Start {workType}"
-msgstr "开始{workType}"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "开始{workTypeLabel}计时器"
+msgstr "开始 {label} 计时器"
 
 msgid "Start a correction?"
 msgstr "开始纠正？"
@@ -3990,7 +3968,7 @@ msgstr "步骤 {number}"
 
 #. placeholder {0}: step.name
 msgid "step {stepNumber}: {0}"
-msgstr ""
+msgstr "步骤 {stepNumber}：{0}"
 
 msgid "Step Records"
 msgstr "步骤记录"
@@ -4014,7 +3992,7 @@ msgid "Stock that came by transfer, or was missing from the count. It is added t
 msgstr "通过调拨到达，或盘点时漏记的库存。该库存先添加到料箱，再从料箱发料。"
 
 msgid "Stop"
-msgstr ""
+msgstr "停止"
 
 msgid "Storage Unit"
 msgstr "存储单元"
@@ -4065,7 +4043,7 @@ msgstr "随机生成"
 
 #. placeholder {0}: dispatch.suspectedFailureMode.name
 msgid "Suspected failure: <0>{0}</0>"
-msgstr ""
+msgstr "疑似故障：<0>{0}</0>"
 
 msgid "Switch Operator"
 msgstr "切换操作员"
@@ -4232,6 +4210,10 @@ msgstr "主题"
 msgid "then"
 msgstr "然后"
 
+#. placeholder {0}: correction.targetOperationPosition
+msgid "Then back to Op {0}"
+msgstr "然后返回工序 {0}"
+
 msgid "Then continues to the next operation"
 msgstr "然后继续到下一道工序"
 
@@ -4332,7 +4314,7 @@ msgid "This sample was removed"
 msgstr "此样本已被删除"
 
 msgid "This sample's part was removed."
-msgstr ""
+msgstr "此样本所属零件已被删除。"
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "这将停止您的时钟并过账工单的时间。工单不再能更改。"
@@ -4356,7 +4338,7 @@ msgid "This week"
 msgstr "本周"
 
 msgid "This work takes the work center offline."
-msgstr ""
+msgstr "此工作将使工作中心停机。"
 
 msgid "Thumbnail"
 msgstr "缩略图"
@@ -4379,18 +4361,15 @@ msgstr "时间和成本按数量比例分配到各个工作中。"
 msgid "Time Entries"
 msgstr "工时记录"
 
-#. placeholder {0}: operation.itemUnitOfMeasure
+#. placeholder {0}: summary.unitOfMeasure
 msgid "Time per {0}:"
 msgstr "每 {0} 耗时:"
 
 msgid "Time per piece:"
 msgstr "每件耗时:"
 
-msgid "Time type"
-msgstr ""
-
 msgid "Time worked"
-msgstr ""
+msgstr "已耗工时"
 
 msgid "to bring lineside"
 msgstr "以配送至线边"
@@ -4438,7 +4417,7 @@ msgid "Total Quantity"
 msgstr "总数量"
 
 msgid "Total time"
-msgstr ""
+msgstr "总时间"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -4504,17 +4483,14 @@ msgstr "未领料的序列号/生产批次物料"
 msgid "Unit"
 msgstr "件"
 
-#. placeholder {0}: unitPosition + 1
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
-#. placeholder {1}: operation.operationQuantity
-msgid "Unit {0} of {1}"
-msgstr ""
-
 msgid "Unit {number}"
 msgstr "件 {number}"
 
 msgid "Unit {position} / {count}"
 msgstr "件 {position} / {count}"
+
+msgid "Unit {shown} of {count}"
+msgstr "第 {shown} 件，共 {count} 件"
 
 msgid "Units"
 msgstr "件"
@@ -4718,7 +4694,7 @@ msgid "WIP"
 msgstr "在制品"
 
 msgid "Work"
-msgstr ""
+msgstr "工作"
 
 msgid "Work Center"
 msgstr "工作中心"

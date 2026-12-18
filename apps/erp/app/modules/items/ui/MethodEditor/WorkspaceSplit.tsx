@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  cn,
   IconButton,
   ResizableHandle,
   ResizablePanel,
@@ -19,7 +20,9 @@ import {
   LuPanelRight
 } from "react-icons/lu";
 import type { ImperativePanelHandle } from "react-resizable-panels";
+import { getPanelGroupElement } from "react-resizable-panels";
 import { METHOD_EDITOR_SHORTCUTS } from "~/shortcuts";
+import { setMethodEditorLayout } from "~/utils/resizable-panels";
 
 export type WorkspacePane = "list" | "editor";
 /** A pane is shown, shrunk to a slice (`collapsed`) or taken off the page (`hidden`). */
@@ -55,41 +58,66 @@ const OTHER: Record<WorkspacePane, WorkspacePane> = {
 /**
  * The operations list beside the editor, split by a handle that drags,
  * collapses each side to a slice, and restores. Sizes are kept per browser by
- * the panel library (`autoSaveId`). Phones stack the panes; `focusEditor`
+ * a cookie (`setMethodEditorLayout`), so the server paints them. Phones stack the panes; `focusEditor`
  * shows the editor alone.
  */
+const GROUP_ID = "method-editor-split";
+/** As long as the panes' slide: `--ease-panel` over 300ms. */
+const GLIDE_MS = 300;
+let glideTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Lets the panes slide to the sizes the next collapse or open gives them. Only
+ * then: a drag on the handle must follow the pointer with no lag.
+ */
+function glide() {
+  const group = getPanelGroupElement(GROUP_ID);
+  if (!group) return;
+  group.dataset.glide = "";
+  clearTimeout(glideTimer);
+  glideTimer = setTimeout(() => delete group.dataset.glide, GLIDE_MS);
+}
+
 export function WorkspaceSplit({
   list,
   listSlice,
   editor,
   editorSlice,
-  focusEditor
+  focusEditor,
+  layout
 }: {
   list: ReactNode;
   listSlice: ReactNode;
   editor: ReactNode;
   editorSlice: ReactNode;
   focusEditor: boolean;
+  /** The sizes this browser last left (`[list, editor]`): painted from the first frame. */
+  layout?: number[];
 }) {
   const { t } = useLingui();
   const panels = {
     list: useRef<ImperativePanelHandle>(null),
     editor: useRef<ImperativePanelHandle>(null)
   };
+  const saved = layout?.length === 2 ? layout : undefined;
+  const isSlice = (size: number | undefined) =>
+    size !== undefined && size <= SLICE_SIZE + 0.5;
   const [collapsed, setCollapsed] = useState<Record<WorkspacePane, boolean>>({
-    list: false,
-    editor: false
+    list: isSlice(saved?.[0]),
+    editor: isSlice(saved?.[1])
   });
   const [hidden, setHidden] = useState<WorkspacePane | null>(null);
 
   const context = useMemo<WorkspaceSplitContext>(() => {
     const open = (pane: WorkspacePane) => {
       setHidden((h) => (h === pane ? null : h));
+      glide();
       panels[pane].current?.expand();
     };
     const collapse = (pane: WorkspacePane) => {
       // Never both: the other side opens first.
       open(OTHER[pane]);
+      glide();
       panels[pane].current?.collapse();
     };
     return {
@@ -158,17 +186,18 @@ export function WorkspaceSplit({
   return (
     <SplitContext.Provider value={context}>
       <ResizablePanelGroup
+        id={GROUP_ID}
         direction="horizontal"
-        autoSaveId="method-editor-layout:v1"
+        onLayout={(sizes) => setMethodEditorLayout(document, sizes)}
         stackOnCompact
-        className="relative min-h-0 flex-1 border-t border-border"
+        className="relative min-h-0 flex-1 border-t border-border data-[glide]:[&>[data-panel]]:transition-[flex-grow] data-[glide]:[&>[data-panel]]:duration-300 data-[glide]:[&>[data-panel]]:ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:[&>[data-panel]]:transition-none!"
       >
         {hidden === "list" && (
           <EdgeTab side="left" onClick={() => context.actions.open("list")}>
             {t`Operations`}
           </EdgeTab>
         )}
-        {pane("list", list, listSlice, 58)}
+        {pane("list", list, listSlice, saved?.[0] ?? 58)}
         <ResizableHandle
           withHandle
           aria-label={t`Resize the list and the editor`}
@@ -177,7 +206,7 @@ export function WorkspaceSplit({
             context.actions.open("editor");
           }}
         />
-        {pane("editor", editor, editorSlice, 42)}
+        {pane("editor", editor, editorSlice, saved?.[1] ?? 42)}
         {hidden === "editor" && (
           <EdgeTab side="right" onClick={() => context.actions.open("editor")}>
             {t`Editor`}
@@ -201,11 +230,12 @@ function EdgeTab({
     <button
       type="button"
       onClick={onClick}
-      className={
+      className={cn(
+        "animate-in fade-in duration-200 ease-out motion-reduce:animate-none",
         side === "left"
-          ? "absolute top-1/2 left-0 z-10 flex h-7 -translate-y-1/2 items-center gap-1 rounded-r-lg border border-l-0 border-border bg-card pr-2.5 pl-1.5 text-xs font-medium shadow-sm"
-          : "absolute top-1/2 right-0 z-10 flex h-7 -translate-y-1/2 items-center gap-1 rounded-l-lg border border-r-0 border-border bg-card pr-1.5 pl-2.5 text-xs font-medium shadow-sm"
-      }
+          ? "slide-in-from-left-2 absolute top-1/2 left-0 z-10 flex h-7 -translate-y-1/2 items-center gap-1 rounded-r-lg border border-l-0 border-border bg-card pr-2.5 pl-1.5 text-xs font-medium shadow-sm"
+          : "slide-in-from-right-2 absolute top-1/2 right-0 z-10 flex h-7 -translate-y-1/2 items-center gap-1 rounded-l-lg border border-r-0 border-border bg-card pr-1.5 pl-2.5 text-xs font-medium shadow-sm"
+      )}
     >
       {side === "left" && <LuChevronRight className="size-3.5" />}
       {children}
@@ -241,7 +271,7 @@ export function PaneSlice({
   const { t } = useLingui();
   const { actions } = useWorkspaceSplit();
   return (
-    <div className="flex h-full flex-col items-center gap-1.5 bg-muted/40 py-2">
+    <div className="flex h-full flex-col items-center gap-1.5 bg-muted/40 py-2 animate-in fade-in duration-200 motion-reduce:animate-none">
       <IconButton
         variant="ghost"
         aria-label={pane === "list" ? t`Show the list` : t`Show the editor`}

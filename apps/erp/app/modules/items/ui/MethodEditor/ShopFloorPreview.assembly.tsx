@@ -3,68 +3,37 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
-import { Button, IconButton, ImageZoomViewer, toast } from "@carbon/react";
+import { toast } from "@carbon/react";
 import {
   assemblyBarItems,
   type InstructionStep,
   measurementInRange,
-  type StepType
+  type StepType,
+  type TimedEvent
 } from "@carbon/shop-floor";
 import {
-  AssemblyBody,
-  AssemblyBottomBar,
-  AssemblyCount,
-  AssemblyCurrentStep,
-  AssemblyDetails,
-  AssemblyHeader,
-  AssemblyHeaderButton,
-  AssemblyJobPanel,
-  AssemblyMain,
-  AssemblyParameterRow,
-  AssemblyPartInfo,
-  AssemblyPartRow,
-  AssemblyPhoneContext,
-  AssemblyProgress,
-  AssemblyReference,
-  AssemblyScreen,
-  AssemblySection,
-  AssemblySidebar,
+  AssemblyRun,
   type AssemblySlide,
-  AssemblyStatus,
-  AssemblyStatusRow,
-  type AssemblyStepFilter,
-  AssemblyStepActions,
   AssemblyStepDone,
   AssemblyStepPrimary,
-  AssemblyStepsBar,
-  AssemblyStepsBarUnitPager,
-  AssemblyTab,
-  AssemblyTabs,
-  AssemblyTimerButton,
-  AssemblyTimerRows,
-  AssemblyToolRow,
-  AssemblyUnitNavigator,
-  referenceImage,
+  joinDetails,
+  ScreenAppBarBack,
+  ScreenHeaderBack,
+  ScreenHeaderTimer,
   type SlideAnnotation,
-  useAssemblyReference
+  useEventTotals
 } from "@carbon/shop-floor/ui";
+import { distinctItemText } from "@carbon/utils/items";
+import { getLocalTimeZone, now } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type CSSProperties,
   type ReactNode,
   useDeferredValue,
-  useId,
   useMemo,
   useRef,
   useState
 } from "react";
-import {
-  LuCheck,
-  LuCirclePlus,
-  LuEllipsisVertical,
-  LuFlag,
-  LuPackageX
-} from "react-icons/lu";
 import { useResizeObserver } from "~/hooks/useResizeObserver";
 import { useItems } from "~/stores";
 import { getPrivateUrl } from "~/utils/path";
@@ -75,13 +44,10 @@ import {
   withRecord
 } from "./ShopFloorPreview.assembly.sample";
 import {
-  IDLE_LABOR,
   SAMPLE_JOB,
-  type SampleLabor,
   type SampleRecord,
   type WorkType
 } from "./ShopFloorPreview.sample";
-import { useElapsed } from "./ShopFloorPreview.timer";
 import { useLabels, useMethodEditor } from "./state/hooks";
 import {
   EMPTY_KEYS,
@@ -234,10 +200,35 @@ function readAssemblyOperation(
 
 const WORK_TYPES: readonly WorkType[] = ["Setup", "Labor", "Machine"];
 
+/** A header timer on the sample clock. It ticks on its own, so the screen does not re-render each second. */
+function SampleTimer({
+  events,
+  type,
+  label,
+  onPress
+}: {
+  events: TimedEvent[];
+  type: WorkType;
+  label: string;
+  onPress: () => void;
+}) {
+  const totals = useEventTotals(events);
+  const key =
+    type === "Setup" ? "setup" : type === "Labor" ? "labor" : "machine";
+  return (
+    <ScreenHeaderTimer
+      label={label}
+      active={events.some((e) => !e.endTime && e.type === type)}
+      elapsedMs={totals[key]}
+      onClick={onPress}
+    />
+  );
+}
+
 /**
- * The MES assembly screen for an operation of type Assembly, drawn by
- * `@carbon/shop-floor` on the sample job. The caller frames it (`DeviceStage`)
- * and keys it by run. Steps, slides, parts, tools and parameters follow the
+ * The MES assembly screen for an operation of type Assembly: the package's
+ * `AssemblyRun` on the sample job. The caller frames it (`DeviceStage`) and
+ * keys it by run. Steps, slides, parts, tools and parameters follow the
  * editor, unsaved edits and typing included; what the operator records and
  * times is kept for the run only. A step that takes a value opens
  * `renderRecord`; without it, Record says the window is not in the preview.
@@ -265,17 +256,11 @@ export function SampleAssemblyRun({
     [model, version, labels, opKey, shownTyping]
   );
 
-  const [tab, setTab] = useState<"details" | "chat">("details");
   const [stepIndex, setStepIndex] = useState(0);
   const [unit, setUnit] = useState(0);
   const [records, setRecords] = useState<UnitRecords>(NO_UNIT_RECORDS);
-  const [labor, setLabor] = useState<SampleLabor>(IDLE_LABOR);
-  const [stepFilter, setStepFilter] = useState<AssemblyStepFilter>("all");
-  const [showPins, setShowPins] = useState(true);
+  const [events, setEvents] = useState<TimedEvent[]>([]);
   const [recordOpen, setRecordOpen] = useState(false);
-  const [imageOpen, setImageOpen] = useState(false);
-  const running = useElapsed(labor.since);
-  const elapsedId = useId();
 
   // The frame, not the browser, is the operator's viewport: the media's
   // heights read it through `--op-vh`.
@@ -296,17 +281,11 @@ export function SampleAssemblyRun({
     s.type === "Measurement" &&
     record?.numericValue != null &&
     !measurementInRange(record.numericValue, s);
-  const doneCount = steps.filter((s) => recordOf(s)).length;
   const record = step ? recordOf(step) : undefined;
-
-  const [selected, setSelected] = useAssemblyReference({
-    step: currentStep,
-    slideCount: step?.slides.length ?? 0,
-    playbackAvailable: false
-  });
 
   const notInPreview = () =>
     toast.info(t`The operator's other actions are not in the preview.`);
+  const inert = { onSelect: notInPreview };
   const setRecord = (stepId: string, next: SampleRecord | null) =>
     setRecords((prev) => withRecord(prev, unit, stepId, next));
 
@@ -336,7 +315,6 @@ export function SampleAssemblyRun({
     return {
       key: m.key,
       usedHere: stepLinks.has(m.key),
-      methodType: m.methodType,
       part: {
         description: label?.name ?? item?.name ?? "",
         itemReadableId:
@@ -345,7 +323,9 @@ export function SampleAssemblyRun({
         quantityIssued: 0,
         requiresSerialTracking: item?.itemTrackingType === "Serial",
         requiresBatchTracking: item?.itemTrackingType === "Batch"
-      }
+      },
+      onIssue: notInPreview,
+      onScrap: m.methodType === "Pull from Inventory" ? notInPreview : undefined
     };
   });
   // Nothing is ever issued on the sample job: a tracked part of the step waits for its scan.
@@ -359,57 +339,27 @@ export function SampleAssemblyRun({
         ).length
       : 0;
 
-  const annotations =
-    typeof selected === "number"
-      ? (step?.slides[selected]?.annotations ?? [])
-      : [];
-  const toolNames = new Map<string, string>();
-  for (const tool of stepTools) {
-    if (tool.toolId) {
-      const name = labels.items[tool.toolId]?.name ?? itemOf(tool.toolId)?.name;
-      if (name) toolNames.set(tool.toolId, name);
-    }
-  }
-  const pinsByTool = new Map<string, number[]>();
-  annotations.forEach((pin, i) => {
-    if (!pin.toolId) return;
-    pinsByTool.set(pin.toolId, [...(pinsByTool.get(pin.toolId) ?? []), i + 1]);
-  });
-
   const workTypeLabels: Record<WorkType, string> = {
     Setup: t`Setup`,
     Labor: t`Labor`,
     Machine: t`Machine`
   };
   const timedTypes = WORK_TYPES.filter((type) => operation.planned[type] > 0);
+  // With no planned time the MES still offers a Labor timer.
   const headerWorkTypes: WorkType[] =
     timedTypes.length > 0 ? timedTypes : ["Labor"];
-  const isRunning = (type: WorkType) =>
-    labor.since !== null && labor.workType === type;
-  const elapsedOf = (type: WorkType) =>
-    labor.banked[type] + (isRunning(type) ? running : 0);
-  const elapsed = {
-    Setup: elapsedOf("Setup"),
-    Labor: elapsedOf("Labor"),
-    Machine: elapsedOf("Machine")
-  };
 
   const units = Array.from({ length: SAMPLE_JOB.quantity }, (_, index) => ({
     index,
     entity: null
   }));
-  const unitIsRecorded = (u: number) =>
-    steps.length > 0 && steps.every((s) => recordOf(s, u));
-  const unitHasBadResult = (u: number) =>
-    steps.some((s) => isBad(s, recordOf(s, u)));
-
-  const label = labels.items[itemId];
-  const itemLabel = label?.readableIdWithRevision ?? SAMPLE_JOB.item;
   const goToStep = (index: number) =>
     setStepIndex(Math.max(0, Math.min(index, steps.length - 1)));
   const goToUnit = (index: number) =>
     setUnit(Math.max(0, Math.min(index, units.length - 1)));
 
+  const label = labels.items[itemId];
+  const itemLabel = label?.readableIdWithRevision ?? SAMPLE_JOB.item;
   const currentValue =
     !step || !record || step.type === "Task"
       ? null
@@ -417,31 +367,7 @@ export function SampleAssemblyRun({
         ? `${record.numericValue} ${step.unitOfMeasureCode ?? ""}`.trim()
         : (record.value ?? null);
 
-  const renderStepsBar = (className?: string) => (
-    <AssemblyStepsBar
-      className={className}
-      steps={steps.map((s) => {
-        const r = recordOf(s);
-        return { id: s.id, name: s.name, done: !!r, bad: isBad(s, r) };
-      })}
-      items={assemblyBarItems(steps, () => null)}
-      currentStep={currentStep}
-      filter={stepFilter}
-      onFilterChange={setStepFilter}
-      onGoToStep={goToStep}
-      trailing={
-        <AssemblyStepsBarUnitPager
-          index={unit}
-          noneSelected={false}
-          count={units.length}
-          maxIndex={units.length - 1}
-          onGoToUnit={goToUnit}
-        />
-      }
-    />
-  );
-
-  const primary = !step ? null : record ? (
+  const stepAction = !step ? null : record ? (
     <AssemblyStepDone
       recordedValue={currentValue !== null}
       canUndo={record.createdBy === SAMPLE_JOB.operator.id}
@@ -462,291 +388,101 @@ export function SampleAssemblyRun({
 
   return (
     <div ref={screenRef} className="h-full" style={frameStyle}>
-      <AssemblyScreen className="h-full">
-        {/* The MES draws an app bar on phones instead; the preview keeps one header. */}
-        <AssemblyHeader
-          title={itemLabel}
-          description={operation.description}
-          actions={
-            <>
-              <AssemblyHeaderButton
-                onClick={notInPreview}
-                className="hidden op-lg:flex"
-              >
-                <LuFlag className="size-4" />
-                <Trans>Flag issue</Trans>
-              </AssemblyHeaderButton>
-              <AssemblyHeaderButton
-                onClick={notInPreview}
-                className="hidden op-lg:flex"
-              >
-                <LuPackageX className="size-4" />
-                <Trans>Scrap parts</Trans>
-              </AssemblyHeaderButton>
-              <AssemblyHeaderButton
-                onClick={notInPreview}
-                className="op-max-md:hidden"
-              >
-                <LuCheck className="size-4" />
-                <Trans>Complete</Trans>
-              </AssemblyHeaderButton>
-              <AssemblyHeaderButton
-                variant="icon"
-                aria-label={t`More actions`}
-                onClick={notInPreview}
-              >
-                <LuEllipsisVertical className="size-4" />
-              </AssemblyHeaderButton>
-              {headerWorkTypes.map((type) => (
-                <AssemblyTimerButton
-                  key={type}
-                  type="button"
-                  workTypeLabel={workTypeLabels[type]}
-                  active={isRunning(type)}
-                  elapsedMs={elapsed[type]}
-                  elapsedId={`${elapsedId}-${type}`}
-                  disabled={false}
-                  onClick={() =>
-                    setLabor((prev) =>
-                      pressTimer(prev, type, performance.now())
-                    )
-                  }
-                />
-              ))}
-            </>
-          }
-        />
-
-        {renderStepsBar("op-max-md:hidden")}
-        {tab === "chat" && (
-          <AssemblyPhoneContext
-            itemId={itemLabel}
-            stepsBar={steps.length > 0 ? renderStepsBar("border-b-0") : null}
+      <AssemblyRun
+        className="h-full"
+        title={SAMPLE_JOB.readableId}
+        subtitle={joinDetails(
+          itemLabel,
+          distinctItemText(itemLabel, label?.name) ? label?.name : null,
+          operation.description
+        )}
+        appBarSubtitle={t`Schedule`}
+        // The MES chrome, inert: the preview has nowhere to go back to.
+        back={<ScreenHeaderBack label={t`Schedule`} onClick={notInPreview} />}
+        appBarBack={<ScreenAppBarBack onClick={notInPreview} />}
+        workTypes={headerWorkTypes}
+        renderTimer={(type) => (
+          <SampleTimer
+            events={events}
+            type={type}
+            label={workTypeLabels[type]}
+            onPress={() =>
+              setEvents((prev) =>
+                pressTimer(prev, type, now(getLocalTimeZone()))
+              )
+            }
           />
         )}
-
-        <AssemblyBody>
-          <AssemblyJobPanel>
-            <AssemblyPartInfo itemId={itemLabel} description={label?.name} />
-            <AssemblyProgress>
-              <AssemblyTimerRows
-                planned={operation.planned}
-                elapsed={elapsed}
-                running={isRunning}
-              />
-              <AssemblyCount
-                label={<Trans>Quantity</Trans>}
-                done={0}
-                total={SAMPLE_JOB.quantity}
-                segments={[{ value: 0, className: "bg-emerald-500" }]}
-              />
-              {steps.length > 0 && (
-                <AssemblyCount
-                  label={<Trans>Steps</Trans>}
-                  done={doneCount}
-                  total={steps.length}
-                />
-              )}
-            </AssemblyProgress>
-            <AssemblyUnitNavigator
-              units={units}
-              currentUnitIndex={unit}
-              maxNavigableIndex={units.length - 1}
-              title={<Trans>Units</Trans>}
-              labelByEntity={false}
-              unitHasBadResult={unitHasBadResult}
-              unitIsRecorded={unitIsRecorded}
-              onSelectUnit={goToUnit}
-            />
-            <AssemblyStatus>
-              <AssemblyStatusRow
-                label={<Trans>Job</Trans>}
-                value={SAMPLE_JOB.readableId}
-                mono
-              />
-              {operation.description && (
-                <AssemblyStatusRow
-                  label={<Trans>Operation</Trans>}
-                  value={operation.description}
-                />
-              )}
-              <AssemblyStatusRow
-                label={<Trans>Status</Trans>}
-                value={labor.since !== null ? t`In Progress` : t`Ready`}
-              />
-            </AssemblyStatus>
-          </AssemblyJobPanel>
-
-          <AssemblyMain>
-            <AssemblyTabs label={t`Assembly view`}>
-              <AssemblyTab
-                active={tab === "details"}
-                onClick={() => setTab("details")}
-              >
-                <Trans>Instructions</Trans>
-              </AssemblyTab>
-              <AssemblyTab
-                active={tab === "chat"}
-                onClick={() => setTab("chat")}
-              >
-                <Trans>Notes</Trans>
-              </AssemblyTab>
-            </AssemblyTabs>
-
-            {tab === "chat" ? (
-              <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-                <Trans>No notes on this operation yet.</Trans>
-              </div>
-            ) : (
-              <AssemblyDetails>
-                <AssemblyPhoneContext
-                  itemId={itemLabel}
-                  stepsBar={
-                    steps.length > 0 ? renderStepsBar("border-b-0") : null
-                  }
-                />
-                <AssemblyReference
-                  selected={selected}
-                  onSelect={setSelected}
-                  slides={step?.slides ?? []}
-                  finishedImage={null}
-                  toolNameById={toolNames}
-                  showPins={showPins}
-                  onShowPinsChange={setShowPins}
-                  onOpenImage={() => setImageOpen(true)}
-                />
-                <AssemblyCurrentStep
-                  step={step}
-                  number={currentStep + 1}
-                  done={!!record}
-                  bad={step ? isBad(step, record) : false}
-                  value={currentValue}
-                />
-              </AssemblyDetails>
-            )}
-          </AssemblyMain>
-
-          <AssemblySidebar
-            footer={
-              <AssemblyStepActions
-                pendingScans={pendingScans}
-                isLastStep={
-                  steps.length === 0 || currentStep >= steps.length - 1
-                }
-                onSkip={() => goToStep(currentStep + 1)}
-              >
-                {primary}
-              </AssemblyStepActions>
-            }
-          >
-            <AssemblySection
-              title={<Trans>Parts</Trans>}
-              scrollable={parts.length > 0}
-              action={
-                <IconButton
-                  aria-label={t`Issue another material`}
-                  variant="ghost"
-                  size="lg"
-                  icon={<LuCirclePlus />}
-                  onClick={notInPreview}
-                />
-              }
-            >
-              {parts.length > 0 ? (
-                <div className="flex flex-col gap-1.5">
-                  {parts.map(({ key, usedHere, methodType, part }) => (
-                    <AssemblyPartRow
-                      key={key}
-                      part={part}
-                      usedHere={usedHere}
-                      unitIndex={unit}
-                      onIssue={notInPreview}
-                      onScrap={
-                        methodType === "Pull from Inventory"
-                          ? notInPreview
-                          : undefined
-                      }
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-start gap-2">
-                  <p className="text-xs text-muted-foreground">
-                    <Trans>No materials assigned</Trans>
-                  </p>
-                  <Button
-                    variant="secondary"
-                    leftIcon={<LuPackageX />}
-                    onClick={notInPreview}
-                  >
-                    <Trans>Scrap parts</Trans>
-                  </Button>
-                </div>
-              )}
-            </AssemblySection>
-
-            {stepTools.length > 0 && (
-              <AssemblySection title={<Trans>Tools</Trans>} scrollable>
-                <div className="flex flex-col gap-1.5">
-                  {stepTools.map((tool) => {
-                    const item = tool.toolId
-                      ? labels.items[tool.toolId]
-                      : undefined;
-                    return (
-                      <AssemblyToolRow
-                        key={tool.key}
-                        name={item?.name ?? itemOf(tool.toolId)?.name}
-                        readableId={item?.readableIdWithRevision}
-                        quantity={tool.quantity}
-                        pins={
-                          tool.toolId ? pinsByTool.get(tool.toolId) : undefined
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              </AssemblySection>
-            )}
-
-            {operation.parameters.length > 0 ? (
-              <AssemblySection title={<Trans>Parameters</Trans>}>
-                {operation.parameters.map((p) => (
-                  <AssemblyParameterRow
-                    key={p.id}
-                    name={p.key}
-                    value={p.value}
-                  />
-                ))}
-              </AssemblySection>
-            ) : null}
-          </AssemblySidebar>
-        </AssemblyBody>
-
-        {/* Phones: the completing action in thumb reach. */}
-        <AssemblyBottomBar>
-          <Button
-            size="lg"
-            leftIcon={<LuCheck />}
-            onClick={notInPreview}
-            className="h-12 flex-1"
-          >
-            <Trans>Complete</Trans>
-          </Button>
-        </AssemblyBottomBar>
-
-        <ImageZoomViewer
-          open={imageOpen}
-          src={referenceImage(selected, step?.slides ?? [], null)}
-          caption={
-            typeof selected === "number"
-              ? step?.slides[selected]?.caption
-              : null
-          }
-          annotations={[...annotations]}
-          toolNameById={toolNames}
-          onClose={() => setImageOpen(false)}
-        />
-
+        onComplete={notInPreview}
+        actions={{
+          scrap: inert,
+          rework: inert,
+          scrapParts: inert,
+          qualityIssue: inert,
+          needMaterial: inert,
+          maintenance: operation.workCenter ? inert : undefined,
+          markDone: inert
+        }}
+        steps={steps.map((s) => {
+          const r = recordOf(s);
+          return { id: s.id, name: s.name, done: !!r, bad: isBad(s, r) };
+        })}
+        barItems={assemblyBarItems(steps, () => null)}
+        currentStep={currentStep}
+        onGoToStep={goToStep}
+        timeBudget={{
+          events,
+          setupDuration: operation.planned.Setup,
+          laborDuration: operation.planned.Labor,
+          machineDuration: operation.planned.Machine
+        }}
+        units={{
+          list: units,
+          current: unit,
+          maxIndex: units.length - 1,
+          title: <Trans>Units</Trans>,
+          labelByEntity: false,
+          completed: 0,
+          rework: 0,
+          scrap: 0,
+          total: SAMPLE_JOB.quantity,
+          hasBadResult: (u) => steps.some((s) => isBad(s, recordOf(s, u))),
+          isRecorded: (u) =>
+            steps.length > 0 && steps.every((s) => recordOf(s, u)),
+          onGoTo: goToUnit
+        }}
+        phoneItemId={itemLabel}
+        notes={
+          <div className="flex h-full items-center justify-center p-6 text-sm text-muted-foreground">
+            <Trans>No notes on this operation yet.</Trans>
+          </div>
+        }
+        reference={{ slides: step?.slides ?? [], finishedImage: null }}
+        step={step}
+        stepDone={!!record}
+        stepBad={step ? isBad(step, record) : false}
+        stepValue={currentValue}
+        stepAction={stepAction}
+        pendingScans={pendingScans}
+        parts={parts}
+        unitIndex={unit}
+        issueOther={inert}
+        tools={stepTools.map((tool) => {
+          const item = tool.toolId ? labels.items[tool.toolId] : undefined;
+          return {
+            key: tool.key,
+            itemId: tool.toolId,
+            name: item?.name ?? itemOf(tool.toolId)?.name,
+            readableId: item?.readableIdWithRevision,
+            quantity: tool.quantity
+          };
+        })}
+        parameters={operation.parameters.map((p) => ({
+          key: p.id,
+          name: p.key,
+          value: p.value
+        }))}
+      >
         {step && renderRecord
           ? renderRecord({
               open: recordOpen,
@@ -759,7 +495,7 @@ export function SampleAssemblyRun({
               }
             })
           : null}
-      </AssemblyScreen>
+      </AssemblyRun>
     </div>
   );
 }

@@ -280,6 +280,7 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "entity.jobOperation.laborRate": msg`Labor rate`,
   "entity.jobOperation.laborTime": msg`Labor time`,
   "entity.jobOperation.laborUnit": msg`Labor unit`,
+  "entity.jobOperation.lineageId": msg`Lineage`,
   "entity.jobOperation.machineRate": msg`Machine rate`,
   "entity.jobOperation.machineTime": msg`Machine time`,
   "entity.jobOperation.machineUnit": msg`Machine unit`,

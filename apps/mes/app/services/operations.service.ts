@@ -2357,6 +2357,8 @@ export type CorrectionSuggestion = {
     id: string;
     name: string;
     returnTo: string;
+    /** "Back to Op N": the target's 1-based place in the part's routing. */
+    targetOperationPosition: number | null;
     maxAttempts: number | null;
     /** Earlier uses of this correction by the unit. */
     uses: number;
@@ -2451,7 +2453,7 @@ export async function getCorrectionSuggestion(
     // the operation's other corrections are not offered here.
     client
       .from("jobCorrection")
-      .select("id, name, returnTo, maxAttempts")
+      .select("id, name, returnTo, targetJobOperationId, maxAttempts")
       .eq("id", match.jobCorrectionId)
       .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
       .eq("companyId", args.companyId),
@@ -2504,16 +2506,36 @@ export async function getCorrectionSuggestion(
     }
   }
 
+  const positionById = new Map<string, number>();
+  if (corrections.data.some((correction) => correction.targetJobOperationId)) {
+    const routing = await client
+      .from("jobOperation")
+      .select("id")
+      .eq("jobMakeMethodId", operation.data.jobMakeMethodId)
+      .is("reworkId", null)
+      .eq("companyId", args.companyId)
+      .order("order", { ascending: true });
+    if (routing.error) return null;
+    for (const [i, row] of routing.data.entries()) {
+      positionById.set(row.id, i + 1);
+    }
+  }
+
   return {
     jobId: operation.data.jobId,
     triggeredAtJobOperationId: operation.data.id,
     reason: match.reason,
     trackedEntityId,
     suggestedJobCorrectionId: match.jobCorrectionId,
-    corrections: corrections.data.map((correction) => ({
-      ...correction,
-      uses: uses.get(correction.id) ?? 0
-    }))
+    corrections: corrections.data.map(
+      ({ targetJobOperationId, ...correction }) => ({
+        ...correction,
+        targetOperationPosition: targetJobOperationId
+          ? (positionById.get(targetJobOperationId) ?? null)
+          : null,
+        uses: uses.get(correction.id) ?? 0
+      })
+    )
   };
 }
 

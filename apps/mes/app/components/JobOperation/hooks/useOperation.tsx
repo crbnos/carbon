@@ -6,6 +6,7 @@ import { useCarbon } from "@carbon/auth";
 import { machineTimeStoppedBy } from "@carbon/lib/production/occupancy";
 import { useChangedRows } from "@carbon/query";
 import { toast, useDisclosure, useInterval, useViewport } from "@carbon/react";
+import { getEventTotals } from "@carbon/shop-floor";
 import {
   getLocalTimeZone,
   now,
@@ -22,7 +23,6 @@ import type {
   ProductionEvent
 } from "#/services/types";
 import { usePeople } from "#/stores";
-import { getEventTotals } from "#/utils/eventTime";
 import { path } from "#/utils/path";
 
 export function useOperation({

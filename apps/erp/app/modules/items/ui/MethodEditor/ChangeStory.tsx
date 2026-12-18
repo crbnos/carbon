@@ -33,6 +33,7 @@ import {
 import type {
   ReviewField,
   ReviewGroup,
+  ReviewPlace,
   ReviewRow,
   ReviewValue
 } from "./review-diff";
@@ -169,19 +170,17 @@ function KindCount({ kind, count }: { kind: StoryKind; count: number }) {
 export function ChangeStoryView({
   groups,
   rootType,
-  mode,
   selection
 }: {
   groups: readonly ReviewGroup[];
   rootType: MethodRoot["type"];
-  mode: StoryMode;
   /** With it, each change the user can pick has a tick box. */
   selection?: RowSelection;
 }) {
   const story = useMemo(() => changeStory(groups), [groups]);
   return (
     <div className="flex w-full flex-col gap-4">
-      <StorySummary story={story} mode={mode} />
+      <StorySummary story={story} />
       {story.order.length > 0 && (
         <OrderSection order={story.order} selection={selection} />
       )}
@@ -197,44 +196,14 @@ export function ChangeStoryView({
   );
 }
 
-function StorySummary({
-  story,
-  mode
-}: {
-  story: ChangeStory;
-  mode: StoryMode;
-}) {
+function StorySummary({ story }: { story: ChangeStory }) {
   const kinds = KIND_ORDER.filter((kind) => story.counts[kind] > 0);
   if (kinds.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {kinds.map((kind) => (
-          <KindCount key={kind} kind={kind} count={story.counts[kind]} />
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        <span className="rounded-sm bg-red-500/10 px-1 text-red-700 line-through dark:text-red-400">
-          <Trans>Struck through</Trans>
-        </span>{" "}
-        {mode === "history" ? (
-          <Trans>is what it was,</Trans>
-        ) : (
-          <Trans>is what is saved now,</Trans>
-        )}{" "}
-        <span className="rounded-sm bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-400">
-          <Trans>highlighted</Trans>
-        </span>{" "}
-        {mode === "history" ? (
-          <Trans>is what it became.</Trans>
-        ) : mode === "approve" ? (
-          <Trans>is what it becomes when you approve.</Trans>
-        ) : mode === "submit" ? (
-          <Trans>is what it becomes if it is approved.</Trans>
-        ) : (
-          <Trans>is what it becomes when you save.</Trans>
-        )}
-      </p>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {kinds.map((kind) => (
+        <KindCount key={kind} kind={kind} count={story.counts[kind]} />
+      ))}
     </div>
   );
 }
@@ -744,4 +713,20 @@ function WordDiff({ parts }: { parts: readonly WordPart[] }) {
       )}
     </p>
   );
+}
+
+/** Where a row sits, in words: "Op 4 · Step 1 of 3, above Photo". */
+export function usePlaceText() {
+  const { t } = useLingui();
+  return (place: ReviewPlace | null) => {
+    if (!place) return t`Not in the method`;
+    const where = place.step
+      ? t`Under ${place.step}`
+      : place.operation
+        ? t`Op ${place.operation}`
+        : t`Whole method`;
+    const at = t`${place.at} of ${place.of}`;
+    const above = place.above ? t`above ${place.above}` : t`last`;
+    return `${where} · ${at}, ${above}`;
+  };
 }

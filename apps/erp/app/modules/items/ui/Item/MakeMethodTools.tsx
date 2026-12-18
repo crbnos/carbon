@@ -63,7 +63,7 @@ import {
   LuStar,
   LuTriangleAlert
 } from "react-icons/lu";
-import { Link, useParams } from "react-router";
+import { Link, useFetcher, useParams } from "react-router";
 import { Hidden, Item, useConfigurableItems } from "~/components/Form";
 import { createPortalSlot } from "~/components/Layout/Mobile/slots";
 import { RecordAction } from "~/components/Layout/RecordHeader";
@@ -156,6 +156,15 @@ const MakeMethodTools = ({
           .filter((m) => m.status === "Active" && m.id !== activeMethod.id)
           .sort((a, b) => b.version - a.version)[0]
       : undefined;
+
+  // Under an approval rule, only its approvers make a version active.
+  const approval = useFetcher<{ required: boolean; canApprove: boolean }>();
+  const loadApproval = approval.load;
+  useEffect(() => {
+    loadApproval(path.to.api.methodApproval("make", activeMethod.id));
+  }, [loadApproval, activeMethod.id]);
+  const notApprover =
+    approval.data?.required === true && !approval.data.canApprove;
 
   const maxVersion = Math.max(...makeMethods.map((m) => m.version));
   const [selectedVersion, setSelectedVersion] =
@@ -344,6 +353,7 @@ const MakeMethodTools = ({
                                 .next(makeMethod.status)
                                 .includes("Active") ||
                               isChangeNoticeLocked ||
+                              notApprover ||
                               !permissions.has({
                                 [ITEM_TYPE_PAGES[type]]: "Edit"
                               })
@@ -356,7 +366,17 @@ const MakeMethodTools = ({
                             }}
                           >
                             <DropdownMenuIcon icon={<LuStar />} />
-                            Set as Active Version
+                            <span className="flex flex-col">
+                              <span>Set as Active Version</span>
+                              {notApprover && (
+                                <span className="text-xs text-muted-foreground">
+                                  <Trans>
+                                    Only an approver of this item can make it
+                                    active.
+                                  </Trans>
+                                </span>
+                              )}
+                            </span>
                           </DropdownMenuItem>
                         </ItemChangeNoticeLock>
                         {makeMethod.status === "Active" && (
@@ -480,8 +500,10 @@ const MakeMethodTools = ({
           activeVersion={liveMethod.version}
           isDisabled={
             !permissions.has({ [ITEM_TYPE_PAGES[type]]: "Edit" }) ||
-            isChangeNoticeLocked
+            isChangeNoticeLocked ||
+            notApprover
           }
+          notApprover={notApprover}
           lock={{
             changeNotices: openChangeNotices,
             isLocked: isChangeNoticeLocked
@@ -780,12 +802,15 @@ function DraftMethodNotice({
   draftVersion,
   activeVersion,
   isDisabled,
+  notApprover,
   lock,
   onMakeActive
 }: {
   draftVersion: number;
   activeVersion: number;
   isDisabled: boolean;
+  /** An approval rule covers the item and the user does not approve it. */
+  notApprover: boolean;
   lock: { changeNotices: ChangeNoticeForItem[]; isLocked: boolean };
   onMakeActive: () => void;
 }) {
@@ -819,6 +844,11 @@ function DraftMethodNotice({
               <Trans>Make Active</Trans>
             </Button>
           </ItemChangeNoticeLock>
+          {notApprover && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              <Trans>Only an approver of this item can make it active.</Trans>
+            </p>
+          )}
         </div>
       </AlertDescription>
     </Alert>

@@ -7,7 +7,13 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import { jobStatus } from "@carbon/database/lifecycle";
-import { Badge, Button } from "@carbon/react";
+import {
+  Badge,
+  Button,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -34,6 +40,7 @@ import {
 import type { Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
+import { getMethodEditorLayout } from "~/utils/resizable-panels";
 
 /** A job's shop-floor tables, followed only when the method is a job's. */
 const forJob =
@@ -169,14 +176,23 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       status
     })),
     jobId: root.type === "job" ? document.data.root.scope.jobId : null,
-    jobLive: jobLive?.data ?? null
+    jobLive: jobLive?.data ?? null,
+    layout: getMethodEditorLayout(request)
   };
 }
 
 export default function MethodRoute() {
   const { t } = useLingui();
-  const { root, document, draft, lockReason, jobLive, approval, versions } =
-    useLoaderData<typeof loader>();
+  const {
+    root,
+    document,
+    draft,
+    lockReason,
+    jobLive,
+    approval,
+    versions,
+    layout
+  } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
   const head = document.root;
 
@@ -213,7 +229,11 @@ export default function MethodRoute() {
       persist={!approval.resubmit}
     >
       <Workspace
-        title={head.readableId}
+        title={
+          head.itemName
+            ? `${head.readableId} · ${head.itemName}`
+            : head.readableId
+        }
         status={
           versions.length > 0 ? (
             <VersionPicker versions={versions} current={root.id} />
@@ -232,24 +252,32 @@ export default function MethodRoute() {
         panels={jobLive ? jobMethodPanels : undefined}
         isDisabled={reason !== null}
         lockReason={reason ?? undefined}
+        layout={layout}
         approval={approval.required ? approval : undefined}
         actions={
           <>
             {approval.required && <RequestsButton approval={approval} />}
             <HistoryButton />
-            <Button
-              variant="ghost"
-              leftIcon={<LuArrowLeft />}
-              aria-label={t`Back`}
-              asChild
-            >
-              <Link to={backTo(root, head)}>
-                <span className="hidden @min-[72rem]:inline">
-                  <Trans>Back</Trans>
-                </span>
-              </Link>
-            </Button>
           </>
+        }
+        back={
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                isIcon
+                aria-label={t`Back to ${head.readableId}`}
+                asChild
+              >
+                <Link to={backTo(root, head)}>
+                  <LuArrowLeft className="size-4" aria-hidden />
+                </Link>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <Trans>Back to {head.readableId}</Trans>
+            </TooltipContent>
+          </Tooltip>
         }
       />
     </MethodEditorStoreProvider>

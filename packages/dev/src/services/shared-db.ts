@@ -208,6 +208,10 @@ async function registerStorageTenant(
       anonKey: jwt.anonKey,
       serviceKey: jwt.serviceKey,
       jwtSecret: jwt.secret,
+      // Storage enforces min(global, tenant, bucket). A tenant registered
+      // without one gets Storage's 50 MB default, which would cap the 2.5 GB
+      // FILE_SIZE_LIMIT in docker-compose.shared.yml (backup and CAD uploads).
+      fileSizeLimit: 2_500_000_000,
       databaseUrl: `postgres://supabase_storage_admin:postgres@${SHARED_CONTAINERS.postgres}:5432/${database}`
     })
   });

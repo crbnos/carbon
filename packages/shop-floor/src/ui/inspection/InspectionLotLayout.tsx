@@ -11,8 +11,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  usePaneResize,
-  useViewport
+  usePaneResize
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -24,7 +23,6 @@ import {
   LuEyeOff,
   LuInfo
 } from "react-icons/lu";
-import { useInspectionScreen } from "./context";
 import InspectionMeasurementMatrix from "./InspectionMeasurementMatrix";
 import type {
   InspectionGauge,
@@ -34,88 +32,6 @@ import type {
   InspectionSamplingPlan
 } from "./types";
 import type { InspectionLotState } from "./useInspectionLotState";
-
-/**
- * The desktop header of a lot view, in three zones: where you are (the host's
- * `headerStart`, its `back` link, the lot's number over its item and `detail`,
- * an operation or a work center), its `timers` beside that, and the view's own
- * actions (`children`) at the right, the one filled finishing action last.
- * Phones use the app bar.
- */
-export function InspectionLotHeader({
-  inspection,
-  lot,
-  itemLabel,
-  detail,
-  badge,
-  back,
-  timers,
-  children
-}: {
-  inspection: InspectionLot;
-  lot: InspectionLotState;
-  itemLabel: string | null | undefined;
-  detail?: string | null;
-  /** Marks the operation itself, e.g. a rework or correction. */
-  badge?: ReactNode;
-  /** The host's way back: a link, after `headerStart`. */
-  back?: ReactNode;
-  /** `InspectionTimerButton`s, beside the lot's number. */
-  timers?: ReactNode;
-  children: ReactNode;
-}) {
-  const { isPhone } = useViewport();
-  const { headerStart } = useInspectionScreen();
-  if (isPhone) return null;
-
-  const subtitle = [itemLabel, detail].filter(Boolean).join(" · ");
-
-  return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card px-3 op-max-md:hidden op-lg:px-4">
-      {headerStart || back ? (
-        <>
-          <div className="flex shrink-0 items-center gap-1">
-            {headerStart}
-            {back}
-          </div>
-          <div aria-hidden className="h-8 w-px shrink-0 bg-border" />
-        </>
-      ) : null}
-
-      {/* The lot number and its badges never give way: the column's minimum
-          width is theirs. Only the subtitle does: it may break anywhere (so
-          it adds nothing to that minimum) and is clamped to one line. */}
-      <div className="flex flex-col justify-center">
-        <div className="flex items-center gap-2 [&>*]:shrink-0">
-          <h1 className="whitespace-nowrap text-base font-semibold leading-tight tracking-tight">
-            {inspection.inspectionId}
-          </h1>
-          {/* Below lg the status moves to the progress strip, so the lot
-              number keeps its room beside the labeled actions. */}
-          <Badge
-            variant={lot.statusVariant}
-            className="hidden shrink-0 op-lg:inline-flex"
-          >
-            {lot.statusLabel}
-          </Badge>
-          {badge}
-        </div>
-        {subtitle ? (
-          <p className="line-clamp-1 text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">
-            {subtitle}
-          </p>
-        ) : null}
-      </div>
-
-      {timers ? (
-        <div className="ml-2 flex shrink-0 items-center gap-2">{timers}</div>
-      ) : null}
-
-      <div className="flex-1" />
-      <div className="flex shrink-0 items-center gap-1.5">{children}</div>
-    </header>
-  );
-}
 
 /**
  * The lot's progress under the header: how many samples are in and how many

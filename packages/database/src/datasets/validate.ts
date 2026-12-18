@@ -69,6 +69,7 @@ import type {
   JournalLineSpec,
   MakeMethodSpec,
   MethodChangeRequestSpec,
+  MethodStepSpec,
   ProjectElementLinkSpec,
   ProjectPegSpec,
   ProjectSpec,
@@ -1894,6 +1895,8 @@ export function items(ctx: ValidationCtx): void {
       }
     }
   }
+  for (const method of dataset.items.methods)
+    methodStepsAndCorrections(ctx, method);
   for (const link of dataset.items.supplierLinks) {
     need("supplier", "items.supplierLinks", link.supplier);
     need("item", "items.supplierLinks", link.item);
@@ -2129,6 +2132,187 @@ export function items(ctx: ValidationCtx): void {
           `${where}: revision "${rung}" collides with the active revision of "${spec.item}"`
         );
       }
+    }
+  }
+}
+
+function checkOperationSteps(
+  fail: (message: string) => void,
+  where: string,
+  op: BopOperationSpec
+): Map<string, MethodStepSpec> {
+  const steps = new Map<string, MethodStepSpec>();
+  for (const step of op.steps ?? []) {
+    const at = `${where} step "${step.name}"`;
+    if (steps.has(step.name))
+      fail(`${at}: duplicate step name on the operation`);
+    steps.set(step.name, step);
+    if (step.type === "List" && !step.listValues?.length) {
+      fail(`${at}: a List step needs listValues`);
+    }
+    if (step.type !== "List" && step.listValues !== undefined) {
+      fail(`${at}: listValues on a ${step.type} step`);
+    }
+    const limited = step.minValue !== undefined || step.maxValue !== undefined;
+    if (step.type !== "Measurement" && limited) {
+      fail(`${at}: minValue / maxValue on a ${step.type} step`);
+    }
+    if (
+      step.minValue !== undefined &&
+      step.maxValue !== undefined &&
+      step.minValue > step.maxValue
+    ) {
+      fail(`${at}: minValue is above maxValue`);
+    }
+  }
+  for (const tool of op.tools ?? []) {
+    for (const step of tool.steps ?? []) {
+      if (!steps.has(step)) {
+        fail(
+          `${where} tool "${tool.tool}": step "${step}" is not a step of the operation`
+        );
+      }
+    }
+  }
+  return steps;
+}
+
+/**
+ * Method steps, the parts, kit parts and tools linked to them, and the
+ * corrections their results trigger: each names a step tier 02 can find by
+ * name on the operation it names.
+ */
+export function methodStepsAndCorrections(
+  ctx: ValidationCtx,
+  method: MakeMethodSpec
+): void {
+  const { dataset, fail, need } = ctx;
+  const where = `items.methods "${method.readableId}"`;
+  const stepsByOrder = new Map<number, Map<string, MethodStepSpec>>();
+  for (const op of method.bop) {
+    stepsByOrder.set(
+      op.order,
+      checkOperationSteps(fail, `${where} bop order ${op.order}`, op)
+    );
+  }
+  const stepOf = (at: string, order: number | undefined, step: string) => {
+    if (order === undefined) {
+      fail(`${at}: step "${step}" names no operation`);
+      return undefined;
+    }
+    const found = stepsByOrder.get(order)?.get(step);
+    if (!found) fail(`${at}: "${step}" is not a step of bop order ${order}`);
+    return found;
+  };
+
+  for (const line of method.bom) {
+    const at = `${where} bom "${line.component}"`;
+    for (const step of line.steps ?? []) stepOf(at, line.operation, step);
+    if (line.kit && line.steps?.length) {
+      fail(`${at}: a kit line reaches its steps through uses, not steps`);
+    }
+    if (line.uses === undefined) continue;
+    if (!line.kit) fail(`${at}: uses on a line that is not a kit`);
+    const kitMethod = dataset.items.methods.find(
+      (m) => m.readableId === line.component
+    );
+    const kitParts = new Set(kitMethod?.bom.map((l) => l.component) ?? []);
+    for (const use of line.uses) {
+      const useAt = `${at} use "${use.item}"`;
+      if (!kitParts.has(use.item)) {
+        fail(`${useAt}: not a part of the kit "${line.component}"`);
+      }
+      if (!(use.quantity > 0)) fail(`${useAt}: quantity must be positive`);
+      stepOf(useAt, line.operation, use.step);
+    }
+  }
+
+  const bopOrders = new Set(method.bop.map((op) => op.order));
+  const triggered = new Set<string>();
+  const names = new Set<string>();
+  for (const correction of method.corrections ?? []) {
+    const at = `${where} correction "${correction.name}"`;
+    if (names.has(correction.name)) fail(`${at}: duplicate name on the method`);
+    names.add(correction.name);
+    if (correction.maxAttempts !== undefined && !(correction.maxAttempts > 0)) {
+      fail(`${at}: maxAttempts must be positive`);
+    }
+    const goesBack = correction.returnTo === "Earlier Operation";
+    if (goesBack !== (correction.backTo !== undefined)) {
+      fail(
+        `${at}: backTo goes with (and only with) returnTo "Earlier Operation"`
+      );
+    }
+    if (correction.backTo !== undefined && !bopOrders.has(correction.backTo)) {
+      fail(`${at}: backTo ${correction.backTo} is not a bop order`);
+    }
+    if (correction.triggers.length === 0) fail(`${at}: no triggers`);
+    for (const trigger of correction.triggers) {
+      const triggerAt = `${at} trigger "${trigger.step}"`;
+      if (
+        correction.backTo !== undefined &&
+        correction.backTo >= trigger.operation
+      ) {
+        fail(
+          `${triggerAt}: backTo ${correction.backTo} is not before the trigger's operation ${trigger.operation}`
+        );
+      }
+      const step = stepOf(triggerAt, trigger.operation, trigger.step);
+      // One result suggests one correction (the trigger's unique indexes).
+      const result =
+        "listValue" in trigger
+          ? `${trigger.operation}:${trigger.step}:list:${trigger.listValue}`
+          : `${trigger.operation}:${trigger.step}:measure:${trigger.measurementCondition}`;
+      if (triggered.has(result)) {
+        fail(
+          `${triggerAt}: the same result already suggests another correction`
+        );
+      }
+      triggered.add(result);
+      if (!step) continue;
+      if ("listValue" in trigger) {
+        if (step.type !== "List") {
+          fail(
+            `${triggerAt}: a listValue trigger needs a List step, not ${step.type}`
+          );
+        } else if (!step.listValues?.includes(trigger.listValue)) {
+          fail(
+            `${triggerAt}: "${trigger.listValue}" is not one of the step's listValues`
+          );
+        }
+      } else if (step.type !== "Measurement") {
+        fail(
+          `${triggerAt}: a measurementCondition trigger needs a Measurement step, not ${step.type}`
+        );
+      } else if (
+        trigger.measurementCondition === "Below Minimum"
+          ? step.minValue === undefined
+          : step.maxValue === undefined
+      ) {
+        fail(
+          `${triggerAt}: "${trigger.measurementCondition}" needs the step's ${trigger.measurementCondition === "Below Minimum" ? "minValue" : "maxValue"}`
+        );
+      }
+    }
+    if (correction.operations.length === 0) fail(`${at}: no operations`);
+    const orders = new Set<number>();
+    for (const op of correction.operations) {
+      const opAt = `${at} operation order ${op.order}`;
+      if (orders.has(op.order)) fail(`${opAt}: duplicate order`);
+      orders.add(op.order);
+      need("process", opAt, op.process);
+      if (op.workCenter !== undefined) need("workCenter", opAt, op.workCenter);
+      for (const tool of op.tools ?? []) {
+        if (!ctx.ix.toolIds.has(tool.tool)) {
+          fail(`${opAt}: tool "${tool.tool}" is not an items.tools readableId`);
+        }
+      }
+      if (op.inspectionPlan !== undefined || op.procedure !== undefined) {
+        fail(
+          `${opAt}: a correction's operation takes no inspectionPlan or procedure`
+        );
+      }
+      checkOperationSteps(fail, opAt, op);
     }
   }
 }

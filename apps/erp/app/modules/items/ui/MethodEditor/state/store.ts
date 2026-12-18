@@ -12,6 +12,7 @@ import type {
   MethodLabels,
   MethodRefusal
 } from "../../../items.utils";
+import { conflictField } from "../../../items.utils";
 import {
   type After,
   buildModel,
@@ -19,8 +20,10 @@ import {
   type CreateInput,
   createRow,
   deleteRows,
+  duplicateRow,
   issueKey,
   linkStep,
+  listedOrderAt,
   loadModel,
   type MethodModel,
   moveRows,
@@ -86,6 +89,11 @@ export type MethodEditorState = {
   preview: MethodPreview | null;
   /** The preview's refusals and conflicts by `"{entity}:{lineageId}"`: a row's `RowKey`. */
   issues: ReadonlyMap<string, RowIssues>;
+  /**
+   * The rows the user's last create, move, place or copy put somewhere, so
+   * the tree can show where they landed. UI only: never saved, cleared soon after.
+   */
+  landed: { keys: ReadonlySet<RowKey>; at: number } | null;
 
   /** One undo step: one or more fields of one row. A value equal to the saved one drops the edit. */
   setFields: (key: RowKey, fields: Record<string, unknown>) => void;
@@ -101,8 +109,21 @@ export type MethodEditorState = {
   ) => void;
   /** One undo step: a part or tool onto an operation, and under one of its steps or none. */
   place: (key: RowKey, place: RowPlace) => void;
+  /**
+   * One undo step: a part or tool put at a place in an operation's list of
+   * parts and tools (under `step`, or the operation's own), moving it there
+   * first when `place` says so. Its new `order` is the change.
+   */
+  arrange: (
+    key: RowKey,
+    to: { operation: RowKey; step: RowKey | null },
+    at: { side: "before" | "after"; of: RowKey } | "last",
+    place: RowPlace | null
+  ) => void;
   /** One undo step for all `keys`. */
   remove: (keys: readonly RowKey[]) => void;
+  /** One undo step: a copy of the row right after it, with its children, and under the step it is listed under. Returns the copy's key. */
+  duplicate: (key: RowKey, listedUnder?: RowKey | null) => RowKey | null;
   /** One undo step: links a step to a tool or part of its operation, or sets a part link's quantity. */
   link: (step: RowKey, link: StepLink) => void;
   /** One undo step: takes a link off a step. */
@@ -119,7 +140,14 @@ export type MethodEditorState = {
   addLabels: (labels: Partial<MethodLabels>) => void;
   setPreview: (preview: MethodPreview | null) => void;
   /** A newer saved method under the same changes; the user has been shown what changed. */
-  rebase: (head: MethodDocument) => void;
+  /**
+   * Builds the changes on a newer method. `keepTheirs` names rows whose place
+   * the newer method keeps: this draft's move of each is dropped.
+   */
+  rebase: (
+    head: MethodDocument,
+    keepTheirs?: readonly { entity: string; lineageId: string }[]
+  ) => void;
   /** A commit saved the changes: they are now the head. */
   committed: (head: MethodDocument) => void;
   /** Saves a waiting draft now, before the page is left. */
@@ -129,6 +157,8 @@ export type MethodEditorState = {
 };
 
 const DRAFT_DELAY_MS = 2000;
+/** How long a landed row keeps its mark: as long as the tree's flash. */
+const LANDED_MS = 1000;
 const NO_ISSUES = new Map<string, RowIssues>();
 
 /** The newer names win; names only the older set holds stay. */
@@ -248,6 +278,18 @@ export function createMethodEditorStore({
       changed({ draftState: "pending", ...extra });
     };
     const bumped = () => ({ resetKey: get().resetKey + 1 });
+    let landedTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Marks where rows landed; the mark clears once the tree has shown it. */
+    const land = (keys: readonly (RowKey | null)[]) => {
+      const marked = keys.filter((key): key is RowKey => key !== null);
+      if (marked.length === 0) return;
+      const landed = { keys: new Set(marked), at: Date.now() };
+      set({ landed });
+      clearTimeout(landedTimer);
+      landedTimer = setTimeout(() => {
+        if (get().landed === landed) set({ landed: null });
+      }, LANDED_MS);
+    };
     const run = (command: Command | null) => {
       if (!command) return false;
       past.push(command);
@@ -281,24 +323,48 @@ export function createMethodEditorStore({
       draftState: "idle",
       preview: null,
       issues: NO_ISSUES,
+      landed: null,
 
       setFields: (key, fields) => {
         run(setFields(get().model, key, fields));
       },
       create: (input) => {
         const lineageId = newLineageId();
-        return run(createRow(get().model, input, lineageId))
-          ? rowKey(input.entity, lineageId)
-          : null;
+        if (!run(createRow(get().model, input, lineageId))) return null;
+        const key = rowKey(input.entity, lineageId);
+        land([key]);
+        return key;
       },
       move: (keys, to) => {
-        run(moveRows(get().model, keys, to, { newLineageId }));
+        if (run(moveRows(get().model, keys, to, { newLineageId }))) land(keys);
+      },
+      arrange: (key, to, at, place) => {
+        const m = get().model;
+        const moved = place ? placeRow(m, key, place) : null;
+        const order = listedOrderAt(m, key, to.operation, to.step, at);
+        const ordered = order === null ? null : setFields(m, key, { order });
+        if (!moved && !ordered) return;
+        if (run([...(moved ?? []), ...(ordered ?? [])])) land([key]);
       },
       place: (key, place) => {
-        run(placeRow(get().model, key, place));
+        if (run(placeRow(get().model, key, place))) land([key]);
       },
       remove: (keys) => {
         run(deleteRows(get().model, keys));
+      },
+      duplicate: (key, listedUnder) => {
+        let first: string | null = null;
+        const lineage = () => {
+          const id = newLineageId();
+          first ??= id;
+          return id;
+        };
+        const copy =
+          run(duplicateRow(get().model, key, lineage, listedUnder)) && first
+            ? rowKey(get().model.rows.get(key)!.entity, first)
+            : null;
+        land([copy]);
+        return copy;
       },
       link: (step, link) => {
         run(linkStep(get().model, step, link));
@@ -354,8 +420,30 @@ export function createMethodEditorStore({
         if (next) set({ labels: next });
       },
       setPreview: (preview) => set({ preview, issues: issuesOf(preview) }),
-      rebase: (head) => {
-        const { changes } = toChangeset(get().model);
+      rebase: (head, keepTheirs = []) => {
+        const theirs = new Set(
+          keepTheirs.map((row) => `${row.entity}:${row.lineageId}`)
+        );
+        const changes = toChangeset(get().model).changes.flatMap(
+          (change): MethodChange[] => {
+            if (
+              !("lineageId" in change) ||
+              !theirs.has(`${change.entity}:${change.lineageId}`)
+            )
+              return [change];
+            if (change.op === "move") return [];
+            if (change.op !== "update") return [change];
+            // A reorder of a part or tool is its order field.
+            const fields = Object.fromEntries(
+              Object.entries(change.fields).filter(
+                ([field]) => conflictField(change.entity, field) !== "position"
+              )
+            );
+            return Object.keys(fields).length > 0
+              ? [{ ...change, fields }]
+              : [];
+          }
+        );
         // The user has seen the newer method, so its values are the new base.
         reset(loadModel(head, { changes, baseValues: {} }, newLineageId), {
           head,

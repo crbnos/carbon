@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import type { JSONContent } from "@carbon/react";
 import {
   Badge,
   Button,
@@ -21,8 +22,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Separator,
-  TabsContent,
   ToggleGroup,
   ToggleGroupItem,
   toast
@@ -35,55 +34,40 @@ import {
   type StepType
 } from "@carbon/shop-floor";
 import {
-  Dock,
-  DockActions,
-  DockBody,
-  DockFacts,
-  DockStart,
   type InstructionsConfig,
-  InstructionsProvider,
+  JobOperationRun,
+  joinDetails,
   MentionCard,
   MentionCardFigures,
   MentionCardNote,
   type MentionTarget,
   OPERATOR_SCREEN_CONTAINER,
-  OperationContext,
-  OperationFact,
-  OperationInstructions,
-  OperatorScreen,
-  OperatorScreenHeader,
-  OperatorScreenTabs,
-  PauseButton,
-  PlayButton,
-  StepRow,
-  useMeasurementLimits,
-  WorkTypeToggle
+  ScreenHeaderTimer,
+  useMeasurementLimits
 } from "@carbon/shop-floor/ui";
-import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type FormEvent,
   type ReactNode,
   useCallback,
   useDeferredValue,
+  useEffect,
   useMemo,
   useRef,
   useState
 } from "react";
 import {
   LuCalendarClock,
-  LuChevronLeft,
   LuCircleCheck,
-  LuClipboardCheck,
   LuRotateCcw,
   LuSmartphone,
-  LuSquareUser,
   LuTablet,
   LuTruck
 } from "react-icons/lu";
 import { MethodItemTypeIcon } from "~/components/Icons";
 import { useResizeObserver } from "~/hooks/useResizeObserver";
 import { useItems } from "~/stores";
+import { makeDurations } from "~/utils/duration";
 import { getPrivateUrl } from "~/utils/path";
 import {
   type AssemblyRecordProps,
@@ -200,10 +184,10 @@ export function ShopFloorPane({
 type OperatorOperation = {
   description: string;
   workCenter: string | null;
-  /** Planned times: a timer type shows when its time is above 0. */
-  setupTime: number;
-  laborTime: number;
-  machineTime: number;
+  /** Planned time per work type for the sample quantity, in milliseconds: a timer shows for each above 0. */
+  planned: { setup: number; labor: number; machine: number };
+  /** The whole planned time, in milliseconds. */
+  duration: number;
   workInstruction: Json | null;
   steps: InstructionStep[];
   parameters: InstructionParameter[];
@@ -233,12 +217,24 @@ function readOperation(
     model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
 
   const op = values(opKey);
+  const durations = makeDurations({
+    setupTime: Number(op.setupTime ?? 0) || 0,
+    setupUnit: text(op.setupUnit) || undefined,
+    laborTime: Number(op.laborTime ?? 0) || 0,
+    laborUnit: text(op.laborUnit) || undefined,
+    machineTime: Number(op.machineTime ?? 0) || 0,
+    machineUnit: text(op.machineUnit) || undefined,
+    operationQuantity: SAMPLE_JOB.quantity
+  });
   return {
     description: text(op.description),
     workCenter: workCenters[text(op.workCenterId)] ?? null,
-    setupTime: Number(op.setupTime ?? 0) || 0,
-    laborTime: Number(op.laborTime ?? 0) || 0,
-    machineTime: Number(op.machineTime ?? 0) || 0,
+    planned: {
+      setup: durations.setupDuration,
+      labor: durations.laborDuration,
+      machine: durations.machineDuration
+    },
+    duration: durations.duration,
     workInstruction: json(op.workInstruction),
     // The row key is the id: a step added here has no database id yet.
     steps: children(opKey, "step").map((key, index) => {
@@ -303,6 +299,11 @@ function PreviewStage({
     operations.find((key) => changed?.has(key)) ??
     operations[0] ??
     null;
+  // The editor pane shows the operation on screen: when the preview chose it
+  // (nothing was selected, or the selection left it), select it.
+  useEffect(() => {
+    if (opKey && opKey !== operation) onOperation(opKey);
+  }, [opKey, operation, onOperation]);
   // With unsaved edits: the screen follows a type changed in the editor.
   const operationType = useMethodEditor((s) => {
     const row = opKey ? s.model.rows.get(opKey) : undefined;
@@ -490,12 +491,11 @@ function DeviceStage({
               transform: `scale(${scale})`
             }}
           >
-            {/* The operator layout measures this, not the viewport. The
-                dock's width is the MES's own. */}
+            {/* The operator layout measures this, not the viewport. */}
             <div
               className={cn(
                 OPERATOR_SCREEN_CONTAINER,
-                "h-full w-full overflow-hidden rounded-[1.25rem] bg-card text-foreground [--controls-width:220px]"
+                "h-full w-full overflow-hidden rounded-[1.25rem] bg-card text-foreground"
               )}
             >
               {children}
@@ -554,7 +554,6 @@ function SampleRun({
   const [tab, setTab] = useState("procedure");
   const [records, setRecords] = useState(NO_RECORDS);
   const [labor, setLabor] = useState<SampleLabor>(IDLE_LABOR);
-  const [dockCollapsed, setDockCollapsed] = useState(false);
   const [recording, setRecording] = useState<InstructionStep | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
   const running = useElapsed(labor.since);
@@ -598,235 +597,124 @@ function SampleRun({
     Labor: t`Labor`,
     Machine: t`Machine`
   };
-  // The operation's own times decide which timers it has, as on the MES.
-  const durations = {
-    setupDuration: operation.setupTime,
-    laborDuration: operation.laborTime,
-    machineDuration: operation.machineTime
-  };
-  const durationOf: Record<WorkType, number> = {
-    Setup: operation.setupTime,
-    Labor: operation.laborTime,
-    Machine: operation.machineTime
-  };
-  const available = (["Labor", "Setup", "Machine"] as const).filter(
-    (type) => durationOf[type] > 0
-  );
-  const workType = available.includes(labor.workType)
-    ? labor.workType
-    : (available[0] ?? labor.workType);
   const isRunning = labor.since !== null;
-  const elapsed = labor.banked[workType] + (isRunning ? running : 0);
-  const toggle = () =>
-    setLabor((prev) => toggleLabor({ ...prev, workType }, performance.now()));
+  const elapsedOf = (type: WorkType) =>
+    labor.banked[type] + (isRunning && labor.workType === type ? running : 0);
+  // Each timer starts and pauses on its own; one runs at a time here.
+  const press = (type: WorkType) =>
+    setLabor((prev) => {
+      const now = performance.now();
+      const stopped = prev.since === null ? prev : toggleLabor(prev, now);
+      if (prev.since !== null && prev.workType === type) return stopped;
+      return toggleLabor({ ...stopped, workType: type }, now);
+    });
   const notInPreview = () =>
     toast.info(t`The operator's other actions are not in the preview.`);
 
   const item = labels.items[itemId];
-  const done = operation.steps.filter((step) => records.has(step.id)).length;
-  const stepCount = operation.steps.length;
+  const itemNumber = item?.readableIdWithRevision ?? SAMPLE_JOB.item;
   const { quantity } = SAMPLE_JOB;
+  const elapsed = {
+    setup: elapsedOf("Setup"),
+    labor: elapsedOf("Labor"),
+    machine: elapsedOf("Machine")
+  };
+  const due = {
+    icon: <LuCalendarClock className="text-muted-foreground" />,
+    label: t`Due in 3 days`,
+    overdue: false
+  };
+  const materials = useOperationMaterials(opKey);
 
   return (
-    <OperatorScreen value={tab} onValueChange={setTab} className="h-full">
-      <div className="[grid-area:header] flex min-w-0 flex-col">
-        <OperatorScreenHeader
-          leading={
-            // The MES chrome, inert: the preview has nowhere to go back to.
-            <Button
-              variant="ghost"
-              leftIcon={<LuChevronLeft />}
-              className="pl-2"
-              isDisabled
-            >
-              <Trans>Schedule</Trans>
-            </Button>
-          }
-        >
-          <OperatorScreenTabs modelDisabled />
-        </OperatorScreenHeader>
-      </div>
-
-      <OperationContext
-        className="[grid-area:context]"
-        leading={
-          <span className="shrink-0 font-semibold op-max-md:hidden">
-            {SAMPLE_JOB.readableId}
-          </span>
-        }
-      >
-        <OperationFact
-          icon={<LuSquareUser className="text-muted-foreground" />}
-          label={t`Customer:`}
-          className="op-max-md:order-3"
-        >
-          {SAMPLE_JOB.customer}
-        </OperationFact>
-        {operation.description && (
-          <OperationFact
-            icon={<LuClipboardCheck className="text-muted-foreground" />}
-            className="op-max-md:order-4"
-          >
-            {operation.description}
-          </OperationFact>
-        )}
-        <OperationFact
-          icon={
-            <span
-              className={cn(
-                "size-2 rounded-full",
-                isRunning ? "bg-emerald-500" : "bg-blue-500"
-              )}
+    <>
+      <JobOperationRun
+        tab={tab}
+        onTabChange={setTab}
+        className="h-full"
+        title={SAMPLE_JOB.readableId}
+        subtitle={joinDetails(itemNumber, operation.description)}
+        // The MES chrome, inert: the preview has nowhere to go back to.
+        back={{ label: t`Schedule` }}
+        planned={operation.planned}
+        elapsed={elapsed}
+        active={{
+          setup: isRunning && labor.workType === "Setup",
+          labor: isRunning && labor.workType === "Labor",
+          machine: isRunning && labor.workType === "Machine"
+        }}
+        renderTimer={(type) => {
+          const key = type.toLowerCase() as Lowercase<WorkType>;
+          return (
+            <ScreenHeaderTimer
+              key={type}
+              active={isRunning && labor.workType === type}
+              elapsedMs={elapsed[key]}
+              label={workTypeLabels[type]}
+              onClick={() => press(type)}
             />
-          }
-          className="shrink-0 op-max-md:order-1"
-        >
-          {isRunning ? t`In Progress` : t`Ready`}
-        </OperationFact>
-        <OperationFact
-          icon={<LuCalendarClock className="text-muted-foreground" />}
-          className="shrink-0 op-max-md:order-2"
-        >
-          {t`Due in 3 days`}
-        </OperationFact>
-      </OperationContext>
-      <Separator className="[grid-area:sep]" />
-
-      <TabsContent
-        value="details"
-        className="[grid-area:main] mt-0 h-full min-h-0 overflow-y-auto"
-      >
-        <div className="flex flex-col gap-4 p-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <p className="truncate text-lg font-semibold">
-                {item?.name ?? SAMPLE_JOB.item}
-              </p>
-              {operation.workCenter && (
-                <p className="text-sm text-muted-foreground">
-                  {operation.workCenter}
-                </p>
-              )}
-            </div>
-            <p className="shrink-0 text-lg font-semibold tabular-nums">
-              <Trans>0 of {quantity}</Trans>
-            </p>
-          </div>
-          {operation.steps.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="text-sm text-muted-foreground">
-                <Trans>
-                  {done} of {stepCount} steps complete
-                </Trans>
-              </p>
-              <InstructionsProvider {...config}>
-                <div className="rounded-lg border">
-                  {operation.steps.map((step, index) => (
-                    <StepRow
-                      key={step.id}
-                      step={step}
-                      stepNumber={index + 1}
-                      className={
-                        index === operation.steps.length - 1
-                          ? "border-none"
-                          : ""
-                      }
-                    >
-                      <RecordedValue
-                        step={step}
-                        record={records.get(step.id)}
-                      />
-                    </StepRow>
-                  ))}
-                </div>
-              </InstructionsProvider>
-            </div>
-          )}
-        </div>
-      </TabsContent>
-      <TabsContent
-        value="model"
-        className="[grid-area:main] mt-0 h-full min-h-0"
+          );
+        }}
+        quantity={{ complete: 0, target: quantity, reworked: 0, scrapped: 0 }}
+        // The sample job makes nothing: there is no quantity to log.
+        logCompletedDisabled
+        onLogCompleted={notInPreview}
+        actions={{
+          onScrap: notInPreview,
+          onRework: notInPreview,
+          onScrapParts: notInPreview,
+          onQualityIssue: notInPreview,
+          onNeedMaterial: notInPreview,
+          onMaintenance: operation.workCenter ? notInPreview : undefined,
+          onFinish: notInPreview
+        }}
+        facts={{
+          customer: SAMPLE_JOB.customer,
+          description: operation.description,
+          status: {
+            icon: (
+              <span
+                className={cn(
+                  "size-2 rounded-full",
+                  isRunning ? "bg-emerald-500" : "bg-blue-500"
+                )}
+              />
+            ),
+            label: isRunning ? t`In Progress` : t`Ready`
+          },
+          plannedDurationMs: operation.duration,
+          due
+        }}
+        workInstruction={operation.workInstruction as JSONContent | null}
+        procedure={(render) =>
+          render({
+            steps: operation.steps,
+            parameters: operation.parameters,
+            instructions: config,
+            recordSet: { index: 0 }
+          })
+        }
+        renderMention={renderMention}
+        renderRecordedValue={(step, className) => (
+          <RecordedValue
+            step={step}
+            record={records.get(step.id)}
+            className={className}
+          />
+        )}
+        summary={{
+          title: operation.description,
+          itemId: itemNumber,
+          timePerPieceMs: elapsed.setup + elapsed.labor + elapsed.machine,
+          completed: 0,
+          target: quantity,
+          scrapped: 0,
+          due
+        }}
+        materials={
+          materials ? { content: materials, onIssue: notInPreview } : undefined
+        }
       />
-      <TabsContent
-        value="procedure"
-        className="[grid-area:main] mt-0 flex h-full min-h-0"
-      >
-        <OperationInstructions
-          {...config}
-          steps={operation.steps}
-          parameters={operation.parameters}
-          workInstruction={operation.workInstruction}
-        />
-      </TabsContent>
-      <TabsContent
-        value="chat"
-        className="[grid-area:main] mt-0 flex h-full min-h-0 items-center justify-center p-6 text-sm text-muted-foreground"
-      >
-        <Trans>No notes on this operation yet.</Trans>
-      </TabsContent>
-
-      <Dock
-        className="[grid-area:dock]"
-        collapsed={dockCollapsed}
-        onCollapsedChange={setDockCollapsed}
-      >
-        <DockBody>
-          <DockFacts
-            workCenter={operation.workCenter}
-            item={item?.readableIdWithRevision ?? SAMPLE_JOB.item}
-          />
-          <WorkTypeToggle
-            active={{
-              setup: isRunning && workType === "Setup",
-              labor: isRunning && workType === "Labor",
-              machine: isRunning && workType === "Machine"
-            }}
-            operation={durations}
-            value={workType}
-            onChange={(next) =>
-              // A running timer keeps its type until it is paused.
-              !isRunning &&
-              setLabor((prev) => ({ ...prev, workType: next as WorkType }))
-            }
-            className="min-w-0 flex-1 op-lg:flex-none op-max-md:basis-full"
-          />
-          <DockStart
-            running={
-              isRunning
-                ? {
-                    workType: workTypeLabels[workType],
-                    elapsed: formatDurationMilliseconds(elapsed, {
-                      style: "short"
-                    })
-                  }
-                : null
-            }
-            idleLabel={t`Start ${workTypeLabels[workType].toLowerCase()}`}
-          >
-            {isRunning ? (
-              <PauseButton
-                type="button"
-                workType={workTypeLabels[workType]}
-                onClick={toggle}
-              />
-            ) : (
-              <PlayButton
-                type="button"
-                workType={workTypeLabels[workType]}
-                onClick={toggle}
-              />
-            )}
-          </DockStart>
-          <DockActions
-            complete="log"
-            // The sample job makes nothing: there is no quantity to log.
-            completeDisabled
-            onComplete={notInPreview}
-            onMore={notInPreview}
-          />
-        </DockBody>
-      </Dock>
 
       {recording && (
         <RecordModal
@@ -840,7 +728,74 @@ function SampleRun({
           }}
         />
       )}
-    </OperatorScreen>
+    </>
+  );
+}
+
+/**
+ * The Details tab's materials: the operation's parts and tools on the
+ * method, with their quantity. None: the screen's empty state.
+ */
+function useOperationMaterials(opKey: RowKey) {
+  const labels = useLabels();
+  const model = useMethodEditor((s) => s.model);
+  const version = useMethodEditor((s) => s.version);
+  const rows = useMemo(
+    () => {
+      const keys = (entity: "material" | "tool") =>
+        model.children.get(groupKey(opKey, entity)) ?? EMPTY_KEYS;
+      return [
+        ...keys("material").map((key) => ({ key, field: "itemId" as const })),
+        ...keys("tool").map((key) => ({ key, field: "toolId" as const }))
+      ].flatMap(({ key, field }) => {
+        const row = model.rows.get(key);
+        if (!row) return [];
+        const v = rowValues(row, model.edits.get(key));
+        const id = text(v[field]);
+        return [
+          {
+            key,
+            itemId: id,
+            quantity: typeof v.quantity === "number" ? v.quantity : 1,
+            unit: text(v.unitOfMeasureCode) || null
+          }
+        ];
+      });
+    },
+    // `model` changes in place; `version` moves with each change.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [model, version, opKey]
+  );
+  if (rows.length === 0) return null;
+  return (
+    <div className="w-full overflow-hidden rounded-lg border bg-card">
+      {rows.map((row, index) => {
+        const label = labels.items[row.itemId];
+        return (
+          <div
+            key={row.key}
+            className={cn(
+              "flex items-center justify-between gap-4 px-4 py-3",
+              index < rows.length - 1 && "border-b"
+            )}
+          >
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-medium">
+                {label?.name ?? row.itemId}
+              </span>
+              {label?.readableIdWithRevision && (
+                <span className="truncate text-sm text-muted-foreground">
+                  {label.readableIdWithRevision}
+                </span>
+              )}
+            </div>
+            <span className="shrink-0 tabular-nums">
+              {row.quantity} {row.unit ?? label?.unitOfMeasureCode ?? ""}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -934,44 +889,34 @@ function PreviewMention({
   );
 }
 
-/** Beside a step on the Details tab: what was recorded, by whom. */
+/** Under a step: what the sample operator recorded, as the MES shows it. */
 function RecordedValue({
   step,
-  record
+  record,
+  className
 }: {
   step: InstructionStep;
   record: SampleRecord | undefined;
+  className?: string;
 }) {
   if (!record) return null;
-  const operatorName = SAMPLE_JOB.operator.name;
   const outOfRange =
     record.numericValue != null &&
     !measurementInRange(record.numericValue, step);
   return (
-    <div className="ml-auto flex min-w-0 flex-col items-end text-right">
-      <span
-        className={cn(
-          "text-sm font-medium",
-          outOfRange ? "text-red-500" : "text-emerald-500"
-        )}
-      >
-        {step.type === "Task" ? (
+    <div className={cn("truncate font-medium", className)}>
+      {step.type === "Task" ? (
+        <span className="inline-flex items-center gap-1 text-sm text-emerald-500">
+          <LuCircleCheck aria-hidden />
           <Trans>Completed</Trans>
-        ) : record.numericValue != null ? (
-          `${record.numericValue} ${step.unitOfMeasureCode ?? ""}`
-        ) : (
-          record.value
-        )}
-        {outOfRange && (
-          <>
-            {" · "}
-            <Trans>out of range</Trans>
-          </>
-        )}
-      </span>
-      <span className="text-xs text-muted-foreground">
-        <Trans>{operatorName} · just now</Trans>
-      </span>
+        </span>
+      ) : (
+        <p className={cn("text-sm", outOfRange && "text-red-500")}>
+          {record.numericValue != null
+            ? `${record.numericValue} ${step.unitOfMeasureCode ?? ""}`
+            : record.value}
+        </p>
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   methodCorrectionEditRefusal,
   upsertMethodCorrection
 } from "~/modules/items/items.service";
+import { SERVICE_RULE_ERROR_CODE } from "~/utils/supabase";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
@@ -70,6 +71,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     companyId,
     updatedBy: userId
   });
+  // A refused operation to go back to is the picker's error.
+  if (updated.error?.code === SERVICE_RULE_ERROR_CODE) {
+    return validationError({
+      fieldErrors: { targetMethodOperationId: updated.error.message }
+    });
+  }
   if (updated.error) {
     return data(
       { id: null },

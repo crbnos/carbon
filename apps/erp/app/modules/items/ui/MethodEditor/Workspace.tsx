@@ -21,7 +21,7 @@ import {
   useShortcutKeyMap
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { LuListTree, LuMonitorPlay, LuRedo2, LuUndo2 } from "react-icons/lu";
 import { useBeforeUnload } from "react-router";
 import { METHOD_EDITOR_SHORTCUTS } from "~/shortcuts";
@@ -62,13 +62,19 @@ export function Workspace({
   isDisabled,
   lockReason,
   actions,
+  back,
+  layout,
   panels = NO_PANELS,
   approval
 }: {
-  /** The record's readable id. */
+  /** The record's readable id and the name of what it makes. */
   title: string;
   /** "Version 2 · Draft", from the route that knows the root's lifecycle. */
   status: ReactNode;
+  /** Leaves the editor for the record it belongs to: the first thing in the title row. */
+  back?: ReactNode;
+  /** The pane sizes this browser last left, from its cookie. */
+  layout?: number[];
   isDisabled: boolean;
   /** Why the method cannot be edited, shown when `isDisabled`. */
   lockReason?: string;
@@ -93,6 +99,11 @@ export function Workspace({
     primary === null || primary.startsWith("operation:")
       ? primary
       : (s.model.parent.get(primary) ?? null)
+  );
+
+  const selectOperation = useCallback(
+    (operation: RowKey) => select([operation]),
+    [select]
   );
 
   useBeforeUnload(() => void store.getState().flush());
@@ -129,10 +140,11 @@ export function Workspace({
     <TypingProvider>
       <div className="flex h-full min-h-0 flex-col bg-card">
         {/* One row: the title truncates, and below a wide pane the secondary actions drop their labels. */}
-        <header className="@container flex items-center gap-3 border-b border-border px-4 py-2.5">
-          <div className="flex min-w-0 flex-1 items-baseline gap-x-2">
+        <header className="@container flex items-center gap-3 border-b border-border py-2.5 pr-4 pl-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-x-2">
+            {back}
             <Heading size="h3" className="min-w-0 truncate whitespace-nowrap">
-              <Trans>{title} · How it is made</Trans>
+              {title}
             </Heading>
             <span className="shrink-0">{status}</span>
           </div>
@@ -181,12 +193,13 @@ export function Workspace({
 
         <div className="min-h-0 flex-1">
           <WorkspaceSplit
+            layout={layout}
             focusEditor={primary !== null}
             list={
               previewing ? (
                 <ShopFloorPane
                   operation={previewOperation}
-                  onOperation={(operation) => select([operation])}
+                  onOperation={selectOperation}
                   toolbar={
                     <>
                       <CollapsePaneButton pane="list" />

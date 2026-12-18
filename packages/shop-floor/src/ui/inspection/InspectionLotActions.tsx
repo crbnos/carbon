@@ -2,95 +2,49 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Button, ClientOnly, cn } from "@carbon/react";
-import { formatClock } from "@carbon/utils/duration";
+import { Button, cn } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type {
-  ButtonHTMLAttributes,
-  ComponentProps,
-  ReactNode,
-  Ref
-} from "react";
-import { forwardRef } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import {
   LuCheck,
   LuCheckCheck,
   LuContrast,
   LuEllipsisVertical,
-  LuPause,
-  LuPlay,
   LuScan,
   LuX
 } from "react-icons/lu";
-
-/**
- * Colors for a timer toggle that isn't the big round `PlayButton` /
- * `PauseButton`: green to start, red to pause, the same as those.
- */
-export function timerToggleColor(running: boolean) {
-  return running
-    ? "bg-red-500 text-white hover:bg-red-600"
-    : "bg-emerald-500 text-white hover:bg-emerald-600";
-}
-
-const actionTone = {
-  default: "text-foreground/80 hover:bg-accent hover:text-foreground",
-  // The screen's finishing action: the one filled green control.
-  complete:
-    "bg-emerald-600 px-4 text-white shadow-sm hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500",
-  danger:
-    "text-red-600 hover:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/15",
-  warning:
-    "text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
-  success:
-    "text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
-} as const;
-
-/**
- * A lot header action: a 40px rounded control, an icon and a label. Without
- * a label it is a square icon button (give it an aria-label). The MES
- * work-screen header's `MesHeaderAction`, for a host that is not the MES.
- */
-export const InspectionHeaderAction = forwardRef<
-  HTMLButtonElement,
-  ComponentProps<"button"> & {
-    icon?: ReactNode;
-    tone?: keyof typeof actionTone;
-  }
->(function InspectionHeaderAction(
-  { icon, tone = "default", className, children, type = "button", ...props },
-  ref
-) {
-  return (
-    <button
-      ref={ref}
-      // oxlint-disable-next-line react/button-has-type -- the caller's type, "button" by default
-      type={type}
-      {...props}
-      className={cn(
-        "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,scale] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
-        actionTone[tone],
-        !children && "w-10 px-0",
-        className
-      )}
-    >
-      {icon}
-      {children}
-    </button>
-  );
-});
+import {
+  completeButtonClass,
+  ScreenBottomBar,
+  ScreenHeaderAction
+} from "../ScreenHeader";
 
 /** A lot verdict the operator can press, and whether it is open to them now. */
 export type InspectionLotAction = { onPress: () => void; disabled: boolean };
 
 /**
- * The lot's actions at the right of the desktop header: Add Sample, Reject,
- * Partial, Accept, more actions, then Complete passed, the one filled
- * finishing action, last. The host passes what each does; `completePassed`
- * is its own control, drawn with `CompletePassedButton`. The timers go in
- * `InspectionLotHeader`'s `timers`.
+ * Add Sample: absent when the lot cannot take another sample. `prompt` marks
+ * it while the plan's samples are short.
+ */
+export type InspectionAddSample = { onPress: () => void; prompt: boolean };
+
+/**
+ * What the lot screen is for:
+ *   - `operation`: a job operation's lot. Timers, Partial, the More sheet,
+ *     and Complete passed as the one finishing action. Add Sample sits in the
+ *     header from `op-lg` only; below it the host's More sheet has it.
+ *   - `verdict`: a receipt or manual lot. No operation around it, so Accept
+ *     is the finishing action and Add Sample stays in the bars.
+ */
+export type InspectionRunMode = "operation" | "verdict";
+
+/**
+ * The lot's actions at the right of the desktop header, the one filled
+ * finishing action last: Complete passed for an `operation`, Accept for a
+ * `verdict`.
  */
 export function InspectionLotActions({
+  mode,
   addSample,
   completePassed,
   reject,
@@ -98,31 +52,36 @@ export function InspectionLotActions({
   accept,
   onMore
 }: {
-  /** Absent when the lot cannot take another sample. `prompt` marks it while the plan's samples are short. */
-  addSample: { onPress: () => void; prompt: boolean } | null;
+  mode: InspectionRunMode;
+  addSample: InspectionAddSample | null;
   completePassed?: ReactNode;
   reject: InspectionLotAction;
   /** Absent until every unit has a verdict and both outcomes are there. */
   partial: InspectionLotAction | null;
   accept: InspectionLotAction;
-  onMore: () => void;
+  onMore?: () => void;
 }) {
   const { t } = useLingui();
+  const isOperation = mode === "operation";
   return (
     <>
       {addSample ? (
-        <InspectionHeaderAction
+        <ScreenHeaderAction
           icon={<LuScan />}
+          title={t`Add Sample`}
+          aria-label={t`Add Sample`}
           onClick={addSample.onPress}
           className={cn(
-            "hidden op-lg:inline-flex",
+            isOperation && "hidden op-lg:inline-flex",
             addSample.prompt && "text-primary"
           )}
         >
-          <Trans>Add Sample</Trans>
-        </InspectionHeaderAction>
+          <span className="hidden op-lg:inline">
+            <Trans>Add Sample</Trans>
+          </span>
+        </ScreenHeaderAction>
       ) : null}
-      <InspectionHeaderAction
+      <ScreenHeaderAction
         tone="danger"
         title={t`Reject`}
         aria-label={t`Reject`}
@@ -133,9 +92,9 @@ export function InspectionLotActions({
         <span className="hidden op-lg:inline">
           <Trans>Reject</Trans>
         </span>
-      </InspectionHeaderAction>
+      </ScreenHeaderAction>
       {partial ? (
-        <InspectionHeaderAction
+        <ScreenHeaderAction
           tone="warning"
           title={t`Partial`}
           aria-label={t`Partial`}
@@ -146,10 +105,10 @@ export function InspectionLotActions({
           <span className="hidden op-lg:inline">
             <Trans>Partial</Trans>
           </span>
-        </InspectionHeaderAction>
+        </ScreenHeaderAction>
       ) : null}
-      <InspectionHeaderAction
-        tone="success"
+      <ScreenHeaderAction
+        tone={isOperation ? "success" : "complete"}
         title={t`Accept`}
         aria-label={t`Accept`}
         icon={<LuCheck />}
@@ -159,23 +118,24 @@ export function InspectionLotActions({
         <span className="hidden op-lg:inline">
           <Trans>Accept</Trans>
         </span>
-      </InspectionHeaderAction>
-      <InspectionHeaderAction
-        aria-label={t`More actions`}
-        icon={<LuEllipsisVertical />}
-        onClick={onMore}
-      />
+      </ScreenHeaderAction>
+      {onMore ? (
+        <ScreenHeaderAction
+          aria-label={t`More actions`}
+          icon={<LuEllipsisVertical />}
+          onClick={onMore}
+        />
+      ) : null}
       {completePassed}
     </>
   );
 }
 
 /**
- * Phones: the lot actions as labelled 48px buttons in thumb reach, at the
- * bottom of the screen. The host renders it only on a phone and passes the
- * bottom bar's ref.
+ * Below `op-md`: the lot's verdicts as labelled 48px buttons in thumb reach,
+ * Complete passed on a row of its own above them.
  */
-export function InspectionLotPhoneBar({
+export function InspectionLotBottomBar({
   barRef,
   completePassed,
   reject,
@@ -190,14 +150,12 @@ export function InspectionLotPhoneBar({
   accept: InspectionLotAction;
 }) {
   return (
-    <div
-      ref={barRef}
-      data-mes-bottom-bar
-      className="flex shrink-0 flex-wrap gap-2 border-t border-border bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] op-md:hidden [&>button]:min-w-0 [&>button]:flex-1"
-    >
+    <ScreenBottomBar barRef={barRef} className="flex-wrap">
       {/* Its label carries a count, so it takes a row of its own. */}
       {completePassed ? (
-        <div className="basis-full [&>*]:w-full">{completePassed}</div>
+        <div style={{ flexBasis: "100%" }} className="[&>*]:w-full">
+          {completePassed}
+        </div>
       ) : null}
       <Button
         size="lg"
@@ -205,7 +163,7 @@ export function InspectionLotPhoneBar({
         leftIcon={<LuX />}
         isDisabled={reject.disabled}
         onClick={reject.onPress}
-        className="h-12 text-red-600 dark:text-red-400"
+        className="text-red-600 dark:text-red-400"
       >
         <span className="truncate">
           <Trans>Reject</Trans>
@@ -218,7 +176,7 @@ export function InspectionLotPhoneBar({
           leftIcon={<LuContrast />}
           onClick={partial.onPress}
           isDisabled={partial.disabled}
-          className="h-12 text-amber-600 dark:text-amber-400"
+          className="text-amber-600 dark:text-amber-400"
         >
           <span className="truncate">
             <Trans>Partial</Trans>
@@ -230,13 +188,12 @@ export function InspectionLotPhoneBar({
         leftIcon={<LuCheck />}
         isDisabled={accept.disabled}
         onClick={accept.onPress}
-        className="h-12"
       >
         <span className="truncate">
           <Trans>Accept</Trans>
         </span>
       </Button>
-    </div>
+    </ScreenBottomBar>
   );
 }
 
@@ -275,7 +232,7 @@ export function CompletePassedButton({
         leftIcon={<LuCheckCheck />}
         onClick={onClick}
         // The phone bar's filled green finishing button.
-        className="h-12 w-full bg-none bg-emerald-600 text-white hover:bg-emerald-700"
+        className={cn("h-12 w-full", completeButtonClass)}
       >
         <span className="truncate">{label}</span>
       </Button>
@@ -283,7 +240,7 @@ export function CompletePassedButton({
   }
 
   return (
-    <InspectionHeaderAction
+    <ScreenHeaderAction
       type={type}
       tone="complete"
       disabled={busy}
@@ -301,97 +258,6 @@ export function CompletePassedButton({
           {count}
         </span>
       </span>
-    </InspectionHeaderAction>
-  );
-}
-
-/**
- * One work type's timer in the lot header: a clock pill that is its own
- * start/pause button. Idle it is neutral with a green play disc; running it
- * is tinted red with a pause disc and a live dot, so the one filled green
- * control on the bar stays the finishing action. The host wraps it in the
- * form that posts the press; `type` and `onClick` reach the button.
- */
-export function InspectionTimerButton({
-  workTypeLabel,
-  active,
-  elapsedMs,
-  disabled,
-  elapsedId,
-  buttonRef,
-  type = "submit",
-  onClick
-}: {
-  workTypeLabel: string;
-  /** Running, or about to be: the host passes its optimistic state. */
-  active: boolean;
-  elapsedMs: number;
-  disabled: boolean;
-  /** The id of the elapsed time, which describes the button. */
-  elapsedId: string;
-  buttonRef?: Ref<HTMLButtonElement>;
-  type?: ButtonHTMLAttributes<HTMLButtonElement>["type"];
-  onClick?: () => void;
-}) {
-  const { t } = useLingui();
-  return (
-    <button
-      ref={buttonRef}
-      disabled={disabled}
-      onClick={onClick}
-      // oxlint-disable-next-line react/button-has-type -- the host's form decides: submit in the MES
-      type={type}
-      aria-label={
-        active
-          ? t`Pause ${workTypeLabel} timer`
-          : t`Start ${workTypeLabel} timer`
-      }
-      // The elapsed time, which the label above replaces as the name.
-      aria-describedby={elapsedId}
-      className={cn(
-        "group inline-flex h-10 shrink-0 items-center gap-2.5 rounded-full border py-1 pl-1 pr-4 transition-[background-color,border-color,scale] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 op-max-md:mr-1.5 op-max-md:pr-3",
-        active
-          ? "border-red-500/30 bg-red-500/10 text-red-700 hover:bg-red-500/15 dark:text-red-300"
-          : "border-border bg-card text-foreground hover:bg-accent"
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-colors",
-          active
-            ? "bg-red-500 group-hover:bg-red-600"
-            : "bg-emerald-600 group-hover:bg-emerald-700"
-        )}
-      >
-        {active ? (
-          <LuPause className="size-3.5 fill-current" />
-        ) : (
-          <LuPlay className="ml-0.5 size-3.5 fill-current" />
-        )}
-      </span>
-      <span className="flex flex-col items-start leading-none">
-        <span
-          id={elapsedId}
-          className="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums"
-        >
-          {/* The clock moves between the server render and hydration, so the
-              elapsed time is only rendered in the browser. */}
-          <ClientOnly fallback={formatClock(0)}>
-            {() => formatClock(elapsedMs)}
-          </ClientOnly>
-          {/* The running state, read with the elapsed time. */}
-          <span className="sr-only">
-            {active ? t`, running` : t`, not running`}
-          </span>
-        </span>
-        <span className="mt-0.5 flex items-center gap-1 text-[0.625rem] font-medium uppercase tracking-wider opacity-70">
-          {active ? (
-            <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
-          ) : null}
-          {workTypeLabel}
-        </span>
-      </span>
-    </button>
+    </ScreenHeaderAction>
   );
 }

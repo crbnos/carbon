@@ -2,11 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type {
-  SampleLabor,
-  SampleRecord,
-  WorkType
-} from "./ShopFloorPreview.sample";
+import type { TimedEvent } from "@carbon/shop-floor";
+import { parseAbsolute, type ZonedDateTime } from "@internationalized/date";
+import type { SampleRecord, WorkType } from "./ShopFloorPreview.sample";
 
 /** The sample job's records of an assembly, by unit and then step. */
 export type UnitRecords = ReadonlyMap<
@@ -32,23 +30,34 @@ export function withRecord(
 }
 
 /**
- * Presses one work type's header timer: pauses it when it runs, else starts
- * it, ending any other running type first (the MES clocks one type at a time).
+ * Presses one work type's header timer at `at`: ends the running event, and
+ * starts one of the pressed type unless it was the one running (the MES
+ * clocks one type at a time).
  */
 export function pressTimer(
-  labor: SampleLabor,
+  events: readonly TimedEvent[],
   workType: WorkType,
-  now: number
-): SampleLabor {
-  const running = labor.since !== null;
-  const banked = running
-    ? {
-        ...labor.banked,
-        [labor.workType]:
-          labor.banked[labor.workType] + now - (labor.since ?? now)
-      }
-    : labor.banked;
-  if (running && labor.workType === workType)
-    return { workType, since: null, banked };
-  return { workType, since: now, banked };
+  at: ZonedDateTime
+): TimedEvent[] {
+  const stamp = at.toAbsoluteString();
+  const open = events.find((event) => !event.endTime);
+  const ended = events.map((event) =>
+    event === open
+      ? {
+          ...event,
+          endTime: stamp,
+          // Seconds, as a production event stores it.
+          duration:
+            Math.max(
+              0,
+              at.compare(parseAbsolute(event.startTime, at.timeZone))
+            ) / 1000
+        }
+      : event
+  );
+  if (open?.type === workType) return ended;
+  return [
+    ...ended,
+    { id: `sample-${events.length}`, type: workType, startTime: stamp }
+  ];
 }

@@ -4,18 +4,16 @@
 
 import { Hidden, ValidatedForm } from "@carbon/form";
 import {
-  cn,
   hasOpenDialog,
   isBareKeyForAnotherControl,
-  TooltipProvider,
   useShortcutKeys
 } from "@carbon/react";
+import { ScreenHeaderTimer } from "@carbon/shop-floor/ui";
 import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
-import type { ComponentProps, MouseEvent, ReactNode } from "react";
+import type { ComponentProps, MouseEvent } from "react";
 import { useEffect, useMemo, useRef } from "react";
 import { useFetcher } from "react-router";
-import { MesHeaderTimer } from "#/components/MesHeader";
 import type { OutOfOrderRefusal, productionEventType } from "#/services/models";
 import { productionEventValidator } from "#/services/models";
 import type {
@@ -26,27 +24,6 @@ import type {
 import { START_STOP_SHORTCUT } from "#/shortcuts";
 import { path } from "#/utils/path";
 import { useTimerGate } from "../hooks/useTimerGate";
-
-export function Times({
-  children,
-  className
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <TooltipProvider>
-      <div
-        className={cn(
-          "min-w-0 border-t bg-background/95 px-4 py-2.5 max-md:py-1.5 backdrop-blur supports-[backdrop-filter]:bg-background/60 lg:px-6",
-          className
-        )}
-      >
-        {children}
-      </div>
-    </TooltipProvider>
-  );
-}
 
 const startStopFormId = "start-stop-form";
 export function StartStopButton({
@@ -212,7 +189,7 @@ export function StartStopButton({
         {Object.entries(fields).map(([name, value]) => (
           <Hidden key={name} name={name} value={value} />
         ))}
-        <MesHeaderTimer
+        <ScreenHeaderTimer
           ref={startStopRef}
           type={isActive && gate.asksPauseReason ? "button" : "submit"}
           data-testid={testId}

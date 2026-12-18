@@ -26,7 +26,7 @@ import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { nanoid } from "nanoid";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { Submit, TextArea } from "~/components/Form";
 import { usePeople } from "~/stores";
@@ -35,25 +35,35 @@ import { methodCommitMessageValidator } from "../../items.models";
 import {
   METHOD_ROW_ENTITIES,
   type MethodCommitPreview,
+  type MethodConflict,
   type MethodConflictValues,
+  type MethodLabels,
   type MethodRowEntity
 } from "../../items.utils";
 import { mergeTargetBody, postMethodJson } from "./change-requests";
-import { ChangeStoryView, type StoryMode, useValueText } from "./ChangeStory";
+import {
+  ChangeStoryView,
+  type StoryMode,
+  usePlaceText,
+  useValueText
+} from "./ChangeStory";
 import { ChangesAndFlow, useFlowWarnings } from "./MethodFlow";
 import {
   fieldSpec,
+  placeOfRow,
   type ReviewContext,
+  type ReviewRow,
   reviewContext,
   reviewGroups,
-  reviewValue
+  reviewValue,
+  rowNameOf
 } from "./review-diff";
 import {
   useChangeCounts,
   useMethodEditor,
   useMethodEditorStore
 } from "./state/hooks";
-import { rowKey } from "./state/model";
+import { buildModel, type MethodModel, rowKey, rowValues } from "./state/model";
 import { fetchHead } from "./state/reload";
 import {
   NEW_VERSION,
@@ -95,6 +105,13 @@ const NO_APPROVAL: MethodApproval = {
 };
 
 const messageOf = (body: unknown) => (body as ErrorBody)?.error?.message;
+
+/** A 409 from saves made after the base that change none of the same fields. */
+const isOnlyNewer = (body: unknown) => {
+  const details = (body as { error?: { details?: { conflicts?: unknown } } })
+    ?.error?.details;
+  return Array.isArray(details?.conflicts) && details.conflicts.length === 0;
+};
 
 const isRowEntity = (entity: string): entity is MethodRowEntity =>
   (METHOD_ROW_ENTITIES as readonly string[]).includes(entity);
@@ -169,28 +186,43 @@ function useMethodCommit({
     baseRevision: number;
     key: string;
   } | null>(null);
+  const send = async (message: string) => {
+    const { root, version } = store.getState();
+    const { baseRevision, changes } = store.getState().changeset();
+    if (
+      attempt.current?.version !== version ||
+      attempt.current.baseRevision !== baseRevision
+    )
+      attempt.current = { version, baseRevision, key: nanoid() };
+    return fetch(path.to.api.methodCommits(root.type, root.id), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": attempt.current.key
+      },
+      body: JSON.stringify({ baseRevision, message, changes })
+    });
+  };
   return useMutation({
     mutationFn: async (message: string) => {
       // No draft save may land after the commit removes the draft.
       await store.getState().hold();
-      const { root, version } = store.getState();
-      const { baseRevision, changes } = store.getState().changeset();
-      if (
-        attempt.current?.version !== version ||
-        attempt.current.baseRevision !== baseRevision
-      )
-        attempt.current = { version, baseRevision, key: nanoid() };
-      const response = await fetch(
-        path.to.api.methodCommits(root.type, root.id),
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Idempotency-Key": attempt.current.key
-          },
-          body: JSON.stringify({ baseRevision, message, changes })
+      const { root } = store.getState();
+      let response = await send(message);
+      // Someone saved first, and none of their fields are ours: build on
+      // their save and send again. A real conflict stays for the review.
+      if (response.status === 409) {
+        const body: unknown = await response
+          .clone()
+          .json()
+          .catch(() => null);
+        const head = isOnlyNewer(body) ? await fetchHead(root) : null;
+        if (head) {
+          store.getState().rebase(head);
+          await store.getState().hold();
+          response = await send(message);
         }
-      );
+      }
       if (!response.ok) {
         const body: unknown = await response.json().catch(() => null);
         // A newer commit or a refused change: the dry run shows which.
@@ -374,20 +406,36 @@ function ReviewBody({
   );
   const sending = viaRequest ? request : commit;
   const rebase = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (keepTheirs?: readonly MethodConflict[]) => {
       const head = await fetchHead(root);
       if (!head) throw new Error(t`The newer method could not be read`);
-      store.getState().rebase(head);
+      store.getState().rebase(head, keepTheirs);
     }
   });
 
   const data = preview.data;
+  const baseRevision = useMethodEditor((s) => s.baseRevision);
+  // Someone saved since this draft began, and nothing overlaps: build on
+  // their save at once. The dry run then runs again on the new base.
+  const [caughtUp, setCaughtUp] = useState<number | null>(null);
+  const behind =
+    !!data && data.head > baseRevision && data.conflicts.length === 0;
+  const {
+    mutate: catchUp,
+    isPending: catchingUp,
+    isError: catchUpFailed
+  } = rebase;
+  useEffect(() => {
+    if (!behind || catchingUp || catchUpFailed) return;
+    setCaughtUp(data.head);
+    catchUp(undefined);
+  }, [behind, catchingUp, catchUpFailed, data?.head, catchUp]);
   const ctx = reviewContext(model, labels, data?.diff);
   const groups = data ? reviewGroups(ctx, data.diff, data.refusals) : [];
   const refused = data?.refusals.length ?? 0;
   const conflicts = data?.conflicts ?? [];
   const blocked =
-    !data || refused > 0 || conflicts.length > 0 || rebase.isPending;
+    !data || refused > 0 || conflicts.length > 0 || rebase.isPending || behind;
 
   return (
     <>
@@ -464,21 +512,28 @@ function ReviewBody({
                 <AlertDescription>{data.warning}</AlertDescription>
               </Alert>
             )}
+            {caughtUp !== null && conflicts.length === 0 && (
+              <Alert>
+                <AlertDescription>
+                  <Trans>
+                    Someone saved this method while you worked. None of your
+                    changes touch theirs, so yours now build on revision{" "}
+                    {caughtUp}.
+                  </Trans>
+                </AlertDescription>
+              </Alert>
+            )}
             {conflicts.length > 0 && (
               <Conflicts
                 ctx={ctx}
                 conflicts={conflicts}
                 isRebasing={rebase.isPending}
                 error={rebase.error?.message}
-                onContinue={() => rebase.mutate()}
+                onContinue={(keepTheirs) => rebase.mutate(keepTheirs)}
               />
             )}
             <ChangesAndFlow>
-              <ChangeStoryView
-                groups={groups}
-                rootType={root.type}
-                mode={after}
-              />
+              <ChangeStoryView groups={groups} rootType={root.type} />
             </ChangesAndFlow>
           </>
         )}
@@ -569,9 +624,28 @@ function Conflicts({
   conflicts: MethodConflictValues[];
   isRebasing: boolean;
   error: string | undefined;
-  onContinue: () => void;
+  /** Continue on the newer method; `keepTheirs`: the moved rows whose newer place wins. */
+  onContinue: (keepTheirs: MethodConflict[]) => void;
 }) {
   const store = useMethodEditorStore();
+  const root = useMethodEditor((s) => s.root);
+  const moves = conflicts.some((c) => c.field === POSITION);
+  // A move is shown as two places: theirs in the newer method, yours here.
+  const newer = useQuery({
+    queryKey: [
+      "methodConflictHead",
+      root.type,
+      root.id,
+      Math.max(...conflicts.map((c) => c.revision))
+    ],
+    enabled: moves,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 0,
+    queryFn: async () => {
+      const head = await fetchHead(root);
+      return head ? { model: buildModel(head), labels: head.labels } : null;
+    }
+  });
   // The user's own choices; the values come from the dry run.
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const open = conflicts.filter(
@@ -587,6 +661,8 @@ function Conflicts({
           ? conflict.theirs
           : conflict.yours;
     const entity = entityOf(conflict);
+    // A place is kept or dropped when the changes move onto the newer method.
+    if (conflict.field === POSITION) return;
     if (conflict.field && isRowEntity(entity))
       store.getState().setFields(rowKey(entity, conflict.lineageId), {
         [conflict.field]: value ?? null
@@ -595,15 +671,25 @@ function Conflicts({
 
   return (
     <section className="flex w-full flex-col gap-4">
-      {conflicts.map((conflict) => (
-        <ConflictCard
-          key={conflictKey(conflict)}
-          ctx={ctx}
-          conflict={conflict}
-          choice={choices[conflictKey(conflict)]}
-          onChoose={(choice) => choose(conflict, choice)}
-        />
-      ))}
+      {conflicts.map((conflict) =>
+        conflict.field === POSITION ? (
+          <MoveConflictCard
+            key={conflictKey(conflict)}
+            conflict={conflict}
+            newer={newer.data ?? null}
+            choice={choices[conflictKey(conflict)]}
+            onChoose={(choice) => choose(conflict, choice)}
+          />
+        ) : (
+          <ConflictCard
+            key={conflictKey(conflict)}
+            ctx={ctx}
+            conflict={conflict}
+            choice={choices[conflictKey(conflict)]}
+            onChoose={(choice) => choose(conflict, choice)}
+          />
+        )
+      )}
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {error}
@@ -614,12 +700,84 @@ function Conflicts({
           type="button"
           isDisabled={open.length > 0}
           isLoading={isRebasing}
-          onClick={onContinue}
+          onClick={() =>
+            onContinue(
+              conflicts.filter(
+                (c) =>
+                  c.field === POSITION && choices[conflictKey(c)] === "theirs"
+              )
+            )
+          }
         >
           <Trans>Continue with these values</Trans>
         </Button>
       </div>
     </section>
+  );
+}
+
+/** The field a conflict names for a row's place: a move, or a new order. */
+const POSITION = "position";
+
+/** Two people moved the same row: keep their place or yours. */
+function MoveConflictCard({
+  conflict,
+  newer,
+  choice,
+  onChoose
+}: {
+  conflict: MethodConflictValues;
+  newer: { model: MethodModel; labels: MethodLabels } | null;
+  choice: Choice | undefined;
+  onChoose: (choice: Choice) => void;
+}) {
+  const { t } = useLingui();
+  const [people] = usePeople();
+  const placeText = usePlaceText();
+  const model = useMethodEditor((s) => s.model);
+  const labels = useMethodEditor((s) => s.labels);
+  const name =
+    people.find((p) => p.id === conflict.commit.createdBy)?.name ?? t`Someone`;
+  const when = formatRelativeTime(conflict.commit.createdAt);
+  const entity = entityOf(conflict);
+  const key = rowKey(entity as MethodRowEntity, conflict.lineageId);
+  const row = model.rows.get(key);
+  const rowName =
+    (row &&
+      rowNameOf(
+        labels,
+        entity as ReviewRow["entity"],
+        rowValues(row, model.edits.get(key))
+      )) ??
+    t`This row`;
+  const options: ChoiceCardOption<Choice>[] = [
+    {
+      value: "theirs",
+      title: t`Where ${name} put it`,
+      description: newer
+        ? `${placeText(placeOfRow(newer.model, newer.labels, key))} · ${when}`
+        : t`Loading…`,
+      disabled: !newer
+    },
+    {
+      value: "yours",
+      title: t`Where you put it`,
+      description: placeText(placeOfRow(model, labels, key))
+    }
+  ];
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
+      <h3 className="text-sm font-medium">
+        <Trans>{name} moved the same row. Choose where it goes.</Trans>
+      </h3>
+      <p className="text-xs text-muted-foreground">{rowName}</p>
+      <ChoiceCardGroup<Choice | "">
+        value={choice ?? ""}
+        onChange={(value) => value && onChoose(value)}
+        options={options}
+        direction="row"
+      />
+    </div>
   );
 }
 

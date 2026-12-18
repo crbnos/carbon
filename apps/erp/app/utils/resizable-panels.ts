@@ -42,3 +42,19 @@ export async function setResizableGanttSettings(
 ) {
   document.cookie = `${runResizableName}=${JSON.stringify({ layout })}`;
 }
+
+// The method editor's list and editor panes. A cookie, so the server paints
+// the saved sizes and a collapsed pane: the panel library's own copy is read
+// only once the page hydrates, and the panes jumped.
+const methodEditorResizableName = "resizable-panels:method-editor";
+
+export function getMethodEditorLayout(request: Request): number[] | undefined {
+  return getCookieValue(
+    request.headers.get("Cookie"),
+    methodEditorResizableName
+  ).layout;
+}
+
+export function setMethodEditorLayout(document: Document, layout: number[]) {
+  document.cookie = `${methodEditorResizableName}=${JSON.stringify({ layout })}; path=/; max-age=31536000; samesite=lax`;
+}

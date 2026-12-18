@@ -16,7 +16,7 @@ const ModelUploadPreview = lazy(
 );
 
 /**
- * A lot's drawing in the MES, for `InspectionLotBody`: the model of a PMI
+ * A lot's drawing in the MES, for `InspectionRun`'s `drawing`: the model of a PMI
  * plan, else the PDF with the lot's balloons. Both load in the browser only.
  */
 export function InspectionDrawing({

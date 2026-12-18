@@ -25,7 +25,9 @@ import type { MethodChange } from "~/modules/items/items.models";
 import * as items from "~/modules/items/items.server";
 import {
   approveMethodChangeRequest,
-  createMakeMethodVersion
+  createMakeMethodVersion,
+  getMethodDraft,
+  saveMethodDraft
 } from "~/modules/items/items.service";
 import * as production from "~/modules/production/production.server";
 
@@ -214,11 +216,16 @@ async function base(company: Company, as: As) {
     },
     approve: (
       requestIds: string[],
-      over: { by?: string; rows?: string[] } = {}
+      over: {
+        by?: string;
+        rows?: string[];
+        resolutions?: Record<string, "current" | "request">;
+      } = {}
     ) =>
       items.approveMethodChanges(employee(over.by ?? approver), {
         requestIds,
         rows: over.rows,
+        resolutions: over.resolutions,
         targetMakeMethodId: draft
       }),
     /** The revisions written after the version copy. */
@@ -246,6 +253,62 @@ async function base(company: Company, as: As) {
           .where("companyId", "=", companyId)
           .executeTakeFirstOrThrow()
       ).status,
+    /** Operations of the same lineage on the Active version and the Draft, with no steps. */
+    async addOperations(descriptions: string[]) {
+      const lineages: Record<string, string> = {};
+      for (const [i, description] of descriptions.entries()) {
+        const lineageId = `${prefix}-${description.toLowerCase()}`;
+        lineages[description.toLowerCase()] = lineageId;
+        await db
+          .insertInto("methodOperation")
+          .values(
+            [active, draft].map((makeMethodId) => ({
+              makeMethodId,
+              lineageId,
+              order: i + 2,
+              processId,
+              description,
+              companyId,
+              createdBy: USER
+            }))
+          )
+          .execute();
+      }
+      return lineages;
+    },
+    /** The step's place on a version: its operation's lineage and its sort order. */
+    async stepPosition(makeMethodId: string) {
+      const row = await db
+        .selectFrom("methodOperationStep")
+        .innerJoin(
+          "methodOperation",
+          "methodOperation.id",
+          "methodOperationStep.operationId"
+        )
+        .select([
+          "methodOperation.lineageId as operation",
+          "methodOperationStep.sortOrder as order"
+        ])
+        .where("methodOperationStep.lineageId", "=", lineage.step)
+        .where("methodOperation.makeMethodId", "=", makeMethodId)
+        .where("methodOperationStep.companyId", "=", companyId)
+        .executeTakeFirstOrThrow();
+      return { operation: row.operation, order: Number(row.order) };
+    },
+    stepNames: async (makeMethodId: string) =>
+      (
+        await db
+          .selectFrom("methodOperationStep")
+          .innerJoin(
+            "methodOperation",
+            "methodOperation.id",
+            "methodOperationStep.operationId"
+          )
+          .select("methodOperationStep.name")
+          .where("methodOperation.makeMethodId", "=", makeMethodId)
+          .where("methodOperationStep.companyId", "=", companyId)
+          .execute()
+      ).map((r) => r.name),
     operations: (makeMethodId: string) =>
       db
         .selectFrom("methodOperation")
@@ -479,6 +542,31 @@ test("an approver's own save is approved at once and leaves no open request", as
   expect(open.isOk() && open.value).toEqual([]);
 });
 
+test("submitting a request removes the author's draft of those changes", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const root = { type: "make", id: f.active } as const;
+  const change = f.describe("Cut fast");
+  await saveMethodDraft(
+    company.db,
+    { root, baseRevision: 0, ...change },
+    f.author,
+    company.companyId
+  );
+
+  await f.submit(change);
+
+  const left = await getMethodDraft(
+    company.db,
+    root,
+    f.author,
+    company.companyId
+  );
+  expect(left.draft).toBeNull();
+});
+
 test("approve all writes one revision per request, oldest first", async ({
   as,
   company
@@ -551,6 +639,134 @@ test("approve all stops at a conflict and returns that request with base, theirs
       .executeTakeFirstOrThrow()
   ).toEqual({ conflicts });
   expect(await f.revisions("makeMethodId", f.draft)).toHaveLength(1);
+});
+
+test("an approver who keeps the current value merges the rest of the request", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const first = await f.submit(f.describe("Cut fast"), "First");
+  const second = await f.submit(
+    {
+      changes: [
+        ...f.describe("Cut slow").changes,
+        ...f.rename("Band saw").changes
+      ],
+      baseValues: {
+        ...f.describe("Cut slow").baseValues,
+        ...f.rename("Band saw").baseValues
+      }
+    },
+    "Second"
+  );
+  (await f.approve([first])).unwrap();
+
+  const result = await f.approve([second], {
+    resolutions: { [`operation:${f.lineage.operation}:description`]: "current" }
+  });
+
+  expect(result.isOk() && result.value).toEqual({
+    approved: [{ requestId: second, revision: f.head + 2 }],
+    targetMakeMethodId: f.draft
+  });
+  expect(await f.operations(f.draft)).toEqual([{ description: "Cut fast" }]);
+  expect(await f.stepNames(f.draft)).toEqual(["Band saw"]);
+  expect(await f.status(second)).toBe("Approved");
+});
+
+test("an approver who takes the request's value overwrites the newer save", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const first = await f.submit(f.describe("Cut fast"), "First");
+  const second = await f.submit(f.describe("Cut slow"), "Second");
+  (await f.approve([first])).unwrap();
+
+  const result = await f.approve([second], {
+    resolutions: { [`operation:${f.lineage.operation}:description`]: "request" }
+  });
+
+  expect(result.isOk() && result.value).toEqual({
+    approved: [{ requestId: second, revision: f.head + 2 }],
+    targetMakeMethodId: f.draft
+  });
+  expect(await f.operations(f.draft)).toEqual([{ description: "Cut slow" }]);
+  expect(await f.revisions("makeMethodId", f.draft)).toEqual([
+    expect.objectContaining({ changeRequestId: first }),
+    expect.objectContaining({
+      changeRequestId: second,
+      approvedBy: f.approver,
+      createdBy: f.author
+    })
+  ]);
+});
+
+test("a conflict the approver picked no value for is refused and the request stays open", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const first = await f.submit(f.describe("Cut fast"), "First");
+  const second = await f.submit(f.describe("Cut slow"), "Second");
+  (await f.approve([first])).unwrap();
+
+  const result = await f.approve([second], { resolutions: {} });
+
+  expect(result.isErr() && result.error.message).toBe(
+    "Choose a value for each conflict"
+  );
+  expect(await f.status(second)).toBe("Open");
+  expect(await f.operations(f.draft)).toEqual([{ description: "Cut fast" }]);
+  expect(await f.revisions("makeMethodId", f.draft)).toHaveLength(1);
+});
+
+test("a step moved since the request's move is a conflict the approver resolves", async ({
+  as,
+  company
+}) => {
+  const f = await base(company, as);
+  const { weld, paint } = await f.addOperations(["Weld", "Paint"]);
+  const sawAt = await f.stepPosition(f.active);
+  const moveTo = (operation: string) => ({
+    changes: [
+      {
+        op: "move",
+        entity: "step",
+        lineageId: f.lineage.step,
+        to: { operation: { lineageId: operation } }
+      }
+    ] as MethodChange[],
+    baseValues: { [`step:${f.lineage.step}:position`]: sawAt }
+  });
+  const first = await f.submit(moveTo(weld), "First");
+  const second = await f.submit(moveTo(paint), "Second");
+  (await f.approve([first])).unwrap();
+  const key = `step:${f.lineage.step}:position`;
+
+  const preview = await items.previewMethodChangeRequest(
+    f.employee(f.approver),
+    { requestId: second, targetMakeMethodId: f.draft }
+  );
+  expect(preview.isOk() && preview.value.requestConflicts).toEqual([
+    {
+      entity: "step",
+      lineageId: f.lineage.step,
+      field: "position",
+      base: sawAt,
+      theirs: expect.objectContaining({ operation: weld })
+    }
+  ]);
+  const kept = await f.approve([second], { resolutions: { [key]: "current" } });
+  expect(kept.isErr() && kept.error.message).toBe(
+    "Every change keeps the current value: reject the request instead"
+  );
+
+  (await f.approve([second], { resolutions: { [key]: "request" } })).unwrap();
+
+  expect((await f.stepPosition(f.draft)).operation).toBe(paint);
+  expect(await f.status(second)).toBe("Approved");
 });
 
 test("approving some rows returns the rest pointing at the rows it made, so they can be resubmitted", async ({

@@ -758,7 +758,8 @@ export const satellitePurchasing: PurchasingData = {
       escalationDays: 3
     },
     { documentType: "supplier", lowerBoundAmount: 0 },
-    { documentType: "methodChangeRequest", item: "ANT-PATCH-01" }
+    { documentType: "methodChangeRequest", item: "ANT-PATCH-01" },
+    { documentType: "methodChangeRequest", item: "FS-1000" }
   ],
   approvalRequests: [
     { purchaseOrder: "po:needs-approval", requestedOffset: -1 },

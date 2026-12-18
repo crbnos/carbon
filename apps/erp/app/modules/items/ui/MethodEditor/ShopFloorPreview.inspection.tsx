@@ -6,16 +6,11 @@ import { computeLotStatus } from "@carbon/database/inspection-verdict";
 import { useLoaderQuery } from "@carbon/query";
 import { toast, useInterval } from "@carbon/react";
 import {
-  InspectionLotActions,
-  InspectionLotBody,
-  InspectionLotHeader,
-  InspectionLotMetaBar,
-  InspectionLotPhoneBar,
-  InspectionLotProduction,
+  InspectionRun,
   type InspectionScreenConfig,
   InspectionScreenProvider,
   type InspectionSend,
-  InspectionTimerButton,
+  ScreenHeaderTimer,
   useInspectionLotState
 } from "@carbon/shop-floor/ui";
 import { useLingui } from "@lingui/react/macro";
@@ -24,7 +19,6 @@ import {
   type SetStateAction,
   useCallback,
   useDeferredValue,
-  useId,
   useMemo,
   useRef,
   useState
@@ -82,7 +76,9 @@ function readInspectionOperation(
 
 const NO_FEATURES: PlanFeature[] = [];
 const NO_ENTITIES: { id: string }[] = [];
+const NO_GAUGES: [] = [];
 const NO_GAUGE_IDS: string[] = [];
+const NO_PARAMETERS: [] = [];
 const NO_PRODUCTION = { production: 0, scrap: 0, rework: 0 };
 
 /**
@@ -217,81 +213,63 @@ function SampleLot({
 
   return (
     <InspectionScreenProvider value={config}>
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
-        <InspectionLotHeader
-          inspection={inspection}
-          lot={lot}
-          itemLabel={inspection.itemReadableId}
-          detail={operation.description || null}
-          timers={
-            <SampleTimers
-              operation={operation}
-              labor={labor}
-              setLabor={setLabor}
-            />
-          }
-        >
-          <InspectionLotActions
-            addSample={null}
-            reject={reject}
-            partial={null}
-            accept={accept}
-            onMore={notInPreview}
-          />
-        </InspectionLotHeader>
-
-        <InspectionLotBody
-          inspection={inspection}
-          lot={lot}
-          isSerial={false}
-          features={features}
-          samples={rows.samples}
-          measurements={rows.measurements}
-          gauges={[]}
-          recentGaugeIds={NO_GAUGE_IDS}
-          parameters={[]}
-          workInstruction={null}
-          metaBar={
-            <InspectionLotMetaBar
-              inspection={inspection}
-              lot={lot}
-              documentName={documentName}
-              details={<InspectionLotProduction quantities={NO_PRODUCTION} />}
-            />
-          }
-        />
-
-        <InspectionLotPhoneBar reject={reject} partial={null} accept={accept} />
-      </div>
+      <InspectionRun
+        mode="operation"
+        inspection={inspection}
+        lot={lot}
+        isSerial={false}
+        features={features}
+        samples={rows.samples}
+        measurements={rows.measurements}
+        gauges={NO_GAUGES}
+        recentGaugeIds={NO_GAUGE_IDS}
+        parameters={NO_PARAMETERS}
+        workInstruction={null}
+        documentName={documentName}
+        itemLabel={inspection.itemReadableId}
+        detail={operation.description || null}
+        // The MES chrome, inert: the preview has nowhere to go back to.
+        back={{ label: t`Schedule`, onClick: notInPreview }}
+        timerTypes={timerTypes(operation)}
+        renderTimer={(type) => (
+          <SampleTimer type={type} labor={labor} setLabor={setLabor} />
+        )}
+        addSample={null}
+        reject={reject}
+        accept={accept}
+        onMore={notInPreview}
+        production={NO_PRODUCTION}
+      />
     </InspectionScreenProvider>
   );
 }
 
-/** A timer per work type the operation plans time for, as on the MES; one runs at a time here. */
-function SampleTimers({
-  operation,
+/** The work types the operation plans time for, as on the MES: with none, Labor. */
+function timerTypes(operation: InspectionOperation): WorkType[] {
+  const planned: WorkType[] = [];
+  if (operation.setupTime > 0) planned.push("Setup");
+  if (operation.laborTime > 0) planned.push("Labor");
+  if (operation.machineTime > 0) planned.push("Machine");
+  return planned.length > 0 ? planned : ["Labor"];
+}
+
+/** One work type's timer; one runs at a time here. */
+function SampleTimer({
+  type,
   labor,
   setLabor
 }: {
-  operation: InspectionOperation;
+  type: WorkType;
   labor: SampleLabor;
   setLabor: Dispatch<SetStateAction<SampleLabor>>;
 }) {
   const { t } = useLingui();
-  const id = useId();
+  const active = labor.since !== null && labor.workType === type;
   const [now, setNow] = useState(() => performance.now());
-  useInterval(
-    () => setNow(performance.now()),
-    labor.since === null ? null : 1000
-  );
+  useInterval(() => setNow(performance.now()), active ? 1000 : null);
 
-  const workTypes: { type: WorkType; label: string; time: number }[] = [
-    { type: "Setup", label: t`Setup`, time: operation.setupTime },
-    { type: "Labor", label: t`Labor`, time: operation.laborTime },
-    { type: "Machine", label: t`Machine`, time: operation.machineTime }
-  ];
-
-  const press = (type: WorkType) =>
+  const label = { Setup: t`Setup`, Labor: t`Labor`, Machine: t`Machine` }[type];
+  const press = () =>
     setLabor((prev) => {
       const at = performance.now();
       const stopped = prev.since === null ? prev : toggleLabor(prev, at);
@@ -300,23 +278,13 @@ function SampleTimers({
         : toggleLabor({ ...stopped, workType: type }, at);
     });
 
-  const planned = workTypes.filter((workType) => workType.time > 0);
-  // With no planned time the MES still offers a Labor timer.
-  const shown = planned.length > 0 ? planned : workTypes.slice(1, 2);
-  return shown.map(({ type, label }) => {
-    const active = labor.since !== null && labor.workType === type;
-    const running = active ? Math.max(0, now - (labor.since ?? now)) : 0;
-    return (
-      <InspectionTimerButton
-        key={type}
-        type="button"
-        workTypeLabel={label}
-        active={active}
-        elapsedMs={labor.banked[type] + running}
-        disabled={false}
-        elapsedId={`${id}-${type}`}
-        onClick={() => press(type)}
-      />
-    );
-  });
+  const running = active ? Math.max(0, now - (labor.since ?? now)) : 0;
+  return (
+    <ScreenHeaderTimer
+      label={label}
+      active={active}
+      elapsedMs={labor.banked[type] + running}
+      onClick={press}
+    />
+  );
 }

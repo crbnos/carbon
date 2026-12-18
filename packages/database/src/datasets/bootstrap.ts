@@ -431,8 +431,35 @@ async function ensureAuthUser(email: string): Promise<string> {
  * accepts it as a plus-addressed alias of `DEV_BYPASS_EMAIL`.
  */
 export function devSecondAdminEmail(email: string): string {
+  return devAliasEmail(email, "admin2");
+}
+
+/** `<local>+<alias>@<domain>`: a plus-addressed alias the dev login accepts. */
+export function devAliasEmail(email: string, alias: string): string {
   const at = email.lastIndexOf("@");
-  return `${email.slice(0, at)}+admin2${email.slice(at)}`;
+  return `${email.slice(0, at)}+${alias}${email.slice(at)}`;
+}
+
+/**
+ * The demo people of a dev company, beside the seeded user (named Jane Smith,
+ * the default approver of every approval rule tier 05 writes) and the second
+ * Admin. Admins, so each can sign in and act on the shop floor.
+ */
+export const DEV_DEMO_PEOPLE = [
+  { alias: "john", firstName: "John", lastName: "Doe" },
+  { alias: "maria", firstName: "Maria", lastName: "Garcia" }
+] as const;
+
+/** Renames the seeded user, whose name bootstrap infers from the email. */
+export async function nameDevUser(
+  client: PoolClient,
+  userId: string,
+  name: { firstName: string; lastName: string }
+): Promise<void> {
+  await client.query(
+    `UPDATE "user" SET "firstName" = $1, "lastName" = $2 WHERE id = $3`,
+    [name.firstName, name.lastName, userId]
+  );
 }
 
 /**

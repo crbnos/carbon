@@ -198,6 +198,7 @@ import {
   type unitOfMeasureValidator
 } from "./items.models";
 import {
+  conflictField,
   buildMethodSnapshot,
   getConfigurationParameters,
   getNextRevision,
@@ -240,8 +241,10 @@ import {
   MATERIAL_SOURCE_KEY,
   type OperationChildren,
   OPERATION_SOURCE_KEY,
+  type ConflictResolution,
   type RequestConflict,
   requestConflicts,
+  resolveRequestConflicts,
   type Row,
   resolveCreatedRefs,
   selectRequestRows
@@ -5340,6 +5343,58 @@ export async function getMethodCorrectionTriggers(
     );
 }
 
+/**
+ * Why a correction can't go back to `targetMethodOperationId`, or null when
+ * it can: the target is a routing operation (not a correction's) of the same
+ * make method, and it comes before every operation whose step result
+ * triggers the correction. The refusal names operations by their Op number.
+ */
+export async function correctionTargetRefusal(
+  client: SupabaseClient<Database>,
+  args: {
+    makeMethodId: string;
+    companyId: string;
+    targetMethodOperationId: string;
+    triggerOperationIds: readonly string[];
+  }
+): Promise<{ data: string | null; error: PostgrestError | null }> {
+  const routing = await client
+    .from("methodOperation")
+    .select("id, order, description")
+    .eq("makeMethodId", args.makeMethodId)
+    .eq("companyId", args.companyId)
+    .is("methodCorrectionId", null)
+    .order("order", { ascending: true })
+    .order("id", { ascending: true });
+  if (routing.error) return { data: null, error: routing.error };
+
+  const operations = routing.data;
+  const index = new Map(operations.map((op, i) => [op.id, i]));
+  const name = (i: number) => {
+    const op = operations[i]!;
+    return op.description ? `Op ${i + 1} (${op.description})` : `Op ${i + 1}`;
+  };
+  const targetIndex = index.get(args.targetMethodOperationId);
+  if (targetIndex === undefined) {
+    return {
+      data: "The operation to go back to is not in this make method's routing",
+      error: null
+    };
+  }
+  const target = operations[targetIndex]!;
+  for (const operationId of args.triggerOperationIds) {
+    const triggerIndex = index.get(operationId);
+    if (triggerIndex === undefined) continue;
+    if (Number(target.order) >= Number(operations[triggerIndex]!.order)) {
+      return {
+        data: `${name(targetIndex)} must come before ${name(triggerIndex)}, whose result leads to this correction`,
+        error: null
+      };
+    }
+  }
+  return { data: null, error: null };
+}
+
 export async function upsertMethodCorrection(
   client: SupabaseClient<Database>,
   correction:
@@ -5353,12 +5408,49 @@ export async function upsertMethodCorrection(
         updatedBy: string;
       })
 ) {
+  // Only a correction that goes back names an operation.
+  const targetMethodOperationId =
+    correction.returnTo === "Earlier Operation"
+      ? (correction.targetMethodOperationId ?? null)
+      : null;
+  if (correction.returnTo === "Earlier Operation") {
+    if (!targetMethodOperationId) {
+      return {
+        data: null,
+        error: ruleError("Choose the operation to go back to")
+      };
+    }
+    let triggerOperationIds: string[] = [];
+    if (!("createdBy" in correction)) {
+      const triggers = await client
+        .from("methodCorrectionTrigger")
+        .select("methodOperationStep!inner(operationId)")
+        .eq("methodCorrectionId", correction.id)
+        .eq("companyId", correction.companyId);
+      if (triggers.error) return { data: null, error: triggers.error };
+      triggerOperationIds = triggers.data.flatMap((trigger) =>
+        trigger.methodOperationStep
+          ? [trigger.methodOperationStep.operationId]
+          : []
+      );
+    }
+    const refusal = await correctionTargetRefusal(client, {
+      makeMethodId: correction.makeMethodId,
+      companyId: correction.companyId,
+      targetMethodOperationId,
+      triggerOperationIds
+    });
+    if (refusal.error) return { data: null, error: refusal.error };
+    if (refusal.data) return { data: null, error: ruleError(refusal.data) };
+  }
+
   if ("createdBy" in correction) {
     return client
       .from("methodCorrection")
       .insert([
         {
           ...correction,
+          targetMethodOperationId,
           maxAttempts: correction.maxAttempts ?? null,
           order: correction.order ?? 1
         }
@@ -5374,6 +5466,7 @@ export async function upsertMethodCorrection(
     .update(
       sanitize({
         ...update,
+        targetMethodOperationId,
         updatedAt: new Date().toISOString()
       })
     )
@@ -5519,7 +5612,7 @@ export async function setMethodCorrectionTrigger(
   if (methodCorrectionId) {
     const correction = await client
       .from("methodCorrection")
-      .select("id")
+      .select("id, returnTo, targetMethodOperationId")
       .eq("id", methodCorrectionId)
       .eq("companyId", companyId)
       .eq("makeMethodId", operation.data.makeMethodId)
@@ -5530,6 +5623,22 @@ export async function setMethodCorrectionTrigger(
         data: null,
         error: { message: "The correction is not on this make method" }
       };
+    }
+    // A correction that goes back must go back to before this step's operation.
+    if (
+      correction.data.returnTo === "Earlier Operation" &&
+      correction.data.targetMethodOperationId
+    ) {
+      const refusal = await correctionTargetRefusal(client, {
+        makeMethodId: operation.data.makeMethodId,
+        companyId,
+        targetMethodOperationId: correction.data.targetMethodOperationId,
+        triggerOperationIds: [step.data.operationId]
+      });
+      if (refusal.error) return { data: null, error: refusal.error };
+      if (refusal.data) {
+        return { data: null, error: ruleError(refusal.data) };
+      }
     }
   }
 
@@ -10996,7 +11105,9 @@ async function copyMakeMethodOperations(
     targetMakeMethodId,
     companyId,
     userId,
-    stepIdMap
+    stepIdMap,
+    // A correction that goes back to an earlier operation points at the copy's.
+    operationIdMap: Object.fromEntries(newOperationId)
   });
 }
 
@@ -12338,7 +12449,7 @@ const ROOT_QUERIES: Record<
   // A correction must be one of this method's.
   make: (ids, correctionId, companyId) => sql`
     SELECT m.id, m.id AS "revisionRootId", m.revision, m.status::text AS status, m."itemId",
-      i."readableIdWithRevision" AS "readableId", m.version::float8 AS version, i.type::text AS "itemType",
+      i."readableIdWithRevision" AS "readableId", i.name AS "itemName", m.version::float8 AS version, i.type::text AS "itemType",
       ${correctionId ? sql`jsonb_build_object('methodCorrectionId', c.id)` : sql`'{}'::jsonb`} AS scope
     FROM "makeMethod" m
     JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
@@ -12346,18 +12457,20 @@ const ROOT_QUERIES: Record<
     WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
   quote: (ids, _, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, q.status::text AS status, m."itemId",
-      q."quoteId" AS "readableId", NULL::float8 AS version, NULL::text AS "itemType",
+      q."quoteId" AS "readableId", i.name AS "itemName", NULL::float8 AS version, NULL::text AS "itemType",
       jsonb_build_object('quoteId', m."quoteId", 'quoteLineId', m."quoteLineId") AS scope
     FROM "quoteMakeMethod" m
+    LEFT JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
     JOIN "quoteMakeMethod" r ON r."quoteLineId" = m."quoteLineId"
       AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
     JOIN quote q ON q.id = m."quoteId" AND q."companyId" = m."companyId"
     WHERE m.id = ANY(${ids}::text[]) AND m."companyId" = ${companyId}`,
   job: (ids, _, companyId) => sql`
     SELECT m.id, r.id AS "revisionRootId", r.revision, j.status::text AS status, m."itemId",
-      j."jobId" AS "readableId", NULL::float8 AS version, NULL::text AS "itemType",
+      j."jobId" AS "readableId", i.name AS "itemName", NULL::float8 AS version, NULL::text AS "itemType",
       jsonb_build_object('jobId', m."jobId") AS scope
     FROM "jobMakeMethod" m
+    LEFT JOIN item i ON i.id = m."itemId" AND i."companyId" = m."companyId"
     JOIN "jobMakeMethod" r ON r."jobId" = m."jobId"
       AND r."parentMaterialId" IS NULL AND r."companyId" = m."companyId"
     JOIN job j ON j.id = m."jobId" AND j."companyId" = m."companyId"
@@ -12440,6 +12553,7 @@ const TOOL_COLUMNS = [
   "id",
   "lineageId",
   "operationId",
+  "order",
   "toolId",
   "quantity"
 ] as const;
@@ -12747,7 +12861,7 @@ export async function readMethodDocuments(
   ] = await Promise.all([
     rowsOf("step", "operationId", operationIds, "sortOrder"),
     rowsOf("parameter", "operationId", operationIds, "key"),
-    rowsOf("tool", "operationId", operationIds, "toolId"),
+    rowsOf("tool", "operationId", operationIds, "order"),
     materialIds.length === 0
       ? []
       : sql<MethodDocument["materialSteps"][number]>`
@@ -12897,7 +13011,15 @@ async function readMakeCorrections(
   if (levelIds.length === 0) return byLevel;
   const corrections = await db
     .selectFrom("methodCorrection")
-    .select(["id", "makeMethodId", "name", "returnTo", "maxAttempts", "order"])
+    .select([
+      "id",
+      "makeMethodId",
+      "name",
+      "returnTo",
+      "targetMethodOperationId",
+      "maxAttempts",
+      "order"
+    ])
     .where("makeMethodId", "in", levelIds)
     .where("companyId", "=", companyId)
     .orderBy("order")
@@ -12960,6 +13082,7 @@ async function readMakeCorrections(
       id: correction.id,
       name: correction.name,
       returnTo: correction.returnTo,
+      targetOperationKey: correction.targetMethodOperationId,
       maxAttempts: correction.maxAttempts,
       operations: (operationsOf.get(correction.id) ?? []).map((row) => ({
         key: row.id,
@@ -13019,6 +13142,7 @@ async function readJobCorrections(
       "jobMakeMethodId",
       "name",
       "returnTo",
+      "targetJobOperationId",
       "maxAttempts",
       "order",
       "definition"
@@ -13094,6 +13218,7 @@ async function readJobCorrections(
       id: correction.id,
       name: correction.name,
       returnTo: correction.returnTo,
+      targetOperationKey: correction.targetJobOperationId,
       maxAttempts: correction.maxAttempts,
       operations,
       materials,
@@ -13773,7 +13898,11 @@ function touchedFields(changes: readonly MethodChange[]) {
       change.entity === "workInstruction" ? "operation" : change.entity;
     if (change.op === "update") {
       for (const field of Object.keys(change.fields))
-        touched.push({ entity, lineageId: change.lineageId, field });
+        touched.push({
+          entity,
+          lineageId: change.lineageId,
+          field: conflictField(entity, field)
+        });
     } else
       touched.push({
         entity,
@@ -14868,7 +14997,8 @@ async function decideMethodChangeApproval(
  * request merges into its job; an item request into `targetMakeMethodId`, a
  * Draft version of the same item, or with `newVersion` into a new Draft copy
  * of the request's version. A conflict with the target returns the request to
- * its author and commits nothing; the new version is made only after the
+ * its author and commits nothing, unless the approver picked, per conflict,
+ * the target's value or the request's (`resolutions`); the new version is made only after the
  * check passes, in the same transaction, so a refusal leaves none behind.
  * Rows not ticked go back to the author too. The revision is the author's,
  * with the approver on it.
@@ -14886,6 +15016,11 @@ export async function approveMethodChangeRequest(
      * written in this transaction, which may hold the request uncommitted.
      */
     approverChecked?: true;
+    /**
+     * The approver's pick for each conflict, by `requestConflictKey`. Absent:
+     * a conflict returns the request to its author.
+     */
+    resolutions?: Readonly<Record<string, ConflictResolution>>;
     approverId: string;
     companyId: string;
   }
@@ -14957,7 +15092,29 @@ export async function approveMethodChangeRequest(
     });
   }
 
-  const conflicts = requestConflicts(doc, approved, baseValues);
+  let merged = approved;
+  if (input.resolutions) {
+    const resolved = resolveRequestConflicts(
+      doc,
+      approved,
+      baseValues,
+      input.resolutions
+    );
+    if ("error" in resolved) {
+      throw new ValidationRefusal({ message: resolved.error });
+    }
+    if (resolved.changes.length === 0) {
+      throw new ValidationRefusal({
+        message:
+          "Every change keeps the current value: reject the request instead"
+      });
+    }
+    merged = resolved.changes;
+  }
+
+  const conflicts = input.resolutions
+    ? []
+    : requestConflicts(doc, approved, baseValues);
   if (conflicts.length > 0) {
     await tx
       .updateTable("methodChangeRequest")
@@ -15002,7 +15159,7 @@ export async function approveMethodChangeRequest(
   const result = await commitMethodChange(tx, {
     root: target,
     baseRevision: mergeDoc.root.revision,
-    changes: approved,
+    changes: merged,
     message: request.message,
     source: "Approval",
     idempotencyKey: `approval:${requestId}:${approvalRequestId}`,

@@ -2,12 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ClientOnly, cn } from "@carbon/react";
-import { formatClock } from "@carbon/utils/duration";
-import { useLingui } from "@lingui/react/macro";
-import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
-import { LuPause, LuPlay } from "react-icons/lu";
-import { timerToggleColor } from "../inspection/InspectionLotActions";
+import { cn } from "@carbon/react";
+import type { ReactNode } from "react";
 
 /** The middle column's tab bar: pills from `op-md`, 44px underline tabs on phones. */
 export function AssemblyTabs({
@@ -55,71 +51,6 @@ export function AssemblyTab({
       )}
     >
       {children}
-    </button>
-  );
-}
-
-/**
- * One work type's timer in the header: the whole read-out is the start or
- * pause, a big target on the shop floor. The host wraps it in the form that
- * posts the press; `type` and `onClick` reach the button.
- */
-export function AssemblyTimerButton({
-  workTypeLabel,
-  active,
-  elapsedMs,
-  disabled,
-  elapsedId,
-  buttonRef,
-  type = "submit",
-  onClick
-}: {
-  workTypeLabel: string;
-  active: boolean;
-  elapsedMs: number;
-  disabled: boolean;
-  /** The id of the elapsed time, which describes the button. */
-  elapsedId: string;
-  buttonRef?: Ref<HTMLButtonElement>;
-  type?: ButtonHTMLAttributes<HTMLButtonElement>["type"];
-  onClick?: () => void;
-}) {
-  const { t } = useLingui();
-  return (
-    <button
-      ref={buttonRef}
-      disabled={disabled}
-      onClick={onClick}
-      // oxlint-disable-next-line react/button-has-type -- the host's form decides: submit in the MES
-      type={type}
-      aria-label={
-        active
-          ? t`Pause ${workTypeLabel} timer`
-          : t`Start ${workTypeLabel} timer`
-      }
-      // The elapsed time, which the label above replaces as the name.
-      aria-describedby={elapsedId}
-      className={cn(
-        "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] op-max-md:min-w-11 op-max-md:justify-center op-md:gap-2 op-md:px-4 disabled:bg-muted disabled:text-muted-foreground",
-        timerToggleColor(active)
-      )}
-    >
-      <span className="flex flex-col items-end leading-none">
-        <span id={elapsedId} className="text-sm font-medium tabular-nums">
-          {/* The clock moves between the server render and hydration, so the
-              elapsed time is only rendered in the browser. */}
-          <ClientOnly fallback={formatClock(0)}>
-            {() => formatClock(elapsedMs)}
-          </ClientOnly>
-          <span className="sr-only">
-            {active ? t`, running` : t`, not running`}
-          </span>
-        </span>
-        <span className="text-[0.5625rem] op-max-md:text-xs uppercase tracking-wider opacity-80">
-          {workTypeLabel}
-        </span>
-      </span>
-      {active ? <LuPause className="size-4" /> : <LuPlay className="size-4" />}
     </button>
   );
 }

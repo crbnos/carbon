@@ -35,7 +35,10 @@ const listStep = (name: string) => ({
   id: name,
   name,
   type: "List" as const,
-  listValues: ["OK", "Loose", "Tight"]
+  listValues: ["OK", "Loose", "Tight"],
+  minValue: null,
+  maxValue: null,
+  unitOfMeasureCode: null
 });
 
 const correction = (
@@ -45,6 +48,7 @@ const correction = (
   id,
   name: id,
   returnTo: "Re-inspect",
+  targetOperationKey: null,
   maxAttempts: null,
   operations: [
     {
@@ -154,7 +158,7 @@ describe("layoutMethodFlow", () => {
     expect(result.nodes.some((n) => n.kind === "join")).toBe(false);
   });
 
-  it("draws a decision point with one result edge per trigger and an other edge", () => {
+  it("draws a decision point with one result edge per correction and an other edge", () => {
     const { operations, step } = torque();
     const result = layout({
       operations,
@@ -179,12 +183,12 @@ describe("layoutMethodFlow", () => {
     expect(edgesOf(result, "result")).toEqual([
       {
         source: "decision:step:torque",
-        target: "cop:retorque:retorque-1",
+        target: "correction:retorque",
         label: { result: "list", value: "Loose" }
       },
       {
         source: "decision:step:torque",
-        target: "cop:sand:sand-1",
+        target: "correction:sand",
         label: { result: "list", value: "Tight" }
       }
     ]);
@@ -195,12 +199,34 @@ describe("layoutMethodFlow", () => {
         label: { other: true }
       }
     ]);
-    expect(placeOf(result, "cop:retorque:retorque-1")).toEqual({
+    expect(placeOf(result, "correction:retorque")).toEqual({
       column: 1,
       lane: 1,
       slot: 0
     });
-    expect(placeOf(result, "cop:sand:sand-1")?.lane).toBe(2);
+    expect(placeOf(result, "correction:sand")?.lane).toBe(2);
+  });
+
+  it("joins the results that lead to the same correction on one arrow", () => {
+    const { operations, step } = torque();
+    const result = layout({
+      operations,
+      corrections: [
+        correction("retorque", {
+          triggers: [
+            { stepId: step.id, listValue: "Loose", measurementCondition: null },
+            { stepId: step.id, listValue: "Tight", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(edgesOf(result, "result")).toEqual([
+      {
+        source: "decision:step:torque",
+        target: "correction:retorque",
+        label: { result: "list", value: "Loose, Tight" }
+      }
+    ]);
   });
 
   it("returns a Re-inspect correction to each triggering operation with its limit", () => {
@@ -218,7 +244,7 @@ describe("layoutMethodFlow", () => {
     });
     expect(edgesOf(result, "return")).toEqual([
       {
-        source: "cop:retorque:retorque-1",
+        source: "correction:retorque",
         target: "op:operation:op20",
         label: { reinspect: 3 }
       }
@@ -253,12 +279,12 @@ describe("layoutMethodFlow", () => {
     });
     expect(edgesOf(result, "return")).toEqual([
       {
-        source: "cop:sand:sand-1",
+        source: "correction:sand",
         target: "op:operation:op20",
         label: { continue: true }
       },
       {
-        source: "cop:sand:sand-1",
+        source: "correction:sand",
         target: "end:done",
         label: { continue: true }
       }
@@ -267,6 +293,90 @@ describe("layoutMethodFlow", () => {
       edgesOf(result, "result").find((e) => e.source === "decision:step:gauge")
         ?.label
     ).toEqual({ result: "above" });
+  });
+
+  it("stacks a column's Re-inspect cards first and its Continue cards last, whatever their names", () => {
+    const step = listStep("torque");
+    const trigger = (listValue: string) => [
+      { stepId: step.id, listValue, measurementCondition: null }
+    ];
+    const result = layout({
+      operations: [
+        op("op10", { number: 1 }),
+        op("op20", { number: 2, steps: [step] })
+      ],
+      corrections: [
+        correction("a-touch-up", {
+          returnTo: "Continue",
+          triggers: trigger("OK")
+        }),
+        correction("b-rebuild", {
+          returnTo: "Earlier Operation",
+          targetOperationKey: "operation:op10",
+          triggers: trigger("Loose")
+        }),
+        correction("c-retorque", { triggers: trigger("Tight") })
+      ]
+    });
+    expect(
+      ["c-retorque", "b-rebuild", "a-touch-up"].map(
+        (id) => placeOf(result, `correction:${id}`)?.lane
+      )
+    ).toEqual([1, 2, 3]);
+  });
+
+  it("sends an Earlier Operation correction back to its operation once, with its limit", () => {
+    const step = listStep("torque");
+    const operations = [
+      op("op10", { number: 1 }),
+      op("op20", { number: 2 }),
+      op("op30", { number: 3, steps: [step] })
+    ];
+    const result = layout({
+      operations,
+      corrections: [
+        correction("recut", {
+          returnTo: "Earlier Operation",
+          targetOperationKey: "operation:op20",
+          maxAttempts: 2,
+          triggers: [
+            { stepId: step.id, listValue: "Loose", measurementCondition: null },
+            { stepId: step.id, listValue: "Tight", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(edgesOf(result, "return")).toEqual([
+      {
+        source: "correction:recut",
+        target: "op:operation:op20",
+        label: { back: { number: 2, attempts: 2 } }
+      }
+    ]);
+    const card = result.nodes.find((n) => n.id === "correction:recut");
+    expect(card?.kind === "correction" && card.back).toEqual({
+      to: 2,
+      through: 3
+    });
+  });
+
+  it("draws no return for an Earlier Operation correction whose operation is gone", () => {
+    const { operations, step } = torque();
+    const result = layout({
+      operations,
+      corrections: [
+        correction("recut", {
+          returnTo: "Earlier Operation",
+          targetOperationKey: null,
+          triggers: [
+            { stepId: step.id, listValue: "Loose", measurementCondition: null }
+          ]
+        })
+      ]
+    });
+    expect(edgesOf(result, "return")).toEqual([]);
+    const card = result.nodes.find((n) => n.id === "correction:recut");
+    expect(card?.kind === "correction" && card.back).toBeNull();
   });
 
   it("exits past the attempt limit to Scrap or a quality issue", () => {
@@ -282,15 +392,16 @@ describe("layoutMethodFlow", () => {
         })
       ]
     });
-    expect(placeOf(result, "end:scrap:retorque")).toEqual({
-      column: 2,
-      lane: 1,
+    // Above its decision point, away from the rework below it.
+    expect(placeOf(result, "end:scrap:step:torque")).toEqual({
+      column: 1.5,
+      lane: -1,
       slot: 0
     });
     expect(edgesOf(result, "exit")).toEqual([
       {
         source: "decision:step:torque",
-        target: "end:scrap:retorque",
+        target: "end:scrap:step:torque",
         label: { attempts: 2 }
       }
     ]);
@@ -301,12 +412,12 @@ describe("layoutMethodFlow", () => {
       operations: [op("op10"), op("op20")],
       corrections: [correction("spare")]
     });
-    expect(placeOf(result, "cop:spare:spare-1")).toEqual({
+    expect(placeOf(result, "correction:spare")).toEqual({
       column: 2,
       lane: 1,
       slot: 0
     });
-    expect(result.edges.some((e) => e.target === "cop:spare:spare-1")).toBe(
+    expect(result.edges.some((e) => e.target === "correction:spare")).toBe(
       false
     );
   });

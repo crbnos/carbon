@@ -665,7 +665,11 @@ export const methodOperationValidator = z
     }
   );
 
-export const correctionReturnTo = ["Re-inspect", "Continue"] as const;
+export const correctionReturnTo = [
+  "Re-inspect",
+  "Continue",
+  "Earlier Operation"
+] as const;
 export const correctionMeasurementConditions = [
   "Below Minimum",
   "Above Maximum"
@@ -678,24 +682,46 @@ export const correctionMeasurementConditions = [
  */
 export const inspectionFailedResult = "Failed";
 
-/** A correction: a rework-only routing on a make method. */
-export const methodCorrectionValidator = z.object({
-  id: zfd.text(z.string().optional()),
-  makeMethodId: z.string().min(1, { message: "Make method is required" }),
-  name: z.string().trim().min(1, { message: "Name is required" }),
-  description: zfd.text(z.string().optional()),
-  returnTo: z.enum(correctionReturnTo, {
-    error: "Return rule is required"
-  }),
-  maxAttempts: zfd.numeric(
-    z
-      .number()
-      .int({ message: "Attempts must be a whole number" })
-      .positive({ message: "Attempts must be at least 1" })
-      .optional()
-  ),
-  order: zfd.numeric(z.number().min(0).optional())
-});
+/**
+ * A correction: a rework-only routing on a make method. "Earlier Operation"
+ * sends the unit back to `targetMethodOperationId`, a routing operation
+ * before the one that triggers it; the other return rules name no operation.
+ */
+export const methodCorrectionValidator = z
+  .object({
+    id: zfd.text(z.string().optional()),
+    makeMethodId: z.string().min(1, { message: "Make method is required" }),
+    name: z.string().trim().min(1, { message: "Name is required" }),
+    description: zfd.text(z.string().optional()),
+    returnTo: z.enum(correctionReturnTo, {
+      error: "Return rule is required"
+    }),
+    targetMethodOperationId: zfd.text(z.string().optional()),
+    maxAttempts: zfd.numeric(
+      z
+        .number()
+        .int({ message: "Attempts must be a whole number" })
+        .positive({ message: "Attempts must be at least 1" })
+        .optional()
+    ),
+    order: zfd.numeric(z.number().min(0).optional())
+  })
+  .refine(
+    (data) =>
+      data.returnTo !== "Earlier Operation" || !!data.targetMethodOperationId,
+    {
+      message: "Operation is required",
+      path: ["targetMethodOperationId"]
+    }
+  )
+  .refine(
+    (data) =>
+      data.returnTo === "Earlier Operation" || !data.targetMethodOperationId,
+    {
+      message: "Only a correction that goes back names an operation",
+      path: ["targetMethodOperationId"]
+    }
+  );
 
 /**
  * Maps one step result to a correction, or clears the mapping when
@@ -1739,11 +1765,23 @@ export const methodChangeApproveValidator = z
       .transform((ids) => [...new Set(ids)]),
     /** Row keys `"{entity}:{lineageId or ref}"` of one request; absent means every row. */
     rows: z.array(z.string().min(1)).min(1).max(2000).optional(),
+    /**
+     * The approver's pick for each conflict of one request, keyed
+     * `"{entity}:{lineageId}:{field}"`: keep the method's `current` value or
+     * take the `request`'s. Absent: a conflict returns the request to its author.
+     */
+    resolutions: z
+      .record(z.string().min(1), z.enum(["current", "request"]))
+      .optional(),
     ...methodMergeTargetFields
   })
   .refine((v) => !v.rows || v.requestIds.length === 1, {
     message: "Pick rows of one request only",
     path: ["rows"]
+  })
+  .refine((v) => !v.resolutions || v.requestIds.length === 1, {
+    message: "Resolve conflicts one request at a time",
+    path: ["resolutions"]
   })
   .refine(oneMergeTarget, {
     message: "Pick a version or a new version, not both",

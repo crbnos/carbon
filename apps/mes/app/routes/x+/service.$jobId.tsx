@@ -36,6 +36,12 @@ import {
   useDisclosure
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
+import {
+  completeButtonClass,
+  joinDetails,
+  ScreenHeaderAction,
+  ScreenHeaderClock
+} from "@carbon/shop-floor/ui";
 import { datetime } from "@carbon/utils/datetime";
 import { formatQuantity } from "@carbon/utils/format";
 import { redirect } from "@carbon/utils/redirect";
@@ -62,12 +68,6 @@ import { data, useFetcher, useLoaderData } from "react-router";
 import { DateTime } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
 import FileDropzone from "#/components/FileDropzone";
-import {
-  completeButtonClass,
-  joinDetails,
-  MesHeaderAction,
-  MesHeaderClock
-} from "#/components/MesHeader";
 import {
   CoverageBadge,
   ServiceJobAddPartModal,
@@ -575,7 +575,7 @@ export default function ServiceJobRoute() {
   };
 
   const clock = isLocked ? null : (
-    <MesHeaderClock
+    <ScreenHeaderClock
       type="button"
       startTime={isRunningHere ? (runningClock?.startTime ?? null) : null}
       baseMs={todayHours * 3_600_000}
@@ -642,7 +642,7 @@ export default function ServiceJobRoute() {
         status={<ServiceJobStatus status={job.status} />}
         actions={
           isLocked ? null : (
-            <MesHeaderAction
+            <ScreenHeaderAction
               tone="complete"
               icon={<LuCheck />}
               disabled={isBusy}
@@ -650,7 +650,7 @@ export default function ServiceJobRoute() {
               className="max-md:hidden"
             >
               <Trans>Complete</Trans>
-            </MesHeaderAction>
+            </ScreenHeaderAction>
           )
         }
         clock={clock}

@@ -2,39 +2,44 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { parseAbsolute } from "@internationalized/date";
 import { describe, expect, it } from "vitest";
 import {
   NO_UNIT_RECORDS,
   pressTimer,
   withRecord
 } from "./ShopFloorPreview.assembly.sample";
-import { IDLE_LABOR } from "./ShopFloorPreview.sample";
+
+const start = parseAbsolute("2026-01-01T08:00:00Z", "UTC");
 
 describe("pressTimer", () => {
   it("starts an idle timer of the pressed type", () => {
-    expect(pressTimer(IDLE_LABOR, "Setup", 100)).toEqual({
-      workType: "Setup",
-      since: 100,
-      banked: { Setup: 0, Labor: 0, Machine: 0 }
-    });
+    expect(pressTimer([], "Setup", start)).toEqual([
+      { id: "sample-0", type: "Setup", startTime: start.toAbsoluteString() }
+    ]);
   });
 
-  it("pauses the running type and banks its time", () => {
-    const running = pressTimer(IDLE_LABOR, "Labor", 100);
-    expect(pressTimer(running, "Labor", 600)).toEqual({
-      workType: "Labor",
-      since: null,
-      banked: { Setup: 0, Labor: 500, Machine: 0 }
-    });
+  it("pauses the running type and stores its seconds", () => {
+    const running = pressTimer([], "Labor", start);
+    expect(pressTimer(running, "Labor", start.add({ seconds: 5 }))).toEqual([
+      {
+        id: "sample-0",
+        type: "Labor",
+        startTime: start.toAbsoluteString(),
+        endTime: start.add({ seconds: 5 }).toAbsoluteString(),
+        duration: 5
+      }
+    ]);
   });
 
   it("starting another type ends the running one first", () => {
-    const running = pressTimer(IDLE_LABOR, "Labor", 100);
-    expect(pressTimer(running, "Machine", 400)).toEqual({
-      workType: "Machine",
-      since: 400,
-      banked: { Setup: 0, Labor: 300, Machine: 0 }
-    });
+    const running = pressTimer([], "Labor", start);
+    const next = pressTimer(running, "Machine", start.add({ seconds: 3 }));
+    expect(next.map((event) => [event.type, event.duration])).toEqual([
+      ["Labor", 3],
+      ["Machine", undefined]
+    ]);
+    expect(next.filter((event) => !event.endTime)).toHaveLength(1);
   });
 });
 

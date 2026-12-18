@@ -36,7 +36,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - The read-only method card on item, quote and job pages: `ui/MethodEditor/MethodSummary.tsx`, read by `getMethodSummary` (`items.server.ts`) in one statement.
 - Job upgrades from a version: `ui/Item/RolloutDialog.tsx`.
 - The HTTP API: `apps/erp/app/routes/api+/methods+/`.
-- Change requests: `submitMethodChange`, `approveMethodChanges`, `rejectMethodChange`, `withdrawMethodChange`, `resubmitMethodChange` (`items.server.ts`); the building blocks `approveMethodChangeRequest` and `methodApprovalRule` (`items.service.ts`); which rows an approver picks: `selectRequestRows`, and what changed under a request: `requestConflicts` (`items.utils.ts`). The rule an item takes: `getMethodChangeRule` (`packages/ee/src/approvals/service.ts`).
+- Change requests: `submitMethodChange`, `approveMethodChanges`, `rejectMethodChange`, `withdrawMethodChange`, `resubmitMethodChange` (`items.server.ts`); the building blocks `approveMethodChangeRequest` and `methodApprovalRule` (`items.service.ts`); which rows an approver picks: `selectRequestRows`, what changed under a request: `requestConflicts`, and the approver's picks: `resolveRequestConflicts` (`items.utils.ts`). The rule an item takes: `getMethodChangeRule` (`packages/ee/src/approvals/service.ts`).
 - Change requests in the editor: `ui/MethodEditor/ChangeRequestsSheet.tsx` (the queue) and `ChangeRequestReview.tsx` (`?request=<id>`). A returned request opens in the editor with `?edit=<id>`.
 
 ## Domain terms
@@ -46,6 +46,7 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - Changeset — a list of `create`, `update`, `move` and `delete` changes, each naming a row by lineage.
 - Commit — one `methodRevision` row: who, when, a message, a source (`Editor`, `API`, `Sync`, `Copy`, `Upgrade`, `Change Notice`, `Approval`) and the field changes.
 - Change request — a `methodChangeRequest`: a changeset proposed for one method, waiting on an approver (`Open`) or its author (`Returned`), then `Approved`, `Rejected` or `Withdrawn` (`methodChangeRequestStatus`).
+- Order of parts and tools — an operation's materials and tools share one line of numbers (`"order"` on both). A tool inserted with no order goes after its operation's parts and tools: the planner sets it, and the `stamp_operation_tool_order` trigger sets it for any other writer. A snapshot taken before tools had an order keeps the method's own tool order in an upgrade.
 - Snapshot — a released version's rows as content, with a hash. A job or quote copied from it names it in `sourceSnapshotId`.
 
 ## Change requests
@@ -53,12 +54,14 @@ Write a title as the rule ("a step with records cannot be deleted"), never as th
 - An approval rule with `documentType` `methodChangeRequest` covers a method: the rule of its item (`approvalRule.itemId`), else the company's rule with no item. A job's method takes the rule of the job's item. A quote's method needs no approval.
 - Under a rule, `commitItemMethod`, `commitJobMethod` and every per-row method operation (`commitMethodRows`) refuse with `details.error` `approval_required` (`approvalRequiredRefusal`). The change goes in as a `methodChangeRequest` (`Open`) with an `approvalRequest`.
 - An approver approves a request, some of its rows, or several requests of one item, oldest first. An item's change merges into a Draft version, never the Active one. The commit has source `Approval`, the author as `createdBy`, and `changeRequestId` and `approvedBy` on its `methodRevision`.
-- A field the target changed since the request's base returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request, with each `{ ref }` to a row the approval created rewritten to its `{ lineageId }` (`resolveCreatedRefs`).
+- A conflict is a field the target changed since the request's base, a row it removed, or a row's place (`position`: its operation and order) that a newer move or reorder changed. A move conflicts only when the request carries the row's base place (`"{entity}:{lineageId}:position"` in `baseValues`); an older request without one does not (`requestConflicts`).
+- The approver has the final say: `resolutions` picks, per conflict key `"{entity}:{lineageId}:{field}"`, the method's `current` value or the `request`'s, for one request at a time. `current` drops that field, that move or reorder, or the change of a removed row and every new row under it (`resolveRequestConflicts`). A conflict without a pick, `request` for a removed row, or nothing left to merge is refused, and the request stays `Open`.
+- Without `resolutions`, a conflict returns the request to its author (`Returned`, with `conflicts`) and stops the batch. Rows not approved also go back as a `Returned` request, with each `{ ref }` to a row the approval created rewritten to its `{ lineageId }` (`resolveCreatedRefs`).
 - An approver's own save is a request approved at once, in the request's own transaction ("Self-approved" in history). A target it cannot merge into refuses the submit, and no request stays open.
 - **New version** (`newVersion`) is made by the server in the first request's transaction, after its conflict check passes, numbered under the lock on the item's versions (`copyMethodVersionForMerge`). A conflict or a refusal leaves no version behind.
 - Every updated field of a request needs its base value (`requireBaseValues`); without one, any target would conflict.
 - A submit with `idempotencyKey` returns the request its first call opened, found under the request-number lock (`methodChangeRequest_idempotencyKey_key`).
-- The review's dry run plans the request on the target the approver picked: `previewMethodChangeRequest`, which also returns the `requestConflicts` an approval would meet.
+- The review's dry run plans the request on the target the approver picked: `previewMethodChangeRequest`, which also returns the `requestConflicts` (fields and places) the approver must pick a value for.
 - A resubmit needs View on the method and a rule that still covers it; with no rule, the author withdraws the request and saves directly.
 - Caller idempotency keys are stored as `user:<key>`; an approval's key is `approval:<request>:<approvalRequest>`, so a caller key never replays an approval.
 

@@ -56,9 +56,17 @@ import {
   type FlowWarningCode,
   methodFlowWarnings
 } from "./flow-warnings";
-import { type FlowEdgeData, methodFlowEdgeTypes } from "./MethodFlowEdges";
 import {
+  type FlowEdgeData,
+  type FlowRoute,
+  methodFlowEdgeTypes
+} from "./MethodFlowEdges";
+import {
+  BACK_RISE,
   BOX_WIDTH,
+  CORRECTION_WIDTH,
+  correctionCardHeight,
+  SCRAP_WIDTH,
   type FlowNodeData,
   methodFlowNodeTypes
 } from "./MethodFlowNodes";
@@ -67,9 +75,27 @@ import type { RowKey } from "./state/model";
 
 const COLUMN = BOX_WIDTH + 160;
 const SLOT = 230;
-const LANE_GAP = 60;
+const LANE_GAP = 70;
 const proOptions = { hideAttribution: true };
 const NO_WARNINGS: FlowWarningCode[] = [];
+/** Fit measures the boxes alone: room on the left for the labels beside a first lane's arrows. */
+const FIT_PADDING = {
+  top: 0.15,
+  right: 0.15,
+  bottom: 0.15,
+  left: "140px"
+} as const;
+/** How far below the lowest lane the first back channel runs, and the step between channels. */
+const BACK_CHANNEL_GAP = 28;
+const BACK_CHANNEL_STEP = 22;
+/**
+ * Where a card with another under it drops to its back channel, from the
+ * column's left: right of a later card's rise (`BACK_RISE`), left of the cards.
+ */
+const BACK_DROP = 9;
+/** A decision point's left, after its operation's box, and its width. */
+const DECISION_LEFT = BOX_WIDTH + 30;
+const DECISION_SIZE = 36;
 
 /** A column's left edge; a decision point and a join point sit in the gap after the box. */
 function xOf(column: number) {
@@ -78,20 +104,43 @@ function xOf(column: number) {
   const whole = column - part;
   return (
     whole * COLUMN +
-    (part === 0 ? 0 : part <= 0.5 ? BOX_WIDTH + 30 : BOX_WIDTH + 110)
+    (part === 0 ? 0 : part <= 0.5 ? DECISION_LEFT : BOX_WIDTH + 110)
   );
 }
 
+/** Where a column's decision point drops its arrows: its middle. A rework card
+ * sits half a column on, so `trunc` takes the grid column (never negative). */
+const trunkXOf = (column: number) =>
+  Math.trunc(column) * COLUMN + DECISION_LEFT + DECISION_SIZE / 2;
+
+/** How tall a node is, near enough to stack lanes without overlap. */
+function heightOf(node: FlowNode) {
+  switch (node.kind) {
+    case "correction":
+      return correctionCardHeight(node.correction.operations.length);
+    case "operation":
+      return SLOT;
+    case "end":
+      return 30;
+    default:
+      return 0;
+  }
+}
+
 /**
- * The top of each lane: the main line at 0, rejects above it, the lanes below.
- * A lane shares a row with an earlier one when their columns are apart, so a
- * correction late in a long routing does not sit under every earlier lane.
+ * The top of each lane: the main line at 0, ends above it, the lanes below.
+ * A lane shares a row with others whose columns it does not overlap; a row
+ * is as tall as its tallest lane.
  */
 function laneTops(nodes: FlowNode[]) {
-  const slots = new Map<number, number>();
+  const height = new Map<number, number>();
   const span = new Map<number, [number, number]>();
   for (const node of nodes) {
-    slots.set(node.lane, Math.max(slots.get(node.lane) ?? 0, node.slot + 1));
+    if (node.lane <= 0) continue;
+    height.set(
+      node.lane,
+      Math.max(height.get(node.lane) ?? 0, node.slot * SLOT + heightOf(node))
+    );
     const [from, to] = span.get(node.lane) ?? [node.column, node.column];
     span.set(node.lane, [
       Math.min(from, node.column),
@@ -102,30 +151,25 @@ function laneTops(nodes: FlowNode[]) {
     [-1, -90],
     [0, 0]
   ]);
-  // Each row: the column spans it holds and its height in slots.
-  const rows: { spans: [number, number][]; slots: number }[] = [];
-  const lanes = [...slots.keys()]
-    .filter((lane) => lane > 0)
-    .toSorted((a, b) => a - b);
+  const rows: { spans: [number, number][]; height: number }[] = [];
   const rowOf = new Map<number, number>();
-  for (const lane of lanes) {
+  for (const lane of [...height.keys()].toSorted((a, b) => a - b)) {
     const [from, to] = span.get(lane)!;
-    // A column apart on each side leaves room for the arrows in and out.
     const fits = (row: (typeof rows)[number]) =>
-      row.spans.every(([a, b]) => to + 1 < a || b + 1 < from);
+      row.spans.every(([a, b]) => to < a || b < from);
     let index = rows.findIndex(fits);
-    if (index === -1) index = rows.push({ spans: [], slots: 0 }) - 1;
+    if (index === -1) index = rows.push({ spans: [], height: 0 }) - 1;
     rows[index]!.spans.push([from, to]);
-    rows[index]!.slots = Math.max(rows[index]!.slots, slots.get(lane) ?? 1);
+    rows[index]!.height = Math.max(rows[index]!.height, height.get(lane)!);
     rowOf.set(lane, index);
   }
-  const rowTops: number[] = [];
-  let next = (slots.get(0) ?? 1) * SLOT + LANE_GAP;
-  for (const row of rows) {
-    rowTops.push(next);
-    next += row.slots * SLOT + LANE_GAP;
-  }
-  for (const lane of lanes) tops.set(lane, rowTops[rowOf.get(lane)!]!);
+  let next = mainSlots(nodes) * SLOT + LANE_GAP;
+  const rowTops = rows.map((row) => {
+    const top = next;
+    next += row.height + LANE_GAP;
+    return top;
+  });
+  for (const [lane, row] of rowOf) tops.set(lane, rowTops[row]!);
   return tops;
 }
 
@@ -145,12 +189,19 @@ function yOffset(node: FlowNode) {
   }
 }
 
+function xOfNode(node: FlowNode) {
+  if (node.kind === "correction")
+    return (
+      Math.trunc(node.column) * COLUMN + (BOX_WIDTH - CORRECTION_WIDTH) / 2
+    );
+  if (node.kind === "end" && node.end === "scrap-or-issue")
+    return trunkXOf(node.column) - SCRAP_WIDTH / 2;
+  return xOf(node.column);
+}
+
 // xyflow's default minimap grey matches its mask, so the boxes disappear.
 const miniMapColor = (node: Node) =>
   node.type === "lane" ? "transparent" : "hsl(var(--muted-foreground) / 0.5)";
-
-/** Arrows from a decision point down to a lane. */
-const CHANNELED = new Set<FlowEdge["kind"]>(["result", "exit"]);
 
 function mainSlots(nodes: FlowNode[]) {
   let slots = 1;
@@ -159,13 +210,12 @@ function mainSlots(nodes: FlowNode[]) {
   return slots;
 }
 
-const HANDLES: Partial<
-  Record<FlowEdge["kind"], { sourceHandle?: string; targetHandle?: string }>
-> = {
-  result: { sourceHandle: "down" },
-  exit: { sourceHandle: "down" },
+type Handles = { sourceHandle?: string; targetHandle?: string };
+
+const HANDLES: Partial<Record<FlowEdge["kind"], Handles>> = {
+  result: { sourceHandle: "down", targetHandle: "in" },
+  exit: { sourceHandle: "up", targetHandle: "below" },
   rework: { sourceHandle: "down" },
-  return: { targetHandle: "below" },
   reject: { sourceHandle: "up", targetHandle: "below" }
 };
 
@@ -176,10 +226,8 @@ function warningTarget(node: FlowNode): string | null {
       return node.operation.key;
     case "decision":
       return node.stepKey;
-    case "lane":
-      return node.id.startsWith("lane:rework:")
-        ? null
-        : `correction:${node.id.slice("lane:".length)}`;
+    case "correction":
+      return `correction:${node.correction.id}`;
     default:
       return null;
   }
@@ -197,13 +245,16 @@ function toReactFlow(
     else codesOf.set(warning.target, [warning.code]);
   }
   const tops = laneTops(layout.nodes);
+  const position = new Map<string, { x: number; y: number }>();
+  for (const node of layout.nodes)
+    position.set(node.id, {
+      x: xOfNode(node),
+      y: (tops.get(node.lane) ?? 0) + node.slot * SLOT + yOffset(node)
+    });
   const nodes: Node[] = layout.nodes.map((node) => ({
     id: node.id,
     type: node.kind,
-    position: {
-      x: xOf(node.column),
-      y: (tops.get(node.lane) ?? 0) + node.slot * SLOT + yOffset(node)
-    },
+    position: position.get(node.id)!,
     data: {
       node,
       warnings: codesOf.get(warningTarget(node) ?? "") ?? NO_WARNINGS,
@@ -212,26 +263,114 @@ function toReactFlow(
     selectable: false,
     draggable: false
   }));
-  // The gap between the main line's boxes and the first lane's name.
-  const channelY = (tops.get(0) ?? 0) + mainSlots(layout.nodes) * SLOT + 10;
-  const edges: Edge[] = layout.edges.map((edge) => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    ...HANDLES[edge.kind],
-    type: "flow",
-    data: {
-      kind: edge.kind,
-      label: edge.label,
-      channelY: CHANNELED.has(edge.kind) ? channelY : undefined
-    } satisfies FlowEdgeData,
-    markerEnd: {
-      type: MarkerType.ArrowClosed,
-      width: 14,
-      height: 14,
-      color: "hsl(var(--muted-foreground))"
+
+  // A card under another in its column returns up the column's left edge,
+  // clear of the card above it. A card with another under it that goes back
+  // drops down that edge, clear of the card below it.
+  const byId = new Map(layout.nodes.map((node) => [node.id, node]));
+  const stacked = new Set<string>();
+  const covered = new Set<string>();
+  const firstInColumn = new Map<number, { id: string; y: number }>();
+  const lastInColumn = new Map<number, { id: string; y: number }>();
+  for (const node of layout.nodes) {
+    if (node.kind !== "correction") continue;
+    const y = position.get(node.id)!.y;
+    const first = firstInColumn.get(node.column);
+    if (!first || y < first.y) {
+      if (first) stacked.add(first.id);
+      firstInColumn.set(node.column, { id: node.id, y });
+    } else stacked.add(node.id);
+    const last = lastInColumn.get(node.column);
+    if (!last || y > last.y) {
+      if (last) covered.add(last.id);
+      lastInColumn.set(node.column, { id: node.id, y });
+    } else covered.add(node.id);
+  }
+
+  // Each arrow back to an earlier operation runs on its own channel below
+  // every lane. The shortest runs highest, so a longer one passes outside it
+  // and never crosses it.
+  let lowest = 0;
+  for (const node of layout.nodes)
+    lowest = Math.max(lowest, position.get(node.id)!.y + heightOf(node));
+  const backChannel = new Map(
+    layout.edges
+      .filter((edge) => edge.label && "back" in edge.label)
+      .map((edge) => ({
+        id: edge.id,
+        span: Math.abs(
+          position.get(edge.source)!.x - position.get(edge.target)!.x
+        )
+      }))
+      .toSorted((a, b) => a.span - b.span || a.id.localeCompare(b.id))
+      .map(({ id }, i) => [
+        id,
+        lowest + BACK_CHANNEL_GAP + i * BACK_CHANNEL_STEP
+      ])
+  );
+
+  const edges: Edge[] = layout.edges.map((edge) => {
+    const target = byId.get(edge.target)!;
+    let handles: Handles = HANDLES[edge.kind] ?? {};
+    let route: FlowRoute | undefined;
+    const channelY = backChannel.get(edge.id);
+    if (channelY !== undefined) {
+      const source = byId.get(edge.source)!;
+      const dropX = covered.has(source.id)
+        ? xOf(source.column) + BACK_DROP
+        : undefined;
+      handles = {
+        sourceHandle: dropX === undefined ? "down" : "left",
+        targetHandle: "back"
+      };
+      route = {
+        type: "back",
+        channelY,
+        riseX: position.get(target.id)!.x + BACK_RISE,
+        dropX
+      };
+    } else if (edge.kind === "result" && target.kind === "correction") {
+      route = {
+        type: "trunk",
+        trunkX: trunkXOf(target.column),
+        channelY: position.get(target.id)!.y - 24
+      };
+    } else if (
+      edge.kind === "return" &&
+      edge.label &&
+      "continue" in edge.label
+    ) {
+      const intoEnd = target.kind === "end";
+      handles = {
+        sourceHandle: "down",
+        targetHandle: intoEnd ? "below" : "continue"
+      };
+      route = { type: "under", enter: intoEnd ? "below" : "left" };
+    } else if (edge.kind === "return" && stacked.has(edge.source)) {
+      handles = { sourceHandle: "left", targetHandle: "below" };
+      route = { type: "side", riseX: xOf(target.column) + 12 };
+    } else if (edge.kind === "return") {
+      handles = { sourceHandle: "up", targetHandle: "below" };
     }
-  }));
+    return {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      ...handles,
+      type: "flow",
+      data: {
+        kind: edge.kind,
+        label: edge.label,
+        route
+      } satisfies FlowEdgeData,
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        width: 14,
+        height: 14,
+        color: "hsl(var(--muted-foreground))"
+      }
+    };
+  });
   return { nodes, edges };
 }
 
@@ -308,7 +447,7 @@ function useFitOnChange(layout: MethodFlowLayout) {
   useEffect(() => {
     if (opening.length === 0) return;
     const timer = setTimeout(
-      () => fitView({ nodes: opening, padding: 0.15, maxZoom: 1 }),
+      () => fitView({ nodes: opening, padding: FIT_PADDING, maxZoom: 1 }),
       50
     );
     return () => clearTimeout(timer);
@@ -405,7 +544,7 @@ function MethodFlowInner({ onSelect, onOpenChild }: MethodFlowProps) {
           )}
           <button
             type="button"
-            onClick={() => fitView({ padding: 0.15 })}
+            onClick={() => fitView({ padding: FIT_PADDING })}
             className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium hover:bg-accent/60"
             aria-label={t`Fit the flow in view`}
           >

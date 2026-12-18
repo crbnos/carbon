@@ -12,6 +12,7 @@
     "@carbon/files": "workspace:*",
     "@carbon/react": "workspace:*",
     "@carbon/utils": "workspace:*",
+    "@internationalized/date": "catalog:",
     "@lingui/react": "catalog:",
     "react": "catalog:",
     "react-icons": "catalog:"

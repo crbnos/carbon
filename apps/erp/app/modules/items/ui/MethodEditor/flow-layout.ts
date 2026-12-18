@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { type MethodFlowCorrection, operationGroups } from "../../items.utils";
-import type { FlowInput, FlowOperation } from "./flow-input";
+import type { FlowInput, FlowOperation, FlowStep } from "./flow-input";
 import type { RowKey } from "./state/model";
 
 /** Grid units: `MethodFlow` turns them into pixels. */
@@ -27,16 +27,26 @@ export type FlowNode =
       ghost: boolean;
     } & FlowPlace)
   | ({
-      kind: "correction-operation";
+      kind: "correction";
       id: string;
-      correctionId: string;
-      operation: MethodFlowCorrection["operations"][number];
+      correction: MethodFlowCorrection;
+      /** The step results that lead to it, for its hover card. */
+      triggers: { stepName: string; label: FlowEdgeLabel }[];
+      /**
+       * Where a correction that goes back sends the unit, by Op number, and
+       * the last operation it runs again; null when it does not go back or
+       * its operation is gone.
+       */
+      back: { to: number; through: number } | null;
     } & FlowPlace)
   | ({
       kind: "decision";
       id: string;
       stepKey: RowKey;
       stepName: string;
+      /** The step it decides on, and where each result leads, for its hover card. */
+      step: FlowStep;
+      results: { label: FlowEdgeLabel; correction: string }[];
     } & FlowPlace)
   | ({ kind: "join"; id: string } & FlowPlace)
   | ({
@@ -54,9 +64,11 @@ export type FlowEdgeLabel =
   | { result: "list"; value: string }
   | { result: "below" }
   | { result: "above" }
+  | { result: "outside" }
   | { other: true }
   | { reinspect: number | null }
   | { continue: true }
+  | { back: { number: number; attempts: number | null } }
   | { attempts: number }
   | { reject: true }
   | { quantity: number };
@@ -72,6 +84,13 @@ export type FlowEdge = {
 export type MethodFlowLayout = { nodes: FlowNode[]; edges: FlowEdge[] };
 
 const opId = (key: string) => `op:${key}`;
+
+/** Where a correction card stacks in its column, top first. */
+const STACK_ORDER: Record<MethodFlowCorrection["returnTo"], number> = {
+  "Re-inspect": 0,
+  "Earlier Operation": 1,
+  Continue: 2
+};
 const DONE = "end:done";
 
 function triggerLabel(
@@ -82,6 +101,20 @@ function triggerLabel(
   return trigger.measurementCondition === "Below Minimum"
     ? { result: "below" }
     : { result: "above" };
+}
+
+/** One arrow per result and path: several values share it, joined. */
+function mergeLabels(labels: FlowEdgeLabel[]): FlowEdgeLabel {
+  const values = labels.flatMap((label) =>
+    "result" in label && label.result === "list" ? [label.value] : []
+  );
+  if (values.length > 1) return { result: "list", value: values.join(", ") };
+  const measured = new Set(
+    labels.flatMap((label) => ("result" in label ? [label.result] : []))
+  );
+  if (measured.has("below") && measured.has("above"))
+    return { result: "outside" };
+  return labels[0] ?? { result: "outside" };
 }
 
 /**
@@ -173,6 +206,11 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
         id,
         stepKey: step.key,
         stepName: step.name,
+        step,
+        results: triggers.map(({ correction, trigger }) => ({
+          label: triggerLabel(trigger),
+          correction: correction.name
+        })),
         column: columnOf.get(op.key)! + 0.5,
         lane: 0,
         slot: slotOf.get(op.key)!
@@ -249,9 +287,14 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
     return next ? opId(next[0]!) : DONE;
   };
 
-  // Correction lanes: triggered ones by where they start, then by name;
-  // corrections no result leads to come last.
-  const lanes = input.corrections
+  // Each correction is one card under the operation whose result leads to it,
+  // its operations listed inside. One box per path keeps every path's arrows
+  // apart: the decision drops straight down beside the card, the card returns
+  // straight up into the operation. Corrections no result leads to come last.
+  // In a column, Re-inspect cards stack first and Continue cards last: a
+  // return up the left edge passes no card that goes back, and a Continue
+  // line runs right under its card with no decision arrow below it to cross.
+  const placed = input.corrections
     .map((correction) => {
       const steps = stepsOfCorrection.get(correction.id) ?? [];
       const columns = steps.map((s) => columnOf.get(s.operationKey)!);
@@ -265,119 +308,110 @@ export function layoutMethodFlow(input: FlowInput): MethodFlowLayout {
       (a, b) =>
         Number(a.steps.length === 0) - Number(b.steps.length === 0) ||
         a.column - b.column ||
+        STACK_ORDER[a.correction.returnTo] -
+          STACK_ORDER[b.correction.returnTo] ||
         a.correction.name.localeCompare(b.correction.name)
     );
 
+  const stepOf = new Map(
+    main.flatMap((op) => op.steps.map((step) => [step.key, step] as const))
+  );
   let lane = 0;
-  for (const { correction, steps, column } of lanes) {
+  for (const { correction, steps, column } of placed) {
     lane += 1;
-    const laneId = `lane:${correction.id}`;
+    const id = `correction:${correction.id}`;
+    const results = steps.map(({ stepKey, operationKey }) => {
+      const step = stepOf.get(stepKey)!;
+      const label = mergeLabels(
+        (triggersOf.get(step.id!) ?? [])
+          .filter((t) => t.correction.id === correction.id)
+          .map((t) => triggerLabel(t.trigger))
+      );
+      return { stepKey, operationKey, stepName: step.name, label };
+    });
+    // Back to an earlier operation: the unit runs it and every operation
+    // after it again, through the last that leads here.
+    const backTo =
+      correction.returnTo === "Earlier Operation" &&
+      correction.targetOperationKey !== null
+        ? byKey.get(correction.targetOperationKey)
+        : undefined;
+    const through = Math.max(
+      0,
+      ...results.map((r) => byKey.get(r.operationKey)!.number)
+    );
     nodes.push({
-      kind: "lane",
-      id: laneId,
-      label: { correction: correction.name },
+      kind: "correction",
+      id,
+      correction,
+      triggers: results.map(({ stepName, label }) => ({ stepName, label })),
+      back: backTo && through > 0 ? { to: backTo.number, through } : null,
       column,
       lane,
       slot: 0
     });
-    const operations = correction.operations.toSorted(
-      (a, b) => a.order - b.order
-    );
-    const byOperationKey = new Map(operations.map((op) => [op.key, op]));
-    const correctionGroups = operationGroups(
-      operations.map((op) => ({
-        id: op.key,
-        operationOrder: op.operationOrder
-      }))
-    );
-    const nodeId = (key: string) => `cop:${correction.id}:${key}`;
-    correctionGroups.forEach((group, k) => {
-      group.forEach((key, slot) => {
-        nodes.push({
-          kind: "correction-operation",
-          id: nodeId(key),
-          correctionId: correction.id,
-          operation: byOperationKey.get(key)!,
-          column: column + k,
-          lane,
-          slot
-        });
-      });
-    });
-    correctionGroups.forEach((group, k) => {
-      const next = correctionGroups[k + 1];
-      if (!next) return;
-      link(
-        group.map((key) => ({ id: nodeId(key), decision: false })),
-        next.map(nodeId),
-        `join:${correction.id}:${k}`,
-        column + k + 0.75,
-        lane
-      );
-    });
-    if (steps.length === 0) continue;
 
-    const entries = correctionGroups[0]?.map(nodeId) ?? [laneId];
-    const exits = correctionGroups.at(-1)?.map(nodeId) ?? [laneId];
-    for (const { stepKey } of steps) {
-      const decision = `decision:${stepKey}`;
-      const step = main
-        .flatMap((op) => op.steps)
-        .find((s) => s.key === stepKey)!;
-      for (const { trigger } of (triggersOf.get(step.id!) ?? []).filter(
-        (t) => t.correction.id === correction.id
-      )) {
-        const label = triggerLabel(trigger);
-        const value =
-          "value" in label ? label.value : (label as { result: string }).result;
-        for (const target of entries)
-          edge({
-            id: `result:${stepKey}:${correction.id}:${value}:${target}`,
-            source: decision,
-            target,
-            kind: "result",
-            label
+    for (const { stepKey, operationKey, label } of results) {
+      edge({
+        id: `result:${stepKey}:${correction.id}`,
+        source: `decision:${stepKey}`,
+        target: id,
+        kind: "result",
+        label
+      });
+      // Past the limit the unit leaves the loop: up, away from the rework below.
+      if (correction.maxAttempts !== null) {
+        const endId = `end:scrap:${stepKey}`;
+        if (!nodes.some((n) => n.id === endId))
+          nodes.push({
+            kind: "end",
+            id: endId,
+            end: "scrap-or-issue",
+            column: columnOf.get(operationKey)! + 0.5,
+            lane: -1,
+            slot: 0
           });
-      }
-    }
-
-    const triggering = [...new Set(steps.map((s) => s.operationKey))];
-    for (const source of exits)
-      for (const operationKey of triggering) {
-        const target =
-          correction.returnTo === "Re-inspect"
-            ? opId(operationKey)
-            : entryAfter(operationKey);
         edge({
-          id: `return:${correction.id}:${source}:${target}`,
-          source,
-          target,
-          kind: "return",
-          label:
-            correction.returnTo === "Re-inspect"
-              ? { reinspect: correction.maxAttempts }
-              : { continue: true }
-        });
-      }
-
-    if (correction.maxAttempts !== null) {
-      const endId = `end:scrap:${correction.id}`;
-      nodes.push({
-        kind: "end",
-        id: endId,
-        end: "scrap-or-issue",
-        column: column + Math.max(correctionGroups.length, 1),
-        lane,
-        slot: 0
-      });
-      for (const { stepKey } of steps)
-        edge({
-          id: `exit:${stepKey}:${correction.id}`,
+          id: `exit:${stepKey}`,
           source: `decision:${stepKey}`,
           target: endId,
           kind: "exit",
           label: { attempts: correction.maxAttempts }
         });
+      }
+    }
+
+    if (correction.returnTo === "Earlier Operation") {
+      // One arrow, whichever operations lead here. With no operation to go
+      // back to it has none: a warning says so.
+      if (backTo && results.length > 0)
+        edge({
+          id: `return:${correction.id}:${opId(backTo.key)}`,
+          source: id,
+          target: opId(backTo.key),
+          kind: "return",
+          label: {
+            back: { number: backTo.number, attempts: correction.maxAttempts }
+          }
+        });
+      continue;
+    }
+
+    for (const operationKey of new Set(results.map((r) => r.operationKey))) {
+      const target =
+        correction.returnTo === "Re-inspect"
+          ? opId(operationKey)
+          : entryAfter(operationKey);
+      edge({
+        id: `return:${correction.id}:${target}`,
+        source: id,
+        target,
+        kind: "return",
+        label:
+          correction.returnTo === "Re-inspect"
+            ? { reinspect: correction.maxAttempts }
+            : { continue: true }
+      });
     }
   }
 

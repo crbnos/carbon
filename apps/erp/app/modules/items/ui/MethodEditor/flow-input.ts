@@ -13,6 +13,7 @@ import {
   groupKey,
   type MethodModel,
   operationNumbers,
+  savedOperationNumber,
   type RowChange,
   type RowKey,
   rowChange,
@@ -25,6 +26,10 @@ export type FlowStep = {
   name: string;
   type: Database["public"]["Enums"]["procedureStepType"];
   listValues: string[];
+  /** A Measurement step's limits, for the decision's hover card. */
+  minValue: number | null;
+  maxValue: number | null;
+  unitOfMeasureCode: string | null;
 };
 
 export type FlowPart = {
@@ -34,6 +39,8 @@ export type FlowPart = {
   methodType: string;
   /** The Make part's own make-method level, when it has one. */
   childMethodId: string | null;
+  /** A saved kit line's parts, by item id; empty for any other line. */
+  kitItemIds: string[];
 };
 
 export type FlowOperation = {
@@ -58,7 +65,7 @@ export type FlowOperation = {
 export type FlowInput = {
   operations: FlowOperation[];
   /** Parts with no operation, for the `part-no-operation` warning. */
-  unassignedParts: RowKey[];
+  unassignedParts: FlowPart[];
   corrections: MethodFlowCorrection[];
   rework: MethodReworkRun[];
   /** Saved operations the draft deletes, with their saved number. */
@@ -66,6 +73,10 @@ export type FlowInput = {
 };
 
 const text = (value: unknown) => (value == null ? "" : String(value));
+const numberOrNull = (value: unknown) =>
+  value == null || value === "" || Number.isNaN(Number(value))
+    ? null
+    : Number(value);
 const idOrNull = (value: unknown) =>
   typeof value === "string" && value !== "" ? value : null;
 
@@ -76,7 +87,10 @@ const idOrNull = (value: unknown) =>
  */
 export function flowInputOf(
   model: MethodModel,
-  head: Pick<MethodDocument, "corrections" | "rework" | "childMethods">
+  head: Pick<
+    MethodDocument,
+    "corrections" | "rework" | "childMethods" | "kitContents"
+  >
 ): FlowInput {
   const values = (key: RowKey) =>
     rowValues(model.rows.get(key)!, model.edits.get(key));
@@ -96,7 +110,8 @@ export function flowInputOf(
       methodType: text(v.methodType),
       childMethodId:
         idOrNull(v.materialMakeMethodId) ??
-        (id ? (head.childMethods[id] ?? null) : null)
+        (id ? (head.childMethods[id] ?? null) : null),
+      kitItemIds: id ? [...(head.kitContents.get(id)?.keys() ?? [])] : []
     };
   };
 
@@ -126,7 +141,10 @@ export function flowInputOf(
           type: (s.type ?? "Task") as FlowStep["type"],
           listValues: Array.isArray(s.listValues)
             ? s.listValues.map((value) => String(value))
-            : []
+            : [],
+          minValue: numberOrNull(s.minValue),
+          maxValue: numberOrNull(s.maxValue),
+          unitOfMeasureCode: idOrNull(s.unitOfMeasureCode)
         };
       }),
       parameterCount: childrenOf(key, "parameter").length,
@@ -143,13 +161,29 @@ export function flowInputOf(
   // A deleted row leaves its list, but its own children stay.
   const deleted = [...model.deleted]
     .filter((key) => key.startsWith("operation:") && model.rows.get(key)?.id)
-    .map((key) => operationOf(key, Number(model.rows.get(key)!.data.order)))
+    .map((key) => operationOf(key, savedOperationNumber(model, key) ?? 0))
     .toSorted((a, b) => a.number - b.number);
+
+  // A correction names the operation it goes back to by id; the flow by key.
+  // One the draft deletes keeps its key, so the flow can tell it is gone.
+  const keyOfId = new Map(
+    [...operations, ...deleted].flatMap((op) =>
+      op.id ? [[op.id, op.key as string] as const] : []
+    )
+  );
+  const corrections = head.corrections.map((correction) =>
+    correction.targetOperationKey === null
+      ? correction
+      : {
+          ...correction,
+          targetOperationKey: keyOfId.get(correction.targetOperationKey) ?? null
+        }
+  );
 
   return {
     operations,
-    unassignedParts: [...childrenOf(null, "material")],
-    corrections: head.corrections,
+    unassignedParts: childrenOf(null, "material").map(part),
+    corrections,
     rework: head.rework,
     deleted
   };

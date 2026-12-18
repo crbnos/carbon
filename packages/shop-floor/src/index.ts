@@ -9,8 +9,12 @@ export {
   stepHasMedia,
   stepMentionIds
 } from "./description";
+export type { EventTotals, TimedEvent } from "./eventTime";
+export { getEventTotals, ownOpenEvent } from "./eventTime";
 export { isUnsampleableEntityStatus } from "./inspection";
 export { measurementInRange } from "./measurement";
+export type { WorkDurations, WorkType } from "./operation";
+export { operationTimerTypes } from "./operation";
 export type { MentionableRow } from "./mention";
 export { materialForItem, withInteractiveMentions } from "./mention";
 export type * from "./types";

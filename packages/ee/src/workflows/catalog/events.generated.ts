@@ -1150,7 +1150,8 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     readyAt: { kind: "primitive", of: "date" },
     inspectionDocumentId: { kind: "primitive", of: "string" },
     projectedCompletionAt: { kind: "primitive", of: "date" },
-    jobOperationBatchId: { kind: "primitive", of: "string" }
+    jobOperationBatchId: { kind: "primitive", of: "string" },
+    lineageId: { kind: "primitive", of: "string" }
   },
   location: {
     id: { kind: "primitive", of: "string" },

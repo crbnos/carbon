@@ -2,31 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { InspectionTimerButton } from "@carbon/shop-floor/ui";
+import type { TimedEvent } from "@carbon/shop-floor";
+import { ScreenHeaderTimer } from "@carbon/shop-floor/ui";
 import { useLingui } from "@lingui/react/macro";
-import {
-  type ComponentProps,
-  type ComponentType,
-  useEffect,
-  useId,
-  useRef
-} from "react";
+import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import { useTimerGate } from "#/components/JobOperation/hooks/useTimerGate";
 import { useUser } from "#/hooks";
 import { useWorkTypeElapsed } from "#/hooks/useEventTotals";
-import type { TimedEvent } from "#/utils/eventTime";
 import { path } from "#/utils/path";
 import { presentFields, type WorkType } from "#/utils/startGates";
-
-type TimerButtonProps = ComponentProps<typeof InspectionTimerButton>;
 
 /**
  * The assembly and inspection views' single-phase clock: the whole time display
  * is the Start/Pause trigger, and `exclusive` makes a Start end any other open
- * work type of this operator's. The screen's own button
- * (`AssemblyTimerButton`, `InspectionTimerButton` from `@carbon/shop-floor`)
- * draws it; this is the form that posts the press.
+ * work type of this operator's. `ScreenHeaderTimer` draws it; this is the
+ * form that posts the press.
  */
 export function TimerControl({
   operationId,
@@ -37,8 +28,7 @@ export function TimerControl({
   trackedEntityId,
   unitIndex,
   startDisabled = false,
-  requirePauseReason = false,
-  TimerButton
+  requirePauseReason = false
 }: {
   operationId: string;
   workCenterId?: string;
@@ -52,7 +42,6 @@ export function TimerControl({
   startDisabled?: boolean;
   /** Pause opens the pause reason dialog instead of submitting. */
   requirePauseReason?: boolean;
-  TimerButton: ComponentType<TimerButtonProps>;
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher<unknown>();
@@ -78,7 +67,6 @@ export function TimerControl({
     Labor: t`Labor`,
     Machine: t`Machine`
   }[workType];
-  const elapsedId = useId();
 
   // Optimistic state: flip the moment Start/End is submitted, so the clock
   // stops the instant Pause is pressed rather than after the round trip.
@@ -122,8 +110,8 @@ export function TimerControl({
         {presentFields(fields).map(([name, value]) => (
           <input key={name} type="hidden" name={name} value={value} />
         ))}
-        <TimerButton
-          buttonRef={timerButtonRef}
+        <ScreenHeaderTimer
+          ref={timerButtonRef}
           // Disabled while the press is in flight, so a second press can't post
           // again; the effect above gives focus back once it settles.
           disabled={isTimerBusy || (startDisabled && !openEvent)}
@@ -133,10 +121,9 @@ export function TimerControl({
             gate.onPress();
           }}
           type={gate.asksPauseReason ? "button" : "submit"}
-          workTypeLabel={workTypeLabel}
+          label={workTypeLabel}
           active={active}
           elapsedMs={elapsed}
-          elapsedId={elapsedId}
         />
       </fetcher.Form>
       {gate.dialogs}

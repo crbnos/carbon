@@ -16,7 +16,7 @@ import type {
   MeasurementSaveResult
 } from "./types";
 
-export function inspectionStatusVariant(status: InspectionLot["status"]) {
+function inspectionStatusVariant(status: InspectionLot["status"]) {
   switch (status) {
     case "Passed":
       return "green" as const;

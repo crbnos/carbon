@@ -309,7 +309,7 @@ function CommitChanges({ revision }: { revision: number }) {
         </p>
       )}
       {groups.length > 0 && (
-        <ChangeStoryView groups={groups} rootType={root.type} mode="history" />
+        <ChangeStoryView groups={groups} rootType={root.type} />
       )}
     </div>
   );

@@ -135,7 +135,11 @@ const PARENT_CHECK_TABLES = [
   "shipmentFixedAssetLine",
   // Paid requests must go before their payments; their CHECK forbids clearing
   // paymentId, and their payment FK blocks deleting the payment first.
-  "paymentRequest"
+  "paymentRequest",
+  // Not a CHECK, the same trap: approvalRule_methodChange_item_key allows one
+  // methodChangeRequest rule per COALESCE(itemId, ''), so nulling the itemId
+  // of two items' rules makes them collide.
+  "approvalRule"
 ];
 
 type ForeignKey = {

@@ -18115,7 +18115,9 @@ async function insertOperationChildren<T extends OperationTarget>(
  * Copies a make method's corrections onto another make method: each
  * correction, its operations (steps, slides, tools, parameters), its materials
  * and its step-result mappings. `stepIdMap` maps the source routing's step ids
- * to their copies; a mapping whose step was not copied is dropped. The
+ * to their copies; a mapping whose step was not copied is dropped.
+ * `operationIdMap` maps the source routing's operation ids to their copies,
+ * for an Earlier Operation target; a target not copied is left empty. The
  * target's own corrections are replaced.
  */
 export async function copyMethodCorrections(
@@ -18126,6 +18128,7 @@ export async function copyMethodCorrections(
     companyId: string;
     userId: string;
     stepIdMap: Record<string, string>;
+    operationIdMap: Record<string, string>;
   }
 ) {
   const { sourceMakeMethodId, targetMakeMethodId, companyId, userId } = args;
@@ -18162,6 +18165,9 @@ export async function copyMethodCorrections(
           ...correction,
           id: correctionIdMap.get(id)!,
           makeMethodId: targetMakeMethodId,
+          targetMethodOperationId: correction.targetMethodOperationId
+            ? (args.operationIdMap[correction.targetMethodOperationId] ?? null)
+            : null,
           createdBy: userId
         })
       )
@@ -18259,6 +18265,7 @@ export async function copyMethodCorrections(
         row: {
           toolId: tool.toolId,
           quantity: tool.quantity,
+          order: tool.order,
           operationId: operationIdMap.get(tool.operationId)!,
           companyId,
           createdBy: userId
@@ -18388,7 +18395,8 @@ export type JobCorrectionDefinition = {
       >;
       slides: Record<string, unknown>[];
     }[];
-    tools: { toolId: string; quantity: number }[];
+    // `order` is absent from a correction snapshotted before tools had one.
+    tools: { toolId: string; quantity: number; order?: number | null }[];
     parameters: { key: string; value: string }[];
   }[];
   materials: {
@@ -18427,8 +18435,11 @@ const CORRECTION_STEP_COLUMNS = [
 /**
  * Snapshots one make method level's corrections onto the job, with the result
  * mappings moved onto the job's own steps (`stepMap`: method step id -> job
- * step id). Replaces the level's earlier snapshot, so getting a job's method
- * again refreshes it.
+ * step id) and an Earlier Operation target onto the job's own operation
+ * (`operationMap`: method operation id -> job operation id). A target with no
+ * job operation is left empty, or with `unmatchedTargetReinspects` the
+ * correction re-inspects instead. Replaces the level's earlier snapshot, so
+ * getting a job's method again refreshes it.
  */
 async function snapshotJobCorrections(
   trx: Transaction<KyselyDatabase>,
@@ -18439,6 +18450,8 @@ async function snapshotJobCorrections(
     companyId: string;
     userId: string;
     stepMap: Record<string, string>;
+    operationMap: Record<string, string>;
+    unmatchedTargetReinspects?: boolean;
     laborAndOverheadRates: ReturnType<typeof getRatesFromWorkCenters>;
     outsideOperationRates: ReturnType<typeof getRatesFromSupplierProcesses>;
   }
@@ -18584,7 +18597,11 @@ async function snapshotJobCorrections(
             })),
           tools: tools
             .filter((tool) => tool.operationId === operation.id)
-            .map((tool) => ({ toolId: tool.toolId, quantity: tool.quantity })),
+            .map((tool) => ({
+              toolId: tool.toolId,
+              quantity: tool.quantity,
+              order: tool.order
+            })),
           parameters: parameters
             .filter((parameter) => parameter.operationId === operation.id)
             .map((parameter) => ({
@@ -18607,6 +18624,12 @@ async function snapshotJobCorrections(
             (material.storageUnitIds as Record<string, string> | null) ?? null
         }))
     };
+    const target = correctionTarget({
+      returnTo: correction.returnTo,
+      targetId: correction.targetMethodOperationId,
+      operationMap: args.operationMap,
+      unmatchedTargetReinspects: args.unmatchedTargetReinspects ?? false
+    });
     return {
       id: jobCorrectionIdMap.get(correction.id)!,
       companyId,
@@ -18615,7 +18638,8 @@ async function snapshotJobCorrections(
       methodCorrectionId: correction.id,
       name: correction.name,
       description: correction.description,
-      returnTo: correction.returnTo,
+      returnTo: target.returnTo,
+      targetJobOperationId: target.targetId,
       maxAttempts: correction.maxAttempts,
       order: correction.order,
       definition: JSON.stringify(definition),
@@ -18641,6 +18665,57 @@ async function snapshotJobCorrections(
   if (triggerRows.length > 0) {
     await trx.insertInto("jobCorrectionTrigger").values(triggerRows).execute();
   }
+}
+
+/**
+ * Where a copied correction goes back to: an Earlier Operation target follows
+ * `operationMap` onto the copied routing. A target with no copy is left
+ * empty (the posting refuses it), or with `unmatchedTargetReinspects` the
+ * correction re-inspects instead. Other returns have no target.
+ */
+export function correctionTarget(args: {
+  returnTo: Database["public"]["Enums"]["correctionReturnTo"];
+  targetId: string | null;
+  operationMap: Record<string, string>;
+  unmatchedTargetReinspects: boolean;
+}): {
+  returnTo: Database["public"]["Enums"]["correctionReturnTo"];
+  targetId: string | null;
+} {
+  if (args.returnTo !== "Earlier Operation") {
+    return { returnTo: args.returnTo, targetId: null };
+  }
+  const targetId = args.targetId
+    ? (args.operationMap[args.targetId] ?? null)
+    : null;
+  if (!targetId && args.unmatchedTargetReinspects) {
+    return { returnTo: "Re-inspect", targetId: null };
+  }
+  return { returnTo: "Earlier Operation", targetId };
+}
+
+/**
+ * Pairs operations of two routings that have no link to each other by their
+ * `order`: the first operation (by id, for ties) of each order. Returns source
+ * operation id -> target operation id.
+ */
+export function matchOperationsByOrder(
+  source: { id: string; order: number | string }[],
+  target: { id: string; order: number | string }[]
+): Record<string, string> {
+  const targetByOrder = new Map<number, string>();
+  for (const operation of [...target].sort((a, b) =>
+    a.id.localeCompare(b.id)
+  )) {
+    const order = Number(operation.order);
+    if (!targetByOrder.has(order)) targetByOrder.set(order, operation.id);
+  }
+  const map: Record<string, string> = {};
+  for (const operation of source) {
+    const id = targetByOrder.get(Number(operation.order));
+    if (id) map[operation.id] = id;
+  }
+  return map;
 }
 
 /**
@@ -18755,6 +18830,81 @@ async function restoreCorrectionMappings(
 }
 
 /**
+ * A make method's Earlier Operation corrections with the order of the routing
+ * operation each goes back to. Read before the routing is replaced (the
+ * operation delete empties the target), then restored with
+ * `restoreCorrectionTargets`.
+ */
+async function readCorrectionTargets(
+  trx: Transaction<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  return trx
+    .selectFrom("methodCorrection")
+    .innerJoin(
+      "methodOperation",
+      "methodOperation.id",
+      "methodCorrection.targetMethodOperationId"
+    )
+    .select([
+      "methodCorrection.id",
+      "methodCorrection.targetMethodOperationId",
+      "methodOperation.order"
+    ])
+    .where("methodCorrection.makeMethodId", "=", makeMethodId)
+    .where("methodCorrection.companyId", "=", companyId)
+    .execute();
+}
+
+/**
+ * Points each target read by `readCorrectionTargets` at the new routing's
+ * operation with the same order, in one statement. A target with no match
+ * stays empty, which the flow warns about and the posting refuses.
+ */
+async function restoreCorrectionTargets(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    targets: Awaited<ReturnType<typeof readCorrectionTargets>>;
+    makeMethodId: string;
+    companyId: string;
+  }
+) {
+  const { targets, makeMethodId, companyId } = args;
+  if (targets.length === 0) return;
+  const operations = await trx
+    .selectFrom("methodOperation")
+    .select(["id", "order"])
+    .where("makeMethodId", "=", makeMethodId)
+    .where("methodCorrectionId", "is", null)
+    .where("companyId", "=", companyId)
+    .execute();
+  const operationMap = matchOperationsByOrder(
+    targets.map((target) => ({
+      id: target.targetMethodOperationId!,
+      order: target.order
+    })),
+    operations
+  );
+  const pairs = targets.flatMap((target) => {
+    const operationId = operationMap[target.targetMethodOperationId!];
+    return operationId ? [{ id: target.id, operationId }] : [];
+  });
+  if (pairs.length === 0) return;
+  await sql`
+    UPDATE "methodCorrection" AS c
+    SET "targetMethodOperationId" = v."operationId"::text
+    FROM (VALUES ${sql.join(
+      pairs.map((pair) => sql`(${pair.id}, ${pair.operationId})`)
+    )}) AS v("id", "operationId")
+    WHERE c."id" = v."id"::text
+      AND c."companyId" = ${companyId}
+      AND c."makeMethodId" = ${makeMethodId}
+      AND c."returnTo" = 'Earlier Operation'
+  `.execute(trx);
+}
+
+/**
  * Snapshots corrections onto a job whose routing did not come from a make
  * method (a quote line converted to a job). Each job level takes the
  * corrections of its item's make method (the same version, else the Active
@@ -18804,57 +18954,77 @@ async function snapshotJobCorrectionsByStepMatch(
   );
   if (withCorrections.size === 0) return;
 
-  const [methodSteps, jobSteps, workCenters, supplierProcesses] =
-    await Promise.all([
-      trx
-        .selectFrom("methodOperationStep")
-        .innerJoin(
-          "methodOperation",
-          "methodOperation.id",
-          "methodOperationStep.operationId"
-        )
-        .select([
-          "methodOperationStep.id",
-          "methodOperationStep.name",
-          "methodOperationStep.type",
-          "methodOperationStep.sortOrder",
-          "methodOperation.order",
-          "methodOperation.makeMethodId"
-        ])
-        .where("methodOperation.makeMethodId", "in", [...withCorrections])
-        .where("methodOperation.methodCorrectionId", "is", null)
-        .where("methodOperation.companyId", "=", companyId)
-        .execute(),
-      trx
-        .selectFrom("jobOperationStep")
-        .innerJoin(
-          "jobOperation",
-          "jobOperation.id",
-          "jobOperationStep.operationId"
-        )
-        .select([
-          "jobOperationStep.id",
-          "jobOperationStep.name",
-          "jobOperationStep.type",
-          "jobOperationStep.sortOrder",
-          "jobOperation.order",
-          "jobOperation.jobMakeMethodId"
-        ])
-        .where("jobOperation.jobId", "=", jobId)
-        .where("jobOperation.reworkId", "is", null)
-        .where("jobOperation.companyId", "=", companyId)
-        .execute(),
-      trx
-        .selectFrom("workCenters")
-        .selectAll()
-        .where("companyId", "=", companyId)
-        .execute(),
-      trx
-        .selectFrom("supplierProcess")
-        .selectAll()
-        .where("companyId", "=", companyId)
-        .execute()
-    ]);
+  const [
+    methodSteps,
+    jobSteps,
+    methodOperations,
+    jobOperations,
+    workCenters,
+    supplierProcesses
+  ] = await Promise.all([
+    trx
+      .selectFrom("methodOperationStep")
+      .innerJoin(
+        "methodOperation",
+        "methodOperation.id",
+        "methodOperationStep.operationId"
+      )
+      .select([
+        "methodOperationStep.id",
+        "methodOperationStep.name",
+        "methodOperationStep.type",
+        "methodOperationStep.sortOrder",
+        "methodOperation.order",
+        "methodOperation.makeMethodId"
+      ])
+      .where("methodOperation.makeMethodId", "in", [...withCorrections])
+      .where("methodOperation.methodCorrectionId", "is", null)
+      .where("methodOperation.companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("jobOperationStep")
+      .innerJoin(
+        "jobOperation",
+        "jobOperation.id",
+        "jobOperationStep.operationId"
+      )
+      .select([
+        "jobOperationStep.id",
+        "jobOperationStep.name",
+        "jobOperationStep.type",
+        "jobOperationStep.sortOrder",
+        "jobOperation.order",
+        "jobOperation.jobMakeMethodId"
+      ])
+      .where("jobOperation.jobId", "=", jobId)
+      .where("jobOperation.reworkId", "is", null)
+      .where("jobOperation.companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("methodOperation")
+      .select(["id", "order", "makeMethodId"])
+      .where("makeMethodId", "in", [...withCorrections])
+      .where("methodCorrectionId", "is", null)
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("jobOperation")
+      .select(["id", "order", "jobMakeMethodId"])
+      .where("jobId", "=", jobId)
+      .where("reworkId", "is", null)
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("workCenters")
+      .selectAll()
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("supplierProcess")
+      .selectAll()
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
   const toMatchable = (step: {
     id: string;
     name: string;
@@ -18885,6 +19055,17 @@ async function snapshotJobCorrectionsByStepMatch(
           .filter((step) => step.jobMakeMethodId === jobMakeMethodId)
           .map(toMatchable)
       ),
+      // No link to the method's routing either: a target follows its order,
+      // and one the quote removed re-inspects instead.
+      operationMap: matchOperationsByOrder(
+        methodOperations.filter(
+          (operation) => operation.makeMethodId === makeMethodId
+        ),
+        jobOperations.filter(
+          (operation) => operation.jobMakeMethodId === jobMakeMethodId
+        )
+      ),
+      unmatchedTargetReinspects: true,
       laborAndOverheadRates: getRatesFromWorkCenters(workCenters),
       outsideOperationRates: getRatesFromSupplierProcesses(supplierProcesses)
     });
@@ -18895,7 +19076,9 @@ async function snapshotJobCorrectionsByStepMatch(
  * Copies a job's correction snapshots onto another job (Get Method from a
  * job): each source level's corrections go to the matching target level, and
  * their result mappings move onto the copied steps (`stepMap`: source job step
- * id -> target job step id). Replaces the target levels' earlier snapshots.
+ * id -> target job step id) and their Earlier Operation targets onto the
+ * copied operations (`operationMap`). Replaces the target levels' earlier
+ * snapshots.
  */
 async function copyJobCorrections(
   trx: Transaction<KyselyDatabase>,
@@ -18906,6 +19089,7 @@ async function copyJobCorrections(
     /** source jobMakeMethodId -> target jobMakeMethodId */
     makeMethodMap: Record<string, string>;
     stepMap: Record<string, string>;
+    operationMap: Record<string, string>;
   }
 ) {
   const { jobId, companyId, userId, makeMethodMap, stepMap } = args;
@@ -18940,6 +19124,12 @@ async function copyJobCorrections(
         name: correction.name,
         description: correction.description,
         returnTo: correction.returnTo,
+        targetJobOperationId: correctionTarget({
+          returnTo: correction.returnTo,
+          targetId: correction.targetJobOperationId,
+          operationMap: args.operationMap,
+          unmatchedTargetReinspects: false
+        }).targetId,
         maxAttempts: correction.maxAttempts,
         order: correction.order,
         definition: JSON.stringify(correction.definition),
@@ -19363,6 +19553,7 @@ type SaveBackOperation = Pick<
   tools?: {
     toolId: string;
     quantity: number;
+    order: number | null;
     links?: (
       | { jobOperationStepId: string }
       | { quoteOperationStepId: string }
@@ -19394,7 +19585,7 @@ async function readSaveBackOperations(
           tools: {
             table: `${source}OperationTool`,
             on: "operationId",
-            columns: ["toolId", "quantity"],
+            columns: ["toolId", "quantity", "order"],
             ...(parts.steps
               ? {
                   embed: {
@@ -19748,6 +19939,7 @@ async function saveBackMethod(
           row: {
             toolId: tool.toolId,
             quantity: tool.quantity,
+            order: tool.order,
             operationId,
             companyId,
             createdBy: userId
@@ -20119,6 +20311,14 @@ export async function getMethod(
               companyId
             )
           : [];
+        // Their Earlier Operation targets too: the delete empties them.
+        const correctionTargets = parts.billOfProcess
+          ? await readCorrectionTargets(
+              trx,
+              targetMakeMethod.data.id!,
+              companyId
+            )
+          : [];
         // Delete existing materials and operations from target method
         await Promise.all([
           parts.billOfMaterial
@@ -20209,6 +20409,7 @@ export async function getMethod(
                     toolId: tool.toolId,
                     lineageId: tool.lineageId,
                     quantity: tool.quantity,
+                    order: tool.order,
                     operationId,
                     companyId,
                     createdBy: userId
@@ -20280,6 +20481,11 @@ export async function getMethod(
           makeMethodId: targetMakeMethod.data.id!,
           companyId,
           userId
+        });
+        await restoreCorrectionTargets(trx, {
+          targets: correctionTargets,
+          makeMethodId: targetMakeMethod.data.id!,
+          companyId
         });
         // Copy materials from source to target, dropping any zero-quantity
         // BOM lines.
@@ -21150,6 +21356,7 @@ export async function getMethod(
                           toolId: tool.toolId,
                           lineageId: tool.lineageId,
                           quantity: tool.quantity,
+                          order: tool.order,
                           operationId,
                           companyId,
                           createdBy: userId
@@ -21191,6 +21398,7 @@ export async function getMethod(
               companyId,
               userId,
               stepMap: methodStepsToJobSteps,
+              operationMap: methodOperationsToJobOperations,
               laborAndOverheadRates: getLaborAndOverheadRates,
               outsideOperationRates: getOutsideOperationRates
             });
@@ -22072,6 +22280,7 @@ export async function getMethod(
                           toolId: tool.toolId,
                           lineageId: tool.lineageId,
                           quantity: tool.quantity,
+                          order: tool.order,
                           operationId,
                           companyId,
                           createdBy: userId
@@ -22114,6 +22323,7 @@ export async function getMethod(
               companyId,
               userId,
               stepMap: methodStepsToJobSteps,
+              operationMap: methodOperationsToJobOperations,
               laborAndOverheadRates: getLaborAndOverheadRates,
               outsideOperationRates: getOutsideOperationRates
             });
@@ -22941,6 +23151,7 @@ export async function getMethod(
                           toolId: tool.toolId,
                           lineageId: tool.lineageId,
                           quantity: tool.quantity,
+                          order: tool.order,
                           operationId,
                           companyId,
                           createdBy: userId
@@ -23564,6 +23775,7 @@ export async function getMethod(
                           toolId: tool.toolId,
                           lineageId: tool.lineageId,
                           quantity: tool.quantity,
+                          order: tool.order,
                           operationId,
                           companyId,
                           createdBy: userId
@@ -24465,6 +24677,7 @@ export async function getMethod(
                         toolId: tool.toolId,
                         lineageId: tool.lineageId,
                         quantity: tool.quantity,
+                        order: tool.order,
                         operationId,
                         companyId,
                         createdBy: userId
@@ -24498,7 +24711,8 @@ export async function getMethod(
               ...sourceMakeMethodIdToJobMakeMethodId,
               [sourceJobMakeMethod.data.id]: targetJobMakeMethod.data.id
             },
-            stepMap: sourceStepsToJobSteps
+            stepMap: sourceStepsToJobSteps,
+            operationMap: sourceOperationIdToJobOperationId
           });
         } // end if (parts.billOfProcess)
 
@@ -24782,6 +24996,7 @@ export async function getMethod(
                     toolId: tool.toolId,
                     lineageId: tool.lineageId,
                     quantity: tool.quantity,
+                    order: tool.order,
                     operationId,
                     companyId,
                     createdBy: userId
@@ -24895,7 +25110,8 @@ export async function getMethod(
             targetMakeMethodId: targetMakeMethod.data.id,
             companyId,
             userId,
-            stepIdMap: routingStepIdMap
+            stepIdMap: routingStepIdMap,
+            operationIdMap: Object.fromEntries(operationIdMap)
           });
         }
         await copyMaterialUses(trx, {
@@ -25598,6 +25814,7 @@ export async function getMethod(
                         toolId: tool.toolId,
                         lineageId: tool.lineageId,
                         quantity: tool.quantity,
+                        order: tool.order,
                         operationId,
                         companyId,
                         createdBy: userId
@@ -26065,6 +26282,7 @@ export async function getMethod(
                         toolId: tool.toolId,
                         lineageId: tool.lineageId,
                         quantity: tool.quantity,
+                        order: tool.order,
                         operationId,
                         companyId,
                         createdBy: userId
@@ -26677,6 +26895,7 @@ export async function getMethod(
                         toolId: tool.toolId,
                         lineageId: tool.lineageId,
                         quantity: tool.quantity,
+                        order: tool.order,
                         operationId,
                         companyId,
                         createdBy: userId
@@ -29961,23 +30180,17 @@ interface TriggerReworkRequest {
 }
 
 /**
- * Finds the shortest path from targetOperationId to triggeredAtOperationId
- * by walking backwards through the DAG from triggeredAt.
- * Returns operations in forward order (target → ... → triggeredAt).
+ * The shortest path from `targetOperationId` to `triggeredAtOperationId`,
+ * walking backwards through the job's dependencies from the trigger. Returns
+ * the operations in forward order (target → ... → trigger), or null when the
+ * target is not upstream of the trigger (or is the trigger itself: [trigger]).
  */
-async function findReworkPath(
-  trx: Transaction<KyselyDatabase>,
-  jobId: string,
+export function reworkPath(
+  dependencies: { operationId: string; dependsOnId: string }[],
   targetOperationId: string,
   triggeredAtOperationId: string
-): Promise<string[]> {
-  const dependencies = await trx
-    .selectFrom("jobOperationDependency")
-    .select(["operationId", "dependsOnId"])
-    .where("jobId", "=", jobId)
-    .execute();
-
-  // Build adjacency list: operationId → [operations it depends on]
+): string[] | null {
+  // operationId → the operations it depends on
   const dependsOn = new Map<string, string[]>();
   for (const dep of dependencies) {
     const existing = dependsOn.get(dep.operationId) ?? [];
@@ -29985,16 +30198,12 @@ async function findReworkPath(
     dependsOn.set(dep.operationId, existing);
   }
 
-  // BFS backwards from triggeredAt to find target
-  const visited = new Set<string>();
+  const visited = new Set<string>([triggeredAtOperationId]);
   const parent = new Map<string, string>();
   const queue: string[] = [triggeredAtOperationId];
-  visited.add(triggeredAtOperationId);
-
   while (queue.length > 0) {
     const current = queue.shift()!;
     if (current === targetOperationId) break;
-
     for (const predecessor of dependsOn.get(current) ?? []) {
       if (!visited.has(predecessor)) {
         visited.add(predecessor);
@@ -30003,14 +30212,8 @@ async function findReworkPath(
       }
     }
   }
+  if (!visited.has(targetOperationId)) return null;
 
-  if (!visited.has(targetOperationId)) {
-    throw new Error(
-      `No path found from target operation ${targetOperationId} to triggered operation ${triggeredAtOperationId}`
-    );
-  }
-
-  // Trace path from target back to triggeredAt (forward order)
   const path: string[] = [];
   let current = targetOperationId;
   while (current !== triggeredAtOperationId) {
@@ -30018,8 +30221,22 @@ async function findReworkPath(
     current = parent.get(current)!;
   }
   path.push(triggeredAtOperationId);
-
   return path;
+}
+
+/** `reworkPath` over the job's dependencies; null when there is no path. */
+async function findReworkPath(
+  trx: Transaction<KyselyDatabase>,
+  jobId: string,
+  targetOperationId: string,
+  triggeredAtOperationId: string
+): Promise<string[] | null> {
+  const dependencies = await trx
+    .selectFrom("jobOperationDependency")
+    .select(["operationId", "dependsOnId"])
+    .where("jobId", "=", jobId)
+    .execute();
+  return reworkPath(dependencies, targetOperationId, triggeredAtOperationId);
 }
 
 async function cloneReworkOperations(
@@ -30045,6 +30262,11 @@ async function cloneReworkOperations(
     targetJobOperationId,
     triggeredAtJobOperationId
   );
+  if (!operationPath) {
+    throw new Error(
+      `No path found from target operation ${targetJobOperationId} to triggered operation ${triggeredAtJobOperationId}`
+    );
+  }
 
   triggerReworkLogger.info("Found the rework path", {
     jobId,
@@ -30275,6 +30497,7 @@ async function cloneReworkOperations(
   const toolValues = allTools.map((tool) => ({
     toolId: tool.toolId,
     quantity: tool.quantity,
+    order: tool.order,
     operationId: sourceToCloneMap.get(tool.operationId)!,
     companyId,
     createdBy: userId
@@ -30583,9 +30806,12 @@ export { triggerCorrectionPermission } from "@carbon/api/postings";
 /**
  * Sends units through one of the job's corrections: inserts the correction's
  * operations after the operation that found the problem (scoped to the units
- * for a serial part), adds its materials, and with "Re-inspect" a copy of that
- * operation after them, then reschedules the job. Refuses a unit that has
- * already used the correction its limit number of times.
+ * for a serial part), adds its materials, and after them copies of the
+ * operations the unit runs again (`correctionCopyPath`): that operation with
+ * "Re-inspect", every operation from the target through it with "Earlier
+ * Operation". Then reschedules the job. Refuses a unit that has already used
+ * the correction its limit number of times, and an Earlier Operation target
+ * that is gone or not upstream.
  */
 export async function triggerCorrection(
   ctx: ServiceContext,
@@ -30737,6 +30963,7 @@ export async function triggerCorrection(
       correction: {
         id: correction.id,
         returnTo: correction.returnTo,
+        targetJobOperationId: correction.targetJobOperationId,
         definition
       },
       triggeringOperation,
@@ -30760,13 +30987,287 @@ export async function triggerCorrection(
   return { success: true, ...result };
 }
 
+type CorrectionReturn = {
+  returnTo: Database["public"]["Enums"]["correctionReturnTo"];
+  targetJobOperationId: string | null;
+};
+
+/**
+ * The operations a correction copies after its own: none to continue, the
+ * triggering operation to re-inspect, and for an earlier operation every
+ * operation from it through the triggering one (`findReworkPath`, as a manual
+ * rework). Refuses a target that is unset, gone, on another part, or not
+ * upstream of the triggering operation.
+ */
+async function correctionCopyPath(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    jobId: string;
+    correction: CorrectionReturn;
+    triggeringOperation: { id: string; jobMakeMethodId: string | null };
+    companyId: string;
+  }
+): Promise<string[]> {
+  const { correction, triggeringOperation } = args;
+  switch (correction.returnTo) {
+    case "Continue":
+      return [];
+    case "Re-inspect":
+      return [triggeringOperation.id];
+    case "Earlier Operation": {
+      const missing = new ValidationRefusal({
+        message:
+          "The operation this correction goes back to is no longer on the job. Choose another correction."
+      });
+      if (!correction.targetJobOperationId) throw missing;
+      const target = await trx
+        .selectFrom("jobOperation")
+        .select(["id", "jobMakeMethodId"])
+        .where("id", "=", correction.targetJobOperationId)
+        .where("jobId", "=", args.jobId)
+        .where("companyId", "=", args.companyId)
+        .executeTakeFirst();
+      if (
+        !target ||
+        target.jobMakeMethodId !== triggeringOperation.jobMakeMethodId
+      ) {
+        throw missing;
+      }
+      const path = await findReworkPath(
+        trx,
+        args.jobId,
+        target.id,
+        triggeringOperation.id
+      );
+      if (!path) {
+        throw new ValidationRefusal({
+          message:
+            "This correction goes back to an operation that does not come before this one. Choose another correction."
+        });
+      }
+      return path;
+    }
+    default: {
+      const unknown: never = correction.returnTo;
+      throw new Error(`Unknown correction return: ${String(unknown)}`);
+    }
+  }
+}
+
+/**
+ * Copies job operations for a correction, in the given order: each copy has
+ * the source's steps (with slides and result mappings, so a second bad result
+ * suggests a correction again), tools and parameters, runs After Previous and
+ * starts Waiting for the correction before it.
+ */
+async function copyOperationsForCorrection(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    sourceOperationIds: string[];
+    orders: number[];
+    quantity: number;
+    reworkId: string;
+    companyId: string;
+    userId: string;
+  }
+): Promise<string[]> {
+  const { sourceOperationIds, companyId, userId } = args;
+  if (sourceOperationIds.length === 0) return [];
+
+  const rows = await trx
+    .selectFrom("jobOperation")
+    .selectAll()
+    .where("id", "in", sourceOperationIds)
+    .where("companyId", "=", companyId)
+    .execute();
+  const rowById = new Map(rows.map((row) => [row.id, row]));
+  const sources = sourceOperationIds.map((id) => {
+    const row = rowById.get(id);
+    if (!row) throw new Error(`Job operation ${id} not found`);
+    return row;
+  });
+
+  const inserted = await trx
+    .insertInto("jobOperation")
+    .values(
+      sources.map((source, i) => ({
+        jobId: source.jobId,
+        jobMakeMethodId: source.jobMakeMethodId,
+        order: args.orders[i]!,
+        processId: source.processId,
+        workCenterId: source.workCenterId,
+        description: source.description,
+        setupTime: source.setupTime,
+        setupUnit: source.setupUnit,
+        laborTime: source.laborTime,
+        laborUnit: source.laborUnit,
+        machineTime: source.machineTime,
+        machineUnit: source.machineUnit,
+        operationOrder: "After Previous" as const,
+        laborRate: source.laborRate,
+        overheadRate: source.overheadRate,
+        machineRate: source.machineRate,
+        operationType: source.operationType,
+        operationMinimumCost: source.operationMinimumCost,
+        operationLeadTime: source.operationLeadTime,
+        operationUnitCost: source.operationUnitCost,
+        operationSupplierProcessId: source.operationSupplierProcessId,
+        workInstruction: source.workInstruction,
+        procedureId: source.procedureId,
+        inspectionDocumentId: source.inspectionDocumentId,
+        assemblyInstructionId: source.assemblyInstructionId,
+        operationQuantity: args.quantity,
+        targetQuantity: args.quantity,
+        tags: source.tags,
+        companyId,
+        createdBy: userId,
+        reworkId: args.reworkId,
+        status: "Waiting" as const,
+        customFields: source.customFields
+      }))
+    )
+    .returning(["id"])
+    .execute();
+  const copyIds = inserted.map((row) => row.id);
+  const copyBySource = new Map(
+    sources.map((source, i) => [source.id, copyIds[i]!])
+  );
+
+  const [steps, tools, parameters] = await Promise.all([
+    trx
+      .selectFrom("jobOperationStep")
+      .selectAll()
+      .where("operationId", "in", sourceOperationIds)
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("jobOperationTool")
+      .selectAll()
+      .where("operationId", "in", sourceOperationIds)
+      .where("companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("jobOperationParameter")
+      .selectAll()
+      .where("operationId", "in", sourceOperationIds)
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
+
+  if (steps.length > 0) {
+    // Ids made here so each copied slide and result mapping finds its step.
+    const stepIds = await newIds(trx, STEP_ID_PREFIX.job, steps.length);
+    const stepIdMap = new Map(steps.map((step, i) => [step.id, stepIds[i]!]));
+    const stepRows = steps.map(
+      ({
+        id: stepId,
+        createdAt: _ca,
+        updatedAt: _ua,
+        updatedBy: _ub,
+        // A copy in the same method: a lineage of its own.
+        lineageId: _lineageId,
+        ...step
+      }) => ({
+        ...step,
+        id: stepIdMap.get(stepId)!,
+        operationId: copyBySource.get(step.operationId)!,
+        createdBy: userId
+      })
+    );
+    for (const chunk of chunked(stepRows)) {
+      await trx.insertInto("jobOperationStep").values(chunk).execute();
+    }
+    const sourceStepIds = [...stepIdMap.keys()];
+    const [slides, mappings] = await Promise.all([
+      trx
+        .selectFrom("jobOperationStepSlide")
+        .select([
+          "stepId",
+          "annotations",
+          "caption",
+          "imagePath",
+          "modelUploadId",
+          "size",
+          "sortOrder"
+        ])
+        .where("stepId", "in", sourceStepIds)
+        .where("companyId", "=", companyId)
+        .execute(),
+      trx
+        .selectFrom("jobCorrectionTrigger")
+        .selectAll()
+        .where("jobOperationStepId", "in", sourceStepIds)
+        .where("companyId", "=", companyId)
+        .execute()
+    ]);
+    for (const chunk of chunked(slides)) {
+      await trx
+        .insertInto("jobOperationStepSlide")
+        .values(
+          chunk.map((slide) => ({
+            ...slide,
+            stepId: stepIdMap.get(slide.stepId)!,
+            companyId,
+            createdBy: userId
+          }))
+        )
+        .execute();
+    }
+    for (const chunk of chunked(mappings)) {
+      await trx
+        .insertInto("jobCorrectionTrigger")
+        .values(
+          chunk.map((mapping) => ({
+            jobOperationStepId: stepIdMap.get(mapping.jobOperationStepId)!,
+            jobCorrectionId: mapping.jobCorrectionId,
+            listValue: mapping.listValue,
+            measurementCondition: mapping.measurementCondition,
+            companyId,
+            createdBy: userId
+          }))
+        )
+        .execute();
+    }
+  }
+  for (const chunk of chunked(tools)) {
+    await trx
+      .insertInto("jobOperationTool")
+      .values(
+        chunk.map((tool) => ({
+          toolId: tool.toolId,
+          quantity: tool.quantity,
+          order: tool.order,
+          operationId: copyBySource.get(tool.operationId)!,
+          companyId,
+          createdBy: userId
+        }))
+      )
+      .execute();
+  }
+  for (const chunk of chunked(parameters)) {
+    await trx
+      .insertInto("jobOperationParameter")
+      .values(
+        chunk.map((parameter) => ({
+          key: parameter.key,
+          value: parameter.value,
+          operationId: copyBySource.get(parameter.operationId)!,
+          companyId,
+          createdBy: userId
+        }))
+      )
+      .execute();
+  }
+
+  return copyIds;
+}
+
 async function insertCorrectionOperations(
   trx: Transaction<KyselyDatabase>,
   args: {
     input: z.output<typeof triggerCorrectionInput>;
-    correction: {
+    correction: CorrectionReturn & {
       id: string;
-      returnTo: Database["public"]["Enums"]["correctionReturnTo"];
       definition: JobCorrectionDefinition;
     };
     triggeringOperation: Database["public"]["Tables"]["jobOperation"]["Row"];
@@ -30778,15 +31279,26 @@ async function insertCorrectionOperations(
   const { definition } = correction;
   const trackedEntityIds = input.trackedEntityIds ?? [];
   const jobMakeMethodId = triggeringOperation.jobMakeMethodId!;
-  const reinspect = correction.returnTo === "Re-inspect";
+  // Before any write: an Earlier Operation correction whose target is gone or
+  // not upstream is refused here, since any correction can be picked.
+  const copyPath = await correctionCopyPath(trx, {
+    jobId: input.jobId,
+    correction,
+    triggeringOperation,
+    companyId
+  });
 
   const [rework] = await trx
     .insertInto("rework")
     .values({
       jobId: input.jobId,
       triggeredAtJobOperationId: triggeringOperation.id,
-      // A correction has no earlier operation to go back to.
-      targetJobOperationId: triggeringOperation.id,
+      // Where the unit goes back to: the earlier operation, else the one that
+      // found the problem.
+      targetJobOperationId:
+        correction.returnTo === "Earlier Operation"
+          ? copyPath[0]!
+          : triggeringOperation.id,
       reason: input.reason,
       quantity: input.quantity,
       requestedById: userId,
@@ -30842,7 +31354,7 @@ async function insertCorrectionOperations(
   const upperBound = nextOperation
     ? Number(nextOperation.order)
     : triggerOrder + 1;
-  const count = definition.operations.length + (reinspect ? 1 : 0);
+  const count = definition.operations.length + copyPath.length;
   const increment = (upperBound - triggerOrder) / (count + 1);
 
   const initialStatuses = correctionInitialStatuses(
@@ -30937,179 +31449,18 @@ async function insertCorrectionOperations(
     await trx.insertInto("jobOperationParameter").values(rows).execute();
   }
 
-  // With "Re-inspect", a copy of the triggering operation follows.
-  let reinspectOperationId: string | null = null;
-  if (reinspect) {
-    const {
-      id: _id,
-      createdAt: _createdAt,
-      updatedAt: _updatedAt,
-      updatedBy: _updatedBy,
-      ...source
-    } = triggeringOperation;
-    const [copy] = await trx
-      .insertInto("jobOperation")
-      .values({
-        jobId: source.jobId,
-        jobMakeMethodId: source.jobMakeMethodId,
-        order: triggerOrder + increment * count,
-        processId: source.processId,
-        workCenterId: source.workCenterId,
-        description: source.description,
-        setupTime: source.setupTime,
-        setupUnit: source.setupUnit,
-        laborTime: source.laborTime,
-        laborUnit: source.laborUnit,
-        machineTime: source.machineTime,
-        machineUnit: source.machineUnit,
-        operationOrder: "After Previous",
-        laborRate: source.laborRate,
-        overheadRate: source.overheadRate,
-        machineRate: source.machineRate,
-        operationType: source.operationType,
-        operationMinimumCost: source.operationMinimumCost,
-        operationLeadTime: source.operationLeadTime,
-        operationUnitCost: source.operationUnitCost,
-        operationSupplierProcessId: source.operationSupplierProcessId,
-        workInstruction: source.workInstruction,
-        procedureId: source.procedureId,
-        inspectionDocumentId: source.inspectionDocumentId,
-        assemblyInstructionId: source.assemblyInstructionId,
-        operationQuantity: input.quantity,
-        targetQuantity: input.quantity,
-        tags: source.tags,
-        companyId,
-        createdBy: userId,
-        reworkId: rework!.id,
-        status: "Waiting",
-        customFields: source.customFields
-      })
-      .returning(["id"])
-      .execute();
-    reinspectOperationId = copy!.id;
-
-    const [steps, tools, parameters] = await Promise.all([
-      trx
-        .selectFrom("jobOperationStep")
-        .selectAll()
-        .where("operationId", "=", triggeringOperation.id)
-        .execute(),
-      trx
-        .selectFrom("jobOperationTool")
-        .selectAll()
-        .where("operationId", "=", triggeringOperation.id)
-        .execute(),
-      trx
-        .selectFrom("jobOperationParameter")
-        .selectAll()
-        .where("operationId", "=", triggeringOperation.id)
-        .execute()
-    ]);
-    if (steps.length > 0) {
-      // Ids made here so the re-inspection's steps keep the original steps'
-      // result mappings: a second bad result suggests a correction again.
-      const stepIds = await newIds(trx, STEP_ID_PREFIX.job, steps.length);
-      const stepIdMap = new Map(steps.map((step, i) => [step.id, stepIds[i]!]));
-      await trx
-        .insertInto("jobOperationStep")
-        .values(
-          steps.map(
-            ({
-              id: stepId,
-              createdAt: _ca,
-              updatedAt: _ua,
-              updatedBy: _ub,
-              // A copy in the same method: a lineage of its own.
-              lineageId: _lineageId,
-              ...step
-            }) => ({
-              ...step,
-              id: stepIdMap.get(stepId)!,
-              operationId: reinspectOperationId!,
-              createdBy: userId
-            })
-          )
-        )
-        .execute();
-      // The re-inspection shows the same reference slides as the original.
-      const slides = await trx
-        .selectFrom("jobOperationStepSlide")
-        .select([
-          "stepId",
-          "annotations",
-          "caption",
-          "imagePath",
-          "modelUploadId",
-          "size",
-          "sortOrder"
-        ])
-        .where("stepId", "in", [...stepIdMap.keys()])
-        .where("companyId", "=", companyId)
-        .execute();
-      for (const rows of chunked(slides)) {
-        await trx
-          .insertInto("jobOperationStepSlide")
-          .values(
-            rows.map((slide) => ({
-              ...slide,
-              stepId: stepIdMap.get(slide.stepId)!,
-              companyId,
-              createdBy: userId
-            }))
-          )
-          .execute();
-      }
-      const mappings = await trx
-        .selectFrom("jobCorrectionTrigger")
-        .selectAll()
-        .where("jobOperationStepId", "in", [...stepIdMap.keys()])
-        .where("companyId", "=", companyId)
-        .execute();
-      if (mappings.length > 0) {
-        await trx
-          .insertInto("jobCorrectionTrigger")
-          .values(
-            mappings.map((mapping) => ({
-              jobOperationStepId: stepIdMap.get(mapping.jobOperationStepId)!,
-              jobCorrectionId: mapping.jobCorrectionId,
-              listValue: mapping.listValue,
-              measurementCondition: mapping.measurementCondition,
-              companyId,
-              createdBy: userId
-            }))
-          )
-          .execute();
-      }
-    }
-    if (tools.length > 0) {
-      await trx
-        .insertInto("jobOperationTool")
-        .values(
-          tools.map((tool) => ({
-            toolId: tool.toolId,
-            quantity: tool.quantity,
-            operationId: reinspectOperationId!,
-            companyId,
-            createdBy: userId
-          }))
-        )
-        .execute();
-    }
-    if (parameters.length > 0) {
-      await trx
-        .insertInto("jobOperationParameter")
-        .values(
-          parameters.map((parameter) => ({
-            key: parameter.key,
-            value: parameter.value,
-            operationId: reinspectOperationId!,
-            companyId,
-            createdBy: userId
-          }))
-        )
-        .execute();
-    }
-  }
+  // Then copies of the operations the unit runs again, in path order.
+  const copyOperationIds = await copyOperationsForCorrection(trx, {
+    sourceOperationIds: copyPath,
+    orders: copyPath.map(
+      (_, i) =>
+        triggerOrder + increment * (definition.operations.length + i + 1)
+    ),
+    quantity: input.quantity,
+    reworkId: rework!.id,
+    companyId,
+    userId
+  });
 
   // Dependencies: each group waits for the group before; the routing waits
   // for where the correction converges.
@@ -31119,10 +31470,7 @@ async function insertCorrectionOperations(
       operationOrder: String(entry.operation.operationOrder ?? "")
     }))
   );
-  const newOperationIds = [
-    ...correctionOperationIds,
-    ...(reinspectOperationId ? [reinspectOperationId] : [])
-  ];
+  const newOperationIds = [...correctionOperationIds, ...copyOperationIds];
   const downstream = await trx
     .selectFrom("jobOperationDependency")
     .select(["operationId"])
@@ -31132,7 +31480,7 @@ async function insertCorrectionOperations(
     .execute();
   const edges = correctionDependencyEdges({
     groups,
-    reinspectOperationId,
+    copyOperationIds,
     downstreamOperationIds: downstream.map((row) => row.operationId)
   }).map((edge) => ({ ...edge, jobId: input.jobId, companyId }));
   if (edges.length > 0) {
@@ -33247,7 +33595,7 @@ export async function getJobCorrections(
   const corrections = await client
     .from("jobCorrection")
     .select(
-      "id, name, description, returnTo, maxAttempts, order, definition, jobCorrectionTrigger(id, listValue, measurementCondition, jobOperationStep(id, name, jobOperation(id, description, order, reworkId)))"
+      "id, name, description, returnTo, targetJobOperationId, maxAttempts, order, definition, jobCorrectionTrigger(id, listValue, measurementCondition, jobOperationStep(id, name, jobOperation(id, description, order, reworkId)))"
     )
     .eq("jobMakeMethodId", jobMakeMethodId)
     .eq("companyId", companyId)
@@ -33256,19 +33604,33 @@ export async function getJobCorrections(
   if (corrections.error) return { data: null, error: corrections.error };
   if (corrections.data.length === 0) return { data: [], error: null };
 
-  const uses = await client
-    .from("rework")
-    .select(
-      "id, jobCorrectionId, reason, quantity, createdAt, jobOperation!jobOperation_reworkId_fkey(id, jobOperationTrackedEntity(trackedEntityId, trackedEntity(readableId)))"
-    )
-    .in(
-      "jobCorrectionId",
-      corrections.data.map((correction) => correction.id)
-    )
-    .eq("companyId", companyId)
-    .order("createdAt", { ascending: true });
+  const [uses, routing] = await Promise.all([
+    client
+      .from("rework")
+      .select(
+        "id, jobCorrectionId, reason, quantity, createdAt, jobOperation!jobOperation_reworkId_fkey(id, jobOperationTrackedEntity(trackedEntityId, trackedEntity(readableId)))"
+      )
+      .in(
+        "jobCorrectionId",
+        corrections.data.map((correction) => correction.id)
+      )
+      .eq("companyId", companyId)
+      .order("createdAt", { ascending: true }),
+    client
+      .from("jobOperation")
+      .select("id")
+      .eq("jobMakeMethodId", jobMakeMethodId)
+      .is("reworkId", null)
+      .eq("companyId", companyId)
+      .order("order", { ascending: true })
+  ]);
 
   if (uses.error) return { data: null, error: uses.error };
+  if (routing.error) return { data: null, error: routing.error };
+  // "Back to Op N": the target's 1-based place in the part's routing.
+  const positionById = new Map(
+    routing.data.map((operation, i) => [operation.id, i + 1])
+  );
 
   return {
     data: corrections.data.map((correction) => {
@@ -33279,6 +33641,10 @@ export async function getJobCorrections(
         name: correction.name,
         description: correction.description,
         returnTo: correction.returnTo,
+        targetJobOperationId: correction.targetJobOperationId,
+        targetOperationPosition: correction.targetJobOperationId
+          ? (positionById.get(correction.targetJobOperationId) ?? null)
+          : null,
         maxAttempts: correction.maxAttempts,
         operations: (definition?.operations ?? []).map((entry) => ({
           key: entry.key,
@@ -33970,16 +34336,17 @@ export function correctionInitialStatuses(
 
 /**
  * The dependencies a correction adds: each group waits for the whole group
- * before it; the re-inspection copy (when there is one) waits for the last
- * group; and every operation that waited for the triggering operation also
- * waits for where the correction converges (the copy, else the last group).
+ * before it; the copies of operations the unit runs again (when there are
+ * any) form a chain after the last group; and every operation that waited for
+ * the triggering operation also waits for where the correction converges (the
+ * last copy, else the last group).
  */
 export function correctionDependencyEdges(args: {
   groups: string[][];
-  reinspectOperationId: string | null;
+  copyOperationIds: string[];
   downstreamOperationIds: string[];
 }): Edge[] {
-  const { groups, reinspectOperationId } = args;
+  const { groups, copyOperationIds } = args;
   const edges: Edge[] = [];
   for (let g = 1; g < groups.length; g++) {
     for (const operationId of groups[g]!) {
@@ -33988,15 +34355,15 @@ export function correctionDependencyEdges(args: {
       }
     }
   }
-  const lastGroup = groups[groups.length - 1] ?? [];
-  if (reinspectOperationId) {
-    for (const dependsOnId of lastGroup) {
-      edges.push({ operationId: reinspectOperationId, dependsOnId });
+  let previous = groups[groups.length - 1] ?? [];
+  for (const operationId of copyOperationIds) {
+    for (const dependsOnId of previous) {
+      edges.push({ operationId, dependsOnId });
     }
+    previous = [operationId];
   }
-  const convergence = reinspectOperationId ? [reinspectOperationId] : lastGroup;
   for (const operationId of args.downstreamOperationIds) {
-    for (const dependsOnId of convergence) {
+    for (const dependsOnId of previous) {
       edges.push({ operationId, dependsOnId });
     }
   }

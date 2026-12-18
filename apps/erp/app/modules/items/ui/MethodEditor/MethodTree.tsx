@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ClientOnly, cn, ToggleGroup, ToggleGroupItem } from "@carbon/react";
+import {
+  ClientOnly,
+  cn,
+  IconButton,
+  ToggleGroup,
+  ToggleGroupItem
+} from "@carbon/react";
 import {
   type Active,
   type Announcements,
@@ -20,24 +26,27 @@ import {
   useSensors
 } from "@dnd-kit/core";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import {
   createContext,
   memo,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  LuChevronDown,
   LuChevronRight,
+  LuCopy,
   LuGripVertical,
   LuHammer,
   LuPackage,
   LuPlus,
+  LuTrash,
   LuTriangleAlert
 } from "react-icons/lu";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
@@ -49,7 +58,7 @@ import {
   useChildren,
   useLabels,
   useLinkQuantity,
-  useListedRows,
+  useListedAll,
   useMethodEditor,
   useMethodEditorStore,
   useOperationNumber,
@@ -66,7 +75,9 @@ import {
   type MovableEntity,
   type RowKey,
   type RowPlace,
-  rowsListedUnder
+  listedRows,
+  rowsListedUnder,
+  savedOperationNumber
 } from "./state/model";
 import { WhereUsed } from "./WhereUsed";
 
@@ -89,7 +100,7 @@ const META =
 /** Each row's left: the drag grip's own space, clear of the selection bar and the rails. */
 const GUTTER = "pl-5 pr-3";
 /** An operation's rail, through its chevron, its steps and its add row. */
-const RAIL = "absolute left-[1.8rem] w-px bg-muted-foreground/30";
+const RAIL = "absolute left-[29.5px] w-px bg-muted-foreground/30";
 /** A step's circle or a part's mark, centred on the rail. */
 const NODE = "absolute top-1/2 left-5 grid size-5 -translate-y-1/2";
 const EMPTY_OPEN = new Set<RowKey>();
@@ -194,7 +205,22 @@ type DropTarget =
 
 /** Where the dragged row would land now: before or after the place, or into it. */
 type DropSide = "before" | "after" | "into";
-type DropState = { id: string; side: DropSide } | null;
+/** How deep the dropped row lands: where the insertion line starts. */
+type DropLevel = "operation" | "step" | "underStep" | "method";
+/**
+ * The insertion line: the gap the dropped row lands in, on one side of an
+ * element (`row:{key}`, `group:{op}`, `end:{op}` or `materials`).
+ */
+type InsertionLine = {
+  anchor: string;
+  side: "before" | "after";
+  level: DropLevel;
+};
+type DropState = {
+  id: string;
+  side: DropSide;
+  line: InsertionLine | null;
+} | null;
 
 const OPERATION_TAKES = ["operation"] as const;
 const STEP_TAKES = ["step", "material", "tool"] as const;
@@ -224,18 +250,98 @@ function sideOf(event: DragMoveEvent | DragEndEvent): DropState {
   if (!over) return null;
   const target = over.data.current as DropTarget;
   const entity = (active.data.current as DragData).entity;
-  // Onto a step, or beside a row of another kind or a tool (tools have no order).
-  if (
-    target.kind === "into" ||
-    entityOf(target.key) !== entity ||
-    entity === "tool"
-  )
-    return { id: String(over.id), side: "into" };
+  // Onto a step or an operation, or beside a row of another kind. Parts and
+  // tools are one list, so either goes beside the other.
+  const sameKind =
+    target.kind === "between" &&
+    (entityOf(target.key) === entity ||
+      (isListed(target.key) && isListed(active.id as RowKey)));
+  if (!sameKind) return { id: String(over.id), side: "into", line: null };
   const rect = active.rect.current.translated;
   const middle = rect ? rect.top + rect.height / 2 : over.rect.top;
   return {
     id: String(over.id),
-    side: middle < over.rect.top + over.rect.height / 2 ? "before" : "after"
+    side: middle < over.rect.top + over.rect.height / 2 ? "before" : "after",
+    line: null
+  };
+}
+
+/**
+ * Where the insertion line goes for a drop: the gap the row will be in once
+ * dropped, at its depth. A step dropped after a step lands after that step's
+ * parts and tools; a part or tool dropped on a step or an operation lands
+ * last in its list.
+ */
+function lineOf(
+  model: MethodModel,
+  key: RowKey,
+  target: DropTarget,
+  side: DropSide
+): InsertionLine | null {
+  const entity = entityOf(key);
+  const row = (k: RowKey) => `row:${k}`;
+  /** The end of the list of parts and tools a dropped one joins. */
+  const listEnd = (
+    operation: RowKey,
+    step: RowKey | null,
+    level: DropLevel
+  ): InsertionLine => {
+    const last = lastOther(listedRows(model, operation, step), key);
+    return { anchor: row(last ?? step ?? operation), side: "after", level };
+  };
+  if (target.kind === "into") {
+    const parent = target.parent;
+    if (parent === null) {
+      const last = lastOther(
+        model.children.get(groupKey(null, "material")) ?? EMPTY_KEYS,
+        key
+      );
+      return last
+        ? { anchor: row(last), side: "after", level: "method" }
+        : { anchor: "materials", side: "after", level: "method" };
+    }
+    if (entity === "step") {
+      const steps = (model.children.get(groupKey(parent, "step")) ?? []).filter(
+        (k) => k !== key
+      );
+      const first = target.at.step === "first" ? steps[0] : undefined;
+      return first
+        ? { anchor: row(first), side: "before", level: "step" }
+        : { anchor: `end:${parent}`, side: "before", level: "step" };
+    }
+    return listEnd(parent, null, "step");
+  }
+  const of = target.key;
+  const ofEntity = entityOf(of);
+  const operation = model.parent.get(of) ?? null;
+  if (ofEntity === "operation")
+    return {
+      anchor: `group:${of}`,
+      side: side === "before" ? "before" : "after",
+      level: "operation"
+    };
+  if (ofEntity === "step") {
+    if (entity === "step" && side === "before")
+      return { anchor: row(of), side: "before", level: "step" };
+    if (!operation) return null;
+    if (entity !== "step") return listEnd(operation, of, "underStep");
+    // After a step means after its parts and tools.
+    const last = lastOther(
+      [
+        ...rowsListedUnder(model, operation, of, "material"),
+        ...rowsListedUnder(model, operation, of, "tool")
+      ],
+      key
+    );
+    return { anchor: row(last ?? of), side: "after", level: "step" };
+  }
+  const level = target.step ? "underStep" : "step";
+  if (side === "into")
+    return operation ? listEnd(operation, target.step, level) : null;
+  return {
+    anchor: row(of),
+    side: side === "before" ? "before" : "after",
+    level
   };
 }
 
@@ -243,35 +349,60 @@ const DropContext = createContext<DropState>(null);
 /** False while the method is read only. */
 const DragContext = createContext(false);
 
-function useDropSide(id: string): DropSide | null {
-  const drop = useContext(DropContext);
-  return drop?.id === id ? drop.side : null;
-}
+/** Where a line starts at each depth: under the content it would join. */
+const LINE_START: Record<DropLevel, string> = {
+  operation: "left-2",
+  step: "left-5",
+  underStep: "left-[54px]",
+  method: "left-5"
+};
 
-/** The line or ring that shows where a dragged row would land. */
-function DropMark({ side }: { side: DropSide | null }) {
-  if (side === null) return null;
+/**
+ * The insertion line: drawn in the gap between two rows, where the dragged row
+ * will land, and started at the depth it lands at, a ring marking its start.
+ * Drawn by the element on whose edge the gap is.
+ */
+function DropLine({ anchor }: { anchor: string }) {
+  const line = useContext(DropContext)?.line;
+  if (!line || line.anchor !== anchor) return null;
   return (
     <span
       aria-hidden
       className={cn(
-        "pointer-events-none absolute z-10",
-        side === "into"
-          ? "inset-0 rounded-sm ring-2 ring-inset ring-primary"
-          : cn(
-              "inset-x-0 h-0.5 bg-primary",
-              side === "before" ? "top-0" : "bottom-0"
-            )
+        "pointer-events-none absolute right-2 z-20 flex h-0 items-center animate-in fade-in duration-100 motion-reduce:animate-none",
+        LINE_START[line.level],
+        line.side === "before" ? "top-0" : "bottom-0"
       )}
-    />
+    >
+      <span className="size-2 shrink-0 rounded-full border-2 border-primary bg-background" />
+      <span className="h-0.5 flex-1 rounded-full bg-primary" />
+    </span>
   );
 }
 
-/** A drop place for one element: its ref, and where the dragged row would land on it. */
+/** A drop place for one element: its ref. */
 function useDropPlace(id: string, target: DropTarget) {
   const canDrag = useContext(DragContext);
   const { setNodeRef } = useDroppable({ id, data: target, disabled: !canDrag });
-  return { ref: setNodeRef, side: useDropSide(id) };
+  return { ref: setNodeRef };
+}
+
+const isListed = (key: RowKey) => {
+  const entity = entityOf(key);
+  return entity === "material" || entity === "tool";
+};
+
+/** The operation and step whose list a part or tool dropped on `target` joins. */
+function destinationOf(
+  model: MethodModel,
+  target: DropTarget
+): { to: RowKey | null; step: RowKey | null } {
+  if (target.kind === "into") return { to: target.parent, step: null };
+  const to = model.parent.get(target.key) ?? null;
+  return {
+    to,
+    step: entityOf(target.key) === "step" ? target.key : target.step
+  };
 }
 
 /** Where a dropped part or tool goes: its operation, the step it is listed under, its place among the parts. */
@@ -282,21 +413,43 @@ function placeOf(
   target: DropTarget,
   side: DropSide
 ): RowPlace {
-  if (target.kind === "into")
-    return { to: target.parent, step: null, from, after: false };
-  const to = model.parent.get(target.key) ?? null;
-  if (entityOf(target.key) === "step")
-    return { to, step: target.key, from, after: false };
-  const after =
-    side !== "into" && entityOf(key) === "material"
-      ? afterForDrop(
-          model.children.get(groupKey(to, "material")) ?? EMPTY_KEYS,
-          key,
-          { side, of: target.key }
-        )
-      : false;
-  return { to, step: target.step, from, after };
+  const to =
+    target.kind === "into"
+      ? target.parent
+      : (model.parent.get(target.key) ?? null);
+  const step =
+    target.kind === "into"
+      ? null
+      : entityOf(target.key) === "step"
+        ? target.key
+        : target.step;
+  if (entityOf(key) !== "material" || to === null)
+    return { to, step, from, after: false };
+  // Beside a part: that side of it. Onto a list: last among its parts, where
+  // the drop line showed it.
+  const beside =
+    target.kind === "between" &&
+    entityOf(target.key) === "material" &&
+    side !== "into";
+  const of = beside
+    ? (target as { key: RowKey }).key
+    : lastOther(rowsListedUnder(model, to, step, "material"), key);
+  if (!of) return { to, step, from, after: false };
+  return {
+    to,
+    step,
+    from,
+    after: afterForDrop(
+      model.children.get(groupKey(to, "material")) ?? EMPTY_KEYS,
+      key,
+      { side: beside && side === "before" ? "before" : "after", of }
+    )
+  };
 }
+
+/** The last of `rows` that is not `key`: what a dropped row lands after. */
+const lastOther = (rows: readonly RowKey[], key: RowKey) =>
+  rows.filter((k) => k !== key).at(-1) ?? null;
 
 const intoOperation = (opKey: RowKey): DropTarget => ({
   kind: "into",
@@ -319,9 +472,26 @@ function TreeDnd({
   const [drop, setDrop] = useState<DropState>(null);
 
   const track = (event: DragMoveEvent) => {
-    const next = sideOf(event);
+    const at = sideOf(event);
+    const next =
+      at && event.over
+        ? {
+            ...at,
+            line: lineOf(
+              store.getState().model,
+              event.active.id as RowKey,
+              event.over.data.current as DropTarget,
+              at.side
+            )
+          }
+        : null;
     setDrop((current) =>
-      current?.id === next?.id && current?.side === next?.side ? current : next
+      current?.id === next?.id &&
+      current?.side === next?.side &&
+      current?.line?.anchor === next?.line?.anchor &&
+      current?.line?.side === next?.line?.side
+        ? current
+        : next
     );
   };
 
@@ -336,7 +506,29 @@ function TreeDnd({
     const { model } = store.getState();
     if (entity === "material" || entity === "tool") {
       const from = (event.active.data.current as DragData).step;
-      store.getState().place(key, placeOf(model, key, from, target, side.side));
+      const { to, step } = destinationOf(model, target);
+      // The parts issued to the whole method keep the method's part order.
+      if (to === null) {
+        store
+          .getState()
+          .place(key, placeOf(model, key, from, target, side.side));
+        return;
+      }
+      const at =
+        target.kind === "between" &&
+        isListed(target.key) &&
+        side.side !== "into"
+          ? { side: side.side, of: target.key }
+          : ("last" as const);
+      const stays = to === model.parent.get(key) && step === from;
+      store
+        .getState()
+        .arrange(
+          key,
+          { operation: to, step },
+          at,
+          stays ? null : { to, step, from, after: false }
+        );
       return;
     }
     let parent: RowKey | null;
@@ -396,7 +588,7 @@ function TreeDnd({
               createPortal(
                 <DragOverlay dropAnimation={null}>
                   {dragging && (
-                    <div className="flex h-9 w-fit max-w-80 cursor-grabbing items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium shadow-lg">
+                    <div className="flex h-9 w-fit max-w-80 cursor-grabbing items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium shadow-lg animate-in fade-in zoom-in-95 duration-150 ease-out motion-reduce:animate-none">
                       <LuGripVertical
                         aria-hidden
                         className="size-4 shrink-0 text-muted-foreground"
@@ -466,19 +658,36 @@ export function MethodTree({
   const nudge = useCallback(
     (key: RowKey, by: -1 | 1) => {
       const entity = entityOf(key);
-      if (isDisabled || entity === "tool") return;
+      if (isDisabled) return;
       const { model } = store.getState();
       const parent = model.parent.get(key) ?? null;
+      // A part or tool moves in the list it is in, among parts and tools.
+      if (isListed(key) && parent) {
+        const step =
+          [null, ...(model.children.get(groupKey(parent, "step")) ?? [])].find(
+            (s) => listedRows(model, parent, s).includes(key)
+          ) ?? null;
+        const shown = listedRows(model, parent, step);
+        const neighbour = shown[shown.indexOf(key) + by];
+        if (neighbour)
+          store
+            .getState()
+            .arrange(
+              key,
+              { operation: parent, step },
+              { side: by < 0 ? "before" : "after", of: neighbour },
+              null
+            );
+        requestAnimationFrame(() =>
+          treeRef.current
+            ?.querySelector<HTMLElement>(`[data-tree-row="${key}"]`)
+            ?.focus()
+        );
+        return;
+      }
       const siblings =
         model.children.get(groupKey(parent, entity)) ?? EMPTY_KEYS;
-      // A part moves among the parts listed with it, under its step or operation.
-      const shown =
-        entity === "material" && parent
-          ? ([null, ...(model.children.get(groupKey(parent, "step")) ?? [])]
-              .map((step) => rowsListedUnder(model, parent, step, "material"))
-              .find((rows) => rows.includes(key)) ?? siblings)
-          : siblings;
-      const neighbour = shown[shown.indexOf(key) + by];
+      const neighbour = siblings[siblings.indexOf(key) + by];
       if (!neighbour) return;
       const after = afterForDrop(siblings, key, {
         side: by < 0 ? "before" : "after",
@@ -552,7 +761,7 @@ export function MethodTree({
   if (view === FLOW) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
         </div>
@@ -573,7 +782,7 @@ export function MethodTree({
   if (view === WHERE_USED) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
         </div>
@@ -584,7 +793,7 @@ export function MethodTree({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 px-3 py-2">
+      <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
         {toolbar}
         <ViewSwitch view={view} onChange={setView} />
         <button
@@ -692,7 +901,7 @@ const Operation = memo(function Operation({
 
   return (
     <div role="group" ref={group.ref} className={cn(ROW, "relative")}>
-      <DropMark side={group.side} />
+      <DropLine anchor={`group:${opKey}`} />
       <TreeRow
         rowKey={opKey}
         label={text(v.description)}
@@ -709,7 +918,8 @@ const Operation = memo(function Operation({
             className={cn(RAIL, "top-[calc(50%+0.625rem)] bottom-0")}
           />
         )}
-        <span className={cn(NAME, "flex items-center gap-2")}>
+        {/* The text starts on the line the header's and toolbar's text start on. */}
+        <span className={cn(NAME, "flex items-center gap-3.5")}>
           <button
             type="button"
             aria-expanded={open}
@@ -717,15 +927,23 @@ const Operation = memo(function Operation({
             onClick={() => handlers.onToggle(opKey)}
             className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted"
           >
-            {open ? (
-              <LuChevronDown className="size-4" />
-            ) : (
-              <LuChevronRight className="size-4" />
-            )}
+            <LuChevronRight
+              className={cn(
+                "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                open && "rotate-90"
+              )}
+            />
           </button>
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="flex min-w-0 items-center gap-2 leading-6">
-              <span className="shrink-0 rounded border border-border bg-card px-1.5 font-mono text-[11px] font-semibold text-muted-foreground">
+              <span
+                className={cn(
+                  "shrink-0 rounded border px-1.5 font-mono text-[11px] font-semibold transition-colors duration-150",
+                  selected.has(opKey)
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground"
+                )}
+              >
                 <Trans>Op {number}</Trans>
               </span>
               <span className="truncate font-semibold" title={name}>
@@ -755,60 +973,97 @@ const Operation = memo(function Operation({
         </span>
         <ChangeMark rowKey={opKey} />
       </TreeRow>
-      {open && (
-        <>
-          <Listed
+      <StepsReveal open={open}>
+        <Listed
+          opKey={opKey}
+          step={null}
+          selected={selected}
+          tabStop={tabStop}
+          onSelect={handlers.onSelect}
+        />
+        {steps.map((stepKey, index) => (
+          <Step
+            key={stepKey}
             opKey={opKey}
-            step={null}
+            stepKey={stepKey}
+            number={index + 1}
             selected={selected}
             tabStop={tabStop}
             onSelect={handlers.onSelect}
           />
-          {steps.map((stepKey, index) => (
-            <Step
-              key={stepKey}
-              opKey={opKey}
-              stepKey={stepKey}
-              number={index + 1}
-              selected={selected}
-              tabStop={tabStop}
-              onSelect={handlers.onSelect}
-            />
-          ))}
-          <button
-            ref={end.ref}
-            type="button"
-            disabled={isDisabled}
-            onClick={() => {
-              const key = create({
-                entity: "step",
-                parent: opKey,
-                fields: { name: t`New step`, type: "Task" }
-              });
-              if (key) handlers.select([key]);
-            }}
-            className="relative col-span-full flex h-8 w-full items-center gap-2 pl-[3.1rem] text-left text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+        ))}
+        <button
+          ref={end.ref}
+          type="button"
+          disabled={isDisabled}
+          onClick={() => {
+            const key = create({
+              entity: "step",
+              parent: opKey,
+              fields: { name: t`New step`, type: "Task" }
+            });
+            if (key) handlers.select([key]);
+          }}
+          className="relative col-span-full flex h-8 w-full items-center gap-2 pl-[54px] text-left text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+        >
+          <DropLine anchor={`end:${opKey}`} />
+          <span aria-hidden className={cn(RAIL, "top-0 bottom-1/2")} />
+          <span
+            aria-hidden
+            className={cn(
+              NODE,
+              "place-items-center rounded-full border border-dashed border-muted-foreground/50 bg-card"
+            )}
           >
-            <DropMark side={end.side} />
-            <span aria-hidden className={cn(RAIL, "top-0 bottom-1/2")} />
-            <span
-              aria-hidden
-              className={cn(
-                NODE,
-                "place-items-center rounded-full border border-dashed border-muted-foreground/50 bg-card"
-              )}
-            >
-              <LuPlus className="size-3" />
-            </span>
-            <Trans>
-              Add step {steps.length + 1} to Op {number}
-            </Trans>
-          </button>
-        </>
-      )}
+            <LuPlus className="size-3" />
+          </span>
+          <Trans>
+            Add step {steps.length + 1} to Op {number}
+          </Trans>
+        </button>
+      </StepsReveal>
     </div>
   );
 });
+
+/**
+ * An operation's steps, opened and closed by height so the rows under them
+ * slide rather than jump. Nothing animates on load or with reduced motion.
+ */
+function StepsReveal({
+  open,
+  children
+}: {
+  open: boolean;
+  children: ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          className={ROW}
+          // Clipped only while it slides: open, the drop line and focus rings
+          // on its edges must show.
+          initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+          animate={{
+            height: "auto",
+            opacity: 1,
+            transitionEnd: { overflow: "visible" }
+          }}
+          exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+          transition={
+            reduce
+              ? { duration: 0 }
+              : { duration: 0.2, ease: [0.23, 1, 0.32, 1] }
+          }
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 const Step = memo(function Step({
   opKey,
@@ -845,7 +1100,7 @@ const Step = memo(function Step({
           aria-hidden
           className={cn(
             NODE,
-            "place-items-center rounded-full border font-mono text-[10.5px] font-semibold",
+            "place-items-center rounded-full border font-mono text-[10.5px] font-semibold transition-colors duration-150",
             isSelected
               ? "border-primary bg-primary text-primary-foreground"
               : "border-muted-foreground/40 bg-card text-muted-foreground"
@@ -853,7 +1108,7 @@ const Step = memo(function Step({
         >
           {number}
         </span>
-        <span className={cn(NAME, "flex items-center gap-2 pl-[1.9rem]")}>
+        <span className={cn(NAME, "flex items-center gap-2 pl-[34px]")}>
           <span className="truncate" title={name}>
             {name}
           </span>
@@ -891,33 +1146,33 @@ function Listed({
   tabStop: RowKey | null;
   onSelect: RowHandlers["onSelect"];
 }) {
-  const materials = useListedRows(opKey, step, "material");
-  const tools = useListedRows(opKey, step, "tool");
+  const rows = useListedAll(opKey, step);
   const place: LinePlace = step ? "step" : "operation";
   return (
     <>
-      {materials.map((key) => (
-        <Material
-          key={key}
-          materialKey={key}
-          step={step}
-          place={place}
-          selected={selected.has(key)}
-          tabStop={tabStop === key}
-          onSelect={onSelect}
-        />
-      ))}
-      {tools.map((key) => (
-        <Tool
-          key={key}
-          toolKey={key}
-          step={step}
-          place={place}
-          selected={selected.has(key)}
-          tabStop={tabStop === key}
-          onSelect={onSelect}
-        />
-      ))}
+      {rows.map((key) =>
+        entityOf(key) === "material" ? (
+          <Material
+            key={key}
+            materialKey={key}
+            step={step}
+            place={place}
+            selected={selected.has(key)}
+            tabStop={tabStop === key}
+            onSelect={onSelect}
+          />
+        ) : (
+          <Tool
+            key={key}
+            toolKey={key}
+            step={step}
+            place={place}
+            selected={selected.has(key)}
+            tabStop={tabStop === key}
+            onSelect={onSelect}
+          />
+        )
+      )}
     </>
   );
 }
@@ -953,7 +1208,7 @@ function WholeMethod({
           "relative col-span-full flex items-center gap-2 pb-1"
         )}
       >
-        <DropMark side={heading.side} />
+        <DropLine anchor="materials" />
         <h3 className="text-sm font-semibold">
           <Trans>Whole method</Trans>
         </h3>
@@ -988,12 +1243,14 @@ function LineName({
   place,
   icon,
   id,
-  name
+  name,
+  selected
 }: {
   place: LinePlace;
   icon: ReactNode;
   id: string;
   name: string | undefined;
+  selected: boolean;
 }) {
   return (
     <>
@@ -1005,7 +1262,10 @@ function LineName({
           aria-hidden
           className={cn(
             NODE,
-            "place-items-center rounded-md border border-muted-foreground/40 bg-card text-muted-foreground"
+            "place-items-center rounded-md border transition-colors duration-150",
+            selected
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-muted-foreground/40 bg-card text-muted-foreground"
           )}
         >
           {icon}
@@ -1014,11 +1274,21 @@ function LineName({
       <span
         className={cn(
           "flex min-w-0 items-center gap-2",
-          place !== "method" && "pl-[1.9rem]"
+          place !== "method" && "pl-[34px]"
         )}
       >
         {place !== "operation" && (
-          <span aria-hidden className="text-muted-foreground">
+          // A box the size of the step's number, its margin keeping the text
+          // where the bare icon puts it; filled when the row is selected.
+          <span
+            aria-hidden
+            className={cn(
+              "-m-[3px] grid size-5 shrink-0 place-items-center rounded-md transition-colors duration-150",
+              selected
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground"
+            )}
+          >
             {icon}
           </span>
         )}
@@ -1067,7 +1337,13 @@ const Material = memo(function Material({
       takes={place === "method" ? METHOD_TAKES : LINE_TAKES}
       listedUnder={step}
     >
-      <LineName place={place} icon={PART_ICON} id={id} name={item?.name} />
+      <LineName
+        place={place}
+        icon={PART_ICON}
+        id={id}
+        name={item?.name}
+        selected={selected}
+      />
       <span className={META}>
         <span className="min-w-12 text-right tabular-nums text-foreground">
           {text(linked ?? row.values.quantity)}{" "}
@@ -1111,7 +1387,13 @@ const Tool = memo(function Tool({
       takes={LINE_TAKES}
       listedUnder={step}
     >
-      <LineName place={place} icon={TOOL_ICON} id={id} name={item?.name} />
+      <LineName
+        place={place}
+        icon={TOOL_ICON}
+        id={id}
+        name={item?.name}
+        selected={selected}
+      />
       <span className={META}>
         <span className="min-w-12 text-right tabular-nums text-foreground">
           {text(row.values.quantity)}
@@ -1172,14 +1454,17 @@ function TreeRow({
         : intoOperation(rowKey),
     [takes, rowKey, listedUnder]
   );
-  const { ref: setDropRef, side } = useDropPlace(`drop:row:${rowKey}`, target);
+  const { ref: setDropRef } = useDropPlace(`drop:row:${rowKey}`, target);
+  const rowRef = useRef<HTMLDivElement | null>(null);
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
+      rowRef.current = node;
       setDragRef(node);
       setDropRef(node);
     },
     [setDragRef, setDropRef]
   );
+  const landedAt = useLandedAt(rowKey, rowRef);
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the tree container handles the keys for every row
     <div
@@ -1202,10 +1487,12 @@ function TreeRow({
         "cursor-pointer",
         selected &&
           "bg-accent before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary",
+        "transition-[opacity,background-color] duration-150 ease-out motion-reduce:transition-none",
         isDragging && "opacity-50",
         className
       )}
     >
+      {landedAt !== null && <LandedWash key={landedAt} />}
       {canDrag && (
         // Only the grip drags, so a click or a text selection on the row never
         // moves it. Pointer only: the keyboard moves a row with Alt+↑/↓.
@@ -1215,16 +1502,103 @@ function TreeRow({
           data-drag-handle
           aria-hidden
           className={cn(
-            "absolute inset-y-0 left-[3px] flex w-4 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-muted hover:text-foreground active:cursor-grabbing",
+            "absolute inset-y-0 left-[3px] flex w-4 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 hover:bg-muted hover:text-foreground active:cursor-grabbing motion-reduce:transition-none",
             isDragging && "cursor-grabbing opacity-100"
           )}
         >
           <LuGripVertical className="size-3" />
         </span>
       )}
-      <DropMark side={side} />
+      <DropLine anchor={`row:${rowKey}`} />
       {children}
+      {canDrag && (
+        <RowActions
+          rowKey={rowKey}
+          listedUnder={listedUnder}
+          selected={selected}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * When this row is where the user's last create, move or copy put it: the
+ * mark's time, so a new landing replays the wash. The first landed row
+ * scrolls into view if the list has it off screen.
+ */
+function useLandedAt(
+  rowKey: RowKey,
+  rowRef: { current: HTMLDivElement | null }
+): number | null {
+  const landedAt = useMethodEditor((s) =>
+    s.landed?.keys.has(rowKey) ? s.landed.at : null
+  );
+  const first = useMethodEditor(
+    (s) => s.landed !== null && s.landed.keys.values().next().value === rowKey
+  );
+  useEffect(() => {
+    if (landedAt === null || !first) return;
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    rowRef.current?.scrollIntoView({
+      block: "nearest",
+      behavior: reduce ? "auto" : "smooth"
+    });
+  }, [landedAt, first, rowRef]);
+  return landedAt;
+}
+
+/** A short accent wash that fades from a row the user just put there. */
+function LandedWash() {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-0 bg-primary/10 animate-out fade-out fill-mode-forwards duration-1000 ease-out"
+    />
+  );
+}
+
+/** Copy and Delete, over the row's right end while the pointer or focus is on it. */
+function RowActions({
+  rowKey,
+  listedUnder,
+  selected
+}: {
+  rowKey: RowKey;
+  listedUnder: RowKey | null;
+  selected: boolean;
+}) {
+  const { t } = useLingui();
+  const duplicate = useMethodEditor((s) => s.duplicate);
+  const remove = useMethodEditor((s) => s.remove);
+  const { select } = useSelection();
+  return (
+    // Hidden by visibility, not display, so the fade runs both ways and the
+    // buttons leave the tab order while unseen.
+    <span className="invisible absolute inset-y-0 right-2 flex items-center gap-0.5 bg-accent pl-1 opacity-0 transition-[opacity,visibility] duration-150 ease-out group-focus-within/row:visible group-focus-within/row:opacity-100 group-hover/row:visible group-hover/row:opacity-100 motion-reduce:transition-none">
+      <IconButton
+        aria-label={t`Copy`}
+        icon={<LuCopy />}
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          const copy = duplicate(rowKey, listedUnder);
+          if (copy) select([copy]);
+        }}
+      />
+      <IconButton
+        aria-label={t`Delete`}
+        icon={<LuTrash />}
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          remove([rowKey]);
+          if (selected) select([]);
+        }}
+      />
+    </span>
   );
 }
 
@@ -1237,7 +1611,7 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
   const movedFrom = useMethodEditor((s) => {
     const base = s.model.rows.get(rowKey)?.baseParent;
     return base && base !== s.model.parent.get(rowKey)
-      ? text(s.model.rows.get(base)?.data.order)
+      ? savedOperationNumber(s.model, base)
       : null;
   });
   const blocked = issues.refusals.length > 0;
@@ -1264,7 +1638,16 @@ function ChangeMark({ rowKey }: { rowKey: RowKey }) {
         </Mark>
       ) : change.edited ? (
         <Mark tone="text-blue-600">
-          <Plural value={edited} one="# field edited" other="# fields edited" />
+          {/* A step whose only change is its tools and parts has no field edited. */}
+          {edited > 0 ? (
+            <Plural
+              value={edited}
+              one="# field edited"
+              other="# fields edited"
+            />
+          ) : (
+            <Trans>Edited</Trans>
+          )}
         </Mark>
       ) : null}
       {blocked && (

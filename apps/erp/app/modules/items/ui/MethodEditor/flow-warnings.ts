@@ -7,10 +7,14 @@ import type { FlowInput } from "./flow-input";
 export type FlowWarningCode =
   | "unreachable-correction"
   | "unlimited-reinspect"
+  | "unlimited-return"
+  | "no-return-target"
+  | "return-target-not-earlier"
   | "no-work-center"
   | "no-supplier-process"
   | "part-no-operation"
-  | "no-continuing-result";
+  | "no-continuing-result"
+  | "kit-part-listed-twice";
 
 export type FlowWarning = {
   code: FlowWarningCode;
@@ -56,8 +60,39 @@ export function methodFlowWarnings(input: FlowInput): FlowWarning[] {
     }
   }
 
-  for (const key of input.unassignedParts)
-    warnings.push({ code: "part-no-operation", target: key });
+  for (const part of input.unassignedParts)
+    warnings.push({ code: "part-no-operation", target: part.key });
+
+  // A kit issues all its parts at its operation, so a line of its own for one
+  // of them issues that part a second time. One warning per operation.
+  const lines = [
+    ...input.operations.flatMap((op) =>
+      op.parts.map((part) => ({ part, target: op.key as string }))
+    ),
+    ...input.unassignedParts.map((part) => ({
+      part,
+      target: part.key as string
+    }))
+  ];
+  const inKits = new Set(lines.flatMap(({ part }) => part.kitItemIds));
+  const twice = new Set(
+    lines.flatMap(({ part, target }) =>
+      part.kitItemIds.length === 0 && inKits.has(part.itemId) ? [target] : []
+    )
+  );
+  for (const target of twice)
+    warnings.push({ code: "kit-part-listed-twice", target });
+
+  const numberOf = new Map(
+    input.operations.map((op) => [op.key as string, op.number])
+  );
+  const numberOfStep = new Map(
+    input.operations.flatMap((op) =>
+      op.steps.flatMap((step) =>
+        step.id ? [[step.id, op.number] as const] : []
+      )
+    )
+  );
 
   for (const correction of input.corrections) {
     const target = `correction:${correction.id}`;
@@ -65,6 +100,25 @@ export function methodFlowWarnings(input: FlowInput): FlowWarning[] {
       warnings.push({ code: "unreachable-correction", target });
     if (correction.returnTo === "Re-inspect" && correction.maxAttempts === null)
       warnings.push({ code: "unlimited-reinspect", target });
+    if (correction.returnTo !== "Earlier Operation") continue;
+    if (correction.maxAttempts === null)
+      warnings.push({ code: "unlimited-return", target });
+    // Unset, deleted on the method, or deleted in this draft.
+    const backTo =
+      correction.targetOperationKey === null
+        ? undefined
+        : numberOf.get(correction.targetOperationKey);
+    if (backTo === undefined) {
+      warnings.push({ code: "no-return-target", target });
+      continue;
+    }
+    // A routing reordered after the correction was set up.
+    if (
+      correction.triggers.some(
+        (trigger) => (numberOfStep.get(trigger.stepId) ?? Infinity) <= backTo
+      )
+    )
+      warnings.push({ code: "return-target-not-earlier", target });
   }
 
   return warnings;

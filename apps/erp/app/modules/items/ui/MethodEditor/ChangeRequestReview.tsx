@@ -11,6 +11,8 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  ChoiceCardGroup,
+  type ChoiceCardOption,
   Drawer,
   DrawerBody,
   DrawerContent,
@@ -40,6 +42,7 @@ import {
 import {
   type MethodCommitPreview,
   type MethodDocumentJson,
+  type MethodRowEntity,
   methodDocumentFromJson,
   type RequestConflict
 } from "../../items.utils";
@@ -48,15 +51,19 @@ import { ChangeRequestStatus } from "./ChangeRequestStatus";
 import {
   ChangeStoryView,
   type RowSelection,
+  usePlaceText,
   useValueText
 } from "./ChangeStory";
 import { ChangesAndFlow } from "./MethodFlow";
 import {
   fieldSpec,
+  placeOfRow,
   type ReviewContext,
+  type ReviewRow,
   reviewContext,
   reviewGroups,
-  reviewValue
+  reviewValue,
+  rowNameOf
 } from "./review-diff";
 import type { MethodApproval } from "./ReviewSheet";
 import { ShopFloorPreview } from "./ShopFloorPreview";
@@ -65,7 +72,7 @@ import {
   useMethodEditor,
   useMethodEditorStore
 } from "./state/hooks";
-import type { RowKey } from "./state/model";
+import { buildModel, type RowKey, rowKey } from "./state/model";
 import type { MethodEditorState } from "./state/store";
 import { NEW_VERSION, TargetVersionPicker } from "./TargetVersionPicker";
 
@@ -250,6 +257,22 @@ function RequestBody({
     : undefined;
   const [rejecting, setRejecting] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  // The approver has the final say on what changed under the request.
+  const conflicts = data?.requestConflicts ?? [];
+  const [picks, setPicks] = useState<Record<string, Resolution>>({});
+  const resolutions: Record<string, Resolution> | undefined =
+    conflicts.length === 0
+      ? undefined
+      : Object.fromEntries(
+          conflicts.map((c) => [
+            requestConflictKey(c),
+            // A removed row's change cannot land: it is dropped.
+            c.field ? picks[requestConflictKey(c)] : "current"
+          ])
+        );
+  const unpicked = conflicts.filter(
+    (c) => c.field && !picks[requestConflictKey(c)]
+  ).length;
 
   const approve = useApproveRequests(editor, onClose);
   const { reject, withdraw, canWithdraw, canResubmit } = useRequestActions(
@@ -296,10 +319,26 @@ function RequestBody({
               <RequestConflicts
                 conflicts={data.requestConflicts}
                 title={
-                  <Trans>
-                    This version changed under the request: approving returns it
-                    to its author
-                  </Trans>
+                  canDecide ? (
+                    <Trans>
+                      This version changed under the request. Choose what to
+                      keep, then approve.
+                    </Trans>
+                  ) : (
+                    <Trans>
+                      This version changed under the request. The approver
+                      chooses what to keep.
+                    </Trans>
+                  )
+                }
+                choose={
+                  canDecide
+                    ? {
+                        picks,
+                        onPick: (key, pick) =>
+                          setPicks((current) => ({ ...current, [key]: pick }))
+                      }
+                    : undefined
                 }
               />
             )}
@@ -316,7 +355,6 @@ function RequestBody({
               <ChangeStoryView
                 groups={groups}
                 rootType={root.type}
-                mode={canDecide ? "approve" : "submit"}
                 selection={selection}
               />
             </ChangesAndFlow>
@@ -385,24 +423,51 @@ function RequestBody({
                     isDisabled={busy}
                   />
                 )}
+                {conflicts.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    isDisabled={busy || !data}
+                    isLoading={
+                      approve.isPending && approve.variables?.sendBack === true
+                    }
+                    onClick={() =>
+                      approve.mutate({
+                        ids: [request.id],
+                        target,
+                        sendBack: true
+                      })
+                    }
+                  >
+                    <Trans>Send back to author</Trans>
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
-                  isDisabled={tickedCount === 0 || busy || !data}
+                  isDisabled={
+                    tickedCount === 0 || busy || !data || unpicked > 0
+                  }
                   isLoading={approve.isPending && !!approve.variables?.rows}
                   onClick={() =>
                     approve.mutate({
                       ids: [request.id],
                       rows: requestRowKeys(ticked),
-                      target
+                      target,
+                      resolutions
                     })
                   }
                 >
                   <Trans>Approve ticked rows ({tickedCount})</Trans>
                 </Button>
                 <Button
-                  isDisabled={busy || !data}
-                  isLoading={approve.isPending && !approve.variables?.rows}
-                  onClick={() => approve.mutate({ ids: [request.id], target })}
+                  isDisabled={busy || !data || unpicked > 0}
+                  isLoading={
+                    approve.isPending &&
+                    !approve.variables?.rows &&
+                    !approve.variables?.sendBack
+                  }
+                  onClick={() =>
+                    approve.mutate({ ids: [request.id], target, resolutions })
+                  }
                 >
                   <Trans>Approve</Trans>
                 </Button>
@@ -415,59 +480,115 @@ function RequestBody({
   );
 }
 
+type Resolution = "current" | "request";
+
+/** A conflict's key, as the server matches the approver's picks. */
+const requestConflictKey = (c: RequestConflict) =>
+  `${c.entity}:${c.lineageId}:${c.field ?? ""}`;
+
 /**
- * Why a returned request went back to its author: each field the version
- * changed under it, read only. The author settles them in the editor.
+ * What changed on the version under a request: each field or place, with the
+ * value on the version now and the request's. With `choose`, the approver
+ * picks which to keep; without, it is read only.
  */
 function RequestConflicts({
   conflicts,
-  title
+  title,
+  choose
 }: {
   conflicts: readonly RequestConflict[];
   title: ReactNode;
+  choose?: {
+    picks: Readonly<Record<string, Resolution>>;
+    onPick: (key: string, pick: Resolution) => void;
+  };
 }) {
   const { t, i18n } = useLingui();
   const model = useMethodEditor((s) => s.model);
   const labels = useMethodEditor((s) => s.labels);
+  const head = useMethodEditor((s) => s.head);
   const valueText = useValueText();
+  const placeText = usePlaceText();
   const ctx: ReviewContext = reviewContext(model, labels);
+  // The version as it is now, for where a moved row sits on it.
+  const current = useMemo(() => buildModel(head), [head]);
   return (
     <Alert variant="warning">
       <AlertTitle>{title}</AlertTitle>
-      <AlertDescription className="flex w-full flex-col gap-2">
+      <AlertDescription className="flex w-full flex-col gap-3">
         {conflicts.map((conflict) => {
           const entity =
             conflict.entity === "workInstruction"
               ? "operation"
               : conflict.entity;
-          const key = `${entity}:${conflict.lineageId}:${conflict.field ?? ""}`;
+          const key = requestConflictKey(conflict);
           if (!conflict.field)
             return (
               <p key={key}>
-                <Trans>A row this request changes is not on the version.</Trans>
+                <Trans>
+                  A row this request changes was removed from the version. Its
+                  change is dropped.
+                </Trans>
               </p>
             );
           const field = conflict.field;
-          const spec = fieldSpec(entity, field);
+          const row = rowKey(entity as MethodRowEntity, conflict.lineageId);
+          const isPlace = field === "position";
+          const spec = isPlace ? null : fieldSpec(entity, field);
           const show = (value: unknown) =>
             valueText(reviewValue(ctx, entity, field, value));
-          const base = show(conflict.base);
-          const theirs = show(conflict.theirs);
-          const yours = show(conflict.yours);
+          const name = isPlace
+            ? (rowNameOf(
+                labels,
+                entity as ReviewRow["entity"],
+                model.rows.get(row)?.data ?? {}
+              ) ?? t`A row`)
+            : spec
+              ? i18n._(spec.label)
+              : t`A field`;
+          const now = isPlace
+            ? placeText(placeOfRow(current, head.labels, row))
+            : show(conflict.theirs);
+          const requested = isPlace
+            ? placeText(placeOfRow(model, labels, row))
+            : show(conflict.yours);
+          if (!choose)
+            return (
+              <div key={key} className="grid gap-x-4 text-sm md:grid-cols-3">
+                <span className="font-medium">{name}</span>
+                <span>
+                  <Trans>On the version now: {now}</Trans>
+                </span>
+                <span>
+                  <Trans>In the request: {requested}</Trans>
+                </span>
+              </div>
+            );
+          const options: ChoiceCardOption<Resolution>[] = [
+            {
+              value: "current",
+              title: isPlace
+                ? t`Keep where it is now`
+                : t`Keep the value on the version`,
+              description: now
+            },
+            {
+              value: "request",
+              title: isPlace
+                ? t`Move it as the request does`
+                : t`Use the request's value`,
+              description: requested
+            }
+          ];
           return (
-            <div key={key} className="grid gap-x-4 text-sm md:grid-cols-4">
-              <span className="font-medium">
-                {spec ? i18n._(spec.label) : t`A field`}
-              </span>
-              <span>
-                <Trans>When submitted: {base}</Trans>
-              </span>
-              <span>
-                <Trans>On the version now: {theirs}</Trans>
-              </span>
-              <span>
-                <Trans>In the request: {yours}</Trans>
-              </span>
+            <div key={key} className="flex flex-col gap-1">
+              <span className="text-sm font-medium">{name}</span>
+              <ChoiceCardGroup<Resolution | "">
+                value={choose.picks[key] ?? ""}
+                onChange={(value) => value && choose.onPick(key, value)}
+                options={options}
+                direction="row"
+              />
             </div>
           );
         })}

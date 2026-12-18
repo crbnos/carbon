@@ -7,6 +7,7 @@ import type { MethodChange } from "./items.models";
 import {
   buildMethodSnapshot,
   canWriteField,
+  conflictField,
   diffMethod,
   type MethodDocument,
   type MethodRecorded,
@@ -16,6 +17,7 @@ import {
   planMethodChange,
   materialItemIds,
   requestConflicts,
+  resolveRequestConflicts,
   resolveCreatedRefs,
   selectRequestRows,
   withItemDefaults,
@@ -53,6 +55,7 @@ function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {
       status: "Draft",
       itemId: "ASSY",
       readableId: "ASSY",
+      itemName: null,
       version: 1,
       itemType: "Part",
       scope: {}
@@ -69,7 +72,9 @@ function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {
       ],
       slide: [],
       parameter: [],
-      tool: [row("t1", { operationId: "op10", toolId: "SAW", quantity: 1 })],
+      tool: [
+        row("t1", { operationId: "op10", toolId: "SAW", quantity: 1, order: 2 })
+      ],
       material: [
         row("p1", {
           makeMethodId: "mm",
@@ -355,9 +360,8 @@ describe("planMethodChange", () => {
   });
 
   describe("operation numbers", () => {
-    // Operators know an operation by its number: a reorder hands the
-    // operations that were there their own numbers in the new order, so two
-    // operations swap rather than one becoming Op 0 or Op 1.5.
+    // Operations are numbered 1, 2, 3… by their place: a reorder, an
+    // insert or a delete renumbers the ones after it, never Op 0 or Op 1.5.
     const threeOperations = () => {
       const doc = methodDoc();
       doc.rows.operation.push({
@@ -421,7 +425,7 @@ describe("planMethodChange", () => {
       expect(numbers(result)).toEqual({ op10: 2, op20: 1 });
     });
 
-    it("an operation added beside a moved one takes a number between its new neighbours", () => {
+    it("an operation added beside a moved one takes the next number and the ones after it shift up one", () => {
       const result = plan([
         moveOperation("L-op20", { after: null }),
         {
@@ -432,11 +436,40 @@ describe("planMethodChange", () => {
           fields: { description: "Paint", processId: "PAINT" }
         }
       ]);
-      expect(numbers(result)).toEqual({ op10: 2, op20: 1 });
-      expect(result.rows.operation.inserts.map((r) => r.order)).toEqual([1.5]);
+      expect(numbers(result)).toEqual({ op10: 3, op20: 1 });
+      expect(result.rows.operation.inserts.map((r) => r.order)).toEqual([2]);
       expect(
         result.changes.find((c) => c.op === "create")?.fields?.order
-      ).toEqual({ before: null, after: 1.5 });
+      ).toEqual({ before: null, after: 2 });
+    });
+
+    it("a deleted operation's place is closed: the ones after it shift down one", () => {
+      const result = plan(
+        [{ op: "delete", entity: "operation", lineageId: "L-op10" }],
+        threeOperations()
+      );
+      expect(result.refusals).toEqual([]);
+      expect(numbers(result)).toEqual({ op20: 1, op30: 2 });
+    });
+
+    it("a method saved with a gap in its numbers is numbered from 1 at its next save", () => {
+      const doc = methodDoc();
+      doc.rows.operation.forEach((row) => {
+        row.order = Number(row.order) + 1;
+      });
+      const result = plan(
+        [
+          {
+            op: "update",
+            entity: "operation",
+            lineageId: "L-op20",
+            fields: { description: "Weld" }
+          } as MethodChange
+        ],
+        doc
+      );
+      expect(result.refusals).toEqual([]);
+      expect(numbers(result)).toEqual({ op10: 1, op20: 2 });
     });
 
     it("an operation moved away and back records no move", () => {
@@ -511,6 +544,107 @@ describe("planMethodChange", () => {
     expect(result.rows.step.inserts).toEqual([
       expect.objectContaining({ name: "Mark", sortOrder: 1.5 })
     ]);
+  });
+
+  // An operation's parts and tools share one line of numbers.
+  describe("parts and tools on one operation", () => {
+    const withParts = () => {
+      const doc = methodDoc();
+      doc.rows.material.push(
+        {
+          id: "p2",
+          lineageId: "L-p2",
+          makeMethodId: "mm",
+          methodOperationId: "op10",
+          itemId: "NUT",
+          quantity: 4,
+          order: 3
+        },
+        {
+          id: "p3",
+          lineageId: "L-p3",
+          makeMethodId: "mm",
+          methodOperationId: "op20",
+          itemId: "WASHER",
+          quantity: 4,
+          order: 10
+        }
+      );
+      return doc;
+    };
+
+    it("records a new order on a tool as one move", () => {
+      const result = plan([
+        {
+          op: "update",
+          entity: "tool",
+          lineageId: "L-t1",
+          fields: { order: 0.5 }
+        }
+      ]);
+      expect(result.refusals).toEqual([]);
+      expect(result.changes).toEqual([
+        {
+          entity: "tool",
+          lineageId: "L-t1",
+          op: "move",
+          fields: { order: { before: 2, after: 0.5 } }
+        }
+      ]);
+      expect(result.rows.tool.updates).toEqual([
+        { id: "t1", data: { order: 0.5 } }
+      ]);
+    });
+
+    it("adds a tool sent with no order or place after its operation's parts and tools", () => {
+      const result = plan(
+        [
+          {
+            op: "create",
+            entity: "tool",
+            ref: "new-tool",
+            parent: { lineageId: "L-op10" },
+            fields: { toolId: "DRILL", quantity: 1 }
+          }
+        ],
+        withParts()
+      );
+      expect(result.refusals).toEqual([]);
+      // After p2 (3) on its operation; p3 (10) is on another one.
+      expect(result.rows.tool.inserts).toEqual([
+        expect.objectContaining({
+          operationId: "op10",
+          toolId: "DRILL",
+          order: 4
+        })
+      ]);
+    });
+
+    it("places a part between a tool and a part by its order", () => {
+      const result = plan(
+        [
+          {
+            op: "update",
+            entity: "material",
+            lineageId: "L-p2",
+            fields: { order: 1.5 }
+          }
+        ],
+        withParts()
+      );
+      expect(result.refusals).toEqual([]);
+      expect(result.changes).toEqual([
+        {
+          entity: "material",
+          lineageId: "L-p2",
+          op: "move",
+          fields: { order: { before: 3, after: 1.5 } }
+        }
+      ]);
+      expect(result.rows.material.updates).toEqual([
+        { id: "p2", data: { order: 1.5 } }
+      ]);
+    });
   });
 
   it("adds a step to an operation created earlier in the same changeset", () => {
@@ -632,7 +766,8 @@ describe("planMethodChange", () => {
         lineageId: "lin_2",
         operationId: "op20",
         toolId: "SAW",
-        quantity: 1
+        quantity: 1,
+        order: 1
       }
     ]);
     expect(result.rows.tool.deletes).toEqual(["t1"]);
@@ -710,7 +845,7 @@ describe("planMethodChange", () => {
       deletes: [{ toolId: "t1", stepId: "s1" }]
     });
     expect(result.rows.tool.updates).toEqual([
-      { id: "t1", data: { operationId: "op20" } }
+      { id: "t1", data: { operationId: "op20", order: 1 } }
     ]);
   });
 
@@ -741,7 +876,7 @@ describe("planMethodChange", () => {
       expect(result.toolSteps).toEqual({ inserts: [], deletes: [] });
       expect(result.rows.tool).toEqual({
         inserts: [],
-        updates: [{ id: "t1", data: { operationId: "op20" } }],
+        updates: [{ id: "t1", data: { operationId: "op20", order: 1 } }],
         deletes: []
       });
     }
@@ -781,6 +916,7 @@ describe("planMethodChange", () => {
           status: "In Progress",
           itemId: "ASSY",
           readableId: "ASSY",
+          itemName: null,
           version: 1,
           itemType: "Part",
           scope: { jobId: "J1" }
@@ -1018,6 +1154,23 @@ describe("mergeMethodUpgrade", () => {
         }
       ]
     });
+  });
+
+  it("keeps this method's tool order when the base snapshot predates tool order", () => {
+    const setOrder = (order: number) => (rows: Rows["tool"]) =>
+      rows.map((row) => ({ ...row, order }));
+    const oldBase = buildMethodSnapshot(
+      withRows("tool", (rows) =>
+        rows.map(({ order: _order, ...row }) => row as Rows["tool"][number])
+      )
+    );
+    expect(
+      mergeMethodUpgrade(
+        oldBase,
+        buildMethodSnapshot(withRows("tool", setOrder(5))),
+        withRows("tool", setOrder(7))
+      )
+    ).toEqual({ changes: [], conflicts: [] });
   });
 
   it("adds a row the release added, keeping its lineage", () => {
@@ -1311,7 +1464,7 @@ describe("requestConflicts", () => {
     ).toEqual([]);
   });
 
-  it("a row deleted from the target is a conflict with no field", () => {
+  it("a row deleted from the target is a conflict with no field, once per row", () => {
     const doc = methodDoc();
     doc.rows.operation = doc.rows.operation.filter((r) => r.id !== "op20");
     doc.rows.step = doc.rows.step.filter((r) => r.id !== "s3");
@@ -1337,7 +1490,6 @@ describe("requestConflicts", () => {
       })
     ).toEqual([
       { entity: "operation", lineageId: "L-op20" },
-      { entity: "step", lineageId: "L-s3" },
       { entity: "step", lineageId: "L-s3" }
     ]);
   });
@@ -1371,6 +1523,164 @@ describe("requestConflicts", () => {
     expect(requestConflicts(doc, changes, {})).toEqual([
       { entity: "operation", lineageId: "L-op20" }
     ]);
+  });
+
+  const moveStep: MethodChange = {
+    op: "move",
+    entity: "step",
+    lineageId: "L-s1",
+    to: { operation: { lineageId: "L-op20" } }
+  };
+
+  it("a row moved by someone else since the request's move is a position conflict", () => {
+    const doc = methodDoc();
+    doc.rows.step = doc.rows.step.map((r) =>
+      r.id === "s1" ? { ...r, sortOrder: 3 } : r
+    );
+
+    expect(
+      requestConflicts(doc, [moveStep], {
+        "step:L-s1:position": { operation: "L-op10", order: 1 }
+      })
+    ).toEqual([
+      {
+        entity: "step",
+        lineageId: "L-s1",
+        field: "position",
+        base: { operation: "L-op10", order: 1 },
+        theirs: { operation: "L-op10", order: 3 }
+      }
+    ]);
+  });
+
+  it("a row still where the request's move found it is not a conflict", () => {
+    expect(
+      requestConflicts(methodDoc(), [moveStep], {
+        "step:L-s1:position": { operation: "L-op10", order: 1 }
+      })
+    ).toEqual([]);
+  });
+
+  it("a move with no base place is not a conflict", () => {
+    const doc = methodDoc();
+    doc.rows.step = doc.rows.step.map((r) =>
+      r.id === "s1" ? { ...r, operationId: "op20" } : r
+    );
+
+    expect(requestConflicts(doc, [moveStep], {})).toEqual([]);
+  });
+
+  it("a reorder sent as an update meets a newer reorder as a position conflict", () => {
+    const doc = methodDoc();
+    doc.rows.tool = doc.rows.tool.map((r) =>
+      r.id === "t1" ? { ...r, order: 5 } : r
+    );
+    const changes: MethodChange[] = [
+      { op: "update", entity: "tool", lineageId: "L-t1", fields: { order: 1 } }
+    ];
+
+    expect(requestConflicts(doc, changes, { "tool:L-t1:order": 2 })).toEqual([
+      {
+        entity: "tool",
+        lineageId: "L-t1",
+        field: "position",
+        base: { operation: "L-op10", order: 2 },
+        theirs: { operation: "L-op10", order: 5 },
+        yours: { operation: "L-op10", order: 1 }
+      }
+    ]);
+  });
+});
+
+describe("resolveRequestConflicts", () => {
+  const doc = () => {
+    const d = methodDoc();
+    d.rows.operation = d.rows.operation
+      .filter((r) => r.id !== "op20")
+      .map((r) => (r.id === "op10" ? { ...r, description: "Cut" } : r));
+    d.rows.step = d.rows.step.map((r) =>
+      r.id === "s1" ? { ...r, sortOrder: 3 } : r
+    );
+    return d;
+  };
+  const changes: MethodChange[] = [
+    {
+      op: "update",
+      entity: "operation",
+      lineageId: "L-op10",
+      fields: { description: "Grind", setupTime: 2 }
+    },
+    {
+      op: "move",
+      entity: "step",
+      lineageId: "L-s1",
+      to: { operation: { lineageId: "L-op10" } }
+    },
+    {
+      op: "create",
+      entity: "step",
+      ref: "s-polish",
+      parent: { lineageId: "L-op20" },
+      fields: { name: "Polish" }
+    },
+    {
+      op: "create",
+      entity: "slide",
+      ref: "sl-1",
+      parent: { ref: "s-polish" },
+      fields: {}
+    }
+  ];
+  const baseValues = {
+    "operation:L-op10:description": "Saw cut",
+    "operation:L-op10:setupTime": null,
+    "step:L-s1:position": { operation: "L-op10", order: 1 }
+  };
+
+  it("keeping the current value drops that field, the move, and every new row under a gone row", () => {
+    expect(
+      resolveRequestConflicts(doc(), changes, baseValues, {
+        "operation:L-op10:description": "current",
+        "step:L-s1:position": "current",
+        "operation:L-op20:": "current"
+      })
+    ).toEqual({
+      changes: [
+        {
+          op: "update",
+          entity: "operation",
+          lineageId: "L-op10",
+          fields: { setupTime: 2 }
+        }
+      ]
+    });
+  });
+
+  it("taking the request's value keeps the change", () => {
+    expect(
+      resolveRequestConflicts(doc(), changes.slice(0, 2), baseValues, {
+        "operation:L-op10:description": "request",
+        "step:L-s1:position": "request"
+      })
+    ).toEqual({ changes: changes.slice(0, 2) });
+  });
+
+  it("a conflict without a pick is refused", () => {
+    expect(
+      resolveRequestConflicts(doc(), changes, baseValues, {
+        "operation:L-op10:description": "current"
+      })
+    ).toEqual({ error: "Choose a value for each conflict" });
+  });
+
+  it("the request's value for a row the method no longer has is refused", () => {
+    expect(
+      resolveRequestConflicts(doc(), changes, baseValues, {
+        "operation:L-op10:description": "current",
+        "step:L-s1:position": "current",
+        "operation:L-op20:": "request"
+      })
+    ).toHaveProperty("error");
   });
 });
 
@@ -1910,5 +2220,18 @@ describe("resolveCreatedRefs", () => {
         }
       ]
     );
+  });
+});
+
+describe("conflictField", () => {
+  it("names a new order of a row as its place, as a move is named", () => {
+    expect(conflictField("tool", "order")).toBe("position");
+    expect(conflictField("material", "order")).toBe("position");
+    expect(conflictField("step", "sortOrder")).toBe("position");
+  });
+
+  it("keeps any other field's name", () => {
+    expect(conflictField("tool", "quantity")).toBe("quantity");
+    expect(conflictField("operation", "description")).toBe("description");
   });
 });

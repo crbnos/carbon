@@ -85,7 +85,7 @@ Each box shows one operation, with its four sides named as in IDEF0:
 The flow also draws what can happen on the floor:
 
 - **A step result that starts a correction** gets a decision point after its operation. An arrow for each mapped result (a list value, **"Failed"**, **"Below minimum"** or **"Above maximum"**) leads to the correction's lane below the main line. **"Other results"** continue on the main line.
-- **A correction lane** shows the correction's operations in dashed boxes. Its last arrow returns to the inspection (**"Re-inspect, max 3"**) or to the next operation (**"Continue"**). With an attempt limit, a dotted arrow leads to **"Scrap or quality issue"**.
+- **A correction lane** shows the correction's operations in dashed boxes. Its last arrow returns to the inspection (**"Re-inspect, max 3"**), to the next operation (**"Continue"**), or back to an earlier operation (**"Back to Op 2, max 2"**). A correction that goes back sends the unit through that operation and every one after it again, up to the one that found the problem; its arrow runs below every lane. With an attempt limit, a dotted arrow leads to **"Scrap or quality issue"**.
 - **An Inspection operation** has a dotted **"Reject or Partial"** arrow to **"Rework (chosen on the floor) or scrap"**.
 - **On a job**, each rework that ran has its own lane, named with its reason, with the quantity on its arrow.
 
@@ -98,6 +98,10 @@ A triangle on a box marks something that looks unfinished. Point at it to read w
 | "No operation issues this part." | The method: the part is listed under no operation |
 | "No step result leads to this correction." | The correction's lane |
 | "This correction re-inspects with no attempt limit." | The correction's lane |
+| "This correction goes back to an earlier operation with no attempt limit." | The correction's lane |
+| "The operation this correction goes back to is no longer in the routing." | The correction's lane |
+| "The operation this correction goes back to does not come before the operation that leads to it." | The correction's lane |
+| "A part on this operation is also in a kit on this method, so the job issues it twice." | An operation whose part is also in a kit the method issues |
 | "No result of this step continues the routing." | The decision point of a List step that leads every value to a correction |
 
 Unsaved changes show on the flow too: each box is marked **"New"**, **"Moved"** or **"Edited"**, and a deleted operation stays in place, struck through, until you save. **"Review and save"** and an open change request have a **"Flow"** tab beside **"Changes"**, with the method as it will be after the change.
@@ -127,7 +131,7 @@ With a rule in place, the review's button reads **"Submit for approval"**. The c
 An item's Active version never changes. Choose one of its Draft versions, or **"New version"** to copy one first. Release that version when you are ready.
 </Callout>
 
-If someone changed the same field after the request was made, the request goes back to its author as **"Returned"** and the batch stops there. The author sees which fields changed and chooses **"Edit and resubmit"** or **"Withdraw"**. History names the approver of each approved change.
+If someone changed the same field or moved the same row after the request was made, the open request shows each conflict with **"Keep the value on the version"** and **"Use the request's value"**. **"Approve"** stays off until every conflict has a pick. **"Send back to author"** returns the request as **"Returned"** instead: the author sees which fields changed and chooses **"Edit and resubmit"** or **"Withdraw"**. In **"Approve selected"** and **"Approve all"**, a request with a conflict goes back to its author and the batch stops there. History names the approver of each approved change.
 
 ## Rolling a version out to jobs
 

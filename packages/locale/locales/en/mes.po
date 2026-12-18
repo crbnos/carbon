@@ -105,16 +105,12 @@ msgstr "{0} maintenance display"
 
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
-#. placeholder {0}: operation.quantityComplete
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.targetQuantity
 #. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} of {1}"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
 #. placeholder {0}: item.quantityCompleted
-#. placeholder {1}: attributes.length
 #. placeholder {1}: item.targetQuantity
 msgid "{0} of {1} complete"
 msgstr "{0} of {1} complete"
@@ -136,10 +132,8 @@ msgstr "{0} registered"
 msgid "{0} running"
 msgstr "{0} running"
 
-#. placeholder {0}: running.workType
 #. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
-#. placeholder {1}: running.elapsed
+#. placeholder {1}: formatDurationMilliseconds( elapsed[runningType], { style: "short" } )
 msgid "{0} running: {1}"
 msgstr "{0} running: {1}"
 
@@ -185,8 +179,8 @@ msgstr "{complete} complete · target {target}"
 msgid "{completed} of {quantity}"
 msgstr "{completed} of {quantity}"
 
-msgid "{completed} of {total} completed"
-msgstr "{completed} of {total} completed"
+msgid "{completed} of {target}"
+msgstr "{completed} of {target}"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} passed unit(s) will be completed."
@@ -200,15 +194,17 @@ msgstr "{days, plural, one {Behind target by # day} other {Behind target by # da
 msgid "{done} of {total}"
 msgstr "{done} of {total}"
 
+msgid "{done} of {total} complete"
+msgstr "{done} of {total} complete"
+
+msgid "{done} of {total} done"
+msgstr "{done} of {total} done"
+
 msgid "{doneCount} / {total} done"
 msgstr "{doneCount} / {total} done"
 
 msgid "{doneCount} completed"
 msgstr "{doneCount} completed"
-
-#. placeholder {0}: attributes.length
-msgid "{doneCount} of {0} done"
-msgstr "{doneCount} of {0} done"
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} failed"
@@ -434,6 +430,9 @@ msgstr "Add filter"
 
 msgid "Add Inventory"
 msgstr "Add Inventory"
+
+msgid "Add new record set"
+msgstr "Add new record set"
 
 msgid "Add option"
 msgstr "Add option"
@@ -663,6 +662,9 @@ msgstr "Awaiting Approval"
 
 msgid "Back"
 msgstr "Back"
+
+msgid "Back to a removed operation"
+msgstr "Back to a removed operation"
 
 msgid "Back to batch"
 msgstr "Back to batch"
@@ -958,9 +960,6 @@ msgstr "Collapse characteristics table"
 
 msgid "Collapse navigation"
 msgstr "Collapse navigation"
-
-msgid "Collapse panel"
-msgstr "Collapse panel"
 
 msgid "Color"
 msgstr "Color"
@@ -1308,9 +1307,9 @@ msgstr "Drop one image file"
 msgid "Due"
 msgstr "Due"
 
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
 #. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(item.dueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
 msgid "Due {0}"
 msgstr "Due {0}"
 
@@ -1411,9 +1410,6 @@ msgstr "Exit console mode"
 
 msgid "Expand characteristics table"
 msgstr "Expand characteristics table"
-
-msgid "Expand panel"
-msgstr "Expand panel"
 
 msgid "Expired"
 msgstr "Expired"
@@ -1900,9 +1896,6 @@ msgstr "Labor rates are not set. Time cannot be logged or billed until they are.
 msgid "Labor until <0/>"
 msgstr "Labor until <0/>"
 
-msgid "Labor, timer running"
-msgstr "Labor, timer running"
-
 msgid "Large"
 msgstr "Large"
 
@@ -2056,9 +2049,6 @@ msgstr "Machine down for maintenance now?"
 msgid "Machine sensor"
 msgstr "Machine sensor"
 
-msgid "Machine, timer running"
-msgstr "Machine, timer running"
-
 msgid "Made here"
 msgstr "Made here"
 
@@ -2165,9 +2155,6 @@ msgstr "More {children} options"
 msgid "More actions"
 msgstr "More actions"
 
-msgid "More Actions"
-msgstr "More Actions"
-
 msgid "More options"
 msgstr "More options"
 
@@ -2236,6 +2223,9 @@ msgstr "Newest first"
 
 msgid "Next"
 msgstr "Next"
+
+msgid "Next record set"
+msgstr "Next record set"
 
 msgid "Next sample"
 msgstr "Next sample"
@@ -2382,6 +2372,9 @@ msgstr "No materials assigned"
 
 msgid "No materials on this batch."
 msgstr "No materials on this batch."
+
+msgid "No notes on this operation yet."
+msgstr "No notes on this operation yet."
 
 msgid "No open inspections"
 msgstr "No open inspections"
@@ -2738,10 +2731,8 @@ msgstr "Operation"
 msgid "Operation due"
 msgstr "Operation due"
 
-#. placeholder {0}: formatDate( operation.operationDueDate )
-#. placeholder {0}: formatDate( operation.operationDueDate )
-msgid "Operation needed by {0}"
-msgstr "Operation needed by {0}"
+msgid "Operation needed by {neededBy}"
+msgstr "Operation needed by {neededBy}"
 
 msgid "Operation sections"
 msgstr "Operation sections"
@@ -2865,12 +2856,6 @@ msgstr "Pause"
 
 msgid "Pause {label} timer"
 msgstr "Pause {label} timer"
-
-msgid "Pause {workType}"
-msgstr "Pause {workType}"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "Pause {workTypeLabel} timer"
 
 msgid "Pause reason"
 msgstr "Pause reason"
@@ -3030,6 +3015,9 @@ msgstr "Prev"
 msgid "Preventive"
 msgstr "Preventive"
 
+msgid "Previous record set"
+msgstr "Previous record set"
+
 msgid "Previous sample"
 msgstr "Previous sample"
 
@@ -3187,13 +3175,12 @@ msgstr "Recently used"
 msgid "Record"
 msgstr "Record"
 
-#. placeholder {0}: activeStep + 1
-msgid "Record {0}"
-msgstr "Record {0}"
-
 #. placeholder {0}: changed.length
 msgid "Record {0} jobs"
 msgstr "Record {0} jobs"
+
+msgid "Record {recordNumber}"
+msgstr "Record {recordNumber}"
 
 msgid "Record {stepLabel}"
 msgstr "Record {stepLabel}"
@@ -3781,9 +3768,6 @@ msgstr "Set when the batch was planned."
 msgid "Setup"
 msgstr "Setup"
 
-msgid "Setup, timer running"
-msgstr "Setup, timer running"
-
 msgid "Shelf short"
 msgstr "Shelf short"
 
@@ -3929,12 +3913,6 @@ msgstr "Start {0}"
 
 msgid "Start {label} timer"
 msgstr "Start {label} timer"
-
-msgid "Start {workType}"
-msgstr "Start {workType}"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "Start {workTypeLabel} timer"
 
 msgid "Start a correction?"
 msgstr "Start a correction?"
@@ -4232,6 +4210,10 @@ msgstr "Themes"
 msgid "then"
 msgstr "then"
 
+#. placeholder {0}: correction.targetOperationPosition
+msgid "Then back to Op {0}"
+msgstr "Then back to Op {0}"
+
 msgid "Then continues to the next operation"
 msgstr "Then continues to the next operation"
 
@@ -4379,15 +4361,12 @@ msgstr "Time and cost split across jobs proportionally to quantity."
 msgid "Time Entries"
 msgstr "Time Entries"
 
-#. placeholder {0}: operation.itemUnitOfMeasure
+#. placeholder {0}: summary.unitOfMeasure
 msgid "Time per {0}:"
 msgstr "Time per {0}:"
 
 msgid "Time per piece:"
 msgstr "Time per piece:"
-
-msgid "Time type"
-msgstr "Time type"
 
 msgid "Time worked"
 msgstr "Time worked"
@@ -4504,17 +4483,14 @@ msgstr "Unissued serial/batch materials"
 msgid "Unit"
 msgstr "Unit"
 
-#. placeholder {0}: unitPosition + 1
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
-#. placeholder {1}: operation.operationQuantity
-msgid "Unit {0} of {1}"
-msgstr "Unit {0} of {1}"
-
 msgid "Unit {number}"
 msgstr "Unit {number}"
 
 msgid "Unit {position} / {count}"
 msgstr "Unit {position} / {count}"
+
+msgid "Unit {shown} of {count}"
+msgstr "Unit {shown} of {count}"
 
 msgid "Units"
 msgstr "Units"

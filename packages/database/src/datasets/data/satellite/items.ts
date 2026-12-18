@@ -18,6 +18,13 @@ import type {
   SupplierLinkSpec
 } from "../../types.ts";
 import { satelliteAssembly } from "./assembly.ts";
+import {
+  FS_BUY_PARTS,
+  FS_CONSUMABLES,
+  FS_MAKE_PARTS,
+  FS_METHODS,
+  FS_TOOLS
+} from "./fidget-spinner.ts";
 
 // ---------------------------------------------------------------------------
 // Satellite item catalog for Orbital Systems Inc.
@@ -27,6 +34,7 @@ import { satelliteAssembly } from "./assembly.ts";
 //   Buy Parts:  BAT- / RW- / ST- / TXRX- / THR- / TANK- / VLV- / FST- / BRG- /
 //               PCB-BARE-
 //   MAT- = Materials, TL- = Tools, CN- = Consumables; services are keyed by name
+//   FS- = the fidget spinner demo (fidget-spinner.ts), every type
 // PCB- spans both: the bare board is bought, the populated assemblies are made.
 // ---------------------------------------------------------------------------
 
@@ -1131,13 +1139,13 @@ export const BATCH_PROPERTIES: BatchPropertySpec[] = [
 
 export const satelliteItems: ItemsData = {
   assembly: satelliteAssembly,
-  buyParts: BUY_PARTS,
+  buyParts: [...BUY_PARTS, ...FS_BUY_PARTS],
   materials: MATERIALS,
-  consumables: CONSUMABLES,
-  tools: TOOLS,
+  consumables: [...CONSUMABLES, ...FS_CONSUMABLES],
+  tools: [...TOOLS, ...FS_TOOLS],
   services: SERVICES,
-  makeParts: MAKE_PARTS,
-  methods: METHODS,
+  makeParts: [...MAKE_PARTS, ...FS_MAKE_PARTS],
+  methods: [...METHODS, ...FS_METHODS],
   supplierLinks: SUPPLIER_LINKS,
   supersessions: SUPERSESSIONS,
   customerParts: CUSTOMER_PARTS,

@@ -162,6 +162,7 @@ test("a make method's document holds its corrections with their operations, mate
       name: "Re-machine",
       returnTo: "Continue",
       maxAttempts: 2,
+      targetOperationKey: null,
       operations: [
         {
           key: id("op-c1"),
@@ -359,6 +360,7 @@ test("a job's document holds its correction snapshots and the rework that ran", 
       name: "Deburr",
       returnTo: "Re-inspect",
       maxAttempts: null,
+      targetOperationKey: null,
       operations: [
         {
           key: "method-op",

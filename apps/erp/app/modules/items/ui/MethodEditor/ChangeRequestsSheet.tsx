@@ -18,7 +18,7 @@ import {
 } from "@carbon/react";
 import { formatRelativeTime } from "@carbon/utils/date";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuInbox } from "react-icons/lu";
 import { useSearchParams } from "react-router";
 import { EmployeeAvatar } from "~/components";
@@ -125,6 +125,16 @@ function RequestQueue({
   const query = useLoaderQuery<ChangeRequestRow[]>(url, {
     refetchOnMount: "always"
   });
+  // A request decided in its own review leaves this queue mounted: the
+  // route's open count moves, so read the list again.
+  const refetch = query.refetch;
+  const openCount = approval.openCount;
+  const seenCount = useRef(openCount);
+  useEffect(() => {
+    if (seenCount.current === openCount) return;
+    seenCount.current = openCount;
+    void refetch();
+  }, [openCount, refetch]);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [target, setTarget] = useState(() =>
     approval.versions.some((v) => v.id === root.id && v.status === "Draft")

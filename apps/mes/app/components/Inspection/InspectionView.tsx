@@ -9,7 +9,6 @@ import {
   BottomSheetBody,
   BottomSheetContent,
   Button,
-  IconButton,
   Modal,
   ModalBody,
   ModalContent,
@@ -21,17 +20,13 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import { ownOpenEvent } from "@carbon/shop-floor";
 import {
   CompletePassedButton,
   type DrawingBalloonRow,
   type InspectionLot,
-  InspectionLotActions,
-  InspectionLotBody,
-  InspectionLotHeader,
-  InspectionLotMetaBar,
-  InspectionLotPhoneBar,
-  InspectionLotProduction,
-  InspectionTimerButton,
+  InspectionRun,
+  joinDetails,
   useInspectionLotState
 } from "@carbon/shop-floor/ui";
 import { formatSpecLabel } from "@carbon/utils/inspection-entry";
@@ -39,23 +34,20 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import {
   LuCheck,
-  LuEllipsisVertical,
   LuFlag,
   LuGitPullRequest,
   LuPackageX,
   LuScan,
   LuTrash
 } from "react-icons/lu";
-import { useFetcher } from "react-router";
+import { Link, useFetcher } from "react-router";
 import { QualityIssueModal } from "#/components/JobOperation/components/QualityIssueModal";
 import { QuantityModal } from "#/components/JobOperation/components/QuantityModal";
 import { ReworkModal } from "#/components/JobOperation/components/ReworkModal";
 import { useScrapParts } from "#/components/JobOperation/components/ScrapPartsModal";
 import { StartGateBanners } from "#/components/JobOperation/components/StartGateBanners";
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
-import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
-import { joinDetails } from "#/components/MesHeader";
 import {
   MethodVersionBadge,
   releasedMethodVersion,
@@ -76,7 +68,6 @@ import type {
   ProductionEvent,
   TrackedEntity
 } from "#/services/types";
-import { ownOpenEvent } from "#/utils/eventTime";
 import {
   canPostPassedSamples,
   getPostableInspectionUnits,
@@ -97,7 +88,7 @@ import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
 import DispositionModal from "./DispositionModal";
 import { InspectionDrawing } from "./InspectionDrawing";
-import { InspectionBackLink, MesInspectionScreen } from "./MesInspectionScreen";
+import { MesInspectionScreen } from "./MesInspectionScreen";
 import ScanInspectionSample from "./ScanInspectionSample";
 
 type InspectionViewProps = {
@@ -411,352 +402,280 @@ export function InspectionView({
 
   return (
     <MesInspectionScreen>
-      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
-        {/* ── HEADER ── */}
-        <MesAppBar
-          title={inspection.inspectionId}
-          subtitle={withMethodVersion(methodVersion, origin.label)}
-          back={{ to: origin.to }}
-          actions={
-            <>
-              {workTypes.map((wt) => (
-                <TimerControl
-                  key={wt}
-                  operationId={operationId}
-                  workCenterId={operation.workCenterId ?? undefined}
-                  events={events}
-                  openEvent={openEventForWorkType(wt)}
-                  workType={wt}
-                  startDisabled={startBlocked(gates, wt)}
-                  requirePauseReason={gates.requirePauseReason}
-                  TimerButton={InspectionTimerButton}
-                />
-              ))}
-              <IconButton
-                aria-label={t`More actions`}
-                variant="ghost"
-                size="lg"
-                icon={<LuEllipsisVertical />}
-                onClick={actionsSheet.onOpen}
-              />
-            </>
-          }
-        />
-        {/* Phones use the app bar above; one header mounts so its timers do too. */}
-        <InspectionLotHeader
-          inspection={inspection}
-          lot={lot}
-          itemLabel={joinDetails(
-            inspection.itemReadableId ?? job?.itemReadableIdWithRevision,
-            releasedMethodVersion(methodVersion)
-          )}
-          detail={operation?.description}
-          back={<InspectionBackLink to={origin.to} label={origin.label} />}
-          badge={
-            <>
-              <MethodVersionBadge methodVersion={methodVersion} />
-              {operation?.reworkId ? (
-                <ReworkBadge correctionName={correctionName} />
-              ) : null}
-            </>
-          }
-          timers={workTypes.map((wt) => (
-            <TimerControl
-              key={wt}
+      <InspectionRun
+        mode="operation"
+        className="h-dvh"
+        phone={isPhone}
+        barRef={bottomBarRef}
+        inspection={inspection}
+        lot={lot}
+        isSerial={isSerial}
+        features={features}
+        samples={samples}
+        measurements={measurements}
+        gauges={gauges}
+        recentGaugeIds={recentGaugeIds}
+        parameters={parameters}
+        workInstruction={workInstruction}
+        documentName={documentName}
+        drawing={<InspectionDrawing lot={lot} pdfUrl={pdfUrl} model={model} />}
+        itemLabel={joinDetails(
+          inspection.itemReadableId ?? job?.itemReadableIdWithRevision,
+          releasedMethodVersion(methodVersion)
+        )}
+        detail={operation?.description}
+        badges={
+          <>
+            <MethodVersionBadge methodVersion={methodVersion} />
+            {operation?.reworkId ? (
+              <ReworkBadge correctionName={correctionName} />
+            ) : null}
+          </>
+        }
+        back={{ label: origin.label, link: <Link to={origin.to} /> }}
+        phoneSubtitle={withMethodVersion(methodVersion, origin.label)}
+        timerTypes={workTypes}
+        // One chrome mounts (`phone`), so each timer's form exists once.
+        renderTimer={(wt) => (
+          <TimerControl
+            operationId={operationId}
+            workCenterId={operation.workCenterId ?? undefined}
+            events={events}
+            openEvent={openEventForWorkType(wt)}
+            workType={wt}
+            startDisabled={startBlocked(gates, wt)}
+            requirePauseReason={gates.requirePauseReason}
+          />
+        )}
+        addSample={
+          canAddSample && !isLocked
+            ? { onPress: scannerDisclosure.onOpen, prompt: !allSamplesLoaded }
+            : null
+        }
+        reject={{ onPress: rejectDisclosure.onOpen, disabled: !canReject }}
+        partial={
+          canPartial
+            ? { onPress: partialDisclosure.onOpen, disabled: gridBusy }
+            : null
+        }
+        accept={{ onPress: acceptDisclosure.onOpen, disabled: !canAccept }}
+        onMore={actionsSheet.onOpen}
+        renderCompletePassed={(variant) =>
+          showCompletePassed ? (
+            <CompletePassedForm
+              inspectionId={inspection.id}
               operationId={operationId}
-              workCenterId={operation.workCenterId ?? undefined}
-              events={events}
-              openEvent={openEventForWorkType(wt)}
-              workType={wt}
-              startDisabled={startBlocked(gates, wt)}
-              requirePauseReason={gates.requirePauseReason}
-              TimerButton={InspectionTimerButton}
+              accepted={lotClosed && inspection.status === "Passed"}
+              count={completablePassed}
+              eventIds={eventIds}
+              gridBusy={gridBusy}
+              variant={variant}
             />
-          ))}
-        >
-          <InspectionLotActions
-            addSample={
-              canAddSample && !isLocked
-                ? {
-                    onPress: scannerDisclosure.onOpen,
-                    prompt: !allSamplesLoaded
-                  }
-                : null
-            }
-            completePassed={
-              showCompletePassed ? (
-                <CompletePassedForm
-                  inspectionId={inspection.id}
-                  operationId={operationId}
-                  accepted={lotClosed && inspection.status === "Passed"}
-                  count={completablePassed}
-                  eventIds={eventIds}
-                  gridBusy={gridBusy}
-                />
-              ) : null
-            }
-            reject={{ onPress: rejectDisclosure.onOpen, disabled: !canReject }}
-            partial={
-              canPartial
-                ? { onPress: partialDisclosure.onOpen, disabled: gridBusy }
-                : null
-            }
-            accept={{ onPress: acceptDisclosure.onOpen, disabled: !canAccept }}
-            onMore={actionsSheet.onOpen}
+          ) : null
+        }
+        production={productionQuantities}
+        banners={
+          <StartGateBanners
+            gates={gates}
+            runsMachine={workTypes.includes("Machine")}
+            className="shrink-0 px-4 pt-3"
           />
-        </InspectionLotHeader>
+        }
+        overlays={
+          <>
+            <ScanInspectionSample
+              open={scannerDisclosure.isOpen}
+              inspectionId={inspection.id}
+              isSerial={isSerial}
+              remaining={remaining}
+              inspected={inspected}
+              sampleSize={inspection.sampleSize}
+              fails={fails}
+              acceptanceNumber={inspection.acceptanceNumber}
+              onClose={scannerDisclosure.onClose}
+            />
 
-        <StartGateBanners
-          gates={gates}
-          runsMachine={workTypes.includes("Machine")}
-          className="shrink-0 px-4 pt-3"
-        />
+            <AcceptLotModal
+              open={acceptDisclosure.isOpen}
+              inspectionId={inspection.id}
+              operationId={operationId}
+              fails={fails}
+              remaining={acceptRemaining}
+              eventIds={eventIds}
+              onClose={acceptDisclosure.onClose}
+            />
 
-        <InspectionLotBody
-          inspection={inspection}
-          lot={lot}
-          isSerial={isSerial}
-          features={features}
-          samples={samples}
-          measurements={measurements}
-          gauges={gauges}
-          recentGaugeIds={recentGaugeIds}
-          parameters={parameters}
-          workInstruction={workInstruction}
-          drawing={
-            <InspectionDrawing lot={lot} pdfUrl={pdfUrl} model={model} />
-          }
-          metaBar={
-            <InspectionLotMetaBar
-              inspection={inspection}
-              lot={lot}
-              documentName={documentName}
-              details={
-                <InspectionLotProduction quantities={productionQuantities} />
+            <DispositionModal
+              open={rejectDisclosure.isOpen}
+              decision="Reject"
+              inspectionId={inspection.id}
+              operationId={operationId}
+              isSerial={isSerial}
+              units={allocatableUnits}
+              maxAllocatable={opRemaining}
+              completions={0}
+              issueTypes={issueTypes}
+              summary={
+                failedStatistically
+                  ? t`Statistical acceptance failed, so the entire lot of ${inspection.lotSize} is considered non-conforming (ISO 9001:2015 §8.7) — ${passes} sampled pass(es) and ${fails} failure(s). Route the units below to scrap or rework, or record the verdict only.`
+                  : t`The entire lot of ${inspection.lotSize} will be rejected as non-conforming — ${passes} sampled pass(es) and ${fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only.`
               }
+              failedFeatureSummary={failedFeatureSummary}
+              eventIds={eventIds}
+              onCancel={rejectDisclosure.onClose}
+              onSubmit={rejectDisclosure.onClose}
             />
-          }
-        />
 
-        {/* Phones: the lot actions as labelled 48px buttons in thumb reach. */}
-        {isPhone && (
-          <InspectionLotPhoneBar
-            barRef={bottomBarRef}
-            completePassed={
-              showCompletePassed ? (
-                <CompletePassedForm
-                  inspectionId={inspection.id}
-                  operationId={operationId}
-                  accepted={lotClosed && inspection.status === "Passed"}
-                  count={completablePassed}
-                  eventIds={eventIds}
-                  gridBusy={gridBusy}
-                  variant="bar"
-                />
-              ) : null
-            }
-            reject={{ onPress: rejectDisclosure.onOpen, disabled: !canReject }}
-            partial={
-              canPartial
-                ? { onPress: partialDisclosure.onOpen, disabled: gridBusy }
-                : null
-            }
-            accept={{ onPress: acceptDisclosure.onOpen, disabled: !canAccept }}
-          />
-        )}
+            <DispositionModal
+              open={partialDisclosure.isOpen}
+              decision="Partial"
+              inspectionId={inspection.id}
+              operationId={operationId}
+              isSerial={isSerial}
+              units={allocatableUnits.filter((unit) => unit.failed)}
+              maxAllocatable={isSerial ? fails : Math.min(fails, opRemaining)}
+              completions={completablePassed}
+              issueTypes={issueTypes}
+              summary={t`Every unit has a verdict: ${passes} passed and ${fails} failed. The lot closes with each unit routed to its own outcome.`}
+              failedFeatureSummary={failedFeatureSummary}
+              eventIds={eventIds}
+              onCancel={partialDisclosure.onClose}
+              onSubmit={partialDisclosure.onClose}
+            />
 
-        {/* ── MODALS ── */}
-        <ScanInspectionSample
-          open={scannerDisclosure.isOpen}
-          inspectionId={inspection.id}
-          isSerial={isSerial}
-          remaining={remaining}
-          inspected={inspected}
-          sampleSize={inspection.sampleSize}
-          fails={fails}
-          acceptanceNumber={inspection.acceptanceNumber}
-          onClose={scannerDisclosure.onClose}
-        />
+            <QualityIssueModal
+              operationId={operationId}
+              trackedEntityId={
+                requiresBatchTracking
+                  ? (trackedEntities[0]?.id ?? undefined)
+                  : soleSerialUnitId
+              }
+              isOpen={qualityModal.isOpen}
+              onClose={qualityModal.onClose}
+            />
 
-        <AcceptLotModal
-          open={acceptDisclosure.isOpen}
-          inspectionId={inspection.id}
-          operationId={operationId}
-          fails={fails}
-          remaining={acceptRemaining}
-          eventIds={eventIds}
-          onClose={acceptDisclosure.onClose}
-        />
+            {operation && scrapModal.openCount > 0 && (
+              <QuantityModal
+                key={`scrap-${scrapModal.openCount}`}
+                open={scrapModal.isOpen}
+                type="scrap"
+                operation={operation}
+                parentIsSerial={requiresSerialTracking}
+                parentIsBatch={requiresBatchTracking}
+                trackedEntityId={completeEntityId}
+                setupProductionEvent={openByType("Setup")}
+                laborProductionEvent={openByType("Labor")}
+                machineProductionEvent={openByType("Machine")}
+                onClose={scrapModal.onClose}
+              />
+            )}
 
-        <DispositionModal
-          open={rejectDisclosure.isOpen}
-          decision="Reject"
-          inspectionId={inspection.id}
-          operationId={operationId}
-          isSerial={isSerial}
-          units={allocatableUnits}
-          maxAllocatable={opRemaining}
-          completions={0}
-          issueTypes={issueTypes}
-          summary={
-            failedStatistically
-              ? t`Statistical acceptance failed, so the entire lot of ${inspection.lotSize} is considered non-conforming (ISO 9001:2015 §8.7) — ${passes} sampled pass(es) and ${fails} failure(s). Route the units below to scrap or rework, or record the verdict only.`
-              : t`The entire lot of ${inspection.lotSize} will be rejected as non-conforming — ${passes} sampled pass(es) and ${fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only.`
-          }
-          failedFeatureSummary={failedFeatureSummary}
-          eventIds={eventIds}
-          onCancel={rejectDisclosure.onClose}
-          onSubmit={rejectDisclosure.onClose}
-        />
+            {operation && finishModal.openCount > 0 && (
+              <QuantityModal
+                key={`finish-${finishModal.openCount}`}
+                open={finishModal.isOpen}
+                type="finish"
+                operation={operation}
+                parentIsSerial={requiresSerialTracking}
+                parentIsBatch={requiresBatchTracking}
+                trackedEntityId={completeEntityId}
+                setupProductionEvent={openByType("Setup")}
+                laborProductionEvent={openByType("Labor")}
+                machineProductionEvent={openByType("Machine")}
+                allStepsRecorded
+                onClose={finishModal.onClose}
+              />
+            )}
 
-        <DispositionModal
-          open={partialDisclosure.isOpen}
-          decision="Partial"
-          inspectionId={inspection.id}
-          operationId={operationId}
-          isSerial={isSerial}
-          units={allocatableUnits.filter((unit) => unit.failed)}
-          maxAllocatable={isSerial ? fails : Math.min(fails, opRemaining)}
-          completions={completablePassed}
-          issueTypes={issueTypes}
-          summary={t`Every unit has a verdict: ${passes} passed and ${fails} failed. The lot closes with each unit routed to its own outcome.`}
-          failedFeatureSummary={failedFeatureSummary}
-          eventIds={eventIds}
-          onCancel={partialDisclosure.onClose}
-          onSubmit={partialDisclosure.onClose}
-        />
+            {operation && jobId && reworkModal.openCount > 0 && (
+              <ReworkModal
+                key={`rework-${reworkModal.openCount}`}
+                operation={operation}
+                jobId={jobId}
+                isOpen={reworkModal.isOpen}
+                onClose={reworkModal.onClose}
+                unitHolds={unitHolds}
+                trackedEntities={trackedEntities}
+                parentIsSerial={requiresSerialTracking}
+                parentIsBatch={requiresBatchTracking}
+              />
+            )}
 
-        <QualityIssueModal
-          operationId={operationId}
-          trackedEntityId={
-            requiresBatchTracking
-              ? (trackedEntities[0]?.id ?? undefined)
-              : soleSerialUnitId
-          }
-          isOpen={qualityModal.isOpen}
-          onClose={qualityModal.onClose}
-        />
-
-        {operation && scrapModal.openCount > 0 && (
-          <QuantityModal
-            key={`scrap-${scrapModal.openCount}`}
-            open={scrapModal.isOpen}
-            type="scrap"
-            operation={operation}
-            parentIsSerial={requiresSerialTracking}
-            parentIsBatch={requiresBatchTracking}
-            trackedEntityId={completeEntityId}
-            setupProductionEvent={openByType("Setup")}
-            laborProductionEvent={openByType("Labor")}
-            machineProductionEvent={openByType("Machine")}
-            onClose={scrapModal.onClose}
-          />
-        )}
-
-        {operation && finishModal.openCount > 0 && (
-          <QuantityModal
-            key={`finish-${finishModal.openCount}`}
-            open={finishModal.isOpen}
-            type="finish"
-            operation={operation}
-            parentIsSerial={requiresSerialTracking}
-            parentIsBatch={requiresBatchTracking}
-            trackedEntityId={completeEntityId}
-            setupProductionEvent={openByType("Setup")}
-            laborProductionEvent={openByType("Labor")}
-            machineProductionEvent={openByType("Machine")}
-            allStepsRecorded
-            onClose={finishModal.onClose}
-          />
-        )}
-
-        {operation && jobId && reworkModal.openCount > 0 && (
-          <ReworkModal
-            key={`rework-${reworkModal.openCount}`}
-            operation={operation}
-            jobId={jobId}
-            isOpen={reworkModal.isOpen}
-            onClose={reworkModal.onClose}
-            unitHolds={unitHolds}
-            trackedEntities={trackedEntities}
-            parentIsSerial={requiresSerialTracking}
-            parentIsBatch={requiresBatchTracking}
-          />
-        )}
-
-        <BottomSheet
-          open={actionsSheet.isOpen}
-          onOpenChange={(open) => {
-            if (!open) actionsSheet.onClose();
-          }}
-        >
-          <BottomSheetContent className="mx-auto max-w-md">
-            <BottomSheetBody>
-              <div className="flex flex-col gap-2 pb-2">
-                <ActionSheetButton
-                  icon={<LuTrash className="size-4 shrink-0" />}
-                  label={t`Scrap`}
-                  // A serial lot scraps a unit through Reject or Partial, which name it.
-                  disabled={
-                    abilityBlocked ||
-                    (requiresSerialTracking && !soleSerialUnitId)
-                  }
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    scrapModal.onOpen();
-                  }}
-                />
-                <ActionSheetButton
-                  icon={<LuGitPullRequest className="size-4 shrink-0" />}
-                  label={t`Rework`}
-                  disabled={abilityBlocked}
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    reworkModal.onOpen();
-                  }}
-                />
-                <ActionSheetButton
-                  icon={<LuCheck className="size-4 shrink-0" />}
-                  label={t`Mark as Done`}
-                  disabled={abilityBlocked}
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    finishModal.onOpen();
-                  }}
-                />
-                <ActionSheetButton
-                  icon={<LuPackageX className="size-4 shrink-0" />}
-                  label={t`Scrap parts`}
-                  disabled={abilityBlocked}
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    scrapParts.open();
-                  }}
-                />
-                <ActionSheetButton
-                  icon={<LuFlag className="size-4 shrink-0" />}
-                  label={t`Quality Issue`}
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    qualityModal.onOpen();
-                  }}
-                />
-                {canAddSample && !isLocked ? (
-                  <ActionSheetButton
-                    icon={<LuScan className="size-4 shrink-0" />}
-                    label={t`Add Sample`}
-                    onClick={() => {
-                      actionsSheet.onClose();
-                      scannerDisclosure.onOpen();
-                    }}
-                  />
-                ) : null}
-              </div>
-            </BottomSheetBody>
-          </BottomSheetContent>
-        </BottomSheet>
-        {scrapParts.modal}
-      </div>
+            <BottomSheet
+              open={actionsSheet.isOpen}
+              onOpenChange={(open) => {
+                if (!open) actionsSheet.onClose();
+              }}
+            >
+              <BottomSheetContent className="mx-auto max-w-md">
+                <BottomSheetBody>
+                  <div className="flex flex-col gap-2 pb-2">
+                    <ActionSheetButton
+                      icon={<LuTrash className="size-4 shrink-0" />}
+                      label={t`Scrap`}
+                      // A serial lot scraps a unit through Reject or Partial, which name it.
+                      disabled={
+                        abilityBlocked ||
+                        (requiresSerialTracking && !soleSerialUnitId)
+                      }
+                      onClick={() => {
+                        actionsSheet.onClose();
+                        scrapModal.onOpen();
+                      }}
+                    />
+                    <ActionSheetButton
+                      icon={<LuGitPullRequest className="size-4 shrink-0" />}
+                      label={t`Rework`}
+                      disabled={abilityBlocked}
+                      onClick={() => {
+                        actionsSheet.onClose();
+                        reworkModal.onOpen();
+                      }}
+                    />
+                    <ActionSheetButton
+                      icon={<LuCheck className="size-4 shrink-0" />}
+                      label={t`Mark as Done`}
+                      disabled={abilityBlocked}
+                      onClick={() => {
+                        actionsSheet.onClose();
+                        finishModal.onOpen();
+                      }}
+                    />
+                    <ActionSheetButton
+                      icon={<LuPackageX className="size-4 shrink-0" />}
+                      label={t`Scrap parts`}
+                      disabled={abilityBlocked}
+                      onClick={() => {
+                        actionsSheet.onClose();
+                        scrapParts.open();
+                      }}
+                    />
+                    <ActionSheetButton
+                      icon={<LuFlag className="size-4 shrink-0" />}
+                      label={t`Quality Issue`}
+                      onClick={() => {
+                        actionsSheet.onClose();
+                        qualityModal.onOpen();
+                      }}
+                    />
+                    {canAddSample && !isLocked ? (
+                      <ActionSheetButton
+                        icon={<LuScan className="size-4 shrink-0" />}
+                        label={t`Add Sample`}
+                        onClick={() => {
+                          actionsSheet.onClose();
+                          scannerDisclosure.onOpen();
+                        }}
+                      />
+                    ) : null}
+                  </div>
+                </BottomSheetBody>
+              </BottomSheetContent>
+            </BottomSheet>
+            {scrapParts.modal}
+          </>
+        }
+      />
     </MesInspectionScreen>
   );
 }

@@ -105,16 +105,12 @@ msgstr "{0} रखरखाव प्रदर्शन"
 
 #. placeholder {0}: counts.recorded
 #. placeholder {0}: issuedLines.length
-#. placeholder {0}: operation.quantityComplete
 #. placeholder {1}: characteristic.sampleSize
-#. placeholder {1}: operation.targetQuantity
 #. placeholder {1}: trackedLines.length
 msgid "{0} of {1}"
 msgstr "{0} में से {1}"
 
-#. placeholder {0}: attributes.filter((a) => a.jobOperationStepRecord.some( (r) => r.index === activeStep ) ).length
 #. placeholder {0}: item.quantityCompleted
-#. placeholder {1}: attributes.length
 #. placeholder {1}: item.targetQuantity
 msgid "{0} of {1} complete"
 msgstr "{0} में से {1} पूर्ण"
@@ -122,7 +118,7 @@ msgstr "{0} में से {1} पूर्ण"
 #. placeholder {0}: lot.inspected
 #. placeholder {1}: inspection.sampleSize
 msgid "{0} of {1} inspected"
-msgstr ""
+msgstr "{1} में से {0} निरीक्षित"
 
 #. placeholder {0}: rows.length
 msgid "{0} queued"
@@ -136,10 +132,8 @@ msgstr "{0} पंजीकृत"
 msgid "{0} running"
 msgstr "{0} चल रहा है"
 
-#. placeholder {0}: running.workType
 #. placeholder {0}: workTypeLabels[runningType]
-#. placeholder {1}: formatDurationMilliseconds( progress[runningType], { style: "short" } )
-#. placeholder {1}: running.elapsed
+#. placeholder {1}: formatDurationMilliseconds( elapsed[runningType], { style: "short" } )
 msgid "{0} running: {1}"
 msgstr "{0} चल रहा है: {1}"
 
@@ -185,8 +179,8 @@ msgstr "{complete} पूर्ण · लक्ष्य {target}"
 msgid "{completed} of {quantity}"
 msgstr "{quantity} में से {completed}"
 
-msgid "{completed} of {total} completed"
-msgstr "{total} में से {completed} पूर्ण"
+msgid "{completed} of {target}"
+msgstr "{target} में से {completed}"
 
 msgid "{completions} passed unit(s) will be completed."
 msgstr "{completions} उत्तीर्ण इकाई(यों) को पूर्ण किया जाएगा।"
@@ -200,15 +194,17 @@ msgstr "{days, plural, one {लक्ष्य से # दिन पीछे} 
 msgid "{done} of {total}"
 msgstr "{total} में से {done}"
 
+msgid "{done} of {total} complete"
+msgstr "{total} में से {done} पूर्ण"
+
+msgid "{done} of {total} done"
+msgstr "{total} में से {done} हो गए"
+
 msgid "{doneCount} / {total} done"
 msgstr "{doneCount} / {total} हो गए"
 
 msgid "{doneCount} completed"
 msgstr "{doneCount} पूर्ण"
-
-#. placeholder {0}: attributes.length
-msgid "{doneCount} of {0} done"
-msgstr ""
 
 msgid "{failedReadings} failed"
 msgstr "{failedReadings} विफल"
@@ -362,7 +358,7 @@ msgid "Accept"
 msgstr "स्वीकार करें"
 
 msgid "Accept / reject at"
-msgstr ""
+msgstr "इस पर स्वीकार / अस्वीकार:"
 
 msgid "Accept inspection?"
 msgstr "निरीक्षण स्वीकार करें?"
@@ -374,7 +370,7 @@ msgid "Accept lot?"
 msgstr "लॉट स्वीकार करें?"
 
 msgid "Accept unlocks when every sample is recorded in spec."
-msgstr ""
+msgstr "हर नमूना विनिर्देश के भीतर दर्ज होने पर स्वीकार विकल्प खुलता है।"
 
 msgid "Account"
 msgstr "खाता"
@@ -435,6 +431,9 @@ msgstr "फ़िल्टर जोड़ें"
 msgid "Add Inventory"
 msgstr "इन्वेंटरी जोड़ें"
 
+msgid "Add new record set"
+msgstr "नया रिकॉर्ड सेट जोड़ें"
+
 msgid "Add option"
 msgstr "विकल्प जोड़ें"
 
@@ -442,7 +441,7 @@ msgid "Add Option"
 msgstr "विकल्प जोड़ें"
 
 msgid "Add part"
-msgstr ""
+msgstr "पार्ट जोड़ें"
 
 msgid "Add Part"
 msgstr "पार्ट जोड़ें"
@@ -625,7 +624,7 @@ msgid "Assignee"
 msgstr "असाइनी"
 
 msgid "Attach a file"
-msgstr ""
+msgstr "फ़ाइल संलग्न करें"
 
 msgid "Attach file"
 msgstr "फ़ाइल संलग्न करें"
@@ -663,6 +662,9 @@ msgstr "अनुमोदन के लिए प्रतीक्षारत
 
 msgid "Back"
 msgstr "वापस"
+
+msgid "Back to a removed operation"
+msgstr "हटाए गए ऑपरेशन पर वापस"
 
 msgid "Back to batch"
 msgstr "बैच पर वापस"
@@ -774,7 +776,7 @@ msgid "Build kit"
 msgstr "किट बनाएँ"
 
 msgid "Built from a method version that is not released"
-msgstr ""
+msgstr "ऐसे विधि संस्करण से बना जो अभी प्रकाशित नहीं हुआ है"
 
 msgid "Busy"
 msgstr "व्यस्त"
@@ -857,7 +859,7 @@ msgid "Chart of {series}"
 msgstr "{series} का चार्ट"
 
 msgid "Check off"
-msgstr ""
+msgstr "चिह्नित करें"
 
 msgid "Check your email"
 msgstr "अपना ईमेल जांचें"
@@ -884,7 +886,7 @@ msgid "Choose how Carbon reaches you."
 msgstr "चुनें कि Carbon आपको कैसे पहुंचता है।"
 
 msgid "Choose one"
-msgstr ""
+msgstr "एक चुनें"
 
 msgid "Choose Pass or Fail"
 msgstr "उत्तीर्ण या अनुत्तीर्ण चुनें"
@@ -959,9 +961,6 @@ msgstr "विशेषताएं तालिका संपीड़ित 
 msgid "Collapse navigation"
 msgstr "नेविगेशन संक्षिप्त करें"
 
-msgid "Collapse panel"
-msgstr ""
-
 msgid "Color"
 msgstr "रंग"
 
@@ -1015,7 +1014,7 @@ msgid "Complete All"
 msgstr "सभी को पूर्ण करें"
 
 msgid "Complete all steps"
-msgstr ""
+msgstr "सभी चरण पूर्ण करें"
 
 msgid "Complete batch"
 msgstr "बैच पूर्ण करें"
@@ -1030,7 +1029,7 @@ msgid "Completed"
 msgstr "पूर्ण"
 
 msgid "Completed · scrap · rework"
-msgstr ""
+msgstr "पूर्ण · स्क्रैप · पुनः कार्य"
 
 msgid "Completing"
 msgstr "पूर्ण हो रहा है"
@@ -1297,7 +1296,7 @@ msgid "Draw it, or upload an image of it."
 msgstr "इसे ड्रॉ करें, या इसकी एक छवि अपलोड करें।"
 
 msgid "Drawing"
-msgstr ""
+msgstr "ड्रॉइंग"
 
 msgid "Drop an image of your signature"
 msgstr "अपने हस्ताक्षर की एक छवि ड्रॉप करें"
@@ -1308,9 +1307,9 @@ msgstr "एक छवि फ़ाइल छोड़ें"
 msgid "Due"
 msgstr "अंतिम तारीख"
 
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
-#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString( operation.jobDueDate ) )
 #. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(item.dueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
+#. placeholder {0}: formatRelativeTime( convertDateStringToIsoString(operation.jobDueDate) )
 msgid "Due {0}"
 msgstr "Due {0} के लिए"
 
@@ -1382,7 +1381,7 @@ msgid "End Operations"
 msgstr "ऑपरेशन समाप्त करें"
 
 msgid "Enter a value"
-msgstr ""
+msgstr "मान दर्ज करें"
 
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "प्रत्येक जॉब का मान दर्ज करें, या पहली पंक्ति से सभी जॉब्स को एक बार में भरें। खाली पंक्तियां छोड़ दी जाती हैं।"
@@ -1411,9 +1410,6 @@ msgstr "कंसोल मोड से बाहर निकलें"
 
 msgid "Expand characteristics table"
 msgstr "विशेषताएं तालिका विस्तृत करें"
-
-msgid "Expand panel"
-msgstr ""
 
 msgid "Expired"
 msgstr "समाप्त"
@@ -1663,7 +1659,7 @@ msgid "Hide drawing"
 msgstr "ड्राइंग छिपाएं"
 
 msgid "Hide instructions"
-msgstr ""
+msgstr "निर्देश छिपाएँ"
 
 msgid "Hide pins"
 msgstr "पिन छिपाएं"
@@ -1736,7 +1732,7 @@ msgid "Increase {fieldLabel}"
 msgstr "{fieldLabel} बढ़ाएँ"
 
 msgid "Inspect"
-msgstr ""
+msgstr "निरीक्षण करें"
 
 msgid "Inspect Item"
 msgstr "आइटम का निरीक्षण करें"
@@ -1900,9 +1896,6 @@ msgstr "श्रम दरें सेट नहीं हैं। समय 
 msgid "Labor until <0/>"
 msgstr "श्रम <0/> तक"
 
-msgid "Labor, timer running"
-msgstr ""
-
 msgid "Large"
 msgstr "बड़ा"
 
@@ -1955,7 +1948,7 @@ msgid "Link URL"
 msgstr "लिंक URL"
 
 msgid "Links"
-msgstr ""
+msgstr "लिंक"
 
 msgid "List view"
 msgstr "सूची दृश्य"
@@ -2030,7 +2023,7 @@ msgid "Lot numbers missing"
 msgstr "लॉट संख्या गायब है"
 
 msgid "Lot size"
-msgstr ""
+msgstr "लॉट आकार"
 
 msgid "Lot tracked"
 msgstr "लॉट ट्रैक किया गया"
@@ -2055,9 +2048,6 @@ msgstr "मशीन अब रखरखाव के लिए बंद है
 
 msgid "Machine sensor"
 msgstr "मशीन सेंसर"
-
-msgid "Machine, timer running"
-msgstr "मशीन, टाइमर चल रहा है"
 
 msgid "Made here"
 msgstr "यहीं बना"
@@ -2133,7 +2123,7 @@ msgid "Maximum number of records reached"
 msgstr "रिकॉर्ड की अधिकतम संख्या तक पहुंच गई"
 
 msgid "Measure"
-msgstr ""
+msgstr "माप"
 
 msgid "Message"
 msgstr "संदेश"
@@ -2164,9 +2154,6 @@ msgstr "{children} के और विकल्प"
 
 msgid "More actions"
 msgstr "अधिक क्रियाएं"
-
-msgid "More Actions"
-msgstr ""
 
 msgid "More options"
 msgstr "अधिक विकल्प"
@@ -2237,8 +2224,11 @@ msgstr "सबसे नया पहले"
 msgid "Next"
 msgstr "अगला"
 
+msgid "Next record set"
+msgstr "अगला रिकॉर्ड सेट"
+
 msgid "Next sample"
-msgstr ""
+msgstr "अगला नमूना"
 
 msgid "Next step"
 msgstr "अगला चरण"
@@ -2348,7 +2338,7 @@ msgid "No inspections assigned to you"
 msgstr "आपको सौंपा गया कोई निरीक्षण नहीं"
 
 msgid "No instructions for this operation."
-msgstr ""
+msgstr "इस ऑपरेशन के लिए कोई निर्देश नहीं।"
 
 msgid "No issue types configured"
 msgstr "कोई समस्या प्रकार कॉन्फ़िगर नहीं किया गया"
@@ -2382,6 +2372,9 @@ msgstr "कोई सामग्री नहीं सौंपी गई"
 
 msgid "No materials on this batch."
 msgstr "इस बैच पर कोई सामग्री नहीं है।"
+
+msgid "No notes on this operation yet."
+msgstr "इस ऑपरेशन पर अभी कोई नोट नहीं।"
 
 msgid "No open inspections"
 msgstr "कोई खुला निरीक्षण नहीं"
@@ -2510,7 +2503,7 @@ msgid "No time entries for this week"
 msgstr "इस सप्ताह के लिए कोई समय प्रविष्टि नहीं"
 
 msgid "No unit"
-msgstr ""
+msgstr "कोई इकाई नहीं"
 
 msgid "No unit selected"
 msgstr "कोई इकाई नहीं चुनी गई"
@@ -2738,10 +2731,8 @@ msgstr "ऑपरेशन"
 msgid "Operation due"
 msgstr "ऑपरेशन की नियत तिथि"
 
-#. placeholder {0}: formatDate( operation.operationDueDate )
-#. placeholder {0}: formatDate( operation.operationDueDate )
-msgid "Operation needed by {0}"
-msgstr "ऑपरेशन {0} तक आवश्यक"
+msgid "Operation needed by {neededBy}"
+msgstr "ऑपरेशन की आवश्यकता {neededBy} तक"
 
 msgid "Operation sections"
 msgstr "ऑपरेशन खंड"
@@ -2802,7 +2793,7 @@ msgid "Outside limits"
 msgstr "सीमाओं से बाहर"
 
 msgid "Over the reject limit: this lot can only be rejected."
-msgstr ""
+msgstr "अस्वीकृति सीमा से ऊपर: इस लॉट को केवल अस्वीकार किया जा सकता है।"
 
 msgid "Overall result"
 msgstr "समग्र परिणाम"
@@ -2864,13 +2855,7 @@ msgid "Pause"
 msgstr "रोकें"
 
 msgid "Pause {label} timer"
-msgstr ""
-
-msgid "Pause {workType}"
-msgstr "{workType} रोकें"
-
-msgid "Pause {workTypeLabel} timer"
-msgstr "{workTypeLabel} टाइमर रोकें"
+msgstr "{label} टाइमर रोकें"
 
 msgid "Pause reason"
 msgstr "रोकने का कारण"
@@ -2992,7 +2977,7 @@ msgid "Pinch or scroll to zoom · drag to pan · double-tap to reset"
 msgstr "ज़ूम करने के लिए पिंच या स्क्रॉल करें · खिसकाने के लिए खींचें · रीसेट करने के लिए दो बार टैप करें"
 
 msgid "Plan"
-msgstr ""
+msgstr "योजना"
 
 msgid "Planned"
 msgstr "नियोजित"
@@ -3030,8 +3015,11 @@ msgstr "पिछला"
 msgid "Preventive"
 msgstr "निवारक"
 
+msgid "Previous record set"
+msgstr "पिछला रिकॉर्ड सेट"
+
 msgid "Previous sample"
-msgstr ""
+msgstr "पिछला नमूना"
 
 msgid "Previous step"
 msgstr "पिछला चरण"
@@ -3187,13 +3175,12 @@ msgstr "हाल ही में उपयोग किया गया"
 msgid "Record"
 msgstr "रिकॉर्ड"
 
-#. placeholder {0}: activeStep + 1
-msgid "Record {0}"
-msgstr "रिकॉर्ड {0}"
-
 #. placeholder {0}: changed.length
 msgid "Record {0} jobs"
 msgstr "{0} जॉब्स रिकॉर्ड करें"
+
+msgid "Record {recordNumber}"
+msgstr "रिकॉर्ड {recordNumber}"
 
 msgid "Record {stepLabel}"
 msgstr "{stepLabel} दर्ज करें"
@@ -3208,7 +3195,7 @@ msgid "Record sections"
 msgstr "रिकॉर्ड खंड"
 
 msgid "Record the time"
-msgstr ""
+msgstr "समय दर्ज करें"
 
 msgid "Record this step from each job"
 msgstr "यह चरण प्रत्येक जॉब से दर्ज करें"
@@ -3297,10 +3284,10 @@ msgid "Replacement requested: {requested}"
 msgstr "प्रतिस्थापन का अनुरोध: {requested}"
 
 msgid "Report a problem"
-msgstr ""
+msgstr "समस्या की सूचना दें"
 
 msgid "Report problem"
-msgstr ""
+msgstr "समस्या की सूचना"
 
 msgid "Request"
 msgstr "अनुरोध"
@@ -3388,7 +3375,7 @@ msgstr "चल रहा है"
 
 #. placeholder {0}: runningClock.serviceJob?.serviceJobId ?? ""
 msgid "Running on {0}"
-msgstr ""
+msgstr "{0} पर चल रहा है"
 
 msgid "S/N"
 msgstr "S/N"
@@ -3406,13 +3393,13 @@ msgid "Sample"
 msgstr "नमूना"
 
 msgid "Samples"
-msgstr ""
+msgstr "नमूने"
 
 msgid "Samples inspected"
-msgstr ""
+msgstr "निरीक्षित नमूने"
 
 msgid "Sampling plan"
-msgstr ""
+msgstr "नमूनाकरण योजना"
 
 msgid "Save"
 msgstr "सहेजें"
@@ -3432,7 +3419,7 @@ msgid "Saving {0}/{1}"
 msgstr "सहेजा जा रहा है {0}/{1}"
 
 msgid "Saving readings…"
-msgstr ""
+msgstr "रीडिंग सहेजी जा रही हैं…"
 
 msgid "Say why"
 msgstr "कारण बताएँ"
@@ -3781,9 +3768,6 @@ msgstr "जब बैच की योजना बनाई गई थी त�
 msgid "Setup"
 msgstr "सेटअप"
 
-msgid "Setup, timer running"
-msgstr "सेटअप, टाइमर चल रहा है"
-
 msgid "Shelf short"
 msgstr "शेल्फ में कमी"
 
@@ -3818,7 +3802,7 @@ msgid "Show incomplete"
 msgstr "अपूर्ण दिखाएं"
 
 msgid "Show instructions"
-msgstr ""
+msgstr "निर्देश दिखाएँ"
 
 msgid "Show keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट दिखाएं"
@@ -3855,7 +3839,7 @@ msgid "Sign in with Passkey"
 msgstr "पासकी के साथ साइन इन करें"
 
 msgid "Sign off"
-msgstr ""
+msgstr "अनुमोदित करें"
 
 msgid "Sign out"
 msgstr "साइन आउट करें"
@@ -3928,13 +3912,7 @@ msgid "Start {0}"
 msgstr "{0} शुरू करें"
 
 msgid "Start {label} timer"
-msgstr ""
-
-msgid "Start {workType}"
-msgstr "{workType} शुरू करें"
-
-msgid "Start {workTypeLabel} timer"
-msgstr "{workTypeLabel} टाइमर शुरू करें"
+msgstr "{label} टाइमर शुरू करें"
 
 msgid "Start a correction?"
 msgstr "सुधार शुरू करें?"
@@ -3990,7 +3968,7 @@ msgstr "चरण {number}"
 
 #. placeholder {0}: step.name
 msgid "step {stepNumber}: {0}"
-msgstr ""
+msgstr "चरण {stepNumber}: {0}"
 
 msgid "Step Records"
 msgstr "चरण रिकॉर्ड"
@@ -4014,7 +3992,7 @@ msgid "Stock that came by transfer, or was missing from the count. It is added t
 msgstr "वह स्टॉक जो स्थानांतरण से आया, या गिनती में छूटा था। इसे बिन में जोड़ा जाता है, फिर वहीं से डिलीवर किया जाता है।"
 
 msgid "Stop"
-msgstr ""
+msgstr "बंद करें"
 
 msgid "Storage Unit"
 msgstr "भंडारण इकाई"
@@ -4065,7 +4043,7 @@ msgstr "मुझे सरप्राइज़ करें"
 
 #. placeholder {0}: dispatch.suspectedFailureMode.name
 msgid "Suspected failure: <0>{0}</0>"
-msgstr ""
+msgstr "संदिग्ध विफलता: <0>{0}</0>"
 
 msgid "Switch Operator"
 msgstr "ऑपरेटर स्विच करें"
@@ -4232,6 +4210,10 @@ msgstr "थीम"
 msgid "then"
 msgstr "फिर"
 
+#. placeholder {0}: correction.targetOperationPosition
+msgid "Then back to Op {0}"
+msgstr "फिर ऑप {0} पर वापस"
+
 msgid "Then continues to the next operation"
 msgstr "इसके बाद अगले ऑपरेशन पर जारी रहेगा"
 
@@ -4332,7 +4314,7 @@ msgid "This sample was removed"
 msgstr "यह नमूना हटा दिया गया था"
 
 msgid "This sample's part was removed."
-msgstr ""
+msgstr "इस नमूने का पार्ट हटा दिया गया है।"
 
 msgid "This stops your clock and posts the job's time. The job can no longer change."
 msgstr "यह आपकी घड़ी को रोकता है और जॉब के समय को पोस्ट करता है। जॉब अब बदल नहीं सकता।"
@@ -4356,7 +4338,7 @@ msgid "This week"
 msgstr "इस सप्ताह"
 
 msgid "This work takes the work center offline."
-msgstr ""
+msgstr "यह कार्य वर्क सेंटर को ऑफ़लाइन कर देता है।"
 
 msgid "Thumbnail"
 msgstr "थंबनेल"
@@ -4379,18 +4361,15 @@ msgstr "समय और लागत मात्रा के अनुपा�
 msgid "Time Entries"
 msgstr "समय प्रविष्टियाँ"
 
-#. placeholder {0}: operation.itemUnitOfMeasure
+#. placeholder {0}: summary.unitOfMeasure
 msgid "Time per {0}:"
 msgstr "प्रति {0} समय:"
 
 msgid "Time per piece:"
 msgstr "प्रति पीस समय:"
 
-msgid "Time type"
-msgstr ""
-
 msgid "Time worked"
-msgstr ""
+msgstr "कार्य किया गया समय"
 
 msgid "to bring lineside"
 msgstr "लाइनसाइड पर लाने के लिए"
@@ -4438,7 +4417,7 @@ msgid "Total Quantity"
 msgstr "कुल मात्रा"
 
 msgid "Total time"
-msgstr ""
+msgstr "कुल समय"
 
 #. placeholder {0}: formatTotalHours(entries)
 msgid "Total: {0}"
@@ -4504,17 +4483,14 @@ msgstr "अजारी सीरीज़/बैच सामग्री"
 msgid "Unit"
 msgstr "इकाई"
 
-#. placeholder {0}: unitPosition + 1
-#. placeholder {1}: Math.max( units.length, operation.operationQuantity ?? 0 )
-#. placeholder {1}: operation.operationQuantity
-msgid "Unit {0} of {1}"
-msgstr ""
-
 msgid "Unit {number}"
 msgstr "इकाई {number}"
 
 msgid "Unit {position} / {count}"
 msgstr "इकाई {position} / {count}"
+
+msgid "Unit {shown} of {count}"
+msgstr "इकाई {shown} / {count}"
 
 msgid "Units"
 msgstr "इकाइयाँ"
@@ -4718,7 +4694,7 @@ msgid "WIP"
 msgstr "WIP"
 
 msgid "Work"
-msgstr ""
+msgstr "कार्य"
 
 msgid "Work Center"
 msgstr "वर्क सेंटर"
