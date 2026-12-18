@@ -4209,6 +4209,9 @@ msgstr "Già non nettabile tramite il tipo di archiviazione {sourceName}"
 msgid "also at {otherStationNames}"
 msgstr "anche presso {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "Richiede anche {needs}"
+
 msgid "Also notify"
 msgstr "Notifica inoltre"
 

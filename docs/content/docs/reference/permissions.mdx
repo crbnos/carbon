@@ -61,10 +61,10 @@ The **MES** module decides which screens a person sees in the [MES app](/docs/re
 A person without View on a page does not see it in the MES menu, and opening its address sends them back with "Access Denied". To hide Jobs from a role, expand **MES** on the employee type and uncheck **View** on **Jobs**. Actions inside a screen still follow the other modules: completing an inspection needs Edit on **Quality → Inspections**.
 
 <Callout type="note" title="Line feed and Material requests also need Picking Lists">
-These two screens list picking-list data, so they also need View on **Inventory → Picking Lists**. Without it they stay hidden even with their MES page checked.
+These two screens list picking-list data, so they also need View on **Inventory → Picking Lists**. Without it they stay hidden even with their MES page checked. The permission grid notes this under both pages.
 </Callout>
 
-Employee types that existed before the MES module was added hold View on every MES page, so nobody lost a screen. A new employee type starts with None, like every other module. The Console Operator type gets View on every MES page when console mode creates it.
+Employee types that existed before the MES module was added hold View on every MES page, so nobody lost a screen. A new employee type starts with **MES** checked at View, which you can uncheck before saving. The Console Operator type gets View on every MES page when console mode creates it; edit that type under **Users → Employee Types** to hide screens from every console operator.
 
 ## Personal overrides and bulk edits
 

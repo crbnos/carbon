@@ -4209,6 +4209,9 @@ msgstr "已因存储类型 {sourceName} 而不计入MRP"
 msgid "also at {otherStationNames}"
 msgstr "也在 {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "还需要 {needs}"
+
 msgid "Also notify"
 msgstr "同时通知"
 

@@ -74,6 +74,8 @@ export type Page = {
   privateReads?: readonly string[];
   /** Route path prefixes, used to map route files to pages. */
   paths: readonly string[];
+  /** Other pages a person needs at View for this one to open: its screen reads them. */
+  alsoNeeds?: readonly string[];
 };
 
 /** The page files, one per permission module, in sidebar order. */

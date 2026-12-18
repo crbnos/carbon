@@ -4209,6 +4209,9 @@ msgstr "Já não disponível para MRP pelo tipo de armazenamento {sourceName}"
 msgid "also at {otherStationNames}"
 msgstr "também em {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "Também precisa de {needs}"
+
 msgid "Also notify"
 msgstr "Também notificar"
 

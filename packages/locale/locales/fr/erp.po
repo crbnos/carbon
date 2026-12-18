@@ -4209,6 +4209,9 @@ msgstr "Déjà exclu du calcul des besoins par son type de stockage {sourceName}
 msgid "also at {otherStationNames}"
 msgstr "aussi à {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "Nécessite aussi {needs}"
+
 msgid "Also notify"
 msgstr "Notifier aussi"
 

@@ -13,9 +13,9 @@ test.describe("users.mes-page-permissions", () => {
   test("a person sees only the MES screens their role grants and lands on the first one", async ({
     carbon
   }) => {
+    // A new role starts with every MES screen: uncheck the two to hide.
     const type = await carbon.employeeType.create([
       "MES",
-      "View",
       "Schedule: View",
       "Jobs: View"
     ]);
@@ -44,6 +44,8 @@ test.describe("users.mes-page-permissions", () => {
     carbon
   }) => {
     const type = await carbon.employeeType.create([
+      "MES",
+      "Select all in MES",
       "Inventory",
       "Receipts: View"
     ]);

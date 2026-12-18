@@ -4209,6 +4209,9 @@ msgstr "Already non-nettable through its storage type {sourceName}"
 msgid "also at {otherStationNames}"
 msgstr "also at {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "Also needs {needs}"
+
 msgid "Also notify"
 msgstr "Also notify"
 

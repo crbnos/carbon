@@ -9,8 +9,9 @@ import {
   useAllowedQueueLinks,
   useQueueTitles
 } from "#/components/AppSidebar";
+import { useAllowedQueues } from "#/hooks/useAllowedQueues";
 import { path } from "#/utils/path";
-import { queuePath } from "#/utils/queues";
+import { QUEUES, type QueueKey, queuePath } from "#/utils/queues";
 
 /** The query parameter that carries the page an operation was opened from. */
 export const ORIGIN_PARAM = "from";
@@ -51,18 +52,36 @@ export function OriginInput() {
   ) : null;
 }
 
+type Back = { to: string; label: string };
+
+/** The person's first allowed queue, else the MES root. */
+function useHomeBack(): Back {
+  const { t } = useLingui();
+  const titles = useQueueTitles();
+  const [home] = useAllowedQueueLinks();
+  return home
+    ? { to: home.to, label: titles[home.key] }
+    : { to: path.to.authenticatedRoot, label: t`Back` };
+}
+
+/** Back to the `key` queue when the person may open it, else to their first allowed queue. */
+export function useQueueBack(key: QueueKey): Back {
+  const titles = useQueueTitles();
+  const allowed = useAllowedQueues();
+  const home = useHomeBack();
+  return allowed.includes(key)
+    ? { to: QUEUES[key].to, label: titles[key] }
+    : home;
+}
+
 /** Back on Operation, Assembly and Inspection: the `from` page, else the first allowed queue. */
-export function useOrigin(): { to: string; label: string } {
+export function useOrigin(): Back {
   const { t } = useLingui();
   const [searchParams] = useSearchParams();
   const titles = useQueueTitles();
-  const [home] = useAllowedQueueLinks();
+  const home = useHomeBack();
   const from = readOrigin(searchParams);
-  if (!from) {
-    return home
-      ? { to: home.to, label: titles[home.key] }
-      : { to: path.to.authenticatedRoot, label: t`Back` };
-  }
+  if (!from) return home;
   // Back from a job graph returns to that job, not to the Jobs list.
   if (queuePath(from).startsWith(`${path.to.jobDag("")}/`)) {
     return { to: from, label: t`Job` };

@@ -73,13 +73,15 @@ export const PAGES = [
     label: "Line feed",
     maxLevel: "View",
     tables: [],
-    paths: []
+    paths: [],
+    alsoNeeds: ["inventory.pickingLists"]
   },
   {
     id: "mes.materialRequests",
     label: "Material requests",
     maxLevel: "View",
     tables: [],
-    paths: []
+    paths: [],
+    alsoNeeds: ["inventory.pickingLists"]
   }
 ] as const satisfies readonly Page[];

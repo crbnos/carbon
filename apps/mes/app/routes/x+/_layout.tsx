@@ -106,7 +106,8 @@ import { getOpenServiceJobsCount } from "#/services/service.service";
 import {
   CONSOLE_PIN_CHANNEL,
   CONSOLE_PIN_PAUSE_EVENTS,
-  CONSOLE_PIN_SOURCE_ID
+  CONSOLE_PIN_SOURCE_ID,
+  consolePinChangedSince
 } from "#/utils/console-pin-activity";
 import { parseItemCode } from "#/utils/itemScan";
 import { kanbanScanPath } from "#/utils/kanban";
@@ -154,7 +155,10 @@ export const shouldRevalidate: ShouldRevalidateFunction = deferRootActionPost(
     // Only a mutation can change what the shell returns, so a GET re-runs it
     // only once the data has aged out — that covers out-of-band changes.
     if (!formMethod || formMethod === "GET") {
-      return Date.now() - shellLoadedAt > SHELL_MAX_AGE_MS;
+      return (
+        Date.now() - shellLoadedAt > SHELL_MAX_AGE_MS ||
+        consolePinChangedSince(shellLoadedAt)
+      );
     }
 
     return defaultShouldRevalidate;

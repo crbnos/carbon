@@ -4209,6 +4209,9 @@ msgstr "Już nieuwzględniany w MRP przez typ magazynu {sourceName}"
 msgid "also at {otherStationNames}"
 msgstr "także w {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "Wymaga też {needs}"
+
 msgid "Also notify"
 msgstr "Poinformuj również"
 

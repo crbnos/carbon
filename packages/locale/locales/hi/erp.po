@@ -4209,6 +4209,9 @@ msgstr "अपने भंडारण प्रकार {sourceName} के �
 msgid "also at {otherStationNames}"
 msgstr "यह भी {otherStationNames} पर"
 
+msgid "Also needs {needs}"
+msgstr "{needs} भी चाहिए"
+
 msgid "Also notify"
 msgstr "साथ ही सूचित करें"
 

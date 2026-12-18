@@ -5,38 +5,39 @@
 import {
   type ExpandedClaims,
   holdsGate,
-  type PageGate
+  type PageGate,
+  type PageId,
+  pageById
 } from "@carbon/database/access";
 import { path } from "#/utils/path";
 
+/** A queue's gate: its MES page at View, plus the pages its screen also reads. */
+function screenGate(page: PageId): PageGate {
+  const needs = pageById(page)?.alsoNeeds ?? [];
+  return Object.fromEntries(
+    [page, ...needs].map((id) => [id, "View"])
+  ) as PageGate;
+}
+
 /**
- * The MES task queues, in rail order: each one's address and gate (its MES
- * page at View, plus what its list reads). The queue's loader and the menu use
- * the same gate, so the menu never offers a queue its loader refuses.
+ * The MES task queues, in rail order: each one's address and gate. The queue's
+ * loader and the menu use the same gate, so the menu never offers a queue its
+ * loader refuses.
  */
 export const QUEUES = {
-  operations: { to: path.to.operations, gate: { "mes.schedule": "View" } },
-  assigned: { to: path.to.assigned, gate: { "mes.assigned": "View" } },
-  active: { to: path.to.active, gate: { "mes.active": "View" } },
-  recent: { to: path.to.recent, gate: { "mes.recent": "View" } },
-  jobs: { to: path.to.jobs, gate: { "mes.jobs": "View" } },
-  maintenance: {
-    to: path.to.maintenance,
-    gate: { "mes.maintenance": "View" }
-  },
-  picking: { to: path.to.picking, gate: { "mes.picking": "View" } },
-  service: { to: path.to.service, gate: { "mes.service": "View" } },
-  inspections: {
-    to: path.to.inspections,
-    gate: { "mes.inspections": "View" }
-  },
-  lineFeed: {
-    to: path.to.lineFeed,
-    gate: { "mes.lineFeed": "View", "inventory.pickingLists": "View" }
-  },
+  operations: { to: path.to.operations, gate: screenGate("mes.schedule") },
+  assigned: { to: path.to.assigned, gate: screenGate("mes.assigned") },
+  active: { to: path.to.active, gate: screenGate("mes.active") },
+  recent: { to: path.to.recent, gate: screenGate("mes.recent") },
+  jobs: { to: path.to.jobs, gate: screenGate("mes.jobs") },
+  maintenance: { to: path.to.maintenance, gate: screenGate("mes.maintenance") },
+  picking: { to: path.to.picking, gate: screenGate("mes.picking") },
+  service: { to: path.to.service, gate: screenGate("mes.service") },
+  inspections: { to: path.to.inspections, gate: screenGate("mes.inspections") },
+  lineFeed: { to: path.to.lineFeed, gate: screenGate("mes.lineFeed") },
   materialRequests: {
     to: path.to.materialRequests,
-    gate: { "mes.materialRequests": "View", "inventory.pickingLists": "View" }
+    gate: screenGate("mes.materialRequests")
   }
 } as const satisfies Record<string, { to: string; gate: PageGate }>;
 
@@ -53,6 +54,21 @@ export function allowedQueues(
   return QUEUE_KEYS.filter((key) =>
     holdsGate(permissions, QUEUES[key].gate, companyId)
   );
+}
+
+/**
+ * The `key` queue when the claims may open it, else the MES root, which sends
+ * the person on to their first allowed queue. For a redirect back to a queue
+ * from a screen that is open to everyone.
+ */
+export function queueOrHome(
+  key: QueueKey,
+  permissions: ExpandedClaims | null | undefined,
+  companyId: string
+): string {
+  return holdsGate(permissions, QUEUES[key].gate, companyId)
+    ? QUEUES[key].to
+    : path.to.authenticatedRoot;
 }
 
 /** `path.to.operations` carries a `?saved=1` query; activity matches on paths. */

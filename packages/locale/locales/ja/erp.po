@@ -4209,6 +4209,9 @@ msgstr "ストレージタイプ {sourceName} により、すでにMRP対象外�
 msgid "also at {otherStationNames}"
 msgstr "{otherStationNames}でも実施中"
 
+msgid "Also needs {needs}"
+msgstr "{needs} も必要です"
+
 msgid "Also notify"
 msgstr "また通知する"
 

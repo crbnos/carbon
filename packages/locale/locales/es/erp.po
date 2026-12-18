@@ -4209,6 +4209,9 @@ msgstr "Ya es no neteable por su tipo de almacenamiento {sourceName}"
 msgid "also at {otherStationNames}"
 msgstr "también en {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "También necesita {needs}"
+
 msgid "Also notify"
 msgstr "También notificar"
 

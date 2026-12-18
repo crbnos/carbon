@@ -4209,6 +4209,9 @@ msgstr "Уже не учитывается в MRP из-за типа храни�
 msgid "also at {otherStationNames}"
 msgstr "также на {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "Также нужно: {needs}"
+
 msgid "Also notify"
 msgstr "Также уведомить"
 

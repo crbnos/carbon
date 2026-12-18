@@ -4209,6 +4209,9 @@ msgstr "Depolama türü {sourceName} nedeniyle zaten MRP dışı"
 msgid "also at {otherStationNames}"
 msgstr "ayrıca {otherStationNames} adresinde"
 
+msgid "Also needs {needs}"
+msgstr "Ayrıca {needs} gerekir"
+
 msgid "Also notify"
 msgstr "Ayrıca bildir"
 

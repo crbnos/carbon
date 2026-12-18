@@ -4209,6 +4209,9 @@ msgstr "Bereits nicht disponierbar durch den Lagertyp {sourceName}"
 msgid "also at {otherStationNames}"
 msgstr "auch bei {otherStationNames}"
 
+msgid "Also needs {needs}"
+msgstr "Benötigt auch {needs}"
+
 msgid "Also notify"
 msgstr "Auch benachrichtigen"
 

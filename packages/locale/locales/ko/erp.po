@@ -4209,6 +4209,9 @@ msgstr "저장 유형 {sourceName}(으)로 인해 이미 MRP 제외"
 msgid "also at {otherStationNames}"
 msgstr "{otherStationNames}에서도"
 
+msgid "Also needs {needs}"
+msgstr "{needs}도 필요합니다"
+
 msgid "Also notify"
 msgstr "또한 알림"
 

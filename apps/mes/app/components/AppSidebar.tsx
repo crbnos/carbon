@@ -112,6 +112,8 @@ export function AppSidebar({
   const { t } = useLingui();
   const { isMobile } = useSidebar();
   const { optimisticLocation } = useLocationSwitch(location);
+  // With no queue shared, an empty Operations group leaves a stray divider.
+  const hasQueues = useAllowedQueues().length > 0;
 
   const queues = (
     <QueueLinks
@@ -212,7 +214,9 @@ export function AppSidebar({
         </>
       }
     >
-      <NavRailGroup label={t`Operations`}>{queues}</NavRailGroup>
+      {hasQueues ? (
+        <NavRailGroup label={t`Operations`}>{queues}</NavRailGroup>
+      ) : null}
       {tools}
     </NavRail>
   );
