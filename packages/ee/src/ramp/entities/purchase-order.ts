@@ -77,7 +77,7 @@ export function toRampPurchaseOrderNumber(readableId: string): string {
 export type RampPurchaseOrderRemote = {
   /**
    * A settled PO archives instead of upserting. Carried on the mapped payload
-   * rather than re-read in `upsertRemote`, because `mapToRemote` is where a
+   * rather than re-read in `pushRemote`, because `mapToRemote` is where a
    * local state becomes a remote intent — and re-reading would cost a query per
    * PO inside a batch.
    */
@@ -218,10 +218,10 @@ export class RampPurchaseOrderSyncer extends RampPushOnlyEntitySyncer<
     };
   }
 
-  protected async upsertRemote(
+  protected async pushRemote(
     data: RampPurchaseOrderRemote,
     localId: string
-  ): Promise<string> {
+  ): Promise<{ remoteId: string; created: boolean }> {
     let existing =
       this.batch?.purchaseOrderIds.get(localId) ??
       (await this.getRemoteId(localId));
@@ -256,7 +256,7 @@ export class RampPurchaseOrderSyncer extends RampPushOnlyEntitySyncer<
         );
       }
       await this.ramp.archivePurchaseOrder(existing);
-      return existing;
+      return { remoteId: existing, created: false };
     }
 
     const { archive: _archive, ...payload } = data;
@@ -282,7 +282,7 @@ export class RampPurchaseOrderSyncer extends RampPushOnlyEntitySyncer<
         await this.ramp.patchPurchaseOrder(existing, {
           line_items: payload.line_items
         });
-        return existing;
+        return { remoteId: existing, created: false };
       } catch (err) {
         /**
          * The mapping points at a purchase order Ramp no longer has, so fall
@@ -345,6 +345,6 @@ export class RampPurchaseOrderSyncer extends RampPushOnlyEntitySyncer<
     }
 
     this.batch?.purchaseOrderIds.set(localId, rampId);
-    return rampId;
+    return { remoteId: rampId, created: true };
   }
 }

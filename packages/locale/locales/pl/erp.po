@@ -16429,6 +16429,9 @@ msgstr "Jeśli zamówione, brak prognozowanego braku zapasów w ciągu następny
 msgid "If something is off track"
 msgstr "Jeśli coś nie przebiega prawidłowo"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "Jeśli chcesz zmienić numery części, kliknij Anuluj i ręcznie przypisz części dla każdej pozycji wiersza przed konwersją."
 
@@ -34273,6 +34276,9 @@ msgstr "Oferta została utworzona"
 
 msgid "The quote will be copied with a revision suffix"
 msgstr "Oferta zostanie skopiowana z przyrostkiem rewizji"
+
+msgid "The Ramp app is missing a scope"
+msgstr ""
 
 msgid "The Ramp connection expired"
 msgstr "Połączenie z Ramp wygasło"

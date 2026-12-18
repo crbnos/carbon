@@ -16429,6 +16429,9 @@ msgstr "Si hay un Pedido, ninguna Rotura de stock proyectada en las próximas 48
 msgid "If something is off track"
 msgstr "Si algo se desvía del plan"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "Si desea cambiar los números de pieza, haga clic en Cancelar y Asigne manualmente las Piezas para cada Línea de Artículo antes de convertir."
 
@@ -34273,6 +34276,9 @@ msgstr "La cotización ha sido creada"
 
 msgid "The quote will be copied with a revision suffix"
 msgstr "La cotización se copiará con un sufijo de revisión"
+
+msgid "The Ramp app is missing a scope"
+msgstr ""
 
 msgid "The Ramp connection expired"
 msgstr "La conexión con Ramp ha vencido"

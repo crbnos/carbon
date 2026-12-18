@@ -112,9 +112,26 @@ export abstract class SpendPushOnlyEntitySyncer<
   ): Promise<Map<string, string>> {
     const result = new Map<string, string>();
     for (const { localId, payload } of data) {
-      result.set(localId, await this.pushAndRecord(localId, payload));
+      const { remoteId } = await this.pushAndRecord(localId, payload);
+      result.set(localId, remoteId);
     }
     return result;
+  }
+
+  /**
+   * Writes one document to the platform. `created`: the platform has a new
+   * document, whether for the first time or in place of one it lost.
+   */
+  protected abstract pushRemote(
+    payload: Omit<TRemote, TOmit>,
+    localId: string
+  ): Promise<{ remoteId: string; created: boolean }>;
+
+  protected async upsertRemote(
+    payload: Omit<TRemote, TOmit>,
+    localId: string
+  ): Promise<string> {
+    return (await this.pushRemote(payload, localId)).remoteId;
   }
 
   /**
@@ -125,12 +142,12 @@ export abstract class SpendPushOnlyEntitySyncer<
   private async pushAndRecord(
     localId: string,
     payload: Omit<TRemote, TOmit>
-  ): Promise<string> {
-    const remoteId = await this.upsertRemote(payload, localId);
+  ): Promise<{ remoteId: string; created: boolean }> {
+    const pushed = await this.pushRemote(payload, localId);
     await withTriggersDisabled(this.database, async (tx) => {
-      await this.linkEntities(tx, localId, remoteId);
+      await this.linkEntities(tx, localId, pushed.remoteId);
     });
-    return remoteId;
+    return pushed;
   }
 
   private summarize(results: SyncResult[]): BatchSyncResult {
@@ -238,14 +255,14 @@ export abstract class SpendPushOnlyEntitySyncer<
           }
         }
 
-        const remoteId = await this.pushAndRecord(
+        const { remoteId, created } = await this.pushAndRecord(
           localId,
           await this.mapToRemote(localEntity)
         );
 
         results.push({
           status: "success",
-          action: "updated",
+          action: created ? "created" : "updated",
           localId,
           remoteId
         });

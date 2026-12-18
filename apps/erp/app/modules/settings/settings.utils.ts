@@ -570,6 +570,10 @@ export const integrationErrors = {
       title: msg`Ramp denied the connection`,
       description: msg`The authorization was refused in Ramp. Try connecting again.`
     },
+    "missing-scope": {
+      title: msg`The Ramp app is missing a scope`,
+      description: msg`If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support.`
+    },
     "invalid-response": {
       title: msg`Ramp didn't return an authorization code`,
       description: msg`The response from Ramp was missing required parameters. Try connecting again.`

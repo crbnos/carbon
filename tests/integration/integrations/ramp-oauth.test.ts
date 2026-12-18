@@ -265,6 +265,71 @@ test("stores what Ramp granted, its tokens in the vault, and only once", async (
   expect(calls.filter((call) => call.endsWith("/token"))).toHaveLength(1);
 });
 
+// RFC 6749 §3.3: no scope in the answer means all that was requested, and a
+// switch's scopes are requested only while it is on.
+test("takes a grant that names no scopes as what the connect asked for", async ({
+  company,
+  startConnect,
+  callback
+}) => {
+  ramp = (path) =>
+    isToken(path)
+      ? Response.json({ access_token: "a", refresh_token: "r" })
+      : undefined;
+  const connect = async () => {
+    const started = await startConnect({
+      ...sandboxOwnApp,
+      mode: "push-only"
+    });
+    await callback({ started });
+    const asked = started.location.searchParams.get("scope")!.split(" ");
+    const granted = (await stored(company))!.metadata.grantedScopes;
+    expect(granted).toEqual(asked);
+    return asked;
+  };
+
+  const asked = await connect();
+  expect(asked).toContain("purchase_orders:write");
+  expect(asked).not.toContain("unified_requests:write");
+  expect(asked).not.toContain("accounting:write");
+
+  const turnedOn = await getTestServiceRoleClient().rpc(
+    "upsert_company_integration_patch",
+    {
+      p_company_id: company.companyId,
+      p_integration_id: "ramp",
+      p_metadata_patch: { pushPurchaseOrderFiles: "true" },
+      p_secret_patch: {}
+    }
+  );
+  if (turnedOn.error) throw turnedOn.error;
+  expect(await connect()).toContain("unified_requests:write");
+});
+
+// A state issued before the scopes were signed into it.
+test("keeps the recorded scopes when neither the grant nor the state names any", async ({
+  company,
+  callback
+}) => {
+  await callback();
+  ramp = (path) =>
+    isToken(path)
+      ? Response.json({ access_token: "a", refresh_token: "r" })
+      : undefined;
+  await callback();
+  expect((await stored(company))!.metadata.grantedScopes).toEqual([
+    "accounting:read",
+    "bills:write"
+  ]);
+});
+
+test("names the missing scope when the Ramp app lacks one", async ({
+  callback
+}) => {
+  const { location } = await callback({ query: { error: "invalid_scope" } });
+  expect(location).toContain("error=missing-scope");
+});
+
 // A mode the user could edit would let push-only's narrow consent record a
 // provider install.
 test("takes the mode from the signed state and never from the query", async ({

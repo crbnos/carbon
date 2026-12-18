@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 export * from "./allocation";
+export * from "./attachments";
 export * from "./bill-identity";
 export * from "./bill-link";
 export * from "./client";

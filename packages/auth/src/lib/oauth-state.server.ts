@@ -50,6 +50,9 @@ export type OAuthStatePayload = {
  * the provider environment the consent was given in, the company's own app
  * (absent for the deployment's), and the connect that staged that app's
  * secret. The secret itself never rides the cookie; it waits in the vault.
+ *
+ * `scopes` is what the consent asked for, space-separated as in the authorize
+ * URL: a grant that names no scopes received all of them (RFC 6749 §3.3).
  */
 export type OAuthStateExtras = {
   mode?: string;
@@ -58,6 +61,7 @@ export type OAuthStateExtras = {
   environment?: string;
   clientId?: string;
   pendingAppId?: string;
+  scopes?: string;
 };
 
 type StoredOAuthState = OAuthStatePayload &
@@ -76,7 +80,8 @@ const EXTRA_KEYS = Object.keys({
   connectionId: true,
   environment: true,
   clientId: true,
-  pendingAppId: true
+  pendingAppId: true,
+  scopes: true
 } satisfies Record<keyof OAuthStateExtras, true>) as (keyof OAuthStateExtras)[];
 
 function extrasOf(stored: StoredOAuthState): OAuthStateExtras {

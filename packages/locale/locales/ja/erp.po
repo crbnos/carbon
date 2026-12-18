@@ -16429,6 +16429,9 @@ msgstr "発注済の場合、今後48週間での欠品は見込まれていま�
 msgid "If something is off track"
 msgstr "何か問題が生じた場合"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "部品番号を変更したい場合は、[キャンセル]をクリックして、変換する前に各行アイテムの部品を手動で割り当ててください。"
 
@@ -34273,6 +34276,9 @@ msgstr "見積書が作成されました"
 
 msgid "The quote will be copied with a revision suffix"
 msgstr "見積はリビジョンサフィックス付きでコピーされます。"
+
+msgid "The Ramp app is missing a scope"
+msgstr ""
 
 msgid "The Ramp connection expired"
 msgstr "Ramp 接続が期限切れになりました"

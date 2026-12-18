@@ -25,7 +25,7 @@ import {
 import {
   RAMP_OAUTH_SCOPES,
   RAMP_PUSH_ONLY_OAUTH_SCOPES,
-  RAMP_PUSH_ONLY_SWITCH_SCOPES
+  RAMP_SWITCH_SCOPES
 } from "./scopes";
 
 /**
@@ -86,7 +86,9 @@ const RampSettingsSchema = z.object({
   pushBillAdjustments: z.string().optional(),
   pullPaidBills: z.string().optional(),
   pullVendors: z.string().optional(),
-  pullOrderCardReceipts: z.string().optional()
+  pullOrderCardReceipts: z.string().optional(),
+  pushInvoiceFiles: z.string().optional(),
+  pushPurchaseOrderFiles: z.string().optional()
 });
 
 export const Ramp = defineIntegration({
@@ -195,7 +197,8 @@ export const Ramp = defineIntegration({
         "Carbon connects as Ramp's accounting provider: it pulls card charges, bills and reimbursements into Carbon's ledger, and pushes your chart of accounts and cost centers to Ramp for coding.",
       shortDescription:
         "Pull charges, bills, and reimbursements; push your chart of accounts.",
-      scopes: [...RAMP_OAUTH_SCOPES]
+      scopes: [...RAMP_OAUTH_SCOPES],
+      settingScopes: RAMP_SWITCH_SCOPES.provider
     },
     {
       id: "push-only",
@@ -211,7 +214,7 @@ export const Ramp = defineIntegration({
       shortDescription:
         "Push purchase orders and bills to Ramp; another system posts the ledger.",
       scopes: [...RAMP_PUSH_ONLY_OAUTH_SCOPES],
-      settingScopes: RAMP_PUSH_ONLY_SWITCH_SCOPES
+      settingScopes: RAMP_SWITCH_SCOPES["push-only"]
     }
   ],
   /**
@@ -378,6 +381,26 @@ export const Ramp = defineIntegration({
       value: "true"
     },
     {
+      name: "pushInvoiceFiles",
+      label: "Invoice files",
+      description: "Attach purchase invoice files to their Ramp bills.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      // Off when absent too (`flatSyncFlags`).
+      value: "false"
+    },
+    {
+      name: "pushPurchaseOrderFiles",
+      label: "Purchase order files",
+      description:
+        "Attach purchase order files to their Ramp orders. Reconnect Ramp after turning it on.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "false"
+    },
+    {
       name: "pullOrderBills",
       availableWhen: (c) => !c.ownsRemoteCodingSurface,
       label: "Bills for purchase orders",
@@ -498,7 +521,8 @@ function SetupInstructions({
               Choose what syncs
             </span>{" "}
             under Sync — charges, bills, and reimbursements flow in; purchase
-            orders and invoices push out. All are on by default.
+            orders and invoices push out. All are on by default, except Invoice
+            files and Purchase order files.
           </li>
         )}
         <li>

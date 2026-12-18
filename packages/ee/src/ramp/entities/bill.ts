@@ -134,9 +134,9 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
     }
 
     /**
-     * Already handed off — stop HERE, not in `upsertRemote`.
+     * Already handed off — stop HERE, not in `pushRemote`.
      *
-     * The push is create-once (see the header), and `upsertRemote` short-circuits
+     * The push is create-once (see the header), and `pushRemote` short-circuits
      * on the mapping. But the base class calls `mapToRemote` FIRST, and that
      * resolves-or-creates a Ramp spend vendor and replays the posted journal — so
      * any `updatedAt` bump on a bill Ramp already has re-ran all of it and could
@@ -244,15 +244,15 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
     };
   }
 
-  protected async upsertRemote(
+  protected async pushRemote(
     data: RampBillRemote,
     localId: string
-  ): Promise<string> {
+  ): Promise<{ remoteId: string; created: boolean }> {
     // Create-once — see the header. `shouldSync` already refuses a mapped bill
     // before `mapToRemote` runs; this stays as a belt-and-braces no-op for any
-    // caller that reaches `upsertRemote` by another route.
+    // caller that reaches `pushRemote` by another route.
     const existing = await this.getRemoteId(localId);
-    if (existing) return existing;
+    if (existing) return { remoteId: existing, created: false };
 
     const created = (await this.ramp.createDraftBill(
       data,
@@ -270,6 +270,6 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
       );
     }
 
-    return draftId;
+    return { remoteId: draftId, created: true };
   }
 }

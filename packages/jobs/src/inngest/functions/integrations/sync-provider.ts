@@ -25,6 +25,7 @@ import {
   type SyncProviderID
 } from "@carbon/ee/accounting";
 import { getRampIntegration, RampProvider } from "@carbon/ee/ramp.server";
+import type { Events } from "@carbon/lib/events";
 import { loadIntegrationTopology } from "./topology";
 // Side-effect import: registers Ramp's syncers with `SyncFactory` at module
 // scope, exactly as importing an accounting provider's barrel does. Without it
@@ -43,7 +44,19 @@ export type ResolvedSyncProvider = {
     entityTypes: AccountingEntityType[];
     direction: SyncOperationDirection;
   };
+  /** Work that waits for a pushed record to exist at the provider. */
+  afterCreate?: {
+    entityType: AccountingEntityType;
+    event: CompanyEvent;
+  };
 };
+
+/** An event that needs nothing but the company. */
+type CompanyEvent = {
+  [Name in keyof Events]: { companyId: string } extends Events[Name]["data"]
+    ? Name
+    : never;
+}[keyof Events];
 
 /**
  * A spend provider's drain claims only the pushes its syncers handle. Its pull
@@ -96,19 +109,24 @@ export async function resolveSyncProvider(
     const topology = await loadIntegrationTopology(client, companyId);
     const scope = topology.identityScope(providerId);
 
+    const provider = new RampProvider(
+      integration.client,
+      companyId,
+      integration.metadata,
+      {
+        codingIdentityIntegrationId:
+          scope.kind === "delegated" ? scope.toIntegrationId : undefined
+      }
+    );
     return {
-      provider: new RampProvider(
-        integration.client,
-        companyId,
-        integration.metadata,
-        {
-          codingIdentityIntegrationId:
-            scope.kind === "delegated" ? scope.toIntegrationId : undefined
-        }
-      ),
+      provider,
       metadata: integration.metadata,
       updatedBy: row.data?.updatedBy ?? null,
-      drainOnly: SPEND_DRAIN_ONLY
+      drainOnly: SPEND_DRAIN_ONLY,
+      // An order can have files before Ramp has the order.
+      afterCreate: provider.fileTargets.includes("Purchase Order")
+        ? { entityType: "purchaseOrder", event: "carbon/ramp-attachments" }
+        : undefined
     };
   }
 

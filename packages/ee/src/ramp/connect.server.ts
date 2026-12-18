@@ -33,6 +33,7 @@ const logger = getLogger("ee", "ramp", "connect");
 /** Why a Ramp connect ended without a connection: a code the integrations page explains. */
 export type RampConnectFailure =
   | "denied"
+  | "missing-scope"
   | "invalid-response"
   | "invalid-environment"
   | "app-missing"
@@ -48,14 +49,16 @@ export type RampConnectFailure =
 /** Ramp's redirect back, as the callback route parsed it. */
 export type RampCallback =
   | { code: string }
-  | { error: "denied" | "invalid-response" };
+  | { error: "denied" | "missing-scope" | "invalid-response" };
 
-/** What the connect signed into its state: the mode, the environment and the app. */
+/** What the connect signed into its state: the mode, the environment, the app and the scopes. */
 export type RampConnectState = {
   mode?: string;
   environment?: string;
   clientId?: string;
   pendingAppId?: string;
+  /** Space-separated; absent from a state issued before it was signed in. */
+  scopes?: string;
 };
 
 /**
@@ -135,7 +138,11 @@ export async function completeRampConnect(args: {
   try {
     await saveRampOAuthConnection(db, companyId, {
       credentials,
-      grantedScopes,
+      // A response that names no scopes granted what was requested (RFC 6749
+      // §3.3). Kept empty, it would leave an earlier grant's list in place.
+      grantedScopes: grantedScopes?.length
+        ? grantedScopes
+        : state.scopes?.split(" "),
       // Off the SIGNED state, never a query parameter: a user-editable value
       // would let someone consent to push-only's narrow scopes and have Carbon
       // record a provider-mode install, or the reverse.

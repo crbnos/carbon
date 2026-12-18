@@ -2,8 +2,9 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { getLogger } from "@carbon/logger";
+import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { rampHosts } from "../hosts";
 import { RAMP_SCOPES } from "../scopes";
@@ -56,6 +57,19 @@ export class RampApiError extends Error {
   }
 }
 
+/**
+ * Ramp will not take this file on this record, such as for its type or size.
+ * Sending it again unchanged fails again.
+ */
+export class RampAttachmentRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RampAttachmentRefusedError";
+  }
+}
+
+const ATTACHMENT_REFUSED_STATUSES = [400, 413, 415, 422];
+
 /** A 429 from Ramp — carries the parsed `Retry-After` (seconds). */
 export class RampRateLimitError extends Error {
   public readonly retryAfterSeconds: number;
@@ -72,10 +86,47 @@ type SearchParamsInit =
   | Record<string, string | number | boolean | undefined>;
 
 type RequestOptions = {
+  /** Sent as JSON, or as a multipart form when it is `FormData`. */
   body?: unknown;
   searchParams?: SearchParamsInit;
   idempotencyKey?: string;
+  headers?: Record<string, string>;
+  /** Aborts the request, and the reading of its answer, after this long. */
+  timeoutMs?: number;
 };
+
+/**
+ * How long an upload may take. Ramp may still keep a file whose answer timed
+ * out, so the caller treats it as a lost answer.
+ */
+export const RAMP_UPLOAD_TIMEOUT_MS = 2 * 60_000;
+
+/** INVOICE is the bill's invoice document; FILE is a supporting file. */
+export type RampAttachmentType = "INVOICE" | "FILE";
+
+/** A supporting document on the request, which the vendor does not see. */
+export const RAMP_REQUEST_ATTACHMENT_TYPE = "SPEND_REQUEST";
+
+export type RampAttachmentBill = {
+  id: string;
+  isDraft: boolean;
+  /** How many files the bill has, of any type. */
+  files: number;
+  /** Unknown for a draft: Ramp lists its files without their types. */
+  hasInvoice?: boolean;
+};
+
+/**
+ * The rows of a unified-requests answer. Ramp documents a bare list, where every
+ * other list is `{ data }`, and says it is not final: either is read.
+ */
+function rowsOf<Row>(page: unknown): Row[] {
+  const rows = Array.isArray(page)
+    ? page
+    : (page as { data?: unknown } | null)?.data;
+  if (!Array.isArray(rows)) throw new Error("Ramp did not return a list");
+  return rows;
+}
 
 function toSearchParams(init?: SearchParamsInit): URLSearchParams {
   if (!init) return new URLSearchParams();
@@ -296,12 +347,17 @@ export class RampClient {
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
-      Accept: "application/json"
+      Accept: "application/json",
+      ...opts.headers
     };
     if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
 
     const init: RequestInit = { method, headers };
-    if (opts.body !== undefined) {
+    if (opts.timeoutMs) init.signal = AbortSignal.timeout(opts.timeoutMs);
+    if (opts.body instanceof FormData) {
+      // No Content-Type: `fetch` writes it, with the boundary it chose.
+      init.body = opts.body;
+    } else if (opts.body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(opts.body);
     }
@@ -784,23 +840,202 @@ export class RampClient {
    * left the draft list, so both are read before Carbon creates again.
    */
   async findBillIdByRemoteId(remoteId: string): Promise<string | null> {
-    type Page = {
-      data?: Array<{ id?: string; draft_bill_id?: string | null }>;
-    };
-    const searchParams = { remote_id: remoteId, page_size: "2" };
-    const drafts = await this.request<Page>(
-      "GET",
-      "/developer/v1/bills/drafts",
-      { searchParams }
-    );
-    const draft = drafts.data?.find((row) => row.id);
-    if (draft?.id) return draft.id;
-    const bills = await this.request<Page>("GET", "/developer/v1/bills", {
-      searchParams
-    });
+    const draft = await this.firstByRemoteId<object>("drafts", remoteId);
+    if (draft) return draft.id;
     // A submitted bill keeps the draft it came from; the mapping names the draft.
-    const bill = bills.data?.find((row) => row.id);
-    return bill ? (bill.draft_bill_id ?? bill.id ?? null) : null;
+    const bill = await this.firstByRemoteId<{ draft_bill_id?: string | null }>(
+      "bills",
+      remoteId
+    );
+    return bill ? (bill.draft_bill_id ?? bill.id) : null;
+  }
+
+  private async firstByRemoteId<T>(
+    list: "drafts" | "bills",
+    remoteId: string
+  ): Promise<(T & { id: string }) | null> {
+    const page = await this.request<{ data?: Array<T & { id?: string }> }>(
+      "GET",
+      list === "drafts" ? "/developer/v1/bills/drafts" : "/developer/v1/bills",
+      { searchParams: { remote_id: remoteId, page_size: "2" } }
+    );
+    const row = page.data?.find((candidate) => candidate.id);
+    return (row as (T & { id: string }) | undefined) ?? null;
+  }
+
+  /**
+   * The bill a file for `remoteId` goes on: the submitted bill, else its
+   * draft; null when Ramp holds neither. The submitted bill is read first
+   * because Ramp does not say whether a draft still takes files after submit.
+   * Ramp reads both from a replica, so a file it just took may be missing.
+   */
+  async findBillForAttachment(
+    remoteId: string
+  ): Promise<RampAttachmentBill | null> {
+    const bill = await this.firstByRemoteId<{
+      attachments?: Array<{ attachment_type?: string }> | null;
+    }>("bills", remoteId);
+    if (bill) {
+      const attachments = bill.attachments ?? [];
+      return {
+        id: bill.id,
+        isDraft: false,
+        files: attachments.length,
+        hasInvoice: attachments.some(
+          (attachment) => attachment.attachment_type === "INVOICE"
+        )
+      };
+    }
+    const draft = await this.firstByRemoteId<{
+      invoice_urls?: string[] | null;
+    }>("drafts", remoteId);
+    // `invoice_urls` lists a draft's supporting files too (verified live).
+    return draft
+      ? {
+          id: draft.id,
+          isDraft: true,
+          files: (draft.invoice_urls ?? []).length
+        }
+      : null;
+  }
+
+  /**
+   * Attach a file to a bill. Ramp takes one INVOICE per bill and any number of
+   * FILEs, and has no endpoint to remove either. It documents no idempotency
+   * key for this call, so a repeat is a second copy: after a lost answer, look
+   * at the bill's files before you call again.
+   *
+   * @throws {RampAttachmentRefusedError} When Ramp refuses the file itself.
+   */
+  uploadBillAttachment(
+    bill: Pick<RampAttachmentBill, "id" | "isDraft">,
+    args: { file: Blob; name: string; type: RampAttachmentType }
+  ): Promise<{ id?: string }> {
+    return this.uploadAttachment(
+      `/developer/v1/bills/${bill.isDraft ? "drafts/" : ""}${bill.id}/attachments`,
+      args
+    );
+  }
+
+  /**
+   * The request behind a purchase order, which is where Ramp keeps the order's
+   * files; null when the order is gone (archived). Ramp has no lookup for it:
+   * the order's `spend_request_id` is not its id (verified live), so the list
+   * is searched for the order around the time both were created.
+   *
+   * @throws When the order exists and Ramp lists no request for it.
+   */
+  async findPurchaseOrderRequestId(
+    rampOrderId: string
+  ): Promise<string | null> {
+    let order: { created_at: string };
+    try {
+      order = await this.request(
+        "GET",
+        `/developer/v1/purchase-orders/${rampOrderId}`
+      );
+    } catch (err) {
+      if (err instanceof RampApiError && err.status === 404) return null;
+      throw err;
+    }
+    const created = parseAbsolute(order.created_at, "UTC");
+    const search = {
+      unified_spend_request_types: "PURCHASE_ORDER",
+      from_created_at: created.subtract({ days: 1 }).toAbsoluteString(),
+      to_created_at: created.add({ days: 1 }).toAbsoluteString(),
+      page_size: RAMP_PAGE_SIZE
+    };
+    type Row = {
+      id: string;
+      purchase_order?: { id?: string } | null;
+      existing_spend_request?: unknown;
+    };
+    let start: string | undefined;
+    while (true) {
+      const page = await this.request<unknown>(
+        "GET",
+        "/developer/v1/unified-requests",
+        { searchParams: { ...search, start } }
+      );
+      const rows = rowsOf<Row>(page);
+      // A request to change the order names the order too, and the request it
+      // changes.
+      const match = rows.find(
+        (row) =>
+          row.purchase_order?.id === rampOrderId && !row.existing_spend_request
+      );
+      if (match) return match.id;
+      const last = rows.at(-1)?.id;
+      if (rows.length < RAMP_PAGE_SIZE || !last || last === start) {
+        throw new Error("Ramp lists no request for this purchase order");
+      }
+      start = last;
+    }
+  }
+
+  /**
+   * The files on a request.
+   *
+   * @throws When Ramp answers with no list: read as empty, it would let a
+   * repeated upload leave a second copy.
+   */
+  async listRequestAttachments(
+    requestId: string
+  ): Promise<Array<{ id: string; filename: string }>> {
+    const page = await this.request<unknown>(
+      "GET",
+      `/developer/v1/unified-requests/${requestId}/attachments`
+    );
+    return rowsOf<{ id: string; filename: string }>(page);
+  }
+
+  /**
+   * Attach a file to a request (`RAMP_REQUEST_ATTACHMENT_TYPE`). Ramp documents
+   * that a request endpoint rejects a reused key instead of replaying its
+   * answer, so a key made from the file would lock out one whose first upload
+   * failed. A repeat is a second copy: after a lost answer, look at
+   * `listRequestAttachments` before you call again.
+   *
+   * @throws {RampAttachmentRefusedError} When Ramp refuses the file itself.
+   */
+  uploadRequestAttachment(
+    requestId: string,
+    args: { file: Blob; name: string }
+  ): Promise<{ id?: string }> {
+    return this.uploadAttachment(
+      `/developer/v1/unified-requests/${requestId}/attachments`,
+      { ...args, type: RAMP_REQUEST_ATTACHMENT_TYPE },
+      // Required here, and under another name than on every other endpoint.
+      { "X-Idempotency-Key": randomUUID() }
+    );
+  }
+
+  private async uploadAttachment(
+    path: string,
+    args: { file: Blob; name: string; type: string },
+    headers?: Record<string, string>
+  ): Promise<{ id?: string }> {
+    const body = new FormData();
+    body.append("attachment_type", args.type);
+    body.append("file", args.file, args.name);
+    // First, because a revoked connection answers the token request with a 400
+    // too, and that says nothing about the file.
+    await this.getAccessToken();
+    try {
+      return await this.request<{ id?: string }>("POST", path, {
+        body,
+        headers,
+        timeoutMs: RAMP_UPLOAD_TIMEOUT_MS
+      });
+    } catch (err) {
+      if (
+        err instanceof RampApiError &&
+        ATTACHMENT_REFUSED_STATUSES.includes(err.status)
+      ) {
+        throw new RampAttachmentRefusedError(err.message);
+      }
+      throw err;
+    }
   }
 
   // ---- Webhooks ----
