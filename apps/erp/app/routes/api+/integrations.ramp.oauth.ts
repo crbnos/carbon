@@ -47,7 +47,10 @@ function readRampCallback(searchParams: URLSearchParams): RampCallback {
       error: params.error,
       errorDescription: params.error_description
     });
-    return { error: "denied" };
+    // The Ramp app lacks a scope Carbon asked for.
+    return {
+      error: params.error === "invalid_scope" ? "missing-scope" : "denied"
+    };
   }
   const parsed = oAuthCallbackSchema.safeParse(params);
   if (!parsed.success) {

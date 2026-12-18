@@ -4031,6 +4031,7 @@ const SYNC_ENTITY_READABLE_ID_SOURCES: Record<
   payment: { table: "payment", column: "paymentId" },
   charge: { table: "charge", column: "chargeId" },
   reimbursement: { table: "reimbursement", column: "reimbursementId" },
+  attachment: { table: "document", column: "name" },
   journalEntry: { table: "journal", column: "journalEntryId" },
   // One table, two entity types — the sweep splits `memo` by party.
   creditMemo: { table: "memo", column: "memoId" },
@@ -4141,6 +4142,9 @@ export async function getSyncOperationReadableIds(
       if (lookupId.endsWith(JOURNAL_REVERSAL_SUFFIX)) {
         lookupId = lookupId.slice(0, -JOURNAL_REVERSAL_SUFFIX.length);
       }
+    } else if (operation.entityType === "attachment") {
+      // `<document id>:<Ramp bill id>`: a file has a row for each of its bills.
+      lookupId = lookupId.split(":")[0]!;
     } else if (lookupId.includes(":")) {
       // A pulled payment's composite remote id — no Carbon row behind it.
       continue;

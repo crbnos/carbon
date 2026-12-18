@@ -60,6 +60,9 @@ describe("isRampFamilyOperation", () => {
     expect(isRampFamilyOperation("paymentRequest", "push-to-accounting")).toBe(
       true
     );
+    expect(isRampFamilyOperation("attachment", "push-to-accounting")).toBe(
+      true
+    );
     expect(isRampFamilyOperation("bill", "push-to-accounting")).toBe(false);
     expect(isRampFamilyOperation("purchaseOrder", "push-to-accounting")).toBe(
       false

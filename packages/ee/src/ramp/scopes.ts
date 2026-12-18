@@ -83,6 +83,15 @@ export const RAMP_PUSH_ONLY_SCOPES = [
 ] as const;
 
 /**
+ * For the files of purchase orders. Ramp takes a file on the request behind an
+ * order, not on the order itself.
+ */
+const RAMP_ORDER_FILE_SCOPES = [
+  "unified_requests:read",
+  "unified_requests:write"
+] as const;
+
+/**
  * Legacy alias. The stored client-credentials path predates modes and is always
  * provider-shaped; new code should name the mode.
  */
@@ -108,18 +117,44 @@ export const RAMP_PUSH_ONLY_OAUTH_SCOPES = [
   "offline_access"
 ] as const;
 
-/**
- * The scopes a push-only switch needs, by its stored name. A connect asks for
- * them only while the switch is stored on (the mode's `settingScopes`), and a
- * grant needs them only then. An install connected with the switch off is
- * unchanged, also when its own Ramp app was set up without the scope; turning
- * the switch on takes a reconnect.
- */
-export const RAMP_PUSH_ONLY_SWITCH_SCOPES = {
-  pullOrderCardReceipts: ["receipts:read"]
-} as const;
+type RampMode = "provider" | "push-only";
 
-type RampPushOnlySwitch = keyof typeof RAMP_PUSH_ONLY_SWITCH_SCOPES;
+/**
+ * The scopes a switch needs, by mode and by the switch's stored name. A connect
+ * asks for them only while the switch is stored on (the mode's
+ * `settingScopes`), and a grant needs them only then. An install connected with
+ * the switch off is unchanged, also when its own Ramp app was set up without
+ * the scope; turning the switch on takes a reconnect.
+ */
+export const RAMP_SWITCH_SCOPES = {
+  provider: {
+    pushPurchaseOrderFiles: RAMP_ORDER_FILE_SCOPES
+  },
+  "push-only": {
+    pullOrderCardReceipts: ["receipts:read"],
+    pushPurchaseOrderFiles: RAMP_ORDER_FILE_SCOPES
+  }
+} as const satisfies Record<RampMode, Record<string, readonly string[]>>;
+
+function isStoredOn(value: unknown): boolean {
+  return value === true || value === "true";
+}
+
+/**
+ * The scopes a connect asks Ramp for: the mode's, and those of its switches
+ * stored on. What a grant that names no scopes received (RFC 6749 §3.3).
+ *
+ * @param stored - The install's stored settings, if it has an install.
+ */
+export function rampConnectScopes(mode: RampMode, stored: unknown): string[] {
+  const settings = (stored ?? {}) as Record<string, unknown>;
+  const base =
+    mode === "push-only" ? RAMP_PUSH_ONLY_OAUTH_SCOPES : RAMP_OAUTH_SCOPES;
+  const turnedOn = Object.entries(RAMP_SWITCH_SCOPES[mode]).flatMap(
+    ([name, scopes]) => (isStoredOn(settings[name]) ? scopes : [])
+  );
+  return [...new Set([...base, ...turnedOn])];
+}
 
 /**
  * The scopes a mode needs that the grant lacks. A grant with no scopes
@@ -129,21 +164,27 @@ type RampPushOnlySwitch = keyof typeof RAMP_PUSH_ONLY_SWITCH_SCOPES;
  * count only while it is on.
  */
 export function missingRampScopes(
-  mode: "provider" | "push-only",
+  mode: RampMode,
   granted: readonly string[] | undefined,
-  switches: Partial<Record<RampPushOnlySwitch, boolean>> = {}
+  switches: Partial<Record<string, boolean>> = {}
 ): string[] {
   if (!granted?.length) return [];
   const have = new Set(granted);
-  const required: readonly string[] =
-    mode === "push-only"
-      ? [
-          ...RAMP_PUSH_ONLY_SCOPES,
-          ...Object.entries(RAMP_PUSH_ONLY_SWITCH_SCOPES).flatMap(
-            ([name, scopes]) =>
-              switches[name as RampPushOnlySwitch] ? scopes : []
-          )
-        ]
-      : RAMP_PROVIDER_SCOPES;
-  return required.filter((scope) => !have.has(scope));
+  const required = new Set<string>([
+    ...(mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES),
+    ...Object.entries(RAMP_SWITCH_SCOPES[mode]).flatMap(([name, scopes]) =>
+      switches[name] ? scopes : []
+    )
+  ]);
+  return [...required].filter((scope) => !have.has(scope));
+}
+
+/**
+ * Whether the grant lets Carbon send the files of purchase orders. A grant with
+ * no scopes recorded is older than these, so it does not.
+ */
+export function canSendRampOrderFiles(
+  granted: readonly string[] | undefined
+): boolean {
+  return RAMP_ORDER_FILE_SCOPES.every((scope) => granted?.includes(scope));
 }
