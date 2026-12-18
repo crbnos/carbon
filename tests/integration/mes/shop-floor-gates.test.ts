@@ -2,17 +2,25 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// The shop-floor gates on a live database: step order on a timer Start and a
-// kanban Start scan, a paused job on a kanban Start scan, and the pause reason
-// on a timer End. The operation has a
+// The shop-floor gates on a live database: step order on a timer Start, a
+// kanban Start scan and any status move to In Progress or Done (MES Mark as
+// Done, the ERP's status menu), a paused job on a kanban Start scan and an ERP
+// move to In Progress, and the pause reason on a timer End. The operation has a
 // "Prepare" step before it (`mesFloor`, `later`). `interceptErpPostings`
 // stands in for the ERP's posting endpoint (HTTP).
 
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { startOperationByScan } from "@mes/services/kanban-scan.server";
+import {
+  finishJobOperation,
+  insertProductionQuantity,
+  insertReworkQuantity
+} from "@mes/services/operations.service";
 import { productionEventAction } from "@mes/services/production-event.server";
+import { insertProductionQuantityIfCurrent } from "@mes/services/production-quantity.server";
 import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
+import { handlesOf } from "@tests/helpers/handles";
 import { mesFloor } from "@tests/helpers/mes-floor";
 import {
   backendPid,
@@ -20,6 +28,11 @@ import {
 } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
+import { issueMaterial } from "~/modules/inventory/inventory.service";
+import * as production from "~/modules/production/production.server";
+import { invokePosting } from "~/modules/shared/shared.service";
+
+const JOBS = { "production.jobs": "all" } as const;
 
 type Client = Parameters<typeof productionEventAction>[0]["client"];
 
@@ -109,6 +122,7 @@ async function gates(
   return {
     op,
     jobId: floor.jobId,
+    unit: floor.unit,
     deps,
     caller,
     start: (fields: Record<string, string> = {}) =>
@@ -393,4 +407,171 @@ test("a pause reason in use cannot be deleted", async ({ client, company }) => {
       .where("companyId", "=", company.companyId)
       .execute()
   ).rejects.toMatchObject({ code: "23503" });
+});
+
+const statusOf = (company: Company, id: string) =>
+  company.db
+    .selectFrom("jobOperation")
+    .select("status")
+    .where("id", "=", id)
+    .where("companyId", "=", company.companyId)
+    .executeTakeFirstOrThrow()
+    .then((row) => row.status);
+
+test.for(["In Progress", "Done"] as const)(
+  "the ERP refuses moving an operation to %s out of step order under Block, and changes nothing",
+  async (status, { as, client, company }) => {
+    const scene = await gates(client, company, { policy: "Block" });
+    const before = await statusOf(company, scene.op);
+    expect(
+      await production.setJobOperationStatus(as.employee(JOBS), {
+        id: scene.op,
+        status
+      })
+    ).toBeRefused({ category: "rule", message: 'Finish "Prepare" first' });
+    expect(await statusOf(company, scene.op)).toBe(before);
+  }
+);
+
+test("the ERP marks an operation Done under Block once its earlier step is Done, and again as a no-op", async ({
+  as,
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, {
+    policy: "Block",
+    predecessorStatus: "Done"
+  });
+  const done = () =>
+    production.setJobOperationStatus(as.employee(JOBS), {
+      id: scene.op,
+      status: "Done"
+    });
+  expect(await done()).toBeOk();
+  expect(await done()).toBeOk();
+  expect(await statusOf(company, scene.op)).toBe("Done");
+});
+
+test("the ERP refuses moving an operation of a paused job to In Progress", async ({
+  as,
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { jobStatus: "Paused" });
+  const before = await statusOf(company, scene.op);
+  expect(
+    await production.setJobOperationStatus(as.employee(JOBS), {
+      id: scene.op,
+      status: "In Progress"
+    })
+  ).toBeRefused({
+    category: "rule",
+    message:
+      "This job is paused. No time can be logged on it until it's resumed."
+  });
+  expect(await statusOf(company, scene.op)).toBe(before);
+});
+
+test("MES Mark as Done refuses an operation out of step order under Block, and changes nothing", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { policy: "Block" });
+  const before = await statusOf(company, scene.op);
+  const finished = await finishJobOperation(scene.deps, {
+    jobOperationId: scene.op,
+    ...scene.caller
+  });
+  expect(finished).toMatchObject({
+    status: 422,
+    error: { message: 'Finish "Prepare" first' }
+  });
+  expect(await statusOf(company, scene.op)).toBe(before);
+});
+
+const quantitiesOf = (company: Company, id: string) =>
+  company.db
+    .selectFrom("productionQuantity")
+    .select(["type", "quantity"])
+    .where("jobOperationId", "=", id)
+    .where("companyId", "=", company.companyId)
+    .execute();
+
+// Reaching the target sets an operation Done (the quantity interceptor), so a
+// good or rework quantity meets step order as Done does.
+test.for(["Production", "Rework"] as const)(
+  "the ERP refuses a %s quantity out of step order under Block, and records nothing",
+  async (type, { as, client, company }) => {
+    const scene = await gates(client, company, { policy: "Block" });
+    expect(
+      await production.createProductionQuantity(as.employee(JOBS), {
+        jobOperationId: scene.op,
+        type,
+        quantity: 3
+      })
+    ).toBeRefused({ category: "rule", message: 'Finish "Prepare" first' });
+    expect(await quantitiesOf(company, scene.op)).toEqual([]);
+  }
+);
+
+test("the MES refuses a good or rework quantity out of step order under Block, and records nothing", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { policy: "Block" });
+  const row = {
+    jobOperationId: scene.op,
+    quantity: 3,
+    companyId: company.companyId,
+    createdBy: USER
+  };
+  const refused = { status: 422, error: { message: 'Finish "Prepare" first' } };
+  expect(await insertProductionQuantity(scene.deps, row)).toMatchObject(
+    refused
+  );
+  expect(await insertReworkQuantity(scene.deps, row)).toMatchObject(refused);
+  expect(await insertProductionQuantityIfCurrent(company.db, row, 0)).toEqual({
+    refused: 'Finish "Prepare" first'
+  });
+  expect(await quantitiesOf(company, scene.op)).toEqual([]);
+});
+
+test("the MES records a good quantity under Block once the earlier step is Done", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, {
+    policy: "Block",
+    predecessorStatus: "Done"
+  });
+  const inserted = await insertProductionQuantity(scene.deps, {
+    jobOperationId: scene.op,
+    quantity: 1,
+    companyId: company.companyId,
+    createdBy: USER
+  });
+  expect(inserted.error).toBeNull();
+  expect(await quantitiesOf(company, scene.op)).toMatchObject([
+    { type: "Production" }
+  ]);
+});
+
+test("a serial unit's completion posting is refused out of step order under Block, and records nothing", async ({
+  client,
+  company
+}) => {
+  const scene = await gates(client, company, { policy: "Block" });
+  const { error } = await invokePosting(
+    handlesOf(company.ctx),
+    "issue",
+    {
+      type: "jobOperationSerialComplete",
+      trackedEntityId: scene.unit(1),
+      quantity: 1,
+      jobOperationId: scene.op
+    },
+    issueMaterial
+  );
+  expect(error).toMatchObject({ message: 'Finish "Prepare" first' });
+  expect(await quantitiesOf(company, scene.op)).toEqual([]);
 });

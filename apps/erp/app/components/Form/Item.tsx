@@ -231,6 +231,13 @@ const Item = ({
   const selectTypeModal = useDisclosure();
   const newItem = useDrawerItem<ItemType | "Item">();
   const [created, setCreated] = useState<string>("");
+  // The type picked in the create modal. Held here rather than read back from
+  // `type`, because most "Item" pickers don't pass onTypeChange.
+  const [createType, setCreateType] = useState<ItemType | "Item">(type);
+  const openSelectType = () => {
+    setCreateType(type);
+    selectTypeModal.onOpen();
+  };
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const { getInputProps, error, isOptional: fieldIsOptional } = useField(name);
@@ -296,7 +303,7 @@ const Item = ({
     onCreate: () => {
       setCreated("");
       if (type === "Item") {
-        selectTypeModal.onOpen();
+        openSelectType();
       } else {
         newItem.open(type);
       }
@@ -370,7 +377,7 @@ const Item = ({
             emptyMessage={emptyMessage}
             onCreateOption={(option) => {
               if (type === "Item") {
-                selectTypeModal.onOpen();
+                openSelectType();
                 setCreated(option);
               } else {
                 newItem.open(type);
@@ -516,9 +523,10 @@ const Item = ({
                     key={option}
                     leftIcon={<MethodItemTypeIcon type={option} />}
                     className="flex w-full"
-                    variant={type === option ? "primary" : "secondary"}
+                    variant={createType === option ? "primary" : "secondary"}
                     size="lg"
                     onClick={() => {
+                      setCreateType(option);
                       // Same contravariance cast as the dropdown emit above.
                       onTypeChange?.(option as MethodItemType);
                       setTimeout(() => {
@@ -542,10 +550,10 @@ const Item = ({
             </Button>
             <Button
               ref={submitRef}
-              isDisabled={type === "Item"}
+              isDisabled={createType === "Item"}
               onClick={() => {
                 selectTypeModal.onClose();
-                newItem.open(type);
+                newItem.open(createType);
               }}
             >
               <Trans>Create</Trans>
