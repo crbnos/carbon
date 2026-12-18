@@ -163,7 +163,7 @@ const PartialIdTagPDF = ({
               "quantity",
               margin,
               layout.quantityY,
-              layout.quantitySize,
+              texts.quantitySize,
               texts.quantity,
               { bold: true }
             )}

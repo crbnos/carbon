@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 import {
   formatPartialIdTagStamp,
   generatePartialIdTagZPL,
-  type PartialIdTagLabelItem
+  getPartialIdTagLayout,
+  type PartialIdTagLabelItem,
+  partialIdTagTexts
 } from "./PartialIdTagZPL";
 
 const baseUrl = "https://mes.carbon.ms";
@@ -39,6 +41,18 @@ const size = (id: string): LabelSize => {
 
 const zplOf = (overrides: Partial<PartialIdTagLabelItem> = {}) =>
   generatePartialIdTagZPL({ ...item, ...overrides }, size("label4x6"), baseUrl);
+
+/** An all-black logo graphic, `rowBytes` x 8 dots wide and `rows` high. */
+const blackGraphic = (rowBytes: number, rows: number) =>
+  `^GFA,${rowBytes * rows},${rowBytes * rows},${rowBytes},${"FF".repeat(rowBytes * rows)}`;
+
+const logoFieldOf = (gfa: string) => {
+  const zpl = generatePartialIdTagZPL(item, size("label4x6"), baseUrl, {
+    gfa,
+    widthDots: 16
+  });
+  return /\^FO24,24(\^GFA,[^^]+)\^FS/.exec(zpl)?.[1];
+};
 
 describe("generatePartialIdTagZPL", () => {
   it("prints one QR code that opens the tag in the MES", () => {
@@ -80,6 +94,48 @@ describe("generatePartialIdTagZPL", () => {
       baseUrl
     );
     expect(zpl).toContain(header);
+  });
+});
+
+describe("the tag's quantity and logo", () => {
+  // The column left of the QR code is 2.14" wide, and a character is 0.55 of
+  // the font's height: "200,000 EA" (10 characters) fits at 0.38", not 0.39".
+  it.each([
+    ["500", 0.5, 102],
+    ["200,000", 0.38, 77],
+    ["12,345,678.5", 0.35, 71]
+  ])(
+    "prints the quantity whole, at the largest font that fits the column (%s EA)",
+    (quantity, inches, dotsAt203) => {
+      const texts = partialIdTagTexts(
+        { ...item, quantity },
+        getPartialIdTagLayout(4, 6)
+      );
+      expect({ quantity: texts.quantity, size: texts.quantitySize }).toEqual({
+        quantity: `${quantity} EA`,
+        size: inches
+      });
+      expect(zplOf({ quantity })).toContain(
+        `^A0N,${dotsAt203},${dotsAt203}^FH^FD${quantity} EA^FS`
+      );
+    }
+  );
+
+  // The logo box is 1.2" x 0.36": 244 x 73 dots at 203 dpi. A 16 x 400 logo
+  // shrinks to 73 rows, 16 x 73 / 400 = 2 dots wide: one byte, C0, a row.
+  it("keeps a tall logo inside its box", () => {
+    expect(logoFieldOf(blackGraphic(2, 400))).toBe(
+      `^GFA,73,73,1,${"C0".repeat(73)}`
+    );
+  });
+
+  it("prints a logo that fits its box as it is", () => {
+    expect(logoFieldOf(blackGraphic(2, 16))).toBe(blackGraphic(2, 16));
+  });
+
+  // A compressed graphic has no rows to count, so its height is unknown.
+  it("leaves out a logo graphic it cannot read, rather than print it past its box", () => {
+    expect(logoFieldOf("^GFA,800,12,2,:Z64:eJzLz8sDAAAA//8=")).toBeUndefined();
   });
 });
 
