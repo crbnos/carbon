@@ -27,9 +27,7 @@ import {
   CardHeader,
   CardTitle,
   Heading,
-  HStack,
   ScrollArea,
-  Switch,
   toast,
   VStack
 } from "@carbon/react";
@@ -44,6 +42,7 @@ import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
 import { EmailRecipients, FormGroup, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
+import { SettingToggle } from "~/components/SettingToggle";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
@@ -448,35 +447,13 @@ export default function InvoicingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {arAddressEnabled ? (
-                    <Trans>Centralized billing is enabled</Trans>
-                  ) : (
-                    <Trans>Centralized billing is disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {arAddressEnabled ? (
-                    <Trans>
-                      AR invoices are routed to a single billing address.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to route all AR invoices to a single billing
-                      address.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Centralized Billing Address`}
-                checked={arAddressEnabled}
-                onCheckedChange={handleArAddressToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Use one billing address`}
+              help={t`When on, all customer invoices use the single billing address you set below.`}
+              checked={arAddressEnabled}
+              onCheckedChange={handleArAddressToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
         {arAddressEnabled && (

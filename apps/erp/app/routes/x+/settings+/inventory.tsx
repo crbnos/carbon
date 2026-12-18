@@ -23,11 +23,8 @@ import {
   CardHeader,
   CardTitle,
   ChoiceSelect,
-  HStack,
   ScrollArea,
-  Switch,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { redirect } from "@carbon/utils/redirect";
@@ -47,6 +44,7 @@ import { useLoaderData } from "react-router";
 import { z } from "zod";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggle } from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   incompletePickingListPolicyValidator,
@@ -206,16 +204,10 @@ export default function InventorySettingsRoute() {
           saved={companySettings.receiptQuantitiesStartAtZero}
           title={t`Start Receipt Quantities at Zero`}
           description={t`Choose what a new receipt fills in as each line's received quantity: what is still to receive, or zero so the receiver enters what actually arrived.`}
-          on={{
-            status: t`Received quantities start at zero`,
-            detail: t`Enter the quantity on each line that arrived. A line left at zero is not received when the receipt is posted.`,
-            toast: t`Receipt quantities now start at zero`
-          }}
-          off={{
-            status: t`Received quantities start at the quantity to receive`,
-            detail: t`Enable to make receivers enter the quantity on each line instead of confirming the quantity still to receive.`,
-            toast: t`Receipt quantities now start at the quantity to receive`
-          }}
+          label={t`Start received quantities at zero`}
+          help={t`When on, receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive.`}
+          onSaved={t`Receipt quantities now start at zero`}
+          offSaved={t`Receipt quantities now start at the quantity to receive`}
         />
 
         <SettingToggleCard
@@ -223,16 +215,10 @@ export default function InventorySettingsRoute() {
           saved={companySettings.receiptBatchNumbersFromPurchaseOrder}
           title={t`Generate Batch Numbers from the Purchase Order`}
           description={t`Number each batch received against a purchase order with the purchase order and the day it was received, such as PO000123-20261116. A second delivery on the same day gets -2.`}
-          on={{
-            status: t`Batch numbers are generated`,
-            detail: t`New purchase order receipts fill in batch numbers. Receivers can still change them before posting.`,
-            toast: t`Receipt batch numbers are now generated`
-          }}
-          off={{
-            status: t`Batch numbers are entered by hand`,
-            detail: t`Enable to fill in each purchase order receipt's batch numbers instead of typing them.`,
-            toast: t`Receipt batch numbers are now entered by hand`
-          }}
+          label={t`Generate batch numbers`}
+          help={t`When on, new purchase order receipts fill in batch numbers, and receivers can still change them. When off, receivers type them.`}
+          onSaved={t`Receipt batch numbers are now generated`}
+          offSaved={t`Receipt batch numbers are now entered by hand`}
         />
 
         <SettingsSectionHeader>
@@ -387,8 +373,6 @@ export default function InventorySettingsRoute() {
   );
 }
 
-type ToggleState = { status: string; detail: string; toast: string };
-
 // A receiving switch saved on change. Each has its own fetcher, so saving one
 // never disables another.
 function SettingToggleCard({
@@ -396,8 +380,10 @@ function SettingToggleCard({
   saved,
   title,
   description,
-  on,
-  off
+  label,
+  help,
+  onSaved,
+  offSaved
 }: {
   intent:
     | "receiptQuantitiesStartAtZero"
@@ -405,17 +391,18 @@ function SettingToggleCard({
   saved: boolean;
   title: string;
   description: string;
-  on: ToggleState;
-  off: ToggleState;
+  label: string;
+  help?: string;
+  onSaved: string;
+  offSaved: string;
 }) {
   const fetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       const value = data?.[intent];
-      if (value !== undefined) toast.success(value ? on.toast : off.toast);
+      if (value !== undefined) toast.success(value ? onSaved : offSaved);
     }
   });
   const enabled = useSavedToggle(fetcher, intent, saved);
-  const state = enabled ? on : off;
 
   return (
     <Card>
@@ -424,25 +411,18 @@ function SettingToggleCard({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
-        <HStack className="justify-between items-center">
-          <VStack className="items-start" spacing={1}>
-            <span className="font-medium">{state.status}</span>
-            <span className="text-sm text-muted-foreground">
-              {state.detail}
-            </span>
-          </VStack>
-          <Switch
-            aria-label={title}
-            checked={enabled}
-            onCheckedChange={(checked) =>
-              fetcher.submit(
-                { intent, enabled: checked.toString() },
-                { method: "POST" }
-              )
-            }
-            disabled={fetcher.state !== "idle"}
-          />
-        </HStack>
+        <SettingToggle
+          label={label}
+          help={help}
+          checked={enabled}
+          onCheckedChange={(checked) =>
+            fetcher.submit(
+              { intent, enabled: checked.toString() },
+              { method: "POST" }
+            )
+          }
+          disabled={fetcher.state !== "idle"}
+        />
       </CardContent>
     </Card>
   );

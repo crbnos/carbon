@@ -24,30 +24,13 @@ export function PlanningPurchaseOrderApprovalCard({
           a line on one by hand sends it back through approval.
         </Trans>
       }
-      ariaLabel={t`Skip approval for planning purchase orders`}
+      label={t`Skip approval for planning orders`}
+      help={t`When on, a purchase order from Material Planning is released as soon as it is finalized. When off, it needs approval like any other purchase order.`}
       field="skipApprovalForPlanningPurchaseOrders"
       intent="setPlanningPurchaseOrderApproval"
       value={skipApprovalForPlanningPurchaseOrders}
-      on={{
-        label: <Trans>Planning purchase orders skip approval</Trans>,
-        detail: (
-          <Trans>
-            An order raised from Material Planning is released as soon as it is
-            finalized, without an approval request.
-          </Trans>
-        ),
-        saved: t`Planning purchase orders skip approval`
-      }}
-      off={{
-        label: <Trans>Planning purchase orders need approval</Trans>,
-        detail: (
-          <Trans>
-            An order raised from Material Planning follows the same approval
-            rule as any other purchase order.
-          </Trans>
-        ),
-        saved: t`Planning purchase orders need approval`
-      }}
+      onSaved={t`Planning purchase orders skip approval`}
+      offSaved={t`Planning purchase orders need approval`}
     />
   );
 }

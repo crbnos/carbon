@@ -22,29 +22,13 @@ export function CalendarWeeksCard({
           Demand Forecasts are numbered.
         </Trans>
       }
-      ariaLabel={t`Number weeks by calendar week`}
+      label={t`Number weeks by calendar week`}
+      help={t`When on, each week shows its week of the year: Week 44, Week 45. When off, weeks count from today: Present Week, Week 2.`}
       field="useCalendarWeeks"
       intent="setCalendarWeeks"
       value={useCalendarWeeks}
-      on={{
-        label: <Trans>Number weeks by calendar week</Trans>,
-        detail: (
-          <Trans>
-            Each week is headed with its ISO 8601 week of the year: Week 44,
-            Week 45, Week 46.
-          </Trans>
-        ),
-        saved: t`Weeks are numbered by calendar week`
-      }}
-      off={{
-        label: <Trans>Number weeks from the present week</Trans>,
-        detail: (
-          <Trans>
-            Weeks are counted from today: Present Week, Week 2, Week 3.
-          </Trans>
-        ),
-        saved: t`Weeks are numbered from the present week`
-      }}
+      onSaved={t`Weeks are numbered by calendar week`}
+      offSaved={t`Weeks are numbered from the present week`}
     />
   );
 }

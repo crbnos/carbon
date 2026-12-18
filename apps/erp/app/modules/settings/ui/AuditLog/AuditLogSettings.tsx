@@ -12,7 +12,6 @@ import {
   CardHeader,
   CardTitle,
   HStack,
-  Switch,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -20,6 +19,7 @@ import { memo, useCallback } from "react";
 import { LuDownload } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { DateTime } from "~/components";
+import { SettingToggle } from "~/components/SettingToggle";
 
 type AuditLogSettingsProps = {
   enabled: boolean;
@@ -75,39 +75,23 @@ const AuditLogSettings = memo(
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {enabled ? (
-                    <Trans>Audit logging is enabled</Trans>
-                  ) : (
-                    <Trans>Audit logging is disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {controlled ? (
-                    <Trans>
-                      Required in a controlled environment — audit logging
-                      cannot be turned off.
-                    </Trans>
-                  ) : enabled ? (
-                    <Trans>
-                      All changes to auditable entities are being recorded.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to start tracking changes to your data.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Audit logging`}
+            <VStack className="items-start" spacing={1}>
+              <SettingToggle
+                label={t`Record changes`}
+                help={t`When on, every change to invoices, orders, customers, suppliers and other key records is recorded. When off, nothing new is recorded.`}
                 checked={enabled}
                 onCheckedChange={handleToggle}
                 disabled={isToggling || controlled}
               />
-            </HStack>
+              {controlled && (
+                <span className="text-sm text-muted-foreground">
+                  <Trans>
+                    Required in a controlled environment — audit logging cannot
+                    be turned off.
+                  </Trans>
+                </span>
+              )}
+            </VStack>
           </CardContent>
         </Card>
 

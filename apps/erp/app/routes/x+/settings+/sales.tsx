@@ -24,7 +24,6 @@ import {
   HStack,
   Label,
   ScrollArea,
-  Switch,
   toast,
   VStack
 } from "@carbon/react";
@@ -39,6 +38,7 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggle } from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   customerPartNumberDisplaySettingsValidator,
@@ -254,37 +254,13 @@ export default function SalesSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requireCustomerContactAndLocation ? (
-                    <Trans>A customer contact and location are required</Trans>
-                  ) : (
-                    <Trans>A customer contact and location are optional</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {requireCustomerContactAndLocation ? (
-                    <Trans>
-                      Quotes, orders and invoices are blocked until the customer
-                      has a contact with an email address and a location with a
-                      country.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to block issuing or posting for a customer with no
-                      contact or no location.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require a Customer Contact and Location`}
-                checked={requireCustomerContactAndLocation}
-                onCheckedChange={handleRequireCustomerContactToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Require a contact and location`}
+              help={t`When on, quotes, orders and invoices can't be sent or posted until the customer has a contact with an email and a location with a country.`}
+              checked={requireCustomerContactAndLocation}
+              onCheckedChange={handleRequireCustomerContactToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -302,23 +278,13 @@ export default function SalesSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requireCustomerContactEmail ? (
-                    <Trans>An email is required on customer contacts</Trans>
-                  ) : (
-                    <Trans>An email is optional on customer contacts</Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require an Email on Customer Contacts`}
-                checked={requireCustomerContactEmail}
-                onCheckedChange={handleRequireCustomerContactEmailToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Require an email on contacts`}
+              help={t`When on, a customer contact can't be saved without an email.`}
+              checked={requireCustomerContactEmail}
+              onCheckedChange={handleRequireCustomerContactEmailToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -345,36 +311,13 @@ export default function SalesSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {showCustomerReadableIdEnabled ? (
-                    <Trans>Customer IDs are shown</Trans>
-                  ) : (
-                    <Trans>Customer IDs are hidden</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {showCustomerReadableIdEnabled ? (
-                    <Trans>
-                      A readable Customer ID appears on lists, forms and
-                      dropdowns.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to show a readable Customer ID on lists, forms and
-                      dropdowns.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Show Customer IDs`}
-                checked={showCustomerReadableIdEnabled}
-                onCheckedChange={handleShowCustomerReadableIdToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Show customer IDs`}
+              help={t`When on, each customer's readable ID shows on lists, forms and dropdowns.`}
+              checked={showCustomerReadableIdEnabled}
+              onCheckedChange={handleShowCustomerReadableIdToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 

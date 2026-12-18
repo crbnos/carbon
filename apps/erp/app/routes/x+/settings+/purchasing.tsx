@@ -22,12 +22,9 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  HStack,
   Label,
   ScrollArea,
-  Switch,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -41,6 +38,7 @@ import { EmailRecipients, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggle } from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   accountsPayableBillingAddressValidator,
@@ -441,35 +439,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {includeSupplierPartFiles ? (
-                    <Trans>Part files are attached automatically</Trans>
-                  ) : (
-                    <Trans>Part files are attached only when picked</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {includeSupplierPartFiles ? (
-                    <Trans>
-                      Every part file starts ticked; untick any you don't want
-                      to send.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Every part file starts unticked; tick the ones to send.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Attach Part Files Automatically`}
-                checked={includeSupplierPartFiles}
-                onCheckedChange={handleIncludeSupplierPartFilesToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Attach part files automatically`}
+              help={t`When on, every part file starts ticked when you send an RFQ or quote, and you untick the ones you don't want. When off, they start unticked.`}
+              checked={includeSupplierPartFiles}
+              onCheckedChange={handleIncludeSupplierPartFilesToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -490,37 +466,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requireSupplierContactAndLocation ? (
-                    <Trans>A supplier contact and location are required</Trans>
-                  ) : (
-                    <Trans>A supplier contact and location are optional</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {requireSupplierContactAndLocation ? (
-                    <Trans>
-                      Quotes, orders and invoices are blocked until the supplier
-                      has a contact with an email address and a location with a
-                      country.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to block issuing or posting for a supplier with no
-                      contact or no location.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require a Supplier Contact and Location`}
-                checked={requireSupplierContactAndLocation}
-                onCheckedChange={handleRequireSupplierContactToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Require a contact and location`}
+              help={t`When on, quotes, orders and invoices can't be sent or posted until the supplier has a contact with an email and a location with a country.`}
+              checked={requireSupplierContactAndLocation}
+              onCheckedChange={handleRequireSupplierContactToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -538,23 +490,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requireSupplierContactEmail ? (
-                    <Trans>An email is required on supplier contacts</Trans>
-                  ) : (
-                    <Trans>An email is optional on supplier contacts</Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require an Email on Supplier Contacts`}
-                checked={requireSupplierContactEmail}
-                onCheckedChange={handleRequireSupplierContactEmailToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Require an email on contacts`}
+              help={t`When on, a supplier contact can't be saved without an email.`}
+              checked={requireSupplierContactEmail}
+              onCheckedChange={handleRequireSupplierContactEmailToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -572,23 +514,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requirePromisedDate ? (
-                    <Trans>A promised date is required to finalize</Trans>
-                  ) : (
-                    <Trans>A promised date is optional to finalize</Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require a Promised Date to Finalize Purchase Orders`}
-                checked={requirePromisedDate}
-                onCheckedChange={handleRequirePromisedDateToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Require a promised date`}
+              help={t`When on, a purchase order can't be finalized until it has a promised date.`}
+              checked={requirePromisedDate}
+              onCheckedChange={handleRequirePromisedDateToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -606,36 +538,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requireApprovalSignature ? (
-                    <Trans>A signature is required to approve</Trans>
-                  ) : (
-                    <Trans>A signature is optional to approve</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {requireApprovalSignature ? (
-                    <Trans>
-                      An approver with no signature on file is asked to add one
-                      before they approve.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to block approval from anyone with no signature on
-                      file.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require a Signature to Approve Purchase Orders`}
-                checked={requireApprovalSignature}
-                onCheckedChange={handleRequireApprovalSignatureToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Require a signature to approve`}
+              help={t`When on, approvers must add a signature to their profile before they can approve a purchase order.`}
+              checked={requireApprovalSignature}
+              onCheckedChange={handleRequireApprovalSignatureToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -652,35 +561,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {apAddressEnabled ? (
-                    <Trans>Centralized billing is enabled</Trans>
-                  ) : (
-                    <Trans>Centralized billing is disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {apAddressEnabled ? (
-                    <Trans>
-                      AP invoices are routed to a single billing address.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to route all AP invoices to a single billing
-                      address.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Centralized Billing Address`}
-                checked={apAddressEnabled}
-                onCheckedChange={handleApAddressToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Use one billing address`}
+              help={t`When on, all supplier invoices go to the single billing address you set below.`}
+              checked={apAddressEnabled}
+              onCheckedChange={handleApAddressToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
         {apAddressEnabled && (
@@ -816,35 +703,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {leadTimesOnReceiptEnabled ? (
-                    <Trans>Lead time updates are enabled</Trans>
-                  ) : (
-                    <Trans>Lead time updates are disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {leadTimesOnReceiptEnabled ? (
-                    <Trans>
-                      Part lead times update from posted purchase receipts.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to update part lead times from posted purchase
-                      receipts.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Automatic Lead Time Updates`}
-                checked={leadTimesOnReceiptEnabled}
-                onCheckedChange={handleLeadTimesOnReceiptToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Update lead times from receipts`}
+              help={t`When on, a part's lead time is updated each time a purchase receipt is posted.`}
+              checked={leadTimesOnReceiptEnabled}
+              onCheckedChange={handleLeadTimesOnReceiptToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
         <SettingsSectionHeader>
@@ -865,36 +730,13 @@ export default function PurchasingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {showSupplierReadableIdEnabled ? (
-                    <Trans>Supplier IDs are shown</Trans>
-                  ) : (
-                    <Trans>Supplier IDs are hidden</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {showSupplierReadableIdEnabled ? (
-                    <Trans>
-                      A readable Supplier ID appears on lists, forms and
-                      dropdowns.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to show a readable Supplier ID on lists, forms and
-                      dropdowns.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Show Supplier IDs`}
-                checked={showSupplierReadableIdEnabled}
-                onCheckedChange={handleShowSupplierReadableIdToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Show supplier IDs`}
+              help={t`When on, each supplier's readable ID shows on lists, forms and dropdowns.`}
+              checked={showSupplierReadableIdEnabled}
+              onCheckedChange={handleShowSupplierReadableIdToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 

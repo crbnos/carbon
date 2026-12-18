@@ -49,6 +49,7 @@ import {
   Submit
 } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
+import { SettingToggle } from "~/components/SettingToggle";
 import { UpgradeOverlayRow } from "~/components/UpgradeOverlay";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
@@ -393,34 +394,13 @@ export default function AccountingSettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {companySettings.showCurrencyTrailingZeros ? (
-                    <Trans>Trailing zeros are shown</Trans>
-                  ) : (
-                    <Trans>Trailing zeros are hidden</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {companySettings.showCurrencyTrailingZeros ? (
-                    <Trans>
-                      Amounts are padded to their currency's decimal places.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Amounts show only the digits that carry value.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Show Trailing Zeros`}
-                checked={companySettings.showCurrencyTrailingZeros}
-                onCheckedChange={handleTrailingZerosToggle}
-                disabled={fetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Show trailing zeros`}
+              help={t`When on, amounts show every decimal place, like 300.00. When off, they show only what's needed, like 300.`}
+              checked={companySettings.showCurrencyTrailingZeros}
+              onCheckedChange={handleTrailingZerosToggle}
+              disabled={fetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 

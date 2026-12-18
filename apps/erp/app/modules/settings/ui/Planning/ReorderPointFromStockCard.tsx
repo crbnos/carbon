@@ -23,32 +23,13 @@ export function ReorderPointFromStockCard({
           or Maximum Quantity.
         </Trans>
       }
-      ariaLabel={t`Plan reorder-point items from stock levels only`}
+      label={t`Plan from stock levels only`}
+      help={t`When on, only the reorder point and maximum order new supply. Sales orders and job materials are shown but not planned. When off, they are planned too.`}
       field="planReorderPointItemsFromStock"
       intent="setReorderPointFromStock"
       value={planReorderPointItemsFromStock}
-      on={{
-        label: <Trans>Plan from stock levels only</Trans>,
-        detail: (
-          <Trans>
-            Only the reorder point and maximum order new supply. Sales orders,
-            job materials and the demand of parent items are shown but not
-            planned. Demand for a project with its own project stock is still
-            planned.
-          </Trans>
-        ),
-        saved: t`Reorder-point items plan from stock levels only`
-      }}
-      off={{
-        label: <Trans>Plan from stock levels and demand</Trans>,
-        detail: (
-          <Trans>
-            Sales orders, job materials and the demand of parent items take
-            stock down, and the reorder point orders more.
-          </Trans>
-        ),
-        saved: t`Reorder-point items plan from their demand`
-      }}
+      onSaved={t`Reorder-point items plan from stock levels only`}
+      offSaved={t`Reorder-point items plan from their demand`}
     />
   );
 }

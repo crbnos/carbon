@@ -17,8 +17,6 @@ import {
   FormControl,
   FormErrorMessage,
   FormLabel,
-  HStack,
-  Switch,
   toast,
   VStack
 } from "@carbon/react";
@@ -26,6 +24,7 @@ import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Hidden, Submit } from "~/components/Form";
+import { SettingToggle } from "~/components/SettingToggle";
 import { usePermissions } from "~/hooks";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import { sandboxRecipientsValidator } from "~/modules/settings/settings.models";
@@ -75,32 +74,10 @@ export function SandboxCards({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <HStack className="justify-between items-center">
-            <VStack className="items-start" spacing={1}>
-              <span className="font-medium">
-                {enabled ? (
-                  <Trans>This company is a sandbox</Trans>
-                ) : (
-                  <Trans>This company is live</Trans>
-                )}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {enabled ? (
-                  <Trans>
-                    Emails get [Sandbox] in the subject. Stripe sends are off.
-                  </Trans>
-                ) : isCarbonStaff ? (
-                  <Trans>
-                    Enable to send email only to your team and the recipients
-                    you allow.
-                  </Trans>
-                ) : (
-                  <Trans>Only Carbon staff can turn on sandbox mode.</Trans>
-                )}
-              </span>
-            </VStack>
-            <Switch
-              aria-label={t`Sandbox`}
+          <VStack className="items-start" spacing={1}>
+            <SettingToggle
+              label={t`Make this company a sandbox`}
+              help={t`When on, emails go only to your team and the recipients you allow, with [Sandbox] in the subject, and Stripe sends are off.`}
               checked={enabled}
               disabled={!isCarbonStaff || toggle.state !== "idle"}
               onCheckedChange={(checked) =>
@@ -110,7 +87,12 @@ export function SandboxCards({
                 )
               }
             />
-          </HStack>
+            {!isCarbonStaff && (
+              <span className="text-sm text-muted-foreground">
+                <Trans>Only Carbon staff can change this.</Trans>
+              </span>
+            )}
+          </VStack>
         </CardContent>
       </Card>
       {isSandbox ? (

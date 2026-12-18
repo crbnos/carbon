@@ -50,6 +50,7 @@ import { Link, useFetcher, useLoaderData } from "react-router";
 import { z } from "zod";
 import { Hidden, Input, Submit, TextArea } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
+import { SettingToggle } from "~/components/SettingToggle";
 import { UpgradeOverlaySection } from "~/components/UpgradeOverlay";
 import { usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
@@ -396,43 +397,17 @@ export default function Security() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <HStack className="justify-between items-center">
-          <VStack className="items-start" spacing={1}>
-            <span className="font-medium">
-              {CONTROLLED_ENVIRONMENT || requireMfa ? (
-                <Trans>Two-factor authentication is required</Trans>
-              ) : (
-                <Trans>Two-factor authentication is optional</Trans>
-              )}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {CONTROLLED_ENVIRONMENT || requireMfa ? (
-                <Trans>
-                  Everyone must set up an authenticator app before opening this
-                  company.
-                </Trans>
-              ) : (
-                <Trans>
-                  Enable to require an authenticator app before anyone can open
-                  this company.
-                </Trans>
-              )}
-            </span>
-          </VStack>
-          <Switch
-            checked={CONTROLLED_ENVIRONMENT || requireMfa}
-            onCheckedChange={(checked) =>
-              mfaFetcher.submit(
-                { enabled: String(checked) },
-                { method: "post" }
-              )
-            }
-            disabled={
-              CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
-            }
-            aria-label={t`Require two-factor authentication`}
-          />
-        </HStack>
+        <SettingToggle
+          label={t`Require two-factor authentication`}
+          help={t`When on, everyone must set up an authenticator app before they can open this company.`}
+          checked={CONTROLLED_ENVIRONMENT || requireMfa}
+          onCheckedChange={(checked) =>
+            mfaFetcher.submit({ enabled: String(checked) }, { method: "post" })
+          }
+          disabled={
+            CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
+          }
+        />
       </CardContent>
     </Card>
   );

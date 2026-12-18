@@ -22,12 +22,9 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  HStack,
   Label,
   ScrollArea,
-  Switch,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -39,6 +36,7 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import { SettingToggle } from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import { settingsToggle } from "~/modules/settings/settings.models";
 import { GoodsInStorageCard } from "~/modules/settings/ui/Quality";
@@ -357,29 +355,13 @@ export default function QualitySettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {holdEnabled ? (
-                    <Trans>Units with an open issue are on hold</Trans>
-                  ) : (
-                    <Trans>Open issues do not stop work</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  <Trans>
-                    When enabled, units marked Scrap or Return to Supplier stay
-                    blocked after the issue closes.
-                  </Trans>
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Issues: Hold Units`}
-                checked={holdEnabled}
-                onCheckedChange={handleHoldToggle}
-                disabled={holdFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Hold units with an open issue`}
+              help={t`When on, shop floor work stops on a serial unit while an issue linked to it is open. Units marked Scrap or Return to Supplier stay blocked after the issue closes.`}
+              checked={holdEnabled}
+              onCheckedChange={handleHoldToggle}
+              disabled={holdFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
 
@@ -400,34 +382,13 @@ export default function QualitySettingsRoute() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {fourEyesEnabled ? (
-                    <Trans>A different inspector is required</Trans>
-                  ) : (
-                    <Trans>The same person may inspect</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {fourEyesEnabled ? (
-                    <Trans>
-                      Inspecting an item you received shows a warning.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to warn when the inspector also received the item.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Inspections: Require Different Inspector`}
-                checked={fourEyesEnabled}
-                onCheckedChange={handleFourEyesToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
+            <SettingToggle
+              label={t`Require a different inspector`}
+              help={t`When on, a warning shows when the person inspecting an item is the same person who received it.`}
+              checked={fourEyesEnabled}
+              onCheckedChange={handleFourEyesToggle}
+              disabled={toggleFetcher.state !== "idle"}
+            />
           </CardContent>
         </Card>
         <GoodsInStorageCard locations={locations} storageUnits={storageUnits} />

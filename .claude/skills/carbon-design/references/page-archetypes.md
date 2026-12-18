@@ -135,7 +135,7 @@ ScrollArea → VStack py-12 px-4 max-w-[60rem] mx-auto gap-4
   Card [ CardHeader(Title + Description) … Switch on the right → saves instantly + toast ]
 ```
 
-One Card = one independently saved concern (one `intent` each in the route action). A single on/off is a `Switch` / `Boolean bordered` toggle card that autosaves; multi-field groups have a Save footer. Exemplars: `routes/x+/settings+/sales.tsx`, `routes/x+/settings+/inventory.tsx`, `routes/x+/settings+/items.tsx` (toggles), `components/SettingsSectionHeader.tsx`. A toggle's label states the current state plus a one-line consequence (`dd560505c1`).
+One Card = one independently saved concern (one `intent` each in the route action). A single on/off is a `Switch` / `Boolean bordered` toggle card that autosaves; multi-field groups have a Save footer. Exemplars: `routes/x+/settings+/sales.tsx`, `routes/x+/settings+/inventory.tsx`, `routes/x+/settings+/items.tsx` (toggles), `components/SettingsSectionHeader.tsx`. A toggle's label is fixed and never changes with the switch: render it with `components/SettingToggle.tsx`, and say what on and off do in its ⓘ `help`. The switch shows the state; the save toast says what changed.
 
 Company-wide preferences go in Settings (`modules/settings/ui/useSettingsSubmodules.tsx`). Module lookup tables (types, reasons, statuses) go in the module's **Configure** sub-nav group, not in Settings.
 
