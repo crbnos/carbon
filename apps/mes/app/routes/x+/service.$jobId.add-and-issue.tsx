@@ -30,7 +30,9 @@ const addAndIssueValidator = z.object({
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { userId, companyId } = await authorize(request, {
+    "mes.service": "View"
+  });
   const { jobId } = params;
 
   if (!jobId) {

@@ -612,3 +612,52 @@ function* iterateConditions(
     for (let j = 0; j < conds.length; j++) yield conds[j]!;
   }
 }
+
+/**
+ * The work center's rules that block moving a material at a job operation
+ * (an issue, or a return to stock), or null when none does or the operation
+ * has no work center. A warning blocks until `acknowledged`; a block always
+ * does. Shared by the MES's issue and the ERP's `production_issueJobMaterial`.
+ */
+export async function workCenterMaterialBlock(args: {
+  client: EvaluateLinesForSurfaceArgs["client"];
+  companyId: string;
+  userId: string;
+  jobOperationId: string;
+  itemId: string;
+  quantity: number;
+  workCenterId: string | null;
+  surface: "materialIssue" | "materialReceive";
+  acknowledged: boolean;
+}): Promise<EvaluateLinesForSurfaceResult | null> {
+  if (!args.workCenterId) return null;
+  const { jobOperationId, itemId, quantity } = args;
+  const evaluated = await evaluateLinesForSurface({
+    client: args.client,
+    companyId: args.companyId,
+    userId: args.userId,
+    targetType: "workCenter",
+    surface: args.surface,
+    lines: [
+      {
+        lineId: jobOperationId,
+        itemId,
+        workCenterId: args.workCenterId,
+        operation: {
+          id: jobOperationId,
+          itemId,
+          quantity,
+          workInstructionId: null
+        },
+        quantity
+      }
+    ]
+  });
+  if (
+    evaluated.violations.length === 0 ||
+    !isBlocked(evaluated.violations, args.acknowledged)
+  ) {
+    return null;
+  }
+  return evaluated;
+}

@@ -23,6 +23,7 @@ import {
   VERCEL_ENV
 } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import { Edition } from "@carbon/utils/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -184,6 +185,11 @@ export async function erpPostingRequest<K extends MesPostingName>(
       body
     }
   };
+}
+
+/** The `issue` posting as the shared shop-floor writes in @carbon/lib take it. */
+export function issuePosting(caller: Caller): PostIssue {
+  return (input) => erpPosting("issue", caller, input);
 }
 
 /** What a posting reads of the caller's client: its key, and its

@@ -5,13 +5,12 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { issueTrackedMaterial } from "@carbon/lib/production/material-issue";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { erpPosting } from "#/services/erp";
+import { erpPosting, issuePosting } from "#/services/erp";
 import { issueTrackedEntityValidator } from "#/services/models";
-import { abilityBlockRefusal } from "#/services/operations.service";
-import { resolveWorkUnit } from "#/services/work-unit.server";
 
 const log = getLogger("mes");
 
@@ -48,32 +47,51 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  let parentId = parentTrackedEntityId;
-  if (!batchId && jobOperationId) {
-    const serviceRole = getCarbonServiceRole();
-    const work = await resolveWorkUnit({
-      client: serviceRole,
-      companyId,
-      operationId: jobOperationId,
-      requestedUnitId: parentTrackedEntityId,
-      mode: "require"
-    });
-    if (work.kind === "refuse") {
-      return data(
-        { success: false, message: work.message, pickUnit: work.pickUnit },
-        { status: 409 }
-      );
+  if (!batchId) {
+    const issued = await issueTrackedMaterial(
+      {
+        serviceRole: getCarbonServiceRole(),
+        post: issuePosting({ companyId, userId })
+      },
+      { companyId, userId },
+      {
+        jobOperationId: jobOperationId!,
+        materialId,
+        itemId,
+        parentTrackedEntityId,
+        children,
+        jobOperationStepId,
+        unitNumber,
+        overrideExpired,
+        overrideReason,
+        allowOverIssue
+      }
+    );
+    if (!issued.ok) {
+      const { code, message, pickUnit } = issued;
+      if (issued.cause) {
+        log.error("Failed to issue material", {
+          jobOperationId,
+          error: issued.cause
+        });
+      }
+      // A unit refusal, the operation not found included, asks for the unit.
+      if (pickUnit !== undefined) {
+        return data({ success: false, message, pickUnit }, { status: 409 });
+      }
+      if (code === "AbilityRequired") {
+        return data({ success: false, message }, { status: 403 });
+      }
+      // The requirement is already filled: the dialog asks before issuing more.
+      const overIssue = code === "OverIssue";
+      return data({ success: false, message, overIssue }, { status: 400 });
     }
-    if (work.kind === "unit") parentId = work.unitId;
-
-    const refusal = await abilityBlockRefusal(serviceRole, {
-      operationId: jobOperationId,
-      employeeId: userId,
-      companyId
-    });
-    if (refusal) {
-      return data({ success: false, message: refusal }, { status: 403 });
-    }
+    return {
+      success: true,
+      message: "Material issued successfully",
+      splitEntities: issued.splitEntities,
+      warning: issued.warning
+    };
   }
 
   // Batch mode: one pick for the whole operation batch. The posting splits the
@@ -82,28 +100,14 @@ export async function action({ request }: ActionFunctionArgs) {
   const issued = await erpPosting(
     "issue",
     { companyId, userId },
-    batchId
-      ? {
-          type: "trackedEntitiesToBatch",
-          batchId,
-          itemId: itemId!,
-          children,
-          overrideExpired,
-          overrideReason
-        }
-      : {
-          type: "trackedEntitiesToOperation",
-          materialId,
-          jobOperationId,
-          itemId,
-          parentTrackedEntityId: parentId!,
-          children,
-          jobOperationStepId,
-          unitNumber,
-          overrideExpired,
-          overrideReason,
-          allowOverIssue
-        }
+    {
+      type: "trackedEntitiesToBatch",
+      batchId,
+      itemId: itemId!,
+      children,
+      overrideExpired,
+      overrideReason
+    }
   );
 
   if (issued.error) {

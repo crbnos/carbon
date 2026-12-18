@@ -23,7 +23,9 @@ const logger = getLogger("mes", "picking-status");
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { userId, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();
 

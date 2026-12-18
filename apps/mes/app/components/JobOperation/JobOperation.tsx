@@ -445,7 +445,7 @@ export const JobOperation = ({
       batchCompleteFetcher.state === "idle" &&
       batchCompleteFetcher.data?.completed
     ) {
-      navigate(path.to.operations);
+      navigate(path.to.authenticatedRoot);
     }
   }, [batchCompleteFetcher.state, batchCompleteFetcher.data, navigate]);
   const { carbon } = useCarbon();
@@ -3371,7 +3371,7 @@ export const JobOperation = ({
         onHoldEntities={workUnit.onHoldUnits}
         unitHolds={unitHolds}
         onClose={workUnit.closePicker}
-        onCancel={() => navigate(path.to.operations)}
+        onCancel={() => navigate(path.to.authenticatedRoot)}
         onSelect={(entity) => workUnit.pick(entity.id)}
       />
 

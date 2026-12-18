@@ -82,7 +82,24 @@ const target = (current: number, step: number) =>
 
 /** A row of a module's table: one of its pages, or the module itself (`page`
  *  null) while it has no pages. */
-type Row = { page: string | null; label: string; max: Level };
+type Row = {
+  page: string | null;
+  label: string;
+  max: Level;
+  /** Other pages it needs to open, as "Module → Page". */
+  needs?: string;
+};
+
+/** "Inventory → Picking Lists" for each page id, joined. */
+function pagesNamed(ids: readonly string[]): string {
+  return ids
+    .map((id) => {
+      const module = MODULES.find((m) => m.id === moduleOf(id));
+      const page = PAGES.find((p) => p.id === id);
+      return `${module?.label ?? moduleOf(id)} → ${page?.label ?? id}`;
+    })
+    .join(", ");
+}
 
 const AccessGrid = ({
   pages = PAGES,
@@ -165,7 +182,12 @@ const AccessGrid = ({
       };
       const pageRows = pages
         .filter((p) => p.id !== id && moduleOf(p.id) === id)
-        .map((p): Row => ({ page: p.id, label: p.label, max: p.maxLevel }));
+        .map((p): Row => ({
+          page: p.id,
+          label: p.label,
+          max: p.maxLevel,
+          needs: p.alsoNeeds?.length ? pagesNamed(p.alsoNeeds) : undefined
+        }));
       return {
         id,
         enumValue,
@@ -489,6 +511,7 @@ const AccessGrid = ({
                     <tbody>
                       {module.rows.map((row) => {
                         const own = grantFor(module.enumValue, row.page);
+                        const needs = row.needs;
                         return (
                           <tr
                             key={row.page ?? module.id}
@@ -497,6 +520,11 @@ const AccessGrid = ({
                             <td className="truncate py-2 pr-2">
                               {row.label}
                               {note(row.page)}
+                              {needs ? (
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {t`Also needs ${needs}`}
+                                </span>
+                              ) : null}
                             </td>
                             {cells(module, row)}
                             {inherits ? (

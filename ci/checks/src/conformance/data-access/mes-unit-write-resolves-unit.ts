@@ -59,8 +59,8 @@ export const mesUnitWriteResolvesUnit = defineCheck({
         "inspection lot: a non-serial completion, which names no unit",
       "apps/mes/app/services/quality.server.ts#createInspectionRejectionIssue":
         "inspection lot: the rejection NCR takes the lot's sampled units",
-      "apps/mes/app/services/operations.service.ts#insertBatchStepRecords":
-        "a batch records index 0 on every member operation and names no unit"
+      "apps/mes/app/services/erp.ts#issuePosting":
+        "the posting adapter the shared shop-floor bodies (@carbon/lib/production) take; each resolves the unit itself"
     };
 
     /**
@@ -125,7 +125,10 @@ export const mesUnitWriteResolvesUnit = defineCheck({
     const serverPicks =
       /\b(?:isSerialEntityIncompleteForOperation|getNextIncompleteSerialEntity)\b/g;
 
-    const resolves = /(?<!function\s)\bresolveWorkUnit\s*\(/g;
+    // `checkCompletion` (@carbon/lib/production/completion) calls the
+    // resolver itself; the MES completion runs it before every write.
+    const resolves =
+      /(?<!function\s)\b(?:resolveWorkUnit|checkCompletion)\s*\(/g;
 
     type Write = { index: number; snippet: string };
 

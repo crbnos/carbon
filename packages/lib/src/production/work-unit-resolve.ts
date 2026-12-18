@@ -34,7 +34,8 @@ type Client = SupabaseClient<Database>;
 
 /** The one answer when a write on a serial part names no unit. */
 export const SELECT_UNIT_FIRST = "Select a unit first";
-const UNIT_CHECK_FAILED = "Could not check this unit. Try again.";
+export const UNIT_CHECK_FAILED = "Could not check this unit. Try again.";
+export const OPERATION_NOT_FOUND = "Job operation not found";
 const NOT_THIS_JOB = "This unit is not part of this job";
 const NOT_THIS_OPERATION = "This unit is not worked at this operation";
 const DONE_HERE = "This unit is already complete at this operation";
@@ -330,7 +331,7 @@ export async function resolveWorkUnit({
   });
   if (!read) return refuse(false, UNIT_CHECK_FAILED);
   const facts = read.get(operationId);
-  if (!facts) return refuse(false, "Job operation not found");
+  if (!facts) return refuse(false, OPERATION_NOT_FOUND);
 
   // `member` with none named, and `optional` with none named on a later
   // operation, name no unit: nothing to read.

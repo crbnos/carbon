@@ -22,7 +22,7 @@ export async function action(args: ActionFunctionArgs) {
   if (args.request.headers.get("Sec-Fetch-Mode") === "navigate") {
     const headers =
       result instanceof Response ? result.headers : result.init?.headers;
-    throw redirect(requestReferrer(args.request) ?? path.to.operations, {
+    throw redirect(requestReferrer(args.request) ?? path.to.authenticatedRoot, {
       headers
     });
   }

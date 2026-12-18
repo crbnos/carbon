@@ -40,6 +40,7 @@ import {
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["job", "jobOperation"]
@@ -50,7 +51,7 @@ const log = getLogger("mes");
 export const meta: MetaFunction = () => pageMeta("Open Jobs");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {});
+  const { companyId } = await authorize(request, QUEUES.jobs.gate);
   const serviceRole = getCarbonServiceRole();
   const locationId = context.get(userContext)?.locationId;
 

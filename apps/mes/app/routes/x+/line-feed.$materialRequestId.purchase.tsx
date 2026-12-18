@@ -34,7 +34,9 @@ const REFUSALS: Record<
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId, permissions } = await authorize(request, {});
+  const { companyId, userId, permissions } = await authorize(request, {
+    "mes.lineFeed": "View"
+  });
   const { materialRequestId } = params;
   if (!materialRequestId) return refuse("Missing materialRequestId");
   // The write runs as the system, so the gate is here: whoever delivers a

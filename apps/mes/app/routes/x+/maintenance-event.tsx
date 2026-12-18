@@ -19,13 +19,14 @@ import {
   updateMaintenanceDispatchStatus
 } from "#/services/maintenance.service";
 import { notifyScheduleInputsChanged } from "#/services/operations.service";
-import { path } from "#/utils/path";
+import { queueOrHome } from "#/utils/queues";
 
 const logger = getLogger("mes", "maintenance-event");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {});
+  const { companyId, permissions, userId } = await authorize(request, {});
+  const maintenance = queueOrHome("maintenance", permissions, companyId);
 
   const formData = await request.formData();
   const action = formData.get("action") as "Start" | "End" | "Complete";
@@ -231,7 +232,7 @@ export async function action({ request }: ActionFunctionArgs) {
       userId
     });
     throw redirect(
-      path.to.maintenance,
+      maintenance,
       await flash(
         request,
         posting.error

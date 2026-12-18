@@ -106,6 +106,12 @@ export type ServiceContext = {
   /** The user id audit columns record: the user, a key's creator, or the user a job acts for. */
   auditUserId: string;
   /**
+   * The same caller, with gates and clients unchanged, recording `userId` in
+   * audit columns: a shop-floor write an API key makes names the operator who
+   * did the work, who is not the key's creator.
+   */
+  recordedAs(userId: string): ServiceContext;
+  /**
    * Whether the actor also passes `required` (`admits`): for a permission that
    * depends on the data, which the entry gate cannot know. The system actor
    * passes all. The check is exact: the entry gate's `readGate` is the one
@@ -245,13 +251,18 @@ class Context implements ServiceContext {
   private readonly inTransaction: boolean;
   private query?: DatabaseClient;
 
-  constructor(handles: Handles, nested: boolean, inTransaction: boolean) {
+  constructor(
+    handles: Handles,
+    nested: boolean,
+    inTransaction: boolean,
+    auditUserId = auditUserIdOf(handles.actor)
+  ) {
     this.actor = handles.actor;
     this.company = handles.company;
     this.origin = handles.origin ?? NO_ORIGIN;
     this.asCaller = new CallerHandles(handles.caller, inTransaction);
     this.asSystem = new SystemHandles(handles);
-    this.auditUserId = auditUserIdOf(handles.actor);
+    this.auditUserId = auditUserId;
     this.nested = nested;
     this.handles = handles;
     this.inTransaction = inTransaction;
@@ -277,7 +288,11 @@ class Context implements ServiceContext {
   inside(): Context {
     return this.nested
       ? this
-      : new Context(this.handles, true, this.inTransaction);
+      : new Context(this.handles, true, this.inTransaction, this.auditUserId);
+  }
+
+  recordedAs(userId: string): Context {
+    return new Context(this.handles, this.nested, this.inTransaction, userId);
   }
 
   async transaction<R>(
@@ -290,7 +305,7 @@ class Context implements ServiceContext {
       // commit nothing while its operation reported success.
       const joined = this.inTransaction
         ? this
-        : new Context(this.handles, this.nested, true);
+        : new Context(this.handles, this.nested, true, this.auditUserId);
       return outcomeOf(await fn(joined)).mapError(refusal) as Settled<R>;
     }
     // Kysely rolls back on a throw: a refused body throws it as a Rollback,
@@ -304,7 +319,8 @@ class Context implements ServiceContext {
           const tx = new Context(
             { ...this.handles, pg: () => trx },
             this.nested,
-            true
+            true,
+            this.auditUserId
           );
           const out = outcomeOf(await fn(tx));
           if (out.isErr()) throw new Rollback(out.error);

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { greedyFillAllocation, sortLotsByPickMethod } from "./allocation";
+import { greedyFillAllocation, sortLotsByPickMethod } from "./issue-allocation";
 
 const lot = (id: string, availableQuantity: number) => ({
   trackedEntityId: id,

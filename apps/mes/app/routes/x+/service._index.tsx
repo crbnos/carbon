@@ -53,6 +53,7 @@ import {
 } from "#/services/service.service";
 import type { Handle } from "#/utils/handle";
 import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["serviceJob"]
@@ -77,7 +78,10 @@ function filterValues(filters: string[], key: string): string[] {
 }
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {});
+  const { client, companyId, userId } = await authorize(
+    request,
+    QUEUES.service.gate
+  );
   const locationId = context.get(userContext)?.locationId;
 
   const url = new URL(request.url);

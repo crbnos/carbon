@@ -2,7 +2,12 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { expandClaims, type Grant, holdsGate } from "@carbon/database/access";
+import {
+  expandClaims,
+  type Grant,
+  holdsGate,
+  pagesOf
+} from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 
 import { CONSOLE_OPERATOR_GRANTS, consoleOperatorWork } from "./console-grants";
@@ -32,6 +37,13 @@ describe("Console Operator defaults", () => {
       { "quality.issues": "Create" }
     ] as const) {
       expect(holdsGate(claims, gate, COMPANY)).toBe(true);
+    }
+  });
+
+  it("open every MES screen", () => {
+    const claims = roleClaims();
+    for (const page of pagesOf("mes")) {
+      expect(holdsGate(claims, { [page]: "View" }, COMPANY), page).toBe(true);
     }
   });
 

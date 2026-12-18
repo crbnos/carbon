@@ -15,6 +15,7 @@ import {
   type LevelSubject,
   levelOf,
   levelReaches,
+  ERP_MODULES,
   MODULES,
   type ModuleEnum,
   type ModuleId,
@@ -207,11 +208,11 @@ export const SUBJECT_RULES: Record<AccessSubjectType, SubjectRules> = {
     noun: "an employee",
     notFound: "Employee not found"
   },
-  // Keys were never offered Workflows. Deleting accounting data through the
-  // API is never part of "select all".
+  // Keys were never offered Workflows, and MES pages gate only MES screens.
+  // Deleting accounting data through the API is never part of "select all".
   key: {
     page: "settings.apiKeys",
-    modules: ALL_MODULES.filter((id) => id !== "workflows"),
+    modules: ERP_MODULES.map((m) => m.id).filter((id) => id !== "workflows"),
     selectAllCaps: { accounting: "Edit" },
     feature: "API_KEYS",
     refusal: "API keys require the Business plan",

@@ -3,9 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /**
- * Pure allocation helpers, kept free of the `@carbon/auth` import chain so they
- * can be unit-tested without booting env validation. Re-exported from
- * `inventory.service.ts` for call sites.
+ * Pure allocation helpers for the lots an issue suggests
+ * (`getSuggestedAllocationForMaterial` in `./material-issue`), kept apart so
+ * they are unit-tested without a client.
  */
 import { round } from "@carbon/database/precision";
 
