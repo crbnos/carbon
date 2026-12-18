@@ -49,6 +49,8 @@ import {
   triggerRework
 } from "~/modules/production/production.service";
 import {
+  getEarlyReceiptConfirmation,
+  getEarlyReceiptSummary,
   getReceiptConfirmation,
   getTrackedReceiptQuantity
 } from "~/modules/production/ui/Jobs/job-complete-logic";
@@ -1800,6 +1802,92 @@ describe("a unit received and then taken out of stock is still a unit the job ma
         reported: 1,
         unattributable: 0,
         inconsistent: false
+      });
+    }
+  );
+
+  // The dialogs read the same record as the receipt. The Receive dialog
+  // keeps what the job received, and offers no unit in place of the unit
+  // gone or of the unit on hold.
+  test.for<Removal>(["Negative Adjmt.", "Scrap"])(
+    "the Receive dialog offers the unit finished beside it, and the receipt takes that unit (%s)",
+    async (removal, { company }) => {
+      const job = await openJob(company, 4);
+      await finishUnits(company, job, [2, 3]);
+      await raiseIssue(company, 3);
+      await firstUnitGone(company, job, removal);
+
+      const preview = await previewOf(company, job.jobId);
+      expect(getEarlyReceiptSummary(preview)).toMatchObject({
+        tracking: "serial",
+        maxReceive: 1,
+        priorReceived: 1,
+        inconsistent: false,
+        unattributablePrior: false
+      });
+      const confirmed = getEarlyReceiptConfirmation(preview, 1);
+      const expectedUnitIds = confirmed?.units?.map((entity) => entity.id);
+      expect(expectedUnitIds).toEqual([unit(company, 2)]);
+
+      expect(
+        await receive(company, {
+          jobId: job.jobId,
+          quantityComplete: confirmed!.quantityComplete,
+          expectedReceiptPreview: confirmed!.expectedReceiptPreview,
+          expectedUnitIds
+        })
+      ).toBeOk({ jobId: job.jobId });
+      expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+      expect(await jobState(company, job.jobId)).toMatchObject({
+        status: "In Progress",
+        quantityReceivedToInventory: 2
+      });
+      expect(
+        getEarlyReceiptSummary(await previewOf(company, job.jobId))
+      ).toMatchObject({ maxReceive: 0, priorReceived: 2 });
+    }
+  );
+
+  // The Complete dialog's quantity is cumulative: the receipt of the unit
+  // gone, and the unit finished since. A unit with no serial number keeps the
+  // dialog locked to that quantity.
+  test.for(
+    (["Negative Adjmt.", "Scrap"] as const).flatMap((removal) => [
+      { removal, third: "has a serial number", mode: "serials" },
+      { removal, third: "has no serial number yet", mode: "locked" }
+    ])
+  )(
+    "the Complete dialog opens at the unit finished beside it, and the completion receives that unit ($removal, the unit not started $third)",
+    async ({ removal, mode }, { company }) => {
+      const job = await openJob(company, 3);
+      await seedBatch(company, (trx) =>
+        trx
+          .updateTable("trackedEntity")
+          .set({
+            status: "Reserved",
+            ...(mode === "locked" ? { readableId: null } : {})
+          })
+          .where("id", "=", unit(company, 3))
+          .where("companyId", "=", company.companyId)
+          .execute()
+      );
+      await firstUnitGone(company, job, removal);
+      await finishUnits(company, job, [2]);
+
+      const dialog = getTrackedReceiptQuantity(
+        await previewOf(company, job.jobId)
+      );
+      expect(dialog).toMatchObject({ choice: { mode }, quantity: 2 });
+      expect(
+        await complete(
+          company,
+          await completeConfirmation(company, job.jobId, dialog!.quantity)
+        )
+      ).toBeOk({ jobId: job.jobId, warning: null });
+      expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+      expect(await jobState(company, job.jobId)).toMatchObject({
+        status: "Completed",
+        quantityReceivedToInventory: 2
       });
     }
   );
