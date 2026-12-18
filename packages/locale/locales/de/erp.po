@@ -4119,6 +4119,9 @@ msgstr "Alle Benutzer"
 msgid "All Work Centers"
 msgstr "Alle Arbeitsplätze"
 
+msgid "Allocate job costs proportionally"
+msgstr "Kosten des Fertigungsauftrags anteilig verteilen"
+
 msgid "Allocated"
 msgstr "Zugewiesen"
 
@@ -22455,6 +22458,9 @@ msgstr "Auf einem Steuerkonto öffnet Carbon den Saldo aus seinen eigenen offene
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "Bei einer Umlagerungs-Kanban ist die Mindestmenge für die Ziel-Lagereinheit der Schwellwert. Wenn der verfügbare Bestand plus offene eingehende Umlagerungen darunter fällt, erstellt Carbon eine ausgelöste Umlagerung für die Kanban-Menge."
+
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "Bei einem offenen Fertigungsauftrag überträgt „Fertige Einheiten als Wareneingang buchen“ einen Teil des aktuellen WIP in den Bestand. Bei 3 von 4 verbleibenden Einheiten sind es 75 %. Ist die Option deaktiviert, überträgt jeder Wareneingang das gesamte aktuelle WIP."
 
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "Am Umstellungstag arbeiten Sie die Checkliste unten der Reihe nach ab. Akzeptanztests stammen aus Ihren im Umfang enthaltenen Anforderungen. Supportdetails finden Sie unten."

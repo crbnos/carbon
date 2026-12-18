@@ -4119,6 +4119,9 @@ msgstr "Все пользователи"
 msgid "All Work Centers"
 msgstr "Все рабочие центры"
 
+msgid "Allocate job costs proportionally"
+msgstr "Распределять себестоимость производственного заказа пропорционально"
+
 msgid "Allocated"
 msgstr "Распределено"
 
@@ -22455,6 +22458,9 @@ msgstr "На счёте управления Carbon открывает оста�
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "На канбане перемещения минимальное количество для целевой единицы хранения. Когда наличие плюс открытые входящие перемещения упадут ниже этого значения, Carbon создает перемещение запаса в объеме канбана."
+
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "В открытом производственном заказе действие «Оприходовать готовые единицы» переносит в запасы часть текущей стоимости незавершенного производства. Например, при поступлении 3 из 4 оставшихся единиц переносится 75 %. Если настройка отключена, при каждом поступлении переносится вся текущая стоимость незавершенного производства."
 
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "В день переключения выполняйте контрольный список ниже по порядку. Тесты приемки основаны на ваших требованиях в области действия. Детали поддержки находятся внизу."
