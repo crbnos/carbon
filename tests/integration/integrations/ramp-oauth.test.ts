@@ -936,6 +936,40 @@ test("forgets the company's own app when it reconnects through Carbon's", async 
   expect(credentials).not.toHaveProperty("clientSecret");
 });
 
+// A company's own Ramp app may be set up without the receipts scope: asking
+// for it before the switch is on would refuse that company's reconnect.
+test("asks a push-only reconnect for card receipts only once their switch is on", async ({
+  company,
+  startConnect,
+  callback
+}) => {
+  const pushOnly = {
+    mode: "push-only",
+    environment: "production",
+    app: "carbon"
+  };
+  const requested = async () =>
+    (await startConnect(pushOnly)).location.searchParams
+      .get("scope")
+      ?.split(" ");
+  await callback({ started: await startConnect(pushOnly) });
+
+  expect(await requested()).not.toContain("receipts:read");
+
+  const turnedOn = await getTestServiceRoleClient().rpc(
+    "upsert_company_integration_patch",
+    {
+      p_company_id: company.companyId,
+      p_integration_id: "ramp",
+      p_metadata_patch: { pullOrderCardReceipts: "true" },
+      p_secret_patch: {}
+    }
+  );
+  if (turnedOn.error) throw turnedOn.error;
+
+  expect(await requested()).toContain("receipts:read");
+});
+
 // The removal and the save commit together: a save the database refuses
 // leaves every id of the old environment in place.
 test("keeps the old environment's ids when the move's save fails", async ({

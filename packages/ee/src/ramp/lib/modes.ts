@@ -33,7 +33,8 @@ export type RampInboundFamily =
   | "billPayments"
   | "reimbursements"
   | "repayments"
-  | "vendors";
+  | "vendors"
+  | "receipts";
 
 /** What Ramp sends the system holding its accounting connection. */
 const SEAT_HOLDER_FAMILIES: readonly RampInboundFamily[] = [
@@ -76,8 +77,9 @@ export const RAMP_MODE_PROFILES: Record<SpendInstallMode, RampModeProfile> = {
   /**
    * Another system holds the seat. Carbon pushes documents in and takes back
    * what tells a Carbon invoice it was paid, and, each behind a switch that is
-   * off until someone turns it on, the bills for Carbon's own purchase orders
-   * and the vendors added in Ramp.
+   * off until someone turns it on, the bills for Carbon's own purchase orders,
+   * the receipts of card charges matched to them, and the vendors added in
+   * Ramp.
    */
   "push-only": {
     capabilities: {
@@ -99,11 +101,13 @@ export const RAMP_MODE_PROFILES: Record<SpendInstallMode, RampModeProfile> = {
     // Every other family is the seat-holder's to post, and pulling one here
     // would double-count against the ledger they already own. An order's bill
     // does not: the `ap` family is delegated above, so Carbon's invoice for it
-    // never reaches that ledger as a second bill.
+    // never reaches that ledger as a second bill. A card charge's receipt is a
+    // file only: Carbon posts nothing for the charge.
     inboundCeiling: new Set<RampInboundFamily>([
       "billPayments",
       "bills",
-      "vendors"
+      "vendors",
+      "receipts"
     ])
   }
 };
@@ -305,6 +309,8 @@ export function isRampInboundFamilyEnabled(
       return sync.pullBills;
     case "vendors":
       return sync.pullVendors;
+    case "receipts":
+      return sync.pullOrderCardReceipts;
     case "reimbursements":
     case "repayments":
       return sync.pullReimbursements;

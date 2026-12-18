@@ -11901,8 +11901,14 @@ export function takesRoleSlot(
 export function planIntegrationConnect(args: {
   integrationId: string;
   scopes: readonly string[];
-  modes: readonly { id: string; scopes: readonly string[] }[];
+  modes: readonly {
+    id: string;
+    scopes: readonly string[];
+    settingScopes?: Readonly<Record<string, readonly string[]>>;
+  }[];
   requestedMode: string | null;
+  /** The settings stored on this integration's install, if it has one. */
+  stored?: unknown;
   /** The integrations that share this one's role slot. */
   roleIds: readonly string[];
   /** The company's active integrations. */
@@ -11921,7 +11927,15 @@ export function planIntegrationConnect(args: {
   // who chose push-only — exactly the thing the mode exists to prevent.
   const chosen = args.modes.find((mode) => mode.id === args.requestedMode);
   if (!chosen) return { error: "invalid-mode" };
-  return { mode: chosen.id, scopes: chosen.scopes };
+  const stored = (args.stored ?? {}) as Record<string, unknown>;
+  const turnedOn = Object.entries(chosen.settingScopes ?? {}).flatMap(
+    ([setting, scopes]) =>
+      stored[setting] === true || stored[setting] === "true" ? scopes : []
+  );
+  return {
+    mode: chosen.id,
+    scopes: [...new Set([...chosen.scopes, ...turnedOn])]
+  };
 }
 
 /**
@@ -12115,7 +12129,11 @@ export async function startIntegrationConnect(
       connectStep?: OAuthConnectStep;
       resolveConnectTarget?: (metadata: unknown) => OAuthConnectTarget;
       providerRole?: IntegrationRole;
-      modes?: Array<{ id: string; scopes: readonly string[] }>;
+      modes?: Array<{
+        id: string;
+        scopes: readonly string[];
+        settingScopes?: Readonly<Record<string, readonly string[]>>;
+      }>;
     };
 
   // The active rows, for the role slot, and this integration's own row, for
@@ -12146,6 +12164,7 @@ export async function startIntegrationConnect(
     scopes: oauth.scopes,
     modes: modes ?? [],
     requestedMode: request.mode ?? null,
+    stored: rows.find((row) => row.id === integrationId)?.metadata,
     roleIds: takesRoleSlot(providerRole)
       ? getIntegrationIdsByRole(providerRole)
       : [],

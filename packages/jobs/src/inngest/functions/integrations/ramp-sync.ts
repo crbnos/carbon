@@ -36,6 +36,7 @@ import {
   syncRampCharges,
   syncRampTransfers
 } from "./ramp-sync-card";
+import { syncRampOrderCardReceipts } from "./ramp-sync-card-receipts";
 import { countRampSyncFailures } from "./ramp-sync-observability";
 import { syncRampOrderBills } from "./ramp-sync-order-bills";
 import {
@@ -335,6 +336,9 @@ export const rampSyncFunction = inngest.createFunction(
     const billPaymentResult = await step.run("ramp-bill-payments", () =>
       syncRampBillPayments(ctx, ramp, entityId)
     );
+    const cardReceiptResult = await step.run("ramp-card-receipts", () =>
+      syncRampOrderCardReceipts(ctx, ramp, entityId)
+    );
     const cardResult = await step.run("ramp-charges", () =>
       syncRampCharges(
         ctx,
@@ -375,6 +379,7 @@ export const rampSyncFunction = inngest.createFunction(
       cashbackResult,
       billResult,
       billPaymentResult,
+      cardReceiptResult,
       reimbursementResult,
       repaymentResult
     ]);
@@ -418,6 +423,7 @@ export const rampSyncFunction = inngest.createFunction(
       cashbacks: cashbackResult,
       bills: billResult,
       billPayments: billPaymentResult,
+      cardReceipts: cardReceiptResult,
       reimbursements: reimbursementResult,
       repayments: repaymentResult
     };

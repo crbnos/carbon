@@ -87,6 +87,7 @@ describe("Ramp settings by install mode", () => {
       "pushBillAdjustments",
       "pullBills",
       "pullPaidBills",
+      "pullOrderCardReceipts",
       "pullVendors"
     ]);
   });
@@ -101,6 +102,7 @@ describe("Ramp settings by install mode", () => {
       pushBillAdjustments: "false",
       pullBills: "true",
       pullPaidBills: "false",
+      pullOrderCardReceipts: "false",
       pullVendors: "false"
     });
   });
