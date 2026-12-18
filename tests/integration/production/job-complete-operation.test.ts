@@ -145,7 +145,7 @@ describe("completeOperation", () => {
       quantity: 1
     });
 
-    expect(result).toBeRefused("OperatorSignInRequired");
+    expect(result).toBeRefused("OperatorRequired");
     expect(await operation(f, job.operationId)).toEqual({
       status: "Ready",
       produced: 0

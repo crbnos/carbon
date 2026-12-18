@@ -16782,10 +16782,7 @@ class AbilityRequired extends Refusal("AbilityRequired", "forbidden") {}
 class RuleBlocked extends Refusal("RuleBlocked", "rule") {}
 class OverIssueRefused extends Refusal("OverIssue", "conflict") {}
 class ScansRequired extends Refusal("ScansRequired", "rule") {}
-class OperatorSignInRequired extends Refusal(
-  "OperatorSignInRequired",
-  "forbidden"
-) {}
+class OperatorRequired extends Refusal("OperatorRequired", "forbidden") {}
 
 const FLOOR_REFUSALS = {
   unitRequired: UnitRequired,
@@ -16813,20 +16810,68 @@ export function floorError(floor: FloorRefusal): ServiceError {
 }
 
 /**
- * The refusal for an API key on a write recorded against its operator (a
- * material issue, a tracked completion, a step record): a key acts as its
- * creator, who did not do the work. Null for a signed-in user.
+ * Who a shop-floor write (a timer, a material issue, a tracked completion, a
+ * step record) is recorded against: the signed-in user, or the active
+ * employee an API key names in `employeeId`. A key acts as its creator, who
+ * did not do the work, so a key that names no one is refused before anything
+ * is read.
  */
-export function operatorSignInRefusal(ctx: ServiceContext) {
-  if (ctx.actor.type === "user") return null;
-  return operatorSignInRequired(
-    "This is recorded against the operator who did it: call with the operator's own sign-in (an OAuth access token); API keys can't record it"
-  );
-}
-
-/** The refusal of a shop-floor write that needs the operator's own sign-in. */
-export function operatorSignInRequired(message: string) {
-  return new OperatorSignInRequired({ message });
+export async function floorOperator(
+  ctx: ServiceContext,
+  employeeId: string | undefined
+): Promise<
+  { userId: string; refusal: null } | { userId: null; refusal: ServiceError }
+> {
+  if (ctx.actor.type === "user") {
+    if (employeeId && employeeId !== ctx.actor.userId) {
+      return {
+        userId: null,
+        refusal: new ValidationRefusal({
+          message:
+            "Send employeeId only with an API key: a signed-in operator records as themselves"
+        })
+      };
+    }
+    return { userId: ctx.actor.userId, refusal: null };
+  }
+  if (!employeeId) {
+    return {
+      userId: null,
+      refusal: new OperatorRequired({
+        message:
+          "This is recorded against the operator who did it: send their employeeId with the API key, or call with the operator's own sign-in"
+      })
+    };
+  }
+  const employee = await Result.tryPromise({
+    try: () =>
+      ctx.asSystem.pg
+        .selectFrom("employee")
+        .select("id")
+        .where("id", "=", employeeId)
+        .where("companyId", "=", ctx.company.id)
+        .where("active", "=", true)
+        .executeTakeFirst(),
+    catch: (error) => error
+  });
+  if (employee.isErr()) {
+    return {
+      userId: null,
+      refusal: new InternalFailure({
+        message: "Failed to read the employee",
+        cause: employee.error
+      })
+    };
+  }
+  if (!employee.value) {
+    return {
+      userId: null,
+      refusal: new NotFoundRefusal({
+        message: "No active employee of this company has that employeeId"
+      })
+    };
+  }
+  return { userId: employeeId, refusal: null };
 }
 
 type OperationStatus = Parameters<typeof jobOperationStatus.refusal>[0];
@@ -16843,10 +16888,11 @@ export async function completeTrackedOperation(
     trackingType: "Serial" | "Batch";
     trackedEntityId: string | undefined;
     quantity: number;
+    employeeId: string | undefined;
   }
 ) {
-  const signIn = operatorSignInRefusal(ctx);
-  if (signIn) return signIn;
+  const operator = await floorOperator(ctx, args.employeeId);
+  if (operator.refusal) return operator.refusal;
   if (args.trackingType === "Serial" && args.quantity !== 1) {
     return new ValidationRefusal({
       message:
@@ -16858,7 +16904,7 @@ export async function completeTrackedOperation(
   const deps = floorWriteDeps(ctx);
   const checked = await completion.checkCompletion(deps.serviceRole, {
     companyId,
-    userId: ctx.auditUserId,
+    userId: operator.userId,
     jobOperationId: args.operation.id,
     quantity: args.quantity,
     trackingType: args.trackingType,

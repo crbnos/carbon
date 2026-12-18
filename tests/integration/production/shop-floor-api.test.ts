@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // What a shop-floor app does over API v1: issue material, complete a tracked
-// operation one unit at a time, and record a step. Each runs the body the MES
-// runs, against the operator who signed in; an API key is refused.
+// operation, and record a step. Each runs the body the MES runs, against the
+// operator: the one signed in, or the employee an API key names.
 
 import {
   type Actor,
@@ -13,6 +13,7 @@ import {
 import {
   type Company,
   createCompany,
+  createEmployee,
   createJob,
   seedBatch,
   USER
@@ -29,7 +30,8 @@ import {
   getOperationOpenUnits,
   issueJobMaterial,
   issueTrackedJobMaterial,
-  recordJobOperationStep
+  recordJobOperationStep,
+  startOperationTimer
 } from "~/modules/production/production.server";
 
 const client = getTestServiceRoleClient();
@@ -90,8 +92,173 @@ async function stepRecords(f: Company, jobOperationStepId: string) {
     .execute();
 }
 
+/** A job that needs one kit of a batch-tracked item, the unit it builds, and
+ *  a lot of five kits at the job's location. */
+async function jobNeedingOneKit(f: Company) {
+  const job = await createJob(f);
+  const kitId = `${f.prefix}-kit`;
+  const unitId = `${f.prefix}-unit`;
+  const lotId = `${f.prefix}-lot`;
+  const makeMethod = await f.db
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", job.jobId)
+    .executeTakeFirstOrThrow();
+  await seedBatch(f, async (trx) => {
+    await trx
+      .insertInto("item")
+      .values({
+        id: kitId,
+        readableId: `${f.prefix}-KIT`,
+        name: "Station kit",
+        type: "Part",
+        itemTrackingType: "Batch",
+        replenishmentSystem: "Make",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+    await trx
+      .updateTable("itemCost")
+      .set({ costingMethod: "FIFO", unitCost: 10 })
+      .where("itemId", "=", kitId)
+      .execute();
+    await trx
+      .insertInto("trackedEntity")
+      .values([
+        {
+          id: unitId,
+          quantity: 1,
+          status: "Reserved",
+          sourceDocument: "Item",
+          sourceDocumentId: f.assemblyId,
+          itemId: f.assemblyId,
+          companyId: f.companyId,
+          createdBy: USER
+        },
+        {
+          id: lotId,
+          readableId: `${f.prefix}-KIT-1`,
+          quantity: 5,
+          status: "Available",
+          sourceDocument: "Item",
+          sourceDocumentId: kitId,
+          itemId: kitId,
+          companyId: f.companyId,
+          createdBy: USER
+        }
+      ])
+      .execute();
+    await trx
+      .insertInto("itemLedger")
+      .values({
+        itemId: kitId,
+        trackedEntityId: lotId,
+        quantity: 5,
+        locationId: f.locationId,
+        entryType: "Positive Adjmt.",
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  const material = await f.db
+    .insertInto("jobMaterial")
+    .values({
+      jobId: job.jobId,
+      jobMakeMethodId: makeMethod.id,
+      jobOperationId: job.operationId,
+      itemId: kitId,
+      itemType: "Part",
+      methodType: "Pull from Inventory",
+      description: "Station kit",
+      quantity: 1,
+      estimatedQuantity: 1,
+      requiresBatchTracking: true,
+      unitOfMeasureCode: "EA",
+      companyId: f.companyId,
+      createdBy: USER
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return { ...job, kitMaterialId: material.id, unitId, lotId };
+}
+
+/** A Ready batch-tracked job of `quantity` assemblies, two parts each, and
+ *  the lot its operation produces into. */
+async function batchJob(f: Company, quantity: number) {
+  const job = await createJob(f, "batch");
+  const lotId = `${f.prefix}-output`;
+  const makeMethod = await f.db
+    .selectFrom("jobMakeMethod")
+    .select("id")
+    .where("jobId", "=", job.jobId)
+    .executeTakeFirstOrThrow();
+  await seedBatch(f, async (trx) => {
+    await trx
+      .updateTable("item")
+      .set({ itemTrackingType: "Batch" })
+      .where("id", "=", f.assemblyId)
+      .execute();
+    await trx
+      .updateTable("job")
+      .set({ status: "Ready", quantity })
+      .where("id", "=", job.jobId)
+      .execute();
+    await trx
+      .updateTable("jobMakeMethod")
+      .set({ requiresBatchTracking: true })
+      .where("id", "=", makeMethod.id)
+      .execute();
+    await trx
+      .updateTable("jobOperation")
+      .set({
+        status: "Ready",
+        operationQuantity: quantity,
+        targetQuantity: null
+      })
+      .where("id", "=", job.operationId)
+      .execute();
+    await trx
+      .updateTable("jobMaterial")
+      .set({ estimatedQuantity: 2 * quantity })
+      .where("id", "=", job.materialId)
+      .execute();
+    await trx
+      .insertInto("trackedEntity")
+      .values({
+        id: lotId,
+        readableId: `${f.prefix}-LOT-1`,
+        quantity,
+        status: "Reserved",
+        sourceDocument: "Job",
+        sourceDocumentId: job.jobId,
+        itemId: f.assemblyId,
+        attributes: { Job: job.jobId, "Job Make Method": makeMethod.id },
+        companyId: f.companyId,
+        createdBy: USER
+      })
+      .execute();
+  });
+  return { ...job, lotId };
+}
+
+async function operationOf(f: Company, id: string) {
+  const row = await f.db
+    .selectFrom("jobOperation")
+    .select("status")
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  const produced = await f.db
+    .selectFrom("productionQuantity")
+    .select((eb) => eb.fn.sum<number>("quantity").as("quantity"))
+    .where("jobOperationId", "=", id)
+    .executeTakeFirst();
+  return { status: row.status, produced: Number(produced?.quantity ?? 0) };
+}
+
 describe("an API key", () => {
-  test("is refused every shop-floor write, which writes nothing", async ({
+  test("that names no operator is refused every shop-floor write, which writes nothing", async ({
     db
   }) => {
     const f = await createCompany(db);
@@ -108,25 +275,98 @@ describe("an API key", () => {
         quantity: 1,
         adjustmentType: "Negative Adjmt."
       })
-    ).toBeRefused("OperatorSignInRequired");
+    ).toBeRefused("OperatorRequired");
     expect(
       await issueTrackedJobMaterial(ctx, {
         jobOperationId: job.operationId,
         materialId: job.materialId,
         children: [{ trackedEntityId: `${f.prefix}-lot`, quantity: 1 }]
       })
-    ).toBeRefused("OperatorSignInRequired");
+    ).toBeRefused("OperatorRequired");
     expect(
       await recordJobOperationStep(ctx, {
         jobOperationStepId: stepId,
         value: "Sealed"
       })
-    ).toBeRefused("OperatorSignInRequired");
+    ).toBeRefused("OperatorRequired");
     expect(
       await deleteJobOperationStepRecord(ctx, { id: `${f.prefix}-record` })
-    ).toBeRefused("OperatorSignInRequired");
+    ).toBeRefused("OperatorRequired");
+    expect(
+      await startOperationTimer(ctx, {
+        jobOperationId: job.operationId,
+        type: "Labor"
+      })
+    ).toBeRefused("OperatorRequired");
 
     expect(await issuedOf(f, job.materialId)).toBe(0);
+    expect(await stepRecords(f, stepId)).toEqual([]);
+  });
+
+  test("records the work against the active employee it names", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    const job = await createJob(f);
+    const stepId = await stepOn(f, job.operationId);
+    const employeeId = await createEmployee(f);
+    const ctx = contextFor(f, "apiKey");
+
+    const recorded = await recordJobOperationStep(ctx, {
+      jobOperationStepId: stepId,
+      value: "Sealed",
+      employeeId
+    });
+
+    expect(recorded).toBeOk();
+    expect(await stepRecords(f, stepId)).toEqual([
+      { index: 0, value: "Sealed", createdBy: employeeId }
+    ]);
+    // The record is the employee's: the key deletes it only in their name.
+    const { id } = recorded.unwrap();
+    expect(await deleteJobOperationStepRecord(ctx, { id, employeeId })).toBeOk({
+      id
+    });
+  });
+
+  test("refuses an employee who is inactive or of another company", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    const other = await createCompany(db);
+    const job = await createJob(f);
+    const stepId = await stepOn(f, job.operationId);
+    const ctx = contextFor(f, "apiKey");
+
+    for (const employeeId of [
+      await createEmployee(f, { active: false }),
+      await createEmployee(other)
+    ]) {
+      expect(
+        await recordJobOperationStep(ctx, {
+          jobOperationStepId: stepId,
+          value: "Sealed",
+          employeeId
+        })
+      ).toBeRefused({ category: "notFound" });
+    }
+    expect(await stepRecords(f, stepId)).toEqual([]);
+  });
+});
+
+describe("a signed-in operator", () => {
+  test("can't record work in another employee's name", async ({ db }) => {
+    const f = await createCompany(db);
+    const job = await createJob(f);
+    const stepId = await stepOn(f, job.operationId);
+
+    expect(
+      await recordJobOperationStep(contextFor(f, "operator"), {
+        jobOperationStepId: stepId,
+        value: "Sealed",
+        employeeId: await createEmployee(f)
+      })
+    ).toBeRefused({ category: "validation" });
     expect(await stepRecords(f, stepId)).toEqual([]);
   });
 });
@@ -191,6 +431,86 @@ describe("issueTrackedJobMaterial", () => {
       })
     ).toBeRefused("UnitRequired");
     expect(await issuedOf(f, material.id)).toBe(0);
+  });
+
+  test("issues a lot into the unit, and refuses an issue past the need until allowed", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    const job = await jobNeedingOneKit(f);
+    const issue = (allowOverIssue?: boolean) =>
+      issueTrackedJobMaterial(contextFor(f, "operator"), {
+        jobOperationId: job.operationId,
+        materialId: job.kitMaterialId,
+        parentTrackedEntityId: job.unitId,
+        children: [{ trackedEntityId: job.lotId, quantity: 1 }],
+        allowOverIssue
+      });
+    const leftInLot = async () =>
+      Number(
+        (
+          await f.db
+            .selectFrom("trackedEntity")
+            .select("quantity")
+            .where("id", "=", job.lotId)
+            .executeTakeFirstOrThrow()
+        ).quantity
+      );
+
+    expect(await issue()).toBeOk();
+    expect([await issuedOf(f, job.kitMaterialId), await leftInLot()]).toEqual([
+      1, 4
+    ]);
+
+    expect(await issue()).toBeRefused("OverIssue");
+    expect([await issuedOf(f, job.kitMaterialId), await leftInLot()]).toEqual([
+      1, 4
+    ]);
+
+    expect(await issue(true)).toBeOk();
+    expect([await issuedOf(f, job.kitMaterialId), await leftInLot()]).toEqual([
+      2, 3
+    ]);
+  });
+});
+
+describe("a batch operation", () => {
+  test("records each completion on its lot and finishes at its target", async ({
+    db
+  }) => {
+    const f = await createCompany(db);
+    await stockPart(f, 10);
+    const job = await batchJob(f, 3);
+    const ctx = contextFor(f, "operator");
+    const complete = (quantity: number, trackedEntityId?: string) =>
+      completeOperation(ctx, {
+        operationId: job.operationId,
+        quantity,
+        trackedEntityId
+      });
+
+    expect(await complete(2)).toBeRefused("UnitRequired");
+
+    const first = await complete(2, job.lotId);
+    expect(first).toBeOk();
+    expect(first.unwrap()).toMatchObject({
+      done: false,
+      trackedEntityId: job.lotId
+    });
+    expect(await operationOf(f, job.operationId)).toEqual({
+      status: "Ready",
+      produced: 2
+    });
+    // Two parts per assembly were backflushed.
+    expect(await issuedOf(f, job.materialId)).toBe(4);
+
+    const last = await complete(1, job.lotId);
+    expect(last.unwrap()).toMatchObject({ done: true });
+    expect(await operationOf(f, job.operationId)).toEqual({
+      status: "Done",
+      produced: 3
+    });
+    expect(await issuedOf(f, job.materialId)).toBe(6);
   });
 });
 

@@ -1953,17 +1953,13 @@ export const updateProductionEvent = defineServiceFn({
   }
 });
 
-/** Shop-floor time belongs to a person: a key acts as its creator, who did not do the work. */
-const TIMER_NEEDS_SIGN_IN =
-  "Starting or ending a timer needs your own sign-in; API keys can't record shop-floor time";
-
 /**
  * Start a shop-floor timer on a job operation.
  *
  * @remarks
  * Runs what the MES Start button runs, with the same checks, and records the
- * time against the signed-in caller. An API key is refused: it must be the
- * caller's own sign-in (the MCP connector or a session). Refused for
+ * time against the operator: the signed-in caller, or the `employeeId` an API
+ * key names. Refused for
  * Outside Processing, an operation whose job (or batch) is not released to the
  * floor, an operation of a Paused job (its running batch's timer still
  * starts), a work center that does not run the operation's process, a work
@@ -1980,6 +1976,7 @@ const TIMER_NEEDS_SIGN_IN =
  * @param type - The kind of time: `Setup`, `Labor` or `Machine`.
  * @param workCenterId - The work center the time runs on. Defaults to the operation's work center; another must run the operation's process.
  * @param trackedEntityId - The serial unit to run the timer on. A unit not open at the operation is dropped; on the first operation the timer then runs on the next open unit.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @returns `id`, the started event, `unitId`, the unit it runs on, and `warning`, set when it started before earlier steps finished.
  *
  * @mcp
@@ -1989,18 +1986,18 @@ export const startOperationTimer = defineServiceFn({
     jobOperationId: z.string().min(1),
     type: z.enum(["Setup", "Labor", "Machine"]),
     workCenterId: z.string().optional(),
-    trackedEntityId: z.string().optional()
+    trackedEntityId: z.string().optional(),
+    employeeId: z.string().min(1).optional()
   }),
   permission: { "production.jobs": "Create" },
 
   async run(ctx, input) {
-    if (ctx.actor.type !== "user") {
-      return service.operatorSignInRequired(TIMER_NEEDS_SIGN_IN);
-    }
+    const operator = await service.floorOperator(ctx, input.employeeId);
+    if (operator.refusal) return operator.refusal;
     const { deps, postingErrors } = service.operationTimerDeps(ctx);
     const started = await timer.startOperationTimer(deps, {
       companyId: ctx.company.id,
-      employeeId: ctx.actor.userId,
+      employeeId: operator.userId,
       jobOperationId: input.jobOperationId,
       type: input.type,
       workCenterId: input.workCenterId,
@@ -2029,8 +2026,8 @@ export const startOperationTimer = defineServiceFn({
  * @remarks
  * Runs what the MES pause button runs. Ends the event on its own work center
  * and type; a Machine event is ended with a press, which ends every open
- * Machine event on the work center. Needs the caller's own sign-in (the MCP
- * connector or a session); an API key is refused. Refused when the event has
+ * Machine event on the work center. Ends it as the operator: the signed-in
+ * caller, or the `employeeId` an API key names. Refused when the event has
  * already ended, and for a Setup or Labor event of another operator (Machine
  * time is the machine's: anyone may end it). Refused without `pauseReasonId`
  * when the company requires a pause reason and has at least one. Each event
@@ -2040,6 +2037,7 @@ export const startOperationTimer = defineServiceFn({
  * @param productionEventId - The running event, as `production_startOperationTimer` returned it.
  * @param pauseReasonId - Why the timer is paused, from production_getPauseReasonsList. Required when the company requires a pause reason and has at least one.
  * @param notes - A note on the pause, kept on the event.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @returns `id`, the event, and `endedEventIds`, every event the End ended.
  *
  * @mcp
@@ -2048,18 +2046,18 @@ export const endOperationTimer = defineServiceFn({
   input: z.object({
     productionEventId: z.string().min(1),
     pauseReasonId: z.string().optional(),
-    notes: z.string().optional()
+    notes: z.string().optional(),
+    employeeId: z.string().min(1).optional()
   }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { productionEventId, pauseReasonId, notes }) {
-    if (ctx.actor.type !== "user") {
-      return service.operatorSignInRequired(TIMER_NEEDS_SIGN_IN);
-    }
+  async run(ctx, { productionEventId, pauseReasonId, notes, employeeId }) {
+    const operator = await service.floorOperator(ctx, employeeId);
+    if (operator.refusal) return operator.refusal;
     const { deps, postingErrors } = service.operationTimerDeps(ctx);
     const ended = await timer.endOperationTimer(deps, {
       companyId: ctx.company.id,
-      userId: ctx.actor.userId,
+      userId: operator.userId,
       eventId: productionEventId,
       pauseReasonId,
       notes
@@ -3791,14 +3789,15 @@ export const setJobOperationStatus = defineServiceFn({
  * batch materials are short (code `ScansRequired` for a tracked item).
  *
  * A serial or batch tracked item is completed as the MES station completes
- * it, and needs the operator's own sign-in (an API key is refused with code
- * `OperatorSignInRequired`): a batch records `quantity` on the operation's
+ * it, by the operator: the signed-in caller, or the `employeeId` an API key
+ * names (code `OperatorRequired` without it). A batch records `quantity` on the operation's
  * lot, a serial item one unit at a time (`quantity` 1). First it checks the
  * unit (code `UnitRequired` when none is named, `UnitNotOpen` when the unit
  * is not open here; list them with `production_getOperationOpenUnits`) and
  * the operator's ability (`AbilityRequired`). No label is printed.
  *
  * @param trackedEntityId - The serial unit, or the batch (lot), being completed. Required for a tracked item.
+ * @param employeeId - The operator who completed a tracked item, by user id. Required with an API key for a tracked item; a signed-in operator leaves it out.
  * @returns `done`, whether the operation is finished, and `trackedEntityId`, the unit or lot completed.
  *
  * @mcp
@@ -3807,11 +3806,12 @@ export const completeOperation = defineServiceFn({
   input: z.object({
     operationId: z.string(),
     quantity: z.number().positive(),
-    trackedEntityId: z.string().min(1).optional()
+    trackedEntityId: z.string().min(1).optional(),
+    employeeId: z.string().min(1).optional()
   }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, { operationId, quantity, trackedEntityId }) {
+  async run(ctx, { operationId, quantity, trackedEntityId, employeeId }) {
     const companyId = ctx.company.id;
     const operation = await ctx.asCaller.supabase
       .from("jobOperation")
@@ -3839,7 +3839,8 @@ export const completeOperation = defineServiceFn({
         },
         trackingType: method.requiresSerialTracking ? "Serial" : "Batch",
         trackedEntityId,
-        quantity
+        quantity,
+        employeeId
       });
     }
 
@@ -4002,8 +4003,8 @@ export const getOperationOpenUnits = defineServiceFn({
  * Issue an untracked material to a job operation, as the MES station does.
  *
  * @remarks
- * Needs the operator's own sign-in (an API key is refused with code
- * `OperatorSignInRequired`): the issue is recorded against them. Runs the
+ * Recorded against the operator: the signed-in caller, or the `employeeId`
+ * an API key names (code `OperatorRequired` without it). Runs the
  * station's checks: the operator's ability (code `AbilityRequired`) and the
  * work center's rules (code `RuleBlocked`: the message says which; a warning
  * passes when sent again with `acknowledged`, a block never does). The
@@ -4014,6 +4015,7 @@ export const getOperationOpenUnits = defineServiceFn({
  * @param materialId - The job material the issue fills. Without it, an unplanned material is added to the operation.
  * @param adjustmentType - `Negative Adjmt.` issues to the job, `Positive Adjmt.` returns to stock, `Set Quantity` sets the issued quantity.
  * @param acknowledged - Send true after showing the operator a work center rule's warning.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @returns `jobOperationId`.
  *
  * @mcp
@@ -4029,14 +4031,15 @@ export const issueJobMaterial = defineServiceFn({
       "Positive Adjmt.",
       "Set Quantity"
     ]),
-    acknowledged: z.boolean().optional()
+    acknowledged: z.boolean().optional(),
+    employeeId: z.string().min(1).optional()
   }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, input) {
-    const signIn = service.operatorSignInRefusal(ctx);
-    if (signIn) return signIn;
-    const caller = { companyId: ctx.company.id, userId: ctx.auditUserId };
+  async run(ctx, { employeeId, ...input }) {
+    const operator = await service.floorOperator(ctx, employeeId);
+    if (operator.refusal) return operator.refusal;
+    const caller = { companyId: ctx.company.id, userId: operator.userId };
     const deps = service.floorWriteDeps(ctx);
     const issued = await materialIssue.issueUntrackedMaterial(
       {
@@ -4062,8 +4065,8 @@ export const issueJobMaterial = defineServiceFn({
  * the MES station does.
  *
  * @remarks
- * Needs the operator's own sign-in (an API key is refused with code
- * `OperatorSignInRequired`). The material goes into `parentTrackedEntityId`:
+ * Recorded against the operator: the signed-in caller, or the `employeeId`
+ * an API key names (code `OperatorRequired` without it). The material goes into `parentTrackedEntityId`:
  * the serial unit being built (code `UnitRequired` when none is named,
  * `UnitNotOpen` when it is not open here; list them with
  * `production_getOperationOpenUnits`), or the batch's lot. Refused for the
@@ -4074,6 +4077,7 @@ export const issueJobMaterial = defineServiceFn({
  *
  * @param children - The lots or serials taken, each with the quantity taken from it.
  * @param overrideExpired - Issue an expired lot where the company's policy allows it with a reason (`overrideReason`).
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @returns `jobOperationId`, `splitEntities` (the lots split by a part issue) and `warning`.
  *
  * @mcp
@@ -4094,16 +4098,17 @@ export const issueTrackedJobMaterial = defineServiceFn({
       .min(1),
     allowOverIssue: z.boolean().optional(),
     overrideExpired: z.boolean().optional(),
-    overrideReason: z.string().optional()
+    overrideReason: z.string().optional(),
+    employeeId: z.string().min(1).optional()
   }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, input) {
-    const signIn = service.operatorSignInRefusal(ctx);
-    if (signIn) return signIn;
+  async run(ctx, { employeeId, ...input }) {
+    const operator = await service.floorOperator(ctx, employeeId);
+    if (operator.refusal) return operator.refusal;
     const issued = await materialIssue.issueTrackedMaterial(
       service.floorWriteDeps(ctx),
-      { companyId: ctx.company.id, userId: ctx.auditUserId },
+      { companyId: ctx.company.id, userId: operator.userId },
       input
     );
     if (!issued.ok) return service.floorError(issued);
@@ -8671,8 +8676,8 @@ export const getInspectionResults = defineServiceFn({
  *
  * @remarks
  * Runs what the MES record window runs, with the same checks, and records the
- * result against the signed-in caller. Needs the operator's own sign-in (the
- * MCP connector or an OAuth access token); an API key is refused. Recording a
+ * result against the operator: the signed-in caller, or the `employeeId` an
+ * API key names (code `OperatorRequired` without it). Recording a
  * step the unit already has rewrites its result. Refused for a serial part
  * when no open unit is named (code `UnitRequired`), a unit not open at the
  * operation (`UnitNotOpen`), a missing required ability (`AbilityRequired`),
@@ -8690,6 +8695,7 @@ export const getInspectionResults = defineServiceFn({
  * @param numericValue - The result of a Measurement step.
  * @param booleanValue - The result of a Checkbox step, or an Inspection's pass (true) or fail (false).
  * @param userValue - A Person step's person, by user id.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @param files - An Inspection step's photos, already uploaded to the company's private bucket under `{companyId}/job/{operationId}/{stepId}/`, each with the `photoCaptureId` it answers. Left out on a re-record, the record keeps its photos.
  * @returns `id`, the record; `index`, the unit it is keyed by; and `correction`, the correction the result maps to (with the unit's earlier uses of it), or null.
  *
@@ -8712,17 +8718,18 @@ export const recordJobOperationStep = defineServiceFn({
         })
       )
       .max(MAX_PHOTO_CAPTURES)
-      .default([])
+      .default([]),
+    employeeId: z.string().min(1).optional()
   }),
   permission: { "production.jobs": "Edit" },
 
-  async run(ctx, input) {
-    const signIn = service.operatorSignInRefusal(ctx);
-    if (signIn) return signIn;
+  async run(ctx, { employeeId, ...input }) {
+    const operator = await service.floorOperator(ctx, employeeId);
+    if (operator.refusal) return operator.refusal;
     const recorded = await stepRecord.recordStep(service.floorWriteDeps(ctx), {
       ...input,
       companyId: ctx.company.id,
-      userId: ctx.auditUserId
+      userId: operator.userId
     });
     if (!recorded.ok) return service.floorError(recorded);
     await service.queueStepRecordBackflush(ctx, input.jobOperationStepId);
@@ -8739,28 +8746,32 @@ export const recordJobOperationStep = defineServiceFn({
  *
  * @remarks
  * Runs what the MES record window's delete runs. Deletes only a record the
- * signed-in caller made, except a step that records results per position,
- * whose record any operator may clear with the unit's results; another
- * person's record, or one that is gone, is not found. Needs the operator's
- * own sign-in; an API key is refused. Refused when the operator lacks the
+ * operator made (the signed-in caller, or the `employeeId` an API key names:
+ * code `OperatorRequired` without it), except a step that records results
+ * per position, whose record any operator may clear with the unit's results;
+ * another person's record, or one that is gone, is not found. Refused when the operator lacks the
  * operation's required ability (code `AbilityRequired`). The record's photos
  * go with it. Parts the step's record issued stay issued.
  *
  * @param id - The step record, as `production_recordJobOperationStep` or `production_getJobOperationStepRecords` returned it.
+ * @param employeeId - The operator who did the work, by user id. Required with an API key (code `OperatorRequired` without it); a signed-in operator leaves it out.
  * @returns `id`, the deleted record.
  *
  * @mcp destructive
  */
 export const deleteJobOperationStepRecord = defineServiceFn({
-  input: z.object({ id: z.string().min(1) }),
+  input: z.object({
+    id: z.string().min(1),
+    employeeId: z.string().min(1).optional()
+  }),
   permission: { "production.jobs": "Edit" },
 
   async run(ctx, input) {
-    const signIn = service.operatorSignInRefusal(ctx);
-    if (signIn) return signIn;
+    const operator = await service.floorOperator(ctx, input.employeeId);
+    if (operator.refusal) return operator.refusal;
     const deleted = await stepRecord.deleteOperatorStepRecord(
       service.floorWriteDeps(ctx),
-      { id: input.id, companyId: ctx.company.id, userId: ctx.auditUserId }
+      { id: input.id, companyId: ctx.company.id, userId: operator.userId }
     );
     if (!deleted.ok) return service.floorError(deleted);
     return { id: deleted.id };
