@@ -1349,6 +1349,10 @@ msgstr "输入您的身份验证器应用中的6位代码"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "请输入身份验证器应用中的 6 位代码以继续。"
 
+#. placeholder {0}: selectedPerson.name
+msgid "Enter the PIN for {0} to exit console mode"
+msgstr ""
+
 msgid "Error"
 msgstr "错误"
 
@@ -4089,6 +4093,9 @@ msgstr "记录后结果将显示在此处。"
 
 msgid "The serial lookup failed. Try again."
 msgstr "序列号查询失败，请重试。"
+
+msgid "the station account"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

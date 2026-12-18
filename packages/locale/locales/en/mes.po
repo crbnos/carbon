@@ -1349,6 +1349,10 @@ msgstr "Enter the 6-digit code from your authenticator app"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Enter the 6-digit code from your authenticator app to resume."
 
+#. placeholder {0}: selectedPerson.name
+msgid "Enter the PIN for {0} to exit console mode"
+msgstr "Enter the PIN for {0} to exit console mode"
+
 msgid "Error"
 msgstr "Error"
 
@@ -4089,6 +4093,9 @@ msgstr "The result shows here as soon as it is recorded."
 
 msgid "The serial lookup failed. Try again."
 msgstr "The serial lookup failed. Try again."
+
+msgid "the station account"
+msgstr "the station account"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

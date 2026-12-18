@@ -1349,6 +1349,10 @@ msgstr "अपने ऑथेंटिकेटर ऐप से 6-अंकी
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "अपने प्रमाणक ऐप्लिकेशन से 6-अंकीय कोड दर्ज करें जारी रखने के लिए।"
 
+#. placeholder {0}: selectedPerson.name
+msgid "Enter the PIN for {0} to exit console mode"
+msgstr ""
+
 msgid "Error"
 msgstr "त्रुटि"
 
@@ -4089,6 +4093,9 @@ msgstr "परिणाम दर्ज होते ही यहां दि�
 
 msgid "The serial lookup failed. Try again."
 msgstr "सीरियल खोज विफल रही। फिर से प्रयास करें।"
+
+msgid "the station account"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

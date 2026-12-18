@@ -1349,6 +1349,10 @@ msgstr "認証器アプリから6桁のコードを入力してください"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "認証アプリから6桁のコードを入力して再開してください。"
 
+#. placeholder {0}: selectedPerson.name
+msgid "Enter the PIN for {0} to exit console mode"
+msgstr ""
+
 msgid "Error"
 msgstr "エラー"
 
@@ -4089,6 +4093,9 @@ msgstr "結果は記録され次第、ここに表示されます。"
 
 msgid "The serial lookup failed. Try again."
 msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
+
+msgid "the station account"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

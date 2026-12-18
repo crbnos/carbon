@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { pickingPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -49,7 +50,11 @@ const confirmValidator = z.object({
 /** Picks the count taken, split across the kits as the scan planned. */
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  // Picks past RLS: `post-picking` asks for no page, so the route checks it.
+  const { client, userId, companyId } = await authorize(
+    request,
+    pickingPermission
+  );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const validation = await validator(confirmValidator).validate(
     await request.formData()
@@ -59,14 +64,18 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   const serviceRole = getCarbonServiceRole();
   const pickingListId = params.pickingListId!;
   const { itemId, quantity, expected } = validation.data;
-  const result = await confirmListScan(serviceRole, {
-    companyId,
-    userId: effectiveUserId,
-    pickingListId,
-    itemId,
-    quantity,
-    expected: expected.map(([lineId, picked]) => ({ lineId, picked }))
-  });
+  const result = await confirmListScan(
+    serviceRole,
+    {
+      companyId,
+      userId: effectiveUserId,
+      pickingListId,
+      itemId,
+      quantity,
+      expected: expected.map(([lineId, picked]) => ({ lineId, picked }))
+    },
+    client
+  );
   if (result.error !== null) {
     return { success: false as const, message: result.error };
   }

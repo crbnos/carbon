@@ -100,7 +100,7 @@ export async function autoStartTimerAction(
  * nothing more.
  */
 export async function idleStopTimerAction(
-  deps: Pick<ProductionEventDeps, "client" | "db">,
+  deps: Pick<ProductionEventDeps, "serviceRole" | "db">,
   {
     request,
     companyId,
@@ -120,8 +120,9 @@ export async function idleStopTimerAction(
     );
   }
   if (ended.length === 0) return data({ ended: 0 });
-  // Batch time posts when the batch completes: this skips it.
-  await postEndedProductionEvents(deps.client, {
+  // As the system, as `timerDeps` does: a timer's cost is a side effect of
+  // the timer. Batch time posts when the batch completes: this skips it.
+  await postEndedProductionEvents(deps.serviceRole, {
     companyId,
     userId,
     ids: ended.map((e) => e.id)

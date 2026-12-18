@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { AccountSettings } from "@carbon/account/ui";
+import { postingGate } from "@carbon/api/postings";
 import {
   CarbonEdition,
   CarbonProvider,
@@ -354,11 +355,18 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
     consoleUnavailable: consoleModeUnavailable(),
-    // A hint for `useAutoStartTimer`; the auto-start route decides.
+    // A hint for `useAutoStartTimer`; the auto-start route decides. Without
+    // the Start gate the route refuses, so the screen never asks.
     autoStartOperationTimer:
       consoleEnabled &&
       consoleMode &&
       !!pinnedInUser &&
+      !!ctx &&
+      holdsGate(
+        ctx.permissions,
+        postingGate("operation-timer", "Start"),
+        ctx.companyId
+      ) &&
       companySettings.data?.autoStartOperationTimer === true,
     location: locationId,
     locationEmployeeIds,
