@@ -262,7 +262,6 @@ export function qboNameTooLongError(args: {
   });
 }
 
-/** How many of the matching Carbon records a warning names. */
 const AMBIGUOUS_MATCHES_NAMED = 5;
 
 /**

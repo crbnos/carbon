@@ -633,8 +633,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (integrationId === "rillet") {
     flattenedMetadata = unfoldRilletCredentials(flattenedMetadata);
   }
-  // A push-only Ramp install shows the accounts its bill payments come out of,
-  // including the ones from an earlier mode that it falls back to.
   if (integrationId === "ramp") {
     flattenedMetadata = {
       ...flattenedMetadata,

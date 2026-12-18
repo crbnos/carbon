@@ -224,9 +224,8 @@ export function rampBillPaymentAccounts(
 
 /**
  * The bill payment accounts the settings form shows an install that does not
- * hold the seat: the ones a run pays from, fallback included. The fallback
- * accounts are not offered in that mode, so without this the form showed blank
- * fields while payments still came out of them.
+ * hold the seat: the ones a run pays from, fallback included, since that mode
+ * does not offer the fallback accounts.
  */
 export function rampBillPaymentAccountsShown(
   metadata: Record<string, unknown>
