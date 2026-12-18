@@ -13,8 +13,10 @@ import type {
   WarehouseTransferSpec
 } from "../../types.ts";
 
-// Opening inventory — realistic quantities for a smallsat shop.
-// Parts that are bought (Buy replenishment) get stock; Make parts do not.
+/**
+ * Opening inventory — realistic quantities for a smallsat shop.
+ * Parts that are bought (Buy replenishment) get stock; Make parts do not.
+ */
 export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "BAT-LIION-48V", qty: 4, shelf: "A1-L2" },
   { item: "PCB-BARE-REV3", qty: 20, shelf: "A1-L1" },
@@ -37,8 +39,16 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "CN-GREASE-001", qty: 3, shelf: "A1-L3" }
 ];
 
-// Backs the tracked slice of the opening stock above.
+/** Backs the tracked slice of the opening stock above. */
 export const ON_HAND_TRACKED: TrackedStockSpec[] = [
+  {
+    item: "MAT-CONFCOAT",
+    shelf: "A2-L1",
+    entities: [
+      { readableId: "LOT-CONFCOAT-2607", quantity: 8 },
+      { readableId: "LOT-CONFCOAT-2608", quantity: 4 }
+    ]
+  },
   {
     item: "BAT-LIION-48V",
     shelf: "A1-L2",
@@ -80,7 +90,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   }
 ];
 
-// LOT-BAT-2608 above expires in 30 days so the expiry chips show amber.
+/** LOT-BAT-2608 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
   { item: "BAT-LIION-48V", days: 365 }
 ];
@@ -184,7 +194,9 @@ export const INVENTORY_COUNTS: InventoryCountSpec[] = [
   }
 ];
 
-// Only the Completed move changes stock, so it's dated after the posted count above.
+/**
+ * Only the Completed move changes stock, so it's dated after the posted count above.
+ */
 export const STOCK_TRANSFERS: StockTransferSpec[] = [
   {
     key: "st-completed",
@@ -212,7 +224,7 @@ export const STOCK_TRANSFERS: StockTransferSpec[] = [
   }
 ];
 
-// HQ has no bins, so completed receipts land shelfless.
+/** HQ has no bins, so completed receipts land shelfless. */
 export const WAREHOUSE_TRANSFERS: WarehouseTransferSpec[] = [
   {
     key: "wt-completed",

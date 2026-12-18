@@ -16,6 +16,7 @@ import {
   ModalTitle,
   useRouteDialog
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -75,6 +76,7 @@ const EmployeeTypeForm = ({
     >
       <ModalContent size="xlarge">
         <ValidatedForm
+          data-testid={getTestId("form", "employeeType")}
           validator={employeeTypeValidator}
           method="post"
           action={

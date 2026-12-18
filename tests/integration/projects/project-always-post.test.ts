@@ -80,7 +80,15 @@ test("before the cutover, an expense posts a Provisional journal with no period 
     .execute();
   expect(ledger).toHaveLength(1);
   expect(Number(ledger[0]!.amount)).toEqual(40);
-  expect(ledger[0]!.journalLineId).not.toBeNull();
+  // The ledger row names a line of the Provisional journal.
+  expect(
+    await f.db
+      .selectFrom("journalLine")
+      .select(["journalId", "amount"])
+      .where("id", "=", ledger[0]!.journalLineId!)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirst()
+  ).toEqual({ journalId: result.data?.journalId, amount: 40 });
 });
 
 test("before the cutover, a timesheet with no labor absorption default posts a stand-in line on retained earnings", async ({

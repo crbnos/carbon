@@ -1,4 +1,4 @@
--- Strict backflush (.ai/specs/2026-10-14-strict-backflush.md).
+-- Strict backflush (.ai/specs/implemented/2026-10-14-strict-backflush.md).
 --
 -- backflush_job_materials is copied from
 -- 20261009010412_job-costing-always-post.sql; with strict backflush off it is

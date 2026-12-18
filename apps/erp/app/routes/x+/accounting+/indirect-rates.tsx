@@ -42,8 +42,10 @@ function parseFiscalYear(raw: string | null): number | null {
   return Number.isInteger(year) && year >= 1900 && year <= 9999 ? year : null;
 }
 
-// The page loads without a plan check: a gated company sees the upgrade
-// overlay. Every intent runs an operation, and the ee functions lock.
+/**
+ * The page loads without a plan check: a gated company sees the upgrade
+ * overlay. Every intent runs an operation, and the ee functions lock.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "accounting.indirectRates": "View"

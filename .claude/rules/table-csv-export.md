@@ -46,7 +46,7 @@ No browser or database test covers the Download button or the download route.
 ## Domain terms
 
 - Browser path — every cell is the on-screen value (`meta.exportValue`, the id to name maps); the columns are the saved view's visible ones in its order, plus export-only columns. The file is `data.csv`.
-- Background path — a list with a `listKey` and more rows than `BROWSER_ROW_LIMIT`. The file holds plain database values (`formatExportValue`): ISO dates, raw numbers, the stored status. No column code runs, so a computed column needs the same function in its registry entry's `exportValues`.
+- Background path — a list with a `listKey` and more rows than `BROWSER_ROW_LIMIT`. The file holds plain database values (`formatExportValue`): ISO dates, raw numbers, the stored status. No column code runs, so a computed column needs its registry entry to write it: `exportValues` for a value computed from the row, `exportNames` for a name the table reads from a client store (people, suppliers, item groups; `itemId`, `supplierId`, `employeeId` and `customerId` resolve without an entry when the file has that column), `exportRows` for any other lookup. Only the export runs the last two. The start route warns "Background export has columns its list cannot compute" for a computed column none of them covers (`uncoveredExportColumns`).
 - No `listKey` — the export stops at `BROWSER_ROW_LIMIT` rows and says so.
 - Export-only column — hidden in the grid, always in the CSV (`meta.exportOnly`). Item columns export as two: the readable part id, and an export-only `itemName`.
 - Strip, not prefix — `stripCsvFormulaPrefix` removes a formula-leading character; `-Adjustments` exports as `Adjustments`. Every CSV goes through `@carbon/files/csv`.
@@ -65,7 +65,7 @@ No browser or database test covers the Download button or the download route.
 ## How it connects
 
 - list registry — the job runs the list's `query`, `rows` and `exportValues` (`exportListRows`); see `table-infinite-scroll.md`.
-- invoicing — Sales and Purchase Invoices pass `serverExport` and `withCsvExport={false}`: their `.csv` and `.xlsx` routes read the list page by page and answer the file directly, with no job.
+- invoicing — Sales and Purchase Invoices pass `serverExport` and `withCsvExport={false}`: their `.csv` and `.xlsx` routes read the list page by page and answer the file directly, with no job. Sales Detail and Production do the same from one read of the period (`reportDownload`).
 - notifications — `NotificationEvent.TableExport` links to `apps/erp/app/routes/api+/table.export.$exportId.ts`.
 - @carbon/react — its `Table` is a plain HTML table with no export.
 

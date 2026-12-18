@@ -8,9 +8,9 @@ import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import {
   stripeCostLedgerRows,
-  stripeItemLedgerRows
-} from "~/modules/inventory/grouped-receipt";
-import { postReceipt as postReceiptBody } from "~/modules/inventory/inventory.service";
+  stripeItemLedgerRows,
+  postReceipt as postReceiptBody
+} from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 type Ctx = Parameters<typeof handlesOf>[0];

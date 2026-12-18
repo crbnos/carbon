@@ -66,9 +66,13 @@ export class DownloadTokenExpiredError extends Error {
   }
 }
 
-// Throws DownloadTokenExpiredError past the token's expiry. Any other throw is a
-// forged/corrupt signature (jwtVerify) or an unexpected claim shape
-// (assertPayload): an invalid token.
+/**
+ * Verifies a download token and returns its payload.
+ *
+ * @throws DownloadTokenExpiredError past the token's expiry. Any other throw is a
+ * forged or corrupt signature (jwtVerify) or an unexpected claim shape
+ * (assertPayload): an invalid token.
+ */
 export async function verifyDownloadToken(
   token: string
 ): Promise<DownloadTokenPayload> {

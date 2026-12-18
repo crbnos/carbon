@@ -13,8 +13,10 @@ import type { UIMessage } from "ai";
 import { LuFlaskConical } from "react-icons/lu";
 import { BLOCK_FIXTURES, type BlockFixture } from "./blockFixtures";
 
-// Dev-only: inject a synthetic assistant message so we can preview any UI block while
-// developing. Flows through the identical render path (no backend, no special-casing).
+/**
+ * Dev-only: inject a synthetic assistant message so we can preview any UI block while
+ * developing. Flows through the identical render path (no backend, no special-casing).
+ */
 export function AgentBlockViewer({
   setMessages
 }: {

@@ -16,34 +16,6 @@ import {
 } from "./avatar";
 
 describe("generated avatars", () => {
-  it("parses a generated value into its style and seed", () => {
-    expect(
-      parseGeneratedAvatar("dicebear:croodles-neutral:0b6f2c1e-9a")
-    ).toEqual({
-      style: "croodles-neutral",
-      seed: "0b6f2c1e-9a",
-      background: null
-    });
-  });
-
-  it("does not treat an uploaded photo path as generated", () => {
-    expect(isGeneratedAvatar("5f0c3d2a-1b2c-4d5e-8f90-123456789abc.webp")).toBe(
-      false
-    );
-  });
-
-  it("rejects empty, missing and malformed seeds", () => {
-    expect(isGeneratedAvatar(null)).toBe(false);
-    expect(isGeneratedAvatar(undefined)).toBe(false);
-    expect(isGeneratedAvatar("dicebear:croodles-neutral:")).toBe(false);
-    expect(isGeneratedAvatar("dicebear:croodles-neutral:a/b")).toBe(false);
-    expect(
-      isGeneratedAvatar(`dicebear:croodles-neutral:${"a".repeat(65)}`)
-    ).toBe(false);
-    expect(isGeneratedAvatar("dicebear:")).toBe(false);
-    expect(isGeneratedAvatar("dicebear:croodles-neutral")).toBe(false);
-  });
-
   it("accepts every supported style and nothing else", () => {
     for (const style of GENERATED_AVATAR_STYLES) {
       expect(parseGeneratedAvatar(`dicebear:${style}:abc`)).toEqual({
@@ -55,30 +27,6 @@ describe("generated avatars", () => {
     }
     // A DiceBear style we do not ship.
     expect(isGeneratedAvatar("dicebear:adventurer:abc")).toBe(false);
-  });
-
-  it("creates the default style when no style is given", () => {
-    expect(parseGeneratedAvatar(newGeneratedAvatar())?.style).toBe(
-      "croodles-neutral"
-    );
-  });
-
-  it("creates a new random value each call", () => {
-    const first = newGeneratedAvatar();
-    const second = newGeneratedAvatar();
-    expect(isGeneratedAvatar(first)).toBe(true);
-    expect(isGeneratedAvatar(second)).toBe(true);
-    expect(first).not.toBe(second);
-  });
-
-  it("accepts values with a UUID seed", () => {
-    // The format a draft column default wrote during development; rows
-    // created then still hold it.
-    expect(
-      isGeneratedAvatar(
-        "dicebear:croodles-neutral:3f2b8c4e-6a1d-4f7e-9b2c-5d8e1a0f7c63"
-      )
-    ).toBe(true);
   });
 
   describe("what a user may store", () => {

@@ -43,7 +43,7 @@ const COMPANY_CONCURRENCY = {
 
 type Recheck = { externalDeviceId: string; at: string };
 
-async function syncDevices({
+export async function syncDevices({
   companyId,
   integrationId,
   externalDeviceId
@@ -181,9 +181,9 @@ export const oeeSyncFunction = inngest.createFunction(
     singleton: {
       key: "event.data.companyId + '-' + event.data.integrationId",
       mode: "skip"
-    }
+    },
+    triggers: { event: "carbon/oee-sync" }
   },
-  { event: "carbon/oee-sync" },
   async ({ event, step }) => {
     const { companyId, integrationId } = event.data as {
       companyId: string;
@@ -209,9 +209,9 @@ export const oeeDeviceSyncFunction = inngest.createFunction(
     retries: 2,
     // No `debounce`: the local Inngest dev server cannot run it. Each run reads
     // only what its device's cursor has not seen, so a repeat costs one read.
-    concurrency: [COMPANY_CONCURRENCY]
+    concurrency: [COMPANY_CONCURRENCY],
+    triggers: { event: "carbon/oee-device-sync" }
   },
-  { event: "carbon/oee-device-sync" },
   async ({ event, step }) => {
     const { companyId, integrationId, externalDeviceId } = event.data as {
       companyId: string;

@@ -91,7 +91,10 @@ test("without the Permissions plan a person moves type keeping their grants, and
   const changed = await write({
     set: [{ module: "Sales", page: null, level: "Full" }]
   });
-  expect(changed.error).not.toBeNull();
+  expect(changed.error).toMatchObject({
+    code: "entitlement",
+    message: "Upgrade your plan to enable this feature."
+  });
   expect(await held()).toEqual(kept);
 
   // The person's own grants, unchanged, cannot carry a move onto a broader role.

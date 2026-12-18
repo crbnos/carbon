@@ -209,7 +209,7 @@ export function proxyIssue(): string | null {
     : null;
 }
 
-// A root proxy watches routes.json (fs.watch) and writes /etc/hosts itself.
+/** A root proxy watches routes.json (fs.watch) and writes /etc/hosts itself. */
 export async function proxyRunsAsRoot(): Promise<boolean> {
   const pid = proxyPid();
   if (!pid) return false;

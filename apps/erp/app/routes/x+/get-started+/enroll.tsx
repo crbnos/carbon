@@ -8,7 +8,7 @@ import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
-// The home page's Implementation Hub card: enroll, then open the hub.
+/** The home page's Implementation Hub card: enroll, then open the hub. */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args);
   if ("invalid" in input) return input.invalid;

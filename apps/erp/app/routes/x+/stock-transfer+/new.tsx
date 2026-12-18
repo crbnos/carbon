@@ -35,8 +35,10 @@ export const handle: Handle = {
   to: path.to.stockTransfers
 };
 
-// Loads everything the page needs in one round trip, so the line pickers
-// never fetch.
+/**
+ * Loads everything the page needs in one round trip, so the line pickers
+ * never fetch.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, userId, api } = await authorize(request, {
     "inventory.stockTransfers": "Create"

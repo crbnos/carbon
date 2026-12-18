@@ -13,8 +13,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   type PlanningWeek,
@@ -96,7 +96,7 @@ function convert(
 async function purchaseOrderLine(key: string): Promise<string> {
   const purchaseOrderId = `${f.prefix}-po-${key}`;
   const lineId = `${f.prefix}-po-line-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -575,7 +575,7 @@ describe("convertPlannedOrdersForActions", () => {
 
     // with last week's Make settled, the current week holds the overdue
     // order: of two equal orders, the one due first
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("planningAction")
         .set({ status: "Actioned" })

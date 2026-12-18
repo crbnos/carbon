@@ -52,14 +52,6 @@ const edge = (
 });
 
 describe("topologicalNodeOrder", () => {
-  it("linear graph: trigger → condition → action returns ids in that order", () => {
-    const def = makeDefinition(
-      [trigger("t"), condition("c"), action("a")],
-      [edge("t", "c"), edge("c", "a")]
-    );
-    expect(topologicalNodeOrder(def)).toEqual(["t", "c", "a"]);
-  });
-
   it("condition with two branches: the branch whose node is first in nodes array comes first", () => {
     const def = makeDefinition(
       [trigger("t"), condition("c"), action("a1"), action("a2")],

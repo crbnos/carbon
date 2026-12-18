@@ -10,10 +10,10 @@
 import { round } from "@carbon/database/precision";
 import {
   type Company,
-  seed,
   stampCutover,
   USER,
-  unwrap
+  unwrap,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
@@ -25,10 +25,10 @@ import {
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 
-/** A Draft invoice like APV-000180: 13 x 5.81 + 5.29 tax + 12.64 shipping. */
+/** A Draft invoice of 13 x 5.81 + 5.29 tax + 12.64 shipping (93.46). */
 async function draftInvoice(company: Company) {
   const invoiceId = `${company.prefix}-rounding-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -172,7 +172,7 @@ describe("adjustPurchaseInvoiceRounding", () => {
     const invoiceId = await draftInvoice(company);
     // An ordinary expense line on the rounding account is not the
     // rounding line: the adjustment adds its own beside it.
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("purchaseInvoiceLine")
         .values({
@@ -246,7 +246,7 @@ describe("adjustPurchaseInvoiceRounding", () => {
       balance: 93.46
     });
 
-    // APV-000180: the card was charged 93.47.
+    // The card was charged 93.47.
     const result = await adjustPurchaseInvoiceRounding(company.service, {
       invoiceId,
       targetTotal: 93.47

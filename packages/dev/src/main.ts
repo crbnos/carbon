@@ -264,6 +264,12 @@ const main = defineCommand({
         "mes-image": {
           type: "string",
           description: "E2E tests: the MES image to test"
+        },
+        built: {
+          type: "boolean",
+          default: false,
+          description:
+            "E2E tests: the apps are built already (apps/*/build); start that build without building"
         }
       },
       run: ({ args, rawArgs }) => {
@@ -278,6 +284,7 @@ const main = defineCommand({
           headed: args.headed === true,
           erpImage: stringArg(args["erp-image"]),
           mesImage: stringArg(args["mes-image"]),
+          built: args.built === true,
           args: dashes === -1 ? [] : rawArgs.slice(dashes + 1)
         });
       }

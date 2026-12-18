@@ -6,7 +6,7 @@ import { expect } from "@carbon/testing/helpers";
 import { newPart } from "../records/items/part.ts";
 import { test } from "../test.ts";
 
-test.describe("items.part", { session: "user" }, () => {
+test.describe("items.part", () => {
   test("a new part is saved as entered", async ({ carbon }) => {
     const part = await carbon.part.create();
 
@@ -38,13 +38,13 @@ test.describe("items.part", { session: "user" }, () => {
   });
 
   test("a second part with the same ID is not saved", async ({
-    app,
+    page,
     ui,
     carbon
   }) => {
     const first = await carbon.part.create({ name: "Original" });
 
-    await app.open("/x/part/new");
+    await page.goto("/x/part/new");
     await ui.save(newPart, { id: first.readableId, name: "Duplicate" });
 
     // The form stays open with the refusal, and nothing else was made.

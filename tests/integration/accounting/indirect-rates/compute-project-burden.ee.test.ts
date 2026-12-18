@@ -226,8 +226,10 @@ test("the burden run posts the YTD catch-up once, and the billing run bills burd
     .where("accountingPeriodId", "=", b.periodId)
     .where("companyId", "=", b.f.companyId)
     .executeTakeFirstOrThrow();
-  expect(run.burdenRateType).toEqual("Provisional");
-  expect(run.burdenComputedAt).not.toBeNull();
+  expect(run).toMatchObject({
+    burdenRateType: "Provisional",
+    burdenComputedAt: expect.any(Date)
+  });
 
   // Billing: 10,000.00 of labor × 0.5 × (1 + 0.08 fee) = 5,400.00.
   const billed = await computeBurdenBilling(b.f.db, client, b.args);

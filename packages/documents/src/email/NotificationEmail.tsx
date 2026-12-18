@@ -50,8 +50,10 @@ interface Props {
   settingsUrl?: string;
 }
 
-// Content props get no sample defaults — fabricated data must never reach a
-// real recipient. Sample data lives in the preview fixtures.
+/**
+ * Content props get no sample defaults — fabricated data must never reach a
+ * real recipient. Sample data lives in the preview fixtures.
+ */
 export const NotificationEmail = ({
   preview,
   heading,

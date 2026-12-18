@@ -104,8 +104,10 @@ type ItemCardProps = {
   progressByItemId: Record<string, Progress>;
 };
 
-// Batch items render via BatchItemCard (an explicit variant); this guard keeps
-// the union out of the hook-bearing body so field access stays narrowed.
+/**
+ * Batch items render via BatchItemCard (an explicit variant); this guard keeps
+ * the union out of the hook-bearing body so field access stays narrowed.
+ */
 export function ItemCard({ item, ...rest }: ItemCardProps) {
   if (isBatchItem(item)) return null;
   return <OperationCard item={item} {...rest} />;

@@ -62,10 +62,12 @@ function Mark({
   );
 }
 
-// The Carbon mark sits dimmed while a band of light sweeps across it from the
-// bottom-left to the top-right. The sweep reveals a full-strength copy of the
-// mark through a moving mask, so the light only ever falls inside the logo.
-// Keyframes live in packages/config/tailwind/theme.css.
+/**
+ * The Carbon mark sits dimmed while a band of light sweeps across it from the
+ * bottom-left to the top-right. The sweep reveals a full-strength copy of the
+ * mark through a moving mask, so the light only ever falls inside the logo.
+ * Keyframes live in packages/config/tailwind/theme.css.
+ */
 export function CarbonPulse({
   lightSrc = "/carbon-mark-light.svg",
   darkSrc = "/carbon-mark-dark.svg",

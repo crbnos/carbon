@@ -206,7 +206,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // then, so it finds no groups — and report success. Reporting this as
   // an error told the operator the completion failed when it had just
   // succeeded, with the lots and the merged lot already written.
-  const alreadyCompleted = completeResult.error?.body.alreadyCompleted === true;
+  const alreadyCompleted =
+    !!completeResult.error &&
+    "alreadyCompleted" in completeResult.error &&
+    completeResult.error.alreadyCompleted === true;
   if (completeResult.error && !alreadyCompleted) {
     return data(
       {},

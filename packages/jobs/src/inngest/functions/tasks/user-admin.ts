@@ -21,8 +21,7 @@ import {
 import { inngest } from "../../client";
 
 export const userAdminFunction = inngest.createFunction(
-  { id: "user-admin", retries: 3 },
-  { event: "carbon/user-admin" },
+  { id: "user-admin", retries: 3, triggers: { event: "carbon/user-admin" } },
   async ({ event, step, logger }) => {
     const serviceRole = getCarbonServiceRole();
     const payload = event.data;

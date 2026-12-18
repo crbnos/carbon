@@ -17,7 +17,7 @@ Applies when you write SQL in a migration: views, functions, guards, enums. The 
 - Redefine a function by copying the body from its newest definition, never from memory or from the migration a comment names. A `CREATE OR REPLACE FUNCTION` replaces the whole body.
 - Default a function to `SECURITY INVOKER`. Every public table has RLS, so an invoker function can do nothing through the API that REST could not. Use `SECURITY DEFINER` only when the function must see across RLS, and guard it.
 - In a `SECURITY DEFINER` function that only servers may call, raise first when `current_setting('role', true)` is `anon` or `authenticated` (`USING ERRCODE = 'insufficient_privilege'`).
-- In a `SECURITY DEFINER` function that takes a company id from the caller, call `assert_company_access(company_id[, '<module>_<action>'])` first. A user id from the caller needs the same care.
+- In a `SECURITY DEFINER` function that takes a company id from the caller, call `assert_company_access(company_id[, '<module>.<page>_<action>'])` first. A user id from the caller needs the same care.
 - Make an internal helper of a `SECURITY DEFINER` function `SECURITY INVOKER`, or put it in `util` (no API access). Inside the nested call the role still reads `authenticated`, so the role guard would refuse it.
 - Make an event interceptor `SECURITY INVOKER` (see `event-system.md`).
 - Gate write policies on the write permission, not visibility; a visibility predicate on a write is a privilege escalation. Policies live in `packages/database/src/authz/` (`authz-manifest.md`).
@@ -33,7 +33,7 @@ BEGIN
 
 - In a migration that inserts `account` rows, find the parent by `"isGroup" = TRUE AND name`, never by `number`: group headers have no number (`seed-data.ts`).
 - Before a `DELETE` in a migration, read `confdeltype` in `pg_constraint` for every table it can reach. A CASCADE edge (`c`) deletes history such as `productionEvent` silently.
-- A migration that deletes tenant rows copies each to `util."migrationDeletedRow"` in the same statement (`WITH removed AS (DELETE … RETURNING *) INSERT …`) and raises a `NOTICE` with the count. Copy `20261203093348_console-operator-none-rows.sql`.
+- A migration that deletes tenant rows copies each to `util."migrationDeletedRow"` in the same statement (`WITH removed AS (DELETE … RETURNING *) INSERT …`) and raises a `NOTICE` with the count. Copy `20261218090002_console-operator-none-rows.sql`.
 - A migration cannot clear the Redis claims cache. Every deploy sends `carbon/permission-cache.flush` after migrations apply (`ci/src/migrations.ts`, the self-host `deploy.sh migrate`; `crbn migrate` flushes directly), and again from the new ERP right after its boot Inngest self-sync succeeds (`apps/erp/app/utils/inngest-self-sync.server.ts`; a Vercel ERP's from `ci/src/post-deploy.ts`), so a release that adds the job still gets a flush. `permission-cache-flush` drops every `permissions:*` key (`flushAllClaims`). Nothing to bump; a send that fails only warns, and cached claims then expire within the hour.
 - Before `ADD CONSTRAINT ... CHECK` + `VALIDATE`, fix every writer of the column that can violate it, and `UPDATE` the violating rows in the same migration ahead of the VALIDATE.
 - When you add a FK to a widely embedded table (salesInvoiceLine, salesOrderLine, jobMaterial), name the FK in each embed of its parent (salesInvoice!salesInvoiceLine_invoiceId_fkey) to avoid TS2589.

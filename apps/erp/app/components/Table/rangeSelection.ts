@@ -23,7 +23,9 @@ export function rangeBetween(
   );
 }
 
-// A parent row's click selects unless all its ids are; a partly selected one's checkbox reports "uncheck".
+/**
+ * A parent row's click selects unless all its ids are; a partly selected one's checkbox reports "uncheck".
+ */
 export function clickSelects(
   ids: readonly string[],
   isSelected: (id: string) => boolean

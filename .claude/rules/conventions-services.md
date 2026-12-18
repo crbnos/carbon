@@ -13,29 +13,30 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 ## Do
 
 - Put MES services flat in `apps/mes/app/services/{name}.service.ts`, and MES server-only helpers in `{name}.server.ts` beside them. MES has no `modules/` tree.
-- In `run`, return the value or `ctx.error(category, message, cause)`. Callers get `{ data, error }`, never a throw: `ctx.requireAccess` throws its refusal, and the service function returns it.
+- In `run`, return the value or a refusal from `@carbon/api/refusal`. Callers get a `Result`, never a throw.
 - Give `permission` each page the function needs and the lowest level there: `{ "inventory.receipts": "Edit" }`. The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
-- Check an id that only `run` can name (one inside a list of objects) with `refusalOf(ctx, rule, input)`.
-- In a write gated on `"employee"`, or gated narrower than its writes need, also call `if (ctx.actor.type === "apiKey") ctx.requireAccess(required)` so a read-only API key cannot write.
-- Refuse on a gate the data decides (a contract's posting mode in `confirmContract`, reopening a completed transfer in `setStockTransferStatus`) with `ctx.requireAccess(gate)`: it throws the `forbidden` that names the pages the caller needs, and the service function returns it as its error. Never hand-write a forbidden after `ctx.can`. Keep `ctx.can(required)` for a decision that is not a refusal.
-- A catch around code that may call `ctx.requireAccess` may wrap the throw as the `cause` of its own error (`ctx.error("internal", msg, err)`): the service function finds the refusal in the cause chain and returns it. A catch that swallows the throw (logs and goes on) rethrows it first: `if (isAccessRefusal(err)) throw err;`, as `attempt` does.
-- Gate an action on the page it is done on. Creating a record another page owns needs that page too (`ctx.requireAccess`, or both pages in the gate). A side effect another page owns (a journal, the inventory ledger, a posting) is written as the system once the gate passed.
+- Check an id that only `run` can name (one inside a list of objects) with `ctx.check(rule, input)`.
+- In a write gated on `"employee"`, or gated narrower than its writes need, also return the refusal of `refuseKeyWithout(ctx, required)` so a read-only API key cannot write.
+- Refuse on a gate the data decides (a contract's posting mode in `confirmContract`, reopening a completed transfer in `setStockTransferStatus`) with `ctx.lacks(gate)`: it gives the `ForbiddenRefusal` that names the pages the caller needs, or null; return it. Never hand-write a forbidden after `ctx.can`. Keep `ctx.can(required)` for a decision that is not a refusal.
+- Gate an action on the page it is done on. Creating a record another page owns needs that page too (`ctx.lacks`, or both pages in the gate). A side effect another page owns (a journal, the inventory ledger, a posting) is written as the system once the gate passed.
 - Export a gate that a button and a function share once, as a literal in `{module}.models.ts` (`returnLineEscalateGate`), so the MCP manifest can read it.
 - Before an RLS-bypassing write keyed on an id the caller sent, call `refuseUnlessOwned(ctx, table, match)`.
 - Scope every `ctx.asSystem.supabase` or `ctx.asSystem.pg` query by `ctx.company.id`. Neither applies RLS.
 - Write `ctx.auditUserId` to `createdBy` and `updatedBy`. Pass `ctx.company.id` and `ctx.auditUserId` to building blocks, never values from the input.
 - Read where a request came from with `ctx.origin`, never from an input field. A job, a workflow or a posting passes `NO_ORIGIN`.
-- Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)`. Return a `CarbonError` to roll back.
+- Run a multi-row or multi-table write in `ctx.transaction(async (tx) => …)` and read its `Result`.
 - In a route that needs the context itself (a stream, a building block that takes `ctx`), build it with `serviceContext(auth)`. A caller with no session (a public share link) uses `systemContext(...)`.
 - Publish an operation with `@mcp` only when it is safe with nothing but its input. The API runs the gate and `run`, nothing the route does around the call.
-- Use `@mcp read` only on a read gated on `"employee"`. Use `@mcp destructive` to force DESTRUCTIVE.
+- Use `@mcp read` on a read gated on `"employee"`, or gated on View with a name that does not start with a read verb (`get`, `list`, `search`, `check`, `preview`, `suggest`, `expand`). Use `@mcp write` on a write gated on View alone whose name starts with one. Use `@mcp destructive` to force DESTRUCTIVE.
 - Write the TSDoc: the summary line is the title, `@remarks` the description, `@param name - text` an input field.
 - Give a building block the client as its first argument: `client: SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>` for a transaction.
+- Or take `client: DatabaseClient` (`@carbon/database/postgrest`) and return the query; the operation returns its `Result`. Copy the units of measure in `items/items.service.ts`.
 - Return the raw supabase `{ data, error }` from a building block. No `try/catch`, no `if (error) throw`.
+- When a building block refuses, throw a refusal from `@carbon/api/refusal` (`throw new NotFoundRefusal({ message })`). The gate, `ctx.transaction` and the posting runner give it back as it is.
 - Use `.single()` when exactly one row is expected and `.maybeSingle()` for zero or one.
-- Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: "exact" }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.
+- Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: listCount(args) }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.
 - Read an unpaginated full list (a select dropdown) with `fetchAllFromTable` from `@carbon/database`.
 - Name building blocks `get{Thing}`, `get{Things}` (paged), `get{Things}List` (full), `upsert{Thing}`, `insert{Thing}` (no update path), `delete{Thing}`.
 - After an insert or update, return the row with `.select("id")` (or `"id, name"`) and `.single()`.
@@ -61,12 +62,14 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - `no-db-client-in-service`: a building block takes `db`; it never builds a Kysely client or a `pg` pool.
 - `no-unscoped-kysely-write`: a Kysely `updateTable` or `deleteFrom` carries a `companyId` predicate.
 - `no-raw-or-search`: search several columns with `query.or(searchFilter([...], term))`, never a template literal.
+- `no-try-catch-in-operation`: an operation reads a failure it handles with `Result.tryPromise`, never `try/catch` or `.catch()`.
+- `no-server-fn-error`: a building block or posting engine refuses with a refusal class.
 
 ## Copy from
 
 - Service function and its TSDoc: `getCustomers` in `apps/erp/app/modules/sales/sales.server.ts`.
 - Building blocks: `getCustomer`, `getCustomers`, `getCustomersList`, `upsertCustomer`, `insertCustomerContact`, `deleteCustomer` in `apps/erp/app/modules/sales/sales.service.ts`.
-- Kysely reorder: `updateQuoteLineOrder` (sales service) and `updateSortOrder` in `apps/erp/app/modules/shared/sort-order.ts`.
+- Kysely reorder: `updateQuoteLineOrder` (sales service) and `updateSortOrder` in `apps/erp/app/modules/shared/shared.service.ts`.
 - MES zero-or-one read: `getOpenClockEntry` in `apps/mes/app/services/people.service.ts`.
 - Context, gate and transaction: `ServiceContext` and `defineServiceFn` in `packages/api/src/service-fn.server.ts`; `rowRule`, `anyOfRule` in `packages/api/src/permissions.ts`; `admits` in `packages/database/src/access/admits.ts`.
 - MCP classification from the permission: `classify` in `scripts/lib/service-fn-metadata.ts`.

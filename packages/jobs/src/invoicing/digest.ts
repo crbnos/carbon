@@ -30,6 +30,9 @@ export type InvoiceRunResult = {
   /** The recurring source document the invoice was drafted from. */
   sourceId: string;
   outcome: InvoiceRunOutcome;
+  /** For `unsent`: `noEmail` when the company has no Email set up, so the
+   *  digest can say why instead of only "need review". */
+  reason?: "noEmail";
 };
 
 export type RecurringInvoicingDigest = {
@@ -49,8 +52,13 @@ function summarizeSales(results: InvoiceRunResult[]) {
   const review = results.filter(
     (r) => r.outcome === "held" || r.outcome === "unsent"
   );
+  const noEmail = results.filter((r) => r.reason === "noEmail").length;
+  const counts = `${posted.length} posted, ${emailed.length} emailed, ${review.length} need review`;
   return {
-    body: `${posted.length} posted, ${emailed.length} emailed, ${review.length} need review`,
+    body:
+      noEmail > 0
+        ? `${counts}. ${noEmail} not emailed: Email isn't set up (Settings → Integrations)`
+        : counts,
     // What needs a person first, else what was posted (notify needs an id).
     documentIds: (review.length > 0 ? review : posted).map((r) => r.invoiceId)
   };

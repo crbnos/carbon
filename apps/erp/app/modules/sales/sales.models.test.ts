@@ -23,6 +23,7 @@ const {
   priceTraceStepValidator,
   projectContractFunded,
   projectContractGaps,
+  quoteDeliveryDateCheckValidator,
   quoteLineValidator,
   quoteValidator,
   rentalAgreementChargeValidator,
@@ -968,4 +969,24 @@ describe("a sales rule's item types", () => {
     });
     expect(parsed.filteredItemTypes).toEqual(["Part"]);
   });
+});
+
+describe("quoteDeliveryDateCheckValidator", () => {
+  const check = (leadTime: number) =>
+    quoteDeliveryDateCheckValidator.safeParse({
+      quoteId: "quote_1",
+      entries: [{ quoteLineId: "line_1", quantity: 1, leadTime }]
+    }).success;
+
+  // quoteLinePrice.leadTime is NUMERIC(10,5). One refused break loses the
+  // check of every break sent with it.
+  it.each([0, 3651, 99_999.99999])(
+    "accepts %s days, a lead time a quote can store",
+    (leadTime) => expect(check(leadTime)).toBe(true)
+  );
+
+  it.each([-1, 100_000])(
+    "refuses %s days, a lead time no quote can store",
+    (leadTime) => expect(check(leadTime)).toBe(false)
+  );
 });

@@ -15,7 +15,7 @@ type BaseCurrencyFieldProps = {
   change: BaseCurrencyChange | null | undefined;
 };
 
-// A function declaration, so `plural()` folds into the `t` message.
+/** A function declaration, so `plural()` folds into the `t` message. */
 export function BaseCurrencyField({ change }: BaseCurrencyFieldProps) {
   const { t } = useLingui();
   const [baseCurrencyCode] = useControlField<string>("baseCurrencyCode");

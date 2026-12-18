@@ -40,7 +40,8 @@ const plural = (count: number, one: string) =>
 
 const firstLine = (text: string) => text.trim().split("\n")[0] ?? "";
 
-/** What the e2e runner's `report.json` says of its run. */
+/** What the browser run's `report.json` says of it (`@carbon/testing`'s
+ *  results-table reporter writes it). */
 export function e2eDetail(report: {
   run: {
     summary: {
@@ -74,12 +75,15 @@ export function e2eDetail(report: {
     .filter(({ status }) => status !== "passed" && status !== "skipped")
     .map((result) => {
       const attempt = result.attempts.at(-1);
-      // A test's files are in a directory of its own, beside its trace.
+      // A test's files are in a directory of its own: its trace, and
+      // Playwright's account of the failure with the page as it was.
       const dir = attempt?.artifacts?.[0]?.path.split("/")[0];
       return {
         test: `${result.file} › ${result.titlePath.at(-1) ?? ""}`,
         why: firstLine(attempt?.error?.message ?? result.status),
-        ...(dir ? { open: `tests/e2e/.e2e/results/${dir}/trace.md` } : {})
+        ...(dir
+          ? { open: `tests/e2e/.e2e/results/${dir}/error-context.md` }
+          : {})
       };
     });
   return { counts: counts.join(", "), failures };
@@ -102,7 +106,6 @@ export function integrationDetail(
         }[];
       }
     | undefined,
-  sql: readonly { file: string; passed: boolean; output: string }[],
   root: string
 ): SuiteDetail {
   const from = root.endsWith("/") ? root : `${root}/`;
@@ -120,22 +123,10 @@ export function integrationDetail(
       });
     }
   }
-  for (const file of sql) {
-    if (file.passed) continue;
-    const path = `tests/integration/sql/${file.file}`;
-    failures.push({
-      test: path,
-      why: file.output.trim().split("\n").at(-1) ?? "failed",
-      open: path
-    });
-  }
-  const failedSql = sql.filter((file) => !file.passed).length;
   const counts = [
     vitest &&
       `${plural(vitest.numTotalTests, "test")} in ${plural(vitest.testResults.length, "file")}`,
-    vitest && vitest.numFailedTests > 0 && `${vitest.numFailedTests} failed`,
-    sql.length > 0 && plural(sql.length, "SQL file"),
-    failedSql > 0 && `${failedSql} failed`
+    vitest && vitest.numFailedTests > 0 && `${vitest.numFailedTests} failed`
   ].filter(Boolean);
   return { counts: counts.join(", "), failures };
 }

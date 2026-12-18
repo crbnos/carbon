@@ -1,10 +1,8 @@
 # Demand Forecast Consumption
 
-> Status: implemented (PR #1601; plan `.ai/plans/2026-09-11-demand-forecast-consumption.md` complete, 10/10 tasks)
-> Author: Claude (feature run `.ai/runs/2026-09-11-demand-forecast-consumption.md`)
+> Status: implemented (PR #1601; plan complete, 10/10 tasks)
+> Author: Claude
 > Date: 2026-09-11
-> Research: `.ai/research/demand-forecast-consumption.md`
-> Audit: `.ai/runs/2026-09-11-demand-forecast-consumption-audit.md`
 
 ## TLDR
 
@@ -247,7 +245,7 @@ Where the shipped code differs from the design below:
 - **Settings.** The window is the "Forecast Consumption" card on Settings → Planning,
   fields "Look back (weeks)" and "Look ahead (weeks)" (defaults 4 and 1).
 
-Verification (`.ai/runs/2026-09-11-demand-forecast-consumption.md`, Phase 5): unit tests,
+Verification: unit tests,
 plus a real MRP run on a seeded company proving same-week netting (forecast 30 + SO 30
 → 30), a partial forecast (20 + SO 30 → 30), the gap case (an SO reaching back into the
 previous week's forecast, no double count), a 0/0 window turning reach-back off, the

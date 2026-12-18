@@ -78,6 +78,7 @@ import {
   itemTrackingTypes
 } from "../../items.models";
 import type { PartListItem } from "../../types";
+import { PART_LIST_EXPORT_VALUES } from "../item-list-export";
 
 type PartsTableProps = {
   data: PartListItem[];
@@ -160,10 +161,7 @@ const PartsTable = memo((props: PartsTableProps) => {
         meta: {
           mobile: "P1",
           icon: <LuBookMarked />,
-          // The accessor is the raw item id — export the bare part number
-          // (no revision suffix; the Revision column carries that) so the
-          // CSV round-trips through the import wizard.
-          exportValue: (row) => row.readableId ?? null
+          exportValue: PART_LIST_EXPORT_VALUES.id
         }
       },
       // Export-only columns matching the CSV import field labels exactly, so
@@ -171,17 +169,17 @@ const PartsTable = memo((props: PartsTableProps) => {
       exportOnlyColumn<PartListItem>({
         id: "revision",
         header: t`Revision`,
-        value: (row) => row.revision ?? "0"
+        value: PART_LIST_EXPORT_VALUES.revision
       }),
       exportOnlyColumn<PartListItem>({
         id: "itemName",
         header: t`Item Name`,
-        value: (row) => row.name ?? null
+        value: PART_LIST_EXPORT_VALUES.itemName
       }),
       exportOnlyColumn<PartListItem>({
         id: "unitOfMeasure",
         header: t`Unit of Measure`,
-        value: (row) => row.unitOfMeasureCode ?? null
+        value: PART_LIST_EXPORT_VALUES.unitOfMeasure
       }),
       {
         accessorKey: "description",
@@ -340,7 +338,7 @@ const PartsTable = memo((props: PartsTableProps) => {
             isArray: true
           },
           icon: <LuTag />,
-          exportValue: (row) => (row.tags?.length ? row.tags.join(", ") : null)
+          exportValue: PART_LIST_EXPORT_VALUES.tags
         }
       },
       {

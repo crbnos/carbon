@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { makeMethodStatus } from "@carbon/database/lifecycle";
 import { Number, SelectControlled, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -335,7 +336,9 @@ const MakeMethodTools = ({
                         >
                           <DropdownMenuItem
                             disabled={
-                              makeMethod.status === "Active" ||
+                              !makeMethodStatus
+                                .next(makeMethod.status)
+                                .includes("Active") ||
                               isChangeNoticeLocked ||
                               !permissions.has({
                                 [ITEM_TYPE_PAGES[type]]: "Edit"
@@ -391,7 +394,8 @@ const MakeMethodTools = ({
       ) : null}
       <Menubar className={cn(versionInSlot && "max-md:hidden")}>
         <HStack className="w-full justify-between">
-          <HStack spacing={0}>
+          {/* The actions wrap so the version and its status stay in view. */}
+          <HStack spacing={0} className="md:min-w-0 md:flex-wrap">
             <RecordAction slot="overflow">
               <MenubarItem
                 className="rounded-md"

@@ -15,10 +15,17 @@ import {
   isEditableValue,
   resolveTemplate
 } from "../template";
+import {
+  DEFAULT_DOCUMENT_FORMATS,
+  type DocumentFormats
+} from "../utils/formats";
 import { DOCUMENT_PDFS } from "./preview-documents";
 import { SAMPLE_SIGNATURE } from "./purchaseOrder.samples";
 
 const documentTypes = Object.keys(DOCUMENT_PDFS) as DocumentTemplateType[];
+
+const US_DATE = /[A-Z][a-z]{2}\s\d{1,2},\s\d{4}|\d{4}-\d\d-\d\d/g;
+const US_AMOUNT = /\d,\d{3}\.\d{2}|\d\.\d{2}(?![\d.])/g;
 
 describe("DOCUMENT_PDFS", () => {
   // Every word a document prints, so a refactor that loses a value, changes a
@@ -29,13 +36,61 @@ describe("DOCUMENT_PDFS", () => {
     async (documentType) => {
       const { Component, sample } = DOCUMENT_PDFS[documentType];
       const pdf = await renderToBuffer(
-        createElement(Component, { locale: "en-US", ...sample }) as ReactElement
+        createElement(Component, {
+          formats: DEFAULT_DOCUMENT_FORMATS,
+          ...sample
+        }) as ReactElement
       );
       const { text } = await extractText(new Uint8Array(pdf));
       expect(text).toMatchSnapshot();
     },
     30000
   );
+
+  // A date or an amount a document formats by itself would stay in US form. The
+  // production record's values arrive as text; its renderer formats them. A
+  // tracking label does not use the formats.
+  it.each(
+    documentTypes.filter(
+      (type) => type !== "productionRecord" && type !== "trackingLabel"
+    )
+  )(
+    "prints every date, amount and quantity of the %s in the given formats",
+    async (documentType) => {
+      const formats: DocumentFormats = {
+        language: "de",
+        dateFormat: "dd.MM.yyyy",
+        numberFormat: "1.234,56"
+      };
+      const halves = withHalfQuantities(DOCUMENT_PDFS[documentType].sample);
+      const before = await printed(documentType, halves);
+      const after = await printed(documentType, { ...halves, formats });
+      expect(after.match(US_DATE) ?? []).toEqual([]);
+      expect(after.match(/\d\d\.\d\d\.\d{4}/g) ?? []).toHaveLength(
+        before.match(US_DATE)?.length ?? 0
+      );
+      expect(after.match(US_AMOUNT) ?? []).toEqual([]);
+      expect(after.match(/\b2\.5\b/g) ?? []).toEqual([]);
+      expect(after.match(/\b2,5\b/g) ?? []).toHaveLength(
+        before.match(/\b2\.5\b/g)?.length ?? 0
+      );
+    },
+    60000
+  );
+
+  /** The sample with every quantity 2.5, the shortest number that shows its decimal sign. */
+  function withHalfQuantities(sample: object): Record<string, unknown> {
+    const halve = (key: string, value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map((item) => halve(key, item));
+      if (value !== null && typeof value === "object") {
+        return Object.fromEntries(
+          Object.entries(value).map(([name, item]) => [name, halve(name, item)])
+        );
+      }
+      return typeof value === "number" && /quantity/i.test(key) ? 2.5 : value;
+    };
+    return halve("", sample) as Record<string, unknown>;
+  }
 
   /** Everything a document prints, with the given props on top of its sample. */
   async function printed(
@@ -45,7 +100,7 @@ describe("DOCUMENT_PDFS", () => {
     const { Component, sample } = DOCUMENT_PDFS[documentType];
     const pdf = await renderToBuffer(
       createElement(Component, {
-        locale: "en-US",
+        formats: DEFAULT_DOCUMENT_FORMATS,
         ...sample,
         ...props
       }) as ReactElement
@@ -83,7 +138,8 @@ describe("DOCUMENT_PDFS", () => {
           name: "Flight unit",
           assetReadableId: "FU-1",
           serialNumber: "SN-9",
-          quantity: "3 EA"
+          quantity: 3,
+          unitOfMeasure: "EA"
         }
       ];
       return [
@@ -186,6 +242,21 @@ describe("DOCUMENT_PDFS", () => {
         }
       }
     ],
+    // Empty tables, a one-day job and a Superseded version print words the
+    // sample leaves out; an unknown replacement prints the short notice.
+    productionRecord: (sample) => [
+      {
+        superseded: { version: 3, date: "2026-12-01" },
+        identification: { ...sample.identification, durationDays: 1 },
+        tables: Object.fromEntries(
+          Object.entries(sample.tables).map(([key, table]: [string, any]) => [
+            key,
+            { ...table, rows: [] }
+          ])
+        )
+      },
+      { superseded: { version: null, date: null } }
+    ],
     // Neither the initiator nor the inspector is a known user.
     issue: (sample) => ({
       nonConformance: { ...sample.nonConformance, createdBy: null },
@@ -228,8 +299,13 @@ describe("DOCUMENT_PDFS", () => {
     };
   }
 
+  // The production record prints every value from code: it has none to change.
+  const valueDocuments = pageDocuments.filter((documentType) =>
+    allMergeFields(documentType).some(isEditableValue)
+  );
+
   // Deleting a driver's `values.document` or any table's `values.row` fails here.
-  it.each(pageDocuments)(
+  it.each(valueDocuments)(
     "prints the %s values one document changed, in every table",
     async (documentType) => {
       const editable = new Set(
@@ -257,7 +333,10 @@ describe("DOCUMENT_PDFS", () => {
         const documentToken = Object.keys(collected.document).find(
           (token) => editable.has(token) && prints(collected.document[token])
         );
-        expect(documentToken).toBeDefined();
+        expect(
+          editable.has(documentToken ?? ""),
+          `no editable ${documentType} value prints`
+        ).toBe(true);
         for (const row of collected.rows) printedRows.add(row.prefix);
 
         // Every row: one table can print from two places (an issue's associations).
@@ -383,27 +462,135 @@ describe("DOCUMENT_PDFS", () => {
     30000
   );
 
-  it("prints a custom field block's own value from a document edit", async () => {
-    const base = resolveTemplate("purchaseOrder", null);
-    const template = applyDocumentEdit(
-      {
-        ...base,
-        blocks: [
-          ...base.blocks,
-          {
-            id: "cf",
-            type: "customField",
-            visible: true,
-            fieldId: "f1",
-            label: "Project"
-          }
+  /** A Rich Text section one document adds, printing one paragraph. */
+  const addedSection = (text: string) => ({
+    id: "added",
+    type: "richText" as const,
+    visible: true,
+    content: {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }]
+    }
+  });
+
+  it("prints a section one document added where its order puts it", async () => {
+    const base = resolveTemplate("salesInvoice", null);
+    const template = applyDocumentEdit(base, {
+      blocks: {},
+      settings: {
+        added: [addedSection("Added before the lines")],
+        order: base.blocks.flatMap((b) =>
+          b.id === "lineItems" ? ["added", b.id] : [b.id]
+        )
+      }
+    });
+    const words = await printed("salesInvoice", { template });
+    const at = words.indexOf("Added before the lines");
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(words.indexOf("# Description Qty"));
+  }, 30000);
+
+  it("leaves out the header parts one document hides", async () => {
+    const base = resolveTemplate("salesInvoice", null);
+    const hidden = await printed("salesInvoice", {
+      template: applyDocumentEdit(base, {
+        blocks: {},
+        settings: {
+          text: { title: "Pro Forma" },
+          headerOptions: { showCompanyDetails: false, showDocumentTitle: false }
+        }
+      })
+    });
+    expect(hidden).not.toContain("1 Industrial Way");
+    expect(hidden).not.toContain("Pro Forma");
+    const shown = await printed("salesInvoice", {
+      template: applyDocumentEdit(base, {
+        blocks: {},
+        settings: { text: { title: "Pro Forma" } }
+      })
+    });
+    expect(shown).toContain("1 Industrial Way");
+    expect(shown).toContain("Pro Forma");
+  }, 30000);
+
+  it("numbers a production record's tables in its order, and not an added section", async () => {
+    const base = resolveTemplate("productionRecord", null);
+    const template = applyDocumentEdit(base, {
+      blocks: {},
+      settings: {
+        added: [addedSection("Checked by QA")],
+        order: [
+          "header",
+          "recordIdentification",
+          "recordOutput",
+          "recordMaterials",
+          "recordSteps",
+          "added",
+          "recordScrap",
+          "recordPurchases",
+          "recordSignOff"
         ]
-      },
-      { blocks: { cf: { value: "Typed on this document" } }, settings: {} }
+      }
+    });
+    const words = await printed("productionRecord", { template });
+    for (const heading of [
+      "1. Output",
+      "2. Materials",
+      "3. Steps",
+      "4. Scrap",
+      "5. Material Purchases"
+    ]) {
+      expect(words).toContain(heading);
+    }
+    const qa = words.indexOf("Checked by QA");
+    expect(qa).toBeGreaterThan(words.indexOf("3. Steps"));
+    expect(qa).toBeLessThan(words.indexOf("4. Scrap"));
+  }, 30000);
+
+  // One edit prints on every version of a job: no wording may drop the replacing
+  // version or its date, or leave a Superseded version without its notice.
+  it.each([
+    [
+      "reworded",
+      { supersededBy: "Replaced by v.", supersededOn: "dated" },
+      "Replaced by v. 3 dated 2026-12-01"
+    ],
+    [
+      "emptied",
+      { supersededBy: "", supersededOn: " " },
+      "Superseded by version 3 on 2026-12-01"
+    ]
+  ])(
+    "prints a Superseded version's number and date when its notice is %s",
+    async (_, text, notice) => {
+      const template = applyDocumentEdit(
+        resolveTemplate("productionRecord", null),
+        { blocks: { recordIdentification: { text } }, settings: {} }
+      );
+      const words = await printed("productionRecord", {
+        template,
+        superseded: { version: 3, date: "2026-12-01" }
+      });
+      expect(words.replace(/\s+/g, " ")).toContain(notice);
+    },
+    30000
+  );
+
+  it("prints the Superseded notice of an unknown replacement when its text is emptied", async () => {
+    const template = applyDocumentEdit(
+      resolveTemplate("productionRecord", null),
+      {
+        blocks: {
+          recordIdentification: { text: { supersededNoticeUndated: "" } }
+        },
+        settings: {}
+      }
     );
-    expect(await printed("purchaseOrder", { template })).toContain(
-      "Typed on this document"
-    );
+    const words = await printed("productionRecord", {
+      template,
+      superseded: { version: null, date: null }
+    });
+    expect(words).toContain("Superseded");
   }, 30000);
 
   it("prints a contract delivery as a Receiving Report", async () => {
@@ -416,7 +603,8 @@ describe("DOCUMENT_PDFS", () => {
           name: "CLIN 0001 Flight unit",
           assetReadableId: "FU-1",
           serialNumber: "SN-9",
-          quantity: "3 EA"
+          quantity: 3,
+          unitOfMeasure: "EA"
         }
       ]
     });
@@ -426,29 +614,13 @@ describe("DOCUMENT_PDFS", () => {
     expect(words).toContain("3 EA");
   });
 
-  it("leaves a hidden column out of the table", async () => {
-    const template = resolveTemplate("purchaseOrder", null);
-    const words = await printed("purchaseOrder", {
-      template: {
-        ...template,
-        blocks: template.blocks.map((block) =>
-          block.type === "lineItems"
-            ? { ...block, hidden: ["unitPrice"] }
-            : block
-        )
-      }
-    });
-    expect(words).not.toContain("Unit Price");
-    expect(words).toContain("Qty");
-  });
-
   // react-pdf lays out a text once, at its first measured width, so a title
   // squeezed by a wide logo kept one line and ran through the margin.
   it("prints nothing past the RMA's right margin beside a wide logo", async () => {
     const { Component, sample } = DOCUMENT_PDFS.salesReturnOrder;
     const pdf = await renderToBuffer(
       createElement(Component, {
-        locale: "en-US",
+        formats: DEFAULT_DOCUMENT_FORMATS,
         ...sample,
         company: { ...sample.company, logoLight: SAMPLE_SIGNATURE }
       }) as ReactElement

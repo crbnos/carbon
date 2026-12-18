@@ -27,8 +27,10 @@ const operation = (
   output
 });
 
-// Read-only computations over things a property map cannot reach — stored
-// totals live only on views, and counts span child tables.
+/**
+ * Read-only computations over things a property map cannot reach — stored
+ * totals live only on views, and counts span child tables.
+ */
 export const WORKFLOW_OPERATIONS = {
   "purchaseOrder.total": operation("Total", "purchaseOrder", t.number),
   "purchaseOrder.lineCount": operation(

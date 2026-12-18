@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { createInvoicedCompany } from "@tests/helpers/payment";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -87,7 +87,7 @@ async function cardPayment(
   const card = f.account("card");
   const supplierId = `${f.companyId}-supplier`;
   const paymentId = `${f.companyId}-card-payment`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("account")
       .values({
@@ -282,5 +282,5 @@ test("deleting a Draft payment releases its integration mappings", async ({
   await postPaymentTransaction(db, { ...company.args, paymentId: postedId });
   expect(
     (await deletePayment(db, postedId, company.companyId)).error
-  ).not.toBeNull();
+  ).toMatchObject({ code: "CARBON_NOT_APPLIED" });
 });

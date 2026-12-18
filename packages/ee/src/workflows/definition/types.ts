@@ -41,11 +41,13 @@ export type ScalarType =
 /** A list's `of` accepts only scalars, so `list<list<T>>` is unrepresentable. */
 export type ValueType = ScalarType | { kind: "list"; of: ScalarType };
 
-// The schemas are annotated and built with `z.lazy` because `RecordType` is
-// recursive, and a lazy member cannot sit inside `z.discriminatedUnion` — hence
-// `z.union` here. The explicit `z.ZodType<…>` annotations keep TypeScript from
-// inferring through the recursion, which is what would otherwise risk TS2589 in
-// `apps/erp` (see packages/workflows/AGENTS.md).
+/**
+ * The schemas are annotated and built with `z.lazy` because `RecordType` is
+ * recursive, and a lazy member cannot sit inside `z.discriminatedUnion` — hence
+ * `z.union` here. The explicit `z.ZodType<…>` annotations keep TypeScript from
+ * inferring through the recursion, which is what would otherwise risk TS2589 in
+ * `apps/erp` (see packages/workflows/AGENTS.md).
+ */
 export const recordTypeSchema: z.ZodType<RecordType> = z.lazy(() =>
   z.object({
     kind: z.literal("record"),
@@ -299,8 +301,10 @@ export function literalValueMatchesType(
   return scalarValueMatches(type, value);
 }
 
-// The literal refinement lives here because zod's `discriminatedUnion` only
-// accepts plain objects, so `literalSchema` itself cannot be refined.
+/**
+ * The literal refinement lives here because zod's `discriminatedUnion` only
+ * accepts plain objects, so `literalSchema` itself cannot be refined.
+ */
 export const valueOrRefSchema = z
   .discriminatedUnion("kind", [
     literalSchema,

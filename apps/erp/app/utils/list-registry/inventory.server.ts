@@ -45,7 +45,11 @@ export const pickingListsList = searchList({
   gate: { "inventory.pickingLists": "View" },
   paging: PICKING_LISTS_PAGING,
   service: getPickingLists,
-  params: { status: "status", assignee: "assignee", locationId: () => null }
+  params: { status: "status", assignee: "assignee", locationId: () => null },
+  exportValues: {
+    assignee: (row) => row.assigneeName,
+    location: (row) => row.locationName
+  }
 });
 
 export const receiptsList = searchList({
@@ -73,14 +77,20 @@ export const stockMovementsList = searchList({
   key: "stock-movements",
   gate: { "inventory.movements": "View" },
   paging: STOCK_MOVEMENTS_PAGING,
-  service: getStockMovements
+  service: getStockMovements,
+  exportValues: {
+    itemName: (row) => row.itemDescription ?? null,
+    isCorrection: (row) => row.correctionOfItemLedgerId ?? ""
+  }
 });
 
 export const storageTypesList = searchList({
   key: "storage-types",
   gate: storageTypesGate("View"),
   paging: STORAGE_TYPES_PAGING,
-  service: getStorageTypes
+  service: getStorageTypes,
+  // The column is "Non-nettable".
+  exportValues: { nettable: (row) => !row.nettable }
 });
 
 type TrackedEntityRow = NonNullable<
@@ -117,7 +127,9 @@ export const trackedEntitiesList = searchList({
   gate: { "inventory.trackedEntities": "View" },
   paging: TRACKED_ENTITIES_PAGING,
   service: getTrackedEntities,
-  rows: withBatchPropertyValues
+  rows: withBatchPropertyValues,
+  // The Entity column shows the item's number, not its name.
+  exportNames: { itemId: "item" }
 });
 
 export const warehouseTransfersList = searchList({

@@ -53,9 +53,17 @@ export const get = <T extends Record<string, any>, K extends keyof T>(
 };
 
 /**
- * Passes a value TypeScript cannot check to a typed parameter: a patch or
- * filter whose column or table is only known at runtime. Never use it for a
- * typed payload that carries keys the table lacks — strip those instead, or
- * PostgREST rejects the write (PGRST204) and the compiler no longer warns.
+ * A one-column patch whose column is only known at runtime: `field` is a
+ * column of `Row` and `value` that column's type. Annotate the target, as
+ * `const patch: Tables["job"]["Update"] = patchOf(field, value)`, so `Row`
+ * is the table's. With a union of columns `value` may be any of their types:
+ * give each column its own branch when their types differ.
  */
-export const unchecked = (value: unknown) => value as never;
+export function patchOf<Row, K extends keyof Row>(
+  field: K,
+  value: Row[K]
+): Partial<Row> {
+  const patch: Partial<Row> = {};
+  patch[field] = value;
+  return patch;
+}

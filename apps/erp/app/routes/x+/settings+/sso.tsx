@@ -26,8 +26,10 @@ import {
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-// Action-only route — the SSO admin UI lives on the Security screen. A direct
-// GET (typed URL, stale bookmark) lands there instead of erroring.
+/**
+ * Action-only route — the SSO admin UI lives on the Security screen. A direct
+ * GET (typed URL, stale bookmark) lands there instead of erroring.
+ */
 export async function loader() {
   throw redirect(path.to.security);
 }

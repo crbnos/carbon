@@ -28,10 +28,12 @@ import {
   LuBookOpen,
   LuBoxes,
   LuBriefcase,
+  LuFactory,
   LuFileSpreadsheet,
   LuGauge,
   LuHandCoins,
   LuPin,
+  LuReceipt,
   LuRecycle,
   LuScale,
   LuSearch,
@@ -52,6 +54,7 @@ import { useDrawerItem, usePermissions } from "~/hooks";
 import { reportPinValidator } from "~/modules/accounting/accounting.models";
 import { upsertReportPin } from "~/modules/accounting/accounting.service";
 import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
+import { reportViewPath } from "~/modules/accounting/ui/Reports/CloseReports/closeReportLinks";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -194,6 +197,24 @@ export default function ReportsIndexRoute() {
           description: t`Every posted journal line in a period`,
           to: path.to.generalLedger,
           icon: LuBookOpen,
+          category: t`Close Reports`,
+          defaultPinned: false
+        },
+        {
+          key: "sales-detail",
+          name: t`Sales Detail`,
+          description: t`Every invoice and memo line posted in a period, with GL tie-out`,
+          to: path.to.salesDetailReport,
+          icon: LuReceipt,
+          category: t`Close Reports`,
+          defaultPinned: false
+        },
+        {
+          key: "production",
+          name: t`Production`,
+          description: t`Opening to closing work in progress by job, with GL tie-out`,
+          to: path.to.productionReport,
+          icon: LuFactory,
           category: t`Close Reports`,
           defaultPinned: false
         },
@@ -421,7 +442,7 @@ export default function ReportsIndexRoute() {
               {pinnedViews.map((view) => (
                 <PinnedCard
                   key={view.id}
-                  to={`${path.to.analyticsReport(view.reportKey)}?view=${view.id}`}
+                  to={reportViewPath(view)}
                   icon={LuBookmark}
                   name={view.name}
                   pinned
@@ -435,8 +456,8 @@ export default function ReportsIndexRoute() {
         )}
 
         {categories.map(([category, categoryReports]) => {
-          // Saved pivot views belong to a report card (by reportKey); show them
-          // directly beneath the category that hosts that card (Analytics).
+          // Saved views belong to a report card (by reportKey); show them
+          // directly beneath the category that hosts that card.
           const categoryViews = savedViews.filter((view) =>
             categoryReports.some((report) => report.key === view.reportKey)
           );
@@ -494,7 +515,7 @@ export default function ReportsIndexRoute() {
                       >
                         <LuBookmark className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <PrefetchLink
-                          to={`${path.to.analyticsReport(view.reportKey)}?view=${view.id}`}
+                          to={reportViewPath(view)}
                           className="text-sm font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                         >
                           {view.name}

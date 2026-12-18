@@ -19,6 +19,7 @@ cd packages/auth && pnpm exec vitest list
 - A request's clients share one limit of 8 calls in flight (`requestFetch`).
 - `rejectCrossSiteNavigation` throws a 403. Its decision, `isCrossSiteNavigation`, is tested; the throw is not.
 - Every membership or role write outside `writeAccessGrants` clears the user's claims itself (`clearClaims`). Nothing fails when one forgets.
+- An operator is pinned in only while they are an active employee with an active user and an employee membership, and the company's console mode is on, all read in one statement (`loadPinEligibility`).
 
 ## Where to start reading
 
@@ -37,7 +38,7 @@ cd packages/auth && pnpm exec vitest list
 - Portal account — a customer or supplier user. A member of the company with a few permissions, but no route of the apps is theirs.
 - `allowPortalAccounts` — admits any signed-in user whatever their role. Only for a route that acts on the user's own identity (onboarding, company switch), never one that returns company data.
 - Caller — `"session"` or `"apiKey"`, with `permissions` and `role` as `authorize` read them. Use those; do not read the claims again.
-- Console operator — on an MES console the pinned operator's claims pass the gate, `userId` is the operator and `client` is the operator's own RLS client (`getUserScopedClient`). `sessionUserId` stays the terminal account, which must still be an employee (`sessionAccess`).
+- Console operator — on an MES console the pinned operator's claims pass the gate, `userId` is the operator and `client` is the operator's own RLS client (`getCarbonAsUserForRequest`). `sessionUserId` stays the terminal account, which must still be an employee (`sessionAccess`).
 - `consoleUnpinned` — admits a console terminal with nobody pinned in; without it that terminal gets a 403 the MES shell turns into the PIN pad (`unpinnedRefusal`). Only for a route that keeps the terminal running and writes no business data. The 403's `reason.code` is `consoleUnpinned`, or `consoleUnavailable` when the server has no `SUPABASE_JWT_SECRET`; read it with `consoleRefusalOf`.
 - Claims cache — Redis, one field per company per user. A stale entry is the usual cause of a wrong refusal. A company switch clears nothing. A migration cannot reach Redis: the deploy sends `carbon/permission-cache.flush` after migrations apply, the new ERP sends it again once its boot Inngest self-sync succeeds (on Vercel, `ci/src/post-deploy.ts` does), and the `permission-cache-flush` job drops every entry (`flushAllClaims`).
 - Bound client — a server client built during a request is cancelled with it on a read and counts against its limit. Outside a request it is unbound.
@@ -73,4 +74,4 @@ pnpm exec turbo run typecheck --filter=@carbon/auth
 ## Design records
 
 - Architecture, sign-in flows, claims caching: `.claude/rules/authentication-system.md`
-- Page-level gates: `.ai/specs/2026-10-18-page-level-permissions.md`
+- Page-level gates: `.ai/specs/implemented/2026-10-18-page-level-permissions.md`

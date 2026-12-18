@@ -4,6 +4,7 @@
 
 export * from "./admits";
 export * from "./levels";
+export * from "./needs-access";
 export * from "./owner";
 export * from "./refusal";
 export * from "./registry";

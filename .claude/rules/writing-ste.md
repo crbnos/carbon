@@ -36,7 +36,7 @@ Before and after: "Utilize the existing service function to facilitate retrieval
 
 ## Enforcement
 
-STE-80 is a gate, not a guideline. It applies to every file you write or change under `.ai/research/`, `.ai/specs/`, `.ai/plans/` and `.ai/runs/`, and to the message that hands any of them to the human. It applies in every mode: supervised, autonomous `/feature`, `/conductor` and headless runs. STE-80 is the author's job. The human reviews the decisions in a document, never its style.
+STE-80 is a gate, not a guideline. It applies to every file you write or change under `.ai/research/`, `.ai/specs/`, `.ai/plans/` and `.ai/runs/`, and to the message that hands any of them to the human. It applies in every mode: supervised, autonomous `/conductor` and headless runs. STE-80 is the author's job. The human reviews the decisions in a document, never its style.
 
 ### Write-time habits
 

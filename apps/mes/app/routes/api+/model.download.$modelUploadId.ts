@@ -11,12 +11,14 @@ import type { LoaderFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
 import { path } from "#/utils/path";
 
-// Resolves the DOWNLOADABLE bytes for a model — always the customer's original
-// upload, never a derived artifact. Compaction repoints `modelPath` at an OCCT
-// `.xbf.zst` no CAD tool can open; the original survives at `originalPath`
-// (mesh raws instead keep a `.zst` modelPath that decompresses byte-identical).
-// Redirects into the auth-checked /file/preview proxy, which decompresses `.zst`
-// server-side and sets the content type from the inner extension.
+/**
+ * Resolves the DOWNLOADABLE bytes for a model — always the customer's original
+ * upload, never a derived artifact. Compaction repoints `modelPath` at an OCCT
+ * `.xbf.zst` no CAD tool can open; the original survives at `originalPath`
+ * (mesh raws instead keep a `.zst` modelPath that decompresses byte-identical).
+ * Redirects into the auth-checked /file/preview proxy, which decompresses `.zst`
+ * server-side and sets the content type from the inner extension.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {});
   const { modelUploadId } = params;

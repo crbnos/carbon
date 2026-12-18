@@ -3,21 +3,49 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { materialRequestStatus } from "@carbon/database/lifecycle";
+import {
+  type MaterialRequestDelivery,
+  materialRequestDelivery
+} from "@carbon/database/material-request";
 import { getLogger } from "@carbon/logger";
 import { useRevalidator } from "@carbon/query";
-import { Badge, Button } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
-import { LuMessageSquarePlus, LuRefreshCw } from "react-icons/lu";
+import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
+import {
+  LuBox,
+  LuMapPin,
+  LuMessageSquarePlus,
+  LuRefreshCw
+} from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { useLoaderData, useSearchParams } from "react-router";
 import { DateTime } from "#/components";
+import Avatar from "#/components/Avatar";
 import ItemThumbnail from "#/components/ItemThumbnail";
+import {
+  MaterialRequestActions,
+  ResolveMaterialRequestButton
+} from "#/components/MaterialRequest/MaterialRequestActions";
+import {
+  DeliveryBadge,
+  RequestOutcome
+} from "#/components/MaterialRequest/RequestOutcome";
 import { MesAppBar, MesQueueHeader } from "#/components/MesAppBar";
 import { MesEmptyState } from "#/components/MesEmptyState";
-import { ResolveMaterialRequestButton } from "#/components/ResolveMaterialRequestButton";
 import { userContext } from "#/context";
-import type { OpenMaterialRequest } from "#/services/material-request.service";
-import { getOpenMaterialRequests } from "#/services/material-request.service";
+import type {
+  ClosedMaterialRequest,
+  MaterialRequestBins,
+  OpenMaterialRequest
+} from "#/services/material-request.service";
+import {
+  binsByItem,
+  getClosedMaterialRequests,
+  getMaterialRequestBins,
+  getOpenMaterialRequests
+} from "#/services/material-request.service";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 
@@ -29,10 +57,41 @@ export const handle: Handle = {
 
 export const meta: MetaFunction = () => pageMeta("Material requests");
 
+const NO_BINS: MaterialRequestBins = { bins: [], count: 0 };
+
+type Status = (typeof materialRequestStatus.states)[number];
+
+/** The `status` the URL asks for; anything else is the open board. */
+function statusOf(request: Request): Status {
+  const asked = new URL(request.url).searchParams.get("status");
+  return materialRequestStatus.states.find((s) => s === asked) ?? "Open";
+}
+
+/** A card's request: how it is delivered is decided here, not on the card. */
+type BoardRequest = Omit<OpenMaterialRequest, "jobMaterial"> & {
+  delivery: MaterialRequestDelivery;
+};
+
+function boardRequest({
+  jobMaterial,
+  ...request
+}: OpenMaterialRequest): BoardRequest {
+  return {
+    ...request,
+    delivery: materialRequestDelivery({
+      item: request.item,
+      line: jobMaterial,
+      hasUnit: !!request.parentTrackedEntityId
+    })
+  };
+}
+
 // Neither a failed read nor a missing location is an empty list: the screen
 // says which.
 const noRequests = {
-  requests: [] as OpenMaterialRequest[],
+  requests: [] as BoardRequest[],
+  bins: {} as Record<string, MaterialRequestBins>,
+  history: [] as ClosedMaterialRequest[],
   loadFailed: false,
   noLocation: false
 };
@@ -41,29 +100,82 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
     "inventory.pickingLists": "View"
   });
+  const status = statusOf(request);
   const locationId = context.get(userContext)?.locationId;
-  if (!locationId) return { ...noRequests, noLocation: true };
+  if (!locationId) return { ...noRequests, status, noLocation: true };
 
-  const requests = await getOpenMaterialRequests(client, {
-    companyId,
-    locationId
-  });
-  if (requests.error) {
+  if (status !== "Open") {
+    const history = await getClosedMaterialRequests(client, {
+      companyId,
+      locationId,
+      status
+    });
+    if (history.error) {
+      logger.error("Failed to load closed material requests", {
+        companyId,
+        locationId,
+        status,
+        error: history.error
+      });
+      return { ...noRequests, status, loadFailed: true };
+    }
+    return { ...noRequests, status, history: history.data };
+  }
+
+  const [requests, bins] = await Promise.all([
+    getOpenMaterialRequests(client, { companyId, locationId }),
+    // A card names a few bins and counts the rest.
+    getMaterialRequestBins(client, {
+      companyId,
+      locationId,
+      binsPerItem: BINS_SHOWN
+    })
+  ]);
+  if (requests.error || bins.error) {
     logger.error("Failed to load material requests", {
       companyId,
       locationId,
-      error: requests.error
+      error: requests.error ?? bins.error
     });
-    return { ...noRequests, loadFailed: true };
+    return { ...noRequests, status, loadFailed: true };
   }
-  return { ...noRequests, requests: requests.data };
+  return {
+    ...noRequests,
+    status,
+    requests: requests.data.map(boardRequest),
+    bins: binsByItem(bins.data ?? [])
+  };
 }
 
 export default function MaterialRequestsRoute() {
-  const { requests, loadFailed, noLocation } = useLoaderData<typeof loader>();
+  return (
+    <MaterialRequestActions>
+      <MaterialRequestsBoard />
+    </MaterialRequestActions>
+  );
+}
+
+function MaterialRequestsBoard() {
+  const { status, requests, bins, history, loadFailed, noLocation } =
+    useLoaderData<typeof loader>();
+  const [, setSearchParams] = useSearchParams();
   const revalidator = useRevalidator();
+  const { t } = useLingui();
   const open = requests.length;
+  const shown = status === "Open" ? open : history.length;
   const title = <Trans>Material requests</Trans>;
+  const tabs: Record<Status, string> = {
+    Open: t`Open`,
+    Resolved: t`Resolved`,
+    Dismissed: t`Dismissed`,
+    Cancelled: t`Cancelled`
+  };
+  const empty: Record<Status, ReactNode> = {
+    Open: <Trans>No open material requests</Trans>,
+    Resolved: <Trans>No resolved material requests</Trans>,
+    Dismissed: <Trans>No dismissed material requests</Trans>,
+    Cancelled: <Trans>No cancelled material requests</Trans>
+  };
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
@@ -79,22 +191,50 @@ export default function MaterialRequestsRoute() {
         }
       />
       <div className="flex-1 min-h-0 w-full overflow-y-auto scrollbar-thin scrollbar-thumb-accent scrollbar-track-transparent">
-        {open > 0 ? (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4 p-4">
-            {requests.map((request) => (
-              <RequestCard key={request.id} request={request} />
+        <Tabs
+          value={status}
+          // The open board is the page's own URL; a history tab names itself.
+          onValueChange={(next) =>
+            setSearchParams(next === "Open" ? {} : { status: next })
+          }
+          className="px-4 pt-4"
+        >
+          <TabsList
+            aria-label={t`Status`}
+            className="max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:justify-start max-md:overflow-x-auto max-md:px-4 scrollbar-hide max-md:scroll-fade-x"
+          >
+            {materialRequestStatus.states.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {tabs[value]}
+              </TabsTrigger>
             ))}
+          </TabsList>
+        </Tabs>
+        {shown > 0 ? (
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))] gap-4 p-4">
+            {status === "Open"
+              ? requests.map((request) => (
+                  <RequestCard
+                    key={request.id}
+                    request={request}
+                    bins={(request.item && bins[request.item.id]) || NO_BINS}
+                  />
+                ))
+              : history.map((request) => (
+                  <ClosedRequestCard key={request.id} request={request} />
+                ))}
           </ul>
         ) : (
           <MesEmptyState
-            className="flex-1 w-full h-[calc(100%-var(--header-height))]"
+            className="flex-1 w-full h-[calc(100%-var(--header-height)-3.5rem)]"
+            icon={loadFailed || noLocation ? "alert" : "inbox"}
             title={
               loadFailed ? (
                 <Trans>Failed to load material requests</Trans>
               ) : noLocation ? (
                 <Trans>Select a location to see its material requests</Trans>
               ) : (
-                <Trans>No open material requests</Trans>
+                empty[status]
               )
             }
             action={
@@ -116,18 +256,125 @@ export default function MaterialRequestsRoute() {
   );
 }
 
-function RequestCard({ request }: { request: OpenMaterialRequest }) {
-  const { item, workCenter, jobOperation, requester } = request;
-  const job = jobOperation?.job?.jobId;
+/** The bins a card names before it folds the rest into a count. */
+const BINS_SHOWN = 3;
+
+/** What both an open and a closed card show of a request. */
+type RequestSummaryFields = Pick<
+  OpenMaterialRequest,
+  | "createdAt"
+  | "note"
+  | "quantity"
+  | "workCenter"
+  | "jobOperation"
+  | "requester"
+  | "unit"
+> & {
+  item: Pick<
+    NonNullable<OpenMaterialRequest["item"]>,
+    | "readableIdWithRevision"
+    | "name"
+    | "thumbnailPath"
+    | "type"
+    | "unitOfMeasureCode"
+  > | null;
+};
+
+function RequestCard({
+  request,
+  bins: { bins, count }
+}: {
+  request: BoardRequest;
+  bins: MaterialRequestBins;
+}) {
+  const { item } = request;
+  const hidden = count - bins.length;
+  const { t } = useLingui();
+  const { delivery } = request;
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-lg font-semibold">
-          {workCenter?.name ?? <Trans>No station</Trans>}
+      <RequestSummary request={request} />
+      {item && (
+        <div className="flex flex-wrap items-center gap-2">
+          <DeliveryBadge delivery={delivery} />
+          {bins.length > 0 ? (
+            <ul aria-label={t`Bins`} className="flex flex-wrap gap-2">
+              {bins.map((bin) => (
+                <li key={bin.storageUnitId}>
+                  <Badge variant="secondary" className="gap-1 tabular-nums">
+                    <LuBox aria-hidden className="size-3" />
+                    {bin.storageUnitName} · {bin.quantity}
+                  </Badge>
+                </li>
+              ))}
+              {hidden > 0 && (
+                <li>
+                  <Badge variant="outline" className="tabular-nums">
+                    <Trans>+{hidden} more</Trans>
+                  </Badge>
+                </li>
+              )}
+            </ul>
+          ) : (
+            <Badge variant="red">
+              <Trans>No stock at this location</Trans>
+            </Badge>
+          )}
+        </div>
+      )}
+      <RequestFooter request={request} />
+      <ResolveMaterialRequestButton
+        request={{
+          id: request.id,
+          what:
+            item?.readableIdWithRevision ?? item?.name ?? request.note ?? "",
+          station: request.workCenter?.name ?? null,
+          delivery
+        }}
+      />
+    </li>
+  );
+}
+
+/** A request no longer open: what became of it, who closed it and when. */
+function ClosedRequestCard({ request }: { request: ClosedMaterialRequest }) {
+  return (
+    <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+      <RequestSummary request={request} />
+      <RequestFooter request={request} />
+      <RequestOutcome request={request} />
+    </li>
+  );
+}
+
+/** Who asked, where, for what and how many. */
+function RequestSummary({ request }: { request: RequestSummaryFields }) {
+  const { item, workCenter, requester } = request;
+  const unit = item?.unitOfMeasureCode;
+
+  return (
+    <>
+      <div className="flex items-center gap-3">
+        <Avatar
+          size="sm"
+          name={requester?.fullName ?? undefined}
+          path={requester?.avatarUrl}
+        />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          {requester?.fullName ?? <Trans>Unknown requester</Trans>}
         </span>
         <span className="shrink-0 text-sm text-muted-foreground">
           <DateTime value={request.createdAt} variant="relative" />
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
+        <LuMapPin
+          aria-hidden
+          className="size-5 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0 truncate text-lg font-semibold">
+          {workCenter?.name ?? <Trans>No station</Trans>}
         </span>
       </div>
       <div className="flex items-center gap-3">
@@ -156,18 +403,36 @@ function RequestCard({ request }: { request: OpenMaterialRequest }) {
             </span>
           )}
         </div>
+        {request.quantity != null && (
+          <span className="shrink-0 text-xl font-semibold tabular-nums">
+            × {request.quantity}
+            {unit && (
+              <span className="ml-1 text-sm font-normal text-muted-foreground">
+                {unit}
+              </span>
+            )}
+          </span>
+        )}
       </div>
+    </>
+  );
+}
+
+/** The operator's note, and the job and unit it is for. */
+function RequestFooter({ request }: { request: RequestSummaryFields }) {
+  const { jobOperation, unit } = request;
+  return (
+    <>
       {request.note && (
         <p className="whitespace-pre-wrap rounded-md bg-muted px-3 py-2 text-sm">
           {request.note}
         </p>
       )}
       <p className="mt-auto truncate text-sm text-muted-foreground">
-        {[job, jobOperation?.description, requester?.fullName]
+        {[jobOperation?.job?.jobId, unit?.readableId, jobOperation?.description]
           .filter(Boolean)
           .join(" · ")}
       </p>
-      <ResolveMaterialRequestButton materialRequestId={request.id} />
-    </li>
+    </>
   );
 }

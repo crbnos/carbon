@@ -44,13 +44,11 @@ import { z } from "zod";
 import { DateTime } from "~/components";
 import { Confirm } from "~/components/Modals";
 import { SettingsPageHeading } from "~/components/SettingsPage";
-import type { CompanyBackupSummary } from "~/modules/settings/backups.service";
+import type { CompanyBackupSummary } from "~/modules/settings/settings.service";
 import {
   deleteCompanyBackup,
   getCompanyExportRun,
-  getCompanyRestoreRuns
-} from "~/modules/settings/backups.service";
-import {
+  getCompanyRestoreRuns,
   canManageBackups,
   dismissCompanyExportFailure,
   exportCompanyBackup,
@@ -928,7 +926,7 @@ function BackupRow({ file }: { file: CompanyBackupSummary }) {
         file.status === "pending" || isDeleting ? "opacity-70" : ""
       }`}
     >
-      <VStack spacing={0} className="min-w-0">
+      <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
         <span className="text-sm font-medium truncate">{name}</span>
         <span className="text-xs text-muted-foreground">
           {file.status === "pending" ? (

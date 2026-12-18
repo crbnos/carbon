@@ -6,8 +6,8 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { BatchListMember } from "@carbon/documents/pdf";
 import { BatchListPDF } from "@carbon/documents/pdf";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import { getCompany } from "~/modules/settings/settings.service";
@@ -40,8 +40,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw new Error("Failed to load batch");
   }
 
-  const [company, members] = await Promise.all([
+  const [company, formats, members] = await Promise.all([
     getCompany(serviceRole, companyId),
+    getCompanyFormats(serviceRole, companyId),
     serviceRole
       .from("jobOperation")
       .select(
@@ -77,8 +78,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       if (dataUrl) thumbnailByPath.set(path, dataUrl);
     })
   );
-
-  const { locale } = getPreferenceHeaders(request);
 
   // Header work center when assigned; else the members' shared one (a
   // board-created batch has no header WC until its card is dragged).
@@ -130,7 +129,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           if (byJob !== 0) return byJob;
           return (a.itemReadableId ?? "").localeCompare(b.itemReadableId ?? "");
         })}
-      locale={locale}
+      formats={formats}
     />
   );
 

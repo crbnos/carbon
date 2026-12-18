@@ -332,6 +332,8 @@ export const MATERIALS: ItemSpec[] = [
     readableId: "MAT-CONFCOAT",
     name: "Conformal Coat, Acrylic (IPC-CC-830) 400 mL",
     type: "Material",
+    // Batch-tracked: a coating defect is traced back to the bottle lot.
+    trackingType: "Batch",
     standardCost: 62,
     unitOfMeasureCode: "EA",
     leadTime: 5
@@ -403,7 +405,7 @@ export const SERVICES: ItemSpec[] = [
   }
 ];
 
-// Make parts — BOM/BOP built programmatically in the tier
+/** Make parts — BOM/BOP built programmatically in the tier */
 export const MAKE_PARTS: ItemSpec[] = [
   {
     readableId: "ISR4-AV",
@@ -535,10 +537,12 @@ export const MAKE_PARTS: ItemSpec[] = [
   }
 ];
 
-// BOMs and BOPs, in the order they are inserted.
-// Fractional per-unit quantities are kept to halves, quarters and eighths.
-// Extended quantity is float multiplication, so 0.05 x 3 renders as
-// 0.15000000000000002 on the shop floor — these values multiply out clean.
+/**
+ * BOMs and BOPs, in the order they are inserted.
+ * Fractional per-unit quantities are kept to halves, quarters and eighths.
+ * Extended quantity is float multiplication, so 0.05 x 3 renders as
+ * 0.15000000000000002 on the shop floor — these values multiply out clean.
+ */
 export const METHODS: MakeMethodSpec[] = [
   {
     readableId: "AFR-100",
@@ -912,7 +916,6 @@ export const METHODS: MakeMethodSpec[] = [
   }
 ];
 
-// Which supplier can supply what
 export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   {
     supplier: "Vanguard Electronics Supply",
@@ -1030,9 +1033,11 @@ export const SUPPLIER_LINKS: SupplierLinkSpec[] = [
   }
 ];
 
-// ARM-200 still names MTR-4114-G1 (8 on shelf A3-L2), so Consume First
-// keeps pulling the Gen1 motor until the shelf is empty, then swaps to Gen2 —
-// the US-magnet motor that clears the 2027 DFARS magnet rule.
+/**
+ * ARM-200 still names MTR-4114-G1 (8 on shelf A3-L2), so Consume First
+ * keeps pulling the Gen1 motor until the shelf is empty, then swaps to Gen2 —
+ * the US-magnet motor that clears the 2027 DFARS magnet rule.
+ */
 export const SUPERSESSIONS: SupersessionSpec[] = [
   {
     predecessor: "MTR-4114-G1",
@@ -1042,8 +1047,10 @@ export const SUPERSESSIONS: SupersessionSpec[] = [
   }
 ];
 
-// The Army office orders the air vehicle by its National Stock Number
-// (FSC 1550, unmanned aircraft). Invented NIIN.
+/**
+ * The Army office orders the air vehicle by its National Stock Number
+ * (FSC 1550, unmanned aircraft). Invented NIIN.
+ */
 export const CUSTOMER_PARTS: CustomerPartSpec[] = [
   {
     item: "ISR4-AV",
@@ -1150,7 +1157,9 @@ export const REVISION_LADDER: RevisionLadderSpec[] = [
   }
 ];
 
-// A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+/**
+ * A sampling plan of its own makes the MES open an inspection lot, not a plain operation.
+ */
 export const INSPECTION_PLANS: InspectionPlanSpec[] = [
   {
     key: "PDB-PCB-FPT",
@@ -1261,6 +1270,7 @@ export const ENFORCEMENT_RULES: EnforcementRuleSpec[] = [
 ];
 
 export const BATCH_PROPERTIES: BatchPropertySpec[] = [
+  { item: "MAT-CONFCOAT", label: "Manufacture date", dataType: "date" },
   { item: "BAT-SMART-11AH", label: "Cell lot code", dataType: "text" },
   { item: "BAT-SMART-11AH", label: "Formation date", dataType: "date" },
   {

@@ -8,6 +8,7 @@ import {
   type Postings,
   registerPostings
 } from "@carbon/api/postings.server";
+import { InternalFailure, Refusal } from "@carbon/api/refusal";
 import { describe, expect, it } from "vitest";
 import { action } from "./internal.postings.$name";
 
@@ -18,10 +19,11 @@ const SECRET = "test";
 
 // The one posting the calls below may reach, registered through the app's seam.
 const received: { handles: PostingHandles; input: unknown }[] = [];
+let answer: Awaited<ReturnType<Postings["issue"]>> | null = null;
 registerPostings({
   issue: async (handles, input) => {
     received.push({ handles, input });
-    return { data: { success: true }, error: null };
+    return answer ?? { data: { success: true }, error: null };
   }
 } as Postings);
 
@@ -90,7 +92,53 @@ describe("the internal postings endpoint", () => {
       authorization: `Bearer ${jwt}`
     }).run();
     expect(response.status).toBe(200);
-    expect(received[0]!.handles.client).toBeDefined();
+    // The client the caller signed in with: it sends the caller's own token.
+    expect(received[0]!.handles.client).toMatchObject({
+      headers: { Authorization: `Bearer ${jwt}` }
+    });
+  });
+
+  it("sends a refusal's status, message, code, category and own fields", async () => {
+    class OverIssue extends Refusal("OverIssue", "validation")<{
+      overIssue: true;
+    }> {}
+    answer = {
+      data: null,
+      error: new OverIssue({
+        message: "This job already has all its steel",
+        overIssue: true
+      })
+    };
+    const response = await call("issue", issue).run();
+    answer = null;
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      data: null,
+      error: {
+        status: 400,
+        message: "This job already has all its steel",
+        code: "OverIssue",
+        category: "validation",
+        body: { overIssue: true }
+      }
+    });
+  });
+
+  it("sends an internal failure without its message", async () => {
+    answer = {
+      data: null,
+      error: new InternalFailure({ message: "Failed to create supplier part" })
+    };
+    const response = await call("issue", issue).run();
+    answer = null;
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toEqual({
+      status: 500,
+      message: "",
+      code: "Internal",
+      category: "internal",
+      body: {}
+    });
   });
 
   it("refuses an unsigned call", async () => {
@@ -128,6 +176,16 @@ describe("the internal postings endpoint", () => {
         }).run()
       ).status
     ).toBe(404);
+    expect(received).toHaveLength(0);
+  });
+
+  it("refuses an input its posting's schema does not take", async () => {
+    received.length = 0;
+    const response = await call("issue", {
+      type: "jobOperation",
+      id: "op1"
+    }).run();
+    expect(response.status).toBe(400);
     expect(received).toHaveLength(0);
   });
 });

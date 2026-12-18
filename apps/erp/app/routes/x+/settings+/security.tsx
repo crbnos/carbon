@@ -39,6 +39,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -49,6 +50,10 @@ import { Link, useFetcher, useLoaderData } from "react-router";
 import { z } from "zod";
 import { Hidden, Input, Submit, TextArea } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { UpgradeOverlaySection } from "~/components/UpgradeOverlay";
 import { usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
@@ -368,72 +373,38 @@ export default function Security() {
   }, [connection]);
 
   const twoFactorCard = (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Two-Factor Authentication Enforcement</Trans>
-        </CardTitle>
-        <CardDescription>
-          {CONTROLLED_ENVIRONMENT ? (
+    <SettingToggleGroup>
+      <SettingToggleRow
+        label={t`Require two-factor authentication`}
+        description={
+          <Trans>
+            Everyone needs an authenticator app to open this company. Their
+            other companies don't change. See each person's status on the{" "}
+            <Link
+              to={path.to.employeeAccounts}
+              className="text-primary underline"
+            >
+              employee accounts page
+            </Link>
+            .
+          </Trans>
+        }
+        note={
+          CONTROLLED_ENVIRONMENT ? (
             <Trans>
-              This is a controlled environment, so two-factor authentication is
-              required for everyone and cannot be turned off.
+              This is a controlled environment, so this is always on.
             </Trans>
-          ) : (
-            <Trans>
-              Require an authenticator app before anyone can open this company.
-              Their other companies are unaffected. Visit the{" "}
-              <Link
-                to={path.to.employeeAccounts}
-                className="text-primary underline"
-              >
-                employee accounts page
-              </Link>{" "}
-              to see each person's status.
-            </Trans>
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <HStack className="justify-between items-center">
-          <VStack className="items-start" spacing={1}>
-            <span className="font-medium">
-              {CONTROLLED_ENVIRONMENT || requireMfa ? (
-                <Trans>Two-factor authentication is required</Trans>
-              ) : (
-                <Trans>Two-factor authentication is optional</Trans>
-              )}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {CONTROLLED_ENVIRONMENT || requireMfa ? (
-                <Trans>
-                  Everyone must set up an authenticator app before opening this
-                  company.
-                </Trans>
-              ) : (
-                <Trans>
-                  Enable to require an authenticator app before anyone can open
-                  this company.
-                </Trans>
-              )}
-            </span>
-          </VStack>
-          <Switch
-            checked={CONTROLLED_ENVIRONMENT || requireMfa}
-            onCheckedChange={(checked) =>
-              mfaFetcher.submit(
-                { enabled: String(checked) },
-                { method: "post" }
-              )
-            }
-            disabled={
-              CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
-            }
-            aria-label={t`Require two-factor authentication`}
-          />
-        </HStack>
-      </CardContent>
-    </Card>
+          ) : undefined
+        }
+        checked={CONTROLLED_ENVIRONMENT || requireMfa}
+        onCheckedChange={(checked) =>
+          mfaFetcher.submit({ enabled: String(checked) }, { method: "post" })
+        }
+        disabled={
+          CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
+        }
+      />
+    </SettingToggleGroup>
   );
 
   return (
@@ -504,6 +475,7 @@ export default function Security() {
             </Card>
 
             <ValidatedForm
+              data-testid={getTestId("form", "sso.connection")}
               className="w-full"
               validator={ssoConnectionValidator}
               method="post"
@@ -633,6 +605,7 @@ export default function Security() {
                       />
                     ))}
                     <ValidatedForm
+                      data-testid={getTestId("form", "sso.domain")}
                       className="w-full"
                       validator={ssoDomainValidator}
                       method="post"

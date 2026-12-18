@@ -8,7 +8,8 @@ import {
   createJob,
   seed,
   USER,
-  createWorkCenter
+  createWorkCenter,
+  seedBatch
 } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
@@ -44,7 +45,7 @@ const line = (company: Company, jobId: string, jobMakeMethodId: string) => ({
 /** A made item a job can hold as a sub-assembly. */
 async function bracket(company: Company) {
   const id = `${company.prefix}-bracket`;
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("item")
       .values({
@@ -151,6 +152,8 @@ describe("getJobReleaseReadiness", () => {
             purchaseOrderId: `PO-${key}`,
             supplierId: company.supplierId,
             supplierInteractionId: interaction.id,
+            // Release offers only an outside processing order.
+            purchaseOrderType: "Outside Processing",
             status,
             currencyCode: "USD",
             exchangeRate: 1,
@@ -175,7 +178,8 @@ describe("getJobReleaseReadiness", () => {
     const { data, error } = await getJobReleaseReadiness(
       client,
       [jobId],
-      company.companyId
+      company.companyId,
+      client
     );
 
     expect(error).toBeNull();
@@ -209,7 +213,8 @@ describe("getJobReleaseReadiness", () => {
     const foreign = await getJobReleaseReadiness(
       client,
       [jobId],
-      otherCompany.companyId
+      otherCompany.companyId,
+      client
     );
     expect(foreign.data?.jobs).toEqual([]);
   });
@@ -241,15 +246,15 @@ describe("getJobReleaseReadiness", () => {
       ])
       .execute();
     const missing = async () =>
-      (await getJobReleaseReadiness(client, [jobId], company.companyId)).data
-        ?.jobs[0]?.materialsWithoutStorageUnit;
+      (await getJobReleaseReadiness(client, [jobId], company.companyId, client))
+        .data?.jobs[0]?.materialsWithoutStorageUnit;
 
     // The location has no active work center and no storage unit.
     expect(await missing()).toEqual([]);
     await createWorkCenter(company);
     expect(await missing()).toEqual([]);
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .insertInto("storageUnit")
         .values({

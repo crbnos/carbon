@@ -58,11 +58,13 @@ type SerialCandidateState = {
   entityEligible: (id: string) => boolean;
 };
 
-// The serial units a completion pass may post, in ascending sample order:
-// sampled units whose sample isn't linked yet, then (optionally) sample-less
-// eligible units. Verdict-driven double-posting is impossible — the sample
-// link's partial UNIQUE index guards sampled units, and the `Operation <opId>`
-// entity attribute (via entityEligible) guards sample-less ones.
+/**
+ * The serial units a completion pass may post, in ascending sample order:
+ * sampled units whose sample isn't linked yet, then (optionally) sample-less
+ * eligible units. Verdict-driven double-posting is impossible — the sample
+ * link's partial UNIQUE index guards sampled units, and the `Operation <opId>`
+ * entity attribute (via entityEligible) guards sample-less ones.
+ */
 export function getSerialCompletionCandidates(
   state: SerialCandidateState,
   opts: {

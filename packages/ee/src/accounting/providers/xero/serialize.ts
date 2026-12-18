@@ -4,11 +4,13 @@
 
 import { round } from "@carbon/database/precision";
 
-// Xero's API rounds/validates decimal places per field class. These constants
-// are the boundary's external contract (not internal scale choices): monetary
-// line/total/payment fields carry two decimals, per-unit amounts allow four,
-// and exchange rates allow six. Document replay validates exact representability
-// before writing; it must never round away Carbon document principal.
+/**
+ * Xero's API rounds/validates decimal places per field class. These constants
+ * are the boundary's external contract (not internal scale choices): monetary
+ * line/total/payment fields carry two decimals, per-unit amounts allow four,
+ * and exchange rates allow six. Document replay validates exact representability
+ * before writing; it must never round away Carbon document principal.
+ */
 export const XERO_MONEY_DECIMALS = 2;
 export const XERO_UNIT_AMOUNT_DECIMALS = 4;
 export const XERO_QUANTITY_DECIMALS = 4;

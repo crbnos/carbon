@@ -14,6 +14,22 @@ Every guard is a proof. Most proofs are not guards. A proof that is not a guard 
 
 Read `.claude/rules/testing.md` before writing a test that will be committed: it is the house style (pure cores tested by value, fixture builders with overrides, `it.each` tables, behaviour-sentence names, mocks only at the network / clock / filesystem).
 
+## Which test, where
+
+The homes are `.claude/rules/testing.md` → "Where a check lives"; this table adds the folder and the command.
+
+| Change | Kind of test | Folder | Command |
+| --- | --- | --- | --- |
+| A decision, calculation, parser or plan | Pure core test, by value | Beside the code (`foo.ts` → `foo.test.ts`) | `pnpm --filter <pkg> exec vitest run <file>` |
+| Logic buried in glue (load → decide → write) | Extract a pure function, test it by value | Beside the extracted function | `pnpm --filter <pkg> exec vitest run <file>` |
+| Truth in Postgres: posting, RLS, triggers, RPCs, ordering | Integration test | `tests/integration/<module>/` | `crbn test --integration -- <file>` |
+| What Postgres alone decides (RLS above all) | SQL test | `tests/integration/sql/*.test.sql` | `crbn test --integration` |
+| A structural rule across many files | Conformance check | `ci/checks/src/conformance/<area>/` | `pnpm --filter @carbon/checks exec vitest run <file>` |
+| A user flow across pages | e2e test | `tests/e2e/<module>/*.e2e.ts` | `pnpm --filter @carbon/tests e2e <module>/` |
+| "My change works" | Scratch proof, never committed | Scratchpad or `.ai/runs/` | Any |
+
+A test beside the code opens no database (`unit-test-no-database`) and asserts the value the code produces (`test-weak-assertion`).
+
 ## Before the loop: agree the seams
 
 List the behaviours you will prove, one sentence each, with the seam each is tested at (a home from `testing.md` → "Where a check lives"). Confirm the list with the user before the first test: "Which behaviours matter most, and at which seam should each be tested?" No test is written at a seam the user has not confirmed. You cannot test everything; agreeing up front puts the effort on critical paths and complex logic instead of every edge case.

@@ -4,6 +4,7 @@
 
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
+import { formatOverridesSchema, knownFormats } from "../utils/formats";
 
 /**
  * Tiptap document content. We keep validation loose (the editor owns the real
@@ -68,6 +69,14 @@ export const headerOptionsSchema = z.object({
   showDocumentId: z.boolean().default(true)
 });
 
+/** The header parts one document may show or hide (`documentEdit.settings.headerOptions`). */
+export const headerPartsSchema = z.object({
+  showLogo: z.boolean().optional(),
+  showCompanyDetails: z.boolean().optional(),
+  showDocumentTitle: z.boolean().optional()
+});
+export type HeaderParts = z.infer<typeof headerPartsSchema>;
+
 /** Per-block display options for the Line Items table. */
 export const DEFAULT_LINE_ITEMS_OPTIONS = {
   showThumbnails: true,
@@ -129,13 +138,27 @@ const operationsBlock = z.object({
   ...baseFields,
   type: z.literal("operations"),
   /** Print the full work instructions / procedure steps under each operation. */
-  showWorkInstructions: z.boolean().default(false)
+  showWorkInstructions: z.boolean().default(false),
+  /**
+   * Print each operation's QR codes: Setup, Labor, Machine and Complete, or
+   * Open in MES on a batched operation. A shop that does not scan turns them
+   * off; the batch heading and its instruction still print.
+   */
+  showQrCodes: z.boolean().default(true)
 });
 /** Issue built-ins (data-bound; render the existing bespoke content). */
 const issueDetailsBlock = builtInBlock("issueDetails");
 const associationsBlock = builtInBlock("associations");
 const actionTasksBlock = builtInBlock("actionTasks");
 const reviewersBlock = builtInBlock("reviewers");
+/** Production Record built-ins: one per part of the record, data-bound. */
+const recordIdentificationBlock = builtInBlock("recordIdentification");
+const recordMaterialsBlock = builtInBlock("recordMaterials");
+const recordStepsBlock = builtInBlock("recordSteps");
+const recordScrapBlock = builtInBlock("recordScrap");
+const recordOutputBlock = builtInBlock("recordOutput");
+const recordPurchasesBlock = builtInBlock("recordPurchases");
+const recordSignOffBlock = builtInBlock("recordSignOff");
 /**
  * Who approved the document: a heading, the approver's signature over a line,
  * and a rich-text caption with merge fields (the approver and the date by
@@ -272,6 +295,13 @@ export const blockSchema = z.discriminatedUnion("type", [
   associationsBlock,
   actionTasksBlock,
   reviewersBlock,
+  recordIdentificationBlock,
+  recordMaterialsBlock,
+  recordStepsBlock,
+  recordScrapBlock,
+  recordOutputBlock,
+  recordPurchasesBlock,
+  recordSignOffBlock,
   approvalBlock,
   labelHeadingBlock,
   labelRevisionBlock,
@@ -353,8 +383,10 @@ export const themeSchema = z.object({
   text: z.string().regex(HEX_COLOR).default(DEFAULT_THEME.text)
 });
 
-// Body fonts offered in the editor. Helvetica/Times/Courier are PDF built-ins; the
-// rest are bundled (see pdf/fonts.ts).
+/**
+ * Body fonts offered in the editor. Helvetica/Times/Courier are PDF built-ins; the
+ * rest are bundled (see pdf/fonts.ts).
+ */
 export const DOCUMENT_FONTS = [
   { value: "Inter", label: "Inter", kind: "Sans" },
   { value: "Helvetica", label: "Helvetica", kind: "Sans" },
@@ -418,7 +450,11 @@ export const documentSettingsSchema = z.object({
   text: z.record(z.string(), z.string()).optional(),
   /** Hidden columns of tables outside any block (job traveler materials). */
   hidden: z.array(z.string()).optional(),
-  valueEdits: valueEditsSchema.optional()
+  /** The language and formats set here; a missing one follows the company. */
+  formats: formatOverridesSchema.optional(),
+  valueEdits: valueEditsSchema.optional(),
+  /** One document's header parts; a company template never keeps them (toDocumentTemplate). */
+  headerOptions: headerPartsSchema.optional()
 });
 
 /** Document types that support a customizable template. Widen as docs ship. */
@@ -433,6 +469,7 @@ export const documentTemplateTypeSchema = z.enum([
   "packingSlip",
   "stockTransfer",
   "jobTraveler",
+  "productionRecord",
   "issue",
   "trackingLabel"
 ]);
@@ -527,9 +564,15 @@ export function toDocumentTemplate(
 ): DocumentTemplate | null {
   if (!row) return null;
   const r = row as StoredDocumentTemplateRow;
-  // Changed values belong to one record's edit: a template never prints them,
-  // whatever its stored JSON holds.
-  const { valueEdits: _, ...settings } = (r.settings ?? {}) as DocumentSettings;
+  // Changed values and header parts belong to one record's edit: a template
+  // never prints them, whatever its stored JSON holds.
+  const {
+    valueEdits: _,
+    headerOptions: __,
+    formats: storedFormats,
+    ...settings
+  } = (r.settings ?? {}) as DocumentSettings;
+  const formats = knownFormats(storedFormats);
   return {
     formatVersion: r.formatVersion ?? CURRENT_TEMPLATE_FORMAT_VERSION,
     documentType,
@@ -537,7 +580,9 @@ export function toDocumentTemplate(
       ? withoutDocumentValues(r.blocks as DocumentBlock[])
       : (r.blocks as DocumentTemplate["blocks"]),
     theme: r.theme as DocumentTemplate["theme"],
-    settings: settings as DocumentTemplate["settings"],
+    settings: (formats
+      ? { ...settings, formats }
+      : settings) as DocumentTemplate["settings"],
     headerSectionId: r.headerSectionId ?? null,
     footerSectionId: r.footerSectionId ?? null
   };

@@ -1,6 +1,6 @@
 -- Job Operation Batching — consolidated branch migration
--- (spec: .ai/specs/2026-08-21-job-operation-batching.md
---  + .ai/specs/2026-09-04-batch-release-and-scheduling.md)
+-- (spec: .ai/specs/implemented/2026-08-21-job-operation-batching.md
+--  + .ai/specs/implemented/2026-09-04-batch-release-and-scheduling.md)
 --
 -- Squashes this branch's nine incremental migrations into one final-state file
 -- (20260821024449, 20260831170323, 20260831204743, 20260831204806,

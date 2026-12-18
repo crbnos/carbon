@@ -137,8 +137,10 @@ import {
 } from "~/components/Form";
 import AssemblyInstruction from "~/components/Form/AssemblyInstruction";
 import InspectionDocument from "~/components/Form/InspectionDocument";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
 import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import Procedure from "~/components/Form/Procedure";
+import { useIsDefaultOperationDescription } from "~/components/Form/Process";
 import { getUnitHint } from "~/components/Form/UnitHint";
 import UnitOfMeasure, {
   useUnitOfMeasure
@@ -172,6 +174,7 @@ import {
   useUrlParams,
   useUser
 } from "~/hooks";
+import { useItemMentions } from "~/hooks/useItemMentions";
 import { useProcessWorkCenter } from "~/hooks/useProcessWorkCenter";
 import {
   AddStepActions,
@@ -380,7 +383,19 @@ function makeItem(
                 <TooltipTrigger asChild>
                   <Badge variant="red" className="gap-1">
                     <LuSquareChartGantt className="size-3 shrink-0" />
+                    <span className="sr-only">
+                      <Trans>Projected</Trans>{" "}
+                    </span>
                     {formatDate(projectedDate, undefined, locale)}
+                    {/* Red alone says nothing to a screen reader. */}
+                    <span className="sr-only">
+                      ,{" "}
+                      <Plural
+                        value={behindDays}
+                        one="behind target by # day"
+                        other="behind target by # days"
+                      />
+                    </span>
                   </Badge>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -396,6 +411,9 @@ function makeItem(
             ) : (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
                 <LuSquareChartGantt className="size-3 shrink-0" />
+                <span className="sr-only">
+                  <Trans>Projected</Trans>{" "}
+                </span>
                 {formatDate(projectedDate, undefined, locale)}
               </span>
             ))}
@@ -556,6 +574,8 @@ const JobBillOfProcess = ({
     id: userId,
     company: { id: companyId }
   } = useUser();
+
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const [params] = useUrlParams();
   const selected = params.get("selectedOperation");
@@ -910,6 +930,7 @@ const JobBillOfProcess = ({
                     }));
                     onUpdateWorkInstruction(content);
                   }}
+                  mentions={[{ char: "@", items: itemMentions }]}
                   className="py-8"
                 />
               ) : (
@@ -1316,22 +1337,7 @@ function StepsForm({
   }, [tools, allTools]);
   const [draftTools, setDraftTools] = useState<string[]>([]);
 
-  const materialItemIds = useMemo(
-    () => new Set((materials ?? []).map((m) => m.itemId)),
-    [materials]
-  );
-
-  const itemMentions = useMemo(
-    () =>
-      allItems
-        .filter((item) => materialItemIds.has(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.name ?? item.readableIdWithRevision,
-          helper: item.name ? item.readableIdWithRevision : undefined
-        })),
-    [allItems, materialItemIds]
-  );
+  const itemMentions = useItemMentions((materials ?? []).map((m) => m.itemId));
 
   const onUploadImage = useImageUpload("parts");
 
@@ -1546,6 +1552,7 @@ function StepsForm({
         onOpen={disclosure.onOpen}
       >
         <ValidatedForm
+          data-testid={getTestId("form", "operation.step")}
           action={path.to.newJobOperationStep}
           method="post"
           validator={operationStepValidator}
@@ -1670,12 +1677,19 @@ function StepsForm({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={null}
-                companyId={companyId}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={null}
+                  companyId={companyId}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={null}
+                  defaultKey={null}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
 
             <SlidesEditor
@@ -2328,12 +2342,19 @@ function StepsListItem({
               />
             )}
             {type === "Inspection" && (
-              <PhotoCaptures
-                name="photoCaptures"
-                defaultValue={attribute.photoCaptures}
-                companyId={company.id}
-                isDisabled={isDisabled}
-              />
+              <>
+                <PhotoCaptures
+                  name="photoCaptures"
+                  defaultValue={attribute.photoCaptures}
+                  companyId={company.id}
+                  isDisabled={isDisabled}
+                />
+                <InspectionResultSpec
+                  defaultSpec={attribute.inspectionSpec}
+                  defaultKey={attribute.key}
+                  isDisabled={isDisabled}
+                />
+              </>
             )}
             <JobStepSlides step={attribute} isDisabled={isDisabled} />
             <JobStepParts
@@ -2870,6 +2891,7 @@ function OperationForm({
   if (!jobId) throw new Error("jobId not found");
 
   const isNew = !!temporaryItems[item.id];
+  const [procedureWasChanged, setProcedureWasChanged] = useState(false);
   const fetcher = useAction<
     typeof createOperationAction | typeof updateOperationAction
   >({
@@ -2880,7 +2902,10 @@ function OperationForm({
         return rest;
       });
       toast.success(isNew ? t`Operation created` : t`Operation updated`);
-      onSubmit();
+      // A new operation stays open: its other tabs unlock only once it is
+      // saved. Creating it already copied the chosen procedure onto it.
+      if (isNew) setProcedureWasChanged(false);
+      else onSubmit();
     }
   });
   const { carbon } = useCarbon();
@@ -2897,7 +2922,6 @@ function OperationForm({
   const setupDisclosure = useDisclosure();
   const costingDisclosure = useDisclosure();
   const procedureDisclosure = useDisclosure();
-  const [procedureWasChanged, setProcedureWasChanged] = useState(false);
   const procedureSyncDisclosure = useDisclosure();
 
   const [processData, setProcessData] = useState<{
@@ -2946,10 +2970,12 @@ function OperationForm({
     setupUnitHint: getUnitHint(item.data.setupUnit)
   });
 
-  // Picking a process fills its name, units and type, and the averages of its
-  // work centers' rates and its suppliers' costs. A cost with nothing to
-  // average keeps its value. The work center stays if it runs the new
-  // process, else the process's own.
+  const isDefaultDescription = useIsDefaultOperationDescription();
+
+  // Picking a process fills its name (unless the person wrote one), units and
+  // type, and the averages of its work centers' rates and its suppliers'
+  // costs. A cost with nothing to average keeps its value. The work center
+  // stays if it runs the new process, else the process's own.
   const processAutofill = useAutofillQuery({
     key: ["job-operation-process", processData.processId],
     enabled: Boolean(processData.processId),
@@ -2989,7 +3015,9 @@ function OperationForm({
           : undefined;
       return {
         procedureId: "",
-        description: process.name ?? "",
+        description: isDefaultDescription(processData.description)
+          ? (process.name ?? "")
+          : undefined,
         laborUnit: process.defaultStandardFactor ?? "Hours/Piece",
         laborUnitHint: getUnitHint(process.defaultStandardFactor),
         laborRate: average(workCenters.map((wc) => wc.laborRate ?? 0)),

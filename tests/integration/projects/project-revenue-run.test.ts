@@ -13,6 +13,7 @@ import {
   createBillingCompany
 } from "@tests/helpers/project-billing";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import {
   postRevenueRecognitionRun,
   proposeRevenueRecognitionRun
@@ -25,6 +26,16 @@ async function propose(f: BillingCompany, periodEnd: string) {
     periodEnd
   });
   return proposal?.id ?? null;
+}
+
+/** A proposal's run: a Draft for its month end. */
+async function runOf(f: BillingCompany, runId: string | null) {
+  return f.db
+    .selectFrom("revenueRecognitionRun")
+    .select(["status", sql<string>`"periodEnd"::text`.as("periodEnd")])
+    .where("id", "=", runId ?? "")
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirst();
 }
 
 /** Sets a line's dates, as an amendment `end` and an added line do. */
@@ -123,7 +134,10 @@ test("a run holding a Cost Relief row posts, and its journal moves the cost from
     { amount: 1600, postingDate: "2026-09-10" }
   ]);
   const runId = await propose(company, "2026-09-30");
-  expect(runId).not.toBeNull();
+  expect(await runOf(company, runId)).toEqual({
+    status: "Draft",
+    periodEnd: "2026-09-30"
+  });
 
   const period = await db
     .insertInto("accountingPeriod")
@@ -206,7 +220,10 @@ test("an ended line and its follow-on on one billing element each recognize and 
 
   // No August run: both rows are unrelieved when September runs.
   const runId = await propose(company, "2026-09-30");
-  expect(runId).not.toBeNull();
+  expect(await runOf(company, runId)).toEqual({
+    status: "Draft",
+    periodEnd: "2026-09-30"
+  });
 
   expect(await reliefsByLine(company)).toEqual(
     [
@@ -241,7 +258,11 @@ test("running an earlier month after a later month has a row recognizes nothing 
   ]);
 
   // October first: its cumulative month covers September's work.
-  expect(await propose(company, "2026-10-31")).not.toBeNull();
+  const october = await propose(company, "2026-10-31");
+  expect(await runOf(company, october)).toEqual({
+    status: "Draft",
+    periodEnd: "2026-10-31"
+  });
   expect(await months(company)).toEqual([
     { lineId, periodStart: "2026-10-01", amount: 3300 }
   ]);
@@ -281,7 +302,11 @@ test("a single line owns the cost of its subtree posted before it started, so no
     { amount: 2000, postingDate: "2026-09-10" }
   ]);
 
-  expect(await propose(company, "2026-09-30")).not.toBeNull();
+  const september = await propose(company, "2026-09-30");
+  expect(await runOf(company, september)).toEqual({
+    status: "Draft",
+    periodEnd: "2026-09-30"
+  });
   expect(await reliefsByLine(company)).toEqual(
     [
       { projectLedgerId: early!.id, amount: 1000, lineId },

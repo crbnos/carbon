@@ -31,6 +31,7 @@ import { useLocations } from "~/components/Form/Location";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { path } from "~/utils/path";
+import { timecardDuration } from "./timecard-duration";
 
 type TimeCardEntry = {
   id: string | null;
@@ -59,14 +60,6 @@ function formatTime(dateStr: string, locale: string) {
   });
 }
 
-function formatDuration(clockInStr: string, clockOutStr: string | null) {
-  const end = clockOutStr ? new Date(clockOutStr).getTime() : Date.now();
-  const ms = end - new Date(clockInStr).getTime();
-  const hours = Math.floor(ms / 3600000);
-  const minutes = Math.floor((ms % 3600000) / 60000);
-  return `${hours}h ${minutes}m`;
-}
-
 const TimecardsTable = memo((props: TimecardsTableProps) => {
   const { data, count, infinite } = props;
   const { t } = useLingui();
@@ -84,11 +77,6 @@ const TimecardsTable = memo((props: TimecardsTableProps) => {
     // Shared by the cell and the CSV export so the two never drift.
     const timeLabel = (value: string | null | undefined) =>
       value ? formatTime(value, locale) : "—";
-    const durationLabel = (
-      clockIn: string | null | undefined,
-      clockOut: string | null | undefined
-    ) => (clockIn ? formatDuration(clockIn, clockOut ?? null) : "—");
-
     return [
       {
         header: t`Employee`,
@@ -176,11 +164,11 @@ const TimecardsTable = memo((props: TimecardsTableProps) => {
         id: "duration",
         header: t`Duration`,
         cell: ({ row }) =>
-          durationLabel(row.original.clockIn, row.original.clockOut),
+          timecardDuration(row.original.clockIn, row.original.clockOut),
         meta: {
           mobile: "P2",
           icon: <LuClock />,
-          exportValue: (row) => durationLabel(row.clockIn, row.clockOut)
+          exportValue: (row) => timecardDuration(row.clockIn, row.clockOut)
         }
       },
       {

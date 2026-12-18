@@ -11,7 +11,7 @@ import {
   requireEditableChangeNoticeRoute,
   updateChangeNoticeActionOrder
 } from "~/modules/items/items.service";
-import { parseSortOrderUpdates } from "~/modules/shared/sort-order";
+import { parseSortOrderUpdates } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 
 export async function action({ request, params }: ActionFunctionArgs) {

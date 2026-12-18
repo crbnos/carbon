@@ -83,6 +83,11 @@ export type Workspace = {
   slack_client_secret: string | null;
   slack_oauth_redirect_url: string | null;
   slack_signing_secret: string | null;
+  smtp_from: string | null;
+  smtp_host: string | null;
+  smtp_password: string | null;
+  smtp_port: string | null;
+  smtp_user: string | null;
   stripe_bypass_company_ids: string | null;
   stripe_secret_key: string | null;
   stripe_webhook_secret: string | null;
@@ -183,6 +188,11 @@ async function deploy(): Promise<void> {
         slack_oauth_redirect_url,
         slack_signing_secret,
         slug,
+        smtp_from,
+        smtp_host,
+        smtp_password,
+        smtp_port,
+        smtp_user,
         stripe_bypass_company_ids,
         stripe_secret_key,
         stripe_webhook_secret,
@@ -252,8 +262,13 @@ async function deploy(): Promise<void> {
 
       
 
-      if (!resend_api_key) {
-        console.log(`🔴🍳 Missing Resend API key for ${workspace.id}`);
+      // Email can go through SES/SMTP (smtp_*) or the legacy Resend fallback.
+      // Require at least one so a workspace is never deployed with mail silently
+      // disabled (sendEmail no-ops when neither SMTP_HOST nor RESEND_API_KEY is set).
+      if (!resend_api_key && !smtp_host) {
+        console.log(
+          `🔴🍳 Missing email transport (set smtp_host or resend_api_key) for ${workspace.id}`
+        );
         continue;
       }
 
@@ -358,6 +373,11 @@ async function deploy(): Promise<void> {
           SLACK_CLIENT_SECRET: slack_client_secret ?? undefined,
           SLACK_OAUTH_REDIRECT_URL: slack_oauth_redirect_url ?? undefined,
           SLACK_SIGNING_SECRET: slack_signing_secret ?? undefined,
+          SMTP_FROM: smtp_from ?? undefined,
+          SMTP_HOST: smtp_host ?? undefined,
+          SMTP_PASSWORD: smtp_password ?? undefined,
+          SMTP_PORT: smtp_port ?? undefined,
+          SMTP_USER: smtp_user ?? undefined,
           STRIPE_BYPASS_COMPANY_IDS: stripe_bypass_company_ids ?? undefined,
           STRIPE_SECRET_KEY: stripe_secret_key ?? undefined,
           STRIPE_WEBHOOK_SECRET: stripe_webhook_secret ?? undefined,

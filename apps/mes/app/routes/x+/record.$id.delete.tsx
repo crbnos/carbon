@@ -7,12 +7,10 @@ import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { deleteOperatorStepRecord } from "@carbon/lib/production/step-record";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import {
-  abilityBlockRefusal,
-  deleteAttributeRecord
-} from "#/services/operations.service";
+import { getDatabaseClient } from "#/services/database.server";
 
 export async function action({ params, request }: ActionFunctionArgs) {
   assertIsPost(request);
@@ -26,39 +24,15 @@ export async function action({ params, request }: ActionFunctionArgs) {
     throw notFound("Attribute ID is required");
   }
 
-  const serviceRole = await getCarbonServiceRole();
-
-  const record = await serviceRole
-    .from("jobOperationStepRecord")
-    .select("jobOperationStep(operationId)")
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .maybeSingle();
-  const operationId = record.data?.jobOperationStep?.operationId;
-  const refusal = operationId
-    ? await abilityBlockRefusal(serviceRole, {
-        operationId,
-        employeeId: userId,
-        companyId
-      })
-    : null;
-  if (refusal) {
-    return data({ success: false }, await flash(request, error(null, refusal)));
-  }
-
-  const attributeDelete = await deleteAttributeRecord(serviceRole, {
-    id,
-    companyId,
-    userId
-  });
-
-  if (attributeDelete.error) {
+  // A result step's results go with its record, in one transaction.
+  const deleted = await deleteOperatorStepRecord(
+    { serviceRole: getCarbonServiceRole(), db: getDatabaseClient },
+    { id, companyId, userId }
+  );
+  if (!deleted.ok) {
     return data(
       { success: false },
-      await flash(
-        request,
-        error(attributeDelete.error, "Failed to delete step")
-      )
+      await flash(request, error(deleted.cause ?? null, deleted.message))
     );
   }
 

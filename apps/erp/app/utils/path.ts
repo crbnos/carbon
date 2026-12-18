@@ -189,6 +189,9 @@ export const path = {
         generatePath(`${api}/quality/inspection-tracked-entities/${itemId}`),
       integrationConnect: (piece: string) =>
         generatePath(`${api}/integrations/connections/${piece}/connect`),
+      // An OAuth integration's connect start (`integrations.$id.connect`).
+      integrationOAuthConnect: (id: string) =>
+        generatePath(`${api}/integrations/${id}/connect`),
       integrationConnectionCallback: `${api}/integrations/connections/callback`,
       // The Sync Activity pages after the first; the tab adds `after`.
       integrationSyncActivity: (id: string, status?: string | null) =>
@@ -252,10 +255,16 @@ export const path = {
         generatePath(
           `${api}/production/methods/${id}/bom.csv?withOperations=${withOperations}`
         ),
+      jobProductionRecordCsv: (jobId: string, version?: number) =>
+        `${generatePath(`${api}/job/${jobId}/record.csv`)}${version ? `?version=${version}` : ""}`,
+      jobProductionRecordJson: (jobId: string, version?: number) =>
+        `${generatePath(`${api}/job/${jobId}/record.json`)}${version ? `?version=${version}` : ""}`,
       jobReceipts: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/receipts`),
       jobSalesOrderLines: (jobId: string) =>
         generatePath(`${api}/production/job/${jobId}/sales-order-lines`),
+      jobSupplierCurrencies: (jobId: string) =>
+        generatePath(`${api}/production/job/${jobId}/supplier-currencies`),
       jobs: `${api}/production/jobs`,
       kanban: (id: string) => generatePath(`${api}/kanban/${id}`),
       kanbanCollision: (id: string) =>
@@ -364,8 +373,16 @@ export const path = {
       pullFromLocations: `${api}/items/pull-from-locations`,
       purchaseInvoice: (id: string) =>
         generatePath(`${api}/purchase-invoice/${id}`),
+      purchaseInvoiceLedgerPreview: (invoiceId: string) =>
+        generatePath(`${api}/purchase-invoice/${invoiceId}/ledger-preview`),
       purchaseInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/purchase-invoice/${invoiceId}/${lineId}/account`),
+      purchaseInvoicePostingDate: (
+        invoiceId: string,
+        date: string,
+        fallback?: "today"
+      ) =>
+        `${generatePath(`${api}/purchase-invoice/${invoiceId}/posting-date`)}?${new URLSearchParams({ date, ...(fallback ? { ifDateRefused: fallback } : {}) })}`,
       purchaseOrderFinalize: (id: string) =>
         generatePath(`${api}/purchasing/purchase-order/${id}/finalize`),
       purchasesReportLines: `${api}/accounting/purchase-lines`,
@@ -387,6 +404,10 @@ export const path = {
         generatePath(
           `${api}/sales/quote/line/${methodId}/bom.csv?withOperations=${withOperations}`
         ),
+      quoteDeliveryDate: (quoteId: string, entries: string[]) =>
+        `${generatePath(`${api}/quote/${quoteId}/delivery-date`)}?${new URLSearchParams(
+          entries.map((entry) => ["entry", entry])
+        )}`,
       quoteLines: (quoteId: string) =>
         generatePath(`${api}/sales/quotes/${quoteId}/lines`),
       quotes: `${api}/sales/quotes`,
@@ -402,6 +423,12 @@ export const path = {
         ),
       root: api,
       salesCustomerOverride: `${api}/sales/customer-override`,
+      salesInvoicePostingDate: (
+        invoiceId: string,
+        date: string,
+        refresh?: string
+      ) =>
+        `${generatePath(`${api}/sales-invoice/${invoiceId}/posting-date`)}?${new URLSearchParams({ date, ...(refresh && { refresh }) })}`,
       salesInvoiceLineAccount: (invoiceId: string, lineId: string) =>
         generatePath(`${api}/sales-invoice/${invoiceId}/${lineId}/account`),
       salesInvoicePostFacts: (invoiceId: string) =>
@@ -418,6 +445,7 @@ export const path = {
         generatePath(
           `${api}/schedule${locationId ? `?location=${locationId}` : ""}`
         ),
+      pauseReasons: `${api}/production/pause-reasons`,
       scrapReasons: `${api}/production/scrap-reasons`,
       search: `${api}/search`,
       seedQualityDocuments: `${api}/quality/documents/seed`,
@@ -1009,6 +1037,8 @@ export const path = {
       generatePath(`${x}/job/methods/operation/step/slide/delete/${id}`),
     deleteJobOperationTool: (id: string) =>
       generatePath(`${x}/job/methods/operation/tool/delete/${id}`),
+    copyJournalEntry: (id: string) =>
+      generatePath(`${x}/journal-entry/${id}/copy`),
     deleteJournalEntry: (id: string) =>
       generatePath(`${x}/journal-entry/${id}/delete`),
     deleteKanban: (id: string) =>
@@ -1148,6 +1178,8 @@ export const path = {
       generatePath(`${x}/sales/sales-rules/${id}/delete`),
     deleteSavedView: (id: string) =>
       generatePath(`${x}/shared/views/delete/${id}`),
+    deletePauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/delete/${id}`),
     deleteScrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/delete/${id}`),
     deleteSerialNumberSequence: (id: string) =>
@@ -1279,6 +1311,7 @@ export const path = {
         `${MES_URL}/x/start/${id}?type=${type}`,
       mesJobOperationsForJob: (jobId: string) =>
         `${MES_URL}/x/operations?search=${encodeURIComponent(jobId)}`,
+      mesMaterialRequests: `${MES_URL}/x/material-requests`,
       mesServiceJob: (id: string) => `${MES_URL}/x/service/${id}`
     },
     externalCustomer: (id: string) => generatePath(`/share/customer/${id}`),
@@ -1299,6 +1332,8 @@ export const path = {
       cadModel: (id: string) => generatePath(`${file}/model/${id}`),
       contractFinancingRequest: (requestId: string) =>
         generatePath(`${file}/contract/financing/${requestId}.pdf`),
+      jobProductionRecordPdf: (jobId: string, version?: number) =>
+        `${generatePath(`${file}/job/${jobId}/record.pdf`)}${version ? `?version=${version}` : ""}`,
       jobTraveler: (id: string) => generatePath(`${file}/traveler/${id}.pdf`),
       jobTravelerByJobId: (jobId: string) =>
         generatePath(`${file}/job/${jobId}/traveler.pdf`),
@@ -1394,6 +1429,10 @@ export const path = {
 
         return generatePath(url);
       },
+      rentalInvoicePreview: (id: string, periods: number) =>
+        generatePath(
+          `${file}/rental-agreement/${id}/invoice-preview.pdf?periods=${periods}`
+        ),
       rentalNextInvoice: (id: string, invoice?: "rent" | "charges") =>
         generatePath(
           `${file}/rental-agreement/${id}/next-invoice.pdf${invoice ? `?invoice=${invoice}` : ""}`
@@ -1531,6 +1570,8 @@ export const path = {
     fixedAssetImport: `${x}/accounting/fixed-asset-import`,
     fixedAssetOutOfService: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/out-of-service`),
+    fixedAssetPlaceInService: (id: string) =>
+      generatePath(`${x}/fixed-asset/${id}/place-in-service`),
     fixedAssetPurchase: (id: string) =>
       generatePath(`${x}/fixed-asset/${id}/purchase`),
     fixedAssetRegister: (id: string) =>
@@ -1722,6 +1763,10 @@ export const path = {
     jobOperationStepMaterial: `${x}/job/methods/operation/step/material`,
     jobOperationStepOrder: (operationId: string) =>
       generatePath(`${x}/job/methods/operation/${operationId}/step/order`),
+    jobInspectionResults: (id: string) =>
+      generatePath(`${x}/job/${id}/inspection-results`),
+    jobInspectionResultsCsv: (id: string) =>
+      generatePath(`${x}/job/${id}/inspection-results.csv`),
     jobOperationStepRecords: (id: string) =>
       generatePath(`${x}/job/${id}/steps`),
     jobOperationStepTool: `${x}/job/methods/operation/step/tool`,
@@ -1737,6 +1782,7 @@ export const path = {
     jobProductionEvents: (id: string) => generatePath(`${x}/job/${id}/events`),
     jobProductionQuantities: (id: string) =>
       generatePath(`${x}/job/${id}/quantities`),
+    jobProductionRecord: (id: string) => generatePath(`${x}/job/${id}/record`),
     jobRecalculate: (id: string) => generatePath(`${x}/job/${id}/recalculate`),
     jobRelease: (id: string) => generatePath(`${x}/job/${id}/release`),
     jobStatus: (id: string) => generatePath(`${x}/job/${id}/status`),
@@ -2107,6 +2153,7 @@ export const path = {
     newSalesRFQ: `${x}/sales-rfq/new`,
     newSalesRFQLine: (id: string) => generatePath(`${x}/sales-rfq/${id}/new`),
     newSalesRule: `${x}/sales/sales-rules/new`,
+    newPauseReason: `${x}/production/pause-reasons/new`,
     newScrapReason: `${x}/production/scrap-reasons/new`,
     newSerialNumberSequence: `${x}/settings/serial-numbers/new`,
     newService: `${x}/service/new`,
@@ -2292,6 +2339,9 @@ export const path = {
     productionPlanning: `${x}/production/planning`,
     productionPlanningItem: (itemId: string) =>
       generatePath(`${x}/production/planning/${itemId}`),
+    productionReport: `${x}/reports/production`,
+    productionReportCsv: `${x}/reports/production.csv`,
+    productionReportExcel: `${x}/reports/production.xlsx`,
     productionSettings: `${x}/settings/production`,
     profile: `${x}/account/profile`,
     project: (id: string) => generatePath(`${x}/project/${id}`),
@@ -2391,6 +2441,14 @@ export const path = {
       generatePath(`${x}/purchase-invoice/${invoiceId}/line-order`),
     purchaseInvoicePost: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/post`),
+    purchaseInvoicePostToLedger: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/post-to-ledger`),
+    purchaseInvoicePostingDate: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/posting-date`),
+    purchaseInvoiceRampBill: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/ramp-bill`),
+    purchaseInvoiceRampBillUnlink: (id: string) =>
+      generatePath(`${x}/purchase-invoice/${id}/ramp-bill-unlink`),
     purchaseInvoiceRoot: `${x}/purchase-invoice`,
     purchaseInvoiceRounding: (id: string) =>
       generatePath(`${x}/purchase-invoice/${id}/rounding`),
@@ -2420,12 +2478,19 @@ export const path = {
       generatePath(`${x}/purchase-order/${orderId}/line-order`),
     purchaseOrderLineReceiving: (orderId: string, id: string) =>
       generatePath(`${x}/purchase-order/${orderId}/${id}/receiving`),
+    purchaseOrderMoveLines: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/move-lines`),
     purchaseOrderPayment: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/payment`),
+    purchaseOrderReprice: (id: string) =>
+      generatePath(`${x}/purchase-order/${id}/reprice`),
     purchaseOrderRoot: `${x}/purchase-order`,
     purchaseOrderStatus: (id: string) =>
       generatePath(`${x}/purchase-order/${id}/status`),
     purchaseOrders: `${x}/purchasing/orders`,
+    purchaseRequisitions: `${x}/purchasing/requisitions`,
+    myPurchaseRequisitions: `${x}/purchase-requisitions`,
+    newPurchaseRequisition: `${x}/purchase-requisitions/new`,
     purchaseReturnOrder: (id: string) =>
       generatePath(`${x}/purchase-return-order/${id}`),
     purchaseReturnOrderConfirm: (id: string) =>
@@ -2551,6 +2616,8 @@ export const path = {
     receiptLinesTracking: (id: string) =>
       generatePath(`${x}/receipt/lines/tracking`),
     receiptPost: (id: string) => generatePath(`${x}/receipt/${id}/post`),
+    receiptSerialImport: (id: string) =>
+      generatePath(`${x}/receipt/${id}/import-serials`),
     receiptPutAway: (id: string) => generatePath(`${x}/receipt/${id}/put-away`),
     receiptRoot: `${x}/receipt`,
     receipts: `${x}/inventory/receipts`,
@@ -2562,7 +2629,7 @@ export const path = {
     // The list lives under invoicing (it is an AP nav entry); the document is a
     // full page of its own, because the coding-line editor does not fit the
     // Drawer detail convention (see
-    // .ai/specs/2026-09-23-editable-imported-spend-documents.md).
+    // .ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md).
     reimbursement: (id: string) => generatePath(`${x}/reimbursements/${id}`),
     reimbursementEdit: (id: string) =>
       generatePath(`${x}/reimbursements/${id}/edit`),
@@ -2641,6 +2708,9 @@ export const path = {
     root: "/",
     routings: `${x}/items/routing`,
     sales: `${x}/sales`,
+    salesDetailReport: `${x}/reports/sales-detail`,
+    salesDetailReportCsv: `${x}/reports/sales-detail.csv`,
+    salesDetailReportExcel: `${x}/reports/sales-detail.xlsx`,
     salesInvoice: (id: string) => generatePath(`${x}/sales-invoice/${id}`),
     salesInvoiceDetails: (id: string) =>
       generatePath(`${x}/sales-invoice/${id}/details`),
@@ -2755,6 +2825,9 @@ export const path = {
     saveViews: `${x}/shared/views`,
     scheduleForecast: `${x}/scheduling/forecast`,
     scheduleOutbound: `${x}/scheduling/outbound`,
+    pauseReason: (id: string) =>
+      generatePath(`${x}/production/pause-reasons/${id}`),
+    pauseReasons: `${x}/production/pause-reasons`,
     scrapReason: (id: string) =>
       generatePath(`${x}/production/scrap-reasons/${id}`),
     scrapReasons: `${x}/production/scrap-reasons`,
@@ -3082,9 +3155,11 @@ export const getParams = (request: Request) => {
 
 export { getPrivateUrl, getRawModelUrl } from "@carbon/files/media";
 
-// Map an item to its type-specific detail route. Used where a CO references an
-// item by name and we want a link to the item page. Assemblies and unknown/blank
-// types default to the Part route (assemblies are Parts in practice).
+/**
+ * Map an item to its type-specific detail route. Used where a CO references an
+ * item by name and we want a link to the item page. Assemblies and unknown/blank
+ * types default to the Part route (assemblies are Parts in practice).
+ */
 export const getItemDetailPath = (
   type: string | null | undefined,
   id: string

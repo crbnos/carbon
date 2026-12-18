@@ -327,7 +327,7 @@ test("revoking one invite deactivates its user and audits the request's origin",
       ...FORGED
     } as never
   );
-  expect(result).toEqual({ data: { revoked: 1 }, error: null });
+  expect(result).toBeOk({ revoked: 1 });
   expect(await people.stateOf(id!)).toMatchObject({
     revokedAt: expect.any(String),
     active: false
@@ -359,7 +359,7 @@ test("revoking several invites queues their deactivations with the request's IP"
       ...FORGED
     } as never
   );
-  expect(result).toEqual({ data: { revoked: 2 }, error: null });
+  expect(result).toBeOk({ revoked: 2 });
   expect((await people.auditedInvites()).map((row) => row.metadata)).toEqual([
     { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent },
     { ipAddress: ORIGIN.ip, userAgent: ORIGIN.userAgent }
@@ -391,7 +391,7 @@ test("revoking leaves an invite accepted after the check, and its account, alone
       people.as({ users: { delete: [people.ours] } }, client),
       { userIds: [id!, ...rest] }
     );
-    expect(result).toEqual({ data: { revoked: rest.length }, error: null });
+    expect(result).toBeOk({ revoked: rest.length });
     expect(await people.stateOf(id!)).toMatchObject({
       revokedAt: null,
       active: true,
@@ -413,7 +413,7 @@ test("invites stay revoked when queuing their deactivation fails, and a second r
   const failed = await refusingEvents({ companyId: people.ours }, () =>
     revokeInvites(ctx, { userIds: [a!, b!] })
   );
-  expect(failed.error?.category).toBe("internal");
+  expect(failed).toBeRefused({ category: "internal" });
   const stamps = [
     (await people.stateOf(a!)).revokedAt,
     (await people.stateOf(b!)).revokedAt
@@ -423,7 +423,7 @@ test("invites stay revoked when queuing their deactivation fails, and a second r
   expect(await people.auditedInvites()).toHaveLength(2);
 
   const retried = await revokeInvites(ctx, { userIds: [a!, b!] });
-  expect(retried).toEqual({ data: { revoked: 0 }, error: null });
+  expect(retried).toBeOk({ revoked: 0 });
   expect((await people.queued()).map((event) => event.id)).toEqual([a, b]);
   expect([
     (await people.stateOf(a!)).revokedAt,
@@ -468,7 +468,7 @@ test("revoking an invite revoked earlier deactivates its user without revoking a
       userIds: [id]
     }
   );
-  expect(result).toEqual({ data: { revoked: 0 }, error: null });
+  expect(result).toBeOk({ revoked: 0 });
   expect((await people.stateOf(id)).revokedAt).toBe(REVOKED_AT);
   expect(await people.membersOf(`${people.ours}-welders`)).toEqual([]);
   // The other company's group and override are not this one's to remove.
@@ -499,16 +499,18 @@ test("revoking refuses a member, an accepted invite, another company's invite an
   await people.employee(elsewhere, people.theirs);
 
   for (const id of [active, accepted]) {
-    expect((await revoke([id])).error?.category).toBe("rule");
+    expect(await revoke([id])).toBeRefused({ category: "rule" });
   }
   for (const ids of [
     [pending!, elsewhere],
     [pending!, "nobody"]
   ]) {
-    const { error } = await revoke(ids);
-    expect(error?.category).toBe("notFound");
+    const settled = await revoke(ids);
+    expect(settled).toBeRefused({ category: "notFound" });
     // Users are read across companies: the email is not the caller's to see.
-    expect(error?.message).not.toContain(people.email(elsewhere));
+    expect(settled).not.toBeRefused({
+      message: expect.stringContaining(people.email(elsewhere))
+    });
   }
   expect((await people.stateOf(elsewhere, people.theirs)).revokedAt).toBeNull();
   expect((await people.stateOf(pending!)).revokedAt).toBeNull();
@@ -517,7 +519,7 @@ test("revoking refuses a member, an accepted invite, another company's invite an
     people.as({ users: { create: [people.ours] } }),
     { userIds: [pending!] }
   );
-  expect(forbidden.error?.category).toBe("forbidden");
+  expect(forbidden).toBeRefused({ category: "forbidden" });
 });
 
 // Resending clears the acceptance, and accepting again would merge the
@@ -547,7 +549,7 @@ test("resending refuses an active account, a deactivated contact, and a person t
     ["nobody", "notFound"]
   ] as const) {
     for (const ids of [[id], [pending!, id]]) {
-      expect((await resend(ids)).error?.category).toBe(category);
+      expect(await resend(ids)).toBeRefused({ category: category });
     }
   }
   expect(await people.queued()).toEqual([]);
@@ -575,7 +577,7 @@ test("resending several queues each with the request's origin and its revocation
       ...FORGED
     } as never
   );
-  expect(result).toEqual({ data: { queued: true }, error: null });
+  expect(result).toBeOk({ queued: true });
   const event = {
     type: "resend",
     companyId: people.ours,
@@ -601,7 +603,7 @@ test("resending to a user named twice sends one new link, from the request's ori
       ...FORGED
     } as never
   );
-  expect(result).toEqual({ data: { queued: false }, error: null });
+  expect(result).toBeOk({ queued: false });
   expect(await people.queued()).toEqual([]);
   const { code } = await people.stateOf(id!);
   expect(code).not.toBe(`${id}-${people.ours}`);
@@ -643,7 +645,7 @@ test("resending sends nothing for an invite accepted or revoked after the check"
       ),
       { userIds: [id] }
     );
-    expect(result.error?.category).toBe(category);
+    expect(result).toBeRefused({ category: category });
     expect(await people.stateOf(id)).toMatchObject({
       code: `${id}-${people.ours}`,
       ...state
@@ -702,7 +704,7 @@ test("deactivating refuses a person of another company and takes every kind of t
   );
 
   for (const ids of [[elsewhere], [member, elsewhere]]) {
-    expect((await deactivate(ids)).error?.category).toBe("notFound");
+    expect(await deactivate(ids)).toBeRefused({ category: "notFound" });
   }
   expect(await people.queued()).toEqual([]);
   expect(await people.stateOf(elsewhere, people.theirs)).toMatchObject({
@@ -712,10 +714,10 @@ test("deactivating refuses a person of another company and takes every kind of t
   });
 
   const ids = [member, employee, invitee, customer];
-  expect((await deactivate(ids)).data?.queued).toBe(true);
+  expect((await deactivate(ids)).unwrap()?.queued).toBe(true);
   expect((await people.queued()).map((event) => event.id)).toEqual(ids);
 
-  expect((await deactivate([people.admin])).error?.category).toBe("rule");
+  expect(await deactivate([people.admin])).toBeRefused({ category: "rule" });
 });
 
 // Members are written with the service role, keyed on global ids.
@@ -742,12 +744,13 @@ test("a group takes only the company's people and groups, once each", async ({
     [[`user_${a}`, `group_${welders}`], welders, "validation"]
   ] as const;
   for (const [selections, id, category] of refused) {
-    expect((await update([...selections], id)).error?.category).toBe(category);
+    expect(await update([...selections], id)).toBeRefused({
+      category: category
+    });
   }
   expect(
-    (await update([`user_${a}`], welders, { users: { view: [people.ours] } }))
-      .error?.category
-  ).toBe("forbidden");
+    await update([`user_${a}`], welders, { users: { view: [people.ours] } })
+  ).toBeRefused({ category: "forbidden" });
   for (const id of [welders, `${people.theirs}-welders`]) {
     expect(await people.membersOf(id)).toEqual([]);
   }
@@ -759,10 +762,7 @@ test("a group takes only the company's people and groups, once each", async ({
     `user_${a}`,
     `group_${painters}`
   ];
-  expect(await update(selections)).toEqual({
-    data: { id: welders },
-    error: null
-  });
+  expect(await update(selections)).toBeOk({ id: welders });
   expect(await people.membersOf(welders)).toEqual([
     { memberGroupId: painters, memberUserId: null },
     { memberGroupId: null, memberUserId: a }
@@ -787,13 +787,13 @@ test("a group takes only the company's people and groups, once each", async ({
     name: "Night shift",
     selections: [`user_${elsewhere}`]
   });
-  expect(foreign.error?.category).toBe("notFound");
+  expect(foreign).toBeRefused({ category: "notFound" });
   const created = await createGroup(people.as(creator), {
     name: "Night shift",
     selections: [`user_${a}`, `user_${a}`]
   });
-  expect(created.error).toBeNull();
-  expect(await people.membersOf(created.data!.id)).toEqual([
+  expect(created).toBeOk();
+  expect(await people.membersOf(created.unwrap()!.id)).toEqual([
     { memberGroupId: null, memberUserId: a }
   ]);
   expect(
@@ -803,7 +803,7 @@ test("a group takes only the company's people and groups, once each", async ({
       .where("name", "=", "Night shift")
       .where("companyId", "in", [people.ours, people.theirs])
       .execute()
-  ).toEqual([{ id: created.data!.id, companyId: people.ours }]);
+  ).toEqual([{ id: created.unwrap()!.id, companyId: people.ours }]);
 });
 
 // A second account insert fails, and its rollback deactivated the account the
@@ -864,14 +864,14 @@ test("a portal invite refuses a person already tied to the company, and another 
       supplierId: "supplier"
     });
 
-  expect((await inviteCustomer(admin, "other")).error?.category).toBe(
-    "notFound"
-  );
+  expect(await inviteCustomer(admin, "other")).toBeRefused({
+    category: "notFound"
+  });
   // The account and its invite are written beside each other, under the
   // caller's row-level security.
   expect(
-    (await inviteCustomer({ users: { create: [people.ours] } })).error?.category
-  ).toBe("forbidden");
+    await inviteCustomer({ users: { create: [people.ours] } })
+  ).toBeRefused({ category: "forbidden" });
 
   // Ties to another company do not stand in the way.
   await people.member(id, people.theirs, "customer");
@@ -892,7 +892,7 @@ test("a portal invite refuses a person already tied to the company, and another 
   // role in place of the pending employee invite.
   await people.invite(id);
   for (const invite of [inviteCustomer, inviteSupplier]) {
-    expect((await invite()).error?.category).toBe("conflict");
+    expect(await invite()).toBeRefused({ category: "conflict" });
   }
   expect((await people.stateOf(id)).role).toBe("employee");
 
@@ -918,11 +918,11 @@ test("a portal invite refuses a person already tied to the company, and another 
         .values(account as never)
         .execute()
     );
-    expect((await invite()).error?.category).toBe("conflict");
+    expect(await invite()).toBeRefused({ category: "conflict" });
   }
   await people.seed((trx) =>
     trx.deleteFrom("customerAccount").where("id", "=", id).execute()
   );
   await people.member(id);
-  expect((await inviteCustomer()).error?.category).toBe("conflict");
+  expect(await inviteCustomer()).toBeRefused({ category: "conflict" });
 });

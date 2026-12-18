@@ -258,7 +258,9 @@ function getStripeWebhookEvent({
   }
 }
 
-// A company gets one free trial: any earlier subscription means it was used.
+/**
+ * A company gets one free trial: any earlier subscription means it was used.
+ */
 export async function hasUsedFreeTrial(companyId: string) {
   if (CarbonEdition !== Edition.Cloud || !stripe) {
     return false;

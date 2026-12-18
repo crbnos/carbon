@@ -39,8 +39,10 @@ export type Handle = {
   hostMode?: (searchParams: URLSearchParams) => Mode;
 };
 
-// A breadcrumb label may be plain text/markup or a Lingui MessageDescriptor
-// (produced by `msg\`...\``); the renderer resolves descriptors via i18n.
+/**
+ * A breadcrumb label may be plain text/markup or a Lingui MessageDescriptor
+ * (produced by `msg\`...\``); the renderer resolves descriptors via i18n.
+ */
 export type BreadcrumbValue = ReactNode | MessageDescriptor;
 
 export type BreadcrumbSegment = {
@@ -48,10 +50,12 @@ export type BreadcrumbSegment = {
   to?: string;
 };
 
-// Detail-page breadcrumb: the list link followed by the current entity's
-// readable id. `getEntity` reads the entity's readable identifier from this
-// route's loader data; when it is missing (still loading), only the list link
-// is shown. `breadcrumb` in `list` may be a string or a Lingui MessageDescriptor.
+/**
+ * Detail-page breadcrumb: the list link followed by the current entity's
+ * readable id. `getEntity` reads the entity's readable identifier from this
+ * route's loader data; when it is missing (still loading), only the list link
+ * is shown. `breadcrumb` in `list` may be a string or a Lingui MessageDescriptor.
+ */
 export function detailBreadcrumb(
   list: { breadcrumb: BreadcrumbValue; to: string },
   getEntity: (data: any) => BreadcrumbValue | undefined

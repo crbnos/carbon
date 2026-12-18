@@ -55,7 +55,7 @@ cd packages/utils && pnpm exec vitest list src/inspection-entry.test.ts
 - Pass `requireOpen` from an ERP receipt route. The engine decides a receipt lot once by itself, and a repeated Reject must stay allowed.
 - Map a grid position to `samples[index]`. Each save reloads the page and the index moves; use `placeSamples`.
 - Add a pass/fail control to a sample of a lot with characteristics. Its status is derived from readings.
-- Change one sampling resolver alone. `resolveSamplingPlan` is in `packages/database/src/sampling.ts` and in `apps/erp/app/modules/quality/samplingStandards.ts` for previews; keep them equal.
+- Change one sampling resolver alone. `resolveSamplingPlan` is in `packages/database/src/sampling.ts` and in `apps/erp/app/modules/quality/quality.utils.ts` for previews; keep them equal.
 
 ## How it connects
 
@@ -74,9 +74,9 @@ pnpm exec turbo run typecheck --filter=@carbon/database
 ## Design records
 
 - The quality module: `apps/erp/app/modules/quality/AGENTS.md`
-- Goods-in hold: `.ai/specs/2026-11-03-goods-in-inspection-hold.md`
-- PMI plans: `.ai/specs/2026-10-27-pmi-inspection-plans.md`
-- Grid entry: `.ai/specs/2026-11-05-inspection-entry-ergonomics.md`
+- Goods-in hold: `.ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md`
+- PMI plans: `.ai/specs/implemented/2026-10-27-pmi-inspection-plans.md`
+- Grid entry: `.ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md`
 - Execution view: `.ai/specs/implemented/2026-07-21-inbound-inspection-execution.md`
 
 ## Code outside this folder

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Db } from "@tests/helpers/database";
+import { type Db, journalHeader } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
@@ -174,15 +174,15 @@ test("applied burden on a Contract project posts one balanced journal, Dr Projec
   );
   expect(result.error).toBeNull();
   const journalId = result.data!.journalId!;
-  expect(journalId).toBeTruthy();
 
-  const journal = await b.f.db
-    .selectFrom("journal")
-    .select(["sourceType", "status", "accountingPeriodId"])
-    .where("id", "=", journalId)
-    .where("companyId", "=", b.f.companyId)
-    .executeTakeFirstOrThrow();
-  expect(journal).toEqual({
+  expect(
+    await b.f.db
+      .selectFrom("journal")
+      .select(["sourceType", "status", "accountingPeriodId"])
+      .where("id", "=", journalId)
+      .where("companyId", "=", b.f.companyId)
+      .executeTakeFirst()
+  ).toEqual({
     sourceType: "Burden",
     status: "Posted",
     accountingPeriodId: b.periodId
@@ -244,7 +244,9 @@ test("a Locked period accepts the burden", async ({ db }) => {
   );
   expect(result.error).toBeNull();
   expect(result.data?.projectLedgerIds).toHaveLength(1);
-  expect(result.data?.journalId).toBeTruthy();
+  expect(
+    await journalHeader(b.f.db, b.f.companyId, result.data?.journalId)
+  ).toEqual({ sourceType: "Burden", status: "Posted" });
 });
 
 test("a Closed period refuses the burden", async ({ db }) => {

@@ -19,7 +19,7 @@ import {
   loadRunContext
 } from "@packages/jobs/src/workflows/engine/log";
 import { type TwoCompanies } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { type Insertable, sql } from "kysely";
 
@@ -33,7 +33,7 @@ async function runs(t: TwoCompanies, row: RunRow = {}) {
   const workflowId = `${t.company.prefix}-wf`;
   for (const f of [t.company, t.otherCompany]) {
     const { companyId } = f;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await sql`SET LOCAL session_replication_role = replica`.execute(trx);
       await trx
         .insertInto("workflow")

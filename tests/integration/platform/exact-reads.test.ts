@@ -4,7 +4,6 @@
 
 // Exact pages (`exactReads` on Journal Entries, `privateReads` on Timecards) check that page
 // only: View on another page of the module reads no journal lines or time cards.
-import { refusalOf } from "@carbon/api/service-fn.server";
 import { claimsFor } from "@carbon/database/access";
 import { insertCompany } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
@@ -84,18 +83,18 @@ test("refuses journal entries to a user who holds only Payment Terms", async ({
 }) => {
   const ctx = await withGrants(db, [["Accounting", "accounting.paymentTerms"]]);
   const list = await accounting.getJournalEntries(ctx, { offset: 0 });
-  expect(list.error?.reason).toEqual(needsJournalEntries);
+  expect(list).toBeRefused({ reason: needsJournalEntries });
   const one = await accounting.getJournalEntry(ctx, { id: "journal-1" });
-  expect(one.error?.reason).toEqual(needsJournalEntries);
+  expect(one).toBeRefused({ reason: needsJournalEntries });
   expect(
-    await refusalOf(ctx, accounting.getPaymentTerms.permission, { offset: 0 })
+    await ctx.check(accounting.getPaymentTerms.permission, { offset: 0 })
   ).toBeNull();
 });
 
 test("lets Depreciation read a run's related items", async ({ db }) => {
   const ctx = await withGrants(db, [["Accounting", "accounting.depreciation"]]);
   expect(
-    await refusalOf(ctx, accounting.getPeriodRunRelatedItems.permission, {
+    await ctx.check(accounting.getPeriodRunRelatedItems.permission, {
       periodEnd: "2026-11-30",
       journalIds: []
     })
@@ -112,26 +111,26 @@ test("refuses Employees a person's entries and the clock", async ({ db }) => {
   const entries = await people.getTimeCardEntries(ctx, {
     employeeId: "employee-1"
   });
-  expect(entries.error?.reason).toEqual(needsTimecards);
+  expect(entries).toBeRefused({ reason: needsTimecards });
   const open = await people.getOpenClockEntry(ctx, {
     employeeId: "employee-1"
   });
-  expect(open.error?.reason).toEqual(needsTimecards);
+  expect(open).toBeRefused({ reason: needsTimecards });
   const clockIn = await people.clockInPerson(ctx, {
     employeeId: "employee-1"
   });
-  expect(clockIn.error?.reason).toEqual(needsTimecards);
+  expect(clockIn).toBeRefused({ reason: needsTimecards });
 });
 
 test("lets Timecards read a person's entries", async ({ db }) => {
   const ctx = await withGrants(db, [["People", "people.timecards"]]);
   expect(
-    await refusalOf(ctx, people.getTimeCardEntries.permission, {
+    await ctx.check(people.getTimeCardEntries.permission, {
       employeeId: "employee-1"
     })
   ).toBeNull();
   expect(
-    await refusalOf(ctx, people.getOpenClockEntry.permission, {
+    await ctx.check(people.getOpenClockEntry.permission, {
       employeeId: "employee-1"
     })
   ).toBeNull();
@@ -142,15 +141,14 @@ test("asks Journal Entries as well for an account's ledger", async ({ db }) => {
     ["Accounting", "accounting.chartOfAccounts"]
   ]);
   const ledger = await accounting.getAccountLedger(chartOnly, ledgerInput);
-  expect(ledger.error?.reason).toEqual(needsJournalEntries);
+  expect(ledger).toBeRefused({ reason: needsJournalEntries });
 
   const withJournals = await withGrants(db, [
     ["Accounting", "accounting.chartOfAccounts"],
     ["Accounting", "accounting.journalEntries"]
   ]);
   expect(
-    await refusalOf(
-      withJournals,
+    await withJournals.check(
       accounting.getAccountLedger.permission,
       ledgerInput
     )
@@ -165,9 +163,9 @@ test("refuses a person's entries to a user who holds only Holidays", async ({
   const entries = await people.getTimeCardEntries(ctx, {
     employeeId: "employee-1"
   });
-  expect(entries.error?.category).toBe("forbidden");
+  expect(entries).toBeRefused({ category: "forbidden" });
   const open = await people.getOpenClockEntry(ctx, {
     employeeId: "employee-1"
   });
-  expect(open.error?.category).toBe("forbidden");
+  expect(open).toBeRefused({ category: "forbidden" });
 });

@@ -23,7 +23,7 @@ async function beginAuthorization(request: Request) {
 export async function loader({ request }: LoaderFunctionArgs) {
   const started = await beginAuthorization(request);
 
-  // `error` is an integration-errors code; the client sends it to the
+  // `error` is an `integrationErrors` code; the client sends it to the
   // integrations page, which renders the copy.
   if (!started.ok) {
     return data(

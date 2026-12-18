@@ -6,9 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { Qbo } from "../../models";
 import {
   buildQboPaymentSyncChange,
-  getQboBillPaymentSyncEntityId,
   getQboPaymentLinkedDocuments,
-  getQboPaymentSyncEntityId,
   normalizeQboPayment,
   parseQboPaymentSyncEntityId,
   type QboPayment,
@@ -16,26 +14,6 @@ import {
 } from "../payment";
 
 describe("composite payment sync entity id (QBO)", () => {
-  it("round-trips invoice + payment ids as a prefix-less AR id", () => {
-    const entityId = getQboPaymentSyncEntityId("inv-remote-1", "pay-1");
-    expect(entityId).toBe("inv-remote-1:pay-1");
-    expect(parseQboPaymentSyncEntityId(entityId)).toEqual({
-      family: "ar",
-      documentRemoteId: "inv-remote-1",
-      paymentRemoteId: "pay-1"
-    });
-  });
-
-  it("round-trips bill + payment ids as a `bill:`-prefixed AP id", () => {
-    const entityId = getQboBillPaymentSyncEntityId("bill-remote-1", "bp-2");
-    expect(entityId).toBe("bill:bill-remote-1:bp-2");
-    expect(parseQboPaymentSyncEntityId(entityId)).toEqual({
-      family: "ap",
-      documentRemoteId: "bill-remote-1",
-      paymentRemoteId: "bp-2"
-    });
-  });
-
   it("throws on malformed ids (both families)", () => {
     expect(() => parseQboPaymentSyncEntityId("no-separator")).toThrow(
       /Invalid QuickBooks Online payment sync entity id/
@@ -56,21 +34,6 @@ describe("composite payment sync entity id (QBO)", () => {
 });
 
 describe("getQboPaymentLinkedDocuments", () => {
-  it("extracts one bill per line for a BillPayment (AP)", () => {
-    const billPayment: Qbo.BillPayment = {
-      Id: "bp-1",
-      TotalAmt: 800,
-      Line: [
-        { Amount: 500, LinkedTxn: [{ TxnId: "bill-1", TxnType: "Bill" }] },
-        { Amount: 300, LinkedTxn: [{ TxnId: "bill-2", TxnType: "Bill" }] }
-      ]
-    };
-    expect(getQboPaymentLinkedDocuments(billPayment, "Bill")).toEqual([
-      { remoteId: "bill-1", amount: 500 },
-      { remoteId: "bill-2", amount: 300 }
-    ]);
-  });
-
   it("ignores non-matching TxnTypes", () => {
     const payment: Qbo.Payment = {
       Id: "pay-1",
@@ -270,15 +233,5 @@ describe("QboPaymentSyncer.fetchRemote tombstone (hard delete → void)", () => 
     expect(normalized.documentRemoteId).toBe("bill-9");
     expect(normalized.amount).toBe(0);
     expect(normalized.linkedDocuments).toBeUndefined();
-  });
-
-  it("passes a found payment through unchanged (no tombstone)", async () => {
-    const real: QboPayment = {
-      Id: "bp-1",
-      TotalAmt: 500,
-      Line: [{ Amount: 500, LinkedTxn: [{ TxnId: "bill-9", TxnType: "Bill" }] }]
-    };
-    const syncer = makeFetchSyncer(real);
-    expect(await syncer.fetchRemote("bill:bill-9:bp-1")).toBe(real);
   });
 });

@@ -12,14 +12,13 @@ import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import {
   canApproveRequest,
   canCancelRequest,
-  getLatestApprovalRequestForDocument,
-  isCompanyAdmin
+  getAdminApprovers,
+  getLatestApprovalRequestForDocument
 } from "@carbon/ee/approvals.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { datetime } from "@carbon/utils/datetime";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import { redirect } from "@carbon/utils/redirect";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { msg } from "@lingui/core/macro";
@@ -47,6 +46,7 @@ import {
   PurchaseOrderProperties
 } from "~/modules/purchasing/ui/PurchaseOrder";
 import { getCompanySettings } from "~/modules/settings/settings.service";
+import { forceDeleteApproval } from "~/modules/shared/shared.models";
 import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
@@ -91,8 +91,7 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.purchasing.decidePurchaseOrderApproval({
     ...input.data,
-    purchaseOrderId: orderId,
-    locale: getPreferenceHeaders(args.request).locale
+    purchaseOrderId: orderId
   });
   // A rejection whose approved version could not be put back still stands;
   // it is flashed as a failure so the approver sees the order needs fixing.
@@ -100,7 +99,7 @@ export async function action(args: ActionFunctionArgs) {
   return respond(
     args.request,
     warning ? { error: { message: warning } } : result
-  ).redirect(path.to.purchaseOrder(orderId), {
+  ).redirect(path.to.purchaseOrderDetails(orderId), {
     message: `Approval request ${input.data.decision.toLowerCase()} successfully`
   });
 }
@@ -173,7 +172,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     companySettings,
     approval,
     currency,
-    isAdmin,
+    adminApprovers,
     forceDeleteRequest,
     forceDeleteReceipts,
     resolvedTax
@@ -211,7 +210,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         )
       : null,
     // The Admin force-delete override (`$orderId.force-delete.tsx`).
-    isCompanyAdmin(serviceRole, companyId, userId),
+    getAdminApprovers(serviceRole, companyId, userId).catch(() => ({
+      isAdmin: false,
+      names: new Map<string, string>()
+    })),
     getPendingPurchaseOrderForceDeleteRequest(db, {
       companyId,
       purchaseOrderId: orderId
@@ -351,7 +353,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     approvalNeedsSignature,
     canReopen,
     canDelete,
-    isAdmin,
+    isAdmin: adminApprovers.isAdmin,
+    forceDeleteApproval: forceDeleteApproval(
+      adminApprovers.names,
+      forceDeleteRequest?.requestedBy ?? userId,
+      userId,
+      forceDeleteRequest?.approverId
+    ),
     forceDeleteRequest,
     // A failed read must not show an Admin "no receipts to reverse".
     forceDeleteReceipts: dataOrThrow(forceDeleteReceipts).map(

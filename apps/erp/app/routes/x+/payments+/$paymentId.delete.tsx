@@ -11,9 +11,11 @@ import { deletePayment } from "~/modules/invoicing/invoicing.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-// Action-only route — the delete confirmation modal (ConfirmDelete) posts here.
-// The payment table's RLS DELETE policy restricts deletes to Draft payments, so
-// a non-draft delete fails at the database; the UI also hides the action.
+/**
+ * Action-only route — the delete confirmation modal (ConfirmDelete) posts here.
+ * The payment table's RLS DELETE policy restricts deletes to Draft payments, so
+ * a non-draft delete fails at the database; the UI also hides the action.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { companyId } = await authorize(request, {

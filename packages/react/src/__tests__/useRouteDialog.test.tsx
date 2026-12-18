@@ -111,7 +111,8 @@ async function clickCancel(settleMs = 0, label = "Cancel") {
   const cancel = Array.from(document.querySelectorAll("button")).find(
     (button) => button.textContent === label
   );
-  expect(cancel).toBeDefined();
+  // Found, and enabled: a click on a disabled button does nothing.
+  expect(cancel?.disabled).toBe(false);
   // `act` runs effects only when its callback ends, so the click and the
   // wait are two calls: the hook's effect runs after the click, as it does
   // in a browser.
@@ -134,7 +135,7 @@ afterEach(() => {
 describe("useRouteDialog", () => {
   it("closes the dialog first and leaves the route once it is off the page", async () => {
     const router = mount();
-    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(dialogTitles()).toEqual(["New record:open"]);
 
     await clickCancel();
 

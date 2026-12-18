@@ -17,10 +17,10 @@ import {
 } from "@tests/helpers/accounting-activation";
 import {
   type Company,
-  seed,
   stampCutover,
   unwrap,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   draftCreditMemo,
@@ -255,7 +255,7 @@ test("a backdated sales invoice takes the tax components of the date it is issue
   company
 }) => {
   const code = `${company.prefix}-tax`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       .set({ taxReceivedAccount: company.account("grni") })
@@ -289,7 +289,7 @@ test("a backdated sales invoice takes the tax components of the date it is issue
       .execute();
   });
   const id = await draftServiceInvoice(company, { dateIssued: "2026-11-30" });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({ taxCodeId: code, taxPercent: 0.1 })
@@ -434,7 +434,7 @@ test("a payment dated after a backdated invoice settles it", async ({
   const invoiceId = await drafts.salesInvoice(company);
   unwrap(await postings.salesInvoice(company, invoiceId, POSTED));
   const paymentId = `${company.prefix}-payment`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("payment")
       .values({
@@ -493,22 +493,25 @@ for (const document of documents) {
     expect(await journalsOf(company)).toEqual([]);
   });
 
-  test(`a ${document} cannot post on a past date once accounting is enabled`, async ({
-    company
-  }) => {
-    await stampCutover(company);
-    const id = await drafts[document](company);
-    const posted = await postings[document](company, id, day(company, -1));
-    expect(posted.error?.status).toBe(400);
-    expect(posted.error?.message).toMatch(/Accounting is enabled/);
-    expect(await journalsOf(company)).toEqual([]);
+  // A purchase invoice of expense lines may: purchase-invoice-posting-date.test.ts.
+  if (document !== "purchaseInvoice") {
+    test(`a ${document} cannot post on a past date once accounting is enabled`, async ({
+      company
+    }) => {
+      await stampCutover(company);
+      const id = await drafts[document](company);
+      const posted = await postings[document](company, id, day(company, -1));
+      expect(posted.error?.status).toBe(400);
+      expect(posted.error?.message).toMatch(/Accounting is enabled/);
+      expect(await journalsOf(company)).toEqual([]);
 
-    // Today's own date is not a past date.
-    unwrap(await postings[document](company, id, company.today));
-    expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual([
-      company.today
-    ]);
-  });
+      // Today's own date is not a past date.
+      unwrap(await postings[document](company, id, company.today));
+      expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual(
+        [company.today]
+      );
+    });
+  }
 
   test(`a ${document} posts on today's date when it is given none`, async ({
     company
@@ -588,7 +591,10 @@ for (const document of documents) {
     });
     const racing = { ...company, ctx: { ...company.ctx, db } };
     const posted = await postings[document](racing, id, day(company, -1));
-    expect(posted.error).not.toBeNull();
+    // An invoice sees the enable inside its transaction; a memo before it.
+    expect(posted.error?.message).toMatch(
+      /^(Accounting was just set up\. Post the document again\.|Accounting is enabled\. A document posts on today's date\.)$/
+    );
     expect(await journalsOf(company)).toEqual([]);
   });
 }
@@ -601,7 +607,7 @@ test("a payment before the cutover, voided and then opened at it, leaves its inv
   const invoiceId = await draftServiceInvoice(company, DATES);
   unwrap(await postings.salesInvoice(company, invoiceId, date));
   const paymentId = await pay(company, { id: "pay-1", invoiceId, amount: 40 });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("payment")
       .set({ paymentDate: date, postingDate: date })
@@ -714,7 +720,10 @@ test("a posting date that is not a calendar date is refused", async ({
 }) => {
   const id = await drafts.memo(company);
   const posted = await postings.memo(company, id, "2026-02-30");
-  expect(posted.error).not.toBeNull();
+  expect(posted.error).toMatchObject({
+    status: 400,
+    message: "Invalid input — postingDate: Invalid ISO date"
+  });
   expect(await journalsOf(company)).toEqual([]);
 });
 
@@ -724,7 +733,7 @@ async function dateStockInvoice(
   table: "salesInvoice" | "purchaseInvoice",
   id: string
 ) {
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable(table)
       .set({ postingDate: company.beforeCutover })
@@ -750,7 +759,7 @@ async function dateStockInvoice(
 test("a backdated sales invoice cannot move stock", async ({ company }) => {
   await stockPart(company, 7);
   const id = await drafts.salesInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({
@@ -789,7 +798,7 @@ test("a backdated sales invoice cannot relieve the cost of a made item", async (
 }) => {
   await stockPart(company, 7);
   const id = await drafts.salesInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({
@@ -807,7 +816,7 @@ test("a backdated sales invoice cannot relieve the cost of a made item", async (
 
 test("a backdated purchase invoice cannot move stock", async ({ company }) => {
   const id = await drafts.purchaseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -857,7 +866,7 @@ test("a purchase invoice that only adjusted the cost of a receipt voids today", 
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const id = await drafts.purchaseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -900,7 +909,7 @@ test("a backdated invoice cannot bill an order line", async ({ company }) => {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const sales = await drafts.salesInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("salesInvoiceLine")
       .set({
@@ -919,7 +928,7 @@ test("a backdated invoice cannot bill an order line", async ({ company }) => {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const purchase = await drafts.purchaseInvoice(company);
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("purchaseInvoiceLine")
       .set({
@@ -953,7 +962,7 @@ test("a backdated purchase invoice cannot acquire a fixed asset", async ({
   const id = await drafts.purchaseInvoice(company);
   const assetId = `${company.prefix}-asset`;
   const accountId = company.account("filler");
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("fixedAssetClass")
       .values({
@@ -1005,7 +1014,7 @@ test("a backdated sales invoice cannot dispose of a fixed asset", async ({
   const id = await drafts.salesInvoice(company);
   const assetId = `${company.prefix}-asset`;
   const accountId = company.account("filler");
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("fixedAssetClass")
       .values({
@@ -1074,7 +1083,7 @@ test("a backdated purchase invoice cannot build a Capitalize project's asset", a
       }
     ]
   });
-  await seed(project, (trx) =>
+  await seedBatch(project, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: null })
@@ -1082,7 +1091,7 @@ test("a backdated purchase invoice cannot build a Capitalize project's asset", a
       .execute()
   );
   const posted = await postings.purchaseInvoice(
-    { ctx: { db, companyId: project.companyId, userId: USER } },
+    { ctx: { ...project.ctx, db } },
     invoiceId,
     POSTED
   );
@@ -1100,7 +1109,7 @@ test("a backdated sales invoice cannot bill a service job", async ({
   company
 }) => {
   const id = await drafts.salesInvoice(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const job = await trx
       .insertInto("serviceJob")
       .values({
@@ -1130,7 +1139,7 @@ test("a backdated sales invoice cannot bill a service job", async ({
 test("a backdated memo cannot credit a return order", async ({ company }) => {
   const id = await drafts.memo(company);
   const salesReturnOrderId = `${company.prefix}-return`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesReturnOrder")
       .values({
@@ -1159,7 +1168,7 @@ test("a backdated memo cannot credit a return order", async ({ company }) => {
 
 test("a backdated purchase invoice cannot bill a lease", async ({ db }) => {
   const lease = await createLease(db, { commencementDate: "2026-02-01" });
-  await seed(lease, (trx) =>
+  await seedBatch(lease, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: null })
@@ -1218,7 +1227,7 @@ test("a backdated purchase invoice cannot charge an Expense project", async ({
       }
     ]
   });
-  await seed(project, (trx) =>
+  await seedBatch(project, (trx) =>
     trx
       .updateTable("companySettings")
       .set({ accountingCutoverDate: null })
@@ -1226,7 +1235,7 @@ test("a backdated purchase invoice cannot charge an Expense project", async ({
       .execute()
   );
   const posted = await postings.purchaseInvoice(
-    { ctx: { db, companyId: project.companyId, userId: USER } },
+    { ctx: { ...project.ctx, db } },
     invoiceId,
     POSTED
   );
@@ -1242,7 +1251,7 @@ test("a backdated purchase invoice cannot charge an Expense project", async ({
 
 test("a backdated sales invoice cannot defer revenue", async ({ company }) => {
   const id = await drafts.salesInvoice(company);
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("accountDefault")
       // Any Liability will do: the post is refused before it writes.
@@ -1268,7 +1277,7 @@ test("a backdated memo cannot credit a customer contract", async ({
 }) => {
   const id = await drafts.memo(company);
   const customerContractId = `${company.prefix}-contract`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("customerContract")
       .values({
@@ -1314,7 +1323,7 @@ test("a company loads open AR, AP and a partial payment today and enables accoun
   );
   unwrap(await postings.purchaseInvoice(company, purchase, date));
   const paymentId = await pay(company, { id: "pay-1", invoiceId, amount: 40 });
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("payment")
       .set({ paymentDate: date, postingDate: date })
@@ -1350,8 +1359,7 @@ test("a company loads open AR, AP and a partial payment today and enables accoun
   ]).toEqual([60, 40, 60, 0]);
 });
 
-// The purchase post catches everything its posting throws: the refusal must
-// still come back as the 403 naming the page, not a 500.
+// Each post's refusal must come back as the 403 naming the page, not a 500.
 test.for([
   {
     table: "salesInvoice",
@@ -1371,19 +1379,21 @@ test.for([
     const caller = as.apiKey({ [page]: ["view", "update"] });
     const invoiceId = await draft(company);
     const refused = await post(caller, { invoiceId, postingDate: POSTED });
-    expect(refused.error?.status).toBe(403);
-    expect(refused.error?.reason).toEqual({
-      code: "needsAccess",
-      values: {
-        pages: [{ page: "accounting.journalEntries", level: "Edit" }],
-        match: "all"
+    expect(refused).toBeRefused({
+      status: 403,
+      reason: {
+        code: "needsAccess",
+        values: {
+          pages: [{ page: "accounting.journalEntries", level: "Edit" }],
+          match: "all"
+        }
       }
     });
     // The refused post gives the claim back.
     expect((await datesOf(company, table, invoiceId)).status).toBe("Draft");
 
     const posted = await post(caller, { invoiceId });
-    expect(posted.error).toBeNull();
+    expect(posted).toBeOk();
     expect((await datesOf(company, table, invoiceId)).postingDate).toBe(
       company.today
     );
@@ -1414,7 +1424,9 @@ test("each operation passes its posting date to the posting", async ({
     }),
     await operations.postMemo(caller, { memoId: memo, postingDate: POSTED })
   ];
-  expect(results.map((result) => result.error)).toEqual([null, null, null]);
+  expect(
+    results.map((result) => (result.isErr() ? result.error : null))
+  ).toEqual([null, null, null]);
   expect((await journalsOf(company)).map((row) => row.postingDate)).toEqual([
     POSTED,
     POSTED,

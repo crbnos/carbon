@@ -51,8 +51,10 @@ const STEP_BADGE: Record<
 const HEAD_CELL =
   "text-xs uppercase tracking-wide text-muted-foreground whitespace-nowrap";
 
-// True when anything beyond the base price moved the price — an override,
-// a pricing rule or a configuration price.
+/**
+ * True when anything beyond the base price moved the price — an override,
+ * a pricing rule or a configuration price.
+ */
 export function hasPriceAdjustments(
   trace: PriceTraceStep[] | null | undefined
 ) {

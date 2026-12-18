@@ -11,7 +11,7 @@ cd tests && pnpm exec vitest list integration/projects
 cd apps/erp && pnpm exec vitest list app/modules/projects
 ```
 
-- Browser flows: none yet. `tests/e2e/` has no projects folder and no projects records. Browser tests are run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/projects/` (the WBS: 881F templates, pinned codes, CSV and MS Project XML), records in `tests/e2e/records/projects/`. Browser tests run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - Saving and submitting time is tested with people: `tests/integration/people/save-timesheet-entry.test.ts`, `tests/integration/people/submit-timesheet-week.test.ts`.
 - Project stock is tested with inventory: `tests/integration/inventory/post-receipt/project-receipt.test.ts`, `tests/integration/inventory/post-receipt/grouped-receipt.test.ts`, `tests/integration/inventory/issue/project-issue.test.ts`.
 - Billing and invoices: `tests/integration/sales/generate-contract-billable-items.test.ts`, `tests/integration/invoicing/create-project-billing-invoices.test.ts`, `tests/integration/invoicing/post-purchase-invoice/project-invoice.test.ts`.
@@ -27,13 +27,14 @@ cd apps/erp && pnpm exec vitest list app/modules/projects
 - A branch has one billing element, and an element a contract line bills stays one (`updateProjectElementBilling`).
 - A planning group is not deleted while it has a member, a purchase order line or a job (`deletePlanningGroup`).
 - A stock transfer without lines is not approved (`updateProjectStockTransferStatus`).
+- An approver reads another employee's clock-ins and absences of the week as the system, scoped to the company and the employee, and nothing else as the system (`getTimesheetApprovalView`).
 - `projectStock` is chosen while the project is Draft; later saves keep the stored value (`updateProject`).
 
 ## Where to start reading
 
-- Which account a charge posts to: `resolveProjectPostingAccount` (`project-posting.ts`).
-- May this charge number take a charge: `assertChargeable` (`project-posting.ts`) at posting, `chargeNumberError` (`projects.service.ts`) when a document is saved.
-- Every ledger row and its billable item: `insertProjectLedgerRows` (`project-posting.ts`).
+- Which account a charge posts to: `resolveProjectPostingAccount` (`projects.service.ts`).
+- May this charge number take a charge: `assertChargeable` (`projects.service.ts`) at posting, `chargeNumberError` (`projects.service.ts`) when a document is saved.
+- Every ledger row and its billable item: `insertProjectLedgerRows` (`projects.service.ts`).
 - Time: `saveTimesheetEntry`, `postTimesheet`, `createTimesheetCorrection` (`projects.server.ts`).
 - An approver's view of another employee's week: `getTimesheetApprovalView` (`projects.server.ts`). It reads another person's clock-ins and absences as the system, gated on Edit on Approvals, although RLS keeps them on the Timecards and People pages. A route never passes a service-role client for it.
 - Project stock moves: `postProjectStockTransfer` (`projects.server.ts`).

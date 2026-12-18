@@ -11,7 +11,7 @@ import {
 } from "@tests/helpers/project-billing";
 import { expect, test } from "@tests/helpers/test";
 import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
-import { reverseProjectLedgerRows } from "~/modules/projects/project-posting";
+import { reverseProjectLedgerRows } from "~/modules/projects/projects.service";
 import { createProjectBillingInvoices } from "~/modules/sales/sales.service";
 import { invokePosting } from "~/modules/shared/shared.service";
 

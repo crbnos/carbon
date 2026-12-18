@@ -102,11 +102,24 @@ type PageQuery<T extends object> = {
  * builder would all fetch whichever range was set last. `fetchAll`
  * (`./fetch-all.ts`) is the serial, loosely typed variant.
  */
-export async function fetchAllRecords<T extends object>(
+export function fetchAllRecords<T extends object>(
   buildQuery: () => PageQuery<T>
 ): Promise<PaginatedResult<T>> {
+  return fetchAllRecordPages<T>((from, to) => buildQuery().range(from, to));
+}
+
+/** Rows `from`..`to` of a read, as PostgREST answers a range. */
+type FetchPage<T> = (
+  from: number,
+  to: number
+) => PromiseLike<{ data: T[] | null; error: PostgrestError | null }>;
+
+/** `fetchAllRecords`'s paging, over a function that reads rows `from`..`to`. */
+export async function fetchAllRecordPages<T extends object>(
+  fetchRange: FetchPage<T>
+): Promise<PaginatedResult<T>> {
   const fetchPage = async (page: number) =>
-    await buildQuery().range(page * BATCH_SIZE, (page + 1) * BATCH_SIZE - 1);
+    await fetchRange(page * BATCH_SIZE, (page + 1) * BATCH_SIZE - 1);
 
   // The first page alone, so a table that fits in one page stays at one request.
   const first = await fetchPage(0);
@@ -166,14 +179,31 @@ const IN_FILTER_BATCH_SIZE = 100;
  * the pages of a group are stable. A failed group fails the whole read: a
  * partial list would read as "no rows" for the ids it dropped.
  */
-export async function fetchAllByIds<T extends object>(
+export function fetchAllByIds<T extends object>(
   ids: readonly string[],
   buildQuery: (batch: string[]) => PageQuery<T>
+): Promise<PaginatedResult<T>> {
+  return fetchAllPagesByIds<T>(ids, (batch, from, to) =>
+    buildQuery(batch).range(from, to)
+  );
+}
+
+/** `fetchAllByIds`'s grouping and paging, over a function that reads rows
+ *  `from`..`to` for one group of ids. */
+export async function fetchAllPagesByIds<T extends object>(
+  ids: readonly string[],
+  fetchPage: (
+    batch: string[],
+    from: number,
+    to: number
+  ) => ReturnType<FetchPage<T>>
 ): Promise<PaginatedResult<T>> {
   const rows: T[] = [];
   for (let start = 0; start < ids.length; start += IN_FILTER_BATCH_SIZE) {
     const batch = ids.slice(start, start + IN_FILTER_BATCH_SIZE);
-    const result = await fetchAllRecords(() => buildQuery(batch));
+    const result = await fetchAllRecordPages<T>((from, to) =>
+      fetchPage(batch, from, to)
+    );
     if (result.error) return { data: null, count: null, error: result.error };
     rows.push(...result.data);
   }

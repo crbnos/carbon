@@ -25,24 +25,28 @@ const ACTIVE_STATUSES = [
   "Paused"
 ] as const;
 
-// What the builder tells the planner about ops the RPC excluded, per reason.
-// The RPC offers operations from ALL live jobs (Draft/Planned included), so
-// "not yet released" is no longer an exclusion — only started and batched are.
+/**
+ * What the builder tells the planner about ops the RPC excluded, per reason.
+ * The RPC offers operations from ALL live jobs (Draft/Planned included), so
+ * "not yet released" is no longer an exclusion — only started and batched are.
+ */
 export type HiddenOps = {
   total: number;
   started: number;
   batched: number;
 };
 
-// Candidate operations for the batch builder (the batches-page wizard). Wraps the
-// get_batchable_operations RPC — the same source the deleted schedule board used —
-// and enriches each row with the op's time fields + due date (for the wizard's
-// setup-saving/run-time/due-spread chips) and the operation's produced-item
-// thumbnail, which the RPC omits. Rows carrying a jobOperationBatchId (Planned/Active/Completing lane
-// members) are kept; the builder partitions client-side (add targets, add-mode).
-// Also returns workCenterLoad (active ops per WC at the location — the "N in
-// queue" helper on the WC picker) and hidden (a per-reason breakdown of the ops
-// on this process the RPC excluded).
+/**
+ * Candidate operations for the batch builder (the batches-page wizard). Wraps the
+ * get_batchable_operations RPC — the same source the deleted schedule board used —
+ * and enriches each row with the op's time fields + due date (for the wizard's
+ * setup-saving/run-time/due-spread chips) and the operation's produced-item
+ * thumbnail, which the RPC omits. Rows carrying a jobOperationBatchId (Planned/Active/Completing lane
+ * members) are kept; the builder partitions client-side (add targets, add-mode).
+ * Also returns workCenterLoad (active ops per WC at the location — the "N in
+ * queue" helper on the WC picker) and hidden (a per-reason breakdown of the ops
+ * on this process the RPC excluded).
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(request, {
     "production.batches": "View"

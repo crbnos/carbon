@@ -29,7 +29,7 @@ describe("renderSummary", () => {
       {
         test: "items/part.e2e.ts › a second part with the same ID is not saved",
         why: "part.create: no part was made: the page is /x/part/new",
-        open: "tests/e2e/.e2e/results/part-items/trace.md"
+        open: "tests/e2e/.e2e/results/part-items/error-context.md"
       }
     ]
   };
@@ -55,7 +55,7 @@ describe("renderSummary", () => {
       "e2e: what failed",
       "  × items/part.e2e.ts › a second part with the same ID is not saved",
       "    part.create: no part was made: the page is /x/part/new",
-      "    tests/e2e/.e2e/results/part-items/trace.md"
+      "    tests/e2e/.e2e/results/part-items/error-context.md"
     ]);
   });
 
@@ -96,7 +96,7 @@ describe("e2eDetail", () => {
               attempts: [
                 {
                   error: { message: "part.create: no part was made\n  at x" },
-                  artifacts: [{ path: "part-items-1/attempt-1/screen.txt" }]
+                  artifacts: [{ path: "part-items-1/trace.zip" }]
                 }
               ]
             }
@@ -109,7 +109,7 @@ describe("e2eDetail", () => {
         {
           test: "items/part.e2e.ts › a new part is saved",
           why: "part.create: no part was made",
-          open: "tests/e2e/.e2e/results/part-items-1/trace.md"
+          open: "tests/e2e/.e2e/results/part-items-1/error-context.md"
         }
       ]
     });
@@ -117,7 +117,7 @@ describe("e2eDetail", () => {
 });
 
 describe("integrationDetail", () => {
-  it("counts Vitest's tests and the SQL files, and names what failed in each", () => {
+  it("counts Vitest's tests, and names what failed", () => {
     expect(
       integrationDetail(
         {
@@ -137,24 +137,15 @@ describe("integrationDetail", () => {
             }
           ]
         },
-        [
-          { file: "a.test.sql", passed: true, output: "" },
-          { file: "b.test.sql", passed: false, output: "NOTICE\nERROR: no\n" }
-        ],
         "/repo"
       )
     ).toEqual({
-      counts: "2 tests in 1 file, 1 failed, 2 SQL files, 1 failed",
+      counts: "2 tests in 1 file, 1 failed",
       failures: [
         {
           test: "tests/integration/a.test.ts › is overdue",
           why: "AssertionError: expected 1 to be 2",
           open: "tests/integration/a.test.ts"
-        },
-        {
-          test: "tests/integration/sql/b.test.sql",
-          why: "ERROR: no",
-          open: "tests/integration/sql/b.test.sql"
         }
       ]
     });

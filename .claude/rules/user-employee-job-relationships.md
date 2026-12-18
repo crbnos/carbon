@@ -82,4 +82,4 @@ pnpm exec turbo run typecheck --filter=erp
 - Sessions, claims, gates: `.claude/rules/authentication-system.md`
 - Policies and RLS helpers: `.claude/rules/authz-manifest.md`
 - The modules: `apps/erp/app/modules/people/AGENTS.md`, `packages/auth/AGENTS.md`
-- Page permissions: `.ai/specs/2026-10-18-page-level-permissions.md`
+- Page permissions: `.ai/specs/implemented/2026-10-18-page-level-permissions.md`

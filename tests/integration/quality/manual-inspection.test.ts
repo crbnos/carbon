@@ -15,8 +15,8 @@ import {
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { countUnits } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
@@ -25,7 +25,7 @@ import { expect, test } from "@tests/helpers/test";
 async function setup(db: Db) {
   const f = await createCompany(db);
   const units = await countUnits(f);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("sequence")
       .values({
@@ -121,7 +121,11 @@ test("an entity already in an open inspection cannot be inspected again", async 
   expect((await create(f, [units.entity("SN-1")])).error).toBeNull();
 
   const again = await create(f, [units.entity("SN-1"), units.entity("SN-2")]);
-  expect(again.error).not.toBeNull();
+  expect(again.error).toMatchObject({
+    message: expect.stringMatching(
+      /^These entities are already in an open inspection: /
+    )
+  });
   // Refused as a whole: SN-2 was not held.
   expect(await statuses(f, [units.entity("SN-2")])).toEqual({
     [units.entity("SN-2")]: "Available"
@@ -134,7 +138,9 @@ test("entities of two items are refused", async ({ db }) => {
     units.entity("SN-1"),
     units.entity("LOT-1")
   ]);
-  expect(created.error).not.toBeNull();
+  expect(created.error).toMatchObject({
+    message: "Every tracked entity must be of the same item"
+  });
 });
 
 test("accepting releases the lot's entities, except a failed sample", async ({
@@ -280,7 +286,9 @@ test("a serial outside the lot cannot be sampled", async ({ db }) => {
     companyId: f.companyId,
     inspectedBy: USER
   });
-  expect(sample.error).not.toBeNull();
+  expect(sample.error).toMatchObject({
+    message: "This tracked entity is not part of the inspection"
+  });
   expect(await statuses(f, [units.entity("SN-2")])).toEqual({
     [units.entity("SN-2")]: "Available"
   });
@@ -322,7 +330,7 @@ test("a serial is inspected again once its last inspection closed", async ({
 // One unit was already On Hold for another reason: giving the lot back must
 // not release it.
 async function holdBeforeInspection(company: Company, trackedEntityId: string) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .updateTable("trackedEntity")
       .set({ status: "On Hold" })
@@ -381,7 +389,9 @@ test("a manual inspection with a verdict is cancelled, not deleted", async ({
     inspectionId: id,
     companyId: f.companyId
   });
-  expect(deleted.error).not.toBeNull();
+  expect(deleted.error).toMatchObject({
+    message: "This inspection has recorded results. Cancel it instead."
+  });
 
   const cancelled = await cancelManualInspection(f.db, {
     inspectionId: id,
@@ -412,7 +422,9 @@ test("a manual inspection with a verdict is cancelled, not deleted", async ({
     dispositionedBy: USER,
     requireSource: ["Receipt", "Manual"]
   });
-  expect(accepted.error).not.toBeNull();
+  expect(accepted.error).toMatchObject({
+    message: "Inspection is already dispositioned"
+  });
   const sample = await upsertInspectionSample(f.db, {
     inspectionId: id,
     trackedEntityId: ids[1],
@@ -420,7 +432,7 @@ test("a manual inspection with a verdict is cancelled, not deleted", async ({
     companyId: f.companyId,
     inspectedBy: USER
   });
-  expect(sample.error).not.toBeNull();
+  expect(sample.error).toMatchObject({ message: "Inspection is closed" });
   expect(
     (
       await cancelManualInspection(f.db, {
@@ -429,5 +441,5 @@ test("a manual inspection with a verdict is cancelled, not deleted", async ({
         userId: USER
       })
     ).error
-  ).not.toBeNull();
+  ).toMatchObject({ message: "Inspection is closed" });
 });

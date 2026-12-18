@@ -127,16 +127,20 @@ export interface OnshapeCompany {
   [key: string]: unknown;
 }
 
-// The only export formats Carbon ingests: STEP for models and PDF for
-// drawings. A STEP model is what a manual upload is: the assembler builds the
-// viewer GLB from it, and assembly instructions can convert and plan it. A
-// mesh export (GLTF) could do neither, and left no STEP to download.
+/**
+ * The only export formats Carbon ingests: STEP for models and PDF for
+ * drawings. A STEP model is what a manual upload is: the assembler builds the
+ * viewer GLB from it, and assembly instructions can convert and plan it. A
+ * mesh export (GLTF) could do neither, and left no STEP to download.
+ */
 export type OnshapeModelTranslationFormat = "STEP";
 export type OnshapeDrawingTranslationFormat = "PDF";
 
-// Async translation job (STEP / PDF export). requestState transitions
-// ACTIVE -> DONE | FAILED. When storeInDocument=false the result is fetched via
-// resultExternalDataIds; when true, via resultElementIds (a blob element).
+/**
+ * Async translation job (STEP / PDF export). requestState transitions
+ * ACTIVE -> DONE | FAILED. When storeInDocument=false the result is fetched via
+ * resultExternalDataIds; when true, via resultElementIds (a blob element).
+ */
 export interface OnshapeTranslation {
   id: string;
   requestState?: "ACTIVE" | "DONE" | "FAILED" | string;
@@ -147,9 +151,11 @@ export interface OnshapeTranslation {
   [key: string]: unknown;
 }
 
-// A released revision (company revisions API). elementType is NUMERIC:
-// 0 = Part Studio, 1 = Assembly, 2 = Drawing. Carries the released version's
-// documentId/versionId/elementId — the join to a Carbon item is by partNumber.
+/**
+ * A released revision (company revisions API). elementType is NUMERIC:
+ * 0 = Part Studio, 1 = Assembly, 2 = Drawing. Carries the released version's
+ * documentId/versionId/elementId — the join to a Carbon item is by partNumber.
+ */
 export interface OnshapeRevision {
   id?: string;
   partNumber: string;
@@ -185,8 +191,10 @@ function configurationQuery(configuration?: string | null): string {
   return normalized ? `&configuration=${encodeURIComponent(normalized)}` : "";
 }
 
-// Typed API error so callers can detect rate limiting (status 429) and honor
-// Retry-After instead of hammering the quota.
+/**
+ * Typed API error so callers can detect rate limiting (status 429) and honor
+ * Retry-After instead of hammering the quota.
+ */
 export class OnshapeApiError extends Error {
   status?: number;
   retryAfterSeconds?: number;
@@ -211,10 +219,12 @@ export class OnshapeApiError extends Error {
   }
 }
 
-// Thrown when a translation result exceeds the caller's size cap — large
-// assemblies export far beyond what Carbon's storage accepts or its browser
-// viewer can render — so callers skip the asset (permanently: retrying can't
-// shrink it) instead of failing the sync.
+/**
+ * Thrown when a translation result exceeds the caller's size cap — large
+ * assemblies export far beyond what Carbon's storage accepts or its browser
+ * viewer can render — so callers skip the asset (permanently: retrying can't
+ * shrink it) instead of failing the sync.
+ */
 export class OnshapeAssetTooLargeError extends Error {
   constructor(message: string) {
     super(message);

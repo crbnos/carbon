@@ -138,6 +138,7 @@ import {
   getOeeDevicesTabData,
   getProviderDimensionTargets,
   getProviderTaxRateOptions,
+  installsOnlyThroughConsent,
   invalidateIntegrationHealthCache,
   isIntegrationInstallWithheld,
   TAX_RATE_MAPPING_PROVIDERS,
@@ -237,60 +238,6 @@ function unfoldRilletCredentials(
     webhookToken:
       typeof providerMetadata.webhookToken === "string"
         ? providerMetadata.webhookToken
-        : ""
-  };
-}
-
-/**
- * Ramp authenticates with an OAuth client-credentials pair
- * (clientId/clientSecret) entered flat on the standard install form. The
- * engine reads credentials exclusively from `metadata.credentials`, so fold
- * the flat form fields into the canonical client_credentials variant. The
- * account-mapping and sync-toggle fields stay flat at the metadata root. Like
- * Rillet, an empty clientSecret means "keep the existing vaulted value": the
- * folded credentials carry an empty secret and splitSecrets' anti-overwrite
- * (D4a) preserves what's in the vault; a non-empty value replaces it.
- */
-function foldRampCredentials(
-  metadata: Record<string, unknown>
-): Record<string, unknown> {
-  const { clientId, clientSecret, ...rest } = metadata;
-  if (typeof clientId !== "string" || clientId.length === 0) return metadata;
-
-  return {
-    ...rest,
-    credentials: {
-      type: "client_credentials",
-      clientId,
-      clientSecret: typeof clientSecret === "string" ? clientSecret : ""
-    }
-  };
-}
-
-/**
- * Inverse of `foldRampCredentials`: unfold the stored
- * `metadata.credentials` back into the flat clientId/clientSecret fields the
- * settings form binds to, so the drawer prefills instead of showing blanks
- * (which a re-save would then persist over the real stored connection).
- * The clientSecret is vaulted and stripped from the plaintext metadata, so it
- * reads back empty — the masked field left blank means "keep the vaulted value".
- */
-function unfoldRampCredentials(
-  metadata: Record<string, unknown>
-): Record<string, unknown> {
-  const credentials = metadata.credentials as
-    | Record<string, unknown>
-    | undefined;
-  if (!credentials || credentials.type !== "client_credentials")
-    return metadata;
-
-  return {
-    ...metadata,
-    clientId:
-      typeof credentials.clientId === "string" ? credentials.clientId : "",
-    clientSecret:
-      typeof credentials.clientSecret === "string"
-        ? credentials.clientSecret
         : ""
   };
 }
@@ -606,7 +553,12 @@ async function getTaxRateTabData(
           .map((mapping) =>
             buildTaxCodeMappingEntityId(mapping.taxCodeId, mapping.direction)
           ),
-    unmapped: computeUnmappedTaxCodes({ usage, mappings }),
+    directions: provider.directions,
+    unmapped: computeUnmappedTaxCodes({
+      usage,
+      mappings,
+      directions: provider.directions
+    }),
     // Exempt and zero-rated lines go out at "no tax" until the fallback is mapped.
     unmappedFallbackDirections: noTaxCodeFallback
       ? unmappedNoTaxCodeDirections(usage, mappings)
@@ -889,11 +841,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // stored connection).
   if (integrationId === "rillet") {
     flattenedMetadata = unfoldRilletCredentials(flattenedMetadata);
-  }
-  // Ramp keeps its client-credentials pair under metadata.credentials; unfold
-  // them into the flat form fields so the drawer prefills.
-  if (integrationId === "ramp") {
-    flattenedMetadata = unfoldRampCredentials(flattenedMetadata);
   }
 
   // (Ramp's account-mapping `dynamicOptions` are computed above, before the
@@ -1241,8 +1188,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-// The drawer's tabs post one intent each; the settings form itself posts
-// none and installs or updates the integration.
+/**
+ * The drawer's tabs post one intent each; the settings form itself posts
+ * none and installs or updates the integration.
+ */
 export async function action(args: ActionFunctionArgs) {
   const intent = (await args.request.clone().formData()).get("intent");
   const params = { params: ["id"] as const };
@@ -1432,7 +1381,7 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     })
   ) {
     // The connect route's refusal: the integrations page resolves the code to
-    // translated copy (`integration-errors.ts`).
+    // translated copy (`integrationErrors` in `settings.utils.ts`).
     throw redirect(
       `${path.to.integrations}?integration=${integrationId}&error=coming-soon`
     );
@@ -1469,15 +1418,18 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  if (installsOnlyThroughConsent(integration, existing.data?.active === true)) {
+    throw redirect(
+      `${path.to.integrations}?integration=${integrationId}&error=connect-required`
+    );
+  }
+
   const existingMetadata =
     (existing.data?.metadata as Record<string, unknown>) ?? {};
 
   let metadata: Record<string, unknown> = { ...existingMetadata, ...d };
   if (integrationId === "rillet") {
     metadata = foldRilletCredentials(metadata);
-  }
-  if (integrationId === "ramp") {
-    metadata = foldRampCredentials(metadata);
   }
 
   // Onshape Government (the sync and the panel) is configured BEFORE it is
@@ -1578,7 +1530,6 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
     "mount",
     "paperless-parts",
     "email",
-    "ramp",
     "rillet",
     "sense"
   ]);
@@ -1940,6 +1891,7 @@ export default function IntegrationRoute() {
           mappings={taxRates.mappings}
           staleMappingKeys={taxRates.staleMappingKeys}
           unmapped={taxRates.unmapped}
+          directions={taxRates.directions}
           unmappedFallbackDirections={taxRates.unmappedFallbackDirections}
           proposals={taxRates.proposals}
         />

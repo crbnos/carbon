@@ -384,6 +384,13 @@ async function deactivateEmployeeAs(
         .where("companyId", "=", companyId)
         .returning(["module", "page", "level"])
         .execute();
+      // A console PIN signs in as the person. A re-invite must not bring an
+      // old one back; an admin sets a new one.
+      await tx
+        .deleteFrom("employeePin")
+        .where("employeeId", "=", userId)
+        .where("companyId", "=", companyId)
+        .execute();
       await tx
         .deleteFrom("membership")
         .where("memberUserId", "=", userId)

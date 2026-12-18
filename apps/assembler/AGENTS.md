@@ -84,4 +84,4 @@ REDIS_URL=redis://localhost:6379 ASSEMBLER_DEV_MODE=true cargo run -p assembler
 
 - `.ai/plans/2026-07-10-geometry-service-rust-rewrite.md`
 - `.ai/specs/2026-07-15-assembler-deployment.md`, `.ai/specs/2026-07-15-assembler-model-pipeline.md`
-- `.ai/specs/2026-10-26-step-pmi-viewer.md`
+- `.ai/specs/implemented/2026-10-26-step-pmi-viewer.md`

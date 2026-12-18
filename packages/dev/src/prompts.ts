@@ -15,8 +15,10 @@ import { APPS, type AppId, isAppId } from "./constants.js";
 import { paths } from "./paths.js";
 import { listSlugs } from "./worktree.js";
 
-// A clack prompt with no terminal neither waits nor cancels — the process just
-// ends mid-command. Say what was needed, and how to run without a terminal.
+/**
+ * A clack prompt with no terminal neither waits nor cancels — the process just
+ * ends mid-command. Say what was needed, and how to run without a terminal.
+ */
 export function requireTerminal(what: string, instead: string) {
   if (process.stdin.isTTY) return;
   // Not a throw: citty prints a thrown error with its stack, twice.

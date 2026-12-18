@@ -4,7 +4,7 @@
 
 //
 import { clientRefusing } from "@tests/helpers/callers";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { createFiscalYearPeriods } from "~/modules/accounting/accounting.server";
@@ -21,7 +21,7 @@ const periodsOf = (company: Company) =>
     .execute();
 
 async function fiscalYear(company: Company) {
-  await seed(company, (trx) =>
+  await seedBatch(company, (trx) =>
     trx
       .insertInto("fiscalYearSettings")
       .values({
@@ -46,11 +46,11 @@ describe("creating a fiscal year's periods", () => {
     expect(periods.map((period) => period.periodNumber)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
     ]);
-    expect([...first.data!.ids].sort()).toEqual(
+    expect([...first.unwrap()!.ids].sort()).toEqual(
       periods.map((period) => period.id).sort()
     );
 
-    await seed(company, (trx) =>
+    await seedBatch(company, (trx) =>
       trx
         .deleteFrom("accountingPeriod")
         .where("companyId", "=", company.companyId)
@@ -58,7 +58,7 @@ describe("creating a fiscal year's periods", () => {
         .execute()
     );
     const second = await create();
-    expect([...second.data!.ids].sort()).toEqual(
+    expect([...second.unwrap()!.ids].sort()).toEqual(
       (await periodsOf(company))
         .filter((period) => period.periodNumber! > 10)
         .map((period) => period.id)
@@ -81,7 +81,10 @@ describe("creating a fiscal year's periods", () => {
       { fiscalYear: 2026 }
     );
 
-    expect(result.error).not.toBeNull();
+    expect(result).toBeRefused({
+      category: "internal",
+      cause: { message: "refused" }
+    });
     expect(await periodsOf(company)).toEqual([]);
   });
 });

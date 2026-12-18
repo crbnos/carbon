@@ -35,13 +35,13 @@ import { DateTime } from "~/components";
 import Empty from "~/components/Empty";
 import { useUrlParams } from "~/hooks";
 import {
-  getOperationRuns,
-  getOperationTimeDistributions
-} from "~/modules/production/operation-time-analysis";
-import {
   timeAnalysisRunLimit as RUN_LIMIT,
   timeTypes
 } from "~/modules/production/production.models";
+import {
+  getOperationRuns,
+  getOperationTimeDistributions
+} from "~/modules/production/production.service";
 import {
   BoxPlot,
   formatSeconds,

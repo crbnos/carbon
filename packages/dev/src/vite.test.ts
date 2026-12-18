@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   assetModuleUrl,
+  carbon,
   clientOnlyAlias,
   dropStalledHmrClients,
   extractIcons,
@@ -14,6 +15,48 @@ import {
   rewriteIconImports,
   serverOnly
 } from "../vite.js";
+
+describe("carbon's build for the browser tests", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  type Plugin = { name: string; config?: () => unknown };
+
+  /** The plugins a production build of the ERP gets, promises resolved. */
+  async function plugins() {
+    const found: Plugin[] = [];
+    const add = async (item: unknown): Promise<void> => {
+      const value = await item;
+      if (Array.isArray(value)) {
+        for (const inner of value) await add(inner);
+      } else if (value) {
+        found.push(value as Plugin);
+      }
+    };
+    await add(
+      carbon({ command: "build", mode: "production", precompress: true })
+    );
+    return found;
+  }
+
+  it("keeps a production build's brotli copies and minifying", async () => {
+    const names = (await plugins()).map((plugin) => plugin.name);
+    expect(names).toContain("carbon:compress-remaining");
+    expect(names).not.toContain("carbon:test-build");
+  });
+
+  it("drops them, and the gzip sizes, when CARBON_TEST_BUILD is set", async () => {
+    vi.stubEnv("CARBON_TEST_BUILD", "1");
+    const list = await plugins();
+    expect(list.map((plugin) => plugin.name)).not.toContain(
+      "carbon:compress-remaining"
+    );
+    expect(
+      list.find((plugin) => plugin.name === "carbon:test-build")?.config?.()
+    ).toEqual({ build: { minify: false, reportCompressedSize: false } });
+  });
+});
 
 describe("clientOnlyAlias", () => {
   const plugin = clientOnlyAlias("unpdf/pdfjs", "/stub.mjs") as unknown as {

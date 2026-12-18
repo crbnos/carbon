@@ -4,7 +4,7 @@
 
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -150,6 +150,45 @@ describe("useKeyboardWedge", () => {
 
     expect(onUnrecognized).toHaveBeenCalledWith("LOT-2026-0042");
     expect(enter?.defaultPrevented).toBe(true);
+  });
+
+  // A page-wide fallback is mounted with the layout; a dialog that opens over
+  // it knows what this screen expects ("that bin does not hold this part").
+  it("lets the screen opened last report a scan nothing accepted", () => {
+    const page = vi.fn();
+    const dialog = vi.fn();
+    const controls = {} as { setOpen?: (open: boolean) => void };
+    function Dialog() {
+      useKeyboardWedge({
+        test: () => false,
+        callback: vi.fn(),
+        onUnrecognized: dialog
+      });
+      return null;
+    }
+    function Page() {
+      const [open, set] = useState(false);
+      controls.setOpen = set;
+      useKeyboardWedge({
+        test: () => false,
+        callback: vi.fn(),
+        onUnrecognized: page
+      });
+      return open ? <Dialog /> : null;
+    }
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const router = createMemoryRouter([{ path: "/", element: <Page /> }]);
+    act(() => root!.render(<RouterProvider router={router} />));
+
+    act(() => controls.setOpen?.(true));
+    scan("C-09-BIN");
+    act(() => controls.setOpen?.(false));
+    scan("LOT-2026-0042");
+
+    expect(dialog.mock.calls).toEqual([["C-09-BIN"]]);
+    expect(page.mock.calls).toEqual([["LOT-2026-0042"]]);
   });
 
   it("leaves an unrecognized scan in a text field alone", () => {

@@ -7,11 +7,14 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { salesInvoiceSendsViaStripe } from "@carbon/database/invoice-automation";
 import { createMappingService } from "@carbon/ee/accounting";
 import { getExpectedLiquidation } from "@carbon/ee/contract-financing.server";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { STRIPE_CONNECT_INTEGRATION } from "@carbon/stripe/send-sales-invoice.server";
+import { DEFAULT_PAYMENT_TERM } from "@carbon/utils/calculate-due-date";
+import { invoiceEmailCc } from "@carbon/utils/invoice-send";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
@@ -24,6 +27,7 @@ import { DocumentForceDeleteBanner } from "~/components/ForceDelete/DocumentForc
 import { PanelProvider, ResizablePanels } from "~/components/Layout";
 import { getCurrencyByCode } from "~/modules/accounting/accounting.service";
 import { getDocumentForceDeleteData } from "~/modules/invoicing/invoicing.service";
+import { canSendSalesInvoice } from "~/modules/invoicing/invoicing.utils";
 import SalesInvoiceExplorer from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceExplorer";
 import SalesInvoiceHeader from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceHeader";
 import SalesInvoiceProperties from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceProperties";
@@ -98,34 +102,54 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const serviceRole = getCarbonServiceRole();
-  const [customer, opportunity, companySettings, orgHasCredits, currency, tax] =
-    await Promise.all([
-      salesInvoice.data?.customerId
-        ? getCustomer(client, salesInvoice.data.customerId)
-        : null,
-      salesInvoice.data?.opportunityId
-        ? getOpportunity(client, salesInvoice.data.opportunityId)
-        : null,
-      getCompanySettings(serviceRole, companyId),
-      api.invoicing
-        .getCompanyHasOpenCredits({ side: "sales" })
-        .then(dataOrThrow),
-      salesInvoice.data?.currencyCode
-        ? getCurrencyByCode(
-            serviceRole,
-            companyGroupId,
-            salesInvoice.data.currencyCode
-          )
-        : null,
-      resolveSalesDocumentTaxes(client, companyId, {
-        document: "salesInvoice",
-        documentId: invoiceId
-      })
-    ]);
+  const [
+    customer,
+    opportunity,
+    companySettings,
+    orgHasCredits,
+    currency,
+    tax,
+    paymentTerm
+  ] = await Promise.all([
+    salesInvoice.data?.customerId
+      ? getCustomer(client, salesInvoice.data.customerId)
+      : null,
+    salesInvoice.data?.opportunityId
+      ? getOpportunity(client, salesInvoice.data.opportunityId)
+      : null,
+    getCompanySettings(serviceRole, companyId),
+    api.invoicing.getCompanyHasOpenCredits({ side: "sales" }).then(dataOrThrow),
+    salesInvoice.data?.currencyCode
+      ? getCurrencyByCode(
+          serviceRole,
+          companyGroupId,
+          salesInvoice.data.currencyCode
+        )
+      : null,
+    resolveSalesDocumentTaxes(client, companyId, {
+      document: "salesInvoice",
+      documentId: invoiceId
+    }),
+    // The post dialog calculates the due date as its Invoice Date changes.
+    // A user who can post the invoice can see its term.
+    salesInvoice.data?.status === "Draft" && salesInvoice.data.paymentTermId
+      ? serviceRole
+          .from("paymentTerm")
+          .select("daysDue, calculationMethod")
+          .eq("companyId", companyId)
+          .eq("id", salesInvoice.data.paymentTermId)
+          .maybeSingle()
+      : null
+  ]);
 
-  const defaultCc = customer?.data?.defaultCc?.length
-    ? customer.data.defaultCc
-    : (companySettings.data?.defaultCustomerCc ?? []);
+  // What the send job copies when no CC is chosen, so the Send and Post
+  // dialogs start with it: what the person keeps replaces it.
+  const defaultCc = invoiceEmailCc({
+    customerDefaultCc: customer?.data?.defaultCc ?? null,
+    companyDefaultCc: companySettings.data?.defaultCustomerCc ?? null,
+    receivablesEmail: companySettings.data?.accountsReceivableEmail || null
+  });
+  const defaultBcc = companySettings.data?.defaultInvoiceBcc ?? [];
 
   // Fetch Stripe invoice URL if this invoice was posted via Stripe
   let stripeInvoiceUrl: string | null = null;
@@ -140,6 +164,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       const metadata = mapping.metadata as Record<string, unknown> | undefined;
       stripeInvoiceUrl =
         (metadata?.hostedInvoiceUrl as string | undefined) ?? null;
+    }
+  }
+
+  // Send goes through Stripe the way this invoice is sent; anything else
+  // opens the email dialog.
+  let sendsViaStripe = false;
+  if (salesInvoice.data && canSendSalesInvoice(salesInvoice.data.state)) {
+    try {
+      sendsViaStripe = await salesInvoiceSendsViaStripe(
+        serviceRole,
+        companyId,
+        salesInvoice.data
+      );
+    } catch (err) {
+      logger.error("Failed to read the invoice's send mode", {
+        companyId,
+        invoiceId,
+        error: err
+      });
     }
   }
 
@@ -168,6 +211,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     salesInvoice: salesInvoice.data,
+    paymentTerm: paymentTerm?.error
+      ? null
+      : (paymentTerm?.data ?? DEFAULT_PAYMENT_TERM),
     expectedLiquidation,
     currency: currency?.data ?? null,
     salesInvoiceLines: salesInvoiceLines.data ?? [],
@@ -182,8 +228,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     opportunity: opportunity?.data ?? null,
     customer: customer?.data ?? null,
     defaultCc,
+    defaultBcc,
     orgHasCredits,
     stripeInvoiceUrl,
+    sendsViaStripe,
     // The tax a new line opens with (customer, ship-to, no item).
     resolvedTax: tax.data
       ? {

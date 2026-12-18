@@ -9,8 +9,8 @@
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -41,7 +41,7 @@ describe("a maintenance dispatch's lot draw", () => {
     binB = `${f.prefix}-bin-b`;
     otherBin = `${f.prefix}-bin-other`;
     projectId = `${f.prefix}-project`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("project")
         .values({

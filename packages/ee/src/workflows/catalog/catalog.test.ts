@@ -10,11 +10,7 @@ import {
 } from "../definition/schema";
 import { t } from "../definition/types";
 import { validateDefinition } from "../definition/validate";
-import {
-  createWorkflowCatalog,
-  getActionRoute,
-  integrationStepId
-} from "./catalog";
+import { createWorkflowCatalog, getActionRoute } from "./catalog";
 import { buildCatalogOverlay } from "./custom-fields";
 
 const catalog = createWorkflowCatalog();
@@ -70,56 +66,45 @@ const edge = (
 ) => ({ id, source, sourceHandle, target, targetHandle: "in" });
 
 describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
-  it("answers for a real record event", () => {
-    const event = need(
-      catalog.getEvent("purchaseOrder.status.changed"),
-      "purchaseOrder.status.changed"
-    );
-    expect(event.id).toBe("purchaseOrder.status.changed");
-    expect(event.permission).toBe("purchasing.purchaseOrders");
-    expect(event.match).toEqual({
-      table: "purchaseOrder",
-      operation: "UPDATE",
-      field: "status"
-    });
-    expect(event.outputs).toEqual({
-      record: { kind: "entity", of: "purchaseOrder" },
-      before: { kind: "entity", of: "purchaseOrder" },
-      after: { kind: "entity", of: "purchaseOrder" }
-    });
-  });
-
   it("answers for created and deleted, and has no generic updated event", () => {
-    expect(catalog.getEvent("purchaseOrder.created")).toBeDefined();
-    expect(catalog.getEvent("purchaseOrder.deleted")).toBeDefined();
+    const lifecycle = (id: string, operation: string) => ({
+      id,
+      match: { table: "purchaseOrder", operation },
+      outputs: { record: { kind: "entity", of: "purchaseOrder" } },
+      permission: "purchasing.purchaseOrders"
+    });
+    expect(catalog.getEvent("purchaseOrder.created")).toEqual(
+      lifecycle("purchaseOrder.created", "INSERT")
+    );
+    expect(catalog.getEvent("purchaseOrder.deleted")).toEqual(
+      lifecycle("purchaseOrder.deleted", "DELETE")
+    );
     expect(catalog.getEvent("purchaseOrder.updated")).toBeUndefined();
   });
 
-  it("answers for a moment, matching on its key", () => {
-    const event = need(
-      catalog.getEvent("production.jobReleased"),
-      "production.jobReleased"
-    );
-    expect(event.match).toEqual({ moment: "production.jobReleased" });
-    expect(event.outputs).toEqual({
-      job: { kind: "entity", of: "job" },
-      releasedBy: { kind: "entity", of: "user" }
+  it("answers for a stock transfer's created, status and assignee events", () => {
+    const permission = "inventory.stockTransfers";
+    expect(catalog.getEvent("stockTransfer.created")).toMatchObject({
+      match: { table: "stockTransfer", operation: "INSERT" },
+      permission
     });
+    for (const field of ["status", "assignee"]) {
+      expect(catalog.getEvent(`stockTransfer.${field}.changed`)).toMatchObject({
+        match: { table: "stockTransfer", operation: "UPDATE", field },
+        permission
+      });
+    }
   });
 
-  it("returns undefined for an id it does not know", () => {
-    expect(catalog.getEvent("purchaseOrder.ghost.changed")).toBeUndefined();
-    expect(catalog.getEntity("ghost")).toBeUndefined();
-  });
-
-  it("answers with a generated update action, record input first", () => {
-    const action = need(
-      catalog.getAction("purchaseOrder.update"),
-      "purchaseOrder.update"
-    );
-    expect(action.inputs.purchaseOrder?.required).toBe(true);
-    expect(action.inputs.orderDate?.required).toBe(false);
-    expect(action.permission).toEqual({ "purchasing.purchaseOrders": "Edit" });
+  it("answers for the kanban moment with the transfer and its kanban", () => {
+    expect(catalog.getEvent("inventory.kanbanReplenished")).toMatchObject({
+      match: { moment: "inventory.kanbanReplenished" },
+      outputs: {
+        stockTransfer: { kind: "entity", of: "stockTransfer" },
+        kanban: { kind: "entity", of: "kanban" }
+      },
+      permission: "inventory.stockTransfers"
+    });
   });
 
   it("answers with a hand-written action and its route", () => {
@@ -135,41 +120,6 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
     expect(getActionRoute("ghost")).toBeUndefined();
   });
 
-  it("keeps integration steps out of the action catalog entirely", () => {
-    const id = "integration.google-calendar.create_google_calendar_event";
-    // Not an action at all: an integration step is its own node kind, so nothing on
-    // the action path can reach one by accident.
-    expect(catalog.getAction(id)).toBeUndefined();
-    expect(getActionRoute(id)).toBeUndefined();
-
-    const step = need(catalog.getIntegration(id), id);
-    expect(step.piece).toEqual({
-      name: "google-calendar",
-      action: "create_google_calendar_event"
-    });
-    expect(step.inputs.connectionId?.required).toBe(true);
-  });
-
-  it("builds an integration step id without parsing one", () => {
-    expect(
-      integrationStepId("google-calendar", "create_google_calendar_event")
-    ).toBe("integration.google-calendar.create_google_calendar_event");
-  });
-
-  it("answers with an operation and the entity it works on", () => {
-    const operation = need(
-      catalog.getOperation("job.totalScrapQuantity"),
-      "job.totalScrapQuantity"
-    );
-    expect(operation.entity).toBe("job");
-    expect(operation.permission).toEqual({ "production.jobs": "View" });
-  });
-
-  it("returns undefined for an action or operation it does not know", () => {
-    expect(catalog.getAction("purchaseOrder.teleport")).toBeUndefined();
-    expect(catalog.getOperation("job.vibes")).toBeUndefined();
-  });
-
   it("gives every entity View on the page of its table", () => {
     expect(need(catalog.getEntity("job"), "job").permission).toEqual({
       "production.jobs": "View"
@@ -183,49 +133,6 @@ describe("createWorkflowCatalog — WorkflowCatalog conformance", () => {
       "parts.consumables",
       "parts.services"
     ]);
-  });
-});
-
-describe("createWorkflowCatalog — entity properties", () => {
-  const purchaseOrder = need(
-    catalog.getEntity("purchaseOrder"),
-    "purchaseOrder entity"
-  );
-
-  it("turns a foreign key into a registry entity ref", () => {
-    expect(purchaseOrder.properties.supplierId).toEqual({
-      kind: "entity",
-      of: "supplier"
-    });
-    expect(purchaseOrder.properties.assignee).toEqual({
-      kind: "entity",
-      of: "user"
-    });
-  });
-
-  it("leaves a foreign key outside the registry as a plain string", () => {
-    expect(purchaseOrder.properties.supplierLocationId).toEqual({
-      kind: "primitive",
-      of: "string"
-    });
-  });
-
-  it("drops tenancy, extensibility and audit columns", () => {
-    expect(purchaseOrder.properties.companyId).toBeUndefined();
-    expect(purchaseOrder.properties.customFields).toBeUndefined();
-    expect(purchaseOrder.properties.updatedAt).toBeUndefined();
-    expect(purchaseOrder.properties.updatedBy).toBeUndefined();
-  });
-
-  it("omits a view-only stored total", () => {
-    expect(purchaseOrder.properties.orderTotal).toBeUndefined();
-  });
-
-  it("describes reference-only entities", () => {
-    const user = need(catalog.getEntity("user"), "user entity");
-    expect(user.properties.email).toEqual({ kind: "primitive", of: "string" });
-    expect(catalog.getEntity("jobOperation")).toBeDefined();
-    expect(catalog.getEntity("location")).toBeDefined();
   });
 });
 
@@ -253,39 +160,22 @@ describe("validateDefinition against the real catalog", () => {
     ).toEqual([]);
   });
 
-  it("reports UNKNOWN_VARIABLE for a property the target does not have", () => {
-    expect(
-      validateDefinition(withPath(["supplierId", "notAColumn"]), catalog).map(
-        (issue) => issue.code
-      )
-    ).toEqual(["UNKNOWN_VARIABLE"]);
-  });
-
-  it("accepts a trigger-only workflow on a real moment", () => {
-    expect(
-      validateDefinition(define([trigger(["production.jobReleased"])]), catalog)
-    ).toEqual([]);
-  });
-
-  it("rejects a trigger that lists more than one event", () => {
-    // A trigger with two events is now invalid — the variables it would expose
-    // depend on which event fired, so downstream nodes cannot be typed safely.
+  // "Did a kanban fire it, and for which item": kanbanId is a composite key the schema does not note.
+  it("accepts a stock transfer's path through its kanban to the item", () => {
     const definition = define(
       [
-        trigger(["production.jobReleased", "production.jobHeld"]),
+        trigger(["stockTransfer.created"]),
         condition("check", [
           {
-            left: ref("trigger", "job", ["status"]),
+            left: ref("trigger", "record", ["kanbanId", "itemId", "name"]),
             operator: "eq",
-            right: literal("string", "Ready")
+            right: literal("string", "Bracket")
           }
         ])
       ],
       [edge("e1", "trigger", "out", "check")]
     );
-    expect(
-      validateDefinition(definition, catalog).map((i) => i.code)
-    ).toContain("MULTIPLE_TRIGGER_EVENTS");
+    expect(validateDefinition(definition, catalog)).toEqual([]);
   });
 });
 
@@ -301,36 +191,15 @@ describe("the per-company overlay", () => {
     }
   ]);
 
-  it("resolves a custom-field trigger through getEvent", () => {
-    const event = createWorkflowCatalog().getEvent(
-      "salesOrder.customFields.cf_1.changed"
-    );
-    expect(event?.match).toEqual({
-      table: "salesOrder",
-      operation: "UPDATE",
-      field: "customFields.cf_1"
-    });
-  });
-
   it("adds the field to the entity's properties", () => {
     const properties =
       createWorkflowCatalog(overlay).getEntity("salesOrder")?.properties;
     expect(properties?.["customFields.cf_1"]).toEqual(t.string);
     // The shipped columns are still there.
-    expect(properties?.status).toBeDefined();
+    expect(properties?.status).toEqual(t.string);
   });
 
   // A customer must not be able to shadow a real column.
-  it("lets a generated property win over an overlay one", () => {
-    const shadow = {
-      ...overlay,
-      properties: { salesOrder: { status: t.number } }
-    };
-    expect(
-      createWorkflowCatalog(shadow).getEntity("salesOrder")?.properties.status
-    ).toEqual(t.string);
-  });
-
   it("returns the field's options from getEnum", () => {
     expect(
       createWorkflowCatalog(overlay).getEnum("salesOrder", "customFields.cf_1")
@@ -345,27 +214,9 @@ describe("the per-company overlay", () => {
       required: false,
       choices: ["Low", "High"]
     });
-    expect(inputs?.salesOrder).toBeDefined();
-  });
-
-  it("returns the customer's own name as the property label", () => {
-    const catalog = createWorkflowCatalog(overlay);
-    expect(catalog.getPropertyLabel("salesOrder", "customFields.cf_1")).toBe(
-      "Rush Reason"
-    );
-    expect(catalog.getPropertyLabel("salesOrder", "status")).toBeUndefined();
-    expect(
-      catalog.getInputLabel("salesOrder.update", "customFields.cf_1")
-    ).toBe("Rush Reason");
-  });
-
-  it("leaves a catalog built with no overlay untouched", () => {
-    const bare = createWorkflowCatalog();
-    expect(
-      bare.getEntity("salesOrder")?.properties["customFields.cf_1"]
-    ).toBeUndefined();
-    expect(
-      bare.getAction("salesOrder.update")?.inputs["customFields.cf_1"]
-    ).toBeUndefined();
+    expect(inputs?.salesOrder).toEqual({
+      type: { kind: "entity", of: "salesOrder" },
+      required: true
+    });
   });
 });

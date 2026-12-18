@@ -61,7 +61,7 @@ export const noIntegrationIdBranching = defineCheck({
       mayContain: new RegExp(quoted),
       // Files that are legitimately id-keyed: the registry itself, a provider
       // naming ITSELF, and the maps whose whole purpose is per-id data (secret
-      // keys, server hooks, error copy).
+      // keys, server hooks).
       except: [
         "packages/ee/src/index.ts",
         "packages/ee/src/hooks.server.ts",
@@ -70,7 +70,6 @@ export const noIntegrationIdBranching = defineCheck({
         // The issue-tracker sync engine dispatches each linked issue to its
         // tracker, as the accounting sync engine does to its provider.
         /^packages\/ee\/src\/issue-sync\//,
-        "apps/erp/app/modules/settings/integration-errors.ts",
         // A provider's own directory may name itself.
         new RegExp(`^packages/ee/src/(?:${ids.join("|")})/`)
       ]

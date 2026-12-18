@@ -22,8 +22,10 @@ export const handle: Handle = {
   to: path.to.planningGroups
 };
 
-// The list loads without a plan check: a gated company sees the upgrade
-// overlay. The write routes and `upsertPlanningGroup` enforce the plan.
+/**
+ * The list loads without a plan check: a gated company sees the upgrade
+ * overlay. The write routes and `upsertPlanningGroup` enforce the plan.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { api } = await authorize(request, {
     "projects.planningGroups": "View"

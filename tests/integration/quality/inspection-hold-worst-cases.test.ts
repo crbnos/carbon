@@ -14,7 +14,8 @@ import {
   createCompany,
   type Company,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { draftReceiptFromPurchaseOrder } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
@@ -222,8 +223,12 @@ describe("goods-in inspection hold worst cases", () => {
       stripes: [{ projectId: null, quantity: -10 }]
     });
 
-    expect((await decide(lotId, "Partial", 4)).error).not.toBeNull();
-    expect((await decide(lotId, "Accept")).error).not.toBeNull();
+    expect((await decide(lotId, "Partial", 4)).error).toMatchObject({
+      message: "This lot is already decided."
+    });
+    expect((await decide(lotId, "Accept")).error).toMatchObject({
+      message: "This lot is already decided."
+    });
     expect(await statusOf(lotId)).toBe("Failed");
 
     const retry = await decide(lotId, "Reject");
@@ -236,8 +241,12 @@ describe("goods-in inspection hold worst cases", () => {
   test("an accepted lot refuses a later Partial or Reject and keeps its stock", async () => {
     const { lotId } = await receiveInto("b");
     expect((await decide(lotId, "Accept")).error).toBeNull();
-    expect((await decide(lotId, "Partial", 4)).error).not.toBeNull();
-    expect((await decide(lotId, "Reject")).error).not.toBeNull();
+    expect((await decide(lotId, "Partial", 4)).error).toMatchObject({
+      message: "This lot is already decided."
+    });
+    expect((await decide(lotId, "Reject")).error).toMatchObject({
+      message: "This lot is already decided."
+    });
     expect(await statusOf(lotId)).toBe("Passed");
     expect(await stripesAt(unitOf("b"))).toEqual({ "": 10 });
     expect(await lotMoves(lotId)).toEqual([]);
@@ -257,18 +266,18 @@ describe("goods-in inspection hold worst cases", () => {
       .selectAll()
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .deleteFrom("accountDefault")
         .where("companyId", "=", f.companyId)
         .execute()
     );
     try {
-      expect((await reject()).error).not.toBeNull();
+      expect(await reject()).toBeRefused({ category: "validation" });
       expect(await statusOf(lotId)).toBe("Pending");
       expect(await stripesAt(unitOf("j"))).toEqual({ "": 10 });
     } finally {
-      await seed(f, (trx) =>
+      await seedBatch(f, (trx) =>
         trx.insertInto("accountDefault").values(defaults).execute()
       );
     }
@@ -276,7 +285,7 @@ describe("goods-in inspection hold worst cases", () => {
       /held for inspection/
     );
 
-    expect((await reject()).error).toBeNull();
+    expect(await reject()).toBeOk();
     expect(await statusOf(lotId)).toBe("Failed");
     expect(await stripesAt(unitOf("j"))).toEqual({ "": 0 });
   });
@@ -330,7 +339,7 @@ describe("goods-in inspection hold worst cases", () => {
   test("with no rejected unit set, refuses a short untracked Partial", async () => {
     const { lotId } = await shortLot("d");
     const setRejectedUnit = (unit: string | null) =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .updateTable("location")
           .set({ rejectedStorageUnitId: unit })
@@ -407,7 +416,7 @@ describe("goods-in inspection hold worst cases", () => {
     ]);
 
     const other = await receiveInto("e2");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("itemLedger")
         .set({ projectId })
@@ -420,7 +429,7 @@ describe("goods-in inspection hold worst cases", () => {
       createNcr: false,
       reason: "Suspected counterfeit"
     });
-    expect(rejected.error).toBeNull();
+    expect(rejected).toBeOk();
     expect(await stripesAt(unitOf("e2"))).toEqual({ [projectId]: 0 });
   });
 
@@ -574,7 +583,7 @@ describe("goods-in inspection hold worst cases", () => {
   });
 
   const settleOtherLots = (keepLot: string, receiptId: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ status: "Cancelled" })
@@ -600,7 +609,7 @@ describe("goods-in inspection hold worst cases", () => {
     });
     const receiptId = await receiptOf(lot);
     await settleOtherLots(lot, receiptId);
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("inspectionSample")
         .values({
@@ -620,7 +629,7 @@ describe("goods-in inspection hold worst cases", () => {
       .executeTakeFirstOrThrow();
     expect(Number(line.acceptedQuantity)).toBe(1);
 
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       const transfer = await trx
         .insertInto("stockTransfer")
         .values({
@@ -671,7 +680,7 @@ describe("goods-in inspection hold worst cases", () => {
         .where("id", "=", unitOf("spn"))
         .where("companyId", "=", f.companyId)
         .execute()
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject([{ numUpdatedRows: 1n }]);
     const unit = await f.db
       .selectFrom("storageUnit")
       .select("active")
@@ -743,7 +752,7 @@ describe("goods-in inspection hold worst cases", () => {
       status: "Partial",
       acceptedQuantity: 1
     });
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("inspectionSample")
         .values({
@@ -800,11 +809,11 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(opened.error).toBeNull();
+    expect(opened).toBeOk();
     const links = await f.db
       .selectFrom("nonConformanceItemTrackedEntity")
       .select("trackedEntityId")
-      .where("nonConformanceId", "=", opened.data!.issueId!)
+      .where("nonConformanceId", "=", opened.unwrap()!.issueId!)
       .execute();
     expect(links).toEqual([{ trackedEntityId: failedUnit }]);
     expect(await statusOf(lot)).toBe("Partial");
@@ -813,7 +822,10 @@ describe("goods-in inspection hold worst cases", () => {
       id: lot,
       createNcr: true
     });
-    expect(again.error).not.toBeNull();
+    expect(again).toBeRefused({
+      category: "rule",
+      message: "This lot is already partly accepted. Its NCR decides the rest."
+    });
     expect(
       await f.db
         .selectFrom("nonConformanceInspection")

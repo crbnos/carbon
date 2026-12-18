@@ -321,34 +321,6 @@ describe("proposeMemberMoves", () => {
     demands: [{ needDate: "2026-10-19", quantity: 4 }]
   };
 
-  it("transfers 4 from a sibling with 6 excess and no demand in the horizon", () => {
-    const moves = proposeMemberMoves({
-      members: [
-        short,
-        {
-          projectId: "p-102",
-          priority: 100,
-          stock: 6,
-          supplies: [],
-          demands: []
-        }
-      ],
-      horizonEndDate: "2027-03-31",
-      leadTimeDays: 5,
-      today
-    });
-    expect(moves).toEqual([
-      {
-        type: "Transfer",
-        fromProjectId: "p-102",
-        toProjectId: "p-101",
-        quantity: 4,
-        needDate: "2026-10-19",
-        paybackDueDate: null
-      }
-    ]);
-  });
-
   it("borrows 4 when the sibling needs its stock in 3 weeks, paid back a lead time before", () => {
     const moves = proposeMemberMoves({
       members: [

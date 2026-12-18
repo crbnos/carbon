@@ -5,10 +5,11 @@
 // The Rental Site of an agreement: an Active agreement may change it through
 // `setRentalAgreementTerm` (its other terms stay locked), the new site is the
 // bill-to and ship-to of every invoice drafted after, and a site of another customer is
-// refused on insert, on a Draft and on an Active agreement alike.
+// refused on insert, on a Draft and on an Active agreement alike. The
+// customer PO follows the same rule: every invoice drafted copies it.
 //
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { createRental } from "@tests/helpers/rental";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -115,9 +116,18 @@ async function draftInvoice(f: RentalFixture) {
   const drafted = await draftEarlyRentalInvoice(f.db, {
     ...args,
     fromPeriodStart: firstPeriodStart,
-    requireCreditMemoAccess: () => undefined
+    creditMemoRefusal: () => null
   });
-  expect(drafted.invoiceId).not.toBeNull();
+  // The invoice drafted bills this agreement.
+  expect(
+    await f.db
+      .selectFrom("salesInvoiceLine")
+      .select("rentalAgreementId")
+      .distinct()
+      .where("invoiceId", "=", drafted.invoiceId!)
+      .where("companyId", "=", f.companyId)
+      .execute()
+  ).toEqual([{ rentalAgreementId: f.agreementId }]);
   return drafted.invoiceId!;
 }
 
@@ -154,9 +164,9 @@ test("a site changed on an Active agreement bills and ships only the invoices dr
       value
     });
 
-  expect((await setSite(ownSite)).error).toBeNull();
+  expect(await setSite(ownSite)).toBeOk();
   const first = await draftInvoice(rental);
-  expect((await setSite(secondSite)).error).toBeNull();
+  expect(await setSite(secondSite)).toBeOk();
   const second = await draftInvoice(rental);
 
   // Both invoices read after the second change: the first keeps its sites.
@@ -171,6 +181,42 @@ test("a site changed on an Active agreement bills and ships only the invoices dr
   });
 });
 
+test("a customer PO changed on an Active agreement is on only the invoices drafted after it", async ({
+  client,
+  db
+}) => {
+  const rental = await createRental(db);
+  const ctx = await contextOf(rental, client);
+  const setPo = (value: string) =>
+    sales.setRentalAgreementTerm(ctx, {
+      id: rental.agreementId,
+      field: "customerReference",
+      value
+    });
+  const invoicePo = async (invoiceId: string) =>
+    (
+      await db
+        .selectFrom("salesInvoice")
+        .select("customerReference")
+        .where("id", "=", invoiceId)
+        .where("companyId", "=", rental.companyId)
+        .executeTakeFirstOrThrow()
+    ).customerReference;
+
+  expect(await setPo("PO-1001")).toBeOk();
+  const first = await draftInvoice(rental);
+  expect(await setPo("PO-2002")).toBeOk();
+  const second = await draftInvoice(rental);
+  expect(await setPo("")).toBeOk();
+  const third = await draftInvoice(rental);
+
+  expect({
+    first: await invoicePo(first),
+    second: await invoicePo(second),
+    third: await invoicePo(third)
+  }).toEqual({ first: "PO-1001", second: "PO-2002", third: null });
+});
+
 test("an Active agreement refuses a change to a locked term such as the billing cycle", async ({
   client,
   db
@@ -182,7 +228,7 @@ test("an Active agreement refuses a change to a locked term such as the billing 
     field: "billingCycle",
     value: "28 Days"
   });
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   const row = await db
     .selectFrom("rentalAgreement")
     .select("billingCycle")
@@ -204,7 +250,7 @@ test("an Active agreement refuses a site of another customer", async ({
     field: "customerLocationId",
     value: otherSite
   });
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await agreementSite(db, rental)).toBeNull();
 });
 
@@ -248,7 +294,7 @@ test("a Draft agreement refuses a site of another customer", async ({
 }) => {
   const rental = await createRental(db);
   const { otherSite } = await addSites(rental);
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await trx
       .updateTable("rentalAgreement")
       .set({ status: "Draft" })

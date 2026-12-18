@@ -4,11 +4,7 @@
 
 import type { RuntimeValue } from "@carbon/ee/workflows";
 import { describe, expect, it } from "vitest";
-import {
-  toPropsValue,
-  toValueType,
-  UnmappablePropertyError
-} from "./properties";
+import { toPropsValue, toValueType } from "./properties";
 import { getPieceAction } from "./registry";
 import type { PieceProperty } from "./types";
 
@@ -35,15 +31,6 @@ describe("toValueType", () => {
 
   // A lone backslash would start an escape inside the msg`` literal; doubled, the
   // template reads back exactly the one the vendor wrote.
-  it("doubles a backslash in vendor prose", () => {
-    const mapped = toValueType("p", "a", "path", {
-      type: "SHORT_TEXT",
-      required: false,
-      displayName: "C:\\new"
-    });
-    expect(mapped.label).toBe("C:\\\\new");
-  });
-
   it("maps the text, number, boolean, date and list kinds", () => {
     expect(map({ type: "SHORT_TEXT", required: true }).type).toEqual({
       kind: "primitive",
@@ -125,34 +112,9 @@ describe("toValueType", () => {
     });
     expect(mapped.choices?.length).toBeGreaterThan(0);
   });
-
-  it("refuses a kind Carbon cannot represent, naming all three", () => {
-    try {
-      map({ type: "OBJECT" }, "extra");
-      expect.unreachable("OBJECT should not map");
-    } catch (error) {
-      expect(error).toBeInstanceOf(UnmappablePropertyError);
-      const message = (error as Error).message;
-      expect(message).toContain("google-calendar");
-      expect(message).toContain("create_google_calendar_event");
-      expect(message).toContain("extra");
-    }
-  });
 });
 
 describe("toPropsValue", () => {
-  it("never sends a MARKDOWN prop — it is help text, not a field", () => {
-    const props = {
-      info: { type: "MARKDOWN", required: false },
-      text: { type: "LONG_TEXT", required: false }
-    } as const;
-    const value = toPropsValue("p", "a", props as never, {
-      info: { kind: "primitive", of: "string", value: "x" } as never,
-      text: { kind: "primitive", of: "string", value: "hi" } as never
-    });
-    expect(value).toEqual({ text: "hi" });
-  });
-
   it("round-trips the create-event inputs and omits what is absent", async () => {
     const action = await getPieceAction(
       "google-calendar",

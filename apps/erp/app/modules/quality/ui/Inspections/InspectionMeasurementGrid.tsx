@@ -73,8 +73,10 @@ import InspectionGaugePicker from "./InspectionGaugePicker";
 
 export type { InspectionParameter };
 
-// A cell save's response payload (the measurement action returns it so the
-// grid can update without a revalidation roundtrip).
+/**
+ * A cell save's response payload (the measurement action returns it so the
+ * grid can update without a revalidation roundtrip).
+ */
 export type MeasurementSaveResult = {
   sampleId: string;
   measurementId: string;
@@ -200,7 +202,7 @@ function FreedCell() {
 // Features × samples measurement grid (1factory "Spreadsheet View"), with a
 // transposed "by part" layout for large batches. Built on the shared Table's
 // inline-editing machinery — the same pattern as InventoryCountGroups.
-// Spec: .ai/specs/2026-11-05-inspection-entry-ergonomics.md.
+// Spec: .ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md.
 const InspectionMeasurementGrid = ({
   inspectionId,
   isReadOnly,
@@ -1994,6 +1996,7 @@ const InspectionMeasurementGrid = ({
   return (
     <div
       ref={gridRef}
+      aria-busy={isBusy || undefined}
       onKeyDownCapture={onGridKeyDownCapture}
       onPasteCapture={onPasteCapture}
       onClickCapture={(event) => {

@@ -2,12 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ServerFnError } from "@carbon/api/errors";
 import { verifyInternalCall } from "@carbon/api/internal-call";
-import { createClient } from "@supabase/supabase-js";
+import { isServiceError } from "@carbon/api/refusal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { erpPosting, erpPostingUrl } = await import("./erp");
+const { callerAuthorization, erpPostingAs, erpPostingRequest, erpPostingUrl } =
+  await import("./erp");
 
 // SESSION_SECRET and SUPABASE_SERVICE_ROLE_KEY as vitest.config.ts sets them.
 const SECRET = "test";
@@ -15,7 +15,7 @@ const companyId = "c1";
 const userId = "u1";
 const input = { type: "jobRequirements" as const, id: "job1" };
 // The vitest config's SUPABASE_SERVICE_ROLE_KEY: the system.
-const system = createClient("http://localhost", "test");
+const system = { key: SECRET };
 
 /** The ERP, at the network boundary: records what it was sent. */
 function erp(answer: Response) {
@@ -35,10 +35,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("erpPosting", () => {
   it("signs a system call the ERP can verify", async () => {
     const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const result = await erpPosting(
+    const result = await erpPostingAs(
       "recalculate",
-      { companyId, userId, client: system },
-      input
+      { companyId, userId },
+      input,
+      system
     );
     expect(result).toEqual({ data: { success: true }, error: null });
 
@@ -55,41 +56,41 @@ describe("erpPosting", () => {
     expect(call).toMatchObject({ companyId, userId, mode: "system" });
   });
 
-  it("runs as the system for a service-role client", async () => {
-    const sent = erp(Response.json({ data: { success: true }, error: null }));
-    await erpPosting(
-      "recalculate",
-      { companyId, userId, client: system },
-      input
-    );
-    expect(sent[0]!.headers.get("x-carbon-mode")).toBe("system");
-    expect(sent[0]!.headers.get("authorization")).toBeNull();
+  it("runs as the system for the service role", () => {
+    expect(callerAuthorization({ key: SECRET }, SECRET)).toBe("");
+    expect(callerAuthorization(undefined, SECRET)).toBe("");
   });
 
   it("refuses an API key's client and sends nothing", async () => {
     const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const apiKey = createClient("http://localhost", "anon-key", {
-      global: {
-        headers: { Authorization: "Bearer anon-key", "carbon-key": "crbn_x" }
-      }
-    });
-    const { data, error } = await erpPosting(
+    const apiKey = {
+      key: "anon-key",
+      authorization: "Bearer anon-key",
+      apiKey: true
+    };
+    const { data, error } = await erpPostingAs(
       "recalculate",
-      { companyId, userId, client: apiKey },
-      input
+      { companyId, userId },
+      input,
+      apiKey
     );
     expect(data).toBeNull();
-    expect(error).toMatchObject({ status: 403 });
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
     expect(sent).toHaveLength(0);
   });
 
   it("forwards a user's token and signs it in caller mode", async () => {
-    const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const user = createClient("http://localhost", "anon-key", {
-      global: { headers: { Authorization: "Bearer user-token" } }
-    });
-    await erpPosting("recalculate", { companyId, userId, client: user }, input);
-    const request = sent[0]!;
+    const authorization = callerAuthorization(
+      { key: "anon-key", authorization: "Bearer user-token" },
+      SECRET
+    );
+    const { url, init } = await erpPostingRequest(
+      "recalculate",
+      { companyId, userId },
+      input,
+      authorization
+    );
+    const request = new Request(url, init);
     expect(request.headers.get("authorization")).toBe("Bearer user-token");
     expect(
       verifyInternalCall(
@@ -101,41 +102,70 @@ describe("erpPosting", () => {
     ).toMatchObject({ mode: "caller" });
   });
 
-  it("returns the ERP's refusal as a ServerFnError with its status and body", async () => {
+  it("returns the ERP's refusal as a refusal of its category, with the fields its body carries", async () => {
     erp(
       Response.json(
         {
           data: null,
-          error: { status: 409, message: "Already posted", body: { code: "x" } }
+          error: {
+            status: 400,
+            message: "This job already has all its steel",
+            code: "OverIssue",
+            category: "validation",
+            body: { overIssue: true }
+          }
+        },
+        { status: 400 }
+      )
+    );
+    const { data, error } = await erpPostingAs(
+      "recalculate",
+      { companyId, userId },
+      input,
+      system
+    );
+    expect(data).toBeNull();
+    expect(isServiceError(error)).toBe(true);
+    expect(error).toMatchObject({
+      category: "validation",
+      status: 400,
+      message: "This job already has all its steel",
+      overIssue: true
+    });
+  });
+
+  it("reads the category from the status when an older ERP sends none", async () => {
+    erp(
+      Response.json(
+        {
+          data: null,
+          error: {
+            status: 409,
+            message: "This batch has already been completed",
+            body: { alreadyCompleted: true }
+          }
         },
         { status: 409 }
       )
     );
-    const { data, error } = await erpPosting(
+    const { error } = await erpPostingAs(
       "recalculate",
-      { companyId, userId, client: system },
-      input
+      { companyId, userId },
+      input,
+      system
     );
-    expect(data).toBeNull();
-    expect(error).toBeInstanceOf(ServerFnError);
     expect(error).toMatchObject({
+      category: "conflict",
       status: 409,
-      message: "Already posted",
-      body: { code: "x" }
+      alreadyCompleted: true
     });
   });
 
-  it("calls a set-up problem a configuration error, and sends nothing", async () => {
-    const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const signedOut = createClient("http://localhost", "anon-key");
-    const { error } = await erpPosting(
-      "recalculate",
-      { companyId, userId, client: signedOut },
-      input
+  // erpPosting answers this as a configuration error and sends nothing.
+  it("refuses a client with no signed-in user", () => {
+    expect(() => callerAuthorization({ key: "anon-key" }, SECRET)).toThrow(
+      /no signed-in user/
     );
-    expect(error).toMatchObject({ status: 500 });
-    expect(error?.message).toMatch(/not configured/);
-    expect(sent).toHaveLength(0);
   });
 
   it("posts to ERP_URL, else only to a known ERP", () => {
@@ -147,17 +177,17 @@ describe("erpPosting", () => {
     expect(() => erpPostingUrl(undefined, "other")).toThrow(/ERP_URL/);
   });
 
-  it("answers 502 when the ERP is unreachable or not the ERP", async () => {
+  it("answers unavailable when the ERP is unreachable or not the ERP", async () => {
+    const unavailable = {
+      category: "unavailable",
+      status: 503,
+      message: "Could not reach the ERP"
+    };
     erp(new Response("<html>Bad gateway</html>", { status: 502 }));
     expect(
-      (
-        await erpPosting(
-          "recalculate",
-          { companyId, userId, client: system },
-          input
-        )
-      ).error
-    ).toMatchObject({ status: 502 });
+      (await erpPostingAs("recalculate", { companyId, userId }, input, system))
+        .error
+    ).toMatchObject(unavailable);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -165,13 +195,8 @@ describe("erpPosting", () => {
       })
     );
     expect(
-      (
-        await erpPosting(
-          "recalculate",
-          { companyId, userId, client: system },
-          input
-        )
-      ).error
-    ).toMatchObject({ status: 502 });
+      (await erpPostingAs("recalculate", { companyId, userId }, input, system))
+        .error
+    ).toMatchObject(unavailable);
   });
 });

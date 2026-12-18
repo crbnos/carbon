@@ -4,13 +4,13 @@
 
 // A move off Admin and a deactivation each lock every Admin row before the person's own,
 // so two racing on a company with two Admins leave one, never none.
-import { createServiceContext, NO_ORIGIN } from "@carbon/api/service-fn.server";
 import { deactivateEmployee, deactivateUser } from "@carbon/auth/users.server";
 import { LAST_ADMIN_MESSAGE } from "@carbon/database/access-write";
 import { writeAccessGrants } from "@carbon/ee/permissions.server";
 import { insertCompany } from "@tests/helpers/company";
 import { type Connect, type Db, testId } from "@tests/helpers/database";
 import { backendPid } from "@tests/helpers/row-lock-race";
+import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -242,19 +242,12 @@ describe("the last active Admin", () => {
     expect(await activeAdmins(db, ids)).toEqual([ids.a]);
 
     // The service function reports it as a refusal, never a server error.
-    const ctx = createServiceContext({
-      actor: { type: "system", onBehalfOf: ids.b },
-      company: { id: ids.company, groupId: ids.group },
-      origin: NO_ORIGIN,
-      caller: client as never,
-      system: () => client as never,
-      pg: () => db as never,
-      kv: () => {
-        throw new Error("No kv in a database test");
-      }
-    });
-    const refused = await deactivateUsers(ctx, { userIds: [ids.a] });
-    expect(refused.error).toMatchObject({
+    const ctx = operationContext(
+      { db, companyId: ids.company, groupId: ids.group },
+      client,
+      ids.b
+    );
+    expect(await deactivateUsers(ctx, { userIds: [ids.a] })).toBeRefused({
       category: "forbidden",
       message: LAST_ADMIN_MESSAGE
     });

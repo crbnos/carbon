@@ -16,8 +16,10 @@ const dispositionForm = escalateReturnOrderLine.input.pick({
   disposition: true
 });
 
-// Escalate an RMA line to a quality Issue (NCR): Scrap and Rework are
-// quality decisions.
+/**
+ * Escalate an RMA line to a quality Issue (NCR): Scrap and Rework are
+ * quality decisions.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(dispositionForm).request(args, {
     params: ["id", "lineId"]

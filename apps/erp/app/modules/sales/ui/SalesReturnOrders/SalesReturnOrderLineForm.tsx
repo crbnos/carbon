@@ -435,6 +435,11 @@ const SalesReturnOrderLineForm = ({
     Boolean(source)
   );
 
+  const unit = isServiceLine ? "" : itemData.uom;
+  const quantityLabel = unit
+    ? t`Return Quantity (${unit})`
+    : t`Return Quantity`;
+
   return (
     <ModalCardProvider type={type}>
       <ModalCard open={open} onClose={onClose} isCollapsible={isEditing}>
@@ -506,7 +511,7 @@ const SalesReturnOrderLineForm = ({
                 />
                 <NumberControlled
                   name="quantity"
-                  label={t`Return Quantity`}
+                  label={quantityLabel}
                   value={quantity}
                   minValue={0}
                   step={INPUT_STEP.quantity}

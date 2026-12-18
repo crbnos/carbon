@@ -63,8 +63,11 @@ function getLedgerTrigger(
 }
 
 export const syncExternalAccountingFunction = inngest.createFunction(
-  { id: "sync-external-accounting", retries: 1 },
-  { event: "carbon/sync-external-accounting" },
+  {
+    id: "sync-external-accounting",
+    retries: 1,
+    triggers: { event: "carbon/sync-external-accounting" }
+  },
   async ({ event, step, runId }) => {
     const payload = PayloadSchema.parse(event.data);
 

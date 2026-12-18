@@ -11,8 +11,10 @@ import { creditMemosList } from "~/utils/list-registry/invoicing.server";
 import { loadListPage } from "~/utils/list-registry/load.server";
 import { path } from "~/utils/path";
 
-// Accounts Receivable — customer credit/debit memos. The supplier side lives in
-// supplier-credits.tsx; both read the same `memo` table, scoped by party.
+/**
+ * Accounts Receivable — customer credit/debit memos. The supplier side lives in
+ * supplier-credits.tsx; both read the same `memo` table, scoped by party.
+ */
 export const handle: Handle = {
   breadcrumb: msg`Credit Memos`,
   to: path.to.creditMemos

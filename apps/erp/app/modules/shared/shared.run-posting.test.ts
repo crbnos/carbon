@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { createClient } from "@supabase/supabase-js";
+import { getLogger } from "@carbon/logger";
 import { testContext } from "@tests/helpers/test-context";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { issueMaterial } from "~/modules/inventory/inventory.service";
 import { invokePosting } from "~/modules/shared/shared.service";
@@ -51,7 +51,9 @@ describe("a posting's refusal", () => {
     }
   });
 
-  it("is a 500 from a posting that names no status of its own", async () => {
+  it("shows a plain Error's message from any posting, and logs it as an error where the posting expects none", async () => {
+    const logger = getLogger("api");
+    const error = vi.spyOn(logger, "error");
     const result = await invokePosting(
       handles,
       "test-posting",
@@ -61,14 +63,21 @@ describe("a posting's refusal", () => {
       }
     );
 
-    expect(result.error).toMatchObject({ status: 500 });
+    expect(result.error).toMatchObject({
+      category: "validation",
+      status: 400,
+      message: "Children are required"
+    });
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
   });
 });
 
 describe("a caller's permission", () => {
   it("is resolved on the input as the posting's schema parses it", async () => {
-    // The tests' service-role key: the caller is the system.
-    const client = createClient("http://localhost", "test");
+    // A caller holding the unit tests' service-role key is the system; the
+    // runner reads only the key, so no client is needed.
+    const client = { supabaseKey: "test" } as never;
 
     const result = await invokePosting(
       { ...handles, client },

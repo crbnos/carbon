@@ -34,9 +34,11 @@ import { path } from "~/utils/path";
 import type { SalesInvoice, SalesInvoiceLine } from "../../types";
 import { useRentalLineTypeLabel } from "./useRentalLineTypeLabel";
 
-// A Rental line is written by rental invoice generation from its agreement's
-// billing period or charge — it has no item, and it is never edited: this is
-// what the line form shows instead.
+/**
+ * A Rental line is written by rental invoice generation from its agreement's
+ * billing period or charge — it has no item, and it is never edited: this is
+ * what the line form shows instead.
+ */
 export default function RentalInvoiceLineSummary({
   lineId,
   type,

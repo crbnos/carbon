@@ -18,6 +18,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
@@ -101,6 +102,7 @@ function ContractLineBuildForm({
 
   return (
     <ValidatedForm
+      data-testid={getTestId("form", "contractLine.build")}
       validator={contractLineBuildValidator}
       method="post"
       action={path.to.contractLineBuild(contractId, lineId)}

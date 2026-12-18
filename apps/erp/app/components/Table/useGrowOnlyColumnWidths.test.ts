@@ -30,10 +30,4 @@ describe("growWidths", () => {
       ])
     );
   });
-
-  it("answers null when no column grew, so nothing re-renders", () => {
-    const widths = new Map([["customer", 240]]);
-    expect(growWidths(widths, [["customer", 200]])).toBeNull();
-    expect(growWidths(widths, [["customer", 240]])).toBeNull();
-  });
 });

@@ -28,6 +28,7 @@ import {
   REQUIRED_ACTIONS_PAGING,
   RISKS_PAGING
 } from "~/modules/quality/quality.service";
+import { exportName } from "./export-names.server";
 import type { ListDefinition } from "./index.server";
 import { searchList } from "./index.server";
 
@@ -58,7 +59,13 @@ export const qualityDocumentsList = searchList({
   key: "quality-documents",
   gate: { "quality.qualityDocuments": "View" },
   paging: QUALITY_DOCUMENTS_PAGING,
-  service: getQualityDocuments
+  service: getQualityDocuments,
+  exportValues: {
+    versions: (row) => {
+      const count = Array.isArray(row.versions) ? row.versions.length : 0;
+      return `${count} Version${count === 1 ? "" : "s"}`;
+    }
+  }
 });
 
 export const gaugesList = searchList({
@@ -81,8 +88,10 @@ export const inspectionPlansList = searchList({
   paging: INSPECTION_PLAN_PARTS_PAGING,
   service: getInspectionPlanParts,
   // The column joins the plans' names; the view's `planNames` is for search.
+  exportNames: { itemPostingGroupId: "itemPostingGroup" },
   exportValues: {
-    planNames: (row) => row.plans.map((plan) => plan.name).join(", ")
+    planNames: (row) => row.plans.map((plan) => plan.name).join(", "),
+    tags: (row) => (row.tags?.length ? row.tags.join(", ") : null)
   }
 });
 
@@ -91,7 +100,20 @@ export const inspectionsList = searchList({
   gate: { "quality.inspections": "View" },
   paging: INSPECTIONS_PAGING,
   service: getInspections,
-  params: { status: "status", source: "source" }
+  params: { status: "status", source: "source" },
+  exportNames: {
+    itemReadableIdWithRevision: { source: "item", from: "itemId" }
+  },
+  exportValues: {
+    itemId: (row) =>
+      exportName(row, "itemReadableIdWithRevision") ??
+      row.itemReadableId ??
+      null,
+    itemName: (row) => row.item?.name ?? null,
+    sourceDocument: (row) =>
+      row.sourceDocumentReadableId ?? row.sourceDocument ?? null,
+    workCenterId: (row) => row.workCenter?.name ?? null
+  }
 });
 
 export const issueTypesList = searchList({
@@ -119,7 +141,12 @@ export const risksList = searchList({
   key: "risks",
   gate: { "quality.risks": "View" },
   paging: RISKS_PAGING,
-  service: getRisks
+  service: getRisks,
+  exportNames: {
+    itemId: "item",
+    itemName: { source: "itemName", from: "itemId" }
+  },
+  exportValues: { workCenterId: (row) => row.workCenterName }
 });
 
 export const qualityLists: Record<string, ListDefinition> = {

@@ -9,7 +9,7 @@
 import { action as completePassed } from "@mes/routes/x+/inspection-lot.$id.complete-passed";
 import { action as disposition } from "@mes/routes/x+/inspection-lot.$id.disposition";
 import { getInspectionOutcomeState } from "@mes/services/quality.server";
-import { type Company, seed, USER } from "@tests/helpers/company";
+import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { holdUnits, raiseIssue } from "@tests/helpers/job-unit-hold";
 import { mesFloor } from "@tests/helpers/mes-floor";
@@ -223,7 +223,7 @@ test("a disposition of a lot that is already closed completes nothing", async ({
   company
 }) => {
   const lot = await inspectedFloor(company, "Pending");
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("inspection")
       .set({ status: "Failed" })
@@ -263,7 +263,7 @@ test("another company's lot and operation are not found", async ({
     message: "Failed to load inspection"
   });
   // A lot of the caller's company on another company's operation.
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("inspection")
       .set({ companyId: otherCompany.companyId })

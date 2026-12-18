@@ -11,13 +11,14 @@ cd tests && pnpm exec vitest list integration/sales
 cd apps/erp && pnpm exec vitest list app/modules/sales
 ```
 
-- Browser flows: none yet. `tests/e2e/` has no sales folder and no sales records. When one exists it is run by hand, not in CI, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/sales/`; what a test can make and do: `tests/e2e/records/sales/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
 - Rental and contract math is pure and tested in `packages/database/src/`: `rental-periods.test.ts`, `lessor-lease.test.ts`, `contract-schedule.test.ts`, `contract-revenue-schedule.test.ts`, `contract-position.test.ts`, `price-trace.test.ts`.
 - Rental and contract postings are tested with inventory and invoicing: `tests/integration/inventory/post-shipment/`, `tests/integration/inventory/post-receipt/`, `tests/integration/invoicing/post-sales-invoice/`, and `apps/erp/app/modules/invoicing/invoicing.rental-posting.test.ts`.
 - Sales rules: `packages/ee/src/rules/sales/` and `packages/utils/src/sales-rules.test.ts`.
 
 ## Rules no test proves yet
 
+- A quote's quantity break is checked on the date and at the location its order line will get (`checkQuoteDeliveryDates`, `convertDocument`).
 - An RMA authorizes no more than was shipped and not yet returned, under a row lock (`confirmSalesReturnOrder`).
 - An RMA with a receipt that is not Voided is not cancelled (`cancelSalesReturnOrder`).
 - Past Draft, an RMA's status is restated from its lines in the transaction that changed them (`refreshSalesReturnOrderStatus`).
@@ -31,10 +32,12 @@ cd apps/erp && pnpm exec vitest list app/modules/sales
 
 - The price of a line: `resolvePrice` (`sales.server.ts`), then `applyPriceRules` (`sales.utils.ts`).
 - Quote to order, RFQ to quote: `convertQuoteToOrder` (`sales.service.ts`).
+- Can a quote's lead time be kept, before it is won: `checkQuoteDeliveryDates` (`sales.service.ts`).
 - May this document or line pass the sales rules: `salesDocumentGate` (`sales.service.ts`).
 - An RMA's status: `refreshSalesReturnOrderStatus` (`sales.service.ts`).
 - Every rental agreement lifecycle change: `postRentalAgreement` (`sales.service.ts`).
 - Every contract lifecycle change: `postCustomerContract` (`sales.service.ts`).
+- How a drafted rental invoice prints: `insertRentalInvoice` copies the agreement's invoice edit with `copyDocumentEdit` (`settings.service.ts`) and `rentalInvoiceValueEdits`.
 
 ## Domain terms
 
@@ -76,12 +79,12 @@ pnpm exec turbo run typecheck --filter=erp
 ## Design records
 
 - Pricing: `apps/erp/app/modules/sales/docs/quote-discount-system.md`
-- RMAs: `.ai/specs/2026-08-07-rma-module.md`
+- RMAs: `.ai/specs/implemented/2026-08-07-rma-module.md`
 - Rentals and service contracts: `.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md`
 - Rental delivery and return: `.ai/specs/2026-10-07-rental-shipments-and-receipts.md`
-- Project contracts: `.ai/specs/2026-10-21-project-contracts.md`
+- Project contracts: `.ai/specs/implemented/2026-10-21-project-contracts.md`
 - Contract financing: `packages/ee/src/contract-financing/AGENTS.md`
-- Delivery date check: `.ai/specs/2026-11-10-sales-order-delivery-date-check.md`
+- Delivery date check: `.ai/specs/implemented/2026-11-10-sales-order-delivery-date-check.md`
 
 ## Feature guides
 

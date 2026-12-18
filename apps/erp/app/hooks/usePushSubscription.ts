@@ -99,9 +99,11 @@ function sendSubscription(
 // restore runs once per tab and user even if the bell remounts.
 const restoredFor = new Set<string>();
 
-// Browser notifications are a setting of this browser: once enabled, the
-// subscription is saved for whoever signs in. Sign-out deletes the row, so
-// this re-saves it for the user signed in now — without asking.
+/**
+ * Browser notifications are a setting of this browser: once enabled, the
+ * subscription is saved for whoever signs in. Sign-out deletes the row, so
+ * this re-saves it for the user signed in now — without asking.
+ */
 export function useRestoreBrowserNotifications({
   publicKey,
   userId

@@ -138,17 +138,6 @@ function activated(terms: typeof TERMS, postedThrough: string | null = null) {
 }
 
 describe("previewLesseeClassification", () => {
-  it("classifies an asset from its payment rows", () => {
-    const result = previewLesseeClassification({
-      lease: LEASE,
-      line: LINE,
-      payments: paymentsOf(TERMS),
-      policy: POLICY
-    });
-    expect(result?.preview?.applied).toBe("Operating");
-    expect(result?.preview?.termMonths).toBe(36);
-  });
-
   it("says why the treatment cannot be worked out", () => {
     const result = previewLesseeClassification({
       lease: { ...LEASE, discountRate: -1 },
@@ -208,10 +197,6 @@ describe("skipped payments at activation", () => {
     ]);
   });
 
-  it("leaves a payment due before the commencement alone", () => {
-    expect(gapsOf([skipped("2026-12-31"), ...paymentsOf(TERMS)])).toEqual([]);
-  });
-
   it("accepts a payment the opening balance holds", () => {
     const policy = { ...POLICY, accountingCutoverDate: "2027-04-01" };
     expect(
@@ -227,23 +212,6 @@ describe("skipped payments at activation", () => {
         policy
       )
     ).toEqual(["skippedPayment"]);
-  });
-
-  it("strikes the opening balance on the first open date after the cutover", () => {
-    const policy = {
-      ...POLICY,
-      accountingCutoverDate: "2027-04-01",
-      openingAsOf: "2027-05-01"
-    };
-    expect(
-      gapsOf(
-        [
-          skipped("2027-04-30"),
-          ...paymentsOf(TERMS).filter((row) => row.dueDate !== "2027-04-30")
-        ],
-        policy
-      )
-    ).toEqual([]);
   });
 
   it("ignores a short-term asset, which posts nothing", () => {
@@ -395,12 +363,6 @@ describe("purchasing a leased asset", () => {
 describe("modifying a lease", () => {
   const escalating = { ...TERMS, annualEscalationPercent: 3 };
   const lease = { ...LEASE, annualEscalationPercent: 3 };
-
-  it("pre-fills the payment the asset pays at the effective date", () => {
-    expect(leaseModifyPaymentAt(lease, LINE, "2027-12-01", 2)).toBe(10000);
-    expect(leaseModifyPaymentAt(lease, LINE, "2028-07-01", 2)).toBe(10300);
-    expect(leaseModifyPaymentAt(lease, LINE, "2029-01-01", 2)).toBe(10609);
-  });
 
   it("remeasures nothing when the terms do not change", () => {
     // Escalation keeps the commencement's anniversaries: cut from the

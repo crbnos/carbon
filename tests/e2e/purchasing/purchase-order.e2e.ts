@@ -19,7 +19,7 @@ async function sentOrder(carbon: Carbon, purchaseQuantity = 10) {
   return { part, order, line };
 }
 
-test.describe("purchasing.purchase-order", { session: "user" }, () => {
+test.describe("purchasing.purchase-order", () => {
   test("a new order and its line are saved as entered", async ({ carbon }) => {
     const { order, line } = await sentOrder(carbon);
 

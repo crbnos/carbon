@@ -50,6 +50,25 @@ type OnshapeDrawingSyncData = {
  * Event definitions for the Carbon inngest functions.
  * Each event has a name and a typed data payload.
  */
+export type SalesInvoiceSendRequest = {
+  companyId: string;
+  invoiceId: string;
+  /** The person sending it: the reply address of last resort, and a copy. */
+  senderUserId: string;
+} & (
+  | { via: "Stripe" }
+  | {
+      via: "Email";
+      /** The contact the person chose, not the invoice's stored contact. */
+      customerContactId: string;
+      /** Exactly the CC the person chose; null: the default CC and receivables. */
+      cc: string[] | null;
+      /** Exactly the BCC the person chose, beside the sender's own copy;
+       *  null: the company's default BCC. */
+      bcc: string[] | null;
+    }
+);
+
 export type Events = {
   // Notification events
   "carbon/notify": {
@@ -107,6 +126,8 @@ export type Events = {
     data: {
       to: string | string[];
       cc?: string | string[];
+      // Gets a copy the other recipients can't see.
+      bcc?: string | string[];
       from?: string;
       subject: string;
       text: string;
@@ -455,6 +476,14 @@ export type Events = {
   };
 
   // Post transaction (accounting)
+  /** Issue the untracked parts a recorded step owns (`readStepRecordIssues`). */
+  "carbon/step-record-backflush": {
+    data: {
+      jobOperationStepId: string;
+      companyId: string;
+      userId: string;
+    };
+  };
   "carbon/post-transaction": {
     data: {
       documentId: string;
@@ -492,7 +521,7 @@ export type Events = {
       documentType: string;
       documentId: string;
       companyId: string;
-      taskType: "investigation" | "action" | "approval";
+      taskType: "investigation" | "action" | "approval" | "review";
       taskName: string;
       status: string;
       assignee?: string | null;
@@ -691,6 +720,23 @@ export type Events = {
   "carbon/mrp": {
     data: {
       companyId?: string;
+    };
+  };
+  // A change that needs the company re-planned without waiting for the next
+  // scheduled run (planning from stock levels switched). Runs MRP for the
+  // company in the background (`mrpRequestedFunction`).
+  "carbon/mrp.requested": {
+    data: {
+      companyId: string;
+      userId: string;
+    };
+  };
+  // Sent once an MRP run has committed. Creates the jobs of the items set to
+  // create their own (`itemPlanning.autoCreateJobs`), as the system.
+  "carbon/mrp.completed": {
+    data: {
+      companyId: string;
+      userId: string;
     };
   };
 
@@ -1182,11 +1228,14 @@ export type Events = {
       invoiceId: string;
       /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
-      /**
-       * The invoice's Send action: retry a failed send of a posted invoice —
-       * via Stripe when that is the effective mode, else by email.
-       */
-      resend?: boolean;
+    };
+  };
+
+  // Send one posted invoice as a person asked (Send, or Post with Email).
+  "carbon/sales-invoice.send": {
+    data: SalesInvoiceSendRequest & {
+      /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
+      queuedAt: string;
     };
   };
 };

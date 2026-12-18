@@ -51,8 +51,10 @@ test("time whose post fails goes back to wait for approval", async ({ db }) => {
     { ids: [entry.id] }
   );
 
-  expect(result.error).toBeNull();
-  expect(result.data?.postingError).toBeTruthy();
+  expect(result).toBeOk();
+  expect(result.unwrap().postingError).toMatch(
+    /is On Hold\. Only a Released project takes new charges\.$/
+  );
   const row = await f.db
     .selectFrom("timesheetEntry")
     .select(["status", "approvedBy", "approvedAt"])

@@ -17,9 +17,11 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData, useSearchParams } from "react-router";
-import { getIntegrationError } from "~/modules/settings/integration-errors";
-import { isOAuthPopupResult } from "~/modules/settings/oauth-popup";
 import { getIntegrationsWithHealth } from "~/modules/settings/settings.service";
+import {
+  getIntegrationError,
+  isOAuthPopupResult
+} from "~/modules/settings/settings.utils";
 import { IntegrationsList } from "~/modules/settings/ui";
 import { path } from "~/utils/path";
 
@@ -49,7 +51,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // shipping the whole `metadata` to the browser to achieve that would hand
     // out credential-adjacent state for every integration.
     const config = availableIntegrations.find((c) => c.id === i.id) as
-      | { resolveInstallMode?: (m: unknown) => { id: string } | undefined }
+      | {
+          resolveInstallMode?: (m: unknown) => { id: string } | undefined;
+          resolveConnectTarget?: (m: unknown) => { environment: string };
+        }
       | undefined;
     return {
       id: i.id!,
@@ -58,6 +63,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
       healthReason: i.healthReason,
       installMode: i.active
         ? config?.resolveInstallMode?.(i.metadata)?.id
+        : undefined,
+      // Same rule: the environment's id, never the credentials it sits in.
+      environment: i.active
+        ? config?.resolveConnectTarget?.(i.metadata).environment
         : undefined
     };
   });
@@ -101,7 +110,7 @@ export default function IntegrationsRoute() {
 
   // An integration's OAuth callback can only redirect the browser, so it reports a
   // failed connect as `?integration=<id>&error=<code>` and the copy is resolved
-  // here (see ~/modules/settings/integration-errors).
+  // here (see ~/modules/settings/settings.utils).
   useEffect(() => {
     if (!integration) return;
 

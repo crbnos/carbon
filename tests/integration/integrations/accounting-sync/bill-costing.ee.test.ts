@@ -14,7 +14,7 @@ import {
   upsertAccountMappings,
   XeroProvider
 } from "@carbon/ee/accounting";
-import { seed } from "@tests/helpers/company";
+import { seed, seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import {
   createInvoicedCompany,
@@ -134,7 +134,7 @@ async function journal(
     .select("id")
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  return seed(f, async (trx) => {
+  return seedBatch(f, async (trx) => {
     const { id } = await trx
       .insertInto("journal")
       .values({
@@ -309,7 +309,7 @@ test("a bill whose journal was superseded waits for its repost", async ({
   db
 }) => {
   const bill = await createBill(db);
-  await seed(bill, async (trx) => {
+  await seedBatch(bill, async (trx) => {
     await sql`SET LOCAL session_replication_role = replica`.execute(trx);
     await trx
       .updateTable("journal")
@@ -474,7 +474,9 @@ async function pushToXero(
         syncConfig: DEFAULT_SYNC_CONFIG
       }),
       config: { enabled: true, direction: "two-way", owner: "accounting" },
-      entityType: "bill"
+      entityType: "bill",
+      // A first attempt, as the drain sends it: no earlier attempt to look up.
+      attempted: { entityType: "bill", ids: new Map() }
     }).pushToAccounting(f.billId)
   ).resolves.toMatchObject({ status: "success", remoteId: "xero-bill" });
   return sent.filter(({ tenant }) => tenant === f.companyId);

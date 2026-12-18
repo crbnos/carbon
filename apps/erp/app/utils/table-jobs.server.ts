@@ -3,13 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { readGate } from "@carbon/api/permissions";
-import type { CarbonError } from "@carbon/api/service-fn.server";
+import type { ServiceError } from "@carbon/api/refusal";
 import { authorize } from "@carbon/auth/auth.server";
 import {
   getCarbonServiceRole,
   getUserScopedClient
 } from "@carbon/auth/client.server";
 import type { Gate } from "@carbon/database/access";
+import type { Result } from "@carbon/database/postgrest";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { adminsAmong, isCompanyAdmin } from "@carbon/ee/permissions.server";
 import { companyFeatureState } from "@carbon/ee/plan.server";
@@ -34,7 +35,10 @@ import {
   releaseBatches,
   releaseJobs
 } from "~/modules/production/production.server";
-import { deletePurchaseOrders } from "~/modules/purchasing/purchasing.server";
+import {
+  approvePurchaseOrders,
+  deletePurchaseOrders
+} from "~/modules/purchasing/purchasing.server";
 import { systemContext } from "~/modules/service-context.server";
 import {
   bulkPermissionsGate,
@@ -116,7 +120,12 @@ async function fetchPage(
   listKey: string,
   { companyId, userId }: TableJobContext,
   search: string,
-  page: { cursor: string | null; limit: number; forExport?: boolean }
+  page: {
+    cursor: string | null;
+    limit: number;
+    forExport?: boolean;
+    exportColumns?: string[];
+  }
 ) {
   const definition = getListDefinition(listKey);
   if (!definition) {
@@ -143,10 +152,12 @@ async function fetchPage(
   // match the table's. A failed lookup fails the page, not a blank column.
   try {
     return {
-      rows: await exportListRows(definition, result.rows, {
-        client,
-        companyId
-      }),
+      rows: await exportListRows(
+        definition,
+        result.rows,
+        { client, companyId, userId },
+        page.exportColumns
+      ),
       nextCursor: result.nextCursor
     };
   } catch (error) {
@@ -219,11 +230,11 @@ function carriedPurchaseOrders(
  *  than a failure skips the chunk. */
 function deleteCounts<T>(
   ids: string[],
-  result: { data: T | null; error: CarbonError | null },
+  result: Result<T, ServiceError>,
   deleted: (data: T) => number
 ): TableBulkActionResult {
-  if (result.error || !result.data) {
-    return result.error?.category === "internal"
+  if (result.isErr()) {
+    return result.error.category === "internal"
       ? {
           done: 0,
           skipped: 0,
@@ -233,7 +244,7 @@ function deleteCounts<T>(
         }
       : { done: 0, skipped: ids.length, failed: 0 };
   }
-  const done = deleted(result.data);
+  const done = deleted(result.value);
   return { done, skipped: ids.length - done, failed: 0 };
 }
 
@@ -303,10 +314,10 @@ const BULK_ACTIONS = {
         ids: ofType,
         change
       });
-      if (result.error) throw new Error(result.error.message);
+      if (result.isErr()) throw new Error(result.error.message);
       return {
-        done: result.data.done,
-        skipped: result.data.skipped + (ids.length - ofType.length),
+        done: result.value.done,
+        skipped: result.value.skipped + (ids.length - ofType.length),
         failed: 0
       };
     }
@@ -326,8 +337,8 @@ const BULK_ACTIONS = {
         // choose from: the jobs after it go on the same PO.
         carriedPurchaseOrders: carriedPurchaseOrders(carry)
       });
-      if (result.error) throw new Error(result.error.message);
-      const { released, warnings, failed, skipped } = result.data;
+      if (result.isErr()) throw new Error(result.error.message);
+      const { released, warnings, failed, skipped } = result.value;
       return {
         done: released.length,
         skipped: skipped.length,
@@ -337,7 +348,7 @@ const BULK_ACTIONS = {
         // notification.
         ...problemLines(failed, warnings),
         carry: {
-          purchaseOrdersBySupplierId: result.data.purchaseOrdersBySupplierId
+          purchaseOrdersBySupplierId: result.value.purchaseOrdersBySupplierId
         }
       };
     }
@@ -368,6 +379,32 @@ const BULK_ACTIONS = {
         (data) => data.purchaseOrderIds.length
       )
   }),
+  "purchase-orders.approve": defineBulkAction({
+    label: "Approve purchase orders",
+    lists: [purchaseOrdersList.key],
+    gate: gateOf(approvePurchaseOrders),
+    // Each approval stores the order's PDF.
+    idsPerStep: 10,
+    params: z.object({
+      /** The pending requests the user saw (the dashboard's list). */
+      approvalRequestIds: z.array(z.string()).optional()
+    }),
+    run: async (ids, { approvalRequestIds }, context) => {
+      const result = await approvePurchaseOrders(
+        await jobServiceContext(context),
+        { purchaseOrderIds: ids, approvalRequestIds }
+      );
+      if (result.isErr()) throw new Error(result.error.message);
+      const { approved, failed } = result.value;
+      return {
+        done: approved.length,
+        // Skipped, or not this company's.
+        skipped: ids.length - approved.length - failed.length,
+        failed: failed.length,
+        ...problemLines(failed)
+      };
+    }
+  }),
   "batches.release": defineBulkAction({
     label: "Release batches",
     lists: [operationBatchesList.key],
@@ -381,15 +418,15 @@ const BULK_ACTIONS = {
         batchIds: ids,
         carriedPurchaseOrders: carriedPurchaseOrders(carry)
       });
-      if (result.error) throw new Error(result.error.message);
-      const { released, failed, skipped } = result.data;
+      if (result.isErr()) throw new Error(result.error.message);
+      const { released, failed, skipped } = result.value;
       return {
         done: released.length,
         skipped: skipped.length,
         failed: failed.length,
         ...problemLines(failed),
         carry: {
-          purchaseOrdersBySupplierId: result.data.purchaseOrdersBySupplierId
+          purchaseOrdersBySupplierId: result.value.purchaseOrdersBySupplierId
         }
       };
     }
@@ -404,8 +441,8 @@ const BULK_ACTIONS = {
       const result = await dissolveBatches(await jobServiceContext(context), {
         batchIds: ids
       });
-      if (result.error) throw new Error(result.error.message);
-      const { dissolved, failed, skipped } = result.data;
+      if (result.isErr()) throw new Error(result.error.message);
+      const { dissolved, failed, skipped } = result.value;
       return {
         done: dissolved,
         skipped,

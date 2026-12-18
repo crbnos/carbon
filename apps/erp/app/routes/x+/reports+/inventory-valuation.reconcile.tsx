@@ -11,9 +11,11 @@ import { path } from "~/utils/path";
 
 const reconcileForm = z.object({ asOfDate: z.string().min(1) });
 
-// Tie-out Reconcile action: drafts an adjusting journal that brings the GL
-// inventory accounts to the subledger valuation. The journal is Draft — the
-// accountant reviews and posts it from the Journals screen.
+/**
+ * Tie-out Reconcile action: drafts an adjusting journal that brings the GL
+ * inventory accounts to the subledger valuation. The journal is Draft — the
+ * accountant reviews and posts it from the Journals screen.
+ */
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(reconcileForm).request(args);
   if ("invalid" in input) return input.invalid;

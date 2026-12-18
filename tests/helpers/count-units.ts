@@ -5,7 +5,7 @@
 // A serial item and a batch item with units in 2 storage units at the
 // always-post fixture's location, for the inventory count tests.
 
-import { type Company, seed, USER } from "./company";
+import { type Company, seedBatch, USER } from "./company";
 
 export type CountUnits = Awaited<ReturnType<typeof countUnits>>;
 
@@ -16,7 +16,7 @@ export async function countUnits(f: Company) {
   const binB = `${f.prefix}-B2`;
   const entity = (key: string) => `${f.prefix}-te-${key}`;
 
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("item")
       .values([
@@ -127,7 +127,7 @@ export async function draftCount(
   }) => Promise<unknown>
 ): Promise<string> {
   const id = `${f.prefix}-count-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("inventoryCount")
       .values({

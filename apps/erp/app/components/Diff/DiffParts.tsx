@@ -12,7 +12,7 @@ import {
 } from "@carbon/react";
 import { isValidElement, type ReactNode } from "react";
 import { LuChevronRight } from "react-icons/lu";
-import type { DiffStatus } from "~/modules/shared/diff";
+import type { DiffStatus } from "~/modules/shared/shared.utils";
 import { DiffBadge } from "./diff-ui";
 
 // -----------------------------------------------------------------------------
@@ -22,8 +22,10 @@ import { DiffBadge } from "./diff-ui";
 // build on them; each passes its own field labels.
 // -----------------------------------------------------------------------------
 
-// A field's display label: the caller's label, else the key title-cased
-// ("unitCost" → "Unit Cost").
+/**
+ * A field's display label: the caller's label, else the key title-cased
+ * ("unitCost" → "Unit Cost").
+ */
 export function humanizeField(
   field: string,
   labels: Record<string, string>
@@ -49,7 +51,7 @@ function pillContent(field: string, value: unknown) {
   return { children: text, title: text };
 }
 
-// The audit-log red/green pill (mirrors AuditLogDrawer's ChangePill).
+/** The audit-log red/green pill (mirrors AuditLogDrawer's ChangePill). */
 export function Pill({
   variant,
   children,
@@ -74,7 +76,9 @@ export function Pill({
   );
 }
 
-// A tree-child region: indented under its parent node with a hierarchy guide line.
+/**
+ * A tree-child region: indented under its parent node with a hierarchy guide line.
+ */
 export function TreeChildren({ children }: { children: ReactNode }) {
   return (
     <div className="w-full border-l border-border/60 pl-3 ml-1">
@@ -85,7 +89,7 @@ export function TreeChildren({ children }: { children: ReactNode }) {
   );
 }
 
-// One "label: [old] → [new]" line for a modified field.
+/** One "label: [old] → [new]" line for a modified field. */
 export function FieldRow({
   field,
   before,
@@ -109,7 +113,7 @@ export function FieldRow({
   );
 }
 
-// One "label: [value]" line for an added (green) or removed (red) property.
+/** One "label: [value]" line for an added (green) or removed (red) property. */
 export function ValueRow({
   field,
   value,
@@ -131,8 +135,10 @@ export function ValueRow({
   );
 }
 
-// The status color for a node title: green (added) / red + strikethrough
-// (removed); no color for modified or an unchanged-with-changed-children node.
+/**
+ * The status color for a node title: green (added) / red + strikethrough
+ * (removed); no color for modified or an unchanged-with-changed-children node.
+ */
 export function statusColor(status: DiffStatus): string | null {
   return status === "added"
     ? "bg-green-500/10 text-green-500"
@@ -141,11 +147,13 @@ export function statusColor(status: DiffStatus): string | null {
       : null;
 }
 
-// A collapsible tree node: a title line (colored by status, with the Added /
-// Modified / Removed badge) over its body, which lives in a collapsible region so
-// the user can fold away parts of a large diff. `collapsible` is false for a leaf
-// node with no body — then it renders a plain title line (aligned with a chevron
-// spacer) and no toggle. Defaults to open so nothing is hidden by default.
+/**
+ * A collapsible tree node: a title line (colored by status, with the Added /
+ * Modified / Removed badge) over its body, which lives in a collapsible region so
+ * the user can fold away parts of a large diff. `collapsible` is false for a leaf
+ * node with no body — then it renders a plain title line (aligned with a chevron
+ * spacer) and no toggle. Defaults to open so nothing is hidden by default.
+ */
 export function TreeNode({
   label,
   status,

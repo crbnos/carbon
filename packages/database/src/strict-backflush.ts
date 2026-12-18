@@ -13,7 +13,9 @@ export type PullFromLine = {
   itemTrackingType: string | null;
 };
 
-// Purchase to Order, batch and serial lines count: each is consumed from a bin.
+/**
+ * Purchase to Order, batch and serial lines count: each is consumed from a bin.
+ */
 export function needsPullFrom(line: PullFromLine): boolean {
   if (line.methodType === "Make to Order") return false;
   if (
@@ -25,7 +27,7 @@ export function needsPullFrom(line: PullFromLine): boolean {
   return line.itemTrackingType !== "Non-Inventory";
 }
 
-// The BoM editor writes an empty string when a bin is cleared.
+/** The BoM editor writes an empty string when a bin is cleared. */
 export function missingPullFromLocations(
   storageUnitIds: unknown,
   locationIds: readonly string[]
@@ -222,9 +224,11 @@ export type PickLineBins = {
   toStorageUnitId: string | null;
 };
 
-// A pick points the line at lineside, so its Pull From is the source of its
-// oldest pick line into that bin (a later list sources from the fullest bin).
-// `pickLines` must be oldest first. SQL `backflush_job_materials` matches.
+/**
+ * A pick points the line at lineside, so its Pull From is the source of its
+ * oldest pick line into that bin (a later list sources from the fullest bin).
+ * `pickLines` must be oldest first. SQL `backflush_job_materials` matches.
+ */
 export function pullFromStorageUnit(
   storageUnitId: string | null,
   pickLines: readonly PickLineBins[]
@@ -239,7 +243,7 @@ export function pullFromStorageUnit(
   return pick?.storageUnitId ?? storageUnitId;
 }
 
-// SQL `backflush_job_materials` builds the same key.
+/** SQL `backflush_job_materials` builds the same key. */
 export function strictBackflushLockKey(
   companyId: string,
   storageUnitId: string,
@@ -258,7 +262,9 @@ export function summarizeList(
   return `${entries.slice(0, limit).join("; ")}; and ${entries.length - limit} more`;
 }
 
-// `alreadyDrawn`: what earlier, unwritten rows of this backflush take from the bin.
+/**
+ * `alreadyDrawn`: what earlier, unwritten rows of this backflush take from the bin.
+ */
 export function binShortfall({
   onHand,
   alreadyDrawn,

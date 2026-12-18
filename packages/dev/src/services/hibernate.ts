@@ -36,8 +36,10 @@ import { setAlias } from "./portless.js";
 type StackState = "awake" | "asleep" | "deep";
 type Step = "sleep" | "deepen" | "wake";
 
-// Exported for tests. `since` is when the current state began: a request held
-// during the stop touches `activity` after it, and that is the wake signal.
+/**
+ * Exported for tests. `since` is when the current state began: a request held
+ * during the stop touches `activity` after it, and that is the wake signal.
+ */
 export function nextStep(
   state: StackState,
   now: number,
@@ -161,8 +163,10 @@ export const APPS_IDLE_MINUTES = 120;
 
 export const isAsleep = (slug: string) => isAsleepIn(paths.stackDir(slug));
 
-// For crbn commands that need the database: ask the watching `crbn up` to
-// start the stack the same way a request does, and wait for it.
+/**
+ * For crbn commands that need the database: ask the watching `crbn up` to
+ * start the stack the same way a request does, and wait for it.
+ */
 export async function wakeIfAsleep(slug: string): Promise<boolean> {
   if (!isAsleep(slug)) return false;
   writeFileSync(activityFile(paths.stackDir(slug)), "");

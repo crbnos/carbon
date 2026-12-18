@@ -13,8 +13,10 @@ import type {
   StandaloneSupplierQuoteSpec
 } from "../../types.ts";
 
-// Every RFQ line and every supplier quote prices the same quantity breaks, so
-// the Compare Quotes drawer can total all three quotes at any tier it offers.
+/**
+ * Every RFQ line and every supplier quote prices the same quantity breaks, so
+ * the Compare Quotes drawer can total all three quotes at any tier it offers.
+ */
 export const RFQ_QUANTITY_BREAKS = [10, 25, 50];
 
 export const RFQ_LINES: RfqLineSpec[] = [
@@ -22,8 +24,10 @@ export const RFQ_LINES: RfqLineSpec[] = [
   { item: "BAT-LIION-48V", description: "48V Li-ion pack — flight qualified" }
 ];
 
-// Cheapest (CelestialElex) vs fastest (Deep Space RF) vs slowest and dearest
-// (PropTech) — the comparison has a winner without being a one-horse race.
+/**
+ * Cheapest (CelestialElex) vs fastest (Deep Space RF) vs slowest and dearest
+ * (PropTech) — the comparison has a winner without being a one-horse race.
+ */
 export const RFQ_QUOTES: RfqQuoteSpec[] = [
   {
     key: "celex",
@@ -109,7 +113,7 @@ export const RFQ_QUOTES: RfqQuoteSpec[] = [
 export const RFQ_WINNING_QUOTE = "celex";
 export const RFQ_ORDER_QUANTITY = 25;
 
-// 2 lines, finalized (Requested), fanned out to 3 suppliers.
+/** 2 lines, finalized (Requested), fanned out to 3 suppliers. */
 export const RFQ_HEADER: RfqHeaderSpec = {
   ref: "prfq:avionics",
   assignee: "self",
@@ -328,6 +332,76 @@ export const PURCHASE_ORDERS: PurchaseOrderSpec[] = [
       lines: [
         { item: "BAT-LIION-48V", quantity: 2, supplierUnitPrice: 2380 },
         { item: "PCB-BARE-REV3", quantity: 10, supplierUnitPrice: 85 }
+      ]
+    }
+  },
+  {
+    source: "direct",
+    log: "purchase order — To Invoice, received for the as-built genealogy (Deep Space RF satellite build kit)",
+    ref: "po:genealogy",
+    supplier: "Deep Space RF",
+    purchaseOrderType: "Purchase",
+    status: "To Invoice",
+    orderDateOffset: -240,
+    lines: [
+      { item: "MAT-AL7075-PLT", purchaseQuantity: 4.5, supplierUnitPrice: 12 },
+      { item: "BAT-LIION-48V", purchaseQuantity: 1, supplierUnitPrice: 2400 },
+      { item: "RW-010", purchaseQuantity: 4, supplierUnitPrice: 14500 },
+      { item: "MAT-CONFCOAT", purchaseQuantity: 2, supplierUnitPrice: 62 }
+    ],
+    // Mints every lot and serial production.genealogyInputs and
+    // productionRecordInputs consume, so material purchases trace to it.
+    receipt: {
+      ref: "receipt:genealogy",
+      status: "Posted",
+      postedOffset: -230,
+      lines: [
+        {
+          item: "MAT-AL7075-PLT",
+          orderQuantity: 4.5,
+          outstandingQuantity: 0,
+          receivedQuantity: 4.5,
+          unitPrice: 12,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-AL7075-2607"
+        },
+        {
+          item: "BAT-LIION-48V",
+          orderQuantity: 1,
+          outstandingQuantity: 0,
+          receivedQuantity: 1,
+          unitPrice: 2400,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-BAT-2606",
+          lotExpiresOffset: 135
+        },
+        {
+          item: "RW-010",
+          orderQuantity: 4,
+          outstandingQuantity: 0,
+          receivedQuantity: 4,
+          unitPrice: 14500,
+          requiresSerialTracking: true,
+          toShelf: "A1-L3",
+          units: [
+            { readableId: "RW010-SN-0041", quantity: 1 },
+            { readableId: "RW010-SN-0042", quantity: 1 },
+            { readableId: "RW010-SN-0043", quantity: 1 },
+            { readableId: "RW010-SN-0044", quantity: 1 }
+          ]
+        },
+        {
+          item: "MAT-CONFCOAT",
+          orderQuantity: 2,
+          outstandingQuantity: 0,
+          receivedQuantity: 2,
+          unitPrice: 62,
+          requiresBatchTracking: true,
+          toShelf: "A1-L3",
+          lotNumber: "LOT-CONFCOAT-2606"
+        }
       ]
     }
   },
@@ -622,8 +696,10 @@ export const STANDALONE_SUPPLIER_QUOTES: StandaloneSupplierQuoteSpec[] = [
   }
 ];
 
-// The completed return is dated after the posted cycle count so the count's
-// snapshot stays the opening balance.
+/**
+ * The completed return is dated after the posted cycle count so the count's
+ * snapshot stays the opening balance.
+ */
 export const PURCHASE_RETURNS: PurchaseReturnSpec[] = [
   {
     key: "fastener-plating",

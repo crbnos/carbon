@@ -23,8 +23,7 @@ cd packages/utils && pnpm exec vitest list
 - Is there already a helper: the file names in `src/`, then `src/arrays.ts`, `src/string.ts`, `src/object.ts`.
 - Display and input of a number: `src/format.ts`.
 - A date on the server: `src/datetime.ts`. A date anywhere: `src/date.ts`.
-- Why a call failed, as data: `describeCause` (`packages/utils/src/error-reason.ts`).
-- The sentence of a refused gate: `needsAccessList` (`src/needs-access.ts`), `reasonText` (`src/reason-text.ts`). Which pages it names: `refusalReason` (`@carbon/database/access`).
+- Why a call failed, as data: `describeCause` (`packages/database/src/error-reason.ts`, re-exported as `@carbon/utils/error-reason`).
 - Bounded parallel work and work a request leaves running: `src/async.ts`.
 - The rule engine: `src/rules.ts`, `src/field-registry.ts`, `src/rules-schema.ts`.
 
@@ -52,7 +51,7 @@ cd packages/utils && pnpm exec vitest list
 
 ## How it connects
 
-- @carbon/database — this package depends on it, never the reverse. `src/revenue-schedule.ts`, `src/rental-periods.ts` and `src/lessor-lease.ts` re-export database modules of the same name.
+- @carbon/database — this package depends on it, never the reverse. `src/revenue-schedule.ts`, `src/rental-periods.ts`, `src/lessor-lease.ts` and `src/error-reason.ts` re-export database modules of the same name.
 - @carbon/env — depends on this package, so code here reads `process.env` itself when it must (`TRUSTED_PROXIES`).
 - @carbon/react — holds the browser half of mode, theme and text size (`useMode`, `useThemeValue`, `useUiScale`). This package holds the cookie and color math.
 - @carbon/ee — the workflow definition types import `Operator`.
@@ -68,8 +67,8 @@ pnpm exec turbo run typecheck --filter=@carbon/utils
 
 - Numeric precision: `.claude/rules/numeric-precision.md`
 - Dates: `.claude/rules/date-handling.md`
-- Inspection photos: `.ai/specs/2026-12-01-inspection-photo-capture.md`
-- Theme colors: `.ai/specs/2026-11-03-theme-colors.md`
+- Inspection photos: `.ai/specs/implemented/2026-12-01-inspection-photo-capture.md`
+- Theme colors: `.ai/specs/implemented/2026-11-03-theme-colors.md`
 - Themes and seasons: Theme system, below.
 
 ## Theme system

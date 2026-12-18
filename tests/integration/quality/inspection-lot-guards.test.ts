@@ -14,7 +14,8 @@ import {
   createCompany,
   type Company,
   seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { countUnits } from "@tests/helpers/count-units";
 import { type Db } from "@tests/helpers/database";
@@ -25,7 +26,7 @@ import { vi } from "vitest";
 async function setup(db: Db) {
   const f = await createCompany(db);
   const units = await countUnits(f);
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("sequence")
       .values({
@@ -177,7 +178,9 @@ test("a sample saved while a cancel holds the lot is refused and the lot stays C
   release();
   await cancel;
 
-  expect((await saving).error).not.toBeNull();
+  expect((await saving).error).toMatchObject({
+    message: "Inspection is closed"
+  });
   expect(await lotStatus(f, id)).toBe("Cancelled");
   expect(await statuses(f, [serial])).toEqual({ [serial]: "Available" });
 });
@@ -198,7 +201,9 @@ test("a dispositioned manual lot cannot be dispositioned again", async ({
   expect(
     (await disposition(f, id, "Reject", "Customer complaint")).error
   ).toBeNull();
-  expect((await disposition(f, id, "Accept")).error).not.toBeNull();
+  expect((await disposition(f, id, "Accept")).error).toMatchObject({
+    message: "Inspection is already dispositioned"
+  });
   expect(await lotStatus(f, id)).toBe("Failed");
   expect(await statuses(f, [serial])).toEqual({ [serial]: "Rejected" });
 });
@@ -226,7 +231,7 @@ test("a decided receipt lot leaves a unit another open lot holds", async ({
   // nothing, so the unit the manual lot holds stays On Hold.
   expect(
     (await disposition(f, lotId, "Reject", "Counterfeit")).error
-  ).not.toBeNull();
+  ).toMatchObject({ message: "This lot is already decided." });
   expect(await statuses(f, [held, other])).toEqual({
     [held]: "On Hold",
     [other]: "Available"
@@ -247,7 +252,9 @@ test("a receipt lot refuses a serial that is not on its receipt line", async ({
     companyId: f.companyId,
     inspectedBy: USER
   });
-  expect(sample.error).not.toBeNull();
+  expect(sample.error).toMatchObject({
+    message: "This tracked entity is not part of the inspection"
+  });
   expect(await statuses(f, [foreign])).toEqual({ [foreign]: "Available" });
 
   const own = await upsertInspectionSample(f.db, {
@@ -278,7 +285,7 @@ test("a manual inspection takes only an Active plan of the inspected item", asyn
     plan("draft", units.serialItemId, "Draft"),
     plan("active", units.serialItemId, "Active")
   ];
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx.insertInto("inspectionDocument").values(plans).execute()
   );
 
@@ -290,8 +297,12 @@ test("a manual inspection takes only an Active plan of the inspected item", asyn
       userId: USER
     });
 
-  expect((await create(plans[0].id)).error).not.toBeNull();
-  expect((await create(plans[1].id)).error).not.toBeNull();
+  expect((await create(plans[0].id)).error).toMatchObject({
+    message: "This inspection plan is not for this item"
+  });
+  expect((await create(plans[1].id)).error).toMatchObject({
+    message: "Only an active inspection plan can be used"
+  });
   // Refused as a whole: the unit was not held.
   expect(await statuses(f, [units.entity("SN-1")])).toEqual({
     [units.entity("SN-1")]: "Available"
@@ -362,7 +373,7 @@ test("a job lot refuses stale failures in either direction and saves the reviewe
   const passed = units.entity("SN-1");
   const unsampled = units.entity("SN-2");
   const failed = units.entity("SN-3");
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("inspection")
       .values({
@@ -436,7 +447,9 @@ test("a job lot refuses stale failures in either direction and saves the reviewe
   expect(await history()).toEqual([]);
   expect((await accept([unsampled, failed], [passed])).error).toBeNull();
   expect((await save(passed, "Passed")).error).not.toBeNull();
-  expect((await accept([passed], [])).error).not.toBeNull();
+  expect((await accept([passed], [])).error).toMatchObject({
+    message: "Inspection is already dispositioned"
+  });
   expect(await decision()).toEqual({
     status: "Passed",
     acceptedUnitIds: [unsampled, failed]

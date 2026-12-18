@@ -42,7 +42,7 @@ const vitest: VitestJson = {
 
 describe("integrationReport", () => {
   it("names a Vitest test by its file under tests/, and leaves a skipped one out", () => {
-    const { run } = integrationReport(vitest, [], root);
+    const { run } = integrationReport(vitest, root);
     expect(run.results.map((result) => [result.file, result.status])).toEqual([
       ["integration/invoicing/overdue.test.ts", "failed"],
       ["integration/invoicing/overdue.test.ts", "passed"]
@@ -51,39 +51,15 @@ describe("integrationReport", () => {
   });
 
   it("gives a failure its first line, and its place in its own file", () => {
-    const [failed] = integrationReport(vitest, [], root).run.results;
+    const [failed] = integrationReport(vitest, root).run.results;
     expect(failed?.attempts[0]?.error).toEqual({
       message: "AssertionError: expected '2026-12-02' to be '2026-12-03'",
       source: { file: "integration/invoicing/overdue.test.ts", line: 31 }
     });
   });
 
-  it("makes each SQL file a file with one test, failed by psql's last line", () => {
-    const { run } = integrationReport(
-      undefined,
-      [
-        { file: "a.test.sql", passed: true, ms: 300, output: "" },
-        {
-          file: "b.test.sql",
-          passed: false,
-          ms: 200,
-          output: "NOTICE: x\npsql:b.test.sql:9: ERROR:  expected 1, got 2\n\n"
-        }
-      ],
-      root
-    );
-    expect(run.durationMs).toBe(500);
-    expect(run.results[1]).toMatchObject({
-      status: "failed",
-      file: "integration/sql/b.test.sql",
-      attempts: [
-        { error: { message: "psql:b.test.sql:9: ERROR:  expected 1, got 2" } }
-      ]
-    });
-  });
-
   it("is laid out as the browser tests' report, under its own name", () => {
-    const report = renderResultsTable(integrationReport(vitest, [], root), {
+    const report = renderResultsTable(integrationReport(vitest, root), {
       suite: "Integration tests",
       sourceUrl: (path, line) => `https://example.test/${path}#L${line}`
     });
@@ -93,5 +69,42 @@ describe("integrationReport", () => {
       "> [integration/invoicing/overdue.test.ts:31](https://example.test/integration/invoicing/overdue.test.ts#L31)"
     );
     expect(report).toContain("   × is overdue by the company's day 413ms");
+  });
+
+  it("fails a file that failed before its tests ran, with the first line of why", () => {
+    const broken = `${root}/integration/sales/order.test.ts`;
+    const { run } = integrationReport(
+      {
+        startTime: 0,
+        testResults: [
+          {
+            name: broken,
+            endTime: 10,
+            status: "failed",
+            message:
+              "SyntaxError: The requested module './x' does not provide an export named 'y'\n    at load",
+            assertionResults: []
+          }
+        ]
+      },
+      root
+    );
+    expect(run.results).toEqual([
+      {
+        status: "failed",
+        file: "integration/sales/order.test.ts",
+        titlePath: ["the file did not run"],
+        attempts: [
+          {
+            durationMs: 0,
+            error: {
+              message:
+                "SyntaxError: The requested module './x' does not provide an export named 'y'"
+            }
+          }
+        ]
+      }
+    ]);
+    expect(renderResultsTable({ run })).toContain("🔴 Browser tests: 1 failed");
   });
 });

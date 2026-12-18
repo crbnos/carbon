@@ -24,13 +24,15 @@ import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
 import type { ChangeNoticeActionTask } from "../../types";
 
-// Change-order actions — a thin wrapper over the shared ActionTaskList (same
-// component the Quality issue uses). Adding picks from the change notice's
-// configured required-action templates via the "Add Actions" modal and writes
-// back through the reconcile route (`$id.action`), which instantiates the union
-// of the current tasks and the newly-picked templates. Each row is an ActionItem
-// (notes, status, assignee) with an inline delete. All actions live here on the
-// top-level detail route.
+/**
+ * Change-order actions — a thin wrapper over the shared ActionTaskList (same
+ * component the Quality issue uses). Adding picks from the change notice's
+ * configured required-action templates via the "Add Actions" modal and writes
+ * back through the reconcile route (`$id.action`), which instantiates the union
+ * of the current tasks and the newly-picked templates. Each row is an ActionItem
+ * (notes, status, assignee) with an inline delete. All actions live here on the
+ * top-level detail route.
+ */
 export default function ChangeNoticeActions({
   changeOrderId,
   actions,
@@ -166,6 +168,7 @@ function ActionItem({
       dragControls={dragControls}
       statusBadge={
         <ActionTaskStatusButton
+          taskName={action.name ?? ""}
           status={status}
           onChange={onStatusChange}
           isDisabled={isDisabled}

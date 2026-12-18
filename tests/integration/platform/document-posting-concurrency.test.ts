@@ -12,13 +12,15 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { type Company, seed, USER, unwrap } from "@tests/helpers/company";
+import { type Company, USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { type Connect } from "@tests/helpers/database";
 import {
   draftReceiptFromPurchaseOrder,
-  stockPart
+  stockPart,
+  copyDraftReceipt
 } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
+import { deadlocked, race, raceRounds, raceTimeout } from "@tests/helpers/race";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -226,7 +228,7 @@ const succeeded = (outcomes: Outcome[]) =>
 /** A Draft receipt of two parts, at the fixture's location, of a transfer whose line has shipped. */
 async function draftTransferReceipt(company: Company, key: string) {
   const warehouseTransferId = `${company.prefix}-transfer-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
@@ -265,7 +267,7 @@ async function draftTransferReceipt(company: Company, key: string) {
 /** A Draft shipment of four parts on a new sales order. */
 async function draftSalesOrderShipment(company: Company, key: string) {
   const salesOrderId = `${company.prefix}-so-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
@@ -312,7 +314,7 @@ async function draftSalesOrderShipment(company: Company, key: string) {
 /** A Draft shipment of three parts back to the supplier on a new purchase order. */
 async function draftPurchaseOrderShipment(company: Company, key: string) {
   const purchaseOrderId = `${company.prefix}-po-ship-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -370,7 +372,7 @@ async function draftPurchaseOrderShipment(company: Company, key: string) {
 /** A Draft shipment of two parts from the fixture's location to the other one. */
 async function draftTransferShipment(company: Company, key: string) {
   const warehouseTransferId = `${company.prefix}-transfer-out-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("warehouseTransfer")
       .values({
@@ -408,7 +410,7 @@ async function draftTransferShipment(company: Company, key: string) {
 /** A Draft shipment of two parts back to the customer, on a return received and dispositioned Return to Customer. */
 async function draftSalesReturnShipment(company: Company, key: string) {
   const salesReturnOrderId = `${company.prefix}-rma-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesReturnOrder")
       .values({
@@ -461,7 +463,7 @@ async function draftSalesReturnShipment(company: Company, key: string) {
 /** A Draft shipment of two parts back to the supplier on a purchase return order. */
 async function draftPurchaseReturnShipment(company: Company, key: string) {
   const purchaseReturnOrderId = `${company.prefix}-pro-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("purchaseReturnOrder")
       .values({
@@ -500,7 +502,7 @@ async function draftPurchaseReturnShipment(company: Company, key: string) {
 /** A Draft purchase invoice with one G/L Account line of 60 on supplies. */
 async function draftPurchaseInvoice(company: Company, key: string) {
   const invoiceId = `${company.prefix}-purchase-invoice-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: company.supplierId, companyId: company.companyId })
@@ -670,7 +672,7 @@ test("a post of a purchase invoice another post has claimed is refused and leave
   });
 
   expect({
-    refused: result.error?.category,
+    refused: result.isErr() ? result.error.category : undefined,
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     refused: "conflict",
@@ -692,7 +694,7 @@ test("a purchase invoice whose operation fails after the post has committed stay
   );
 
   expect({
-    failed: Boolean(result.error),
+    failed: result.isErr(),
     ...(await effectOf(company, "purchaseInvoice", invoiceId))
   }).toEqual({
     failed: true,
@@ -732,3 +734,129 @@ test("voiding a purchase order shipment moves no stock, as its post moved none",
     quantityShipped: 0
   });
 });
+
+/** The document's journal lines summed per account, leaving out the accounts that net to zero. */
+async function unbalancedAccounts(company: Company, documentId: string) {
+  const rows = await company.db
+    .selectFrom("journalLine")
+    .select(["accountId", (eb) => eb.fn.sum<string>("amount").as("net")])
+    .where("documentId", "=", documentId)
+    .where("companyId", "=", company.companyId)
+    .groupBy("accountId")
+    .execute();
+  return rows.filter((row) => Math.abs(Number(row.net)) > 0.000001);
+}
+
+const purchaseInvoicePosting =
+  (type: "post" | "void", invoiceId: string) =>
+  (handles: ReturnType<typeof handlesOf>) =>
+    invokePosting(
+      handles,
+      "post-purchase-invoice",
+      { type, invoiceId },
+      postPurchaseInvoice
+    );
+
+/**
+ * Draft receipts of one unit each on one purchase order line: copies of the
+ * receipt the purchase order makes. Only a purchase order or sales return
+ * receipt can be voided.
+ */
+async function purchaseOrderReceipts(company: Company) {
+  const template = await draftReceiptFromPurchaseOrder(company, "copied");
+  await company.db
+    .updateTable("receiptLine")
+    .set({ receivedQuantity: 1 })
+    .where("receiptId", "=", template)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  // Room on the line for every round CI may run.
+  await company.db
+    .updateTable("purchaseOrderLine")
+    .set({ purchaseQuantity: 10_000 })
+    .where("purchaseOrderId", "=", `${company.prefix}-po-copied`)
+    .where("companyId", "=", company.companyId)
+    .execute();
+  return (_: Company, key: string) => copyDraftReceipt(company, template, key);
+}
+
+const POST_AND_VOID_ROUNDS = raceRounds(6);
+
+const POST_AND_VOID = [
+  {
+    document: "receipt",
+    label: "purchase order receipt",
+    drafts: purchaseOrderReceipts,
+    posting: receiptPosting
+  },
+  {
+    document: "shipment",
+    label: "sales order shipment",
+    drafts: async () => draftSalesOrderShipment,
+    posting: shipmentPosting
+  },
+  {
+    document: "purchaseInvoice",
+    label: "purchase invoice",
+    drafts: async () => draftPurchaseInvoice,
+    posting: purchaseInvoicePosting
+  }
+] as const;
+
+for (const { document, label, drafts, posting } of POST_AND_VOID) {
+  test(
+    `two posts and a void of one ${label} at once post it once, and a void that follows reverses it to zero`,
+    { timeout: raceTimeout(POST_AND_VOID_ROUNDS, 1_000) },
+    async ({ company }) => {
+      await stockPart(company, 100);
+      const draft = await drafts(company);
+      const solo = await draft(company, "solo");
+      await claim(company, document, solo);
+      unwrap(await posting("post", solo)(handlesOf(company.ctx)));
+      const once = await effectOf(company, document, solo);
+      const on = (db: Kysely<KyselyDatabase>) =>
+        handlesOf({ ...company.ctx, db });
+
+      await race({
+        rounds: POST_AND_VOID_ROUNDS,
+        // A post takes tens of milliseconds: the spread starts the void
+        // after it has committed in some rounds, before it in others.
+        maxDelayMs: 200,
+        setup: async (round) => {
+          const id = await draft(company, `race-${round}`);
+          await claim(company, document, id);
+          return id;
+        },
+        operations: {
+          firstPost: (db, id) => posting("post", id)(on(db)),
+          secondPost: (db, id) => posting("post", id)(on(db)),
+          void: (db, id) => posting("void", id)(on(db))
+        },
+        invariant: async (id, outcomes) => {
+          const voided = outcomes.void.ok;
+          expect({
+            deadlocked: deadlocked(outcomes),
+            posted: [outcomes.firstPost, outcomes.secondPost].filter(
+              (outcome) => outcome.ok
+            ).length,
+            ...(await effectOf(company, document, id)),
+            unbalancedAccounts: voided
+              ? await unbalancedAccounts(company, id)
+              : []
+          }).toEqual({
+            deadlocked: [],
+            posted: 1,
+            ...(voided
+              ? {
+                  status: "Voided",
+                  stock: 0,
+                  journalLines: 2 * once.journalLines
+                }
+              : once),
+            unbalancedAccounts: []
+          });
+        }
+      });
+    }
+  );
+}

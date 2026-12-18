@@ -9,10 +9,12 @@ import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 
-// Fires the eager optimise for an already-uploaded model — backs the model
-// tab's "Load Preview" action (parity with the ERP api+/model.reoptimize
-// route). Operators can view models, so any authenticated employee may
-// generate the preview.
+/**
+ * Fires the eager optimise for an already-uploaded model — backs the model
+ * tab's "Load Preview" action (parity with the ERP api+/model.reoptimize
+ * route). Operators can view models, so any authenticated employee may
+ * generate the preview.
+ */
 export async function action({ request }: ActionFunctionArgs) {
   // `{}`, as the ERP's `optimizeModel` is "employee": the system write only re-queues a model the caller's RLS read found.
   const { client, companyId, userId } = await authorize(request, {});

@@ -5,8 +5,10 @@
 import { t } from "../definition/types";
 import type { MomentDeclarationLike } from "./build";
 
-// Business events a row change cannot express. Every declaration must have a
-// raiseMoment site, or `scripts/check-workflow-catalog.ts` fails the build.
+/**
+ * Business events a row change cannot express. Every declaration must have a
+ * raiseMoment site, or `scripts/check-workflow-catalog.ts` fails the build.
+ */
 export const WORKFLOW_MOMENTS = {
   "production.jobReleased": {
     label: "A job is released",
@@ -49,6 +51,16 @@ export const WORKFLOW_MOMENTS = {
     label: "A receipt is posted",
     table: "receipt",
     outputs: { receipt: t.entity("receipt"), postedBy: t.entity("user") }
+  },
+  // Raised by `replenishKanban` for each transfer it creates, from a card scan or a
+  // level signal. A stock transfer's created event fires for manual ones too.
+  "inventory.kanbanReplenished": {
+    label: "A kanban creates a stock transfer",
+    table: "stockTransfer",
+    outputs: {
+      stockTransfer: t.entity("stockTransfer"),
+      kanban: t.entity("kanban")
+    }
   },
   "inventory.shipmentPosted": {
     label: "A shipment is posted",

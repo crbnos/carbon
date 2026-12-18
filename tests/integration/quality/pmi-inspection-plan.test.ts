@@ -92,18 +92,20 @@ describe("PMI inspection plans against a migrated database", () => {
     await t.insertItem(t.id("item"), t.id("BRK"));
 
     const planId = await t.createPlan(t.id("item"));
-    expect(planId).not.toBeNull();
     // A second event for the same item and model (a re-optimise) makes none.
     expect(await t.createPlan(t.id("item"))).toBeNull();
 
     const plans = await t.db
       .selectFrom("inspectionDocument")
-      .select(["name", "storagePath"])
+      .select(["id", "name", "storagePath"])
       .where("companyId", "=", t.companyId)
       .where("partId", "=", t.id("item"))
       .where("modelUploadId", "=", t.model)
       .execute();
-    expect(plans).toEqual([{ name: t.id("BRK"), storagePath: null }]);
+    // The one plan is the one the first event created.
+    expect(plans).toEqual([
+      { id: planId, name: t.id("BRK"), storagePath: null }
+    ]);
 
     const features = await t.db
       .selectFrom("inspectionFeature")

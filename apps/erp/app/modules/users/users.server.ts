@@ -4,7 +4,15 @@
 
 import { accountProfileValidator } from "@carbon/account";
 import {
-  CarbonError,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import {
   defineServiceFn,
   type ErrorCategory
 } from "@carbon/api/service-fn.server";
@@ -12,6 +20,7 @@ import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { deactivateUser } from "@carbon/auth/users.server";
 import { LEVELS, pageById } from "@carbon/database/access";
+import { Result } from "@carbon/database/postgrest";
 import { generateConsolePin, setEmployeePin } from "@carbon/ee/console.server";
 import {
   ACCESS_READER_GATE,
@@ -40,10 +49,14 @@ import { datetime } from "@carbon/utils/datetime";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { z } from "zod";
-import { refuseUnlessOwned } from "~/modules/shared/shared.service";
+import {
+  refuseKeyWithout,
+  refuseUnlessOwned
+} from "~/modules/shared/shared.service";
 import {
   bulkPermissionEditTypes,
   bulkPermissionsGate,
+  consolePinValidator,
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
@@ -121,12 +134,11 @@ export const inviteEmployee = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, input) {
-    if (ctx.actor.type === "apiKey") {
-      ctx.requireAccess({
-        "users.accounts": "Edit",
-        "people.employees": "Create"
-      });
-    }
+    const refusedKey = refuseKeyWithout(ctx, {
+      "users.accounts": "Edit",
+      "people.employees": "Create"
+    });
+    if (refusedKey) return refusedKey;
 
     const companyId = ctx.company.id;
     const client = ctx.asCaller.supabase;
@@ -157,11 +169,11 @@ export const inviteEmployee = defineServiceFn({
       actor: ctx.actor,
       typeIds: [employeeType, existing?.employeeTypeId]
     });
-    if (adminRefused) return grantWriteRefusal(ctx, adminRefused);
+    if (adminRefused) return grantWriteRefusal(adminRefused);
 
     // 22 CFR 120.62: the inviter attests the invitee is a U.S. person.
     if (CONTROLLED_ENVIRONMENT && !input.usPersonAttestation) {
-      return ctx.error("validation", US_PERSON_ATTESTATION_REQUIRED);
+      return new ValidationRefusal({ message: US_PERSON_ATTESTATION_REQUIRED });
     }
 
     const outsideSso = await service.refuseEmailOutsideSso(ctx, input.email);
@@ -183,15 +195,15 @@ export const inviteEmployee = defineServiceFn({
       }
     );
     if (!created.success) {
-      return ctx.error(
-        "internal",
-        created.message ?? "Failed to create employee account",
-        created
-      );
+      return new InternalFailure({
+        message: created.message ?? "Failed to create employee account",
+        cause: created
+      });
     }
 
     const sender = await service.inviteSender(ctx);
-    if (!sender) return ctx.error("internal", "Failed to load company or user");
+    if (!sender)
+      return new InternalFailure({ message: "Failed to load company or user" });
     await service.sendInviteEmail(ctx, {
       ...sender,
       email: input.email,
@@ -227,7 +239,8 @@ export const inviteCustomerContact = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { customerContactId, customerId }) {
-    ctx.requireAccess({ "sales.customers": "Edit" });
+    const lacking = ctx.lacks({ "sales.customers": "Edit" });
+    if (lacking) return lacking;
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "customer",
       id: customerContactId,
@@ -246,11 +259,10 @@ export const inviteCustomerContact = defineServiceFn({
       }
     );
     if (!created.success) {
-      return ctx.error(
-        "internal",
-        created.message ?? "Failed to create customer account",
-        created
-      );
+      return new InternalFailure({
+        message: created.message ?? "Failed to create customer account",
+        cause: created
+      });
     }
     return service.emailAccountInvite(ctx, created);
   }
@@ -282,7 +294,8 @@ export const inviteSupplierContact = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, { supplierContactId, supplierId }) {
-    ctx.requireAccess({ "purchasing.suppliers": "Edit" });
+    const lacking = ctx.lacks({ "purchasing.suppliers": "Edit" });
+    if (lacking) return lacking;
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "supplier",
       id: supplierContactId,
@@ -301,11 +314,10 @@ export const inviteSupplierContact = defineServiceFn({
       }
     );
     if (!created.success) {
-      return ctx.error(
-        "internal",
-        created.message ?? "Failed to create supplier account",
-        created
-      );
+      return new InternalFailure({
+        message: created.message ?? "Failed to create supplier account",
+        cause: created
+      });
     }
     return service.emailAccountInvite(ctx, created);
   }
@@ -347,28 +359,30 @@ export const resendInvites = defineServiceFn({
       actor: ctx.actor,
       userIds
     });
-    if (adminRefused) return grantWriteRefusal(ctx, adminRefused);
+    if (adminRefused) return grantWriteRefusal(adminRefused);
     // Each invite's revocation as read here: the refresh clears only that one.
     const reinvitable = await service.readReinviteRevocations(ctx, userIds);
-    if (reinvitable.error) return reinvitable.error;
-    const revokedAt = reinvitable.data;
+    if (reinvitable.isErr()) return reinvitable.error;
+    const revokedAt = reinvitable.value;
     if (userIds.length > 1) {
-      try {
-        await batchTrigger(
-          "user-admin",
-          userIds.map((id) => ({
-            payload: {
-              id,
-              type: "resend" as const,
-              companyId,
-              ...service.inviteOrigin(ctx.origin),
-              revokedAt: revokedAt.get(id) ?? null
-            }
-          }))
-        );
-      } catch (err) {
-        return ctx.error("internal", "Failed to reinvite users", err);
-      }
+      const queued = await Result.tryPromise({
+        try: () =>
+          batchTrigger(
+            "user-admin",
+            userIds.map((id) => ({
+              payload: {
+                id,
+                type: "resend" as const,
+                companyId,
+                ...service.inviteOrigin(ctx.origin),
+                revokedAt: revokedAt.get(id) ?? null
+              }
+            }))
+          ),
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to reinvite users", cause })
+      });
+      if (queued.isErr()) return queued.error;
       return { queued: true };
     }
 
@@ -383,26 +397,29 @@ export const resendInvites = defineServiceFn({
         .single()
     ]);
     if (!company.data || !user.data) {
-      return ctx.error("internal", "Failed to load company or user");
+      return new InternalFailure({ message: "Failed to load company or user" });
     }
 
     // An acceptance or a revoke since the check above fails the refresh: no
     // new code, no email.
-    const refreshed = await refreshResentInvite(serviceRole, {
-      userId,
-      email: user.data.email,
-      companyId,
-      revokedAt: revokedAt.get(userId) ?? null
-    }).catch((cause: unknown) =>
-      ctx.error(
-        "internal",
-        cause instanceof Error ? cause.message : "Failed to refresh invite",
-        cause
-      )
-    );
-    if (refreshed instanceof CarbonError) return refreshed;
+    const email = user.data.email;
+    const refresh = await Result.tryPromise({
+      try: () =>
+        refreshResentInvite(serviceRole, {
+          userId,
+          email,
+          companyId,
+          revokedAt: revokedAt.get(userId) ?? null
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to refresh invite", cause })
+    });
+    if (refresh.isErr()) return refresh.error;
+    const refreshed = refresh.value;
     if ("failure" in refreshed) {
-      return ctx.error(REFRESH_REFUSAL[refreshed.failure], refreshed.message);
+      return refusal(REFRESH_REFUSAL[refreshed.failure], {
+        message: refreshed.message
+      });
     }
 
     const inviter = await serviceRole
@@ -457,20 +474,20 @@ export const revokeInvites = defineServiceFn({
   permission: { "users.accounts": "Full" },
   async run(ctx, { userIds }) {
     const pending = await service.readRevocableInvites(ctx, userIds);
-    if (pending.error) return pending.error;
+    if (pending.isErr()) return pending.error;
 
     const revokedAt = datetime.timestamp();
     const stamped = await service.stampPendingInvites(
       ctx,
-      pending.data,
+      pending.value,
       revokedAt
     );
-    if (stamped.error) return stamped.error;
+    if (stamped.isErr()) return stamped.error;
 
     // Each user to deactivate, with the revocation its job must still find:
     // this call's, or an earlier one's whose deactivation may not have run.
-    const stampedIds = new Set(stamped.data);
-    const toDeactivate = pending.data
+    const stampedIds = new Set(stamped.value);
+    const toDeactivate = pending.value
       .filter(
         (invite) => invite.revokedAt !== null || stampedIds.has(invite.inviteId)
       )
@@ -485,8 +502,8 @@ export const revokeInvites = defineServiceFn({
       toDeactivate.length === 1
         ? await service.deactivateRevokedUser(ctx, toDeactivate[0].id)
         : "queue";
-    if (deactivated instanceof CarbonError) {
-      await service.restoreStampedInvites(ctx, stamped.data, revokedAt);
+    if (isServiceError(deactivated)) {
+      await service.restoreStampedInvites(ctx, stamped.value, revokedAt);
       return deactivated;
     }
 
@@ -494,9 +511,9 @@ export const revokeInvites = defineServiceFn({
       deactivated === "queue"
         ? await service.queueRevokedDeactivations(ctx, toDeactivate)
         : null;
-    await service.auditRevokedInvites(ctx, stamped.data, revokedAt);
+    await service.auditRevokedInvites(ctx, stamped.value, revokedAt);
     if (unqueued) return unqueued;
-    return { revoked: stamped.data.length };
+    return { revoked: stamped.value.length };
   }
 });
 
@@ -533,14 +550,14 @@ export const deactivateUsers = defineServiceFn({
     const { ip } = ctx.origin;
     const actorId = ctx.auditUserId;
     if (userIds.includes(actorId)) {
-      return ctx.error("rule", "You cannot deactivate yourself");
+      return new RuleRefusal({ message: "You cannot deactivate yourself" });
     }
     const adminRefused = await adminRemovalRefusal(ctx.asSystem.pg, {
       companyId,
       actor: ctx.actor,
       userIds
     });
-    if (adminRefused) return grantWriteRefusal(ctx, adminRefused);
+    if (adminRefused) return grantWriteRefusal(adminRefused);
     const outside = await service.refuseUnlessCompanyUsers(ctx, userIds);
     if (outside) return outside;
 
@@ -557,25 +574,27 @@ export const deactivateUsers = defineServiceFn({
         ip
       );
       if (!result.success) {
-        // The last active Admin is a rule refusal, the same as a move off Admin.
-        return ctx.error(
-          result.refused ? "forbidden" : "internal",
-          result.message ?? "Failed to deactivate user"
-        );
+        const message = result.message ?? "Failed to deactivate user";
+        // The last active Admin is refused, the same as a move off Admin.
+        return result.refused
+          ? new ForbiddenRefusal({ message })
+          : new InternalFailure({ message });
       }
       return { queued: false, message: result.message };
     }
 
-    try {
-      await batchTrigger(
-        "user-admin",
-        userIds.map((id) => ({
-          payload: { id, type: "deactivate" as const, companyId, actorId, ip }
-        }))
-      );
-    } catch (err) {
-      return ctx.error("internal", "Failed to deactivate users", err);
-    }
+    const queued = await Result.tryPromise({
+      try: () =>
+        batchTrigger(
+          "user-admin",
+          userIds.map((id) => ({
+            payload: { id, type: "deactivate" as const, companyId, actorId, ip }
+          }))
+        ),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to deactivate users", cause })
+    });
+    if (queued.isErr()) return queued.error;
     return {
       queued: true,
       message: "Success. Please check back in a few moments."
@@ -643,7 +662,6 @@ export const bulkUpdatePermissions = defineServiceFn({
   permission: bulkPermissionsGate,
   async run(ctx, { editType, userIds, grants }) {
     const unentitled = await grantWriteRefusal(
-      ctx,
       await subjectEntitlement(ctx.asCaller.supabase, ctx.company.id, "person")
     );
     if (unentitled) return unentitled;
@@ -685,10 +703,9 @@ export const resetEmployeeTypeOverrides = defineServiceFn({
       employeeTypeId
     );
     if (userIds.length === 0) {
-      return ctx.error(
-        "rule",
-        "Nobody on this employee type has their own settings"
-      );
+      return new RuleRefusal({
+        message: "Nobody on this employee type has their own settings"
+      });
     }
     return service.startUsersBulkAction(ctx, "users.resetToRole", userIds, {
       employeeTypeId,
@@ -759,7 +776,6 @@ export const deleteEmployeeType = defineServiceFn({
   permission: subjectGates("Full").role,
   async run(ctx, { id }) {
     const refused = await grantWriteRefusal(
-      ctx,
       removeEmployeeType(ctx.asCaller.supabase, {
         companyId: ctx.company.id,
         id
@@ -778,7 +794,8 @@ export const getEffectiveAccess = defineServiceFn({
   permission: subjectGates("View").person,
   async run(ctx, { userId }) {
     const access = await service.readEffectiveAccess(ctx, userId);
-    if (!access) return ctx.error("notFound", SUBJECT_RULES.person.notFound);
+    if (!access)
+      return new NotFoundRefusal({ message: SUBJECT_RULES.person.notFound });
     return access;
   }
 });
@@ -950,16 +967,18 @@ export const createGroup = defineServiceFn({
     const foreign = await service.refuseForeignGroupMembers(ctx, members);
     if (foreign) return foreign;
 
-    try {
-      const id = await service.insertGroupWithMembers(ctx.asSystem.pg, {
-        name,
-        companyId: ctx.company.id,
-        members
-      });
-      return { id };
-    } catch (err) {
-      return ctx.error("internal", "Failed to create the group", err);
-    }
+    const inserted = await Result.tryPromise({
+      try: () =>
+        service.insertGroupWithMembers(ctx.asSystem.pg, {
+          name,
+          companyId: ctx.company.id,
+          members
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to create the group", cause })
+    });
+    if (inserted.isErr()) return inserted.error;
+    return { id: inserted.value };
   }
 });
 
@@ -993,16 +1012,20 @@ export const updateGroup = defineServiceFn({
     const foreign = await service.refuseForeignGroupMembers(ctx, members, id);
     if (foreign) return foreign;
 
-    try {
-      const replaced = await service.replaceGroup(ctx.asSystem.pg, {
-        id,
-        name,
-        companyId: ctx.company.id,
-        members
-      });
-      if (!replaced) return ctx.error("notFound", "Group not found");
-    } catch (err) {
-      return ctx.error("internal", "Failed to update group", err);
+    const replaced = await Result.tryPromise({
+      try: () =>
+        service.replaceGroup(ctx.asSystem.pg, {
+          id,
+          name,
+          companyId: ctx.company.id,
+          members
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to update group", cause })
+    });
+    if (replaced.isErr()) return replaced.error;
+    if (!replaced.value) {
+      return new NotFoundRefusal({ message: "Group not found" });
     }
     return { id };
   }
@@ -1012,15 +1035,17 @@ export const updateGroup = defineServiceFn({
  * Add a console operator: a PIN-only person who pins in at MES consoles.
  *
  * @remarks
- * The operator gets the company's Console Operator employee type and a new
- * 4-digit PIN, stored only as a hash and returned once. The subscription's
- * seat count is updated. When the PIN cannot be set, the operator stays and
- * the error says to reset the PIN.
+ * The operator gets the company's Console Operator employee type and a 4-digit
+ * PIN: the one given, or a generated one. An easy PIN is refused. The PIN is
+ * stored only as a hash and returned once. The
+ * subscription's seat count is updated. When the PIN cannot be set, the
+ * operator stays and the error says to reset the PIN.
+ * @param pin - The PIN to give. Leave it out to generate one.
  */
 export const addConsoleOperator = defineServiceFn({
   input: createOperatorValidator,
   permission: { "users.operators": "Create" },
-  async run(ctx, { firstName, lastName, locationId }) {
+  async run(ctx, { firstName, lastName, locationId, pin: chosenPin }) {
     const companyId = ctx.company.id;
     const operatorType = await ctx.asSystem.supabase
       .from("employeeType")
@@ -1029,19 +1054,19 @@ export const addConsoleOperator = defineServiceFn({
       .eq("systemType", "Console Operator")
       .single();
     if (operatorType.error || !operatorType.data) {
-      return ctx.error(
-        "internal",
-        "Console Operator employee type not found. Run the migration.",
-        operatorType.error
-      );
+      return new InternalFailure({
+        message: "Console Operator employee type not found. Run the migration.",
+        cause: operatorType.error
+      });
     }
 
     // The rows are written outside RLS: hold the caller to the employee and
     // employeeJob insert policies.
-    ctx.requireAccess({
+    const lacking = ctx.lacks({
       "users.accounts": "Edit",
       "people.employees": "Create"
     });
+    if (lacking) return lacking;
 
     const created = await service.createConsoleOperator(ctx.asSystem.pg, {
       firstName,
@@ -1051,24 +1076,30 @@ export const addConsoleOperator = defineServiceFn({
       companyId
     });
     if (!created.success) {
-      return ctx.error("internal", created.message, created.cause);
+      return new InternalFailure({
+        message: created.message,
+        cause: created.cause
+      });
     }
 
-    const pin = generateConsolePin();
-    try {
-      await setEmployeePin(ctx.asSystem.pg, {
-        employeeId: created.userId,
-        companyId,
-        pin,
-        updatedBy: ctx.auditUserId
-      });
-    } catch (err) {
+    const pin = chosenPin ?? generateConsolePin();
+    const pinned = await Result.tryPromise({
+      try: () =>
+        setEmployeePin(ctx.asSystem.pg, {
+          employeeId: created.userId,
+          companyId,
+          pin,
+          updatedBy: ctx.auditUserId
+        }),
+      catch: (error) => error
+    });
+    if (pinned.isErr()) {
       await updateSubscriptionQuantityForCompany(companyId);
-      return ctx.error(
-        "internal",
-        "Operator created, but the PIN could not be set. Use Reset PIN.",
-        err
-      );
+      return new InternalFailure({
+        message:
+          "Operator created, but the PIN could not be set. Use Reset PIN.",
+        cause: pinned.error
+      });
     }
 
     await updateSubscriptionQuantityForCompany(companyId);
@@ -1085,26 +1116,30 @@ export const addConsoleOperator = defineServiceFn({
  * console operator (the Console Operator type); anyone else also needs Edit on
  * Accounts and on Settings → People. Only an Admin resets an Admin's PIN, and
  * no one resets the PIN of someone with more access than they hold on any page
- * (`pinResetRefusal`). The PIN is stored only as a hash and returned once.
+ * (`pinResetRefusal`). The new PIN is the one given, or a generated one; an
+ * easy PIN is refused. It is stored only as a hash and returned once.
+ * @param pin - The PIN to give. Leave it out to generate one.
  */
 export const resetConsoleOperatorPin = defineServiceFn({
-  input: z.object({ operatorId: z.string().min(1) }),
+  input: consolePinValidator.extend({ operatorId: z.string().min(1) }),
   permission: { "users.operators": "Edit" },
-  async run(ctx, { operatorId }) {
+  async run(ctx, { operatorId, pin: chosenPin }) {
     const refused = await service.refusePinReset(ctx, operatorId);
     if (refused) return refused;
 
-    const pin = generateConsolePin();
-    try {
-      await setEmployeePin(ctx.asSystem.pg, {
-        employeeId: operatorId,
-        companyId: ctx.company.id,
-        pin,
-        updatedBy: ctx.auditUserId
-      });
-    } catch (err) {
-      return ctx.error("internal", "Failed to reset PIN", err);
-    }
+    const pin = chosenPin ?? generateConsolePin();
+    const pinned = await Result.tryPromise({
+      try: () =>
+        setEmployeePin(ctx.asSystem.pg, {
+          employeeId: operatorId,
+          companyId: ctx.company.id,
+          pin,
+          updatedBy: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to reset PIN", cause })
+    });
+    if (pinned.isErr()) return pinned.error;
     return { pin };
   }
 });
@@ -1157,7 +1192,8 @@ export const certifyItarEntity = defineServiceFn({
   }),
   permission: { "users.accounts": "Edit" },
   async run(ctx, form) {
-    if (ctx.actor.type !== "user") return ctx.error("forbidden", RIDER_SIGNER);
+    if (ctx.actor.type !== "user")
+      return new ForbiddenRefusal({ message: RIDER_SIGNER });
     const signer = await ctx.asSystem.supabase
       .from("user")
       .select("email")
@@ -1165,12 +1201,14 @@ export const certifyItarEntity = defineServiceFn({
       .single();
     const email = signer.data?.email;
     if (!email || !requiresItarEntityCertification(email)) {
-      return ctx.error("forbidden", RIDER_SIGNER);
+      return new ForbiddenRefusal({ message: RIDER_SIGNER });
     }
 
     const parsed = itarEntityCertificationValidator.safeParse(form);
     if (!parsed.success) {
-      return ctx.error("validation", service.firstIssue(parsed.error));
+      return new ValidationRefusal({
+        message: service.firstIssue(parsed.error)
+      });
     }
     return service.recordItarCertification(ctx, {
       type: "entity",
@@ -1195,7 +1233,9 @@ export const certifyItarUser = defineServiceFn({
   async run(ctx, form) {
     const parsed = itarUserCertificationValidator.safeParse(form);
     if (!parsed.success) {
-      return ctx.error("validation", service.firstIssue(parsed.error));
+      return new ValidationRefusal({
+        message: service.firstIssue(parsed.error)
+      });
     }
     return service.recordItarCertification(ctx, {
       type: "user",
@@ -1206,7 +1246,12 @@ export const certifyItarUser = defineServiceFn({
   }
 });
 /**
- * The ITAR gate: does a valid, unexpired entity Rider acceptance exist for this company, and a valid user attestation for this user
+ * Say whether the company and the caller hold a valid ITAR certification.
+ *
+ * @remarks
+ * Returns `entityCertified` (the company has an unexpired entity Rider
+ * acceptance) and `userCertified` (the caller has an unexpired user
+ * attestation). A person needs both to enter a controlled environment.
  *
  * @mcp read
  */
@@ -1223,7 +1268,11 @@ export const getItarCertificationStatus = defineServiceFn({
 });
 
 /**
- * The company's latest entity Rider acceptance, or null when nobody has accepted one yet
+ * Get the company's latest ITAR entity Rider acceptance, or null.
+ *
+ * @remarks
+ * Returns who accepted it, when, and its document version and expiry, even
+ * when expired. Null when nobody has accepted one.
  *
  * @mcp read
  */
@@ -1242,7 +1291,11 @@ export const getItarEntityCertification = defineServiceFn({
 });
 
 /**
- * Compliance report source: every active employee with their latest ITAR certification (version / date / expiry)
+ * List every active employee with their latest ITAR user certification.
+ *
+ * @remarks
+ * Each row has the document version, the date certified and the expiry, all
+ * null for an employee who never certified.
  *
  * @mcp read
  */
@@ -1261,7 +1314,13 @@ export const getItarCertificationReport = defineServiceFn({
 });
 
 /**
- * Delete group
+ * Delete a group.
+ *
+ * @remarks
+ * Removes the group with `groupId`. Refused when no group has that id or the
+ * caller cannot delete it.
+ *
+ * @param groupId - The group. See users_getGroups.
  *
  * @mcp destructive
  */
@@ -1271,13 +1330,18 @@ export const deleteGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteGroup(ctx.asCaller.supabase, input.groupId as never)
+      await service.deleteGroup(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
 
 /**
- * Get customers
+ * List the customer portal accounts, with each user and their customer.
+ *
+ * @remarks
+ * Sorted by last name.
+ *
+ * @param search - Part of the user's full name.
  *
  * @mcp read
  */
@@ -1298,14 +1362,16 @@ export const getCustomers = defineServiceFn({
       await service.getCustomers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get employee
+ * Get one employee's record, with name, email and status.
+ *
+ * @param id - The employee's user id.
  *
  * @mcp read
  */
@@ -1315,17 +1381,16 @@ export const getEmployee = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployee(
-        ctx.asCaller.supabase,
-        input.id as never,
-        ctx.company.id
-      )
+      await service.getEmployee(ctx.asCaller.supabase, input.id, ctx.company.id)
     );
   }
 });
 
 /**
- * Get unrevoked invite emails
+ * List the email addresses of invites that are pending.
+ *
+ * @remarks
+ * An invite is pending when it was neither accepted nor revoked.
  *
  * @mcp read
  */
@@ -1344,7 +1409,7 @@ export const getUnrevokedInviteEmails = defineServiceFn({
 });
 
 /**
- * User ids in this company with a verified authenticator
+ * List the ids of this company's users who have a verified authenticator.
  *
  * @mcp read
  */
@@ -1363,7 +1428,13 @@ export const getUsersWithVerifiedMfa = defineServiceFn({
 });
 
 /**
- * Get employees
+ * List employees with their type, status and contact details.
+ *
+ * @remarks
+ * Active and Invited employees by default; a `status` filter (Active,
+ * Invited or Inactive) replaces that default. Sorted by last name.
+ *
+ * @param search - Part of the employee's name.
  *
  * @mcp read
  */
@@ -1384,14 +1455,20 @@ export const getEmployees = defineServiceFn({
       await service.getEmployees(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Gets console operators — users with @console.internal emails
+ * List the shop floor console operators.
+ *
+ * @remarks
+ * Console operators are the employees whose email ends in
+ * `@console.internal`. Sorted by last name.
+ *
+ * @param search - Part of the operator's name.
  *
  * @mcp read
  */
@@ -1412,14 +1489,16 @@ export const getConsoleOperators = defineServiceFn({
       await service.getConsoleOperators(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get employee type
+ * Get one employee type.
+ *
+ * @param employeeTypeId - The employee type. See users_getEmployeeTypes.
  *
  * @mcp read
  */
@@ -1429,16 +1508,15 @@ export const getEmployeeType = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getEmployeeType(
-        ctx.asCaller.supabase,
-        input.employeeTypeId as never
-      )
+      await service.getEmployeeType(ctx.asCaller.supabase, input.employeeTypeId)
     );
   }
 });
 
 /**
- * Get employee types
+ * List the company's employee types, sorted by name.
+ *
+ * @param search - Part of the type's name.
  *
  * @mcp read
  */
@@ -1460,14 +1538,18 @@ export const getEmployeeTypes = defineServiceFn({
       await service.getEmployeeTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get invitable
+ * List active employees of other companies who are not in this one.
+ *
+ * @remarks
+ * Active means the person's account is active; companies the person is
+ * already in are excluded.
  *
  * @mcp read
  */
@@ -1483,7 +1565,10 @@ export const getInvitable = defineServiceFn({
 });
 
 /**
- * Get modules
+ * List the module names a permission grant can hold.
+ *
+ * @remarks
+ * Only modules that have pages, sorted by name.
  *
  * @mcp read
  */
@@ -1496,7 +1581,9 @@ export const getModules = defineServiceFn({
 });
 
 /**
- * Get group
+ * Get a group's id and name.
+ *
+ * @param groupId - The group. See users_getGroups.
  *
  * @mcp read
  */
@@ -1506,13 +1593,18 @@ export const getGroup = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGroup(ctx.asCaller.supabase, input.groupId as never)
+      await service.getGroup(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
 
 /**
- * Get group members
+ * List the direct members of a group, users and groups.
+ *
+ * @remarks
+ * Each row names the member and carries `memberUserId` or `memberGroupId`.
+ *
+ * @param groupId - The group. See users_getGroups.
  *
  * @mcp read
  */
@@ -1522,16 +1614,19 @@ export const getGroupMembers = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGroupMembers(
-        ctx.asCaller.supabase,
-        input.groupId as never
-      )
+      await service.getGroupMembers(ctx.asCaller.supabase, input.groupId)
     );
   }
 });
 
 /**
- * Get groups
+ * List the company's groups, with their members.
+ *
+ * @remarks
+ * Groups that are not a person's own identity group. A group whose name
+ * matches also brings its child groups.
+ *
+ * @param search - Part of the group's name.
  *
  * @mcp read
  */
@@ -1543,8 +1638,7 @@ export const getGroups = defineServiceFn({
       .describe("Rows per page. Left out, the read is not paged.")
       .optional(),
     offset: z.number().int().default(0),
-    search: z.string().nullable().optional(),
-    uid: z.string().nullable().optional()
+    search: z.string().nullable().optional()
   }),
   permission: { "users.groups": "View" },
   async run(ctx, input) {
@@ -1553,14 +1647,20 @@ export const getGroups = defineServiceFn({
       await service.getGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get group emails
+ * List the email addresses of the active users in groups.
+ *
+ * @remarks
+ * Returns the addresses of every user who belongs to any of the groups,
+ * directly or through a member group. Empty when none is given.
+ *
+ * @param groupIds - The groups. See users_getGroups.
  *
  * @mcp read
  */
@@ -1570,13 +1670,23 @@ export const getGroupEmails = defineServiceFn({
   async run(ctx, input) {
     return await service.getGroupEmails(
       ctx.asCaller.supabase,
-      payload(ctx, input.groupIds).build() as never
+      payload(ctx, input.groupIds).build()
     );
   }
 });
 
 /**
- * Get user select groups
+ * List groups for a people picker, with user and group counts.
+ *
+ * @remarks
+ * Without `search` it lists the top-level groups only. With `search` it
+ * lists matching groups at any depth. Each row carries the counts of its
+ * active users and its member groups.
+ *
+ * @param type - employee, customer or supplier; left out, all groups.
+ * @param search - Part of the group's name.
+ * @param limit - Rows per page.
+ * @param offset - Rows to skip.
  *
  * @mcp read
  */
@@ -1594,14 +1704,16 @@ export const getUserSelectGroups = defineServiceFn({
       await service.getUserSelectGroups(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get user select group members
+ * List the users and groups inside one group, for a people picker.
+ *
+ * @param groupId - The group. See users_getUserSelectGroups.
  *
  * @mcp read
  */
@@ -1614,14 +1726,23 @@ export const getUserSelectGroupMembers = defineServiceFn({
       await service.getUserSelectGroupMembers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.groupId as never
+        input.groupId
       )
     );
   }
 });
 
 /**
- * Search users for select
+ * Search the active users a people picker can reach by name.
+ *
+ * @remarks
+ * Finds users who are members of this company's groups, at most 100 rows,
+ * repeating a user once per group. The user type decides which groups count.
+ *
+ * @param q - Part of the user's full name.
+ * @param type - employee, customer or supplier; left out, employees.
+ * @param excludeSelf - True leaves the caller out.
+ * @param allowedIds - Only these user ids.
  *
  * @mcp read
  */
@@ -1639,14 +1760,21 @@ export const searchUsersForSelect = defineServiceFn({
       await service.searchUsersForSelect(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
 });
 
 /**
- * Resolve user select ids
+ * Look up the users and groups behind a list of ids.
+ *
+ * @remarks
+ * Returns the name, email and avatar of each user id, and the name of each
+ * group id that is the company's. Ids that match neither are left out.
+ * Changes nothing.
+ *
+ * @param ids - User ids and group ids.
  *
  * @mcp
  */
@@ -1657,13 +1785,18 @@ export const resolveUserSelectIds = defineServiceFn({
     return await service.resolveUserSelectIds(
       ctx.asCaller.supabase,
       ctx.company.id,
-      payload(ctx, input.ids).build() as never
+      payload(ctx, input.ids).build()
     );
   }
 });
 
 /**
- * Get suppliers
+ * List the supplier portal accounts, with each user and their supplier.
+ *
+ * @remarks
+ * Sorted by last name.
+ *
+ * @param search - Part of the user's full name.
  *
  * @mcp read
  */
@@ -1684,7 +1817,7 @@ export const getSuppliers = defineServiceFn({
       await service.getSuppliers(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
@@ -1703,7 +1836,10 @@ export const updateOwnProfile = defineServiceFn({
       ...profile
     });
     if (saved.error) {
-      return ctx.error("internal", "Failed to update profile", saved.error);
+      return new InternalFailure({
+        message: "Failed to update profile",
+        cause: saved.error
+      });
     }
     return { id: ctx.auditUserId };
   }
@@ -1724,7 +1860,7 @@ export const updateOwnAvatar = defineServiceFn({
   async run(ctx, { path }) {
     const userId = ctx.auditUserId;
     if (!isAllowedAvatarValue(userId, path)) {
-      return ctx.error("validation", "Invalid avatar path");
+      return new ValidationRefusal({ message: "Invalid avatar path" });
     }
 
     const client = ctx.asCaller.supabase;
@@ -1738,7 +1874,10 @@ export const updateOwnAvatar = defineServiceFn({
     }
     const saved = await service.updateAvatar(client, userId, path);
     if (saved.error) {
-      return ctx.error("internal", "Failed to update avatar", saved.error);
+      return new InternalFailure({
+        message: "Failed to update avatar",
+        cause: saved.error
+      });
     }
 
     const previousPath = previous.data?.avatarUrl;
@@ -1772,7 +1911,7 @@ export const updateOwnSignature = defineServiceFn({
   async run(ctx, { path }) {
     const userId = ctx.auditUserId;
     if (path !== null && !isOwnSignaturePath(userId, path)) {
-      return ctx.error("validation", "Invalid signature path");
+      return new ValidationRefusal({ message: "Invalid signature path" });
     }
     const saved = await service.updateSignature(
       ctx.asCaller.supabase,
@@ -1781,7 +1920,10 @@ export const updateOwnSignature = defineServiceFn({
       path
     );
     if (saved.error) {
-      return ctx.error("internal", "Failed to update signature", saved.error);
+      return new InternalFailure({
+        message: "Failed to update signature",
+        cause: saved.error
+      });
     }
     return { signaturePath: path };
   }
@@ -1822,11 +1964,10 @@ export const upsertAttributeValue = defineServiceFn({
       }
     );
     if (saved.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update attribute value",
-        saved.error
-      );
+      return new InternalFailure({
+        message: "Failed to update attribute value",
+        cause: saved.error
+      });
     }
     return { userAttributeValueId: saved.data.id };
   }
@@ -1858,11 +1999,10 @@ export const deleteAttributeValue = defineServiceFn({
       value
     );
     if (deleted.error) {
-      return ctx.error(
-        "internal",
-        "Failed to delete attribute value",
-        deleted.error
-      );
+      return new InternalFailure({
+        message: "Failed to delete attribute value",
+        cause: deleted.error
+      });
     }
     return { userAttributeValueId: value.userAttributeValueId, deleted: true };
   }
@@ -1884,7 +2024,10 @@ export const setOwnFlag = defineServiceFn({
       .eq("id", userId)
       .single();
     if (user.error) {
-      return ctx.error("internal", "Failed to read user flags", user.error);
+      return new InternalFailure({
+        message: "Failed to read user flags",
+        cause: user.error
+      });
     }
 
     const flags = (user.data?.flags as Record<string, boolean> | null) ?? {};
@@ -1896,14 +2039,21 @@ export const setOwnFlag = defineServiceFn({
         .select("id")
     );
     if (updated.error) {
-      return ctx.error("internal", "Failed to update flag", updated.error);
+      return new InternalFailure({
+        message: "Failed to update flag",
+        cause: updated.error
+      });
     }
     return { flag, value };
   }
 });
 
 /**
- * Get notification preferences
+ * List the caller's notification switches for this company.
+ *
+ * @remarks
+ * Each row is a topic, a channel (email or slack) and whether it is on.
+ * Account-level topics apply across companies.
  *
  * @mcp read
  */
@@ -1923,7 +2073,15 @@ export const getNotificationPreferences = defineServiceFn({
 });
 
 /**
- * Upsert notification preference
+ * Turn one notification topic on or off for a channel, for the caller.
+ *
+ * @remarks
+ * Saves the caller's setting for `topic` on `channel`, replacing the earlier
+ * one.
+ *
+ * @param topic - The notification topic. See users_getNotificationPreferences.
+ * @param channel - email or slack.
+ * @param enabled - True turns it on.
  *
  * @mcp
  */
@@ -1939,14 +2097,16 @@ export const upsertNotificationPreference = defineServiceFn({
       ctx,
       await service.upsertNotificationPreference(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }
 });
 
 /**
- * Get account
+ * Get one user's account record.
+ *
+ * @param id - The user's id.
  *
  * @mcp read
  */
@@ -1956,13 +2116,13 @@ export const getAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getAccount(ctx.asCaller.supabase, input.id as never)
+      await service.getAccount(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Return the connected user's own profile (id, email, name)
+ * Get the caller's own id, email, name and avatar.
  *
  * @mcp read
  */
@@ -1978,7 +2138,11 @@ export const getCurrentUser = defineServiceFn({
 });
 
 /**
- * Get all attribute categories
+ * List the attribute categories with the caller's own values.
+ *
+ * @remarks
+ * Each category lists its attributes, their data type and list options, and
+ * the caller's value for each.
  *
  * @mcp read
  */
@@ -1998,7 +2162,13 @@ export const getAllAttributeCategories = defineServiceFn({
 });
 
 /**
- * Get attribute category with values
+ * Get one attribute category with the caller's own values.
+ *
+ * @remarks
+ * Lists its attributes, their data type and list options, and the caller's
+ * value for each.
+ *
+ * @param categoryId - The attribute category.
  *
  * @mcp read
  */
@@ -2010,7 +2180,7 @@ export const getAttributeCategoryWithValues = defineServiceFn({
       ctx,
       await service.getAttributeCategoryWithValues(
         ctx.asCaller.supabase,
-        input.categoryId as never,
+        input.categoryId,
         ctx.auditUserId,
         ctx.company.id
       )
@@ -2019,7 +2189,13 @@ export const getAttributeCategoryWithValues = defineServiceFn({
 });
 
 /**
- * Update public account
+ * Change a user's first name, last name, about text and phone.
+ *
+ * @remarks
+ * Saves the fields on the user with `id`. Refused when the caller cannot
+ * change that account.
+ *
+ * @param id - The user to change.
  *
  * @mcp
  */
@@ -2035,7 +2211,7 @@ export const updatePublicAccount = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.updatePublicAccount(ctx.asCaller.supabase, input as never)
+      await service.updatePublicAccount(ctx.asCaller.supabase, input)
     );
   }
 });

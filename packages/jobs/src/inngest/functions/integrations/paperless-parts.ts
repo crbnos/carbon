@@ -4,6 +4,7 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { salesOrderStatus } from "@carbon/database/lifecycle";
 import {
   getCarbonOrderStatus,
   getCustomerIdAndContactId,
@@ -116,8 +117,11 @@ const integrationSchema = z.object({
 });
 
 export const paperlessPartsFunction = inngest.createFunction(
-  { id: "paperless-parts", retries: 1 },
-  { event: "carbon/paperless-parts" },
+  {
+    id: "paperless-parts",
+    retries: 1,
+    triggers: { event: "carbon/paperless-parts" }
+  },
   async ({ event, step, logger }) => {
     const payload = paperlessPartsSchema.parse(event.data);
     let result: { success: boolean; message: string };
@@ -486,10 +490,14 @@ export const paperlessPartsFunction = inngest.createFunction(
 
           const status = getCarbonOrderStatus(orderData.status);
 
+          // A move the lifecycle refuses (reopening a Closed order) leaves
+          // Carbon's status as it is.
           const update = await carbon
             .from("salesOrder")
             .update({ status })
-            .eq("id", existingOrderMapping.data.entityId);
+            .eq("id", existingOrderMapping.data.entityId)
+            .eq("companyId", payload.companyId)
+            .in("status", salesOrderStatus.from(status));
 
           if (update.error) {
             logger.error("Failed to update sales order", {

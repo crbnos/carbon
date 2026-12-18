@@ -80,9 +80,11 @@ async function resolveAndStoreOnshapeCompanyId(
 // no scope), so the only remedy is a reconnect.
 const ONSHAPE_WRITE_SCOPE = "OAuth2Write";
 
-// Does the stored connection have write access? Read from the scope captured at
-// the OAuth callback. Legacy installs predate that field (no `scope`) — treat
-// them as read-only so we prompt for a reconnect rather than silently failing.
+/**
+ * Does the stored connection have write access? Read from the scope captured at
+ * the OAuth callback. Legacy installs predate that field (no `scope`) — treat
+ * them as read-only so we prompt for a reconnect rather than silently failing.
+ */
 export function onshapeConnectionHasWriteScope(
   metadata: Record<string, unknown> | null | undefined
 ): boolean {
@@ -100,12 +102,14 @@ function webhookFailure(error: unknown): OnshapeWebhookResult {
   };
 }
 
-// Register the go-forward release webhook (onshape.revision.created). Idempotent:
-// no-op if a subscription for this company's callback already exists. Never
-// throws — failures are logged and returned so the caller can surface them (the
-// common causes: a callback that isn't publicly reachable, or an OAuth token
-// granted before OAuth2Write was requested, which can't manage webhooks until
-// the user reconnects Onshape).
+/**
+ * Register the go-forward release webhook (onshape.revision.created). Idempotent:
+ * no-op if a subscription for this company's callback already exists. Never
+ * throws — failures are logged and returned so the caller can surface them (the
+ * common causes: a callback that isn't publicly reachable, or an OAuth token
+ * granted before OAuth2Write was requested, which can't manage webhooks until
+ * the user reconnects Onshape).
+ */
 export async function registerOnshapeWebhook(
   companyId: string
 ): Promise<OnshapeWebhookResult> {
@@ -154,7 +158,9 @@ export async function registerOnshapeWebhook(
   }
 }
 
-// Delete Carbon's release webhook(s) for this company. Idempotent; never throws.
+/**
+ * Delete Carbon's release webhook(s) for this company. Idempotent; never throws.
+ */
 export async function deregisterOnshapeWebhooks(
   companyId: string
 ): Promise<OnshapeWebhookResult> {
@@ -186,13 +192,15 @@ export async function deregisterOnshapeWebhooks(
   }
 }
 
-// Keep the subscription in lockstep with the asset-sync toggle: it should exist
-// iff asset sync is enabled. Called from the integration settings save — the
-// universal hook point, since asset sync is off by default and every company
-// (new or already-connected) must enable it there. NOTE: connections authorized
-// before the OAuth2Write scope was requested hold Read-only tokens and will fail
-// here until the user reconnects Onshape — the settings save surfaces that
-// failure rather than swallowing it.
+/**
+ * Keep the subscription in lockstep with the asset-sync toggle: it should exist
+ * iff asset sync is enabled. Called from the integration settings save — the
+ * universal hook point, since asset sync is off by default and every company
+ * (new or already-connected) must enable it there. NOTE: connections authorized
+ * before the OAuth2Write scope was requested hold Read-only tokens and will fail
+ * here until the user reconnects Onshape — the settings save surfaces that
+ * failure rather than swallowing it.
+ */
 export async function ensureOnshapeReleaseWebhook(
   companyId: string,
   assetSyncEnabled: boolean
@@ -203,7 +211,9 @@ export async function ensureOnshapeReleaseWebhook(
   return deregisterOnshapeWebhooks(companyId);
 }
 
-// Disconnect: remove the subscription so it doesn't keep firing at a dead callback.
+/**
+ * Disconnect: remove the subscription so it doesn't keep firing at a dead callback.
+ */
 export async function onshapeOnUninstall(companyId: string): Promise<void> {
   await deregisterOnshapeWebhooks(companyId);
 }

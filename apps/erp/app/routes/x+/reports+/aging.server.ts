@@ -19,14 +19,6 @@ import { parseDate } from "@internationalized/date";
 import { setupI18n } from "@lingui/core";
 import ExcelJS from "exceljs";
 import {
-  type AgingCsvCounterparty,
-  type AgingCsvDocument,
-  type AgingCsvLabels,
-  agingBucketMessages,
-  agingCsvMessages,
-  agingCsvTable
-} from "~/modules/invoicing/invoicing.reports";
-import {
   getAgingParams,
   getAgingUnappliedPayments,
   getApAging,
@@ -34,6 +26,14 @@ import {
   getArAging,
   getArOpenByCustomer
 } from "~/modules/invoicing/invoicing.service";
+import {
+  type AgingCsvCounterparty,
+  type AgingCsvDocument,
+  type AgingCsvLabels,
+  agingBucketMessages,
+  agingCsvMessages,
+  agingCsvTable
+} from "~/modules/invoicing/invoicing.utils";
 import { getCatalog, preloadCatalog } from "~/services/lingui";
 
 const logger = getLogger("erp", "reports-aging-export");

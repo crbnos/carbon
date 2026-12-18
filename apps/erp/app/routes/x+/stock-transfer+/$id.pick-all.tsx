@@ -5,7 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import type { ActionFunctionArgs } from "react-router";
 
-// Picks every untracked line of the transfer.
+/** Picks every untracked line of the transfer. */
 export async function action(args: ActionFunctionArgs) {
   const { id } = args.params;
   if (!id) throw new Error("Could not find id");

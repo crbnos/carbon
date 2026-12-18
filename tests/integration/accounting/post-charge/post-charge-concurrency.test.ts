@@ -88,7 +88,7 @@ test("an edit started after posting's parent lock waits and then refuses", async
     const mutation = await edit;
     expect(mutation.status).toEqual("rejected");
     if (mutation.status === "rejected") {
-      expect(String(mutation.reason).includes("immutable")).toBeTruthy();
+      expect(String(mutation.reason)).toContain("immutable");
     }
   } finally {
     resumePosting.resolve();
@@ -188,9 +188,9 @@ test("a line mutation holds the parent lock until commit", async ({
     });
     await writerReady;
     await sql`SET lock_timeout = '250ms'`.execute(poster);
-    await expect(postChargeTransaction(poster, charge.args)).rejects.toThrow(
-      "lock timeout"
-    );
+    await expect(
+      postChargeTransaction(poster, charge.args)
+    ).rejects.toMatchObject({ code: "55P03" }); // lock_not_available
     releaseWriter();
     await heldMutation;
     await sql`SET lock_timeout = '0'`.execute(poster);

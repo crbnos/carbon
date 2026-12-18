@@ -14,8 +14,10 @@ import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 
-// Needs node:crypto for the constant-time HMAC comparison in
-// verifyRampWebhookSignature.
+/**
+ * Needs node:crypto for the constant-time HMAC comparison in
+ * verifyRampWebhookSignature.
+ */
 export const config = { runtime: "nodejs" };
 
 const logger = getLogger("erp", "webhook", "ramp");

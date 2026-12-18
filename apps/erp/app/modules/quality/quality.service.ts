@@ -11,7 +11,7 @@ import type { JSONContent } from "@carbon/react";
 import { pluckUnique } from "@carbon/utils/arrays";
 import { buildBatchSplitRecords } from "@carbon/utils/batch-split";
 import { datetime } from "@carbon/utils/datetime";
-import { pick } from "@carbon/utils/object";
+import { patchOf, pick } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { resolveTrackedEntityBin } from "@carbon/utils/resolve-tracked-entity-bin";
 import { searchFilter } from "@carbon/utils/supabase";
@@ -33,12 +33,17 @@ import {
 const logger = getLogger("erp", "quality");
 
 import { openai } from "@ai-sdk/openai";
-import { NotFoundError, raisedMessage } from "@carbon/api/errors";
+
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
-  CarbonError,
-  type ServiceContext
-} from "@carbon/api/service-fn.server";
+  ConflictRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import { type ServiceContext } from "@carbon/api/service-fn.server";
 import {
   loadTrackedEntityStripes,
   trackedEntityStripe
@@ -46,15 +51,23 @@ import {
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { withTransaction } from "@carbon/database/client";
+import { classify, DatabaseError } from "@carbon/database/database-error";
 import {
   assertPostingStatusUnchanged,
-  journalPostingStatus,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
+import {
+  inspectionDocumentStatus,
+  nonConformanceStatus,
+  qualityDocumentStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
 import {
   keepInspectionHeldStock,
   planHeldStockDraw
 } from "@carbon/database/picked-consumption";
+import { Result as QueryResult } from "@carbon/database/postgrest";
 import * as engine from "@carbon/database/quality";
 import {
   errResult,
@@ -63,7 +76,7 @@ import {
   setInspectionRelease,
   withInspectionRelease
 } from "@carbon/database/quality";
-import { inOrder, many, newIds, single } from "@carbon/database/rows";
+import { inOrder, many, newIds } from "@carbon/database/rows";
 import { openApprovalRequests } from "@carbon/ee/approvals/document.server";
 import { notifyIssueCreated } from "@carbon/ee/notifications";
 import { trigger } from "@carbon/jobs";
@@ -80,7 +93,6 @@ import {
   bookAdjustment,
   createAdjustmentJournal,
   getCurrentAccountingPeriod,
-  getDefaultPostingGroup,
   getExternalLink,
   getLocationTimeZone,
   getUntrackedBinStock,
@@ -102,13 +114,16 @@ import type {
   issueTypeValidator,
   issueWorkflowValidator,
   itemInspectionDocumentAssignmentValidator,
-  nonConformanceApprovalRequirement,
   nonConformanceReviewerValidator,
-  nonConformanceStatus,
   qualityDocumentValidator,
   riskRegisterValidator,
   riskSource,
   riskStatus
+} from "./quality.models";
+import {
+  nonConformanceApprovalRequirement,
+  nonConformancePriority,
+  nonConformanceSource
 } from "./quality.models";
 import {
   type BalloonRegionAnalysis,
@@ -413,7 +428,7 @@ export const GAUGES_PAGING: Paging = {
 export async function getGauges(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gauges")
@@ -477,7 +492,7 @@ export const GAUGE_CALIBRATION_RECORDS_PAGING: Paging = {
 export async function getGaugeCalibrationRecords(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gaugeCalibrationRecords")
@@ -535,7 +550,7 @@ export const GAUGE_TYPES_PAGING: Paging = {
 export async function getGaugeTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("gaugeType")
@@ -571,7 +586,7 @@ export const ISSUES_PAGING: Paging = {
 export async function getIssues(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("issues")
@@ -1124,7 +1139,7 @@ export const ISSUE_TYPES_PAGING: Paging = {
 export async function getIssueTypes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceType")
@@ -1149,7 +1164,7 @@ export const ISSUE_WORKFLOWS_PAGING: Paging = {
 export async function getIssueWorkflows(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceWorkflow")
@@ -1198,7 +1213,7 @@ export const QUALITY_ACTIONS_PAGING: Paging = {
 export async function getQualityActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("qualityActions")
@@ -1263,7 +1278,7 @@ export const QUALITY_DOCUMENTS_PAGING: Paging = {
 export async function getQualityDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("qualityDocuments")
@@ -1313,7 +1328,7 @@ export const REQUIRED_ACTIONS_PAGING: Paging = {
 export async function getRequiredActions(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("nonConformanceRequiredAction")
@@ -1357,9 +1372,9 @@ export async function getRisks(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
-    status?: typeof riskStatus;
-    source?: typeof riskSource;
+    search?: string | null;
+    status?: (typeof riskStatus)[number][] | null;
+    source?: (typeof riskSource)[number][] | null;
     // might be needed later for filtering by assignee
     assignee?: string[];
   }
@@ -1450,7 +1465,7 @@ export async function updateIssueStatus(
   update: {
     id: string;
     companyId: string;
-    status: (typeof nonConformanceStatus)[number];
+    status: Database["public"]["Enums"]["nonConformanceStatus"];
     assignee: string | null | undefined;
     closeDate: string | null | undefined;
     updatedBy: string;
@@ -1462,6 +1477,7 @@ export async function updateIssueStatus(
     .update(row)
     .eq("id", id)
     .eq("companyId", companyId)
+    .in("status", nonConformanceStatus.from(row.status))
     .select("id");
 }
 
@@ -1794,7 +1810,7 @@ async function supplierRefusal(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   id: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const supplier = await db
     .selectFrom("supplier")
     .select("id")
@@ -1802,10 +1818,10 @@ async function supplierRefusal(
     .where("companyId", "=", companyId)
     .executeTakeFirst();
   if (supplier) return null;
-  return new CarbonError(
-    "notFound",
-    "The supplier could not be found. It may have been deleted, or it belongs to another company."
-  );
+  return new NotFoundRefusal({
+    message:
+      "The supplier could not be found. It may have been deleted, or it belongs to another company."
+  });
 }
 
 /**
@@ -1816,7 +1832,7 @@ async function approverRefusal(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   id: string
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const employee = await db
     .selectFrom("employee")
     .select("id")
@@ -1825,10 +1841,9 @@ async function approverRefusal(
     .where("active", "=", true)
     .executeTakeFirst();
   if (employee) return null;
-  return new CarbonError(
-    "validation",
-    "Approved By must be an active employee of this company"
-  );
+  return new ValidationRefusal({
+    message: "Approved By must be an active employee of this company"
+  });
 }
 
 /** A calibration record's fields, as its operations take them. */
@@ -2046,7 +2061,7 @@ export async function saveGaugeCalibrationRecord(
     newId?: string;
     record: GaugeCalibrationRecordFields;
   }
-): Promise<CarbonError | { id: string }> {
+): Promise<ServiceError | { id: string }> {
   const { record } = args;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
@@ -2059,7 +2074,7 @@ export async function saveGaugeCalibrationRecord(
       ? await lockStoredCalibration(db, companyId, args.id)
       : undefined;
     if (args.id && !stored) {
-      return ctx.error("notFound", "Calibration record not found");
+      return new NotFoundRefusal({ message: "Calibration record not found" });
     }
     const decided = calibrationFlags({
       requiresAction: record.requiresAction ?? stored?.requiresAction,
@@ -2071,7 +2086,7 @@ export async function saveGaugeCalibrationRecord(
       ...decided,
       inspectionStatus: record.inspectionStatus
     });
-    if (contradiction) return ctx.error("validation", contradiction);
+    if (contradiction) return new ValidationRefusal({ message: contradiction });
     if (record.supplierId && record.supplierId !== stored?.supplierId) {
       const refused = await supplierRefusal(db, companyId, record.supplierId);
       if (refused) return refused;
@@ -2085,7 +2100,7 @@ export async function saveGaugeCalibrationRecord(
       stored?.gaugeId ?? record.gaugeId
     ]);
     const gauge = gauges.find((row) => row.id === record.gaugeId);
-    if (!gauge) return ctx.error("notFound", "Gauge not found");
+    if (!gauge) return new NotFoundRefusal({ message: "Gauge not found" });
 
     const id = await writeCalibrationRecord(db, {
       companyId,
@@ -2109,8 +2124,8 @@ export async function saveGaugeCalibrationRecord(
     }
     return { id };
   });
-  if (saved.error) return saved.error;
-  return saved.data;
+  if (saved.isErr()) return saved.error;
+  return saved.value;
 }
 
 export async function upsertGaugeType(
@@ -2455,7 +2470,11 @@ export async function updateIssue(
 
 export async function insertIssueWorkflow(
   client: SupabaseClient<Database>,
-  nonConformanceWorkflow: Omit<z.infer<typeof issueWorkflowValidator>, "id"> & {
+  nonConformanceWorkflow: Omit<
+    z.infer<typeof issueWorkflowValidator>,
+    "id" | "requiredActionIds"
+  > & {
+    requiredActionIds?: string[];
     companyId: string;
     createdBy: string;
   }
@@ -2469,7 +2488,11 @@ export async function insertIssueWorkflow(
 
 export async function updateIssueWorkflow(
   client: SupabaseClient<Database>,
-  nonConformanceWorkflow: Omit<z.infer<typeof issueWorkflowValidator>, "id"> & {
+  nonConformanceWorkflow: Omit<
+    z.infer<typeof issueWorkflowValidator>,
+    "id" | "requiredActionIds"
+  > & {
+    requiredActionIds?: string[];
     id: string;
     companyId: string;
     updatedBy: string;
@@ -2499,7 +2522,7 @@ export async function refuseUnlessAllOwned(
   table: CompanyScopedTable,
   ids: readonly (string | null | undefined)[],
   name: string = table
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const wanted = pluckUnique(ids, (id) => id || null);
   if (wanted.length === 0) return null;
   // Every table in the union has `id` and `companyId`; the cast only narrows
@@ -2510,15 +2533,17 @@ export async function refuseUnlessAllOwned(
     .eq("companyId", ctx.company.id)
     .in("id", wanted);
   if (error) {
-    return ctx.error("internal", `Failed to read the ${name}s`, error);
+    return new InternalFailure({
+      message: `Failed to read the ${name}s`,
+      cause: error
+    });
   }
   const found = new Set(data.map((row) => row.id));
   const missing = wanted.filter((id) => !found.has(id));
   if (missing.length === 0) return null;
-  return ctx.error(
-    "notFound",
-    `${name.charAt(0).toUpperCase()}${name.slice(1)} ${missing.join(", ")} could not be found. It may have been deleted, or it belongs to another company.`
-  );
+  return new NotFoundRefusal({
+    message: `${name.charAt(0).toUpperCase()}${name.slice(1)} ${missing.join(", ")} could not be found. It may have been deleted, or it belongs to another company.`
+  });
 }
 
 /** The table each risk source's `sourceId` names a row of; none for General. */
@@ -2547,7 +2572,7 @@ export async function riskReferenceRefusal(
     source: (typeof riskSource)[number];
     sourceId?: string | null;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const table = riskSourceTable[risk.source];
   const [item, source] = await Promise.all([
     risk.itemId ? refuseUnlessOwned(ctx, "item", { id: risk.itemId }) : null,
@@ -2764,9 +2789,9 @@ export async function getInspections(
   client: SupabaseClient<Database>,
   companyId: string,
   args?: GenericQueryFilters & {
-    search: string | null;
-    status: string | null;
-    source: string | null;
+    search?: string | null;
+    status?: string | null;
+    source?: string | null;
   }
 ) {
   // No receipt embed: the generic sourceDocumentId carries no FK, so the
@@ -2826,9 +2851,11 @@ export async function getInspection(
   );
 }
 
-// All inspection lots created for a receipt (one per inspected receipt line),
-// keyed by the source-generic columns. Powers the receipt header's link/dropdown
-// to its inspections.
+/**
+ * All inspection lots created for a receipt (one per inspected receipt line),
+ * keyed by the source-generic columns. Powers the receipt header's link/dropdown
+ * to its inspections.
+ */
 export async function getReceiptInspections(
   client: SupabaseClient<Database>,
   receiptId: string,
@@ -2845,8 +2872,10 @@ export async function getReceiptInspections(
     .order("createdAt", { ascending: true });
 }
 
-// Receipt-sourced lots only: the received tracked entities are linked to the
-// receipt line through their attributes.
+/**
+ * Receipt-sourced lots only: the received tracked entities are linked to the
+ * receipt line through their attributes.
+ */
 export async function getInspectionTrackedEntities(
   client: SupabaseClient<Database>,
   receiptLineId: string,
@@ -2859,12 +2888,14 @@ export async function getInspectionTrackedEntities(
     .eq("companyId", companyId);
 }
 
-// The tracked entities of an item a manual inspection may take: Available or
-// On Hold (a manual inspection holds what it inspects, and releases or rejects
-// it at the verdict).
-// Every unit, not the first 1,000: the New Inspection drawer searches them in
-// the browser, so a cut list would hide units with no sign of it. Paged in
-// `readableId, id` order so the pages neither overlap nor skip a row.
+/**
+ * The tracked entities of an item a manual inspection may take: Available or
+ * On Hold (a manual inspection holds what it inspects, and releases or rejects
+ * it at the verdict).
+ * Every unit, not the first 1,000: the New Inspection drawer searches them in
+ * the browser, so a cut list would hide units with no sign of it. Paged in
+ * `readableId, id` order so the pages neither overlap nor skip a row.
+ */
 export async function getInspectableTrackedEntities(
   client: SupabaseClient<Database>,
   itemId: string,
@@ -2885,8 +2916,10 @@ export async function getInspectableTrackedEntities(
   );
 }
 
-// The tracked entities a manual inspection covers (Receipt lots find theirs
-// through the receipt line: getInspectionTrackedEntities).
+/**
+ * The tracked entities a manual inspection covers (Receipt lots find theirs
+ * through the receipt line: getInspectionTrackedEntities).
+ */
 export async function getManualInspectionTrackedEntities(
   client: SupabaseClient<Database>,
   inspectionId: string,
@@ -2929,10 +2962,12 @@ export async function getInspectionSamplingPlans(
     .eq("companyId", companyId);
 }
 
-// The gauges an inspection lot's view needs: every Active gauge (the
-// selectable options — Inactive gauges are retired and never offered, the
-// engine refuses them too) plus any gauge already recorded on this lot, even
-// if it has since been retired, so the record keeps showing its readable id.
+/**
+ * The gauges an inspection lot's view needs: every Active gauge (the
+ * selectable options — Inactive gauges are retired and never offered, the
+ * engine refuses them too) plus any gauge already recorded on this lot, even
+ * if it has since been retired, so the record keeps showing its readable id.
+ */
 export async function getInspectionGauges(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -3113,7 +3148,7 @@ export const INSPECTION_DOCUMENTS_PAGING: Paging = {
 export async function getInspectionDocuments(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("inspectionDocuments")
@@ -3169,7 +3204,7 @@ export type InspectionPlanSummary = {
 export async function getInspectionPlanParts(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("inspectionPlanParts")
@@ -3478,7 +3513,11 @@ async function releaseAcceptedUnits(
     .set({ status: "Available" })
     .where("id", "in", releasable)
     .where("companyId", "=", companyId)
-    .where("status", "in", ["On Hold", "Rejected"])
+    .where(
+      "status",
+      "in",
+      trackedEntityStatus.from("Available", ["On Hold", "Rejected"])
+    )
     .returning("id")
     .execute();
   return released.map((row) => row.id);
@@ -3813,13 +3852,14 @@ export async function inspectionDocumentLockRefusal(
     .where("companyId", "=", ctx.company.id)
     .executeTakeFirst();
   if (!plan) {
-    return ctx.error("notFound", "The inspection plan could not be found");
+    return new NotFoundRefusal({
+      message: "The inspection plan could not be found"
+    });
   }
   if (plan.status !== "Draft") {
-    return ctx.error(
-      "rule",
-      `This inspection plan version is ${plan.status}. Make a new version to change it.`
-    );
+    return new RuleRefusal({
+      message: `This inspection plan version is ${plan.status}. Make a new version to change it.`
+    });
   }
   return null;
 }
@@ -3834,10 +3874,9 @@ export async function inspectionDocumentWriteRefusal(
 ) {
   return (
     (await inspectionDocumentLockRefusal(ctx, id)) ??
-    ctx.error(
-      "conflict",
-      "The inspection plan changed. Reload it and try again."
-    )
+    new ConflictRefusal({
+      message: "The inspection plan changed. Reload it and try again."
+    })
   );
 }
 
@@ -4150,6 +4189,11 @@ export async function activateInspectionDocumentVersion(
         .set({ status: "Archived", updatedBy: userId, updatedAt: now })
         .where("id", "in", archivedIds)
         .where("companyId", "=", companyId)
+        .where(
+          "status",
+          "in",
+          inspectionDocumentStatus.from("Archived", ["Active"])
+        )
         .execute();
     }
     await trx
@@ -4157,6 +4201,7 @@ export async function activateInspectionDocumentVersion(
       .set({ status: "Active", updatedBy: userId, updatedAt: now })
       .where("id", "=", id)
       .where("companyId", "=", companyId)
+      .where("status", "in", inspectionDocumentStatus.from("Active"))
       .execute();
 
     let assignments = 0;
@@ -5646,24 +5691,25 @@ export async function closeIssue(
     );
   }
   if (partialLot && !plan.some((row) => row.itemId === partialLot.itemId)) {
-    const partialItem = await db
-      .selectFrom("item")
-      .select("itemTrackingType")
-      .where("id", "=", partialLot.itemId)
-      .where("companyId", "=", companyId)
-      .executeTakeFirst()
-      .catch((error) => {
-        logger.error("closeIssue: failed to read the lot's item", {
-          companyId,
-          nonConformanceId,
-          error
-        });
-        return null;
+    const read = await QueryResult.tryPromise({
+      try: () =>
+        db
+          .selectFrom("item")
+          .select("itemTrackingType")
+          .where("id", "=", partialLot.itemId)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst(),
+      catch: (error) => error
+    });
+    if (read.isErr()) {
+      logger.error("closeIssue: failed to read the lot's item", {
+        companyId,
+        nonConformanceId,
+        error: read.error
       });
-    if (partialItem === null) {
       return errResult("Failed to load the disposition origin");
     }
-    if (partialItem?.itemTrackingType === "Inventory") {
+    if (read.value?.itemTrackingType === "Inventory") {
       return errResult(
         "Add a disposition for the rejected part of the lot, then close this NCR."
       );
@@ -6137,6 +6183,7 @@ export async function closeIssue(
           })
           .where("id", "=", nonConformanceId)
           .where("companyId", "=", companyId)
+          .where("status", "in", nonConformanceStatus.from("Closed"))
           .returning(["id"])
           .executeTakeFirstOrThrow()
       );
@@ -6258,9 +6305,9 @@ export async function closeIssue(
         );
         if (post.error) {
           const cause = (post.error as { cause?: unknown }).cause;
-          if (post.error.status >= 500 && engine.isDatabaseError(cause)) {
-            throw cause;
-          }
+          // A database failure, whatever status it answered with (contention
+          // is a 409), keeps its cause so the caller can read its kind.
+          if (classify(cause)) throw cause;
           throw new Error(
             post.error.message || "Failed to post disposition to the ledger"
           );
@@ -6336,6 +6383,7 @@ export async function closeIssue(
               .set({ status: "Available" })
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Available"))
               .where((eb) =>
                 eb.not(
                   eb.exists(
@@ -6389,6 +6437,7 @@ export async function closeIssue(
               .set({ status: "Rejected" })
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
+              .where("status", "in", trackedEntityStatus.from("Rejected"))
               .execute();
           }
         }
@@ -6796,6 +6845,7 @@ export function createIssueTasks(ctx: ServiceContext, issueId: string) {
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     { type: "nonConformanceTasks", id: issueId }
@@ -7100,7 +7150,7 @@ export async function attachJobOperationToIssue(
     jobId: string;
     jobOperationId: string;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
   // The Issues Edit gate includes the Create level for inserting the link.
@@ -7114,20 +7164,20 @@ export async function attachJobOperationToIssue(
     .eq("job.companyId", companyId)
     .maybeSingle();
   if (visible.error) {
-    return ctx.error(
-      "internal",
-      "Failed to load the job operation",
-      visible.error
-    );
+    return new InternalFailure({
+      message: "Failed to load the job operation",
+      cause: visible.error
+    });
   }
-  if (!visible.data) return ctx.error("notFound", "Job operation not found");
+  if (!visible.data)
+    return new NotFoundRefusal({ message: "Job operation not found" });
 
   return withTransaction(ctx.asSystem.pg, async (trx) => {
     const { status } = await lockIssueDispositions(trx, {
       companyId,
       nonConformanceId
     });
-    if (isIssueLocked(status)) return ctx.error("rule", issueLocked);
+    if (isIssueLocked(status)) return new RuleRefusal({ message: issueLocked });
     const operation = await trx
       .selectFrom("jobOperation as op")
       .innerJoin("job", (join) =>
@@ -7141,7 +7191,8 @@ export async function attachJobOperationToIssue(
       .where("op.companyId", "=", companyId)
       .forShare()
       .executeTakeFirst();
-    if (!operation) return ctx.error("notFound", "Job operation not found");
+    if (!operation)
+      return new NotFoundRefusal({ message: "Job operation not found" });
 
     const existing = await trx
       .selectFrom("nonConformanceJobOperation")
@@ -7343,8 +7394,10 @@ export async function linkInspectionToIssue(
       }
     });
   } catch (err) {
-    const refusal = raisedMessage(err);
-    if (refusal) return { ok: false, refusal };
+    // A RAISE in our SQL: its message is the trigger's own words.
+    if (DatabaseError.is(err) && err.kind === "raised") {
+      return { ok: false, refusal: err.message };
+    }
     logger.error("Failed to create association", { error: err });
     return { ok: false };
   }
@@ -7441,7 +7494,7 @@ export async function activateQualityDocuments(
         })
       : ({ status: "not-required" } as const);
   if (opened.status === "failed") {
-    return ctx.error("internal", "Failed to submit for approval");
+    return new InternalFailure({ message: "Failed to submit for approval" });
   }
 
   const awaitingApproval = new Set(
@@ -7477,7 +7530,8 @@ export async function activateQualityDocuments(
         .from("qualityDocument")
         .update({ status: "Draft", ...audit })
         .in("id", archivedToDraft)
-        .eq("companyId", companyId);
+        .eq("companyId", companyId)
+        .in("status", qualityDocumentStatus.from("Draft", ["Archived"]));
     }
   }
 
@@ -7487,13 +7541,13 @@ export async function activateQualityDocuments(
       .from("qualityDocument")
       .update({ status: "Active", ...audit })
       .in("id", activate)
-      .eq("companyId", companyId);
+      .eq("companyId", companyId)
+      .in("status", qualityDocumentStatus.from("Active"));
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the document",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update the document",
+        cause: update.error
+      });
     }
   }
   return { ids, awaitingApproval: [...awaitingApproval] };
@@ -7595,20 +7649,19 @@ export async function scarTask(
     link.data.companyId !== ctx.company.id ||
     link.data.documentType !== "Non-Conformance Supplier"
   ) {
-    return ctx.error("notFound", "Could not find id");
+    return new NotFoundRefusal({ message: "Could not find id" });
   }
   const issue = await getIssueFromExternalLink(
     serviceRole,
     link.data.documentId
   );
   if (!issue.data || issue.data.companyId !== ctx.company.id) {
-    return ctx.error("notFound", "Could not find the issue");
+    return new NotFoundRefusal({ message: "Could not find the issue" });
   }
   if (issue.data.nonConformance?.status === "Closed") {
-    return ctx.error(
-      "rule",
-      "Issue has been closed already. Unable to make changes"
-    );
+    return new RuleRefusal({
+      message: "Issue has been closed already. Unable to make changes"
+    });
   }
   const tasks = await getIssueActionTasks(
     serviceRole,
@@ -7617,19 +7670,21 @@ export async function scarTask(
     issue.data.supplierId
   );
   if (!tasks.data?.some((task) => task.id === taskId)) {
-    return ctx.error("notFound", "Invalid task id");
+    return new NotFoundRefusal({ message: "Invalid task id" });
   }
   return taskId;
 }
-// The GL/cost posting path for inspection-reject and NCR-disposition inventory
-// write-offs. The caller (inspection reject route / closeIssue) owns the
-// physical/status side — tracked-entity flips, nonConformance.status — and hands
-// this function a batch of explicit SIGNED movements. In ONE transaction each
-// movement books through the shared core: item ledger + cost layers + a
-// balanced journal (Provisional before the accounting cutover, Posted after it)
-// against the company's scrapAccount (offset), one shared journal per call. Scrap / Return post a
-// Negative Adjmt. (Dr Scrap / Cr Inventory + relieve layers); a kept lot's
-// restore posts a Positive Adjmt. (Dr Inventory / Cr Scrap + create a layer).
+/**
+ * The GL/cost posting path for inspection-reject and NCR-disposition inventory
+ * write-offs. The caller (inspection reject route / closeIssue) owns the
+ * physical/status side — tracked-entity flips, nonConformance.status — and hands
+ * this function a batch of explicit SIGNED movements. In ONE transaction each
+ * movement books through the shared core: item ledger + cost layers + a
+ * balanced journal (Provisional before the accounting cutover, Posted after it)
+ * against the company's scrapAccount (offset), one shared journal per call. Scrap / Return post a
+ * Negative Adjmt. (Dr Scrap / Cr Inventory + relieve layers); a kept lot's
+ * restore posts a Positive Adjmt. (Dr Inventory / Cr Scrap + create a layer).
+ */
 export const postNonConformanceInput = z.object({
   // Drives both the itemLedger/costLedger documentType and the journal
   // sourceType — 'Non-Conformance' for a disposition close, 'Inbound Inspection'
@@ -7780,40 +7835,17 @@ export async function postNonconformance(
 
   // Every movement that carries value posts a journal: Provisional before the
   // company's accounting cutover, Posted after it. Read here to decide
-  // whether to resolve a period, and again inside the transaction.
-  const postingStatus = await journalPostingStatus(db, companyId);
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults.error || !accountDefaults.data) {
-    throw new Error("Error getting account defaults");
-  }
-
-  // Active dimensions for the company group — journal lines get
-  // Item / ItemPostingGroup / Location tags (post-adjustment precedent).
+  // whether to resolve a period, and again inside the transaction. Journal
+  // lines get the group's Item / ItemPostingGroup / Location tags
+  // (post-adjustment precedent).
+  const { postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "Item",
+      "ItemPostingGroup",
+      "Location"
+    ]);
   const dimensionMap: Record<string, string> = {};
-  const companyRecord = await single(
-    db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
-  );
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-  const companyGroupId = companyRecord.data.companyGroupId;
-  if (companyGroupId) {
-    const dimensions = await many(
-      db,
-      "dimension",
-      {
-        companyGroupId,
-        active: true,
-        entityType: ["Item", "ItemPostingGroup", "Location"]
-      },
-      { columns: ["id", "entityType"] }
-    );
-    if (dimensions.error) throw new Error("Failed to fetch dimensions");
-    for (const dim of dimensions.data ?? []) {
-      if (dim.entityType) dimensionMap[dim.entityType] = dim.id;
-    }
-  }
+  for (const dim of dimensions) dimensionMap[dim.entityType] = dim.id;
 
   const accountingPeriodId =
     postingStatus === "Posted"
@@ -7850,7 +7882,7 @@ export async function postNonconformance(
     // Cost of quality: offset to scrapAccount, or to the variance account
     // when it is empty.
     const scrapAccountId = resolveDefaultAccount(
-      accountDefaults.data,
+      accountDefaults,
       "scrapAccount",
       postingStatus
     ).accountId;
@@ -7858,10 +7890,10 @@ export async function postNonconformance(
       postingStatus,
       accountingPeriodId,
       accountDefaults: {
-        rawMaterialsAccount: accountDefaults.data.rawMaterialsAccount,
-        finishedGoodsAccount: accountDefaults.data.finishedGoodsAccount,
+        rawMaterialsAccount: accountDefaults.rawMaterialsAccount,
+        finishedGoodsAccount: accountDefaults.finishedGoodsAccount,
         inventoryAdjustmentVarianceAccount:
-          accountDefaults.data.inventoryAdjustmentVarianceAccount
+          accountDefaults.inventoryAdjustmentVarianceAccount
       },
       offsetAccount: scrapAccountId,
       offsetDescription: "Scrap / Cost of Quality",
@@ -7888,7 +7920,9 @@ export async function postNonconformance(
     for (const movement of effectiveMovements) {
       const itemRow = itemById.get(movement.itemId);
       if (!itemRow)
-        throw new NotFoundError(`Item ${movement.itemId} not found`);
+        throw new NotFoundRefusal({
+          message: `Item ${movement.itemId} not found`
+        });
       const costRow = costByItem.get(movement.itemId);
       // Missing itemCost (rare) — post the ledger movement at zero value so a
       // disposition is never blocked; no journal results from a zero cost.
@@ -8042,7 +8076,7 @@ export async function openInspectionNcr(
     quantity: number | null;
     trackedEntityIds: string[] | null;
   }
-): Promise<{ issueId: string } | CarbonError> {
+): Promise<{ issueId: string } | ServiceError> {
   const { id, nonConformanceTypeId, reason } = args;
   const client = ctx.asCaller.supabase;
   const serviceRole = ctx.asSystem.supabase;
@@ -8059,11 +8093,10 @@ export async function openInspectionNcr(
       getIssueTypesList(client, companyId)
     ]);
   if (inspection.error || !inspection.data) {
-    return ctx.error(
-      "internal",
-      `${args.outcome}, but failed to load it for NCR`,
-      inspection.error
-    );
+    return new InternalFailure({
+      message: `${args.outcome}, but failed to load it for NCR`,
+      cause: inspection.error
+    });
   }
   // The inspection view embeds joins its generated type does not carry.
   const insp = inspection.data as any;
@@ -8074,10 +8107,9 @@ export async function openInspectionNcr(
     receiptLotIssueType(issueTypes.data);
   const locationId = lotLocationId ?? userDefaults.data?.locationId ?? null;
   if (!issueType || !locationId) {
-    return ctx.error(
-      "rule",
-      `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
-    );
+    return new RuleRefusal({
+      message: `${args.outcome}. Configure at least one Issue Type and a default user location to auto-create an NCR.`
+    });
   }
 
   // A manual lot has no supplier or receipt line: it inspects stock on hand.
@@ -8122,11 +8154,10 @@ export async function openInspectionNcr(
     createdBy: userId
   });
   if (created.error || !created.data) {
-    return ctx.error(
-      "internal",
-      `${args.outcome}, but failed to create NCR`,
-      created.error
-    );
+    return new InternalFailure({
+      message: `${args.outcome}, but failed to create NCR`,
+      cause: created.error
+    });
   }
   const { id: issueId, nonConformanceId } = created.data;
   const removeOpenedIssue = async () => {
@@ -8149,7 +8180,7 @@ export async function openInspectionNcr(
   };
   const abandon = async (message: string, cause: unknown) => {
     await removeOpenedIssue();
-    return ctx.error("internal", message, cause);
+    return new InternalFailure({ message: message, cause: cause });
   };
 
   // Every tracked entity in the lot: the sampled ones plus the un-sampled
@@ -8311,7 +8342,7 @@ export async function openInspectionNcr(
   } catch (err) {
     if (err instanceof LotHasNcrError) {
       await removeOpenedIssue();
-      return ctx.error("conflict", err.message);
+      return new ConflictRefusal({ message: err.message });
     }
     return abandon(
       `${args.outcome}, but failed to link the NCR to the lot`,
@@ -8347,3 +8378,77 @@ export async function openInspectionNcr(
 
   return { issueId };
 }
+
+export const issueArrayFields = [
+  "requiredActionIds",
+  "approvalRequirements"
+] as const;
+
+export type IssueUpdate =
+  Database["public"]["Tables"]["nonConformance"]["Update"];
+
+/**
+ * The columns one issue field write sets: a list field from a list or
+ * comma-separated text, any other from text (a list joined), an empty value
+ * clearing it. A field the issue cannot be without is refused empty.
+ */
+export function issuePatch(
+  field: (typeof issueArrayFields)[number] | IssueValueField,
+  value: string | string[] | null | undefined
+): IssueUpdate | ValidationRefusal {
+  const list = Array.isArray(value) ? value : value ? value.split(",") : [];
+  const text = (Array.isArray(value) ? value.join(",") : value) || null;
+  const invalid = (message: string) => new ValidationRefusal({ message });
+  switch (field) {
+    case "requiredActionIds":
+      return { requiredActionIds: list };
+    case "approvalRequirements": {
+      const parsed = z
+        .array(z.enum(nonConformanceApprovalRequirement))
+        .safeParse(list);
+      if (!parsed.success) return invalid("Invalid approval requirement");
+      return { approvalRequirements: parsed.data };
+    }
+    case "source": {
+      const parsed = z.enum(nonConformanceSource).safeParse(text);
+      if (!parsed.success) return invalid("Invalid source");
+      return { source: parsed.data };
+    }
+    case "priority": {
+      const parsed = z.enum(nonConformancePriority).nullable().safeParse(text);
+      if (!parsed.success) return invalid("Invalid priority");
+      return { priority: parsed.data };
+    }
+    case "quantity": {
+      const quantity = text === null ? Number.NaN : Number(text);
+      if (!Number.isFinite(quantity)) return invalid("Invalid quantity");
+      return { quantity };
+    }
+    case "name":
+    case "locationId":
+    case "nonConformanceTypeId":
+    case "openDate": {
+      if (!text) return invalid(`The issue's ${field} is required`);
+      const patch: IssueUpdate = patchOf(field, text);
+      return patch;
+    }
+    default: {
+      const patch: IssueUpdate = patchOf(field, text);
+      return patch;
+    }
+  }
+}
+
+export const issueValueFields = [
+  "source",
+  "priority",
+  "name",
+  "description",
+  "locationId",
+  "nonConformanceTypeId",
+  "openDate",
+  "dueDate",
+  "closeDate",
+  "quantity"
+] as const;
+export type IssueValueField = (typeof issueValueFields)[number];

@@ -28,7 +28,7 @@ import {
   shipFiveParts,
   createUnbookedCompany
 } from "@tests/helpers/accounting-activation";
-import { USER, unwrap, seed } from "@tests/helpers/company";
+import { USER, unwrap, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import { expect, test } from "@tests/helpers/test";
 import { activateAccounting } from "~/modules/accounting/accounting.service";
@@ -188,7 +188,20 @@ test("enabling accounting splits the Provisional ledger at the cutover and opens
     status: "Posted",
     postingDate: company.beforeCutover
   });
-  expect(opening[0]!.accountingPeriodId).not.toBeNull();
+  // A journal on or after the cutover sits in the period that holds its date.
+  const periodHolding = async (date: string) =>
+    (
+      await db
+        .selectFrom("accountingPeriod")
+        .select("id")
+        .where("companyId", "=", company.companyId)
+        .where("startDate", "<=", date)
+        .where("endDate", ">=", date)
+        .executeTakeFirst()
+    )?.id;
+  expect(opening[0]!.accountingPeriodId).toBe(
+    await periodHolding(company.beforeCutover)
+  );
 
   // Before the cutover: Superseded, with no period. On or after it:
   // Posted, in a period.
@@ -201,7 +214,9 @@ test("enabling accounting splits the Provisional ledger at the cutover and opens
       });
     } else {
       expect(journal.status).toBe("Posted");
-      expect(journal.accountingPeriodId).not.toBeNull();
+      expect(journal.accountingPeriodId).toBe(
+        await periodHolding(String(journal.postingDate))
+      );
     }
   }
   expect(
@@ -437,7 +452,7 @@ test("a reimbursement open at the cutover opens on its payable, and a payout aft
  *  header shipping. */
 async function postShippingInvoice(company: UnbookedCompany) {
   const invoiceId = `${company.prefix}-shipping-invoice`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({

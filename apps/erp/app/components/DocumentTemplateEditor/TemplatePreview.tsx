@@ -7,8 +7,8 @@ import {
   isFigureProblem
 } from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
-import { Spinner } from "@carbon/react";
-import { Trans } from "@lingui/react/macro";
+import { Spinner, toast } from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   changedNotes,
@@ -34,6 +34,7 @@ const PREVIEW_DEBOUNCE_MS = 500;
  * editor: it selects the block that prints the word and points its panel at it.
  */
 export function TemplatePreview({ previewPath }: { previewPath: string }) {
+  const { t } = useLingui();
   const {
     blocks,
     sections,
@@ -184,6 +185,10 @@ export function TemplatePreview({ previewPath }: { previewPath: string }) {
         ? fillPrintedTexts(words, documentValues, drawn.settings.valueEdits)
         : words
     );
+    if (hit?.recordedValue) {
+      toast.info(t`Recorded values print as logged and can't be edited.`);
+      return false;
+    }
     if (hit) focusText(hit.scope, hit.key, hit.exact);
     return hit?.exact ?? false;
   };

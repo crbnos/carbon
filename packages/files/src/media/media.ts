@@ -29,9 +29,11 @@ export function isPreviewableDocumentType(
   return type === "PDF" || type === "Image";
 }
 
-// The one extension → Content-Type map for every file-serving route. `glb`
-// uses the registered `model/gltf-binary` (one route previously said
-// `application/glb`; loaders fetch bytes, so unifying is safe).
+/**
+ * The one extension → Content-Type map for every file-serving route. `glb`
+ * uses the registered `model/gltf-binary` (one route previously said
+ * `application/glb`; loaders fetch bytes, so unifying is safe).
+ */
 export const MEDIA_CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
   jpg: "image/jpeg",
@@ -79,15 +81,19 @@ export function getFileExtension(path: string): string {
   return index === -1 ? "" : path.slice(index + 1).toLowerCase();
 }
 
-// Retained CAD raws are stored zstd-compressed (`raw.step.zst`, …); the
-// content type comes from the underlying format, not the `.zst` wrapper.
+/**
+ * Retained CAD raws are stored zstd-compressed (`raw.step.zst`, …); the
+ * content type comes from the underlying format, not the `.zst` wrapper.
+ */
 export function effectiveExtension(path: string): string {
   const extension = getFileExtension(path);
   return extension === "zst" ? getFileExtension(path.slice(0, -4)) : extension;
 }
 
-// A bare octet-stream beats omitting the header (browsers may otherwise
-// sniff or mangle the download).
+/**
+ * A bare octet-stream beats omitting the header (browsers may otherwise
+ * sniff or mangle the download).
+ */
 export function getContentType(extension: string): string {
   return (
     MEDIA_CONTENT_TYPES[extension.toLowerCase()] ?? "application/octet-stream"
@@ -171,8 +177,10 @@ export function getDocumentType(fileName: string): DocumentType {
   return "Other";
 }
 
-// MIME types the image-upload forms accept. HEIC/HEIF are converted to JPEG
-// before anything is stored — see image.ts.
+/**
+ * MIME types the image-upload forms accept. HEIC/HEIF are converted to JPEG
+ * before anything is stored — see image.ts.
+ */
 export const IMAGE_UPLOAD_MIME_TYPES = [
   "image/jpeg",
   "image/png",

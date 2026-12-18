@@ -56,12 +56,6 @@ export const modelViewDirection = z
     message: "A view direction cannot be zero"
   });
 
-export {
-  buildDocumentUploadPath,
-  buildStagedUploadPath,
-  parseStagedUploadPath
-} from "./documents.paths";
-
 // -- PDF document extraction --------------------------------------------------
 //
 // Client-side contract for the *filtered* document-extraction payload.

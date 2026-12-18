@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import "./zod.client";
-import { CONTROLLED_ENVIRONMENT, error, getBrowserEnv } from "@carbon/auth";
+import {
+  CONTROLLED_ENVIRONMENT,
+  error,
+  getBrowserEnv,
+  QUERY_DEVTOOLS
+} from "@carbon/auth";
 import { flashClientMiddleware } from "@carbon/auth/middleware/flash.client";
 import {
   flashHeadersContext,
@@ -121,9 +126,11 @@ export const meta: MetaFunction = () => {
   ];
 };
 
-// Root data is cookies + env + the flash result. A same-pathname GET (table
-// filter, sort, page, useRevalidator from realtime hooks) can change none of
-// it; actions still revalidate so the flash toast is surfaced.
+/**
+ * Root data is cookies + env + the flash result. A same-pathname GET (table
+ * filter, sort, page, useRevalidator from realtime hooks) can change none of
+ * it; actions still revalidate so the flash toast is surfaced.
+ */
 export const shouldRevalidate: ShouldRevalidateFunction = rootShouldRevalidate;
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
@@ -135,6 +142,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     CONTROLLED_ENVIRONMENT,
     ERP_URL,
     LOG_LEVEL,
+    QUERY_DEVTOOLS: queryDevtools,
     MES_URL,
     NODE_ENV,
     POSTHOG_API_HOST,
@@ -160,6 +168,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
         CONTROLLED_ENVIRONMENT,
         ERP_URL,
         LOG_LEVEL,
+        QUERY_DEVTOOLS: queryDevtools,
         MES_URL,
         NODE_ENV,
         POSTHOG_API_HOST,
@@ -363,14 +372,15 @@ function Document({
 
 /**
  * The query devtools button floats over form controls, so a browser driven by
- * automation (`navigator.webdriver`) does not get it. Developers still do.
+ * automation (`navigator.webdriver`) does not get it. Developers still do,
+ * unless they set `QUERY_DEVTOOLS=false`.
  */
 function QueryDevtools() {
   const [automated, setAutomated] = useState(true);
   useEffect(() => {
     setAutomated(navigator.webdriver === true);
   }, []);
-  if (automated) return null;
+  if (automated || QUERY_DEVTOOLS === "false") return null;
   return <ReactQueryDevtools buttonPosition="bottom-right" />;
 }
 
@@ -451,6 +461,8 @@ export function ErrorBoundary({ error }: { error: unknown }) {
   return (
     <Document mode="dark" title="Error" env={getBrowserEnv()}>
       <RootErrorBoundary error={error} />
+      {/* A test reads the page as idle once it shows the router's location. */}
+      <AppState />
     </Document>
   );
 }

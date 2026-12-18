@@ -25,11 +25,6 @@ import {
 } from "@carbon/jobs/integrations";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
-import type {
-  IntegrationErrorCode,
-  SharedIntegrationErrorCode
-} from "~/modules/settings/integration-errors";
-import { integrationErrorSearch } from "~/modules/settings/integration-errors";
 import {
   invalidateIntegrationHealthCache,
   markIntegrationInstalled,
@@ -37,6 +32,11 @@ import {
   pieceConnectRefusal,
   withCookie
 } from "~/modules/settings/settings.service";
+import type {
+  IntegrationErrorCode,
+  SharedIntegrationErrorCode
+} from "~/modules/settings/settings.utils";
+import { integrationErrorSearch } from "~/modules/settings/settings.utils";
 import { oAuthCallbackSchema } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
 

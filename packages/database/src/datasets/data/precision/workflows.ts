@@ -511,8 +511,10 @@ export function buildPrecisionWorkflows(refs: {
   ];
 }
 
-// The queued run was skipped at load while the workflow was briefly unpublished,
-// so it has no steps.
+/**
+ * The queued run was skipped at load while the workflow was briefly unpublished,
+ * so it has no steps.
+ */
 export const precisionWorkflows: WorkflowData = {
   build: buildPrecisionWorkflows,
   runs: [

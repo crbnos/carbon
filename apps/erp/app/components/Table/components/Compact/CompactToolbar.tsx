@@ -27,7 +27,7 @@ import { AppBarActions } from "~/components/Layout/Mobile/ChromeSlots";
 import { createValueSlot } from "~/components/Layout/Mobile/slots";
 import { RecordFrameContext } from "~/components/Layout/Panels";
 import { useDrawerItem } from "~/hooks";
-import type { fieldMappings } from "~/modules/shared/imports.models";
+import type { fieldMappings } from "~/modules/shared/shared.models";
 import type { ServerExportLinks } from "../../types";
 import { type DownloadProps, useCsvDownload } from "../Download";
 import { ActiveFilters } from "../Filter";

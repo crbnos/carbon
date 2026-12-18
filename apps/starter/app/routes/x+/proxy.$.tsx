@@ -5,7 +5,7 @@
 import { proxyToErp } from "@carbon/auth/erp-proxy.server";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-// The ERP's API routes, reached from the starter: `path.to.erpApi`.
+/** The ERP's API routes, reached from the starter: `path.to.erpApi`. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   return proxyToErp(request, params["*"]);
 }

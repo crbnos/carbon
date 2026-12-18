@@ -6,16 +6,18 @@ Serial and batch lineage: tracked entities, the activities that consume and prod
 
 ```bash
 # Split, merge, drain and pick rules: pure functions
-cd packages/utils && pnpm exec vitest list src/batch-split src/batch-merge src/entity-drain src/pick-guards
+cd packages/database && pnpm exec vitest list src/batch-split
+cd packages/utils && pnpm exec vitest list src/batch-merge src/entity-drain src/pick-guards
 # The lineage graph: clustering, layout, step records
 cd apps/erp && pnpm exec vitest list app/modules/inventory/ui/Traceability
 # Postings that move tracked stock (picks, issues, scrap, counts, shipments)
 cd tests && pnpm exec vitest list integration/inventory
 ```
 
-- `get_traveler_target` is proven in `tests/integration/sql/traveler-target.test.sql` (run by hand with psql).
+- `get_traveler_target` is proven in `tests/integration/sql/traveler-target.test.sql` (it runs in CI with the integration tests (`crbn test --integration`)).
 - A lot's stripe: `packages/api/src/stock-stripes.test.ts`.
 - Sweeps that return picked lots: `tests/integration/production/cancel-job.test.ts`, `tests/integration/mes/operation-writes.test.ts`.
+- An operation's scrap of a used part names its `jobMaterialScrap` row on the Scrap activity (`attributes["Job Material Scrap"]`), which the Production Record reads: `tests/integration/inventory/scrap-job-part-tracked.test.ts`, `tests/integration/production/production-record-scrap.test.ts`.
 
 ## Rules no test proves yet
 
@@ -28,7 +30,7 @@ cd tests && pnpm exec vitest list integration/inventory
 
 ## Where to start reading
 
-- Split and merge records: `buildBatchSplitRecords`, `buildMergeRecords` (`packages/utils/src/batch-split.ts`), `buildBatchMergeRecords` (`batch-merge.ts`).
+- Split and merge records: `buildBatchSplitRecords`, `buildMergeRecords` (`packages/database/src/batch-split.ts`, shared with the demo datasets), `buildBatchMergeRecords` (`batch-merge.ts`).
 - The quantity rules: `settleQuantity`, `statusAfterQuantityChange` (`entity-drain.ts`), `isFullDraw`, `resolvePick` (`pick-guards.ts`).
 - The bin a lot posts at: `resolveTrackedEntityBin`.
 - The graph: `fetchLineageSubgraph`, `fetchJobScopedLineage` (`inventory.service.ts`), then `clusterEntities`.
@@ -77,10 +79,10 @@ pnpm exec turbo run typecheck --filter=erp
 
 ## Design records
 
-- Batch split identity: `.ai/specs/2026-08-04-batch-split-identity-flip.md`
-- Lot merge: `.ai/specs/2026-09-16-batch-materials-and-output-lots.md`
-- Scrap and unscrap: `.ai/specs/2026-08-06-scrap-unscrap-flow.md`
-- Return of picked material: `.ai/specs/2026-08-04-picked-material-return-timing.md`
+- Batch split identity: `.ai/specs/implemented/2026-08-04-batch-split-identity-flip.md`
+- Lot merge: `.ai/specs/implemented/2026-09-16-batch-materials-and-output-lots.md`
+- Scrap and unscrap: `.ai/specs/implemented/2026-08-06-scrap-unscrap-flow.md`
+- Return of picked material: `.ai/specs/implemented/2026-08-04-picked-material-return-timing.md`
 - Number scales: `.claude/rules/numeric-precision.md`
 
 ## Code outside this folder

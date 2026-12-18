@@ -14,6 +14,7 @@ import {
   createBillingCompany
 } from "@tests/helpers/project-billing";
 import { expect, test } from "@tests/helpers/test";
+import { sql } from "kysely";
 import { proposeRevenueRecognitionRun } from "~/modules/accounting/accounting.service";
 import { closeProject } from "~/modules/projects/projects.service";
 
@@ -256,7 +257,14 @@ test("a row a Right to Invoice line owns is left for the revenue run, which reli
   const proposal = await proposeRevenueRecognitionRun(company.service, {
     periodEnd: "2026-09-30"
   });
-  expect(proposal?.id).toBeTruthy();
+  expect(
+    await company.db
+      .selectFrom("revenueRecognitionRun")
+      .select(["status", sql<string>`"periodEnd"::text`.as("periodEnd")])
+      .where("id", "=", proposal?.id ?? "")
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirst()
+  ).toEqual({ status: "Draft", periodEnd: "2026-09-30" });
   expect(await reliefs(company)).toEqual(
     [
       { projectLedgerId: loose.id, amount: 300, journalId, scheduled: false },

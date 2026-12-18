@@ -11,7 +11,7 @@ grandfathered in `src/conformance/baseline.json`; only **new** violations fail C
   `src/conformance/<subject>/<check-id>.ts`, and list it in `src/checks.ts`
   (see `AGENTS.md`).
 - Re-baseline (after intentionally accepting current state): `pnpm --filter @carbon/checks baseline`
-- Run the gate: `pnpm --filter @carbon/checks test`
+- Run the gate: `pnpm --filter @carbon/checks gate`. `test` runs the checks' own tests and leaves the gate out: it scans the whole repo, so CI runs it on its own.
 
 Each check records `provenance` (the transition event that retired the old pattern).
 

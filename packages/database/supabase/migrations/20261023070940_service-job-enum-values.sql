@@ -1,4 +1,4 @@
--- Enum values for service jobs (.ai/specs/2026-10-22-service-jobs-and-returns.md).
+-- Enum values for service jobs (.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md).
 -- A new enum value cannot be used in the transaction that adds it, so this migration
 -- holds nothing else; the tables come in the next one.
 --

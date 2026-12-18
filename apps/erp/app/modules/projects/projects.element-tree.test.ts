@@ -120,7 +120,9 @@ describe("elementDeleteRefusal", () => {
   };
 
   it("refuses an element with an earned value snapshot", () => {
-    expect(elementDeleteRefusal({ ...none, earnedValue: 1 })).not.toBeNull();
+    expect(elementDeleteRefusal({ ...none, earnedValue: 1 })).toBe(
+      "Earned value is recorded for this element or an element below it. It cannot be deleted."
+    );
   });
 
   it("names posted cost first when the element has cost and earned value", () => {

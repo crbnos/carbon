@@ -50,11 +50,13 @@ import {
 const ASSET_CLASSES: AccountClass[] = ["Asset"];
 const CARD_TYPES = [CARD_ACCOUNT_TYPE];
 
-// Builds the "new payment" URL pre-filled from an invoice. side "ar" seeds the
-// customer (→ Receipt); "ap" seeds the supplier (→ Disbursement). Lives with the
-// PaymentForm (the form on the page these links open) rather than in
-// invoicing.models.ts, which must stay free of the `~/utils/path` import so the
-// model unit tests don't pull in the Lingui-macro glossary via @carbon/auth.
+/**
+ * Builds the "new payment" URL pre-filled from an invoice. side "ar" seeds the
+ * customer (→ Receipt); "ap" seeds the supplier (→ Disbursement). Lives with the
+ * PaymentForm (the form on the page these links open) rather than in
+ * invoicing.models.ts, which must stay free of the `~/utils/path` import so the
+ * model unit tests don't pull in the Lingui-macro glossary via @carbon/auth.
+ */
 export function getPayInvoiceHref(args: {
   side: "ar" | "ap";
   partyId: string | null | undefined;
@@ -69,9 +71,11 @@ export function getPayInvoiceHref(args: {
   )}&amount=${encodeURIComponent(String(args.balance ?? 0))}`;
 }
 
-// Builds the "apply credit" URL: a $0 receipt/payment for the party, so the
-// settlement composer opens with no cash and the party's posted credits ready to
-// apply. No invoiceId (that would seed a cash amount from the invoice balance).
+/**
+ * Builds the "apply credit" URL: a $0 receipt/payment for the party, so the
+ * settlement composer opens with no cash and the party's posted credits ready to
+ * apply. No invoiceId (that would seed a cash amount from the invoice balance).
+ */
 export function getApplyCreditHref(args: {
   side: "ar" | "ap";
   partyId: string | null | undefined;

@@ -96,6 +96,9 @@ SELECT pg_temp.expect(
 );
 UPDATE "companySettings" SET "sequenceWeekNumbering" = 'us'
 WHERE "id" = (SELECT "companyId" FROM picked);
+-- US and ISO weeks differ only some days, so the setting itself is checked.
+SELECT pg_temp.expect('the company counts US weeks', 'us',
+  (SELECT "sequenceWeekNumbering" FROM "companySettings" WHERE "id" = (SELECT "companyId" FROM picked)));
 SELECT pg_temp.expect(
   'a document number in US weeks',
   (SELECT interpolate_sequence_date('WK%{yy}%{ww}-', v, 'us', 'WK%{yy}%{ww}-/%{yyyy}')

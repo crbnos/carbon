@@ -483,8 +483,10 @@ export function spawnEmailPreview(opts: {
   return trackAuxChild(child);
 }
 
-// Stopped with the other helper processes; services-only mode `unref()`s it
-// to outlive crbn, and `crbn down` stops it then.
+/**
+ * Stopped with the other helper processes; services-only mode `unref()`s it
+ * to outlive crbn, and `crbn down` stops it then.
+ */
 export function spawnStripeListener(root: string): ResultPromise {
   return trackAuxChild(
     execa("pnpm", ["run", "dev:stripe"], {
@@ -497,8 +499,10 @@ export function spawnStripeListener(root: string): ResultPromise {
   );
 }
 
-// Skip when node_modules/.modules.yaml is newer than pnpm-lock.yaml (pnpm's
-// post-install marker). Returns true when install actually ran.
+/**
+ * Skip when node_modules/.modules.yaml is newer than pnpm-lock.yaml (pnpm's
+ * post-install marker). Returns true when install actually ran.
+ */
 export async function installDeps(root: string): Promise<boolean> {
   if (depsInSync(root)) return false;
 
@@ -535,8 +539,10 @@ export async function syncEnvSymlinks(root: string) {
 // Dev servers and the stripe listener are spawned `detached: true`, so they
 // survive a crashed `crbn up` and hold the worktree's ports until killed.
 
-// Kill what listens on the ports of the processes crbn spawns (every app but a
-// compose service). The slot registry hands each worktree its own ports.
+/**
+ * Kill what listens on the ports of the processes crbn spawns (every app but a
+ * compose service). The slot registry hands each worktree its own ports.
+ */
 export async function killOrphanedApps(ports: PortMap): Promise<void> {
   const appPorts = APPS.filter((a) => a.kind !== "service").map(
     (a) => ports[ROUTES[a.id]]
@@ -558,8 +564,10 @@ export async function killOrphanedApps(ports: PortMap): Promise<void> {
   }
 }
 
-// Kill the stripe listener (`oxnode ./stripe.dev.ts`) whose cwd matches this
-// worktree. Cloud-edition only — silently no-ops when nothing matches.
+/**
+ * Kill the stripe listener (`oxnode ./stripe.dev.ts`) whose cwd matches this
+ * worktree. Cloud-edition only — silently no-ops when nothing matches.
+ */
 export async function killOrphanedStripe(root: string): Promise<void> {
   const r = await execa("pgrep", ["-f", "stripe.dev.ts"], { reject: false });
   if (r.exitCode !== 0) return;

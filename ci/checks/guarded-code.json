@@ -13,6 +13,11 @@
       "tests": ["tests/integration/accounting/period-close-concurrency.test.ts"]
     },
     {
+      "file": "apps/erp/app/modules/accounting/accounting.service.ts",
+      "functions": ["placeFixedAssetInService"],
+      "tests": ["tests/integration/accounting/depreciation-run.test.ts"]
+    },
+    {
       "file": "apps/erp/app/modules/inventory/inventory.service.ts",
       "functions": ["issueJobOperationMaterials"],
       "tests": [
@@ -59,12 +64,12 @@
       "file": "packages/ee/src/accounting/core/operations.ts",
       "functions": ["completeOperation", "failOperation"],
       "tests": [
-        "packages/jobs/src/inngest/functions/integrations/accounting-sync-retries.database.test.ts"
+        "tests/integration/integrations/accounting-sync-retries.test.ts"
       ]
     },
     {
-      "file": "packages/database/src/sales-invoice-send.ts",
-      "functions": ["withSalesInvoiceSendLock", "waitForSalesInvoiceSendLock"],
+      "file": "packages/database/src/document-send.ts",
+      "functions": ["withSendLock", "waitForSendLock"],
       "tests": ["tests/integration/invoicing/sales-invoice-send-lock.test.ts"]
     },
     {
@@ -226,6 +231,23 @@
       "tests": [
         "tests/integration/accounting/period-posting-concurrency.test.ts"
       ]
+    },
+    {
+      "file": "apps/erp/app/modules/production/production.service.ts",
+      "functions": [
+        "reviewProductionRecordVersion",
+        "confirmProductionRecordVersion"
+      ],
+      "tests": [
+        "tests/integration/production/production-record-review-concurrency.test.ts",
+        "tests/integration/production/production-record-confirm-concurrency.test.ts",
+        "tests/integration/production/production-record-lock.test.ts"
+      ]
+    },
+    {
+      "file": "packages/lib/src/production/event-writes.ts",
+      "functions": ["startMachineProductionEvent", "readMachineOccupancy"],
+      "tests": ["tests/integration/production/machine-occupancy.test.ts"]
     }
   ]
 }

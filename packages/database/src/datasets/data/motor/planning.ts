@@ -26,16 +26,18 @@ export const MAKE_ITEM_IDS: string[] = [
   "HSG-9000"
 ];
 
-// get_production_projections INNER JOINs demandProjection, so /x/production/
-// projections shows only items that have a forecast. These three are Make,
-// active and already have an itemPlanning row at the Plant.
+/**
+ * get_production_projections INNER JOINs demandProjection, so /x/production/
+ * projections shows only items that have a forecast. These three are Make,
+ * active and already have an itemPlanning row at the Plant.
+ */
 export const DEMAND_PROJECTIONS: DemandProjectionSpec[] = [
   { readableId: "MTR-9000", quantities: [8, 8, 10, 10, 12, 12, 15, 15] },
   { readableId: "MTR-4500", quantities: [12, 12, 16, 16, 20, 20, 24, 24] },
   { readableId: "STA-9000", quantities: [10, 10, 12, 12, 14, 14, 18, 18] }
 ];
 
-// Open sales order so MRP has real demandActual to plan against.
+/** Open sales order so MRP has real demandActual to plan against. */
 export const DEMAND_ORDER: DemandOrderSpec = {
   ref: "so:planning-seed",
   status: "To Ship",

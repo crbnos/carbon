@@ -107,7 +107,11 @@ describe("viewBaseTables", () => {
 describe("resolveIdLookups", () => {
   const open = openInMemoryProgram(
     {
-      "/apps/erp/app.service.ts": `export function getIssueTypesList(client: any) { Array.from("ab"); return client.from("nonConformanceType").select("id, name"); }
+      "/apps/erp/lifecycle.d.ts": `declare module "@carbon/database/lifecycle" {
+       export const nonConformanceStatus: { from(to: string): readonly string[] };
+     }`,
+      "/apps/erp/app.service.ts": `import { nonConformanceStatus } from "@carbon/database/lifecycle";
+     export function getIssueTypesList(client: any) { Array.from("ab"); return client.from("nonConformanceType").select("id, name"); }
      export function getTypesList(client: any, table: string) { client.from(table).select("id"); return client.from("nonConformanceType").select("id"); }
      export function getIssueTypes(client: any) { return client.from("nonConformanceType").select("*"); }
      export function insertIssue(client: any, data: any) { return writeIssue(client, data); }
@@ -118,6 +122,10 @@ describe("resolveIdLookups", () => {
      export function getInvitable(client: any) { return client.from("invitable").select("*"); }
      export function getUnbatchedOperations(client: any) { return client.from("jobOperation").select("*"); }
      export function getJobOperations(client: any, jobId: string) { return client.from("jobOperation").select("*").eq("jobId", jobId); }
+     export function getIssuesList(client: any) { return client.from("nonConformance").select("id"); }
+     export function closeIssue(client: any, id: string) {
+       return client.from("nonConformance").update({ status: "Closed" }).eq("id", id).in("status", nonConformanceStatus.from("Closed"));
+     }
      export async function getJobCosts(client: any) {
        await client.from("job").select("id");
        return client.rpc("job_costs");
@@ -136,8 +144,10 @@ describe("resolveIdLookups", () => {
      const getUnbatchedOperations = defineServiceFn({ run: (ctx: any) => service.getUnbatchedOperations(ctx.client) });
      const getJobOperations = defineServiceFn({ run: (ctx: any, input: any) => service.getJobOperations(ctx.client, input.jobId) });
      const getJobCosts = defineServiceFn({ run: (ctx: any) => service.getJobCosts(ctx.client) });
+     const getIssuesList = defineServiceFn({ run: (ctx: any) => service.getIssuesList(ctx.client) });
+     const closeIssue = defineServiceFn({ run: (ctx: any, input: any) => service.closeIssue(ctx.client, input.id) });
      export const router = {
-       quality: { createIssue, getIssueTypesList, getIssueTypes, getTypesList },
+       quality: { createIssue, getIssueTypesList, getIssueTypes, getTypesList, getIssuesList, closeIssue },
        items: { getParts, getMaterials },
        users: { getEmployees, getInvitable },
        production: { getUnbatchedOperations, getJobOperations, getJobCosts }
@@ -184,6 +194,12 @@ describe("resolveIdLookups", () => {
       }
     }),
     tool("quality_getIssueTypesList", {}),
+    tool("quality_getIssuesList", {}),
+    tool("quality_closeIssue", {
+      classification: "WRITE",
+      responseSchema: undefined,
+      schema: { type: "object", properties: { id: idField } }
+    }),
     tool("quality_getIssueTypes", { paginates: true }),
     tool("quality_getTypesList", {}),
     tool("items_getParts", { paginates: true }),
@@ -253,6 +269,12 @@ describe("resolveIdLookups", () => {
 
   it("links nothing to a list that also reads through an RPC", () => {
     expect(createIssue?.has("jobId")).toBe(false);
+  });
+
+  it("reads no table from a lifecycle machine's `from`, so a guarded write keeps its id lookup", () => {
+    expect(resolved.get("quality_closeIssue")?.get("id")).toEqual([
+      "quality_getIssuesList"
+    ]);
   });
 
   it("links nothing it cannot place", () => {

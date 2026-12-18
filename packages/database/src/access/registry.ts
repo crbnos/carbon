@@ -510,7 +510,7 @@ export function pageOfTable(
   return page;
 }
 
-// FNV-1a, not node:crypto: the claims cache key is built in browser code too.
+/** FNV-1a, not node:crypto: the claims cache key is built in browser code too. */
 export function fnv1a(text: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

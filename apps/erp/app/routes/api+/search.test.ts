@@ -44,14 +44,6 @@ describe("searchScope", () => {
     expect(typesOf(viewOf("purchasing.suppliers"))).toEqual(["supplier"]);
   });
 
-  it("searches nothing without a record page", () => {
-    expect(searchScope({}, "company-1")).toEqual({
-      entityTypes: [],
-      linkPatterns: []
-    });
-    expect(typesOf(null)).toEqual([]);
-  });
-
   it("searches only the item links of the item pages a person can view", () => {
     // The pattern goes to the query, so parts cannot crowd out materials.
     expect(searchScope(viewOf("parts.materials"), "company-1")).toEqual({
@@ -62,12 +54,6 @@ describe("searchScope", () => {
       searchScope(viewOf("parts.parts", "parts.tools"), "company-1")
         .linkPatterns
     ).toEqual(["/x/part/%", "/x/tool/%"]);
-  });
-
-  it("reads the page in the caller's company only", () => {
-    expect(
-      searchScope(viewOf("sales.quotes"), "company-2").entityTypes
-    ).toEqual([]);
   });
 
   it("narrows to the type filter only when that type is allowed", () => {

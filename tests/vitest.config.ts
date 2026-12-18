@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
+import { getWorkerConcurrency } from "@carbon/config/machine";
 import {
   datasetAssets,
   linguiWithoutIdQuery,
@@ -18,14 +19,22 @@ import { BaseSequencer, type TestSpecification } from "vitest/node";
 // runner a test that takes 2 seconds alone has taken more than 5. Vitest's
 // default 5 seconds failed a different one of them on one run in five.
 const DATABASE_TIMEOUT = 60_000;
-// Each worker loads the app's modules and takes its own connections. Past three
-// they get in each other's way: on 14 cores, 13 took 79 seconds, 3 took 49.
-const DATABASE_WORKERS = 5;
+// Each worker loads the app's modules (0.7 GB) and takes its own connections,
+// and keeps about one of Docker's cores busy in the database. Past that they
+// get in each other's way: with Docker at 8 cores (14-core host), 5 workers
+// ran the files in 53 s, 8 in 44 s, 11 in 95 s. A busy machine gets fewer.
+const DATABASE_WORKERS = getWorkerConcurrency("integration", {
+  cores: 1,
+  memoryGB: 0.7,
+  dockerCores: 1,
+  max: 8
+});
 // Supabase's hook on creating or dropping a trigger or policy locks storage.buckets and
 // realtime.messages to the end of the transaction, so a test that does
 // deadlocks with every other test's company and broadcast. They run after the
 // rest, one at a time.
 const ALONE = [
+  "integration/inventory/receipt-serial-entry.test.ts",
   "integration/platform/authz-helpers.test.ts",
   "integration/platform/authz-sync.test.ts",
   "integration/platform/event-attachments.test.ts"
@@ -44,6 +53,9 @@ const localStack = (): Record<string, string | undefined> => {
     .find(existsSync);
   return file ? parseEnv(readFileSync(file, "utf8")) : {};
 };
+// The .sql files, run with psql in a Postgres of their own, so their locks
+// hold up none of the tests beside them: one file, its files one at a time.
+const SQL_FILES = "integration/sql/sql.test.ts";
 // The auth package's clients and the posting gate read the API's URL and key
 // from `@carbon/env`, so the database tests get the local stack's, and its Redis,
 // which CI boots too. Without a stack the stubs below stand.
@@ -124,6 +136,9 @@ const filesEveryTestDependsOn = [
   // The schema the tests run against: migrations, RLS, RPCs, seed data and
   // the generated types.
   "packages/database/**",
+  // The SQL test files, which integration/sql/sql.test.ts runs with psql
+  // and does not import.
+  "tests/integration/sql/**",
   // crbn, which builds and starts that database, and this config's Vite plugin.
   "packages/dev/**",
   // The tsconfig bases the packages extend (`**/tsconfig*.json` below).
@@ -144,6 +159,8 @@ const filesEveryTestDependsOn = [
  * Vitest's own order, with the files of one environment next to each other. A
  * worker whose next file wants another environment ends, and the one that
  * replaces it loads the app again: 53 workers in a run instead of 17.
+ * The SQL files go first: one worker runs them for about 13 s, and started
+ * last (Vitest goes by file size without past times) they ended the run.
  */
 class ByEnvironment extends BaseSequencer {
   override async sort(files: TestSpecification[]) {
@@ -152,7 +169,12 @@ class ByEnvironment extends BaseSequencer {
         readFileSync(moduleId, "utf8")
       )?.[1] ?? "";
     const sorted = await super.sort(files);
-    return [...Map.groupBy(sorted, environment).values()].flat();
+    const sqlFirst = sorted.toSorted(
+      (a, b) =>
+        Number(b.moduleId.endsWith(SQL_FILES)) -
+        Number(a.moduleId.endsWith(SQL_FILES))
+    );
+    return [...Map.groupBy(sqlFirst, environment).values()].flat();
   }
 }
 
@@ -178,10 +200,11 @@ export default defineConfig({
       {
         ...app,
         test: {
-          name: "integration",
+          name: "parallel",
           include: ["integration/**/*.test.ts"],
           exclude: [...configDefaults.exclude, ...ALONE, ...AS_A_USER],
           ...database,
+          setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: DATABASE_WORKERS,
           sequence: { groupOrder: 1 }
         }
@@ -189,9 +212,10 @@ export default defineConfig({
       {
         ...app,
         test: {
-          name: "integration as a user",
+          name: "parallel as a user",
           include: AS_A_USER,
           ...database,
+          setupFiles: ["./helpers/vitest-setup.ts"],
           env: { ...database.env, ...asAUserEnv() },
           maxWorkers: DATABASE_WORKERS,
           sequence: { groupOrder: 1 }
@@ -200,9 +224,10 @@ export default defineConfig({
       {
         ...app,
         test: {
-          name: "integration alone",
+          name: "sequential",
           include: ALONE,
           ...database,
+          setupFiles: ["./helpers/vitest-setup.ts"],
           maxWorkers: 1,
           sequence: { groupOrder: 2 }
         }
@@ -216,6 +241,10 @@ export default defineConfig({
       ...filesEveryTestDependsOn.map((path) => `${repo}/${path}`)
     ],
     passWithNoTests: true,
+    // A passing test's logs are its failure paths working: shown only when it
+    // fails. Set on the root: `crbn test` names its reporters, and then Vitest
+    // ignores a project's `silent`.
+    silent: "passed-only",
     // Once for the run; a project that extended this config would run it again.
     globalSetup: ["./helpers/setup.ts"]
   }

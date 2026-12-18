@@ -31,7 +31,7 @@ interface Props {
   manageUrl: string;
 }
 
-// No greeting: a subscriber is only an email address here.
+/** No greeting: a subscriber is only an email address here. */
 export const ChangelogEntryEmail = ({
   title,
   description,

@@ -6,9 +6,9 @@
   "scripts": {
     "clean": "rimraf .turbo node_modules",
     "integration": "crbn test --integration --",
-    "lint": "oxlint --fix",
     "e2e": "crbn test --e2e --",
-    "e2e:watch": "crbn test --e2e --headed -- --workers 1"
+    "e2e:watch": "crbn test --e2e --headed -- --workers 1",
+    "typecheck": "if [ -n \"$CI\" ]; then ../packages/dev/bin/heavy-lock tsc --noEmit --checkers 2; else ../packages/dev/bin/heavy-lock tsrs --noEmit --checkers ${CARBON_TSC_CHECKERS:-1}; fi"
   },
   "devDependencies": {
     "@carbon/api": "workspace:*",
@@ -27,9 +27,12 @@
     "@lingui/vite-plugin": "catalog:",
     "@supabase/supabase-js": "catalog:",
     "@types/pg": "8.15.6",
+    "erp": "workspace:*",
     "kysely": "catalog:",
+    "mes": "workspace:*",
     "nanoid": "catalog:",
     "pg": "8.20.0",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",

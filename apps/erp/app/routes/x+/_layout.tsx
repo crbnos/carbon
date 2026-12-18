@@ -103,6 +103,7 @@ import {
   employeeCompaniesOf,
   getEmployeeCompanies
 } from "~/modules/settings/settings.service";
+import { integrationsForShell } from "~/modules/settings/settings.utils";
 import {
   getAppShell,
   getCustomFieldsSchemas,
@@ -228,6 +229,21 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return null;
   });
 
+  // Which integrations are set up, past RLS: see `integrationsForShell`.
+  const installedIntegrations = getCarbonServiceRole()
+    .from("companyIntegration")
+    .select("*")
+    .eq("companyId", companyId)
+    .then(({ data, error }) => {
+      if (error) {
+        log.error("Failed to read the company's integrations", {
+          companyId,
+          error
+        });
+      }
+      return data;
+    });
+
   // Parallelize all requests
   const [
     shell,
@@ -236,7 +252,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     customFields,
     claims,
     itarCertification,
-    printerRoutes
+    printerRoutes,
+    installed
   ] = await Promise.all([
     shellPromise,
     getStripeCustomerByCompanyId(companyId, userId),
@@ -245,7 +262,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     getUserClaims(userId, companyId),
     itarCertificationPromise,
     // As the system, as the MES reads them: printing a label needs no Settings access, and no URL leaves the server.
-    getPrinterChoices(getCarbonServiceRole(), companyId)
+    getPrinterChoices(getCarbonServiceRole(), companyId),
+    installedIntegrations
   ]);
   if (printerRoutes.error) {
     log.warning("Failed to read printer routes", {
@@ -264,10 +282,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const integrations = read(shell.data?.companyIntegrations);
   // Whether documents can be emailed, settled once for every
   // `integrations.has("email")` (withEmailDelivery).
-  const companyIntegrations = withEmailDelivery(
-    integrations.data ?? [],
-    companyId,
-    SERVER_MAIL_CONFIGURED
+  // Email's state comes from the full row (its provider and account), so it
+  // is settled before a row the user can't read loses its settings. Without
+  // the system read, the user's own rows are all there is, as before.
+  const readableIntegrationIds = new Set(
+    (integrations.data ?? []).map((integration) => integration.id)
+  );
+  const companyIntegrations = integrationsForShell(
+    withEmailDelivery(
+      installed ?? integrations.data ?? [],
+      companyId,
+      SERVER_MAIL_CONFIGURED
+    ),
+    readableIntegrationIds
   );
   const companySettings = read(shell.data?.companySettings ?? undefined);
   const savedViews = read(shell.data?.savedViews);

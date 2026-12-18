@@ -34,11 +34,11 @@ The code states these. Add the test before you rely on one, then delete its line
 
 ## Where to start reading
 
-- Treatment, gates, contexts, the charge-at-receipt split: `apps/erp/app/modules/projects/project-posting.ts`.
+- Treatment, gates, contexts, the charge-at-receipt split: `apps/erp/app/modules/projects/projects.service.ts`.
 - The SQL posting paths: `project_posting_account`, `complete_job_to_inventory`, `backflush_job_materials`, `project_receipt_charge_quantities`.
-- Receipts: `apps/erp/app/modules/inventory/receipt-project-routes.ts`; invoices: `apps/erp/app/modules/invoicing/project-charges.ts`.
-- Journals, close, CIP, time: `project-journal.ts`, `project-close.ts`, `project-cip.ts`, `timesheet-posting-plan.ts` (all in `modules/projects/`).
-- Stripes: `packages/api/src/stock-stripes.ts`. Grouped receipts: `apps/erp/app/modules/inventory/grouped-receipt.ts`. Pegs: `packages/ee/src/pegging/`, `peg-transfer-plan.ts`, `stock-transfer-plan.ts`.
+- Receipts: `loadReceiptProjectRoutes` in `apps/erp/app/modules/inventory/inventory.service.ts`; invoices: `loadInvoiceProjectCharges` in `apps/erp/app/modules/invoicing/invoicing.service.ts`.
+- Journals, close, CIP: `postProjectJournal`, `relieveProjectWipAtClose`, `writeProjectCipRows` and time: `planTimesheetPosting`, all in `apps/erp/app/modules/projects/projects.service.ts`.
+- Stripes: `packages/api/src/stock-stripes.ts`. Grouped receipts: `stripeItemLedgerRows` in `apps/erp/app/modules/inventory/inventory.service.ts`. Pegs: `packages/ee/src/pegging/`, `planPegTransfer` and `planBorrowMatching` in `apps/erp/app/modules/projects/projects.service.ts`.
 - Plan layer: `PLAN_LAYER_FIELDS`, `readChangeRequestId`, `applyChangeRequest`, and the snapshot in `packages/database/src/project-plan.ts`.
 
 ## Domain terms
@@ -82,7 +82,7 @@ pnpm exec turbo run typecheck --filter=erp
 - DCAA time, unallowable cost, R&D tax: `apps/erp/app/modules/projects/docs/government-contracting.md`
 - Budget control, earned value, stop work: `packages/ee/src/project-control/AGENTS.md`
 - Burden: `packages/ee/src/indirect-rates/AGENTS.md`
-- Specs: `.ai/specs/2026-10-03-projects.md`, `.ai/specs/2026-10-21-project-contracts.md`
+- Specs: `.ai/specs/2026-10-03-projects.md`, `.ai/specs/implemented/2026-10-21-project-contracts.md`
 
 ## Code outside this folder
 

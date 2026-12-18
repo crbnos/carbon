@@ -46,14 +46,14 @@ msgstr "„{column}\" jest wymagane."
 msgid "(Inactive)"
 msgstr "(Nieaktywny)"
 
+#. placeholder {0}: listed.hidden
+msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
+msgstr "{0, plural, one {Pokaż # kolejny pojemnik} few {Pokaż # kolejne pojemniki} many {Pokaż # kolejnych pojemników} other {Pokaż # kolejnych pojemników}}"
+
 #. placeholder {0}: attribute.name
 #. placeholder {1}: activeStep + 1
 msgid "{0} · Set {1}"
 msgstr "{0} · Zestaw {1}"
-
-#. placeholder {0}: employeeIds.length
-msgid "{0} Active"
-msgstr "{0} Aktywnych"
 
 #. placeholder {0}: precise?.text
 msgid "{0} ago"
@@ -81,11 +81,6 @@ msgstr "{0} h"
 msgid "{0} has no lot number. Set it on the batch or job in Carbon, then complete."
 msgstr "{0} nie ma numeru partii. Ustaw go w partii produkcyjnej lub zleceniu w Carbon, a następnie zakończ."
 
-#. placeholder {0}: serial.readableId
-#. placeholder {1}: serial.kitReadableId
-msgid "{0} in kit {1}"
-msgstr "{0} w zestawie {1}"
-
 #. placeholder {0}: result.unit.readableId
 #. placeholder {1}: result.unit.status
 msgid "{0} is {1}"
@@ -94,6 +89,10 @@ msgstr "{0} jest {1}"
 #. placeholder {0}: selectedService.serviceJobId
 msgid "{0} is closed. Its time cannot change."
 msgstr "{0} jest zamknięte. Jego czas nie może się zmienić."
+
+#. placeholder {0}: file.name
+msgid "{0} is not the expected kind of file"
+msgstr "{0} nie jest oczekiwanym rodzajem pliku"
 
 #. placeholder {0}: batchFacts.items.length
 msgid "{0} items"
@@ -158,6 +157,17 @@ msgstr "Zezłomowano {0}"
 msgid "{0} Scrapped"
 msgstr "{0} Odrzuconych"
 
+#. placeholder {0}: pick.format(pick.total - pick.count)
+#. placeholder {1}: pick.unit
+msgid "{0}{1} short"
+msgstr "Brakuje {0}{1}"
+
+msgid "{activeCount} Active"
+msgstr "{activeCount} Aktywnych"
+
+msgid "{attempts} attempts"
+msgstr "{attempts} prób"
+
 msgid "{characteristic}, sample {sample}"
 msgstr "{characteristic}, próbka {sample}"
 
@@ -212,20 +222,29 @@ msgstr "{hours} godz."
 msgid "{issued} of {required}"
 msgstr "{issued} z {required}"
 
+msgid "{job} does not list {what}. Delivering it adds it to the job as an unplanned material."
+msgstr "Zlecenie {job} nie zawiera pozycji {what}. Jej dostarczenie doda ją do zlecenia jako niezaplanowany materiał."
+
+msgid "{job} makes this part. Bring it from where it is made, then resolve the request."
+msgstr "{job} produkuje tę część. Przynieś ją z miejsca produkcji, a następnie rozwiąż żądanie."
+
 msgid "{kitsReady} ready"
 msgstr "Gotowe: {kitsReady}"
 
-msgid "{label} to scrap"
-msgstr "{label} na braki"
-
 msgid "{label}, overdue"
 msgstr "{label}, po terminie"
+
+msgid "{label}: {value}. Type a count"
+msgstr "{label}: {value}. Wpisz liczbę"
 
 msgid "{lost} scanned pieces were not issued. Scan them again."
 msgstr "{lost} zeskanowanych sztuk nie zostało wydanych. Skanuj je ponownie."
 
 msgid "{maxSizeMB}MB limit"
 msgstr "limit {maxSizeMB}MB"
+
+msgid "{name} is already taken"
+msgstr "{name} jest już zajęte"
 
 #. placeholder {0}: d.status
 msgid "{name}, {0}, {percent}% complete"
@@ -236,6 +255,9 @@ msgstr "{name}: {value}"
 
 msgid "{namedParts} and {moreParts} more"
 msgstr "{namedParts} i {moreParts} więcej"
+
+msgid "{nextJob} is next on {workCenterName}. Start that job first, or ask a supervisor to change the order."
+msgstr "Następne na {workCenterName} jest {nextJob}. Najpierw rozpocznij to zlecenie produkcyjne albo poproś przełożonego o zmianę kolejności."
 
 msgid "{numerator} of {denominator}"
 msgstr "{numerator} z {denominator}"
@@ -249,11 +271,14 @@ msgstr "{onHand} w zapasie · pokrywa {covers} z {demand}"
 msgid "{open} open"
 msgstr "{open} otwarte"
 
-msgid "{quantity} in this operation"
-msgstr "{quantity} w tej operacji"
+msgid "{parts} parts · {total} to scrap"
+msgstr "{parts} części · {total} na braki"
 
-msgid "{quantity} used in this operation"
-msgstr "{quantity} zużyte w tej operacji"
+msgid "{passed} of {total} passed"
+msgstr "{passed} z {total} zaliczonych"
+
+msgid "{quantity} on this operation"
+msgstr "{quantity} w tej operacji"
 
 #. placeholder {0}: step.perMember.length
 msgid "{recorded}/{0} jobs"
@@ -265,15 +290,18 @@ msgstr "{scrapped} zezłomowano"
 msgid "{serialNumber} is on hold"
 msgstr "{serialNumber} jest wstrzymana"
 
+msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
+msgstr "{station} zgłosiło zapotrzebowanie na to. Nic nie zostanie dostarczone, a żądanie zniknie z tablicy."
+
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} w zapasie, bez pojemnika"
-
-msgid "{workTypeLabel} timer started"
-msgstr "Uruchomiono licznik: {workTypeLabel}"
 
 #. placeholder {0}: formatHours(preview - selectedHours)
 msgid "+{0} h"
 msgstr "+{0} h"
+
+msgid "+{hidden} more"
+msgstr "+{hidden} więcej"
 
 msgid "+{overflow} more"
 msgstr "+{overflow} więcej"
@@ -302,6 +330,9 @@ msgstr "Brakuje wymaganego pola."
 
 msgid "A value is not valid."
 msgstr "Wartość nie jest ważna."
+
+msgid "A-Z"
+msgstr "A-Z"
 
 msgid "About"
 msgstr "O programie"
@@ -407,6 +438,15 @@ msgstr "Dodaj próbkę"
 msgid "Add Spare Part"
 msgstr "Dodaj część zamienną"
 
+msgid "Add stock to a bin"
+msgstr "Dodaj zapas do pojemnika"
+
+msgid "Add the stock you have to a bin, then deliver it from there. With none, ask purchasing for it."
+msgstr "Dodaj posiadany zapas do pojemnika, a następnie wydaj go stamtąd. Jeśli go nie ma, poproś zakupy o niego."
+
+msgid "Add to bin"
+msgstr "Dodaj do pojemnika"
+
 msgid "Add what you worked on this week, then tap a day to log time."
 msgstr "Dodaj informacje o pracy z tego tygodnia, a następnie stuknij dzień, aby zarejestrować czas."
 
@@ -416,6 +456,10 @@ msgstr "Dodaj informacje o pracy, aby rozpocząć rejestrację czasu."
 msgid "Add your signature"
 msgstr "Dodaj swój podpis"
 
+#. placeholder {0}: missing.map((f) => f.label).join(", ")
+msgid "Add: {0}"
+msgstr "Dodaj: {0}"
+
 msgid "Added"
 msgstr "Dodano"
 
@@ -424,6 +468,16 @@ msgstr "Typ korekty"
 
 msgid "All"
 msgstr "Wszystkie"
+
+#. placeholder {0}: units.length
+msgid "All {0}"
+msgstr "Wszystkie {0}"
+
+msgid "All {max}"
+msgstr "Wszystkie {max}"
+
+msgid "All {reasonCount} reasons"
+msgstr "Wszystkie {reasonCount} przyczyn"
 
 msgid "All clear"
 msgstr "Wszystko jasne"
@@ -456,8 +510,26 @@ msgstr "Przydziel jednostki z błędami"
 msgid "Allocate units"
 msgstr "Przydziel jednostki"
 
+msgid "Already picked"
+msgstr "Już pobrano"
+
+msgid "Another app is using the camera. Close it and try again, or choose a file instead."
+msgstr "Inna aplikacja używa kamery. Zamknij ją i spróbuj ponownie lub zamiast tego wybierz plik."
+
+msgid "Another change was saved at the same time. Try again."
+msgstr "W tym samym czasie zapisano inną zmianę. Spróbuj ponownie."
+
+msgid "another job"
+msgstr "inne zlecenie produkcyjne"
+
+msgid "another operator"
+msgstr "inny operator"
+
 msgid "Any part"
 msgstr "Dowolna część"
+
+msgid "Anything the feeder should know"
+msgstr "Wszystko, co powinien wiedzieć podający materiał"
 
 msgid "Appearance"
 msgstr "Wygląd"
@@ -473,6 +545,9 @@ msgstr "AQL"
 
 msgid "AQL {aql} · Lvl {level} · {severity}"
 msgstr "AQL {aql} · Poz. {level} · {severity}"
+
+msgid "Are you still working?"
+msgstr "Czy nadal pracujesz?"
 
 msgid "Are you sure you want to delete this passkey? You won't be able to use it to sign in anymore."
 msgstr "Czy na pewno chcesz usunąć ten klucz dostępu? Nie będziesz już mógł go używać do logowania."
@@ -494,9 +569,6 @@ msgstr "Czy na pewno chcesz oznaczyć tę operację jako gotową? Spowoduje to z
 
 msgid "Ask a supervisor to add the {processName} ability to your profile."
 msgstr "Poproś przełożonego o dodanie umiejętności {processName} do Twojego profilu."
-
-msgid "Ask the water spider"
-msgstr "Zapytaj osobę zaopatrującą linię"
 
 msgid "Asked"
 msgstr "Zapytano"
@@ -521,6 +593,10 @@ msgstr "Osoba przypisana"
 
 msgid "Attach file"
 msgstr "Dołącz plik"
+
+#. placeholder {0}: result.attempt
+msgid "Attempt {0}"
+msgstr "Próba {0}"
 
 msgid "Attempt limit reached"
 msgstr "Osiągnięto limit prób"
@@ -568,11 +644,9 @@ msgstr "Partia"
 msgid "Batch {0}"
 msgstr "Partia produkcyjna {0}"
 
-msgid "Batch {readableId} · {used} used"
-msgstr "Partia produkcyjna {readableId} · zużyto {used}"
-
-msgid "Batch {readableId} · {used} used · in kit {kitReadableId}"
-msgstr "Partia produkcyjna {readableId} · zużyto {used} · w zestawie {kitReadableId}"
+#. placeholder {0}: entity.readableId
+msgid "Batch {0} · {used} used"
+msgstr "Partia produkcyjna {0} · wykorzystano {used}"
 
 msgid "Batch Details"
 msgstr "Szczegóły partii produkcyjnej"
@@ -613,6 +687,18 @@ msgstr "Większy lub mniejszy tekst. Układ pozostaje na miejscu."
 msgid "Billable"
 msgstr "Do rozliczenia"
 
+msgid "Bin"
+msgstr "Pojemnik"
+
+msgid "Bin to deliver from"
+msgstr "Pojemnik, z którego dostarczyć"
+
+msgid "Bins"
+msgstr "Pojemniki"
+
+msgid "Bins holding it"
+msgstr "Pojemniki z tą pozycją"
+
 msgid "Blend the background into the selected items color."
 msgstr "Przenikaj tło w kolor zaznaczonych elementów."
 
@@ -639,11 +725,20 @@ msgstr "Przynieś {0}"
 msgid "Bring {quantity}"
 msgstr "Przynieś {quantity}"
 
+msgid "Bring {what}"
+msgstr "Przynieś {what}"
+
 msgid "Bring kit"
 msgstr "Przynieś zestaw"
 
+msgid "Bring only"
+msgstr "Tylko przynieś"
+
 msgid "Build kit"
 msgstr "Zmontuj zestaw"
+
+msgid "Busy"
+msgstr "Zajęte"
 
 msgid "But don't worry. You can use the forgot password flow to request a new magic link."
 msgstr "Ale nie martw się. Możesz użyć funkcji resetowania hasła, aby poprosić o nowy magiczny link."
@@ -668,8 +763,17 @@ msgstr "Przez?"
 msgid "Cancel"
 msgstr "Anuluj"
 
+msgid "Cancel request"
+msgstr "Anuluj żądanie"
+
+msgid "Cancel the request for {what}"
+msgstr "Anuluj żądanie dla {what}"
+
 msgid "Cancelled"
 msgstr "Anulowano"
+
+msgid "Cancelled by the requester"
+msgstr "Anulowane przez zgłaszającego"
 
 msgid "Carbon Logo"
 msgstr "Logo Carbon"
@@ -721,6 +825,9 @@ msgstr "Wybierz zlecenie produkcyjne"
 
 msgid "Choose a PNG or JPG image"
 msgstr "Wybierz obraz PNG lub JPG"
+
+msgid "Choose a position"
+msgstr "Wybierz pozycję"
 
 msgid "Choose an option"
 msgstr "Wybierz opcję"
@@ -788,6 +895,12 @@ msgstr "Zarejestrowane na karcie czasu"
 
 msgid "Close"
 msgstr "Zamknij"
+
+msgid "Close without delivering"
+msgstr "Zamknij bez dostawy"
+
+msgid "Closed without delivering"
+msgstr "Zamknięto bez dostawy"
 
 msgid "Code"
 msgstr "Kod"
@@ -930,14 +1043,23 @@ msgstr "Nie udało się wydać tej sztuki"
 msgid "Could not load the line feed"
 msgstr "Nie udało się wczytać zasilania linii"
 
+msgid "Could not load the part's details."
+msgstr "Nie udało się wczytać szczegółów części."
+
 msgid "Could not look up this label. Try again."
 msgstr "Nie udało się wyszukać tej etykiety. Spróbuj ponownie."
+
+msgid "Could not look up this scan"
+msgstr "Nie udało się wyszukać tego skanu"
+
+msgid "Could not take the photo"
+msgstr "Nie udało się zrobić zdjęcia"
 
 msgid "Couldn't load the details"
 msgstr "Nie udało się załadować szczegółów"
 
-msgid "Count what is ruined. Replacements come from the shelf."
-msgstr "Policz to, co jest zepsute. Zamienniki pochodzą z półki."
+msgid "Counted {countedCount}"
+msgstr "Policzono {countedCount}"
 
 msgid "Country code"
 msgstr "Kod kraju"
@@ -988,6 +1110,9 @@ msgstr "Data"
 msgid "Date range"
 msgstr "Zakres dat"
 
+msgid "Dates"
+msgstr "Daty"
+
 msgid "Deadline"
 msgstr "Termin"
 
@@ -1003,6 +1128,9 @@ msgstr "Usuń"
 msgid "Delete {stepLabel}"
 msgstr "Usuń {stepLabel}"
 
+msgid "Delete a digit"
+msgstr "Usuń cyfrę"
+
 msgid "Delete passkey"
 msgstr "Usuń klucz dostępu"
 
@@ -1017,6 +1145,18 @@ msgstr "Usuń kartę czasu (<0/>)"
 
 msgid "Deliver"
 msgstr "Dostarcz"
+
+msgid "Deliver {what}"
+msgstr "Dostarcz {what}"
+
+msgid "Delivered"
+msgstr "Dostarczono"
+
+msgid "Delivered {delivered} {unit}"
+msgstr "Dostarczono {delivered} {unit}"
+
+msgid "Delivered {delivered} {unit} from {bin}"
+msgstr "Dostarczono {delivered} {unit} z {bin}"
 
 msgid "Density"
 msgstr "Gęstość"
@@ -1045,6 +1185,12 @@ msgstr "Odrzuć"
 msgid "Dismiss"
 msgstr "Odrzuć"
 
+msgid "Dismiss the request for {what}"
+msgstr "Odrzuć żądanie dotyczące: {what}"
+
+msgid "Dismissed"
+msgstr "Odrzucono"
+
 msgid "Dispatch not found"
 msgstr "Nie znaleziono zlecenia utrzymania ruchu"
 
@@ -1056,6 +1202,9 @@ msgstr "Wyświetlacze"
 
 msgid "Displays (opens in new tab)"
 msgstr "Wyświetlacze (otwiera się w nowej karcie)"
+
+msgid "Don't add"
+msgstr "Nie dodawaj"
 
 msgid "Done"
 msgstr "Gotowe"
@@ -1145,6 +1294,9 @@ msgstr "Wynik każdego zlecenia produkcyjnego to jego własna partia — trzymaj
 msgid "Earlier photos"
 msgstr "Wcześniejsze zdjęcia"
 
+msgid "Earlier steps are not finished"
+msgstr "Wcześniejsze kroki nie są zakończone"
+
 msgid "Edit"
 msgstr "Edytuj"
 
@@ -1206,6 +1358,9 @@ msgstr "Każde zlecenie produkcyjne w partii produkcyjnej następuje po tych kro
 msgid "Every unit has a verdict: {passes} passed and {fails} failed. The lot closes with each unit routed to its own outcome."
 msgstr "Każda sztuka ma wyrok: {passes} zaliczonych i {fails} niezaliczonych. Partia zamyka się, każda sztuka kierowana jest do jej wyniku."
 
+msgid "Exit console mode"
+msgstr "Wyjdź z trybu konsoli"
+
 msgid "Expand characteristics table"
 msgstr "Rozwiń tabelę cech"
 
@@ -1224,6 +1379,9 @@ msgstr "Wygasa <0/>"
 
 msgid "Expiring first"
 msgstr "Wygasające pierwsze"
+
+msgid "Extra part"
+msgstr "Dodatkowa część"
 
 msgid "Face"
 msgstr "Twarz"
@@ -1244,11 +1402,26 @@ msgstr "Nieudane"
 msgid "Failed characteristics"
 msgstr "Nieudane cechy"
 
+msgid "Failed to add the stock"
+msgstr "Nie udało się dodać zapasu"
+
+msgid "Failed to cancel the request"
+msgstr "Nie udało się anulować żądania"
+
+msgid "Failed to close the request"
+msgstr "Nie udało się zamknąć żądania"
+
 msgid "Failed to complete inventory adjustment"
 msgstr "Nie udało się zakończyć korekty zapasów"
 
 msgid "Failed to convert image"
 msgstr "Nie udało się przekształcić obraz"
+
+msgid "Failed to deliver"
+msgstr "Nie udało się dostarczyć"
+
+msgid "Failed to dismiss the request"
+msgstr "Nie udało się odrzucić żądania"
 
 msgid "Failed to end operations"
 msgstr "Nie udało się zakończyć operacji"
@@ -1265,6 +1438,12 @@ msgstr "Nie udało się pobrać opcji"
 msgid "Failed to load material requests"
 msgstr "Nie udało się wczytać zapotrzebowań materiałowych"
 
+msgid "Failed to load the bins. Close this and try again."
+msgstr "Nie udało się wczytać pojemników. Zamknij to okno i spróbuj ponownie."
+
+msgid "Failed to load the step records. Close this and try again."
+msgstr "Nie udało się wczytać rekordów kroków. Zamknij to okno i spróbuj ponownie."
+
 msgid "Failed to process image"
 msgstr "Nie udało się przetworzyć obrazu"
 
@@ -1274,9 +1453,6 @@ msgstr "Nie udało się zarejestrować przyrządu pomiarowego"
 msgid "Failed to register passkey"
 msgstr "Nie udało się zarejestrować klucza dostępu"
 
-msgid "Failed to resolve request"
-msgstr "Nie udało się przetworzyć żądania"
-
 msgid "Failed to save measurement"
 msgstr "Nie udało się zapisać pomiaru"
 
@@ -1285,6 +1461,9 @@ msgstr "Nie udało się zapisać wyniku"
 
 msgid "Failed to save the hours"
 msgstr "Nie udało się zapisać godzin"
+
+msgid "Failed to send to purchasing"
+msgstr "Nie udało się wysłać do zakupów"
 
 msgid "Failed to submit the week"
 msgstr "Nie udało się przesłać tygodnia"
@@ -1347,6 +1526,9 @@ msgstr "Zakończ zestaw"
 msgid "Finish setting up your account"
 msgstr "Dokończ konfigurowanie swojego konta"
 
+msgid "Finish these first: {steps}"
+msgstr "Najpierw zakończ: {steps}"
+
 msgid "Finish with material unpicked?"
 msgstr "Zakończyć bez wybranego materiału?"
 
@@ -1374,6 +1556,9 @@ msgstr "Widok schematu przepływu"
 
 msgid "Forgot to Clock Out?"
 msgstr "Zapomniano o zakończeniu pracy?"
+
+msgid "Free"
+msgstr "Wolne"
 
 msgid "Gauge"
 msgstr "Przyrząd pomiarowy"
@@ -1408,6 +1593,9 @@ msgstr "Przejdź do kroku {0}: {1} (gotowe)"
 
 msgid "goes to {feeds}"
 msgstr "trafia do {feeds}"
+
+msgid "Grab"
+msgstr "Weź"
 
 msgid "Grab from {source} · {free} of {onHand} left for this station"
 msgstr "Pobierz z {source} · {free} z {onHand} pozostało dla tego stanowiska"
@@ -1445,9 +1633,6 @@ msgstr "Jak wygląda Carbon w tej przeglądarce."
 msgid "How many were actually picked?"
 msgstr "Ile faktycznie zostało zebrane?"
 
-msgid "How many, where, anything the feeder should know"
-msgstr "Ile, gdzie i wszystko, co powinna wiedzieć osoba zaopatrująca"
-
 msgid "How many?"
 msgstr "Ile?"
 
@@ -1458,7 +1643,7 @@ msgid "I understand and want to complete without issuing"
 msgstr "Rozumiem i chcę ukończyć bez wydania"
 
 msgid "I'll grab it from the shelf"
-msgstr "Wezmę to z półki"
+msgstr "Wezmę z półki"
 
 msgid "I'm Still Working"
 msgstr "Nadal pracuję"
@@ -1590,6 +1775,9 @@ msgstr "Wydawanie. Zeskanowano jeszcze {waiting}."
 msgid "It is still used by a \"{table}\" record; remove that first."
 msgstr "Jest on nadal używany przez rekord „{table}\"; najpierw usuń ten."
 
+msgid "It is still used by another record; remove that first."
+msgstr "Jest nadal używany przez inny rekord; najpierw usuń go z listy."
+
 msgid "Italic"
 msgstr "Kursywa"
 
@@ -1620,6 +1808,9 @@ msgstr "Przewodnik zlecenia"
 msgid "Jobs"
 msgstr "Zlecenia produkcyjne"
 
+msgid "Judged against the limits"
+msgstr "Oceniono według limitów"
+
 msgid "Keep navigation open"
 msgstr "Pozostaw nawigację otwartą"
 
@@ -1632,8 +1823,14 @@ msgstr "Skróty klawiaturowe"
 msgid "Kit"
 msgstr "Zestaw"
 
+msgid "Kit {kit}"
+msgstr "Zestaw {kit}"
+
 msgid "Kit rack"
 msgstr "Stojak na zestawy"
+
+msgid "Kits"
+msgstr "Zestawy"
 
 msgid "kits to build"
 msgstr "zestawy do zmontowania"
@@ -1803,8 +2000,17 @@ msgstr "Niski · gotowe: {kitsReady}"
 msgid "Machine"
 msgstr "Maszyna"
 
+msgid "Machine busy with {job}, running from the machine sensor"
+msgstr "Maszyna zajęta przez {job}, uruchomiona z czujnika maszyny"
+
+msgid "Machine busy with {job}, started by {name}"
+msgstr "Maszyna zajęta przez {job}, uruchomiona przez {name}"
+
 msgid "Machine down for maintenance now?"
 msgstr "Maszyna niedostępna z powodu utrzymania ruchu teraz?"
+
+msgid "Machine sensor"
+msgstr "Czujnik maszyny"
 
 msgid "Machine, timer running"
 msgstr "Maszyna, licznik działa"
@@ -1861,6 +2067,9 @@ msgstr "Znaleziono dopasowanie: {matchedId}"
 msgid "matches"
 msgstr "pasuje do"
 
+msgid "Matching"
+msgstr "Pasujące"
+
 msgid "Material requested"
 msgstr "Zażądano materiału"
 
@@ -1878,6 +2087,9 @@ msgstr "Osiągnięto maksymalną liczbę rekordów"
 
 msgid "Message"
 msgstr "Wiadomość"
+
+msgid "Method version:"
+msgstr "Wersja metody:"
 
 msgid "Metric"
 msgstr "Metryczny"
@@ -1950,6 +2162,10 @@ msgstr "Potrzeba {quantity}"
 msgid "Need material"
 msgstr "Potrzebny materiał"
 
+#. placeholder {0}: quantity(station.need)
+msgid "Needs {0}"
+msgstr "Potrzeba: {0}"
+
 msgid "New"
 msgstr "Nowy"
 
@@ -1971,11 +2187,18 @@ msgstr "Następny"
 msgid "Next step"
 msgstr "Następny krok"
 
+msgid "Next up"
+msgstr "Następne"
+
 msgid "Next up at your station"
 msgstr "Następne na twoim stanowisku"
 
 msgid "Next week"
 msgstr "Następny tydzień"
+
+#. placeholder {0}: next.label
+msgid "Next: {0}"
+msgstr "Dalej: {0}"
 
 msgid "No"
 msgstr "Nie"
@@ -2004,6 +2227,18 @@ msgstr "Nie znaleziono dostępnych numerów seryjnych"
 msgid "No available tracked entities found"
 msgstr "Nie znaleziono dostępnych śledzonych jednostek"
 
+msgid "No bin"
+msgstr "Brak pojemnika"
+
+msgid "No bin at this location holds this part."
+msgstr "Żaden pojemnik w tej lokalizacji nie zawiera tej części."
+
+msgid "No camera was found. Choose a file instead."
+msgstr "Nie znaleziono kamery. Zamiast tego wybierz plik."
+
+msgid "No cancelled material requests"
+msgstr "Brak anulowanych żądań materiałowych"
+
 msgid "No cell could take the pasted values"
 msgstr "Żadna komórka nie mogła przyjąć wklejonych wartości"
 
@@ -2025,6 +2260,9 @@ msgstr "Żaden składnik majątkowy klienta nie ma numeru seryjnego {0}. Wybierz
 
 msgid "No default bin"
 msgstr "Brak domyślnego pojemnika"
+
+msgid "No dismissed material requests"
+msgstr "Brak odrzuconych żądań materiałowych"
 
 msgid "No dispatches assigned to you"
 msgstr "Brak zleceń utrzymania ruchu przydzielonych Tobie"
@@ -2119,6 +2357,9 @@ msgstr "Brak list kompletacyjnych"
 msgid "No printer configured"
 msgstr "Brak skonfigurowanej drukarki"
 
+msgid "No reasons match."
+msgstr "Żadna przyczyna nie pasuje."
+
 msgid "No recent operations"
 msgstr "Brak ostatnich operacji"
 
@@ -2130,6 +2371,12 @@ msgstr "Brak pozostałych encji do przebadania."
 
 msgid "No resolution"
 msgstr "Brak rozwiązania"
+
+msgid "No resolved material requests"
+msgstr "Brak rozpatrzonych żądań materiałowych"
+
+msgid "No result yet"
+msgstr "Brak wyniku"
 
 msgid "No results"
 msgstr "Brak wyników"
@@ -2155,6 +2402,9 @@ msgstr "Brak numerów seryjnych"
 msgid "No serial numbers found"
 msgstr "Nie znaleziono numerów seryjnych"
 
+msgid "No serial or batch of this part is in a warehouse bin here."
+msgstr "Żaden numer seryjny ani partia produkcyjna tej części nie znajduje się tutaj w pojemniku magazynowym."
+
 msgid "No service jobs assigned to you today"
 msgstr "Dzisiaj nie przypisano ci żadnych zleceń serwisowych"
 
@@ -2173,8 +2423,17 @@ msgstr "Brak stanowisk w tej lokalizacji"
 msgid "No stations match"
 msgstr "Brak pasujących stanowisk"
 
+msgid "No steps recorded for this serial number"
+msgstr "Brak zarejestrowanych kroków dla tego numeru seryjnego"
+
 msgid "No stock"
 msgstr "Brak zapasu"
+
+msgid "No stock at this location"
+msgstr "Brak zapasu w tej lokalizacji"
+
+msgid "No time can be logged on it until it's resumed."
+msgstr "Dopóki zlecenie nie zostanie wznowione, nie można na nim zarejestrować czasu."
 
 msgid "No time entries for this week"
 msgstr "Brak wpisów czasu pracy w tym tygodniu"
@@ -2184,6 +2443,9 @@ msgstr "Brak sztuki"
 
 msgid "No unit selected"
 msgstr "Nie wybrano sztuki"
+
+msgid "No value recorded"
+msgstr "Brak zarejestrowanej wartości"
 
 msgid "No warehouse stock is on record for this item. You can still pick it — on-hand will go negative until the count is reconciled."
 msgstr "Brak zapasu w magazynie dla tego artykułu. Możesz go mimo tego pobrać — dostępna ilość będzie ujemna do czasu uzgodnienia stanu."
@@ -2200,6 +2462,9 @@ msgstr "Brak zablokowanych stanowisk roboczych"
 msgid "No work centers exist"
 msgstr "Brak stanowisk roboczych"
 
+msgid "No, stop my timer"
+msgstr "Nie, zatrzymaj licznik"
+
 msgid "Non-nettable"
 msgstr "Nieuwzględniany w MRP"
 
@@ -2212,11 +2477,20 @@ msgstr "Brak w zapasie · nic nie zamówiono"
 msgid "None in stock · On order"
 msgstr "Brak w zapasie · zamówione"
 
+msgid "None on hand"
+msgstr "Brak w zapasie"
+
 msgid "None on the shelf"
 msgstr "Brak na półce"
 
 msgid "Normal"
 msgstr "Normalna"
+
+msgid "Not a material on this job."
+msgstr "To nie jest materiał w tym zleceniu produkcyjnym."
+
+msgid "Not finished: {steps}. You can still start, after you confirm."
+msgstr "Niezakończone: {steps}. Możesz rozpocząć po potwierdzeniu."
 
 msgid "Not in this operation"
 msgstr "Brak w tej operacji"
@@ -2224,11 +2498,20 @@ msgstr "Brak w tej operacji"
 msgid "Not on the list: describe it below"
 msgstr "Nie ma go na liście: opisz poniżej"
 
+msgid "Not on this list"
+msgstr "Nie ma na tej liście"
+
+msgid "Not picked"
+msgstr "Nie pobrano"
+
 msgid "Not scheduled"
 msgstr "Niezaplanowane"
 
 msgid "Not set"
 msgstr "Nie ustawione"
+
+msgid "Not the next job. Start is blocked."
+msgstr "To nie jest następne zlecenie produkcyjne. Rozpoczęcie jest zablokowane."
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Zapas niedostępny do użycia. MRP i planowanie go nie uwzględniają, a kompletacja z niego nie pobiera."
@@ -2243,8 +2526,14 @@ msgstr "Notatki"
 msgid "Nothing has failed yet, so say why the units are rejected. All {0} unit(s) will be Rejected."
 msgstr "Żadna próbka nie jest jeszcze niezaliczona, więc podaj powód odrzucenia sztuk. Wszystkie {0} szt. zostaną oznaczone jako Odrzucone."
 
+msgid "Nothing is delivered, and the request leaves the board."
+msgstr "Nic nie zostanie dostarczone, a żądanie zniknie z tablicy."
+
 msgid "Nothing matches your search."
 msgstr "Nic nie pasuje do wyszukiwania."
+
+msgid "Nothing matches."
+msgstr "Nic nie pasuje."
 
 msgid "Nothing on this operation can be scrapped yet. Serials and batches show once they are issued."
 msgstr "Nic na tej operacji nie może jeszcze trafić na braki. Numery seryjne i partie produkcyjne pojawią się po wydaniu."
@@ -2295,8 +2584,14 @@ msgstr "W drodze"
 msgid "one combined lot · planned"
 msgstr "jedna połączona partia · zaplanowana"
 
+msgid "One less"
+msgstr "Jeden mniej"
+
 msgid "One less {label}"
 msgstr "Jeden mniej: {label}"
+
+msgid "One more"
+msgstr "Jeden więcej"
 
 msgid "One more {label}"
 msgstr "Jeden więcej: {label}"
@@ -2334,6 +2629,9 @@ msgstr "Otwórz kalendarz"
 
 msgid "Open ERP"
 msgstr "Otwórz ERP"
+
+msgid "Open item"
+msgstr "Otwarty artykuł"
 
 msgid "Open item image"
 msgstr "Otwórz zdjęcie artykułu"
@@ -2419,8 +2717,14 @@ msgstr "Brak w zapasie"
 msgid "Output lot"
 msgstr "Partia wyrobu"
 
+msgid "Outside limits"
+msgstr "Poza limitami"
+
 msgid "Overall result"
 msgstr "Wynik ogólny"
+
+msgid "Overdue"
+msgstr "Po terminie"
 
 msgid "Overdue PMs?"
 msgstr "Przeterminowane PM?"
@@ -2472,10 +2776,6 @@ msgstr "Klucze dostępu są wyłączone"
 msgid "Pause"
 msgstr "Wstrzymaj"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Pause {0} timer"
-msgstr "Wstrzymaj licznik: {0}"
-
 msgid "Pause {workType}"
 msgstr "Wstrzymaj {workType}"
 
@@ -2484,6 +2784,9 @@ msgstr "Wstrzymaj licznik: {workTypeLabel}"
 
 msgid "Pause maintenance"
 msgstr "Wstrzymaj utrzymanie ruchu"
+
+msgid "Pause reason"
+msgstr "Powód wstrzymania"
 
 msgid "Pending"
 msgstr "Oczekujące"
@@ -2500,6 +2803,9 @@ msgstr "Zdjęcie"
 msgid "Photo (optional)"
 msgstr "Zdjęcie (opcjonalnie)"
 
+msgid "Photo {number}: {label}"
+msgstr "Zdjęcie {number}: {label}"
+
 msgid "Photo {tileNumber}: {tileLabel}, {tileState}"
 msgstr "Zdjęcie {tileNumber}: {tileLabel}, {tileState}"
 
@@ -2515,6 +2821,7 @@ msgstr "Zdjęcia sztuki udostępniane zleceniu produkcyjnemu ERP."
 msgid "Pick"
 msgstr "Pobierz"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: round(m.required - m.issued)
 msgid "Pick {0}"
 msgstr "Pobierz {0}"
@@ -2530,6 +2837,9 @@ msgstr "Wybierz otwartą sztukę, aby wydać części."
 
 msgid "Pick an open unit to issue parts. Parts already in this unit can still be unconsumed."
 msgstr "Wybierz otwartą sztukę, aby wydać części. Części już wydane do tej sztuki można nadal cofnąć."
+
+msgid "Pick List"
+msgstr "Lista pobrania"
 
 msgid "Pick the job. It shows with no hours until you add some."
 msgstr "Wybierz zlecenie. Zostaje ono wyświetlone bez godzin, dopóki nie dodasz ich."
@@ -2548,6 +2858,11 @@ msgstr "Pobrane"
 
 msgid "Picked (short): {quantityPicked}{unitSuffix} of {quantityToPick}{unitSuffix}"
 msgstr "Pobrano (brak): {quantityPicked}{unitSuffix} z {quantityToPick}{unitSuffix}"
+
+#. placeholder {0}: pick.format(pick.count)
+#. placeholder {1}: pick.unit
+msgid "Picked {0}{1}"
+msgstr "Pobrano {0}{1}"
 
 #. placeholder {0}: selection.quantity
 msgid "Picked {0}{unitSuffix} {itemName}"
@@ -2613,11 +2928,17 @@ msgstr "Harmonogram PM wygasł"
 msgid "PNG or JPG, dark ink on a plain background"
 msgstr "PNG lub JPG, ciemny atrament na zwykłym tle"
 
+msgid "Position"
+msgstr "Pozycja"
+
 msgid "Press ? on any page to open this list. Shortcuts are ignored while you type in a field."
 msgstr "Naciśnij ? na dowolnej stronie, aby otworzyć tę listę. Skróty klawiszowe są ignorowane podczas wpisywania w polu."
 
 msgid "Press '/' for commands"
 msgstr "Naciśnij „/\" aby wyświetlić polecenia"
+
+msgid "Press '/' for commands or {mentionChar} to mention a part"
+msgstr "Naciśnij „/”, aby zobaczyć polecenia, lub {mentionChar}, aby wspomnieć o części"
 
 msgid "Prev"
 msgstr "Poprzedni"
@@ -2687,6 +3008,9 @@ msgstr "Urlop"
 
 msgid "Purchasing"
 msgstr "Zakupy"
+
+msgid "Purchasing has been asked for this part."
+msgstr "Zakupy otrzymały zapytanie o tę część."
 
 msgid "Quality"
 msgstr "Jakość"
@@ -2770,6 +3094,9 @@ msgstr "Przyjęcie unieważnione"
 msgid "Recent"
 msgstr "Ostatnie"
 
+msgid "Recent here"
+msgstr "Ostatnie tutaj"
+
 msgid "Recently used"
 msgstr "Ostatnio używane"
 
@@ -2843,6 +3170,9 @@ msgstr "Usuń z listy {0}"
 msgid "Remove {itemLabel} {0}"
 msgstr "Usuń z listy {itemLabel} {0}"
 
+msgid "Remove {name}"
+msgstr "Usuń {name} z listy"
+
 msgid "Remove authenticator app"
 msgstr "Usuń aplikację uwierzytelniającą"
 
@@ -2867,6 +3197,9 @@ msgstr "Usunięty podpis"
 msgid "Rename"
 msgstr "Zmień nazwę"
 
+msgid "Rental"
+msgstr "Wynajem"
+
 msgid "Reopen the subassembly and create a replacement unit"
 msgstr "Ponownie otwórz podzespół i utwórz zastępczą jednostkę"
 
@@ -2876,8 +3209,26 @@ msgstr "Do naprawy"
 msgid "Replacement"
 msgstr "Zamiennik"
 
+msgid "Replacement requested: {requested}"
+msgstr "Zażądano uzupełnienia: {requested}"
+
+msgid "Request"
+msgstr "Zamów"
+
+msgid "Request cancelled"
+msgstr "Żądanie anulowano"
+
+msgid "Request closed"
+msgstr "Żądanie zamknięto"
+
+msgid "Request dismissed"
+msgstr "Żądanie odrzucono"
+
 msgid "Request material"
 msgstr "Zamów materiał"
+
+msgid "Request purchase"
+msgstr "Zamów zakup"
 
 msgid "Require a 6-digit code from an authenticator app when signing in."
 msgstr "Wymaga 6-cyfrowego kodu z aplikacji uwierzytelniającej podczas logowania."
@@ -2900,8 +3251,20 @@ msgstr "Rozwiązanie"
 msgid "Resolve"
 msgstr "Rozwiąż"
 
+msgid "Resolved"
+msgstr "Rozpatrzono"
+
 msgid "Result"
 msgstr "Wynik"
+
+msgid "Results"
+msgstr "Wyniki"
+
+msgid "Results for {stepLabel}"
+msgstr "Wyniki dla: {stepLabel}"
+
+msgid "Results for this step come from the device. To redo a position, fire it again: its latest attempt counts."
+msgstr "Wyniki tego kroku pochodzą z urządzenia. Aby ponownie wykonać pozycję, dokręć ją ponownie: liczy się ostatnia próba."
 
 msgid "Results recorded: {done}"
 msgstr "Zapisane wyniki: {done}"
@@ -2963,6 +3326,12 @@ msgstr "Zapisany podpis"
 msgid "Saving {0}/{1}"
 msgstr "Zapisywanie {0}/{1}"
 
+msgid "Say who gets the replacement"
+msgstr "Wskaż, kto otrzyma zamiennik"
+
+msgid "Say why"
+msgstr "Podaj powód"
+
 msgid "Scan"
 msgstr "Skanuj"
 
@@ -2972,11 +3341,26 @@ msgstr "Skanuj {itemName}"
 msgid "Scan {partName}"
 msgstr "Skanuj {partName}"
 
+msgid "Scan a bin label to choose it"
+msgstr "Zeskanuj etykietę pojemnika, aby go wybrać"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Skanuj jednostkę śledzoną, aby dodać pierwszą kolumnę próby."
 
+msgid "Scan any item on the list to pick it."
+msgstr "Zeskanuj dowolny artykuł z listy, aby go pobrać."
+
+msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
+msgstr "Skanuj każdą sztukę, którą pobierasz. Trafi do zlecenia {job}: stanowisko nie ma nic do zeskanowania."
+
+msgid "Scan each one you take. It goes into {unit} on {job}: the station has nothing to scan."
+msgstr "Skanuj każdą sztukę, którą pobierasz. Trafi do {unit} w zleceniu {job}: stanowisko nie ma nic do zeskanowania."
+
 msgid "Scan in these parts first"
 msgstr "Najpierw zeskanuj te części"
+
+msgid "Scan it again."
+msgstr "Zeskanuj ponownie."
 
 msgid "Scan or enter a serial"
 msgstr "Skanuj lub wprowadź numer seryjny"
@@ -2999,8 +3383,26 @@ msgstr "Skanuj lub wybierz jednostkę śledzoną z tej partii, aby dodać ją ja
 msgid "Scan received"
 msgstr "Skan odebrany"
 
+msgid "Scan the batch label of each lot you take"
+msgstr "Skanuj etykietę partii produkcyjnej każdej partii, którą pobierasz"
+
+msgid "Scan the bin you take it from, or choose it below."
+msgstr "Zeskanuj pojemnik, z którego go bierzesz, lub wybierz go poniżej."
+
+msgid "Scan the bin you take it from, or choose it below. It is issued to {job}."
+msgstr "Zeskanuj pojemnik, z którego go bierzesz, lub wybierz go poniżej. Zostanie wydane na zlecenie {job}."
+
+msgid "Scan the next item to continue."
+msgstr "Zeskanuj następny artykuł, aby kontynuować."
+
 msgid "Scan the replacement serials and batches in."
 msgstr "Zeskanuj numery seryjne i partie produkcyjne zamienników."
+
+msgid "Scan the serial label of each one you take"
+msgstr "Skanuj etykietę numeru seryjnego każdej sztuki, którą pobierasz"
+
+msgid "Scan this label to start a unit for it"
+msgstr "Skanuj tę etykietę, aby rozpocząć pracę na tej sztuce."
 
 msgid "Scan this QR code with your authenticator app (e.g. Google Authenticator or 1Password), then enter the 6-digit code it shows."
 msgstr "Skanuj ten kod QR aplikacją uwierzytelniającą (np. Google Authenticator lub 1Password), a następnie wprowadź 6-cyfrowy kod, który wyświetla."
@@ -3048,10 +3450,13 @@ msgid "Scrapped"
 msgstr "Odrzucone"
 
 msgid "Scrapped. Grab replacements from the shelf."
-msgstr "Oddano na braki. Weź zamienniki z półki."
+msgstr "Oznaczono jako brak. Weź zamienniki z półki."
 
 msgid "Scrapped. The water spider is bringing replacements."
 msgstr "Oddano na braki. Osoba zaopatrująca linię przynosi zamienniki."
+
+msgid "Scrapping"
+msgstr "Odrzucanie"
 
 msgid "Scrapping serial {trackedEntityReadableId}"
 msgstr "Złomowanie numeru seryjnego {trackedEntityReadableId}"
@@ -3097,6 +3502,9 @@ msgstr "Szukaj operatorów"
 
 msgid "Search operators..."
 msgstr "Szukaj operatorów..."
+
+msgid "Search or scan a part, serial or batch"
+msgstr "Szukaj lub skanuj część, numer seryjny lub partię produkcyjną"
 
 msgid "Search parts, consumables and tools"
 msgstr "Szukaj części, materiałów eksploatacyjnych i narzędzi"
@@ -3193,11 +3601,18 @@ msgstr "Wyślij"
 msgid "Send to Carbon"
 msgstr "Wyślij do Carbon"
 
+msgid "Sent to purchasing"
+msgstr "Wysłano do zakupów"
+
 msgid "Separate lots"
 msgstr "Odrębne partie"
 
 msgid "Serial"
 msgstr "Seryjny"
+
+#. placeholder {0}: entity.readableId
+msgid "Serial {0}"
+msgstr "Numer seryjny {0}"
 
 msgid "Serial number"
 msgstr "Numer seryjny"
@@ -3225,6 +3640,9 @@ msgstr "Numery seryjne"
 msgid "Serialized"
 msgstr "Serializowany"
 
+msgid "Serials and batches in {binName}"
+msgstr "Numery seryjne i partie produkcyjne, lokalizacja {binName}"
+
 msgid "Service"
 msgstr "Usługa"
 
@@ -3236,6 +3654,9 @@ msgstr "Szczegóły zlecenia serwisowego"
 
 msgid "Session locked"
 msgstr "Sesja zablokowana"
+
+msgid "Set {typed}"
+msgstr "Ustaw {typed}"
 
 msgid "Set Clock Out"
 msgstr "Ustaw zakończenie pracy"
@@ -3264,6 +3685,9 @@ msgstr "Ustawienie"
 msgid "Setup, timer running"
 msgstr "Przezbrojenie, licznik działa"
 
+msgid "Shelf short"
+msgstr "Brak na półce"
+
 msgid "short"
 msgstr "krótkie"
 
@@ -3290,6 +3714,10 @@ msgstr "Pokaż skróty klawiaturowe"
 
 msgid "Show legend"
 msgstr "Pokaż legendę"
+
+#. placeholder {0}: shown.length - limit
+msgid "Show more ({0} hidden)"
+msgstr "Pokaż więcej (ukrytych: {0})"
 
 msgid "Shuffle"
 msgstr "Tasuj"
@@ -3380,10 +3808,6 @@ msgstr "Start"
 msgid "Start {0}"
 msgstr "Rozpocznij {0}"
 
-#. placeholder {0}: workTypeLabels[workType]
-msgid "Start {0} timer"
-msgstr "Uruchom licznik: {0}"
-
 msgid "Start {workType}"
 msgstr "Uruchom {workType}"
 
@@ -3392,6 +3816,12 @@ msgstr "Uruchom licznik: {workTypeLabel}"
 
 msgid "Start a correction?"
 msgstr "Rozpocząć korektę?"
+
+msgid "Start anyway"
+msgstr "Mimo to rozpocznij"
+
+msgid "Start before earlier steps are finished?"
+msgstr "Rozpocząć przed zakończeniem wcześniejszych kroków?"
 
 msgid "Start clock"
 msgstr "Uruchom zegar"
@@ -3411,6 +3841,9 @@ msgstr "Uruchom lub wstrzymaj operację"
 msgid "Start work"
 msgstr "Rozpocznij pracę"
 
+msgid "Starting camera"
+msgstr "Uruchamianie kamery"
+
 msgid "Station"
 msgstr "Stanowisko"
 
@@ -3419,6 +3852,9 @@ msgstr "Użytkownik stacji"
 
 msgid "Station: {stationName}"
 msgstr "Stacja: {stationName}"
+
+msgid "Stations on the line"
+msgstr "Stanowiska na linii"
 
 msgid "stations short"
 msgstr "stanowiska z brakami"
@@ -3439,14 +3875,26 @@ msgstr "Zostań na tej stronie"
 msgid "step {stepNumber}: {name}"
 msgstr "krok {stepNumber}: {name}"
 
+msgid "Step Records"
+msgstr "Rekordy Kroków"
+
 msgid "Steps"
 msgstr "Kroki"
 
 msgid "Steps are missing"
 msgstr "Brakuje kroków"
 
+msgid "Stock added"
+msgstr "Dodano zapas"
+
+msgid "Stock at this location"
+msgstr "Zapas w tej lokalizacji"
+
 msgid "Stock at:"
 msgstr "Stan magazynowy w:"
+
+msgid "Stock that came by transfer, or was missing from the count. It is added to the bin, then delivered from there."
+msgstr "Zapas, który przyszedł przesunięciem lub brakował przy inwentaryzacji. Jest dodawany do pojemnika, a następnie dostarczany z niego."
 
 msgid "Storage Unit"
 msgstr "Jednostka magazynowa"
@@ -3511,6 +3959,9 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
+msgid "Take {label} off"
+msgstr "Zdejmij {label}"
+
 msgid "Take a photo for: {missingPhotoLabels}"
 msgstr "Zrób zdjęcie dla: {missingPhotoLabels}"
 
@@ -3526,8 +3977,26 @@ msgstr "Wykonano"
 msgid "Takes the work center offline"
 msgstr "Wyłącza stanowisko robocze"
 
+msgid "Taking {total} {unit}"
+msgstr "Pobieranie: {total} {unit}"
+
+msgid "Taking {total} of {requested} {unit}"
+msgstr "Pobieranie: {total} z {requested} {unit}"
+
 msgid "Tap a day to add time to {selectedLabel}. Drag the lower edge of a bar to change its hours."
 msgstr "Kliknij dzień, aby dodać czas do {selectedLabel}. Przeciągnij dolną krawędź paska, aby zmienić liczbę godzin."
+
+msgid "Tap a part to add it. Tap again for one more."
+msgstr "Dotknij części, aby ją dodać. Dotknij ponownie, aby dodać jeszcze jedną."
+
+msgid "Tap or scan to continue"
+msgstr "Dotknij lub zeskanuj, aby kontynuować"
+
+msgid "Tap the ruined parts"
+msgstr "Dotknij zepsutych części"
+
+msgid "Tap what is ruined and say why."
+msgstr "Wskaż uszkodzone elementy i podaj powód."
 
 msgid "Text color"
 msgstr "Kolor tekstu"
@@ -3535,8 +4004,26 @@ msgstr "Kolor tekstu"
 msgid "Text size"
 msgstr "Rozmiar tekstu"
 
+msgid "That bin does not hold this part"
+msgstr "Ten pojemnik nie zawiera tej części"
+
+msgid "That is all that was asked for"
+msgstr "To wszystko, o co poproszono"
+
+msgid "That label is not a serial or batch of this part in a warehouse bin here"
+msgstr "Ta etykieta nie jest numerem seryjnym ani partią produkcyjną tej części w pojemniku magazynowym tutaj"
+
+msgid "That lot"
+msgstr "Ta partia"
+
 msgid "The accent color used across Carbon."
 msgstr "Kolor akcentu używany w Carbon."
+
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
+msgstr "Przeglądarka zablokowała kamerę. Zezwól na dostęp do kamery na pasku adresu i spróbuj ponownie lub zamiast tego wybierz plik."
+
+msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
+msgstr "Kamera nie przesyła obrazu. Odłącz ją, podłącz ponownie i spróbuj jeszcze raz albo wybierz plik."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "Zmiana i jej przyczyna są przechowywane w historii arkusza czasu."
@@ -3544,12 +4031,21 @@ msgstr "Zmiana i jej przyczyna są przechowywane w historii arkusza czasu."
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "Ukończona ilość dla tej operacji jest mniejsza niż wymagana ilość {targetQuantity}."
 
+msgid "The database is not available right now. Try again in a moment."
+msgstr "Baza danych nie jest teraz dostępna. Spróbuj ponownie za chwilę."
+
 msgid "The date is before the entry window. The reason is kept with the entry."
 msgstr "Data jest przed oknem wpisu. Przyczyna jest przechowywana razem z wpisem."
 
 #. placeholder {0}: inspection.lotSize
 msgid "The entire lot of {0} will be rejected as non-conforming — {passes} sampled pass(es) and {fails} failure(s) so far. Route the units below to scrap or rework, or record the verdict only."
 msgstr "Cała partia {0} będzie odrzucona jako niezgodna — {passes} próbka(e) zgodna(ych) i {fails} niepowodzenie(e) do tej pory. Kieruj sztuki poniżej do braków lub poprawki, lub zapisz wyrok tylko."
+
+msgid "The feeder brings it, and nothing is issued from a bin."
+msgstr "Podajnik go dostarcza, a z pojemnika nic nie jest wydawane."
+
+msgid "The feeder brings it, and nothing is issued from a bin. Scan it in when it arrives."
+msgstr "Podajnik go dostarcza, a z pojemnika nic nie jest wydawane. Skanuj go, gdy dotrze."
 
 #. placeholder {0}: inspection.lotSize
 msgid "The inspection failed: {passes} sample(s) passed and {fails} failed. All {0} unit(s) will be Rejected."
@@ -3560,6 +4056,9 @@ msgstr "Kontrola zostanie oznaczona jako Zaliczona, a jej sztuki zostaną oznacz
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "Kontrola zostanie oznaczona jako Zaliczona. Jej sztuki zostaną oznaczone jako Dostępne, z wyjątkiem tych, które nie zaliczyły próbki ({fails}) — te pozostaną Odrzucone."
+
+msgid "the job"
+msgstr "zlecenie"
 
 msgid "The job is closed"
 msgstr "Zlecenie jest zamknięte"
@@ -3585,6 +4084,12 @@ msgstr "Partia będzie oznaczona jako zaliczona i {remaining} pozostałych sztuk
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Partia będzie nadal dyspozycjonowana, ale nie można utworzyć NCR, dopóki nie zostanie skonfigurowany co najmniej jeden typ problemu."
 
+msgid "The result shows here as soon as it is recorded."
+msgstr "Wynik pojawi się tutaj zaraz po zapisaniu."
+
+msgid "The serial lookup failed. Try again."
+msgstr "Wyszukiwanie numeru seryjnego nie powiodło się. Spróbuj ponownie."
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "Czasomierz i zakończenie są wspólne dla wszystkich {0} zleceń produkcyjnych. Kroki, materiały i pliki tutaj należą do tego zlecenia produkcyjnego."
@@ -3594,6 +4099,9 @@ msgstr "Wartości naruszają regułę dla tego rekordu."
 
 msgid "The values break the rule \"{constraint}\"."
 msgstr "Wartości naruszają regułę „{constraint}\"."
+
+msgid "The water spider is bringing {requested} to replace scrap."
+msgstr "Goniec materiałowy przynosi {requested}, aby zastąpić braki."
 
 msgid "Their views were removed from this step. They stay with the record."
 msgstr "Ich widoki usunięto z tego kroku. Pozostają w rekordzie."
@@ -3625,6 +4133,9 @@ msgstr "Na specyfikacji materiałowej znajdują się materiały śledzone po num
 msgid "These items still have material to pick. Finishing now marks the list Partial."
 msgstr "Te pozycje mają jeszcze materiał do wybrania. Zakończenie teraz oznaczy listę jako Częściowa."
 
+msgid "These steps are not finished yet:"
+msgstr "Te kroki nie są jeszcze zakończone:"
+
 msgid "This batch has no work instructions."
 msgstr "Ta partia produkcyjna nie ma instrukcji roboczych."
 
@@ -3633,6 +4144,9 @@ msgstr "Ta przeglądarka stanie się wspólnym terminalem. Aby z niego wyjść, 
 
 msgid "This browser is a console terminal for another company."
 msgstr ""
+
+msgid "This closes and your timer stops in {seconds} seconds unless you answer."
+msgstr "Zostanie zamknięte, a licznik czasu zatrzyma się za {seconds} s, jeśli nie odpowiesz."
 
 msgid "This information will be visible to all users, so be careful what you share."
 msgstr "Te informacje będą widoczne dla wszystkich użytkowników, więc uważaj, co udostępniasz."
@@ -3646,8 +4160,14 @@ msgstr "Ten plan kontroli nie ma instrukcji roboczych."
 msgid "This is a pass / fail check. Press P or F."
 msgstr "To jest kontrola zgodny / niezgodny. Naciśnij P lub F."
 
+msgid "This isn't the next job"
+msgstr "To nie jest następne zlecenie produkcyjne"
+
 msgid "This job"
 msgstr "To zlecenie"
+
+msgid "This job does not list it. When it is delivered, it is added to the job as an extra part."
+msgstr "To zlecenie nie zawiera tej pozycji. Po dostarczeniu zostanie dodana do zlecenia jako dodatkowa część."
 
 msgid "This job does not use that part"
 msgstr "To zlecenie produkcyjne nie używa tej części"
@@ -3658,14 +4178,26 @@ msgstr "To zlecenie produkcyjne nie ma stawki rozliczeniowej. Poproś biuro, aby
 msgid "This job has no operations"
 msgstr "To zlecenie produkcyjne nie ma operacji"
 
+msgid "This job is paused"
+msgstr "To zlecenie jest wstrzymane"
+
 msgid "This label does not belong to a unit in this company"
 msgstr "Ta etykieta nie należy do sztuki w tej firmie"
+
+msgid "This list is closed"
+msgstr "Ta lista jest zamknięta"
 
 msgid "This lot is expired and can't be picked."
 msgstr "Ta partia wygasła i nie można jej pobrać."
 
 msgid "This marks the dispatch as completed."
 msgstr "To oznacza Zlecenie utrzymania ruchu jako zakończone."
+
+msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
+msgstr "Ta strona nie może używać kamery. Musi być udostępniana przez HTTPS. Zamiast tego wybierz plik."
+
+msgid "This part is not kept in stock. Bring it, then resolve the request."
+msgstr "Tej części nie utrzymuje się w zapasie. Przynieś ją, a następnie rozwiąż żądanie."
 
 msgid "This part was made to order. Scrapping it can reopen its routing to make a replacement."
 msgstr "Ta część została wyprodukowana na zamówienie. Jej skierowanie do braku może ponownie otworzyć jej marszrutę, aby stworzyć zamiennik."
@@ -3675,6 +4207,15 @@ msgstr "Ta część będzie skierowana do braku ze zapasów. Jej wymaganie pozos
 
 msgid "This posts the job's time. The job can no longer change."
 msgstr "To zaksięguje czas zlecenia. Zlecenie nie może się już zmienić."
+
+msgid "This request is no longer on the board."
+msgstr "To żądanie nie jest już na tablicy."
+
+msgid "This request names no unit, so it is scanned in at the station. Bring it from one of these bins, then resolve the request."
+msgstr "Ta prośba nie podaje jednostki, więc skanuje się ją na stanowisku. Przynieś ją z jednego z tych pojemników, a potem rozwiąż prośbę."
+
+msgid "This request was closed while you had it open."
+msgstr "To żądanie zostało zamknięte, gdy było otwarte."
 
 msgid "This sample was removed"
 msgstr "Ta próbka została usunięta"
@@ -3754,6 +4295,12 @@ msgstr "Przełącz pasek boczny"
 
 msgid "Tools"
 msgstr "Narzędzia"
+
+msgid "Tools and fixtures are lent, not used up. Bring it from one of these bins, then resolve the request. Nothing is issued to the job."
+msgstr "Narzędzia i przyrządy obróbkowe są wypożyczane, a nie zużywane. Przynieś je z jednego z tych pojemników, a następnie rozwiąż żądanie. Nic nie zostanie wydane na zlecenie."
+
+msgid "Tools and fixtures are lent: the feeder brings it, and nothing is issued to the job."
+msgstr "Narzędzia i przyrządy obróbkowe są wypożyczane: podajnik je przywiezie, a na zlecenie nic nie zostanie wydane."
 
 msgid "Top to Bottom"
 msgstr "Od góry do dołu"
@@ -3866,6 +4413,9 @@ msgstr "Nieznany przyrząd pomiarowy"
 msgid "Unknown part"
 msgstr "Nieznana część"
 
+msgid "Unknown requester"
+msgstr "Nieznany zgłaszający"
+
 msgid "Unlock"
 msgstr "Odblokuj"
 
@@ -3903,6 +4453,9 @@ msgstr "Bez tytułu"
 
 msgid "Up next"
 msgstr "Następnie"
+
+msgid "Up to {max}"
+msgstr "Do {max}"
 
 msgid "Up to {maxAllocatable} unit(s) can be allocated; the rest is recorded without a posting."
 msgstr "Do {maxAllocatable} jednostek(i) można przydzielić; reszta jest rejestrowana bez księgowania."
@@ -3974,6 +4527,9 @@ msgstr "Zweryfikuj"
 msgid "View"
 msgstr "Wyświetl"
 
+msgid "View file"
+msgstr "Wyświetl plik"
+
 msgid "View maintenance dispatch"
 msgstr "Wyświetl zlecenie utrzymania ruchu"
 
@@ -3983,11 +4539,23 @@ msgstr "Wyświetl lub otwórz"
 msgid "View Traceability"
 msgstr "Wyświetl identyfikowalność"
 
+msgid "Wait for the files to upload"
+msgstr "Poczekaj na przesłanie plików"
+
 msgid "Wait for the photo to upload"
 msgstr "Poczekaj na przesłanie zdjęcia"
 
 msgid "Waiting"
 msgstr "Oczekuje"
+
+msgid "Waiting for a result"
+msgstr "Oczekiwanie na wynik"
+
+msgid "Waiting for the device"
+msgstr "Oczekiwanie na urządzenie"
+
+msgid "Waiting on"
+msgstr "Oczekuje na"
 
 msgid "Warranty"
 msgstr "Gwarancja"
@@ -3995,11 +4563,17 @@ msgstr "Gwarancja"
 msgid "Water spider"
 msgstr "Osoba zaopatrująca linię"
 
+msgid "Water spider brings it"
+msgstr "Przyniesie osoba zaopatrująca linię"
+
 msgid "We've emailed you a sign-in link and a 6-digit code. Follow the link, or enter the code here."
 msgstr "Wysłaliśmy Ci link logowania i 6-cyfrowy kod. Kliknij link lub wpisz kod tutaj."
 
 msgid "What do you need?"
 msgstr "Czego potrzebujesz?"
+
+msgid "What failed, e.g. screw cross-threaded"
+msgstr "Co nie przeszło, np. śruba nagwintowana krzywo"
 
 msgid "What is {translatedTerm}?"
 msgstr "Co to jest {translatedTerm}?"
@@ -4009,6 +4583,15 @@ msgstr "Kiedy"
 
 msgid "Whole batch"
 msgstr "Całą partię produkcyjną"
+
+msgid "Why"
+msgstr "Powód"
+
+msgid "Why are you pausing?"
+msgstr "Dlaczego wstrzymujesz?"
+
+msgid "Why isn't this needed? Not needed any more, a duplicate…"
+msgstr "Dlaczego nie jest potrzebne? Już niepotrzebne, duplikat…"
 
 msgid "Winding"
 msgstr "Zygzak"
@@ -4039,6 +4622,9 @@ msgstr "Napisz notatkę…"
 
 msgid "Yes"
 msgstr "Tak"
+
+msgid "Yes, I'm still working"
+msgstr "Tak, nadal pracuję"
 
 msgid "You can still start this operation."
 msgstr "Możesz nadal rozpocząć tę operację."
@@ -4082,6 +4668,9 @@ msgstr "Twoje zdjęcie"
 msgid "Your profile could not be loaded."
 msgstr "Twój profil nie mógł zostać załadowany."
 
+msgid "Your session has ended. Sign in again."
+msgstr "Twoja sesja wygasła. Zaloguj się ponownie."
+
 msgid "Your session was locked after inactivity."
 msgstr "Twoja sesja została zablokowana z powodu nieaktywności."
 
@@ -4091,3 +4680,6 @@ msgstr "Twój podpis"
 #. placeholder {0}: peopleStation.name
 msgid "Your station: {0}"
 msgstr "Twoja stacja: {0}"
+
+msgid "Your timer is running, but this screen has not been used for {timeoutMinutes} minutes."
+msgstr "Licznik czasu działa, ale przez {timeoutMinutes} min nie używano tego ekranu."

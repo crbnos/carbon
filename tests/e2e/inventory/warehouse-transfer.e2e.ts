@@ -4,7 +4,7 @@
 
 import { test } from "../test.ts";
 
-test.describe("inventory.warehouse-transfer", { session: "user" }, () => {
+test.describe("inventory.warehouse-transfer", () => {
   test("stock is shipped from one location and received at another", async ({
     carbon
   }) => {

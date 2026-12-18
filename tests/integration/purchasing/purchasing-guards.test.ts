@@ -41,7 +41,11 @@ test("a delete that fails leaves the approval requests pending", async ({
     purchaseOrderIds: [f.ids.order]
   });
 
-  expect(result.error).not.toBeNull();
+  expect(result).toBeRefused({
+    category: "conflict",
+    message:
+      'Failed to delete purchase orders: It is still used by a "purchaseInvoiceLine" record; remove that first.'
+  });
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 });
@@ -56,7 +60,7 @@ test("closing cancels the pending approval requests", async ({ db }) => {
     { purchaseOrderId: f.ids.order }
   );
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect((await f.order())?.status).toBe("Closed");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Cancelled"]);
 });
@@ -73,7 +77,7 @@ test("only the requester or an approver reopens an order in approval", async ({
     f.contextAs("someone-else"),
     { purchaseOrderId: f.ids.order, status: "Draft" }
   );
-  expect(refused.error).toMatchObject({ category: "forbidden" });
+  expect(refused).toBeRefused({ category: "forbidden" });
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 
@@ -81,7 +85,7 @@ test("only the requester or an approver reopens an order in approval", async ({
     purchaseOrderId: f.ids.order,
     status: "Draft"
   });
-  expect(reopened.error).toBeNull();
+  expect(reopened).toBeOk();
   expect((await f.order())?.status).toBe("Draft");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Cancelled"]);
 });
@@ -101,7 +105,7 @@ test("an approval request of another company is not found", async ({ db }) => {
     }
   );
 
-  expect(result.error).toMatchObject({ category: "notFound" });
+  expect(result).toBeRefused({ category: "notFound" });
   expect((await f.order())?.status).toBe("Needs Approval");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 });
@@ -120,7 +124,7 @@ test("only an approver of the order's tier decides", async ({ db }) => {
       decision: "Rejected"
     }
   );
-  expect(refused.error).toMatchObject({ category: "forbidden" });
+  expect(refused).toBeRefused({ category: "forbidden" });
   expect((await f.requests()).map((r) => r.status)).toEqual(["Pending"]);
 
   const decided = await purchasing.decidePurchaseOrderApproval(
@@ -131,7 +135,7 @@ test("only an approver of the order's tier decides", async ({ db }) => {
       decision: "Rejected"
     }
   );
-  expect(decided.error).toBeNull();
+  expect(decided).toBeOk();
   expect((await f.order())?.status).toBe("Rejected");
   expect((await f.requests()).map((r) => r.status)).toEqual(["Rejected"]);
 });
@@ -145,8 +149,8 @@ test("an order the approval rule covers goes to approval on finalize", async ({
     { purchaseOrderId: f.ids.order }
   );
 
-  expect(result.error).toBeNull();
-  expect(result.data?.needsApproval).toBe(true);
+  expect(result).toBeOk();
+  expect(result.unwrap().needsApproval).toBe(true);
   expect((await f.order())?.status).toBe("Needs Approval");
   const requests = await f.requests();
   expect(requests.map((r) => r.status)).toEqual(["Pending"]);
@@ -178,7 +182,7 @@ test("an approval request that cannot be opened leaves the order unreleased", as
     { purchaseOrderId: f.ids.order }
   );
 
-  expect(result.error).toMatchObject({ category: "internal" });
+  expect(result).toBeRefused({ category: "internal" });
   expect((await f.order())?.status).toBe("Draft");
   expect(await f.requests()).toEqual([]);
 });
@@ -195,7 +199,7 @@ test("a planning order skips approval only when the company allows it", async ({
     kept.contextAs("system"),
     { purchaseOrderId: kept.ids.order }
   );
-  expect(result.data?.needsApproval).toBe(true);
+  expect(result.unwrap().needsApproval).toBe(true);
   expect((await kept.order())?.status).toBe("Needs Approval");
 
   const skipped = await createBuyer(db, {
@@ -209,7 +213,9 @@ test("a planning order skips approval only when the company allows it", async ({
   );
   // Past the gate it renders and stores the PDF, which this fixture company
   // is not set up for; the gate is what is under test.
-  expect(skippedResult.data?.needsApproval).not.toBe(true);
+  expect(skippedResult.isOk() && skippedResult.value.needsApproval).not.toBe(
+    true
+  );
   expect((await skipped.order())?.status).toBe("To Receive and Invoice");
   expect(await skipped.requests()).toEqual([]);
 });
@@ -234,7 +240,7 @@ test("a header update writes only header fields, and not on a completed order", 
       createdFromPlanning: true
     } as never
   );
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await header(buyer)).toEqual({
     status: "Draft",
     createdFromPlanning: false,
@@ -246,7 +252,7 @@ test("a header update writes only header fields, and not on a completed order", 
     completed.contextAs("system"),
     { id: completed.ids.order, supplierReference: "REF-2" }
   );
-  expect(completedResult.error).toMatchObject({ category: "rule" });
+  expect(completedResult).toBeRefused({ category: "rule" });
   expect((await header(completed))?.supplierReference).toBeNull();
 });
 
@@ -268,7 +274,7 @@ test("a supplier bank account takes only its own columns from the body", async (
       createdAt: "2001-01-01T00:00:00Z"
     }
   );
-  expect(created.error).toBeNull();
+  expect(created).toBeOk();
 
   const row = await db
     .selectFrom("supplierBankAccount")
@@ -292,7 +298,7 @@ test("a supplier bank account takes only its own columns from the body", async (
       isPrimary: true
     }
   );
-  expect(updated.error).toBeNull();
+  expect(updated).toBeOk();
   const after = await db
     .selectFrom("supplierBankAccount")
     .select(["isPrimary"])

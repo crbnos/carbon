@@ -362,6 +362,12 @@ export async function assignUnattributedMachineTime(
           error: "Cannot modify a locked job. Reopen it first."
         };
       }
+      if (refusal === "Paused") {
+        return {
+          data: null,
+          error: "Cannot add machine time to a paused job. Resume it first."
+        };
+      }
       if (refusal) return { data: null, error: `The operation is ${refusal}` };
 
       const event = await trx

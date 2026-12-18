@@ -106,8 +106,10 @@ export const WORK_CENTERS = [
   }
 ];
 
-// Link work centers to processes. Most cells are capable of several — the
-// integration cell in particular absorbs subassembly work when it is idle.
+/**
+ * Link work centers to processes. Most cells are capable of several — the
+ * integration cell in particular absorbs subassembly work when it is idle.
+ */
 export const WORK_CENTER_PROCESS_LINKS: Array<[string, string]> = [
   ["CNC Mill Cell", "CNC Machining"],
   ["CNC Mill Cell", "Sheet Metal Fabrication"],
@@ -156,8 +158,10 @@ export const PLANT: PlantSpec = {
   timezone: "America/New_York"
 };
 
-// Three shifts — an automation shop running near-continuous cells, unlike the
-// two-shift aerospace story.
+/**
+ * Three shifts — an automation shop running near-continuous cells, unlike the
+ * two-shift aerospace story.
+ */
 export const SHIFTS: ShiftSpec[] = [
   {
     name: "First Shift",
@@ -202,8 +206,10 @@ export const WAREHOUSES: WarehouseSpec[] = [
 
 export const STORAGE_TYPES = ["Shelf", "Bin", "Rack", "Quarantine"];
 
-// Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
-// error, so the racking rows are listed rather than generated.
+/**
+ * Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
+ * error, so the racking rows are listed rather than generated.
+ */
 export const SHELVES: ShelfSpec[] = [
   { name: "Aisle-A", warehouse: "Main", storageType: "Rack" },
   { name: "A1-L1", warehouse: "Main", storageType: "Bin", parent: "Aisle-A" },
@@ -230,8 +236,10 @@ export const PRINTER_ROUTE: PrinterRouteSpec = {
   printerUrl: "http://192.168.10.42:9100"
 };
 
-// Contractors are individuals who reference a supplierContact for their
-// identity, so they need an agency supplier to hang off.
+/**
+ * Contractors are individuals who reference a supplierContact for their
+ * identity, so they need an agency supplier to hang off.
+ */
 export const CONTRACTOR_AGENCY: ContractorAgencySpec = {
   name: "Keystone Technical Staffing",
   type: "Services",
@@ -496,7 +504,7 @@ export const SUPPLIER_CONTACTS = [
   }
 ];
 
-// Supplier processes for the contract manufacturer
+/** Supplier processes for the contract manufacturer */
 export const SUPPLIER_PROCESSES = [
   { supplier: "Kappa Contract Machining", process: "CNC Machining" },
   {
@@ -775,7 +783,7 @@ export const NO_QUOTE_REASONS = [
   "Strategic Hold"
 ];
 
-// Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date).
+/** Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date). */
 export const HOLIDAYS: HolidaySpec[] = [
   { name: "Founders Day", dateOffset: 40 },
   { name: "Automation Expo Shutdown", dateOffset: 100 },
@@ -790,8 +798,10 @@ export const TAGS: TagSpec[] = [
   { name: "Calibrated", table: "tool" }
 ];
 
-// Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
-// Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+/**
+ * Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
+ * Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+ */
 export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
   substances: [
     { name: "Polyoxymethylene", code: "POM" },

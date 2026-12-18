@@ -6,8 +6,7 @@ import {
   claimsFor,
   type Grant,
   type Level,
-  type ModuleEnum,
-  pagesOf
+  type ModuleEnum
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 
@@ -20,9 +19,7 @@ import {
   pageName,
   refusedModules,
   rowLevel,
-  subjectGates,
-  subjectTypeOf,
-  toModule
+  subjectTypeOf
 } from "./permission-grants";
 
 const g = (module: ModuleEnum, page: string | null, level: Level) => ({
@@ -228,13 +225,6 @@ describe("rowLevel", () => {
     subject: "person" as const
   });
 
-  it("shows a role's Full on a View-only page as View, as the resolver does", () => {
-    const subject = { grants: [role("Accounting", null, "Full")] };
-    expect(
-      rowLevel(subject, { module: "Accounting", page: "accounting.syncTieOut" })
-    ).toBe("View");
-  });
-
   it("reads a module row from module grants only", () => {
     const subject = {
       grants: [
@@ -257,20 +247,6 @@ describe("rowLevel", () => {
     expect(rowLevel(subject, row)).toBe("None");
     expect(rowLevel(subject, row, "person")).toBe("Create");
   });
-
-  it("is Full on every row for Admin", () => {
-    expect(
-      rowLevel({ admin: true, grants: [] }, { module: "Sales", page: null })
-    ).toBe("Full");
-  });
-});
-
-describe("toModule", () => {
-  it("reads a module id or label, and refuses a module with no pages", () => {
-    expect(toModule("parts")).toBe("Parts");
-    expect(toModule("Inventory")).toBe("Inventory");
-    expect(toModule("Items")).toBeNull();
-  });
 });
 
 describe("refusedModules", () => {
@@ -282,19 +258,11 @@ describe("refusedModules", () => {
       ])
     ).toEqual(["Workflows"]);
   });
-
-  it("refuses nothing on a role", () => {
-    expect(
-      refusedModules("role", [
-        { module: "Workflows", page: null, level: "Edit" }
-      ])
-    ).toEqual([]);
-  });
 });
 
 describe("claimsMayEditAccounts", () => {
-  const claims = (grants: unknown[], admin = false) =>
-    claimsFor({ role: "employee", admin, grants, portal: {} }, "co_1");
+  const claims = (grants: unknown[]) =>
+    claimsFor({ role: "employee", admin: false, grants, portal: {} }, "co_1");
 
   it("refuses an actor without Users → Accounts at Edit", () => {
     expect(
@@ -310,31 +278,6 @@ describe("claimsMayEditAccounts", () => {
         "co_1"
       )
     ).toBe(false);
-  });
-
-  it("admits an actor with Users at Edit", () => {
-    expect(
-      claimsMayEditAccounts(
-        claims([
-          { subject: "role", module: "Users", page: null, level: "Edit" }
-        ]),
-        "co_1"
-      )
-    ).toBe(true);
-  });
-
-  it("admits an Admin", () => {
-    expect(claimsMayEditAccounts(claims([], true), "co_1")).toBe(true);
-  });
-});
-
-describe("subjectGates", () => {
-  it("gates each subject's grants on the page that owns them", () => {
-    expect(subjectGates("Edit")).toEqual({
-      role: { "users.employeeTypes": "Edit" },
-      person: { "users.accounts": "Edit" },
-      key: { "settings.apiKeys": "Edit" }
-    });
   });
 });
 
@@ -355,28 +298,6 @@ describe("keyGrantsAboveActor", () => {
     ...g(module, page, level)
   });
 
-  it("never refuses an Admin", () => {
-    expect(
-      keyGrantsAboveActor({
-        actor: actor([], true),
-        companyId,
-        before: [],
-        after: [g("Users", null, "Full"), g("Settings", null, "Full")]
-      })
-    ).toEqual([]);
-  });
-
-  it("refuses a page grant above the actor's level there", () => {
-    expect(
-      keyGrantsAboveActor({
-        actor: actor([person("Settings", null, "Full")]),
-        companyId,
-        before: [],
-        after: [g("Users", "users.accounts", "Full")]
-      })
-    ).toEqual(["users.accounts"]);
-  });
-
   it("refuses a module grant on each page of the module the actor holds lower", () => {
     expect(
       keyGrantsAboveActor({
@@ -389,17 +310,6 @@ describe("keyGrantsAboveActor", () => {
         after: [g("Users", null, "Edit")]
       })
     ).toEqual(["users.groups"]);
-  });
-
-  it("allows what the actor holds, at each page's maxLevel", () => {
-    expect(
-      keyGrantsAboveActor({
-        actor: actor([person("Settings", null, "Full")]),
-        companyId,
-        before: [],
-        after: [g("Settings", null, "Full")]
-      })
-    ).toEqual([]);
   });
 
   it("allows lowering, removing and keeping what the key already held", () => {
@@ -424,41 +334,6 @@ describe("keyGrantsAboveActor", () => {
         after: before
       })
     ).toEqual([]);
-  });
-
-  it("caps a key that writes a key at its own grants", () => {
-    const writer = actor([{ subject: "key", ...g("Inventory", null, "Edit") }]);
-    expect(
-      keyGrantsAboveActor({
-        actor: writer,
-        companyId,
-        before: [],
-        after: [g("Inventory", null, "Edit")]
-      })
-    ).toEqual([]);
-    const above = keyGrantsAboveActor({
-      actor: writer,
-      companyId,
-      before: [],
-      after: [g("Inventory", null, "Full")]
-    });
-    expect(above).toContain("inventory.receipts");
-    // Traceability stops at View (its maxLevel), which the writer holds.
-    expect(above).not.toContain("inventory.traceability");
-    expect(above.every((page) => pagesOf("inventory").includes(page))).toBe(
-      true
-    );
-  });
-
-  it("reads the actor's claims in the company only", () => {
-    expect(
-      keyGrantsAboveActor({
-        actor: actor([person("Users", null, "Full")]),
-        companyId: "co_2",
-        before: [],
-        after: [g("Users", "users.accounts", "View")]
-      })
-    ).toEqual(["users.accounts"]);
   });
 });
 

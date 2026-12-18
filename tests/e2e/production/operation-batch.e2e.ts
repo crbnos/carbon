@@ -20,7 +20,7 @@ async function assemblyJob(
   return { part, job, operation };
 }
 
-test.describe("production.operation-batch", { session: "user" }, () => {
+test.describe("production.operation-batch", () => {
   test("two jobs' operations are run as one batch, and each job's parts are put in stock", async ({
     carbon
   }) => {

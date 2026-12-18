@@ -5,6 +5,7 @@
 // Documents a company receives, ships, invoices and pays, posted through the
 // app's own postings.
 
+import { sql } from "kysely";
 import {
   postInventoryAdjustment,
   postReceipt,
@@ -17,14 +18,15 @@ import {
   postSalesInvoice
 } from "~/modules/invoicing/invoicing.service";
 import { invokePosting, invokeCreate } from "~/modules/shared/shared.service";
-import { type Company, seed, USER, unwrap } from "./company";
+import { type Company, seedBatch, USER, unwrap } from "./company";
 import { handlesOf } from "./handles";
 
-/** Puts `quantity` parts on hand at `locationId` with a positive adjustment. */
+/** Puts `quantity` parts on hand at `locationId`, in `storageUnitId` when given, with a positive adjustment. */
 export async function stockPart(
   f: Company,
   quantity: number,
-  locationId: string = f.locationId
+  locationId: string = f.locationId,
+  storageUnitId?: string
 ) {
   unwrap(
     await invokePosting(
@@ -34,6 +36,7 @@ export async function stockPart(
         adjustmentType: "Positive Adjmt.",
         itemId: f.partId,
         locationId,
+        storageUnitId,
         quantity
       },
       postInventoryAdjustment
@@ -65,7 +68,7 @@ export async function draftReceiptFromPurchaseOrder(
   unitPrice = 10
 ): Promise<string> {
   const purchaseOrderId = `${f.prefix}-po-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -120,9 +123,31 @@ export async function draftReceiptFromPurchaseOrder(
   return receipt.id;
 }
 
+/** Another Draft receipt of the same order lines: a copy of `receiptId`'s
+ *  rows, its ids suffixed with `key`. Making a purchase order receipt is slow;
+ *  a test that needs many copies one. */
+export async function copyDraftReceipt(
+  f: Company,
+  receiptId: string,
+  key: string
+): Promise<string> {
+  const id = `${receiptId}-${key}`;
+  await sql`
+    INSERT INTO "receipt"
+    SELECT (jsonb_populate_record(r, jsonb_build_object('id', ${id}::text, 'receiptId', r."receiptId" || ${`-${key}`}::text))).*
+    FROM "receipt" r WHERE r.id = ${receiptId}
+  `.execute(f.db);
+  await sql`
+    INSERT INTO "receiptLine"
+    SELECT (jsonb_populate_record(l, jsonb_build_object('id', l.id || ${`-${key}`}::text, 'receiptId', ${id}::text))).*
+    FROM "receiptLine" l WHERE l."receiptId" = ${receiptId}
+  `.execute(f.db);
+  return id;
+}
+
 export async function shipSalesOrder(f: Company, key = "1"): Promise<string> {
   const salesOrderId = `${f.prefix}-so-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesOrder")
       .values({
@@ -180,15 +205,16 @@ type DocumentDates = { dateIssued?: string; dateDue?: string };
 /** A Draft sales invoice for one service line of 100. */
 export async function draftServiceInvoice(
   f: Pick<Company, "db" | "prefix" | "companyId" | "customerId" | "serviceId">,
-  dates: DocumentDates = {}
+  dates: DocumentDates = {},
+  key = ""
 ): Promise<string> {
-  const invoiceId = `${f.prefix}-sales-invoice`;
-  await seed(f, async (trx) => {
+  const invoiceId = `${f.prefix}-sales-invoice${key}`;
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("salesInvoice")
       .values({
         id: invoiceId,
-        invoiceId: "INV-1",
+        invoiceId: `INV-1${key}`,
         customerId: f.customerId,
         currencyCode: "USD",
         exchangeRate: 1,
@@ -225,8 +251,12 @@ export async function draftServiceInvoice(
   return invoiceId;
 }
 
-export async function postServiceInvoice(f: Company): Promise<string> {
-  const invoiceId = await draftServiceInvoice(f);
+/** `key` tells apart the invoices of one company. */
+export async function postServiceInvoice(
+  f: Company,
+  key = ""
+): Promise<string> {
+  const invoiceId = await draftServiceInvoice(f, {}, key);
   unwrap(
     await invokePosting(
       handlesOf(f.ctx),
@@ -243,10 +273,11 @@ export async function draftSuppliesInvoice(
   f: Pick<Company, "db" | "prefix" | "companyId" | "supplierId"> & {
     account: (name: "supplies") => string;
   },
-  dates: DocumentDates = {}
+  dates: DocumentDates = {},
+  key = ""
 ): Promise<string> {
-  const invoiceId = `${f.prefix}-purchase-invoice`;
-  await seed(f, async (trx) => {
+  const invoiceId = `${f.prefix}-purchase-invoice${key}`;
+  await seedBatch(f, async (trx) => {
     const interaction = await trx
       .insertInto("supplierInteraction")
       .values({ supplierId: f.supplierId, companyId: f.companyId })
@@ -256,7 +287,7 @@ export async function draftSuppliesInvoice(
       .insertInto("purchaseInvoice")
       .values({
         id: invoiceId,
-        invoiceId: "PI-1",
+        invoiceId: `PI-1${key}`,
         supplierId: f.supplierId,
         supplierInteractionId: interaction.id,
         currencyCode: "USD",
@@ -288,8 +319,12 @@ export async function draftSuppliesInvoice(
   return invoiceId;
 }
 
-export async function postSuppliesInvoice(f: Company): Promise<string> {
-  const invoiceId = await draftSuppliesInvoice(f);
+/** `key` tells apart the invoices of one company. */
+export async function postSuppliesInvoice(
+  f: Company,
+  key = ""
+): Promise<string> {
+  const invoiceId = await draftSuppliesInvoice(f, {}, key);
   unwrap(
     await invokePosting(
       handlesOf(f.ctx),
@@ -306,7 +341,7 @@ export async function payInvoice(
   invoiceId: string
 ): Promise<string> {
   const paymentId = `${f.prefix}-payment`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("payment")
       .values({

@@ -4,7 +4,6 @@ paths:
   - "packages/jobs/src/inngest/functions/tasks/company-export.ts"
   - "packages/jobs/src/inngest/functions/tasks/company-import.ts"
   - "packages/jobs/src/inngest/functions/tasks/company-restore.ts"
-  - "apps/erp/app/modules/settings/backups.service.ts"
   - "apps/erp/app/modules/settings/settings.service.ts"
   - "apps/erp/app/modules/settings/ui/Backups/**"
   - "apps/erp/app/routes/x+/settings+/backups.tsx"

@@ -102,4 +102,57 @@ describe("moduleShape", () => {
       "extra-server:timezone.server.ts"
     ]);
   });
+
+  it("module-shape flags a loose top-level file and names where it goes", () => {
+    const v = inspect(
+      mod("production", [
+        "production.service.ts",
+        "production.models.ts",
+        "production.server.ts",
+        "types.ts",
+        "ui",
+        "scheduling.ts",
+        "useProductionPlan.tsx"
+      ])
+    );
+    expect(v.map((x) => x.snippet)).toEqual([
+      "misplaced:scheduling.ts",
+      "misplaced:useProductionPlan.tsx"
+    ]);
+    expect(v[0]?.message).toContain("production.utils.ts");
+  });
+
+  it("allows the utils file, pdf documents, tests and non-code files", () => {
+    const v = inspect(
+      mod("sales", [
+        ...COMPLIANT,
+        "sales.utils.ts",
+        "SalesOrderPdf.pdf.tsx",
+        "sales.utils.test.ts",
+        "scheduling.test.tsx",
+        "AGENTS.md",
+        "docs"
+      ])
+    );
+    expect(v).toEqual([]);
+  });
+
+  it("allows a .d.json.ts declaration only beside its .json", () => {
+    const v = inspect(
+      mod("quality", [
+        ...COMPLIANT.map((e) => e.replace("sales", "quality")),
+        "templates.d.json.ts",
+        "templates.json",
+        "orphan.d.json.ts"
+      ])
+    );
+    expect(v.map((x) => x.snippet)).toEqual(["misplaced:orphan.d.json.ts"]);
+  });
+
+  it("reports an extra service file once, not also as misplaced", () => {
+    const v = inspect(mod("sales", [...COMPLIANT, "pricing.service.ts"]));
+    expect(v.map((x) => x.snippet)).toEqual([
+      "extra-service:pricing.service.ts"
+    ]);
+  });
 });

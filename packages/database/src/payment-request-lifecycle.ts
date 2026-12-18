@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The payment request lifecycle. Pure, so the ERP's forms and the Ramp sync
-// read the same table. Spec: .ai/specs/2026-11-23-supplier-payment-requests.md
+// read the same table. Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
 
 export const paymentRequestStatusTypes = [
   "Planned",
@@ -14,7 +14,11 @@ export const paymentRequestStatusTypes = [
 ] as const;
 export type PaymentRequestStatus = (typeof paymentRequestStatusTypes)[number];
 
-/** The statuses each status may move to. The service is the only writer. */
+/**
+ * The moves a person makes from the payment request list. Each is a move of
+ * `paymentRequestStatus`, which also holds the moves only the system makes
+ * (a released payment sets Paid back to Planned).
+ */
 export const paymentRequestTransitions: Record<
   PaymentRequestStatus,
   readonly PaymentRequestStatus[]

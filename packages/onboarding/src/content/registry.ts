@@ -6,9 +6,11 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import type { HubExclusions, PageDef } from "../types";
 
-// The hub's page list + sidebar structure (the prototype's REG array). `slug`
-// matches the route filename under apps/erp/app/routes/x+/get-started+/.
-// `order` is authoritative; numbering in the UI is derived, not stored.
+/**
+ * The hub's page list + sidebar structure (the prototype's REG array). `slug`
+ * matches the route filename under apps/erp/app/routes/x+/get-started+/.
+ * `order` is authoritative; numbering in the UI is derived, not stored.
+ */
 export const REGISTRY: PageDef[] = [
   {
     slug: "start",
@@ -140,15 +142,19 @@ export function pageBySlug(slug: string): PageDef | undefined {
   return REGISTRY.find((p) => p.slug === slug);
 }
 
-// Optional sections (sub-page blocks a customer may not need). Canonical list —
-// the Setup & Controls toggles and the default-exclusions seed both read it.
-// Empty since the Project Board (and its Risks section) was removed; keep the
-// list + wiring so a future optional section is a one-line add.
+/**
+ * Optional sections (sub-page blocks a customer may not need). Canonical list —
+ * the Setup & Controls toggles and the default-exclusions seed both read it.
+ * Empty since the Project Board (and its Risks section) was removed; keep the
+ * list + wiring so a future optional section is a one-line add.
+ */
 export const OPTIONAL_SECTIONS: { key: string; label: MessageDescriptor }[] =
   [];
 
-// New hubs start with every optional page and section excluded — a Carbon admin
-// opts them back in per customer from Setup & Controls. Modules stay all-in.
+/**
+ * New hubs start with every optional page and section excluded — a Carbon admin
+ * opts them back in per customer from Setup & Controls. Modules stay all-in.
+ */
 export const DEFAULT_EXCLUSIONS: HubExclusions = {
   modules: [],
   pages: REGISTRY.filter((p) => p.optional).map((p) => p.slug),

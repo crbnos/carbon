@@ -28,7 +28,6 @@ import {
 import {
   Badge,
   Button,
-  cn,
   Input,
   Label,
   Select,
@@ -40,7 +39,6 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
 import { LuExternalLink, LuPencil, LuSlidersHorizontal } from "react-icons/lu";
 import { Link } from "react-router";
 import { usePartNumberDisplayOptions } from "~/components/Form";
@@ -54,9 +52,11 @@ import {
 } from "./contentConfigs";
 import {
   FOOTER_BLOCK_ID,
+  isAddedBlock,
   useDocumentTemplate,
   useEditorStore,
-  useTextErrors
+  useTextErrors,
+  withHeaderPart
 } from "./context";
 import {
   FieldConfig,
@@ -68,6 +68,7 @@ import {
 } from "./labelConfigs";
 import { NumberRow } from "./NumberRow";
 import { RememberedSection } from "./PanelSection";
+import { ReadOnlyWhenLocked } from "./ReadOnlyWhenLocked";
 import { SectionFormModal } from "./SectionFormModal";
 import { DocumentTextConfig, TextConfig } from "./TextConfig";
 import { HEADER_LOGO_ID } from "./useHeaderConfig";
@@ -76,6 +77,9 @@ export function BlockConfig() {
   const { blocks, sections, selectedId, documentType } = useDocumentTemplate();
   // One record's document: only its words and printed content, never the layout.
   const isDocument = useEditorStore((s) => s.document !== null);
+  const isAdded = useEditorStore(
+    (s) => s.selectedId !== null && isAddedBlock(s.document, s.selectedId)
+  );
 
   if (selectedId === HEADER_LOGO_ID) {
     return (
@@ -172,7 +176,7 @@ export function BlockConfig() {
         )}
       </div>
 
-      {isDocument && ownEditFields(block.type).length > 0 && (
+      {isDocument && (ownEditFields(block.type).length > 0 || isAdded) && (
         <RememberedSection
           id={`document:${block.type}`}
           title={
@@ -204,6 +208,7 @@ export function BlockConfig() {
           </div>
         </RememberedSection>
       )}
+      {isDocument && block.type === "header" && <HeaderPartsConfig />}
       {block.type === "header" && (
         <DocumentTextConfig only={HEADER_TEXT_KEYS} />
       )}
@@ -240,23 +245,41 @@ export function BlockConfig() {
   );
 }
 
-/**
- * A locked record's document is read-only. The rich text editor has no
- * read-only mode, so the subtree is made inert: no focus, no typing.
- */
-function ReadOnlyWhenLocked({ children }: { children: ReactNode }) {
-  const locked = useEditorStore((s) => s.document?.locked ?? false);
+/** The header parts this document prints: the company's header, with its own switches on top. */
+function HeaderPartsConfig() {
+  const { t } = useLingui();
+  const company = useEditorStore((s) => s.headerConfig);
+  const parts = useEditorStore((s) => s.settings.headerOptions);
+  const setSetting = useEditorStore((s) => s.setSetting);
+  const rows = [
+    { key: "showLogo", label: t`Logo` },
+    { key: "showCompanyDetails", label: t`Company details` },
+    { key: "showDocumentTitle", label: t`Title` }
+  ] as const;
   return (
-    <div
-      ref={(el) => {
-        if (!el) return;
-        if (locked) el.setAttribute("inert", "");
-        else el.removeAttribute("inert");
-      }}
-      className={cn(locked && "opacity-60")}
+    <RememberedSection
+      id="document:header-parts"
+      title={t`Show on this document`}
+      className="-mx-3 border-t"
     >
-      {children}
-    </div>
+      <ReadOnlyWhenLocked>
+        <div className="flex flex-col gap-3">
+          {rows.map(({ key, label }) => (
+            <ToggleRow
+              key={key}
+              label={label}
+              checked={parts?.[key] ?? company[key]}
+              onChange={(value) =>
+                setSetting(
+                  "headerOptions",
+                  withHeaderPart(parts, company, key, value)
+                )
+              }
+            />
+          ))}
+        </div>
+      </ReadOnlyWhenLocked>
+    </RememberedSection>
   );
 }
 
@@ -690,13 +713,21 @@ function WatermarkConfig({ block }: { block: WatermarkBlock }) {
 }
 
 function OperationsConfig({ block }: { block: OperationsBlock }) {
+  const { t } = useLingui();
   const { updateBlock } = useDocumentTemplate();
   return (
-    <ToggleRow
-      label="Show work instructions"
-      checked={block.showWorkInstructions ?? false}
-      onChange={(v) => updateBlock(block.id, { showWorkInstructions: v })}
-    />
+    <div className="flex flex-col gap-3">
+      <ToggleRow
+        label={t`Show work instructions`}
+        checked={block.showWorkInstructions ?? false}
+        onChange={(v) => updateBlock(block.id, { showWorkInstructions: v })}
+      />
+      <ToggleRow
+        label={t`Show QR codes`}
+        checked={block.showQrCodes ?? true}
+        onChange={(v) => updateBlock(block.id, { showQrCodes: v })}
+      />
+    </div>
   );
 }
 

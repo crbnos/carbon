@@ -7,13 +7,12 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { dispositionInspection } from "@carbon/database/quality";
-import { describeCause } from "@carbon/utils/error-reason";
-import { reasonText } from "@carbon/utils/reason-text";
+import { describeCause, reasonText } from "@carbon/utils/error-reason";
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import {
   draftReceiptFromPurchaseOrder,
@@ -52,7 +51,7 @@ describe("goods-in inspection hold", () => {
     rejectedUnit = `${f.prefix}-mrb`;
     shelf = `${f.prefix}-shelf`;
     otherSiteUnit = `${f.prefix}-qc-2`;
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("storageUnit")
         .values([
@@ -311,11 +310,17 @@ describe("goods-in inspection hold", () => {
       .where("stockTransferId", "=", result.created.id)
       .where("companyId", "=", f.companyId)
       .executeTakeFirstOrThrow();
+    const received = await f.db
+      .selectFrom("receiptLine")
+      .select("id")
+      .where("receiptId", "=", receiptId)
+      .where("companyId", "=", f.companyId)
+      .executeTakeFirstOrThrow();
     expect(line).toMatchObject({
       fromStorageUnitId: inspectionUnit,
-      toStorageUnitId: shelf
+      toStorageUnitId: shelf,
+      receiptLineId: received.id
     });
-    expect(line.receiptLineId).not.toBeNull();
     const pick = await invokePosting(
       handlesOf(f.ctx),
       "post-stock-transfer",
@@ -416,7 +421,7 @@ describe("goods-in inspection hold", () => {
   };
 
   const setLineUnit = (draftId: string, storageUnitId: string) =>
-    seed(f, (trx) =>
+    seedBatch(f, (trx) =>
       trx
         .updateTable("receiptLine")
         .set({ storageUnitId })
@@ -427,7 +432,7 @@ describe("goods-in inspection hold", () => {
 
   test("posts an inspected line on a nettable storage unit and holds it there", async () => {
     const nettableUnit = `${f.prefix}-qc-nettable`;
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .insertInto("storageUnit")
         .values({
@@ -499,21 +504,21 @@ describe("goods-in inspection hold", () => {
       ).storageUnitId;
     const before = await unitOfLine();
 
-    expect((await setUnit(otherSiteUnit)).error?.message).toMatch(
-      /receipt's location/
-    );
-    expect((await setUnit("no-such-unit")).error?.message).toMatch(
-      /could not be found/
-    );
+    expect(await setUnit(otherSiteUnit)).toBeRefused({
+      message: expect.stringMatching(/receipt's location/)
+    });
+    expect(await setUnit("no-such-unit")).toBeRefused({
+      message: expect.stringMatching(/could not be found/)
+    });
     expect(await unitOfLine()).toBe(before);
-    expect((await setUnit(inspectionUnit)).error).toBeNull();
+    expect(await setUnit(inspectionUnit)).toBeOk();
     expect(await unitOfLine()).toBe(inspectionUnit);
   });
 
   test("refuses to post an inspected line at a location with no inspection storage unit", async () => {
     const draftId = await draftReceiptFromPurchaseOrder(f, "no-unit");
     const setInspectionUnit = (unit: string | null) =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .updateTable("location")
           .set({ inspectionStorageUnitId: unit })
@@ -556,7 +561,7 @@ describe("goods-in inspection hold", () => {
 
   test("a voided receipt with a decided lot needs no inspection", async () => {
     const voided = await receiveFromPurchaseOrder(f, "voided-decided");
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("inspection")
         .set({ status: "Passed" })
@@ -584,7 +589,7 @@ describe("goods-in inspection hold", () => {
     const line = `${f.prefix}-serial-line`;
     const lot = `${f.prefix}-serial-lot`;
     const units = ["a", "b", "c"].map((key) => `${f.prefix}-sn-${key}`);
-    await seed(f, async (trx) => {
+    await seedBatch(f, async (trx) => {
       await trx
         .insertInto("item")
         .values({
@@ -672,7 +677,7 @@ describe("goods-in inspection hold", () => {
         requireSource: "Receipt"
       });
     const addPassedSample = (unit: string) =>
-      seed(f, (trx) =>
+      seedBatch(f, (trx) =>
         trx
           .insertInto("inspectionSample")
           .values({
@@ -729,7 +734,7 @@ describe("goods-in inspection hold", () => {
           }
         ]
       });
-    await seed(f, (trx) =>
+    await seedBatch(f, (trx) =>
       trx
         .updateTable("location")
         .set({ inspectionStorageUnitId: otherSiteUnit })
@@ -740,7 +745,7 @@ describe("goods-in inspection hold", () => {
       expect(await check(otherSiteUnit)).toBeNull();
       expect(await check(inspectionUnit)).toMatch(/needs inspection/);
     } finally {
-      await seed(f, (trx) =>
+      await seedBatch(f, (trx) =>
         trx
           .updateTable("location")
           .set({ inspectionStorageUnitId: null })

@@ -22,8 +22,10 @@ export type Group =
   | "observability"
   | "dev";
 
-// A feature is a group that is allowed to be off. It is "half-configured" when
-// some of its `needed` variables are set and others are not.
+/**
+ * A feature is a group that is allowed to be off. It is "half-configured" when
+ * some of its `needed` variables are set and others are not.
+ */
 export const FEATURES = {
   email: "Email",
   stripe: "Stripe",
@@ -195,10 +197,10 @@ export const schema = define({
   },
   SUPABASE_JWT_SECRET: {
     group: "core",
-    description:
-      "Secret that signs Supabase JWTs; console mode needs it to sign a pinned operator's session",
+    description: "Secret that signs Supabase JWTs",
     secret: true,
-    required: "warn"
+    // Console operator logins sign a user token with it on every request.
+    required: "error"
   },
   SUPABASE_INTERNAL_URL: {
     group: "core",
@@ -514,13 +516,14 @@ export const schema = define({
   // ── ramp ──────────────────────────────────────────────────────────────────
   RAMP_CLIENT_ID: {
     group: "ramp",
-    description: "Carbon's Ramp OAuth app client id",
+    description:
+      "Client id of the deployment's Ramp OAuth app, in Ramp production; optional, as a company can connect its own app",
     browser: true,
     needed: true
   },
   RAMP_CLIENT_SECRET: {
     group: "ramp",
-    description: "Carbon's Ramp OAuth app client secret",
+    description: "Client secret of the deployment's Ramp OAuth app",
     secret: true,
     needed: true
   },
@@ -595,6 +598,13 @@ export const schema = define({
   PORT_API: {
     group: "dev",
     description: "Written by crbn: local API gateway port"
+  },
+  QUERY_DEVTOOLS: {
+    group: "dev",
+    description:
+      "Set to false to hide the React Query devtools button in development",
+    type: z.enum(["true", "false"]),
+    browser: true
   }
 });
 

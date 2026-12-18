@@ -253,15 +253,13 @@ const COMPUTATIONS: Record<string, Computation> = {
   }
 };
 
-/** The one entry point; an id with no implementation refuses rather than falls through. */
-export async function runOperation(params: {
-  client: Client;
-  companyId: string;
-  operationId: string;
-  inputs: Record<string, RuntimeValue>;
-}): Promise<OperationOutcome> {
-  const { client, companyId, operationId, inputs } = params;
-
+/** The computation for an operation and the record it reads, or why there is none. */
+export function chooseComputation(
+  operationId: string,
+  inputs: Record<string, RuntimeValue>
+):
+  | { ok: true; computation: Computation; recordId: string }
+  | { ok: false; error: string } {
   const declarations: Record<string, OperationDeclarationLike> =
     WORKFLOW_OPERATIONS;
   const declaration = declarations[operationId];
@@ -274,9 +272,23 @@ export async function runOperation(params: {
   if (input === undefined || input.kind !== "entity") {
     return { ok: false, error: MISSING_RECORD };
   }
+  return { ok: true, computation, recordId: input.id };
+}
+
+/** The one entry point; an id with no implementation refuses rather than falls through. */
+export async function runOperation(params: {
+  client: Client;
+  companyId: string;
+  operationId: string;
+  inputs: Record<string, RuntimeValue>;
+}): Promise<OperationOutcome> {
+  const { client, companyId, operationId, inputs } = params;
+
+  const chosen = chooseComputation(operationId, inputs);
+  if (!chosen.ok) return chosen;
 
   try {
-    return await computation(client, companyId, input.id);
+    return await chosen.computation(client, companyId, chosen.recordId);
   } catch {
     // An operation never throws into the walk; a broken read is a failed node.
     return { ok: false, error: UNREADABLE };

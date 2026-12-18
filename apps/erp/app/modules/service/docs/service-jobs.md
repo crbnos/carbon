@@ -28,9 +28,9 @@ The code states these. Add the test before you rely on one, then delete its line
 
 ## Where to start reading
 
-- Coverage accounts and the time cost pairs: `apps/erp/app/modules/service/service-job-plan.ts`.
-- What a job's invoice bills: `apps/erp/app/modules/service/service-job-invoice-plan.ts`.
-- RMA in and out: `apps/erp/app/modules/inventory/receipt-service-return.ts`, `apps/erp/app/modules/inventory/shipment-service-return.ts`.
+- Coverage accounts and the time cost pairs: `serviceCoverageAccount`, `buildServiceTimeCostGroups` in `apps/erp/app/modules/service/service.service.ts`.
+- What a job's invoice bills: `planServiceJobInvoiceLines` in `apps/erp/app/modules/service/service.service.ts`.
+- RMA in and out: `createServiceJobsForReturn` and `shipServiceUnits` in `apps/erp/app/modules/inventory/inventory.service.ts`.
 - The RMA status: `getSalesReturnOrderStatus` (`packages/utils/src/status.ts`), written by `refreshSalesReturnOrderStatus`.
 - The MES side: `apps/mes/app/services/service.service.ts`.
 - The month-end accrual and its invoice relief: `synthesizeServiceJobRevenue`, `planServiceJobRevenue`.
@@ -73,8 +73,8 @@ pnpm exec turbo run typecheck --filter=mes
 ## Design records
 
 - Module guide: `apps/erp/app/modules/service/AGENTS.md`
-- `.ai/specs/2026-10-22-service-jobs-and-returns.md`
-- `.ai/specs/2026-10-31-service-labor-rates-and-time-posting.md`
+- `.ai/specs/implemented/2026-10-22-service-jobs-and-returns.md`
+- `.ai/specs/implemented/2026-10-31-service-labor-rates-and-time-posting.md`
 
 ## Code outside this folder
 

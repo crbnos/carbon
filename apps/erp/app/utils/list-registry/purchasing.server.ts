@@ -36,7 +36,20 @@ export const purchaseOrdersList = searchList({
   gate: { "purchasing.purchaseOrders": "View" },
   paging: PURCHASE_ORDERS_PAGING,
   service: getPurchaseOrders,
-  params: { status: "status", supplierId: "supplierId" }
+  params: { status: "status", supplierId: "supplierId" },
+  exportNames: {
+    shippingMethodId: "shippingMethod",
+    paymentTermId: "paymentTerm",
+    updatedBy: "person"
+  },
+  exportValues: {
+    received: (row) =>
+      (row.receivableQuantity ?? 0) > 0
+        ? `${row.receivedQuantity ?? 0}/${row.receivableQuantity}`
+        : null,
+    assignee: (row) => row.assigneeFullName,
+    createdBy: (row) => row.createdByFullName
+  }
 });
 
 export const supplierQuotesList = searchList({
@@ -58,7 +71,12 @@ export const purchaseReturnOrdersList = searchList({
   gate: { "purchasing.returns": "View" },
   paging: PURCHASE_RETURN_ORDERS_PAGING,
   service: getPurchaseReturnOrders,
-  params: { status: "status", supplierId: "supplierId" }
+  params: { status: "status", supplierId: "supplierId" },
+  exportNames: { assignee: "person" },
+  exportValues: {
+    quantityShipped: (row) =>
+      `${row.quantityShipped ?? 0} / ${row.quantityAuthorized ?? 0}`
+  }
 });
 
 export const supplierStagesList = searchList({

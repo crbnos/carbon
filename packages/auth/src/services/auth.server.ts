@@ -12,12 +12,12 @@ import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { addLogContext, oncePerRequest } from "@carbon/logger/context.server";
 import { annotateRequestSpan } from "@carbon/logger/span";
+import { reasonText } from "@carbon/utils/error-reason";
 import {
   getClientIp,
   originOf,
   type RequestOrigin
 } from "@carbon/utils/headers";
-import { reasonText } from "@carbon/utils/reason-text";
 import { redirect, safePath } from "@carbon/utils/redirect";
 import { Edition, Plan } from "@carbon/utils/types";
 import {
@@ -42,9 +42,9 @@ import {
 } from "../config/env";
 import { getCarbon, getCarbonAPIKeyClient } from "../lib/supabase/client";
 import {
+  getCarbonAsUserForRequest,
   getCarbonForRequest,
   getCarbonServiceRole,
-  getUserScopedClient,
   requestFetch
 } from "../lib/supabase/client.server";
 import type { AuthSession, CompanyRole, Permission } from "../types";
@@ -508,15 +508,14 @@ async function requirePermissions(
   }
 
   return {
+    // The acting user's client: on a console the session token is the
+    // terminal's, so RLS would judge the terminal, not the pinned operator.
     client:
       options.bypassRls && myClaims.role === "employee"
         ? serviceRoleForRequest()
-        : consoleMode && effectiveUserId !== userId
-          ? // The pinned operator's own RLS client, so reads and writes are theirs.
-            await oncePerRequest(`carbon:operator:${effectiveUserId}`, () =>
-              getUserScopedClient(effectiveUserId)
-            )
-          : getCarbonForRequest(accessToken, request),
+        : effectiveUserId === userId
+          ? getCarbonForRequest(accessToken, request)
+          : await getCarbonAsUserForRequest(effectiveUserId, request),
     companyId,
     companyGroupId,
     email,
@@ -666,11 +665,13 @@ export function getMagicLinkErrorMessage(error: { code?: string }): string {
   }
 }
 
-// DEV_BYPASS_EMAIL signs a developer in with no magic link, so it is a local
-// stack's convenience and nothing else: refuse it anywhere the env says this
-// is a real deployment (production, preview, or self-hosted), whatever the
-// variable happens to be set to there. The browser tests run the production
-// build on this machine, which is no deployment (`allowsBypassSignIn`).
+/**
+ * DEV_BYPASS_EMAIL signs a developer in with no magic link, so it is a local
+ * stack's convenience and nothing else: refuse it anywhere the env says this
+ * is a real deployment (production, preview, or self-hosted), whatever the
+ * variable happens to be set to there. The browser tests run the production
+ * build on this machine, which is no deployment (`allowsBypassSignIn`).
+ */
 export async function signInWithBypassEmail(
   email: string
 ): Promise<AuthSession | null> {

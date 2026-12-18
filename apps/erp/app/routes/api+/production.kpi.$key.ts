@@ -3,21 +3,19 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { fetchAllRecords } from "@carbon/database";
 import { anyOf, holdsGate, pagesOf } from "@carbon/database/access";
+import { quoteFilterValue } from "@carbon/utils/supabase";
 import {
   now,
   parseDateTime,
-  toCalendarDateTime
+  toCalendarDateTime,
+  toZoned
 } from "@internationalized/date";
 import type { LoaderFunctionArgs } from "react-router";
 import { KPIs } from "~/modules/production/production.models";
+import { getWorkCenterUtilization } from "~/modules/production/production.utils";
 import { makeDurations } from "~/utils/duration";
-
-type ProductionEvent = {
-  startTime: string;
-  endTime: string;
-  workCenterId: string;
-};
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, permissions } = await authorize(
@@ -32,7 +30,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const startDate = toCalendarDateTime(parseDateTime(start));
   const endDate = toCalendarDateTime(parseDateTime(end));
-  const currentDate = toCalendarDateTime(now("UTC"));
 
   const daysBetween = endDate.compare(startDate);
 
@@ -66,107 +63,59 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   switch (kpi.key) {
     case "utilization": {
+      // Instants, as the events' times are: a time without its zone would be
+      // read in the database's or the server's zone. The read and the cut in
+      // getWorkCenterUtilization take the same instants.
+      const [current, previous] = [
+        { start: startDate, end: endDate },
+        { start: previousStart, end: previousEnd }
+      ].map((period) => ({
+        start: toZoned(period.start, "UTC").toAbsoluteString(),
+        end: toZoned(period.end, "UTC").toAbsoluteString()
+      }));
+
       const [workCenters, productionEvents, previousProductionEvents] =
         await Promise.all([
+          // Active or not: time logged before a deactivation stays in range.
           client
             .from("workCenter")
             .select("id, name")
-            .eq("companyId", companyId)
-            .eq("active", true),
-          client
-            .from("productionEvent")
-            .select("startTime, endTime, workCenterId")
-            .eq("companyId", companyId)
-            .gte("startTime", start)
-            .or(`endTime.lte.${end},endTime.is.null`)
-            .order("startTime", { ascending: false })
-            .order("endTime", { ascending: false }),
-          client
-            .from("productionEvent")
-            .select("startTime, endTime, workCenterId")
-            .eq("companyId", companyId)
-            .gte("startTime", previousStart.toString())
-            .or(`endTime.lte.${previousEnd.toString()},endTime.is.null`)
-            .order("startTime", { ascending: false })
-            .order("endTime", { ascending: false })
+            .eq("companyId", companyId),
+          // Paged: one read stops at PostgREST's 1,000 rows, and a busy
+          // period has more timers than that. Every timer that overlaps the
+          // period, also one that started before it or ended after it.
+          fetchAllRecords(() =>
+            client
+              .from("productionEvent")
+              .select("startTime, endTime, workCenterId")
+              .eq("companyId", companyId)
+              .lt("startTime", current.end)
+              .or(
+                `endTime.gt.${quoteFilterValue(current.start)},endTime.is.null`
+              )
+              .order("id")
+          ),
+          fetchAllRecords(() =>
+            client
+              .from("productionEvent")
+              .select("startTime, endTime, workCenterId")
+              .eq("companyId", companyId)
+              .lt("startTime", previous.end)
+              .or(
+                `endTime.gt.${quoteFilterValue(previous.start)},endTime.is.null`
+              )
+              .order("id")
+          )
         ]);
 
-      const [groupedEvents, previousGroupedEvents] = [
-        productionEvents.data ?? [],
-        previousProductionEvents.data ?? []
-      ].map((events) =>
-        events.reduce<Record<string, ProductionEvent[]>>((acc, event) => {
-          if (!event.workCenterId) return acc;
-
-          if (!acc[event.workCenterId]) {
-            acc[event.workCenterId] = [];
-          }
-
-          acc[event.workCenterId].push({
-            ...event,
-            workCenterId: event.workCenterId!,
-            endTime:
-              event.endTime === null ? currentDate.toString() : event.endTime
-          });
-          return acc;
-        }, {})
-      );
-
       const [data, previousPeriodData] = [
-        groupedEvents,
-        previousGroupedEvents
-      ].map((events) =>
-        Object.entries(events)
-          .map(([workCenterId, events]) => {
-            const workCenter = workCenters.data?.find(
-              (wc) => wc.id === workCenterId
-            );
-            if (!workCenter) return { key: workCenterId, value: 0 };
-
-            // Sort events by start time, then end time if start times are equal
-            const sortedEvents = [...events].sort((a, b) => {
-              const aStart = new Date(a.startTime).getTime();
-              const bStart = new Date(b.startTime).getTime();
-              if (aStart !== bStart) return aStart - bStart;
-              return (
-                new Date(a.endTime).getTime() - new Date(b.endTime).getTime()
-              );
-            });
-
-            let totalTime = 0;
-            let lastEndTime: number | null = null;
-
-            // Calculate non-overlapping time
-            for (const event of sortedEvents) {
-              const startTime = new Date(event.startTime).getTime();
-              const endTime = new Date(event.endTime).getTime();
-
-              if (lastEndTime === null) {
-                totalTime += endTime - startTime;
-              } else {
-                // If this event starts after the last end time, add the full duration
-                if (startTime > lastEndTime) {
-                  totalTime += endTime - startTime;
-                }
-                // If this event overlaps but ends later, add the non-overlapping portion
-                else if (endTime > lastEndTime) {
-                  totalTime += endTime - lastEndTime;
-                }
-                // If this event is completely contained within the last event, skip it
-              }
-
-              // Update lastEndTime if this event ends later
-              if (lastEndTime === null || endTime > lastEndTime) {
-                lastEndTime = endTime;
-              }
-            }
-
-            return {
-              key: workCenter.name,
-              value: totalTime
-            };
-          })
-          .sort((a, b) => b.value - a.value)
+        { events: productionEvents.data ?? [], period: current },
+        { events: previousProductionEvents.data ?? [], period: previous }
+      ].map(({ events, period }) =>
+        getWorkCenterUtilization(events, workCenters.data ?? [], {
+          ...period,
+          now: now("UTC").toAbsoluteString()
+        })
       );
 
       return {

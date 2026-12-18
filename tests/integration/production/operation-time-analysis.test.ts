@@ -9,7 +9,7 @@ import {
   getOperationRuns,
   getOperationTimeDistributions,
   operationKey
-} from "~/modules/production/operation-time-analysis";
+} from "~/modules/production/production.service";
 
 test("operation times are per unit, with runs beyond the fences set aside", async ({
   company,

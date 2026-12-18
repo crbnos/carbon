@@ -8,8 +8,8 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { claimsFor } from "@carbon/database/access";
-import { type Company, seed, USER } from "@tests/helpers/company";
 import "~/modules/carbon.server";
+import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
 import {
@@ -45,7 +45,7 @@ async function sourceMethod(company: Company, status: "Draft" | "Active") {
     .where("companyId", "=", company.companyId)
     .executeTakeFirstOrThrow();
   const processId = `${company.prefix}-process`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     await trx
       .updateTable("makeMethod")
       .set({ status })
@@ -237,7 +237,7 @@ test("rolls back the version, the activation and the copied lines when the copy 
       db,
       version(company, source, { activate: true })
     );
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({ status: 500 });
   });
 
   expect(await versions(company)).toEqual([
@@ -259,7 +259,7 @@ test("leaves an Active source Active when the copy fails", async ({
       db,
       version(company, source, { activate: true })
     );
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({ status: 500 });
   });
 
   expect(await versions(company)).toEqual([
@@ -306,7 +306,8 @@ test("writes nothing for a caller who cannot read the version", async ({
     version(company, source, { activate: true })
   );
 
-  expect(result.error).not.toBeNull();
+  // The anonymous caller reads no version to copy.
+  expect(result.error).toMatchObject({ code: "PGRST116" });
   expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
@@ -338,7 +339,7 @@ test("refuses to set Active a version other than the one copied", async ({
     version: 2
   });
 
-  expect(result.error?.category).toBe("rule");
+  expect(result).toBeRefused({ category: "rule" });
   expect(await versions(company)).toEqual([
     { id: source, version: 1, status: "Draft" }
   ]);
@@ -353,7 +354,7 @@ test("reports a failed copy as internal", async ({ company, client }) => {
       activeVersionId: source,
       version: 2
     });
-    expect(result.error).toMatchObject({
+    expect(result).toBeRefused({
       category: "internal",
       message: "Failed to create new version"
     });
@@ -430,7 +431,7 @@ test("a failed copy leaves a Version change notice no Draft and the base a Draft
       companyId: company.companyId,
       userId: USER
     });
-    expect(result.error).not.toBeNull();
+    expect(result.error).toMatchObject({ status: 500 });
   });
 
   expect(await versions(company)).toEqual([
@@ -629,7 +630,7 @@ test("is activated only by someone with Edit on the item type's page", async ({
     }),
     { id: draftId }
   );
-  expect(activated.error).toBeNull();
+  expect(activated).toBeOk();
   expect(await versions(company)).toMatchObject([
     { id: source, status: "Archived" },
     { id: draftId, status: "Active" }

@@ -14,6 +14,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useFetcher } from "react-router";
@@ -63,6 +64,7 @@ const TrainingForm = ({
             defaultValues={initialValues}
             fetcher={fetcher}
             className="flex flex-col h-full"
+            data-testid={getTestId("form", "training")}
           >
             <ModalDrawerHeader>
               <ModalDrawerTitle>

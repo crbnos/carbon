@@ -1,4 +1,4 @@
--- The Console Operator page grants migration (migrations/20261203093351_console-operator-page-grants.sql),
+-- The Console Operator page grants migration (migrations/20261218090005_console-operator-page-grants.sql),
 -- run twice over four Console Operator roles: one with the default module grants, one
 -- holding Resources at Full and Service at Edit, one whose admin set Dispatches to None,
 -- and one whose admin set the Resources and Service modules to None.
@@ -48,8 +48,8 @@ BEGIN
 END
 $fixtures$;
 
-\i packages/database/supabase/migrations/20261203093351_console-operator-page-grants.sql
-\i packages/database/supabase/migrations/20261203093351_console-operator-page-grants.sql
+\i packages/database/supabase/migrations/20261218090005_console-operator-page-grants.sql
+\i packages/database/supabase/migrations/20261218090005_console-operator-page-grants.sql
 
 DO $proof$
 DECLARE

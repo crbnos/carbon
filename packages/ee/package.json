@@ -11,6 +11,7 @@
     "./approvals/document.server": "./src/approvals/document.server.ts",
     "./audit.server": "./src/audit/audit.ts",
     "./backups.server": "./src/backups.server.ts",
+    "./console-pin": "./src/console-pin.ts",
     "./console.server": "./src/console.server.ts",
     "./customer-portals.server": "./src/customer-portals.server.ts",
     "./email/delivery": "./src/email/delivery.ts",
@@ -23,6 +24,7 @@
     "./integrations/secrets": "./src/integrations/secrets.ts",
     "./integrations/connections": "./src/integrations/connections.ts",
     "./integrations/connect": "./src/integrations/connect.ts",
+    "./integrations/pending-app": "./src/integrations/pending-app.ts",
     "./issue-sync": "./src/issue-sync/index.ts",
     "./issue-sync.server": "./src/issue-sync/index.server.ts",
     "./oee": "./src/oee/index.ts",
@@ -65,6 +67,7 @@
     "./quickbooks/hooks.server": "./src/quickbooks/hooks.server.ts",
     "./ramp.server": "./src/ramp/lib/index.ts",
     "./ramp/entities": "./src/ramp/entities/index.ts",
+    "./ramp/connect.server": "./src/ramp/connect.server.ts",
     "./ramp/hooks.server": "./src/ramp/hooks.server.ts",
     "./rillet/hooks.server": "./src/rillet/hooks.server.ts",
     "./sense/hooks.server": "./src/sense/hooks.server.ts",
@@ -83,7 +86,6 @@
   "private": true,
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "lint": "oxlint --fix",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

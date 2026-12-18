@@ -25,8 +25,8 @@ import { writePlanningActions } from "@packages/planning/src/mrp/planning-action
 import {
   createCompany,
   type Company,
-  seed,
-  USER
+  USER,
+  seedBatch
 } from "@tests/helpers/company";
 import { systemServiceOf } from "@tests/helpers/handles";
 import { seedPlanningWeeks } from "@tests/helpers/planning";
@@ -59,7 +59,7 @@ function signal() {
 /** A Planned Make order of 10, split 0 of the test's week. */
 async function plannedOrder(f: Race): Promise<string> {
   const id = `${f.prefix}-planned`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("plannedOrder")
       .values({
@@ -84,7 +84,7 @@ async function plannedOrder(f: Race): Promise<string> {
 
 async function job(f: Race): Promise<string> {
   const id = `${f.prefix}-job`;
-  await seed(f, (trx) =>
+  await seedBatch(f, (trx) =>
     trx
       .insertInto("job")
       .values({
@@ -186,7 +186,7 @@ describe("an MRP run racing a person", () => {
           id,
           locationId: f.locationId
         });
-        expect(firmed.error).toBeNull();
+        expect(firmed).toBeOk();
         // planned from the first read: the order is still the run's
         return runWrite(f, {
           generated: [replanned(f)],
@@ -290,7 +290,7 @@ describe("an MRP run racing a person", () => {
       ),
       { id, locationId: f.locationId }
     );
-    expect(firmed.error).toBeNull();
+    expect(firmed).toBeOk();
 
     await expect(
       writePlanningActions(f.db, {

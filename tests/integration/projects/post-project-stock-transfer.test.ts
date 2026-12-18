@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { round } from "@carbon/database/precision";
-import { seed } from "@tests/helpers/company";
+import { seedBatch } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { handlesOf } from "@tests/helpers/handles";
 import {
@@ -35,7 +35,7 @@ async function addTransfer(
   line: { itemId: string; quantity: number }
 ) {
   const id = `${f.prefix}-pst-${key}`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .insertInto("projectStockTransfer")
       .values({
@@ -155,8 +155,7 @@ test("a Transfer moves stock from common stock to a project at cost", async ({
     .select(["status", "postedAt"])
     .where("id", "=", transferId)
     .executeTakeFirstOrThrow();
-  expect(header.status).toEqual("Posted");
-  expect(header.postedAt).not.toBeNull();
+  expect(header).toEqual({ status: "Posted", postedAt: expect.any(Date) });
   const line = await f.db
     .selectFrom("projectStockTransferLine")
     .select("unitCost")

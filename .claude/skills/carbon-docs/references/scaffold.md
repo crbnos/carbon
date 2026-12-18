@@ -68,7 +68,6 @@ Use `workspace:*` for Carbon packages and `catalog:` for shared deps (matches `a
     "build": "next build",
     "start": "next start -p 3002",
     "postinstall": "fumadocs-mdx", // generates the .source types
-    "lint": "oxlint --fix --no-error-on-unmatched-pattern",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

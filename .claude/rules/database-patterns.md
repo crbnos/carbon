@@ -15,7 +15,7 @@ Applies when a loader, action, service function or building block reads or write
 - Pass `bypassRls: true` only when the work needs the service role; it is honored for employees only.
 - In a migrated action call `authorize(request)` with no gate. The service function takes its clients from its context: `ctx.asCaller.supabase`, `ctx.asSystem.supabase`, `ctx.asSystem.pg`.
 - Put database logic in module files: `defineServiceFn` operations in `{module}.server.ts`, building blocks in `{module}.service.ts` (MES: `apps/mes/app/services/`). See `module-files.md`.
-- Make a building block take the client first and return supabase's `{ data, error }` without throwing. The service function reads `error` (`unwrap`, `paged` from `@carbon/api/service-tools.server`, or `ctx.error(...)`); a legacy route turns it into `flash(request, error(...))`.
+- Make a building block take the client first and return supabase's `{ data, error }` without throwing. The service function reads `error` (`unwrap`, `paged` from `@carbon/api/service-tools.server`, or a refusal); a legacy route turns it into `flash(request, error(...))`.
 - Scope every list query by `companyId`, even though RLS also does.
 - Give list endpoints `GenericQueryFilters` and run them through `setGenericQueryFilters` (`~/utils/query`).
 - Count lists with `{ count: LIST_COUNT }` (estimated), not `"exact"`. A paged list counts with `listCount(args)`, which asks for exact only in the table's separate count request (`table-infinite-scroll.md`). The reason is on `LIST_COUNT` in `apps/erp/app/utils/query.ts`.
@@ -35,7 +35,7 @@ Applies when a loader, action, service function or building block reads or write
 - Catch Kysely errors with `try/catch`; it throws and rolls back.
 - Scope every Kysely statement by `companyId`, and by the parent document id whenever row ids come from the request. The route cannot check which rows the ids name. Scope a link table with no `companyId` through its parent with a subquery.
 - Write each logical change as one set-based statement (`UPDATE … FROM (VALUES …)`, `.in()`, a join), never a per-row `UPDATE` loop.
-- Reorder rows with `updateSortOrder` (`apps/erp/app/modules/shared/sort-order.ts`) behind a thin per-table wrapper. Publish only the wrappers as service functions; fill `companyId` and `userId` from the context (`ctx.company.id`, `ctx.auditUserId`), never from the input.
+- Reorder rows with `updateSortOrder` (`apps/erp/app/modules/shared/shared.service.ts`) behind a thin per-table wrapper. Publish only the wrappers as service functions; fill `companyId` and `userId` from the context (`ctx.company.id`, `ctx.auditUserId`), never from the input.
 - In raw `sql`, reference a column with `sql.ref(column)`; Kysely's builder already quotes reserved names.
 - Order by createdAt only with a tiebreak (sortOrder, then id): rows one transaction inserts share NOW(), and an UPDATE moves a tied row to the end of the heap.
 - On a Kysely insertInto/updateTable, JSON.stringify a jsonb value that can be an array (priceTrace): pg binds a JS array as a Postgres array literal, which jsonb rejects.

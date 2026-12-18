@@ -54,8 +54,12 @@ export function loadDbTableColumnTypes(
   const out = new Map<string, Map<string, string>>();
   for (const [table, block] of rowBlocks(tables)) {
     if (out.has(table)) continue;
+    // A long union wraps onto `| …` lines; join them back onto the column.
+    const joined = block.replace(/:?\n {12}\| /g, (m) =>
+      m.startsWith(":") ? ": " : " | "
+    );
     const fields = new Map(
-      [...block.matchAll(/^ {10}(\w+): (.+)$/gm)].map(
+      [...joined.matchAll(/^ {10}(\w+): (.+)$/gm)].map(
         (f) => [f[1] ?? "", (f[2] ?? "").trim().replace(/;$/, "")] as const
       )
     );

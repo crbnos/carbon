@@ -19,8 +19,8 @@ Applies when an action, loader or component tells the user that something succee
 - Elsewhere, `throw redirect(to, await flash(request, …))` with `redirect` from `@carbon/utils/redirect`, or `return data(value, await flash(request, …))` to stay on the page.
 - Send one flash per response: the cookie holds a single message.
 - Return a validation failure with `validationError(…)`, not a flash.
-- Give every error toast a title (what failed) and, when the cause says something, a second line (why). The why travels as data, a `FailureReason` `reason` (`code` + `values`), and the browser translates it with `<ErrorReason>`. A `raw` reason (a SQL `RAISE`, an exception's message) shows as it is.
-- In a service function, fail with `ctx.error("internal", "Failed to …", cause)`; `toResult` sends the title and the reason.
+- Give every error toast a title (what failed) and, when the cause says something, a second line (why). The why travels as data, a `FailureReason` `reason` (`code` + `values`), and `reasonText` renders it in English; reasons are not translated. A `raw` reason (a SQL `RAISE`, an exception's message) shows as it is.
+- In a service function, fail with `new InternalFailure("Failed to …", { cause })`; `toResult` sends the title and the reason.
 - In a custom `useAction` `onError`, call `toastServiceError(data)` (`@carbon/query`).
 - In a browser `catch`, a storage upload or a fetcher result, call `toastError(title, cause)` (`@carbon/react`).
 - Add nothing to a refused gate, route or service function: the refusal carries a `needsAccess` reason naming the pages the caller needs (`refusalReason`, `@carbon/database/access`), shown as "You need {Module} › {Page}: {Level}". Its `values` are `pages: [{ page, level }]` and `match: "all" | "any"`.
@@ -48,7 +48,7 @@ Applies when an action, loader or component tells the user that something succee
 - `respond(…).redirect`: `apps/erp/app/routes/x+/users+/operators.$operatorId.tsx` (`action`).
 - The root wiring: `apps/erp/app/root.tsx` (`middleware`, `clientMiddleware`, `loader`).
 - The toast and its second line: `flashClientMiddleware` (`packages/auth/src/middleware/flash.client.ts`), `errorDescription` (`packages/react/src/ErrorReason.tsx`).
-- The reason codes: `packages/utils/src/error-reason.ts`; the `needsAccess` sentence: `packages/utils/src/needs-access.ts`.
+- The reason codes: `FailureReasonCode` in `packages/database/src/database-error.ts`; the `needsAccess` sentence: `packages/database/src/access/needs-access.ts`.
 
 ## See also
 

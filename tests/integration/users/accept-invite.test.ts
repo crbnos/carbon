@@ -9,6 +9,7 @@
 // what they already hold, or nothing changed. A controlled environment is on,
 // where an invite also expires after seven days.
 
+import { getAuthSession } from "@carbon/auth/session.server";
 import type { TwoCompanies } from "@tests/helpers/callers";
 import { type Company, USER } from "@tests/helpers/company";
 import {
@@ -17,10 +18,12 @@ import {
   withoutTriggers
 } from "@tests/helpers/database";
 import { backendPid } from "@tests/helpers/row-lock-race";
+import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { vi } from "vitest";
 import { acceptInvite } from "~/modules/users/users.service";
+import { action as joinRoute } from "~/routes/_public+/invite.$code";
 
 type Role = "employee" | "customer" | "supplier";
 
@@ -373,4 +376,60 @@ test("first acceptances in two companies at once keep both companies' permission
   expect(new Set(permissions?.sales_view)).toEqual(
     new Set([company.companyId, otherCompany.companyId])
   );
+});
+
+/** Presses Join on the invite's page, with the browser's cookies; answers
+ *  the redirect the route throws. */
+async function join(code: string, headers: Record<string, string> = {}) {
+  const request = new Request(`http://localhost/invite/${code}`, {
+    method: "POST",
+    headers,
+    body: new FormData()
+  });
+  return joinRoute({ request, params: { code } } as never).then(
+    () => {
+      throw new Error("joining answered without a redirect");
+    },
+    (response: Response) => response
+  );
+}
+
+/** The cookies a browser keeps from `response`, as its next request sends them. */
+const keptCookies = (response: Response) => ({
+  Cookie: response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ")
+});
+
+// Someone else signed in on the invitee's browser (a shared machine, an admin
+// trying the link) must not end up holding the invite, nor see an error: they
+// are signed out and the invite opens again for the invitee.
+test("joining while signed in as someone else signs them out and leaves the invite to its invitee", async ({
+  companies
+}) => {
+  const { company } = companies;
+  const pat = await person(companies);
+  const code = await invite(company, pat);
+  const someoneElse = await employeeSession(company, [
+    { module: "Users", page: "users.accounts", level: "View" }
+  ]);
+
+  const refused = await join(code, someoneElse.headers);
+
+  expect(refused.status).toBe(302);
+  expect(refused.headers.get("Location")).toBe(`/invite/${code}`);
+  const after = new Request("http://localhost", {
+    headers: keptCookies(refused)
+  });
+  expect(await getAuthSession(after)).toBeUndefined();
+  expect(await stateIn(company, pat)).toEqual(NOTHING_DONE);
+
+  // Signed out, Join accepts it for the invited address.
+  const joined = await join(code);
+  expect(joined.status).toBe(302);
+  expect(await stateIn(company, pat)).toMatchObject({
+    accounts: [{ table: "employee", active: true }],
+    accepted: true
+  });
 });

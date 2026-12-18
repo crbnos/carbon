@@ -34,9 +34,11 @@ import type { Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
 
-// The memo detail page is one shared URL (so every inbound path.to.memo(id)
-// link keeps working), but its crumb is party-aware: supplier memos are Vendor
-// Credits (AP), customer memos are Credit Memos (AR), followed by the memo id.
+/**
+ * The memo detail page is one shared URL (so every inbound path.to.memo(id)
+ * link keeps working), but its crumb is party-aware: supplier memos are Vendor
+ * Credits (AP), customer memos are Credit Memos (AR), followed by the memo id.
+ */
 export const handle: Handle = {
   breadcrumb: (_params: unknown, data: unknown) => {
     const memo = (

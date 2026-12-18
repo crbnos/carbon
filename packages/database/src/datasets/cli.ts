@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import * as dotenv from "dotenv";
 
-// SUPABASE_DB_URL lives in the repo-root .env.local (not .env) — load both.
+/** SUPABASE_DB_URL lives in the repo-root .env.local (not .env) — load both. */
 export function loadEnv() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const repoRoot = path.resolve(here, "..", "..", "..", "..");

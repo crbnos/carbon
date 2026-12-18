@@ -4,10 +4,10 @@
 
 import { Badge } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import type { pickingListStatus } from "#/services/models";
+import type { pickingListStatuses } from "#/services/models";
 
 type Props = {
-  status: (typeof pickingListStatus)[number];
+  status: (typeof pickingListStatuses)[number];
 };
 
 export function PickingListStatus({ status }: Props) {

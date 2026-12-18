@@ -87,7 +87,7 @@ test("Charge with two split lines: DR each expense / CR card liability", () => {
   expect(line(journalLines, "exp2")!.amount).toEqual(40); // debit expense
   expect(line(journalLines, "exp2")!.costCenterId).toEqual(null);
   expect(line(journalLines, "card")!.amount).toEqual(100); // credit liability → +
-  expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
+  expect(debitCreditBalance(journalLines)).toBeCloseTo(0, 9);
 });
 
 // ---------------------------------------------------------------------------
@@ -112,7 +112,7 @@ test("Credit: CR expense line / DR card liability", () => {
   expect(journalLines.length).toEqual(2);
   expect(line(journalLines, "exp1")!.amount).toEqual(-100); // credit expense → −
   expect(line(journalLines, "card")!.amount).toEqual(-100); // debit liability → −
-  expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
+  expect(debitCreditBalance(journalLines)).toBeCloseTo(0, 9);
 });
 
 // ---------------------------------------------------------------------------
@@ -136,7 +136,7 @@ test("Payment: DR card liability / CR bank asset", () => {
   expect(journalLines.length).toEqual(2);
   expect(line(journalLines, "card")!.amount).toEqual(-500); // debit liability → −
   expect(line(journalLines, "bank")!.amount).toEqual(-500); // credit asset → −
-  expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
+  expect(debitCreditBalance(journalLines)).toBeCloseTo(0, 9);
 });
 
 test("Payment rejects stored coding lines that would be ignored", () => {
@@ -178,7 +178,7 @@ test("Cashback: DR card liability / CR revenue", () => {
   expect(journalLines.length).toEqual(2);
   expect(line(journalLines, "card")!.amount).toEqual(-25); // debit liability → −
   expect(line(journalLines, "income")!.amount).toEqual(25); // credit revenue → +
-  expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
+  expect(debitCreditBalance(journalLines)).toBeCloseTo(0, 9);
 });
 
 test("Cashback rejects stored coding lines that would be ignored", () => {
@@ -221,7 +221,7 @@ test("Repayment: DR bank offset / CR card liability line", () => {
   expect(journalLines.length).toEqual(2);
   expect(line(journalLines, "bank")!.amount).toEqual(300); // debit asset → +
   expect(line(journalLines, "card")!.amount).toEqual(300); // credit liability → +
-  expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
+  expect(debitCreditBalance(journalLines)).toBeCloseTo(0, 9);
 });
 
 // ---------------------------------------------------------------------------
@@ -303,7 +303,7 @@ test("Charge at exchangeRate 2: both the lines AND the card credit convert to ba
   expect(line(journalLines, "exp1")!.amount).toEqual(30); // 60 ÷ 2 → base debit
   expect(line(journalLines, "exp2")!.amount).toEqual(20); // 40 ÷ 2 → base debit
   expect(line(journalLines, "card")!.amount).toEqual(50); // 100 ÷ 2 → base credit
-  expect(Math.abs(debitCreditBalance(journalLines)) < 1e-9).toBeTruthy();
+  expect(debitCreditBalance(journalLines)).toBeCloseTo(0, 9);
 });
 
 // ---------------------------------------------------------------------------
@@ -350,5 +350,5 @@ test("Charge with three rounding lines: card side = Σ rounded lines, balances e
     const cls = accounts[l.accountId]!.class;
     return sum + (cls === "Expense" ? l.amount : -l.amount);
   }, 0);
-  expect(Math.abs(balance) < 1e-9).toBeTruthy();
+  expect(balance).toBeCloseTo(0, 9);
 });

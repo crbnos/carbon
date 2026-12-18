@@ -12,9 +12,11 @@ import {
   setChangeNoticeActionTasks
 } from "~/modules/items/items.service";
 
-// Reconcile a change notice's action tasks to the set chosen in the sidebar's
-// "Required Actions" multiselect (mirrors Quality's requiredActionIds field):
-// selected templates are instantiated, deselected ones removed.
+/**
+ * Reconcile a change notice's action tasks to the set chosen in the sidebar's
+ * "Required Actions" multiselect (mirrors Quality's requiredActionIds field):
+ * selected templates are instantiated, deselected ones removed.
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(request, {

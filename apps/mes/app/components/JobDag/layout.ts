@@ -31,8 +31,10 @@ export type OperationPosition = Point & {
   targetPosition: Position;
 };
 
-// A detour through the gaps between nodes: leave the source sideways to
-// `exitX`, run along `laneY`, and reach the target sideways from `entryX`.
+/**
+ * A detour through the gaps between nodes: leave the source sideways to
+ * `exitX`, run along `laneY`, and reach the target sideways from `entryX`.
+ */
 export type EdgeRoute = { exitX: number; laneY: number; entryX: number };
 
 export type JobLayout = {
@@ -57,8 +59,10 @@ export function windingColumns(width: number, compact: boolean) {
   return Math.max(1, Math.floor((width - VIEW_INSET) / (NODE_WIDTH + column)));
 }
 
-// A winding graph one column wide is the top-to-bottom graph with longer
-// edges, so it is drawn (and offered) as top to bottom.
+/**
+ * A winding graph one column wide is the top-to-bottom graph with longer
+ * edges, so it is drawn (and offered) as top to bottom.
+ */
 export function effectiveDirection(
   chosen: LayoutDirection,
   columns: number
@@ -235,8 +239,10 @@ export function layoutOperations(
   return { positions, routes, bounds };
 }
 
-// The SVG path of a routed edge between its two measured handle points, with
-// rounded corners.
+/**
+ * The SVG path of a routed edge between its two measured handle points, with
+ * rounded corners.
+ */
 export function routePath(
   source: Point,
   target: Point,
@@ -296,7 +302,7 @@ export function routePath(
   return `${path} L ${last.x} ${last.y}`;
 }
 
-// The whole graph in the pane, no smaller than `minZoom`.
+/** The whole graph in the pane, no smaller than `minZoom`. */
 export function fitViewport(
   bounds: Rect,
   pane: Pane,
@@ -312,8 +318,10 @@ export function fitViewport(
   );
 }
 
-// Where the graph opens. A winding graph taller than the pane starts at its
-// first row at reading size instead of centering its full height at tiny zoom.
+/**
+ * Where the graph opens. A winding graph taller than the pane starts at its
+ * first row at reading size instead of centering its full height at tiny zoom.
+ */
 export function openingViewport(
   bounds: Rect,
   pane: Pane,
@@ -334,8 +342,10 @@ export function openingViewport(
   };
 }
 
-// The operations in run order for the list view: an operation follows every
-// operation it depends on, and ties keep the routing order.
+/**
+ * The operations in run order for the list view: an operation follows every
+ * operation it depends on, and ties keep the routing order.
+ */
 export function sequenceOperations<
   T extends { id: string; order: number; jobMakeMethodId?: string | null }
 >(operations: T[], dependencies: Dependency[]): T[] {

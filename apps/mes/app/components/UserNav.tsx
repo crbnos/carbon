@@ -400,15 +400,13 @@ export function UserNav({
             <>
               {consoleEnabled && (
                 // The item itself is the toggle; the switch only shows its state.
+                // The menu closes on select: left open under the operator
+                // picker, its modal layer swallowed the picker's first tap.
                 <DropdownMenuItem
                   role="menuitemcheckbox"
                   aria-checked={consoleMode}
                   disabled={!!consoleUnavailable}
-                  onSelect={(e) => {
-                    // Turning off keeps the menu open to show the switch; turning on closes it for the confirm.
-                    if (consoleMode) e.preventDefault();
-                    toggleConsoleMode();
-                  }}
+                  onSelect={toggleConsoleMode}
                 >
                   <div className="flex items-center justify-between w-full">
                     <div className="flex items-start justify-start">

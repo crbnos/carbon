@@ -5,7 +5,7 @@
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 
-// Legacy URL shim: /x/items/change-order/* → /x/items/change-notice/*
+/** Legacy URL shim: /x/items/change-order/* → /x/items/change-notice/* */
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   throw redirect(

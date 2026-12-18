@@ -17,7 +17,7 @@ cd packages/utils && pnpm exec vitest list src/project-billing
 cd packages/ee && pnpm exec vitest list src/project-revenue
 ```
 
-- `database/projects/project-revenue` also lists `project-revenue-run.test.ts`. The ee tests sit in `tests/` because they call ERP postings, which `packages/ee` cannot import.
+- `integration/projects/project-revenue` also lists `project-revenue-run.test.ts`. The ee tests sit in `tests/` because they call ERP postings, which `packages/ee` cannot import.
 - T&M items at posting: `tests/integration/projects/project-posting.test.ts` (billable items), `tests/integration/production/post-production-event-project-event.test.ts`.
 - Schedule math: `packages/database/src/contract-schedule.test.ts`.
 
@@ -33,11 +33,11 @@ cd packages/ee && pnpm exec vitest list src/project-revenue
 ## Where to start reading
 
 - Bill rates, funding, invoice lines, holds: `packages/utils/src/project-billing.ts`.
-- T&M items: `buildContractBillableItem`, `generateTimeAndMaterialsItems` (`apps/erp/app/modules/projects/project-posting.ts`).
+- T&M items: `buildContractBillableItem`, `generateTimeAndMaterialsItems` (`apps/erp/app/modules/projects/projects.service.ts`).
 - Cost Plus items and Percent Complete: `packages/ee/src/project-revenue/`.
-- The run's community side: `apps/erp/app/modules/accounting/project-revenue.ts` (`progressLedgerRows`, `selectUnrelievedCost`, `writeCostRelief`).
+- The run's community side: `progressLedgerRows`, `selectUnrelievedCost`, `writeCostRelief` (`apps/erp/app/modules/accounting/accounting.service.ts`).
 - Confirm and amend checks: `checkBillingLines`, `billingBasisMismatch`.
-- Delivery of a Fixed Price part: `apps/erp/app/modules/sales/contract-delivery-billing.ts`.
+- Delivery of a Fixed Price part: `splitBillingRowForDelivery` in `apps/erp/app/modules/sales/sales.service.ts`.
 
 ## Domain terms
 
@@ -77,7 +77,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee
 ## Design records
 
 - `.ai/specs/implemented/2026-10-09-project-billing.md`
-- `.ai/specs/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
+- `.ai/specs/implemented/2026-10-21-project-contracts.md` (Part CLINs, billing basis)
 - Projects: `apps/erp/app/modules/projects/docs/projects-system.md`
 
 ## Code outside this folder

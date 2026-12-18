@@ -48,8 +48,8 @@ import type {
   CreatableForm,
   CreatableLookup,
   importSchemas
-} from "~/modules/shared/imports.models";
-import { fieldMappings } from "~/modules/shared/imports.models";
+} from "~/modules/shared/shared.models";
+import { fieldMappings } from "~/modules/shared/shared.models";
 import type { action } from "~/routes/api+/ai+/csv+/$table.columns";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
@@ -94,10 +94,13 @@ export function FieldMapping({
 }) {
   const { t } = useLingui();
   const initialized = useRef(false);
+  // Until the columns are matched there is no mapping to check: Next waits.
+  const [matching, setMatching] = useState(true);
   const { validate } = useFormContext();
   const { fileColumns, filePath, firstRows } = useCsvContext();
   const fetcher = useAction<typeof action>({
     onSettled: (data) => {
+      setMatching(false);
       if (data && Object.keys(data).length > 0 && !initialized.current) {
         initialized.current = true;
         setColumnMappings((prevMappings) => {
@@ -161,6 +164,7 @@ export function FieldMapping({
     ) {
       initialized.current = true;
       setColumnMappings(exactMatches);
+      setMatching(false);
       return;
     }
 
@@ -309,6 +313,8 @@ export function FieldMapping({
             <Button
               variant="secondary"
               type="button"
+              isDisabled={matching}
+              isLoading={matching}
               onClick={async () => {
                 if (currentStep === 0) {
                   const result = await validate();
@@ -410,7 +416,7 @@ function FieldRow({
           <span>{label}</span>
 
           {description && (
-            <TooltipProvider delayDuration={50}>
+            <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger>
                   <LuInfo />
@@ -563,7 +569,7 @@ function EnumMappingStep({
               <span className="text-sm font-medium">
                 <Trans>{unmatchedValues.length} values missing</Trans>
               </span>
-              <TooltipProvider delayDuration={50}>
+              <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger className="w-fit text-left text-xs text-muted-foreground">
                     <Trans>View missing values</Trans>
@@ -617,7 +623,7 @@ function EnumMappingStep({
                     {csvValue}
                   </div>
                   {csvValue === "Default" && (
-                    <TooltipProvider delayDuration={50}>
+                    <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger className="flex-shrink-0">
                           <LuInfo className="text-muted-foreground" />

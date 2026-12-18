@@ -16,8 +16,10 @@ import type { ComponentProps, ReactNode } from "react";
 import {
   LuGitPullRequestArrow,
   LuPackageSearch,
+  LuShoppingCart,
   LuTrash
 } from "react-icons/lu";
+import { useNavigate } from "react-router";
 import { useAuditLog } from "~/components/AuditLog";
 import { DetailsTopbar } from "~/components/Layout";
 import { RecordHeader } from "~/components/Layout/RecordHeader";
@@ -60,6 +62,7 @@ const ItemRecordHeader = ({
   const { t } = useLingui();
   const { company } = useUser();
   const permissions = usePermissions();
+  const navigate = useNavigate();
   const deleteModal = useDisclosure();
   const changeNoticeModal = useDisclosure();
   const requestQuoteModal = useDisclosure();
@@ -93,6 +96,17 @@ const ItemRecordHeader = ({
       >
         <DropdownMenuIcon icon={<LuPackageSearch />} />
         <Trans>Request Quote</Trans>
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={!permissions.is("employee")}
+        onClick={() =>
+          navigate(
+            `${path.to.newPurchaseRequisition}?${new URLSearchParams({ itemId })}`
+          )
+        }
+      >
+        <DropdownMenuIcon icon={<LuShoppingCart />} />
+        <Trans>Request Purchase</Trans>
       </DropdownMenuItem>
       {withChangeNotice && (
         <>

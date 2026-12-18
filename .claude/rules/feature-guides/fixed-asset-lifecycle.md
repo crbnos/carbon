@@ -8,7 +8,7 @@ paths:
   - "packages/database/supabase/migrations/*job-to-asset*"
   - "packages/database/supabase/migrations/*rental-agreements*"
   - "packages/database/supabase/migrations/*lease-enum*"
-  - "apps/erp/app/modules/projects/project-cip.ts"
+  - "apps/erp/app/modules/projects/projects.service.ts"
 ---
 
 # Fixed asset lifecycle: files outside its folder

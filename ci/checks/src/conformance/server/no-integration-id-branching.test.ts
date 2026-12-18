@@ -48,8 +48,7 @@ describe("no-integration-id-branching", () => {
     for (const file of [
       "packages/ee/src/index.ts",
       "packages/ee/src/hooks.server.ts",
-      "packages/ee/src/integrations/secrets.ts",
-      "apps/erp/app/modules/settings/integration-errors.ts"
+      "packages/ee/src/integrations/secrets.ts"
     ]) {
       expect(
         scanIntegrationIds(file, 'x === "ramp"; ["xero", "rillet"]')

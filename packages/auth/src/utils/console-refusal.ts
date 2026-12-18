@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { FailureReason } from "@carbon/utils/error-reason";
-import { reasonText } from "@carbon/utils/reason-text";
+import { type FailureReason, reasonText } from "@carbon/utils/error-reason";
 
 /** Why a console terminal is refused: nobody is pinned in, or the server cannot sign an operator's token. */
 export type ConsoleRefusalCode = "consoleUnpinned" | "consoleUnavailable";

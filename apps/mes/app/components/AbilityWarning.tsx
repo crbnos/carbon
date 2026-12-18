@@ -8,8 +8,10 @@ import { Trans } from "@lingui/react/macro";
 import { LuTriangleAlert } from "react-icons/lu";
 import type { AbilityShortfall } from "#/services/operations.service";
 
-// Shown on an operation whose process requires an ability the operator does
-// not hold. With policy 'Block' its production work is also refused server-side.
+/**
+ * Shown on an operation whose process requires an ability the operator does
+ * not hold. With policy 'Block' its production work is also refused server-side.
+ */
 export function AbilityWarning({ warning }: { warning: AbilityShortfall }) {
   const { processName, trainingName } = warning;
   const isBlocked = warning.policy === "Block";

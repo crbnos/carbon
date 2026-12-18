@@ -10,8 +10,10 @@ export interface TeamRole {
   owns: MessageDescriptor;
 }
 
-// Generic Carbon-side roles. Names are filled per-customer via Setup & Controls
-// contacts; this is the template shape.
+/**
+ * Generic Carbon-side roles. Names are filled per-customer via Setup & Controls
+ * contacts; this is the template shape.
+ */
 export const TEAM_ROLES: TeamRole[] = [
   {
     role: msg`Implementation Lead`,

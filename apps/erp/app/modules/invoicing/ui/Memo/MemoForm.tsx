@@ -42,13 +42,15 @@ import {
 
 type MemoFormValues = z.infer<typeof memoValidator>;
 
-// The one memo document is presented as two forms. `type` fixes the PARTY — and
-// only the party — which is also what each list route filters on:
-//   creditMemo     → customer
-//   supplierCredit → supplier
-// Direction stays a user choice. It briefly did not: deriving it from the party
-// and force-submitting it rewrote a stored direction on every save and made two
-// of the four legal combinations unauthorable. See the Select below.
+/**
+ * The one memo document is presented as two forms. `type` fixes the PARTY — and
+ * only the party — which is also what each list route filters on:
+ *   creditMemo     → customer
+ *   supplierCredit → supplier
+ * Direction stays a user choice. It briefly did not: deriving it from the party
+ * and force-submitting it rewrote a stored direction on every save and made two
+ * of the four legal combinations unauthorable. See the Select below.
+ */
 export type MemoType = "creditMemo" | "supplierCredit";
 
 type MemoFormProps = {

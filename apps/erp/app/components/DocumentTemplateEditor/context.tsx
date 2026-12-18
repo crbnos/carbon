@@ -8,18 +8,21 @@ import {
   DEFAULT_HEADER_OPTIONS,
   type DocumentBlock,
   type DocumentBlockType,
+  type DocumentEditType,
   type DocumentSettings,
   type DocumentTemplateType,
   type DocumentTheme,
   diffDocumentEdit,
   HEADER_TEXT_KEYS,
   type HeaderOptions,
-  keepSummaryWithLineItems,
+  type HeaderParts,
+  withFixedPlaces,
   type TextProblem,
   validateDocumentEdit,
   validateTemplateText
 } from "@carbon/documents/template";
 import {
+  type DocumentFormats,
   isPartNumberDisplay,
   type PartNumberDisplay,
   type PartNumberDisplaySummary,
@@ -112,6 +115,9 @@ export interface DocumentMode {
   partNumbersLocked?: boolean;
   /** The item lines a pick sets. */
   partNumberLineCount?: number;
+  /** Which document's edit this is: what it may change (`editLockedTokens`)
+   *  and how it is checked (`validateDocumentEdit`) follow from it. */
+  editType: DocumentEditType;
 }
 
 /** The persisted shape — what `isDirty` compares and what `save` writes. */
@@ -149,6 +155,8 @@ interface EditorState extends EditorSnapshot {
   previewEntities: PreviewEntity[];
   /** Whether the company has a watermark logo set (gates the watermark toggle). */
   hasWatermark: boolean;
+  /** What prints until the template or the document sets its own. */
+  companyFormats: DocumentFormats;
   // ui state
   selectedId: string | null;
   /** Selected record id for live-data preview (null = sample data). */
@@ -226,6 +234,7 @@ export interface DocumentTemplateProps {
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
+  companyFormats: DocumentFormats;
   /** Company's configured label stock (tracking-label only); seeds the picker. */
   initialLabelSizeId?: string;
   /** Edit one record's document instead of the company template. */
@@ -313,6 +322,28 @@ export function changedPartNumberDisplay(
     : undefined;
 }
 
+/** Whether one document added this block: the company template has no such id. */
+export function isAddedBlock(
+  document: Pick<DocumentMode, "template"> | null,
+  id: string
+): boolean {
+  return (
+    document !== null && !document.template.blocks.some((b) => b.id === id)
+  );
+}
+
+/** The header parts after one switch; a part equal to the company's header leaves no key. */
+export function withHeaderPart(
+  parts: HeaderParts | undefined,
+  company: HeaderOptions,
+  key: keyof HeaderParts,
+  value: boolean
+): HeaderParts | undefined {
+  const { [key]: _, ...rest } = parts ?? {};
+  const next = value === company[key] ? rest : { ...rest, [key]: value };
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
 /** What is wrong with the draft: all of a template; only the edit, on one document. */
 export function draftProblems(
   s: Pick<EditorState, "documentType" | "document" | "blocks" | "settings">
@@ -320,7 +351,7 @@ export function draftProblems(
   const draft = { blocks: s.blocks, settings: s.settings };
   return s.document
     ? validateDocumentEdit(
-        s.documentType,
+        s.document.editType,
         s.document.template,
         diffDocumentEdit(s.documentType, s.document.template, draft)
       )
@@ -344,6 +375,9 @@ function useDescribeProblem() {
       }
       if (problem.code === "amountChanged") {
         return t`A number or sign next to a figure changes what it says. Put a word between them.`;
+      }
+      if (problem.code === "invalidLayout") {
+        return t`This document cannot print this layout.`;
       }
       return t`This text is not part of this document`;
     },
@@ -398,6 +432,7 @@ function createEditorStore(props: DocumentTemplateProps) {
     termsSeed: props.termsSeed,
     previewEntities: props.previewEntities,
     hasWatermark: props.hasWatermark,
+    companyFormats: props.companyFormats,
     selectedId: null,
     previewId: null,
     previewNonce: 0,
@@ -487,7 +522,7 @@ function createEditorStore(props: DocumentTemplateProps) {
         const to = s.blocks.findIndex((b) => b.id === overId);
         if (from === -1 || to === -1) return {};
         return {
-          blocks: keepSummaryWithLineItems(arrayMove(s.blocks, from, to))
+          blocks: withFixedPlaces(arrayMove(s.blocks, from, to))
         };
       }),
     updateBlock: (id, patch) =>
@@ -612,7 +647,9 @@ export function DocumentTemplateProvider({
     const s = store.getState();
     const first = draftProblems(s)[0];
     if (!first) return false;
-    if (first.code !== "valueLocked") s.focusText(first.blockId, first.field);
+    if (first.code !== "valueLocked" && first.code !== "invalidLayout") {
+      s.focusText(first.blockId, first.field);
+    }
     toast.error(describeProblem(first));
     return true;
   }, [store, describeProblem]);
@@ -661,20 +698,33 @@ export function useIsDirty() {
 }
 
 /**
- * Loads the values a preview prints, for its clicks and a document's pencils. A
- * plain fetch, because a fetcher's failure replaces the whole page with its error
- * screen. Without the values a click reads only the words, and there are no
- * pencils.
+ * Loads the values a preview prints, for its clicks and a document's pencils,
+ * and again when the draft's formats change how they print. A plain fetch,
+ * because a fetcher's failure replaces the whole page with its error screen.
+ * Without the values a click reads only the words, and there are no pencils.
  */
-export function useLoadPrintedValues(path: string) {
+export function useLoadPrintedValues(path: string, previewId?: string | null) {
   const setDocumentValues = useEditorStore((s) => s.setDocumentValues);
+  const search = useEditorStore((s) => {
+    const params = new URLSearchParams(previewId ? { previewId } : {});
+    for (const [key, value] of Object.entries(s.settings.formats ?? {})) {
+      if (value) params.set(key, value);
+    }
+    return params.toString();
+  });
+  const url = search ? `${path}?${search}` : path;
 
+  // Another record's values never show; a changed format keeps the last ones
+  // until the new ones arrive, so the pencils stay.
   useEffect(() => {
     setDocumentValues(null);
+  }, [path, previewId, setDocumentValues]);
+
+  useEffect(() => {
     const controller = new AbortController();
     (async () => {
       try {
-        const response = await fetch(path, { signal: controller.signal });
+        const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) return;
         const values: { data: CollectedValues } = await response.json();
         if (!controller.signal.aborted) setDocumentValues(values.data);
@@ -685,7 +735,7 @@ export function useLoadPrintedValues(path: string) {
       }
     })();
     return () => controller.abort();
-  }, [path, setDocumentValues]);
+  }, [url, setDocumentValues]);
 }
 
 /**

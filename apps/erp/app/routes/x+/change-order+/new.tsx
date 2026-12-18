@@ -5,7 +5,7 @@
 import { redirect } from "@carbon/utils/redirect";
 import { path } from "~/utils/path";
 
-// Legacy URL shim: /x/change-order/new → /x/change-notice/new
+/** Legacy URL shim: /x/change-order/new → /x/change-notice/new */
 export async function loader() {
   throw redirect(path.to.newChangeNotice, 301);
 }

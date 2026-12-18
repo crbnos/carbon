@@ -9,9 +9,11 @@ import { recreateServices } from "../services/compose.js";
 import { currentStack } from "../stack.js";
 import { spinner } from "../ui.js";
 
-// `crbn reload <service...>` — recreate specific compose services so an edit to
-// docker-compose.dev.yml / .env.local (memory limit, env var, image, port) takes
-// effect, WITHOUT `crbn up` restarting the app dev servers.
+/**
+ * `crbn reload <service...>` — recreate specific compose services so an edit to
+ * docker-compose.dev.yml / .env.local (memory limit, env var, image, port) takes
+ * effect, WITHOUT `crbn up` restarting the app dev servers.
+ */
 export async function reload(services: string[]) {
   intro("Carbon · dev reload");
 

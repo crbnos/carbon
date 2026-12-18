@@ -11,9 +11,11 @@ export const config = {
   runtime: "nodejs"
 };
 
-// The redirect URL a Government customer registers on the private OAuth app in
-// their Onshape Enterprise. The authorization itself is started by saving the
-// integration settings (see x+/settings+/integrations.$id.tsx).
+/**
+ * The redirect URL a Government customer registers on the private OAuth app in
+ * their Onshape Enterprise. The authorization itself is started by saving the
+ * integration settings (see x+/settings+/integrations.$id.tsx).
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { userId, companyId } = await authorize(request, {
     "settings.integrations": "Edit"

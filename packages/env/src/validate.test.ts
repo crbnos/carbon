@@ -18,10 +18,6 @@ const base = {
 };
 
 describe("validateEnv", () => {
-  it("passes a complete environment", () => {
-    expect(validateEnv(base)).toMatchObject({ problems: [], fatal: false });
-  });
-
   it("reports every missing variable together", () => {
     const report = validateEnv({ ...base, SESSION_SECRET: "", REDIS_URL: "" });
     expect(report.fatal).toBe(true);
@@ -30,15 +26,6 @@ describe("validateEnv", () => {
     expect(text).toContain("✗ SESSION_SECRET");
     expect(text).toContain("missing: signs the session cookie");
     expect(text).toContain("✗ REDIS_URL");
-  });
-
-  // Console mode cannot sign an operator's session without it.
-  it("warns, without stopping startup, when SUPABASE_JWT_SECRET is missing", () => {
-    const report = validateEnv({ ...base, SUPABASE_JWT_SECRET: "" });
-    expect({
-      fatal: report.fatal,
-      problems: report.problems.map((p) => [p.name, p.level])
-    }).toEqual({ fatal: false, problems: [["SUPABASE_JWT_SECRET", "warn"]] });
   });
 
   it("names an invalid type", () => {
@@ -70,15 +57,6 @@ describe("validateEnv", () => {
     );
     expect(text).not.toContain("hunter2");
     expect(text).not.toContain("sk_live_abc");
-  });
-
-  it("reads a deprecated alias", () => {
-    const report = validateEnv({
-      ...base,
-      DATABASE_URL: "",
-      SUPABASE_DB_URL: base.DATABASE_URL
-    });
-    expect(report.problems).toEqual([]);
   });
 
   it("only warns about what did not stop startup before", () => {

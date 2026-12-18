@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { locationOf, seed } from "@tests/helpers/company";
+import { locationOf, seedBatch } from "@tests/helpers/company";
 import { handlesOf } from "@tests/helpers/handles";
 import {
   createProjectCompany,
@@ -104,10 +104,12 @@ test("a submitted entry on an Expense project posts a journal, a ledger row and 
     .where("id", "=", entry.id)
     .where("companyId", "=", f.companyId)
     .executeTakeFirstOrThrow();
-  expect(posted.status).toEqual("Posted");
-  expect(Number(posted.costRate)).toEqual(85);
-  expect(posted.journalId).toEqual(result.data?.journalIds[0]);
-  expect(posted.postedAt).not.toBeNull();
+  expect(posted).toEqual({
+    status: "Posted",
+    costRate: 85,
+    journalId: result.data?.journalIds[0],
+    postedAt: expect.any(Date)
+  });
 
   const element = await f.db
     .selectFrom("projectElement")
@@ -591,7 +593,13 @@ test("a reversal credits the account its original debited and keeps its unallowa
     .executeTakeFirstOrThrow();
   expect(Number(reversalRow.amount)).toEqual(-680);
   expect(reversalRow.unallowable).toBe(false);
-  expect(reversalRow.reversalOfId).not.toBeNull();
+  const original = await f.db
+    .selectFrom("projectLedger")
+    .select("id")
+    .where("documentId", "=", entryId)
+    .where("companyId", "=", f.companyId)
+    .executeTakeFirstOrThrow();
+  expect(reversalRow.reversalOfId).toBe(original.id);
 });
 
 test("a labor transfer rebooks at the rate the original booked, not the rate edited since", async ({
@@ -674,7 +682,7 @@ test("DCAA: a correction after a re-dilution reverses the entry's own row and wr
   const customerId = `${f.prefix}-customer`;
   const itemId = `${f.prefix}-item`;
   const contractId = `${f.prefix}-contract`;
-  await seed(f, async (trx) => {
+  await seedBatch(f, async (trx) => {
     await trx
       .updateTable("laborCategoryRate")
       .set({ billRate: 150 })
