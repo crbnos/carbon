@@ -143,6 +143,56 @@ describe("one pick of a lot for a batch", () => {
 });
 
 describe("completing a batch", () => {
+  test("is refused while a member's earlier step is unfinished under step order Block, and records nothing", async ({
+    company
+  }) => {
+    const batch = await createActiveBatch(company);
+    await seedBatch(company, async (trx) => {
+      await trx
+        .updateTable("companySettings")
+        .set({ stepOrderPolicy: "Block" })
+        .where("id", "=", company.companyId)
+        .execute();
+      const member = await trx
+        .selectFrom("jobOperation")
+        .select(["jobMakeMethodId", "processId"])
+        .where("id", "=", batch.first.operationId)
+        .executeTakeFirstOrThrow();
+      const prior = await trx
+        .insertInto("jobOperation")
+        .values({
+          jobId: batch.first.jobId,
+          jobMakeMethodId: member.jobMakeMethodId,
+          processId: member.processId,
+          description: "Prepare",
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("jobOperationDependency")
+        .values({
+          jobId: batch.first.jobId,
+          operationId: batch.first.operationId,
+          dependsOnId: prior.id,
+          companyId: company.companyId
+        })
+        .execute();
+    });
+
+    const { error } = await completeActiveBatch(company, batch);
+
+    expect(error).toMatchObject({ message: 'Finish "Prepare" first' });
+    const members = await company.db
+      .selectFrom("jobOperation")
+      .select(["quantityComplete", "status"])
+      .where("jobOperationBatchId", "=", batch.batchId)
+      .execute();
+    expect(members.map((m) => Number(m.quantityComplete))).toEqual([0, 0]);
+    expect(members.map((m) => m.status)).not.toContain("Done");
+  });
+
   test("makes each job's lot Available with its number and quantity, in the bin of its job", async ({
     company
   }) => {

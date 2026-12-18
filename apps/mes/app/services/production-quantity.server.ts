@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { quantityStepOrderRefusal } from "@carbon/lib/production/operation-status";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import type { z } from "zod";
 import type { nonScrapQuantityValidator } from "./models";
@@ -10,7 +11,8 @@ import type { nonScrapQuantityValidator } from "./models";
 /**
  * Records one completion only while the operation's completed quantity is
  * still `expectedQuantityComplete`, read under the operation's row lock, so
- * two requests for one unit record it once. Kysely bypasses RLS: the caller
+ * two requests for one unit record it once. Refused out of step order under
+ * Block (`refused`), checked under the same locks. Kysely bypasses RLS: the caller
  * checks `create: production` (the productionQuantity insert policy) first.
  */
 export async function insertProductionQuantityIfCurrent(
@@ -20,7 +22,7 @@ export async function insertProductionQuantityIfCurrent(
     createdBy: string;
   },
   expectedQuantityComplete: number
-): Promise<{ id: string } | null> {
+): Promise<{ id: string } | { refused: string } | null> {
   const inserted = await db.transaction().execute(async (trx) => {
     // Terminal quantities can finish and receive the job from their insert
     // trigger. Take the receipt's job lock (FOR UPDATE) ahead of the checked
@@ -49,6 +51,11 @@ export async function insertProductionQuantityIfCurrent(
     ) {
       return null;
     }
+    const refused = await quantityStepOrderRefusal(trx, {
+      companyId: data.companyId,
+      jobOperationIds: [data.jobOperationId]
+    });
+    if (refused) return { refused };
     return trx
       .insertInto("productionQuantity")
       .values({
@@ -66,7 +73,7 @@ export async function insertProductionQuantityIfCurrent(
       .executeTakeFirstOrThrow();
   });
 
-  if (inserted) {
+  if (inserted && "id" in inserted) {
     trackWorkEvent("production_quantity_reported", {
       companyId: data.companyId,
       userId: data.createdBy,
