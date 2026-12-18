@@ -30375,7 +30375,8 @@ export async function triggerRework(
 /**
  * Refuses a unit that is not a unit of the operation's make method. A rework or
  * correction scopes its new operations to the units it names, so a unit of
- * another job would leave an operation no unit of this job can complete.
+ * another job would leave an operation no unit of this job can complete. A
+ * serial the job has already received is refused for the same reason.
  */
 async function assertUnitsOfMakeMethod(
   db: Transaction<KyselyDatabase>,
@@ -30430,6 +30431,28 @@ async function assertUnitsOfMakeMethod(
   if (units.length !== ids.length) {
     throw new ValidationRefusal({
       message: "A unit is not a unit of this operation's part on this job"
+    });
+  }
+  // A serial the job has received is in stock, and the floor refuses to
+  // complete it again. Read after the job and unit locks a receipt takes, so
+  // a receipt that is still posting is seen.
+  const received = await db
+    .selectFrom("jobReceivedSerial as received")
+    .innerJoin("jobMakeMethod as method", (join) =>
+      join
+        .onRef("method.jobId", "=", "received.jobId")
+        .onRef("method.companyId", "=", "received.companyId")
+    )
+    .select("received.trackedEntityId")
+    .where("received.jobId", "=", args.jobId)
+    .where("received.companyId", "=", args.companyId)
+    .where("received.trackedEntityId", "in", ids)
+    .where("method.parentMaterialId", "is", null)
+    .where("method.requiresSerialTracking", "=", true)
+    .execute();
+  if (received.length > 0) {
+    throw new ValidationRefusal({
+      message: "A unit has already been received to inventory for this job"
     });
   }
   // Dispatch credits the source operation immediately, including a correction

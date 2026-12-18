@@ -42,6 +42,7 @@ import {
 } from "~/modules/production/production.server";
 import {
   getJobReceiptPreview,
+  triggerCorrection,
   triggerRework
 } from "~/modules/production/production.service";
 import {
@@ -1283,6 +1284,218 @@ describe("a finished unit sent to rework is not received early while its rework 
       await complete(company, { jobId: job.jobId, quantityComplete: 2 })
     ).toBeOk({ jobId: job.jobId, warning: null });
     expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+  });
+});
+
+const RECEIVED_UNIT =
+  "A unit has already been received to inventory for this job";
+
+/** What sending units back writes on the job: each rework, each operation
+ *  added for one, and the quantity the job's operation counts as reworked. */
+async function sentBack(company: Company, job: OpenJob) {
+  const [reworks, operations, source] = await Promise.all([
+    company.db
+      .selectFrom("rework")
+      .select("quantity")
+      .where("jobId", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .execute(),
+    company.db
+      .selectFrom("jobOperation")
+      .select("id")
+      .where("jobId", "=", job.jobId)
+      .where("companyId", "=", company.companyId)
+      .where("id", "<>", job.operationId)
+      .execute(),
+    company.db
+      .selectFrom("jobOperation")
+      .select("quantityReworked")
+      .where("id", "=", job.operationId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow()
+  ]);
+  return {
+    reworks: reworks.map((rework) => Number(rework.quantity)),
+    operations: operations.length,
+    reworked: Number(source.quantityReworked)
+  };
+}
+
+const NOTHING_SENT = { reworks: [], operations: 0, reworked: 0 };
+const ONE_UNIT_SENT = { reworks: [1], operations: 1, reworked: 1 };
+
+// A received unit is in stock. The floor refuses to complete a serial the job
+// has received, so operations added for one could never be finished.
+describe("a unit the job has received is not sent to rework or to a correction", () => {
+  type Sent = OpenJob & { correctionId: string };
+  type Send = (
+    company: Company,
+    job: Sent,
+    numbers: number[]
+  ) => Promise<unknown>;
+
+  /** Units 1 and 2 of four are finished and unit 1 is received. The job has
+   *  one correction. */
+  async function oneReceived(company: Company): Promise<Sent> {
+    const job = await openJob(company, 4);
+    await finishUnits(company, job, [1, 2]);
+    const operation = await company.db
+      .selectFrom("jobOperation")
+      .select(["jobMakeMethodId", "processId"])
+      .where("id", "=", job.operationId)
+      .where("companyId", "=", company.companyId)
+      .executeTakeFirstOrThrow();
+    const correctionId = `${company.prefix}-repair`;
+    await seedBatch(company, (trx) =>
+      trx
+        .insertInto("jobCorrection")
+        .values({
+          id: correctionId,
+          jobId: job.jobId,
+          jobMakeMethodId: operation.jobMakeMethodId!,
+          name: "Repair",
+          returnTo: "Continue",
+          definition: {
+            version: 1,
+            operations: [
+              {
+                key: "repair",
+                operation: {
+                  description: "Repair",
+                  processId: operation.processId
+                },
+                steps: [],
+                tools: [],
+                parameters: []
+              }
+            ],
+            materials: []
+          },
+          companyId: company.companyId,
+          createdBy: USER
+        })
+        .execute()
+    );
+    expect(
+      await receive(company, { jobId: job.jobId, quantityComplete: 1 })
+    ).toBeOk();
+    expect(await receivedUnits(company, job.jobId)).toEqual([1]);
+    return { ...job, correctionId };
+  }
+
+  const sending = (company: Company, job: Sent, numbers: number[]) => ({
+    jobId: job.jobId,
+    triggeredAtJobOperationId: job.operationId,
+    reason: "Burr",
+    quantity: numbers.length,
+    trackedEntityIds: numbers.map((number) => unit(company, number))
+  });
+
+  const toRework: Send = (company, job, numbers) =>
+    triggerRework(systemServiceOf(company.ctx, company.groupId), {
+      ...sending(company, job, numbers),
+      targetJobOperationId: job.operationId
+    });
+
+  const toCorrection: Send = (company, job, numbers) =>
+    triggerCorrection(systemServiceOf(company.ctx, company.groupId), {
+      ...sending(company, job, numbers),
+      jobCorrectionId: job.correctionId
+    });
+
+  test.for<[string, Send]>([
+    ["rework", toRework],
+    ["a correction", toCorrection]
+  ])(
+    "to %s: alone or with a unit still on the job, and that unit is then sent",
+    async ([, send], { company }) => {
+      const job = await oneReceived(company);
+
+      await expect(send(company, job, [1])).rejects.toThrow(RECEIVED_UNIT);
+      await expect(send(company, job, [1, 2])).rejects.toThrow(RECEIVED_UNIT);
+      expect(await sentBack(company, job)).toEqual(NOTHING_SENT);
+
+      expect(await send(company, job, [2])).toMatchObject({ success: true });
+      expect(await sentBack(company, job)).toEqual(ONE_UNIT_SENT);
+    }
+  );
+
+  test("and the unit finished beside it is still received", async ({
+    company
+  }) => {
+    const job = await oneReceived(company);
+    await expect(toRework(company, job, [1])).rejects.toThrow(RECEIVED_UNIT);
+
+    expect(
+      await receive(company, await receiveConfirmation(company, job.jobId, 2))
+    ).toBeOk({ jobId: job.jobId });
+    expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+  });
+
+  // The floor finishes a batch part by quantity, so its rework can be done.
+  test("but a received lot of a batch-tracked part is still sent to rework", async ({
+    company
+  }) => {
+    const job = await oneReceived(company);
+    await seedBatch(company, (trx) =>
+      trx
+        .updateTable("jobMakeMethod")
+        .set({ requiresSerialTracking: false, requiresBatchTracking: true })
+        .where("jobId", "=", job.jobId)
+        .where("companyId", "=", company.companyId)
+        .execute()
+    );
+
+    expect(await toRework(company, job, [1])).toMatchObject({ success: true });
+    expect(await sentBack(company, job)).toEqual(ONE_UNIT_SENT);
+  });
+});
+
+// The receipt and the dispatch both take the job, then the unit. Whichever
+// comes second must see what the first did with the unit.
+describe("a receipt at the same time as a rework of the same unit leaves the unit in one place", () => {
+  test("when the receipt is first, the rework is refused and the unit beside it is still received", async ({
+    company,
+    connect
+  }) => {
+    const job = await openJob(company, 4);
+    await finishUnits(company, job, [1, 2]);
+
+    const [received] = await queuedBehind(
+      connect,
+      { table: "job", id: job.jobId },
+      () => receive(company, { jobId: job.jobId, quantityComplete: 1 }),
+      () => expect(sendToRework(company, job, 1)).rejects.toThrow(RECEIVED_UNIT)
+    );
+
+    expect(received).toBeOk({ jobId: job.jobId });
+    expect(await receivedUnits(company, job.jobId)).toEqual([1]);
+    expect(await sentBack(company, job)).toEqual(NOTHING_SENT);
+    expect(
+      await receive(company, await receiveConfirmation(company, job.jobId, 2))
+    ).toBeOk({ jobId: job.jobId });
+    expect(await receivedUnits(company, job.jobId)).toEqual([1, 2]);
+  });
+
+  test("when the rework is first, a receipt confirmed before it is refused and the unit stays on the floor", async ({
+    company,
+    connect
+  }) => {
+    const job = await openJob(company, 4);
+    await finishUnits(company, job, [1, 2]);
+    const confirmed = await receiveConfirmation(company, job.jobId, 1);
+    expect(confirmed.expectedUnitIds).toEqual([unit(company, 1)]);
+
+    const [, received] = await queuedBehind(
+      connect,
+      { table: "job", id: job.jobId },
+      () => sendToRework(company, job, 1),
+      () => receive(company, confirmed)
+    );
+
+    expect(received).toBeRefused(STALE_RECEIPT);
+    expect(await receivedUnits(company, job.jobId)).toEqual([]);
+    expect(await sentBack(company, job)).toEqual(ONE_UNIT_SENT);
   });
 });
 
