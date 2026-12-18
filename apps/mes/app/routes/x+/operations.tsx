@@ -78,6 +78,7 @@ import { makeDurations } from "#/utils/durations";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 import {
   matchesDates,
   parseDates,
@@ -129,7 +130,10 @@ function getBatchTotals(
 export const meta: MetaFunction = () => pageMeta("Schedule");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId, permissions } = await authorize(request, {});
+  const { companyId, permissions } = await authorize(
+    request,
+    QUEUES.operations.gate
+  );
   const serviceRole = getCarbonServiceRole();
   const canPickAnyJob = holdsGate(
     permissions,
