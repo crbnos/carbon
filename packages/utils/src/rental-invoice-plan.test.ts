@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  earlyInvoiceAutomateOn,
   effectiveInvoiceAutomation,
   type PlannableLine,
   planAgreementRentalInvoices,
@@ -14,7 +15,8 @@ import {
   type RentalPlanPeriod,
   rentalHoldRebill,
   rentalInvoiceTotals,
-  rentLineDescription
+  rentLineDescription,
+  rentLinePeriodText
 } from "./rental-invoice-plan";
 
 const line = (
@@ -123,6 +125,45 @@ describe("effectiveInvoiceAutomation", () => {
   });
 });
 
+describe("earlyInvoiceAutomateOn", () => {
+  const early = (
+    overrides: Partial<Parameters<typeof earlyInvoiceAutomateOn>[0]> = {}
+  ) =>
+    earlyInvoiceAutomateOn({
+      dueOns: ["2026-12-01", "2026-11-01"],
+      today: "2026-10-15",
+      mode: "Post and Email",
+      holdReason: null,
+      ...overrides
+    });
+
+  it("the run posts it on its first period's due date under a mode that posts", () => {
+    expect(early()).toEqual({
+      automateOn: "2026-11-01",
+      postsOn: "2026-11-01"
+    });
+  });
+
+  it("is taken today once its first period is due, or when it bills charges alone", () => {
+    expect(early({ dueOns: ["2026-10-01"] }).automateOn).toBe("2026-10-15");
+    expect(early({ dueOns: ["2026-10-15"] }).automateOn).toBe("2026-10-15");
+    expect(early({ dueOns: [] }).automateOn).toBe("2026-10-15");
+  });
+
+  it("keeps its day but is posted by a person under Draft Only or Manual, or when held", () => {
+    for (const overrides of [
+      { mode: "Draft Only" as const },
+      { mode: "Manual" as const },
+      { holdReason: RENTAL_HOLD_CHARGES }
+    ]) {
+      expect(early(overrides)).toEqual({
+        automateOn: "2026-11-01",
+        postsOn: null
+      });
+    }
+  });
+});
+
 describe("rentLineDescription", () => {
   const descriptionPeriod = {
     cycle: "Calendar Month" as const,
@@ -142,6 +183,21 @@ describe("rentLineDescription", () => {
       })
     ).toBe(
       "Oct 7, 2026 – Oct 31, 2026 · 25 days · 4 × Week rate — Reaction Wheel 0.010 Nm RW-SN-T2"
+    );
+  });
+
+  it("its period alone is the description without the unit", () => {
+    expect(
+      rentLineDescription({
+        ...descriptionPeriod,
+        assetName: "Skid Steer — Tracked",
+        serialNumber: "SN-1001"
+      })
+    ).toBe(
+      `${rentLinePeriodText(descriptionPeriod)} — Skid Steer — Tracked SN-1001`
+    );
+    expect(rentLinePeriodText(descriptionPeriod)).toBe(
+      "Oct 7, 2026 – Oct 31, 2026 · 25 days · 4 × Week rate"
     );
   });
 

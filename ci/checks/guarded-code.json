@@ -68,8 +68,8 @@
       ]
     },
     {
-      "file": "packages/database/src/sales-invoice-send.ts",
-      "functions": ["withSalesInvoiceSendLock", "waitForSalesInvoiceSendLock"],
+      "file": "packages/database/src/document-send.ts",
+      "functions": ["withSendLock", "waitForSendLock"],
       "tests": ["tests/integration/invoicing/sales-invoice-send-lock.test.ts"]
     },
     {
