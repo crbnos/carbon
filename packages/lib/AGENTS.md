@@ -28,6 +28,7 @@ cd packages/lib && pnpm exec vitest list
 - Who holds a work center's machine time: `src/production/occupancy.ts`; the one-job guard is `startMachineProductionEvent` (`src/production/event-writes.ts`).
 - Tracked materials before output, for the MES and the ERP's `completeOperation`: the read is `getRequiredScanShortfall` in `src/production/required-scans-read.ts`, the rule `unissuedTrackedMaterials` in `src/production/required-scans.ts`.
 - One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
+- One read of partial ID tags for their labels, for the print queue and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`). It reads the job now, so a reprint shows the job as it is.
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
 - A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).
 

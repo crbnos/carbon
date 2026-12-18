@@ -43,7 +43,7 @@ This package has no tests. `tests/integration/settings/settings-operations.test.
 ## How it connects
 
 - packages/jobs — generates and delivers jobs. It starts with `trigger` and `print-job`.
-- apps — the manual print routes `apps/erp/app/routes/x+/print.tsx` and `apps/mes/app/routes/x+/print.tsx`; the settings page `apps/erp/app/routes/x+/settings+/printing.tsx`. The inventory module queues the automatic prints.
+- apps — the manual print routes `apps/erp/app/routes/x+/print.tsx` and `apps/mes/app/routes/x+/print.tsx`; the settings page `apps/erp/app/routes/x+/settings+/printing.tsx`. The inventory module queues the automatic prints. The MES tag route `apps/mes/app/routes/x+/partial-id-tags.new.tsx` queues one print job per partial ID tag it saves (`savePartialIdTags`).
 - @carbon/kv — the configuration cache.
 - @carbon/documents — the PDF and ZPL renderers.
 - The root export must stay free of server imports: the browser loads it.

@@ -26,6 +26,7 @@ cd packages/documents && pnpm exec vitest list
 - Texts a template can edit: `makeText` in `src/template/texts/index.ts` and the document's catalog beside it.
 - Values a text can print: `MERGE_FIELDS`, `LINE_MERGE_FIELDS` in `src/template/mergeFields.ts`.
 - Fonts: `getSafeFontFamily` in `src/pdf/fonts.ts`.
+- The partial ID tag, a fixed 4x6 label: `generatePartialIdTagZPL` and `getPartialIdTagLayout` (`src/zpl/PartialIdTagZPL.tsx`); `PartialIdTagPDF` reads the same layout. Its logo: `resolveCompanyLabelLogo` (`src/labels/labelLogo.ts`), the company logo with no template check, for a fixed layout.
 - Email previews: `src/email/previews/`, served by `pnpm email:previews`.
 
 ## Domain terms

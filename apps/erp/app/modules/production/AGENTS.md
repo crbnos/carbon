@@ -12,7 +12,7 @@ cd tests && pnpm exec vitest list integration/planning integration/mes
 cd apps/erp && pnpm exec vitest list app/modules/production
 ```
 
-- Browser flows: `tests/e2e/production/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
+- Browser flows: `tests/e2e/production/`. They run in CI only on demand (a `/e2e` comment), so a rule proven only there can break unseen.
 - What a test can make and do (a job, an operation): `tests/e2e/records/production/`. These are the module's verbs.
 - Planned orders, planning's Apply and the MRP run: `tests/integration/planning/`.
 - The shop floor's writes on jobs (the MES services): `tests/integration/mes/`. The shared timer: `packages/lib/src/production/timer.test.ts`.
@@ -37,6 +37,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
 - The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
+- Partial ID tags (`getJobPartialIdTags`): `apps/mes/app/components/JobOperation/docs/partial-id-tags.md`.
 - A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
 
 ## Domain terms

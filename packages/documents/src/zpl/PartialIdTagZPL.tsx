@@ -18,7 +18,7 @@ export type PartialIdTagLabelItem = {
   itemReadableId: string;
   itemDescription: string | null;
   jobReadableId: string;
-  /** The job quantity with its unit, formatted: "2,000 EA". */
+  /** The job quantity with its unit, without a thousands separator: "2000 EA". */
   jobQuantity: string;
   /** The tag's quantity, formatted: "500". */
   quantity: string;

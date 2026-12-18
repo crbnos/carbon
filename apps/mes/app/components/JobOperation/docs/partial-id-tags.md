@@ -1,0 +1,45 @@
+# Partial ID tags
+
+A partial ID tag is a 4x6 label for one container of a finished quantity. With **Print partial ID tags** on, Log Completed splits the logged quantity into containers, saves one `partialIdTag` row per container and prints each. The tag's QR code opens its job. The ERP lists a job's tags, read-only.
+
+## The rules are the test titles
+
+```bash
+cd apps/mes && pnpm exec vitest list app/utils/partialIdTags
+cd tests && pnpm exec vitest list integration/mes/partial-id-tag integration/mes/complete-result integration/production/partial-id-tags
+cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
+```
+
+- Who may save and read a tag, and that no API caller updates one: `tests/integration/sql/partial-id-tag-policies.test.sql`.
+- There are no browser tests for the MES.
+
+## Rules no test proves yet
+
+- The tag route does not check that the lines add up to the logged quantity: it cannot see it. Only the dialog holds the lines to the total (`linesMatch` disables Log).
+- The dialog saves the tags only after the log answers `completed`. A refused log saves no tag.
+- The download routes in `apps/mes/app/routes/file+/partial-id-tag+/` print Active tags only, at most `MAX_PARTIAL_ID_TAGS`, always at 4x6.
+- A tag prints at 4x6 whatever the printer's media size (`renderPartialIdTag`).
+- A serial part shows no switch and no Partial ID Tags item. The assembly view saves tags, but only the operation view's More actions lists them.
+
+## Where to start reading
+
+- The dialog: `PartialIdTagFields.tsx` (`usePartialIdTagDraft`, `PartialIdTagFields`, `PartialIdTagsOutcome`), under the switch in `QuantityModal.tsx`. The split and the line checks: `apps/mes/app/utils/partialIdTags.ts`.
+- The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed` and `redirectTo` instead of a redirect, so the dialog stays open to save its tags.
+- The save: `savePartialIdTags` (`apps/mes/app/services/partial-id-tags.server.ts`), from `x+/partial-id-tags.new.tsx`. It inserts the rows as the operator, then queues one print job per tag.
+- The list, Reprint and Void: `PartialIdTagsModal.tsx`, from More actions in `JobOperation.tsx`. The void: `voidPartialIdTag` (`apps/mes/app/services/partial-id-tags.service.ts`).
+- The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `generatePartialIdTagZPL` or `PartialIdTagPDF` (`@carbon/documents`).
+- The ERP view: `getJobPartialIdTags` (`apps/erp/app/modules/production/production.server.ts`), `PartialIdTagsTable.tsx`.
+- The access rule: `partialIdTag` in `packages/database/src/authz/manifest.ts`. The statuses: `partialIdTagStatus`.
+
+## Domain terms
+
+- Partial ID tag — one `partialIdTag` row per container, numbered by the company's `partialIdTag` sequence (PT000001) and "n of N". It names the job, the operation, the operation's part (a sub-assembly operation tags its own part) and, for a batch part, the open lot. A tag is never edited: its only change is a void.
+- Void — Active to Void (`partialIdTagStatus`), with `voidedBy` and `voidedAt`. Any operator voids a tag from the list. The void route writes as the service role, because no API caller may update a tag. A Void tag stays in the list, and a new print of it fails (`resolvePartialIdTagData`).
+- The second request — the tags save in their own request, after the log. A failed save keeps the logged quantity, and Try again sends only the tags.
+- Download — the printer choice that queues nothing. The dialog then links one PDF and one ZPL file of the new tags.
+
+## How it connects
+
+- printing — the `partialIdTag` document type, source `PartialIdTag`, a fixed 4x6 tag: `packages/printing/docs/printing-system.md`.
+- production (ERP) — the job's Partial ID Tags view, read-only.
+- The QR code holds `/x/partial-id-tag/<id>`, which redirects to the job (`x+/partial-id-tag.$id.tsx`).

@@ -32,6 +32,11 @@ paths:
   - "apps/mes/app/services/kanban-scan.server.ts"
   - "apps/mes/app/services/production-event.server.ts"
   - "packages/lib/src/production/**"
+  - "apps/mes/app/routes/x+/partial-id-tag*"
+  - "apps/mes/app/routes/api+/partial-id-tags.ts"
+  - "apps/mes/app/routes/file+/partial-id-tag+/**"
+  - "apps/mes/app/services/partial-id-tags.*"
+  - "apps/mes/app/utils/partialIdTags*"
 ---
 
 # MES Job Operation: files outside its folder

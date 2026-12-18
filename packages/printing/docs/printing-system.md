@@ -35,10 +35,11 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - Which printer: `getPrinterContextForSource`, `resolveContextAssignment`, `getCachedPrinterConfig` (`packages/printing/`).
 - Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `autoPrintOperationLabel` (MES).
 - Travelers: `claimTravelerPrint`, `releaseTravelerPrintClaim`, `printTravelersOnStart` (ERP `inventory.service.ts`, MES `services/printing.server.ts`).
+- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`.
 
 ## Domain terms
 
-- Source document → document types — `documentTypeRegistry`: a source (Receipt, Shipment, Kanban, StorageUnit, PickingList, …) maps to `productLabel`, `kanbanCard` or `storageUnitLabel`, each with a default format.
+- Source document → document types — `documentTypeRegistry`: a source (Receipt, Shipment, Kanban, StorageUnit, PickingList, PartialIdTag, …) maps to `productLabel`, `kanbanCard`, `storageUnitLabel` or `partialIdTag`, each with a default format. A `partialIdTag` is always a 4x6 tag, whatever the printer's media size (`renderPartialIdTag`).
 - Label template — a company's BinderyPress template id per label type and media size (`labelTemplate`). A `productLabel` is a serial or a batch label by the item's tracking type (`getLabelTemplateType`). A template is used only when `BINDERY_PRESS_API_KEY` is set.
 - Traveler — a picking list prints one label per live unit of each job's top-level make method, in serial order (`getPickingListTravelerEntities`).
 - Traveler claim — `pickingList.travelersPrintedAt`, set by one conditional update when the list leaves Draft. Only the call that sets it prints.
@@ -58,7 +59,7 @@ The generate and deliver functions, the printer cache and routing have no tests.
 ## How it connects
 
 - inventory — receipt post, shipment post, kanban create, stock-transfer splits and picking lists queue automatic prints through `autoPrint` (`inventory.service.ts`).
-- MES — completion paths call `autoPrintOperationLabel`; the picking list header has a Print travelers `PrintButton`, which ignores the claim.
+- MES — completion paths call `autoPrintOperationLabel`; the picking list header has a Print travelers `PrintButton`, which ignores the claim. The tag route queues one print job per partial ID tag it saves (`savePartialIdTags`): `apps/mes/app/components/JobOperation/docs/partial-id-tags.md`.
 - settings — `savePrinterRoute`, `removePrinterRoute`, `assignPrinter`, `testPrinterRoute` (`settings.server.ts`); assignments live in `companySettings.printing`.
 - documents — the PDF and ZPL renderers; the `trackingLabel` template drives product labels (`packages/documents/docs/document-template-customizer.md`).
 - file routes — `apps/erp/app/routes/file+/*/…labels[.]{pdf,zpl}.tsx` download labels when no printer is set up.
