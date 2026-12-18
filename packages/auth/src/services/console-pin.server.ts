@@ -269,3 +269,23 @@ export function setConsolePinActivity(
 export function clearConsolePinIn(companyId: string): Promise<string> {
   return getConsolePinCookie(companyId).serialize("", { maxAge: 0 });
 }
+
+/**
+ * Clears every pin-in this browser holds, one per company. Sign-out calls it:
+ * a pin-in outlives the session otherwise, and the next sign-in that turns
+ * console mode on gets the same operator back without a PIN.
+ */
+export function clearConsolePinIns(request: Request): Promise<string[]> {
+  const companyIds = new Set(
+    (request.headers.get("Cookie") ?? "")
+      .split(";")
+      .map((pair) => pair.split("=")[0]!.trim())
+      .filter(
+        (name) =>
+          name.startsWith(CONSOLE_PIN_PREFIX) &&
+          !name.startsWith(CONSOLE_PIN_ACTIVITY_PREFIX)
+      )
+      .map((name) => name.slice(CONSOLE_PIN_PREFIX.length))
+  );
+  return Promise.all([...companyIds].map(clearConsolePinIn));
+}

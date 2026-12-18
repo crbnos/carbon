@@ -12,6 +12,7 @@ import {
   vi
 } from "vitest";
 import {
+  clearConsolePinIns,
   readConsolePinInCookieUnverified,
   setConsolePinActivity,
   setConsolePinIn
@@ -142,5 +143,47 @@ describe("console pin-in cookie", () => {
       userId: operator.userId,
       pinnedAt: operator.pinnedAt + 50 * 60 * 1000
     });
+  });
+});
+
+describe("sign-out", () => {
+  // A pin-in outlives the session otherwise: signing in again and turning
+  // console mode on would bring the same operator back without a PIN.
+  async function pinnedBrowser() {
+    const pinIn = cookieValue(
+      await setConsolePinIn(companyId, terminal, operator)
+    );
+    const otherCompany = cookieValue(
+      await setConsolePinIn("company-2", terminal, operator)
+    );
+    const activity = cookieValue(
+      await setConsolePinActivity(companyId, terminal, "pin-1")
+    );
+    return requestWithCookie(
+      [pinIn, otherCompany, activity, "carbon-theme=dark"].join("; ")
+    );
+  }
+
+  it("clears the pin-in of every company, and no other cookie", async () => {
+    const cleared = await clearConsolePinIns(await pinnedBrowser());
+    expect(cleared.map((cookie) => cookie.split("=")[0]).sort()).toEqual([
+      `console-pin-${companyId}`,
+      "console-pin-company-2"
+    ]);
+    for (const cookie of cleared) expect(cookie).toMatch(/Max-Age=0/i);
+  });
+
+  it("ends the pin-in together with the session", async () => {
+    const { destroyAuthSession } = await import("./session.server");
+    const response = await destroyAuthSession(await pinnedBrowser());
+    const cleared = response.headers
+      .getSetCookie()
+      .filter((cookie) => cookie.startsWith("console-pin-"))
+      .map((cookie) => cookie.split("=")[0])
+      .sort();
+    expect(cleared).toEqual([
+      `console-pin-${companyId}`,
+      "console-pin-company-2"
+    ]);
   });
 });
