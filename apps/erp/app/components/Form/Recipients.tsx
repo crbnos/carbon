@@ -3,13 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Hidden, useField } from "@carbon/form";
-import {
-  cn,
-  FormControl,
-  FormErrorMessage,
-  ToggleGroup,
-  ToggleGroupItem
-} from "@carbon/react";
+import { cn, FormControl, FormErrorMessage } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
@@ -22,6 +16,7 @@ import {
   useRef,
   useState
 } from "react";
+import SegmentedControl from "../SegmentedControl";
 import { RecipientsInput } from "./EmailRecipients";
 
 /**
@@ -212,6 +207,66 @@ function Input({
   );
 }
 
+type RecipientsSearch = Pick<
+  ComponentProps<typeof RecipientsInput>,
+  "type" | "customerId"
+>;
+
+/** The To row's CC and BCC buttons, which open the `Copies` rows. */
+function RevealCopies() {
+  const { t } = useLingui();
+  return (
+    <>
+      <Reveal row="cc">{t`CC`}</Reveal>
+      <Reveal row="bcc">{t`BCC`}</Reveal>
+    </>
+  );
+}
+
+/** The CC and BCC rows, collapsed until revealed. `hidden` keeps what was
+ *  typed while they do not apply. */
+function Copies({
+  search,
+  hidden
+}: {
+  /** Whom CC and BCC suggest. */
+  search?: RecipientsSearch;
+  hidden?: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <>
+      <Row id="cc" label={t`CC`} htmlFor="cc" collapsed hidden={hidden}>
+        <Input name="cc" {...search} />
+      </Row>
+      <Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed hidden={hidden}>
+        <Input
+          name="bcc"
+          placeholder={t`Hidden from the other recipients`}
+          {...search}
+        />
+      </Row>
+    </>
+  );
+}
+
+/**
+ * An email's To row, with CC and BCC behind buttons at its end: inside a
+ * `Root`. `to` is the caller's contact field, drawn bare (`label=""` and an
+ * `aria-label`).
+ */
+function Email({ to, search }: { to: ReactNode; search?: RecipientsSearch }) {
+  const { t } = useLingui();
+  return (
+    <>
+      <Row label={t`To`} end={<RevealCopies />}>
+        {to}
+      </Row>
+      <Copies search={search} />
+    </>
+  );
+}
+
 /**
  * How a document goes out, and to whom, as one box: a Send row (`options`),
  * then To with CC and BCC behind buttons for Email. Posts `notification`,
@@ -230,6 +285,7 @@ function Send<V extends string>({
   note,
   search,
   hasDefaultCc = false,
+  hasDefaultBcc = false,
   "aria-label": ariaLabel
 }: {
   value: V;
@@ -240,41 +296,34 @@ function Send<V extends string>({
   /** In place of the recipients, e.g. a share link. */
   note?: ReactNode;
   /** Whom CC and BCC suggest. */
-  search?: Pick<ComponentProps<typeof RecipientsInput>, "type" | "customerId">;
+  search?: RecipientsSearch;
   /** CC starts open: a collapsed row would post none of its addresses. */
   hasDefaultCc?: boolean;
+  /** BCC starts open, as CC does. */
+  hasDefaultBcc?: boolean;
   "aria-label": string;
 }) {
   const { t } = useLingui();
   const shownNote =
     note ??
     (value === "None" ? <Trans>Nothing will be sent.</Trans> : undefined);
-  const isEmail = value === "Email";
   return (
     <>
       <Hidden name="notification" value={value} />
-      <Root defaultShown={hasDefaultCc ? ["cc"] : []}>
+      <Root
+        defaultShown={[
+          ...(hasDefaultCc ? ["cc"] : []),
+          ...(hasDefaultBcc ? ["bcc"] : [])
+        ]}
+      >
         <Row label={t`Send`}>
           <div className="flex h-10 items-center max-md:h-11">
-            <ToggleGroup
-              type="single"
+            <SegmentedControl
               aria-label={ariaLabel}
               value={value}
-              onValueChange={(next) => {
-                if (next) onChange(next as V);
-              }}
-              className="w-full gap-0 rounded-lg border border-border bg-muted p-0.5"
-            >
-              {options.map((option) => (
-                <ToggleGroupItem
-                  key={option.value}
-                  value={option.value}
-                  className="h-6 flex-1 rounded-md border border-transparent bg-transparent px-2.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 ease-out hover:bg-transparent hover:text-foreground active:scale-[0.97] data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-button-base hover:data-[state=on]:bg-background"
-                >
-                  {option.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+              onChange={onChange}
+              options={options}
+            />
           </div>
         </Row>
         {shownNote && (
@@ -285,30 +334,14 @@ function Send<V extends string>({
         <Row
           label={t`To`}
           hidden={!!shownNote}
-          end={
-            isEmail && (
-              <>
-                <Reveal row="cc">{t`CC`}</Reveal>
-                <Reveal row="bcc">{t`BCC`}</Reveal>
-              </>
-            )
-          }
+          end={value === "Email" && <RevealCopies />}
         >
           {to}
         </Row>
-        <Row id="cc" label={t`CC`} htmlFor="cc" collapsed hidden={!isEmail}>
-          <Input name="cc" {...search} />
-        </Row>
-        <Row id="bcc" label={t`BCC`} htmlFor="bcc" collapsed hidden={!isEmail}>
-          <Input
-            name="bcc"
-            placeholder={t`Hidden from the other recipients`}
-            {...search}
-          />
-        </Row>
+        <Copies search={search} hidden={value !== "Email"} />
       </Root>
     </>
   );
 }
 
-export const Recipients = { Root, Row, Reveal, Input, Send };
+export const Recipients = { Root, Row, Reveal, Input, Email, Send };

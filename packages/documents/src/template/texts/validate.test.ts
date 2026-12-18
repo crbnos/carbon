@@ -178,7 +178,7 @@ describe("validateTemplateText", () => {
       ),
       settings: slip.settings
     });
-    const offered = new Set(["cf1"]);
+    const offered = { customFieldIds: new Set(["cf1"]) };
 
     it("refuses {line.custom.<unknown id>} when the offered list lacks it", () => {
       expect(
@@ -211,7 +211,7 @@ describe("validateTemplateText", () => {
         expect(
           validateTemplateText(
             slipWith({ descriptionCell: `{line.custom.${id}}` }),
-            new Set([id])
+            { customFieldIds: new Set([id]) }
           )
         ).toEqual([]);
         expect(

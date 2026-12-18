@@ -129,7 +129,7 @@ export const WORKFLOW_ACTIONS = {
     },
     outputs: { record: t.entity("job") },
     batchable: true,
-    call: "production_issueJobMaterial"
+    call: "production_issueItemToJob"
   }),
   "nonConformance.create": action({
     label: "Create an issue",

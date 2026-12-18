@@ -23,7 +23,7 @@ cd tests && pnpm exec vitest list integration/workflows/update integration/workf
 
 - Routing an action: `createWorkflowServices` (`actions/services.ts`). It routes off the catalog through `getActionRoute`, never off the shape of the id.
 - Updating a record: `runUpdateAction` (`actions/update.ts`). Its order is the contract: entity, record, record in this company, values, every foreign key in this company, then the write.
-- Creating a record: `runCreateAction`, through `getWorkflowDispatch`. The step's summary is the `summary` the operation returns, else "Created {id}.". `job.issueMaterial` uses this route: it calls `issueJobMaterial` (production) and reports what it issued.
+- Creating a record: `runCreateAction`, through `getWorkflowDispatch`. The step's summary is the `summary` the operation returns, else "Created {id}.". `job.issueMaterial` uses this route: it calls `issueItemToJob` (production) and reports what it issued.
 - Operations: `runOperation`; each needs a declaration in `WORKFLOW_OPERATIONS` and an entry in `COMPUTATIONS`.
 - The Find step: `runSearch` (`actions/search.ts`).
 - Outbound calls: `runWebhookAction`, `checkOutboundUrl`, `guardedLookup`.

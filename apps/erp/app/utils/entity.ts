@@ -23,6 +23,7 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
   inventoryCount: path.to.inventoryCount,
   item: path.to.part,
   job: path.to.job,
+  kanban: path.to.kanban,
   location: path.to.location,
   maintenanceDispatch: path.to.maintenanceDispatch,
   // The ERP has no page for one: the line feeder works it on the MES board.
@@ -35,6 +36,7 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
   salesInvoice: path.to.salesInvoice,
   salesOrder: path.to.salesOrder,
   shipment: path.to.shipment,
+  stockTransfer: path.to.stockTransfer,
   supplier: path.to.supplier,
   supplierQuote: path.to.supplierQuote,
   workCenter: path.to.workCenter

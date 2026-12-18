@@ -660,8 +660,17 @@ export const recurringBillingFunction = inngest.createFunction(
       // Draft (and reports a Pending one left by a crashed claim as held).
       let toAutomate: Awaited<ReturnType<typeof findInvoicesToAutomate>> = [];
       try {
-        toAutomate = await step.run(`automation-candidates-${company.id}`, () =>
-          findInvoicesToAutomate(getJobDatabaseClient(), company.id)
+        toAutomate = await step.run(
+          `automation-candidates-${company.id}`,
+          async () =>
+            findInvoicesToAutomate(
+              getJobDatabaseClient(),
+              company.id,
+              billedAsOf ??
+                datetime
+                  .today(await getCompanyTimeZone(serviceRole, company.id))
+                  .toString()
+            )
         );
       } catch (error) {
         logger.error("Failed to find invoices to automate for {company}", {

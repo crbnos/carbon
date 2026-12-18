@@ -71,7 +71,7 @@ export const WORKFLOW_ACTION_CATALOG: Record<string, BuiltAction> = {
     outputs: { record: { kind: "entity", of: "job" } },
     batchable: true,
     permission: { "production.jobs": "Edit" },
-    call: "production_issueJobMaterial"
+    call: "production_issueItemToJob"
   },
   "job.update": {
     inputs: {
