@@ -45,6 +45,7 @@ import {
 import { makeDurations } from "#/utils/durations";
 import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["jobOperation", "productionEvent"]
@@ -55,7 +56,7 @@ const log = getLogger("mes");
 export const meta: MetaFunction = () => pageMeta("Assigned to Me");
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId, userId } = await authorize(request, {});
+  const { companyId, userId } = await authorize(request, QUEUES.assigned.gate);
 
   const serviceRole = getCarbonServiceRole();
   const locationId = context.get(userContext)?.locationId;

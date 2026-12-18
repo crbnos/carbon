@@ -105,7 +105,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       error: scopedOperation.error
     });
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(scopedOperation.error, "Failed to fetch operation")
@@ -120,12 +120,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   if (job.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(job.error, "Failed to fetch job"))
     );
   if (operation.error)
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(operation.error, "Failed to fetch operation"))
     );
 
@@ -137,13 +137,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (notOnFloor) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, notOnFloor))
     );
   }
 
   const op = operation.data?.[0];
-  if (!op) throw redirect(path.to.operations);
+  if (!op) throw redirect(path.to.authenticatedRoot);
 
   // Redirect guard (ADR-0005): only Inspection operations render here.
   // Guards only redirect kinds they don't serve, so no loop.
@@ -162,7 +162,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   if (lot.error || !lot.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(lot.error, "Failed to create inspection"))
     );
   }
@@ -186,7 +186,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const inspectionResult = await getInspection(serviceRole, lot.data.id);
   if (inspectionResult.error || !inspectionResult.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(inspectionResult.error, "Failed to fetch inspection")
@@ -289,7 +289,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     jobMakeMethod.data?.requiresSerialTracking ?? false;
   if (trackedEntities.error || jobMakeMethod.error || linkedQuantities.error) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(
@@ -325,7 +325,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   ]);
   if (holds.error) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(holds.error, "Failed to check the units on hold")
