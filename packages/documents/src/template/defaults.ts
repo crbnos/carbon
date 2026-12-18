@@ -148,10 +148,10 @@ export const DEFAULT_TEMPLATES: Record<DocumentTemplateType, DocumentTemplate> =
     settings: { ...DEFAULT_DOCUMENT_SETTINGS },
     // A label has no page chrome: the renderer ignores a header or footer and
     // the editor hides the rows.
-    headerSectionId: definition.noPageChrome
+    headerSectionId: definition.printsOnLabelStock
       ? null
       : BUILT_IN_SECTION_IDS.header,
-    footerSectionId: definition.noPageChrome
+    footerSectionId: definition.printsOnLabelStock
       ? null
       : BUILT_IN_SECTION_IDS.footer
   }));

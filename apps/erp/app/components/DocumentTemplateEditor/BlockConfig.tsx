@@ -17,6 +17,7 @@ import {
   BUILT_IN_SECTION_IDS,
   DEFAULT_LINE_ITEMS_OPTIONS,
   DEFAULT_SUMMARY_OPTIONS,
+  documentDefinition,
   getTextEntries,
   HEADER_TEXT_KEYS,
   ownEditFields
@@ -754,7 +755,7 @@ function LineItemsConfig({ block }: { block: LineItemsBlock }) {
         checked={opts.zebra}
         onChange={(v) => set("zebra", v)}
       />
-      {documentType === "purchaseOrder" && (
+      {documentDefinition(documentType).printsSupplierPartIds && (
         <ToggleRow
           label={t`Show Supplier Part ID`}
           checked={opts.showSupplierPartId}

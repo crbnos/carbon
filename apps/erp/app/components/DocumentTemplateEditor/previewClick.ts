@@ -4,6 +4,7 @@
 
 import type { DocumentTemplateType } from "@carbon/documents/template";
 import {
+  documentDefinition,
   FOOTER_LINE_TEXT_KEYS,
   HEADER_TEXT_KEYS,
   printsValuesAsRecorded,
@@ -286,7 +287,7 @@ export function resolveClick(
     FOOTER_LINE_TEXT_KEYS.includes(text.key);
 
   // A label has no page around it.
-  if (documentType !== "trackingLabel") {
+  if (!documentDefinition(documentType).printsOnLabelStock) {
     // The footer repeats on every page, under whatever block ends it. Only its
     // own words are texts; the registration line and the document id are not.
     if (top >= FOOTER_TOP) {

@@ -8,7 +8,10 @@ import type {
   DocumentTemplateType,
   DocumentTheme
 } from "@carbon/documents/template";
-import { getDocumentLabel } from "@carbon/documents/template";
+import {
+  documentDefinition,
+  getDocumentLabel
+} from "@carbon/documents/template";
 import type { DocumentFormats } from "@carbon/documents/utils";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -269,7 +272,7 @@ function ControlRail() {
   const isDocument = useEditorStore((s) => s.document !== null);
   const locked = useEditorStore((s) => s.document?.locked ?? false);
   // Labels print on thermal stock with fixed printer fonts and no page chrome.
-  const isLabel = documentType === "trackingLabel";
+  const isLabel = !!documentDefinition(documentType).printsOnLabelStock;
   // Only show Colors when the document actually uses theme colors.
   const showColors = hasThemeColors(documentType);
 
@@ -454,7 +457,7 @@ function EditorToolbar({
 }
 
 /**
- * Label stock picker (tracking-label only). Preview-only — the layout scales to
+ * Label stock picker, for a document that prints on label stock. Preview-only — the layout scales to
  * any size, so this just drives which stock the preview renders against;
  * seeded from the company's configured label size.
  */
@@ -463,7 +466,7 @@ function LabelSizePicker() {
   const documentType = useEditorStore((s) => s.documentType);
   const labelSizeId = useEditorStore((s) => s.labelSizeId);
   const setLabelSizeId = useEditorStore((s) => s.setLabelSizeId);
-  if (documentType !== "trackingLabel") return null;
+  if (!documentDefinition(documentType).printsOnLabelStock) return null;
 
   return (
     <Select value={labelSizeId} onValueChange={setLabelSizeId}>

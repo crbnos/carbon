@@ -709,8 +709,10 @@ export interface DocumentDefinition {
   blocks: DocumentBlock[];
   /** The default Line Items block wraps its item text instead of ending it in an ellipsis. */
   wrapsLineItemText?: true;
-  /** The document has no page header or footer: the page is the label itself. */
-  noPageChrome?: true;
+  /** The page is the label: it prints on a label size the user picks, with no page header or footer. */
+  printsOnLabelStock?: true;
+  /** The Line Items block can print each line's supplier part id. */
+  printsSupplierPartIds?: true;
   texts: DocumentTextCatalog;
   /** The document texts that print in the header; the footer panel has the rest. */
   headerTexts: readonly string[];
@@ -810,6 +812,7 @@ export const DOCUMENT_DEFINITIONS = {
     // A purchase order line's description is what the supplier makes or
     // ships to: dimensions, finish, certificates.
     wrapsLineItemText: true,
+    printsSupplierPartIds: true,
     texts: purchaseOrderTexts,
     headerTexts: ["title", "documentNumber"],
     mergeFields: PURCHASE_ORDER_MERGE_FIELDS,
@@ -890,7 +893,7 @@ export const DOCUMENT_DEFINITIONS = {
     label: "Tracking Label",
     group: "Labels",
     extensions: "text",
-    noPageChrome: true,
+    printsOnLabelStock: true,
     blocks: labelBlocks(),
     texts: trackingLabelTexts,
     headerTexts: [],

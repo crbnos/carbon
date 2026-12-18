@@ -9,6 +9,7 @@ import {
   CURRENT_TEMPLATE_FORMAT_VERSION,
   collectSectionIds,
   DEFAULT_DOCUMENT_SETTINGS,
+  documentDefinition,
   documentSettingsSchema,
   type DocumentSettings,
   documentTemplateTypeSchema,
@@ -104,7 +105,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   // Tracking-label preview: render against the picked stock (the layout scales
   // to any size). Overrides the sample's fixed size.
-  if (documentType === "trackingLabel") {
+  if (documentDefinition(documentType).printsOnLabelStock) {
     const size = labelSizes.find(
       (s) => s.id === String(formData.get("labelSizeId") ?? "")
     );

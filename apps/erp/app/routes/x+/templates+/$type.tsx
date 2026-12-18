@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import {
+  documentDefinition,
   documentTemplateTypeSchema,
   getDocumentLabel,
   resolveTemplate,
@@ -17,8 +18,8 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { DocumentTemplateEditor } from "~/components/DocumentTemplateEditor";
 import { usePermissions } from "~/hooks";
+import { listPreviewEntities } from "~/modules/settings/document-edit.pdf";
 import { documentTemplateValidator } from "~/modules/settings/settings.models";
-import { listPreviewEntities } from "~/modules/settings/settings.service";
 import {
   customFieldNames,
   DOCUMENT_TERMS_FIELD
@@ -124,11 +125,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     hasWatermark: Boolean(
       (company.data as { logoWatermark?: string | null } | null)?.logoWatermark
     ),
-    initialLabelSizeId:
-      documentType === "trackingLabel"
-        ? ((companySettings.data as { productLabelSize?: string } | null)
-            ?.productLabelSize ?? undefined)
-        : undefined
+    initialLabelSizeId: documentDefinition(documentType).printsOnLabelStock
+      ? ((companySettings.data as { productLabelSize?: string } | null)
+          ?.productLabelSize ?? undefined)
+      : undefined
   };
 }
 
