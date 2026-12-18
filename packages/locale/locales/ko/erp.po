@@ -522,6 +522,7 @@ msgid "{0} entries to recognize · {amount}"
 msgstr "{0}개의 인식할 항목 · {amount}"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0}개 불합격"
 
@@ -677,6 +678,11 @@ msgstr "{0}/{1} h"
 #. placeholder {1}: files.length
 msgid "{0} of {1} included"
 msgstr "{1}개 중 {0}개 포함됨"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: mappingReadiness.mapped
 #. placeholder {1}: mappingReadiness.required
@@ -1025,9 +1031,6 @@ msgstr "{columns}는 기존 「{target}」과(와) 일치하지 않습니다."
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns}는 기존 레코드와 일치하지 않습니다"
-
-msgid "{companyName} logo"
-msgstr "{companyName} 로고"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete}개/{quantity}개"
@@ -3063,14 +3066,14 @@ msgstr "흡수된 간접비"
 msgid "Absorption"
 msgstr "흡수"
 
-msgid "Ac"
-msgstr "합격"
-
 msgid "Academy"
 msgstr "아카데미"
 
 msgid "Accept"
 msgstr "수락"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept changes"
 msgstr "변경 수락"
@@ -3083,6 +3086,9 @@ msgstr "로트 수락?"
 
 msgid "Accept Quote"
 msgstr "견적서 수락"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
 
 msgid "Acceptable Quality Level — the highest defect rate that's still considered passable under the Z1.4 / ISO 2859-1 tables."
 msgstr "합격품질수준(AQL) — Z1.4 / ISO 2859-1 표에서 합격으로 간주되는 최대 결함률."
@@ -5991,6 +5997,9 @@ msgstr "작업 완료 시"
 msgid "Attach"
 msgstr "첨부"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach File"
 msgstr "파일 첨부"
 
@@ -7891,6 +7900,9 @@ msgstr "모듈을 선택하면 그 모듈의 모든 페이지 유형을 변경�
 msgid "Check before posting"
 msgstr "전기하기 전에 확인하세요"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check operations on the left to build the batch."
 msgstr "왼쪽의 공정을 확인하여 배치를 빌드합니다."
 
@@ -8056,6 +8068,9 @@ msgstr "이 반품에 라인을 추가하는 방법을 선택하세요."
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "다른 곳으로 보낼 재고는 이동을, 재고가 필요한 보관 단위는 채우기를 선택하세요."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
 msgstr "CSV 파일을 하나만 선택하세요. 스프레드시트는 .csv 형식으로 저장한 후 업로드하세요."
@@ -8673,6 +8688,9 @@ msgstr "완료 대상"
 
 msgid "Completed"
 msgstr "완료됨"
+
+msgid "Completed · scrap · rework"
+msgstr ""
 
 msgid "Completed <0/>"
 msgstr "완료됨 <0/>"
@@ -13828,6 +13846,9 @@ msgstr "장비를 운영 중단하는 이유를 입력하세요"
 msgid "Enter a received quantity, or tick a unit, on at least one line."
 msgstr "최소한 하나의 라인에 수량을 입력하거나 개를 체크하세요."
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter a web address, such as https://example.com"
 msgstr "웹 주소를 입력하세요(예: https://example.com)"
 
@@ -16394,9 +16415,6 @@ msgstr "높음"
 msgid "Highest allowed"
 msgstr "허용 최댓값"
 
-msgid "highlighted"
-msgstr "강조됨"
-
 msgid "Hints in the first row"
 msgstr "첫 번째 행의 힌트"
 
@@ -17273,9 +17291,6 @@ msgstr "처음 N개 검사"
 msgid "Inspect Item"
 msgstr "품목 검사"
 
-msgid "inspected"
-msgstr "검사됨"
-
 msgid "Inspected by"
 msgstr "검사자"
 
@@ -17808,24 +17823,6 @@ msgstr "공급업체 조직 그룹입니다"
 
 msgid "Is supplier type group"
 msgstr "공급업체 유형 그룹입니다"
-
-msgid "is what is saved now,"
-msgstr "지금 저장된 상태이고,"
-
-msgid "is what it became."
-msgstr "변경된 상태입니다."
-
-msgid "is what it becomes if it is approved."
-msgstr "승인되면 될 상태입니다."
-
-msgid "is what it becomes when you approve."
-msgstr "승인하면 될 상태입니다."
-
-msgid "is what it becomes when you save."
-msgstr "저장하면 될 상태입니다."
-
-msgid "is what it was,"
-msgstr "이전 상태이고,"
 
 msgid "ISO 8601"
 msgstr "ISO 8601"
@@ -20202,6 +20199,9 @@ msgstr "평균 고장 간격(MTBF)"
 msgid "Mean Time To Repair"
 msgstr "평균 수리 시간(MTTR)"
 
+msgid "Measure"
+msgstr ""
+
 msgid "Measurement Standard"
 msgstr "측정 표준"
 
@@ -21557,6 +21557,9 @@ msgstr "다음 페이지"
 
 msgid "Next Payment:"
 msgstr "다음 지불:"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next Sequence"
 msgstr "다음 채번 규칙"
@@ -24421,6 +24424,9 @@ msgstr "<0/> 초과"
 msgid "Over estimate first"
 msgstr "먼저 초과 추정"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Over-applied by"
 msgstr "초과 적용액"
 
@@ -25890,6 +25896,9 @@ msgstr "이전 날"
 msgid "Previous page"
 msgstr "이전 페이지"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "이전 단계"
 
@@ -27142,9 +27151,6 @@ msgstr "원자재"
 msgid "Raw Materials (default)"
 msgstr "원자재 (기본값)"
 
-msgid "Re"
-msgstr "재"
-
 msgid "Re-convert Model"
 msgstr "모델 다시 변환"
 
@@ -27559,6 +27565,9 @@ msgstr "스캔 기록"
 
 msgid "Record the payout of {displayId} to the employee. Pay less than the total due to settle it partially."
 msgstr "{displayId}의 지불을 직원에게 기록하세요. 부분적으로 결제하려면 총 미결액보다 적게 지불하세요."
+
+msgid "Record the time"
+msgstr ""
 
 msgid "Record type"
 msgstr "기록 유형"
@@ -29760,11 +29769,20 @@ msgstr "샘플 크기 {0} · 불합격 {1}개까지 합격 · {2}개에서 불�
 msgid "Sample values"
 msgstr "예시 값"
 
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
 msgid "Sampling"
 msgstr "샘플링"
 
 msgid "Sampling — Characteristic {featureLabel}"
 msgstr "샘플링 — 특성 {featureLabel}"
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Sampling standard"
 msgstr "샘플링 기준"
@@ -29930,6 +29948,9 @@ msgstr "저장하면 이 견적서의 방법이 변경됩니다."
 
 msgid "Saving draft…"
 msgstr "초안 저장 중…"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Saving shares these changes with everyone. Jobs do not change until this version is released."
 msgstr "저장하면 이 변경 사항이 모든 사용자와 공유됩니다. 이 버전이 릴리스되기 전까지 작업 지시는 변경되지 않습니다."
@@ -31845,6 +31866,9 @@ msgstr "Outlook으로 로그인"
 msgid "Sign in with Passkey"
 msgstr "패스키로 로그인"
 
+msgid "Sign off"
+msgstr ""
+
 msgid "Sign out"
 msgstr "로그아웃"
 
@@ -32450,8 +32474,9 @@ msgstr "단계 {number}"
 msgid "Step {step} · {name}"
 msgstr "단계 {step} · {name}"
 
-msgid "step {stepNumber}: {name}"
-msgstr "단계 {stepNumber}: {name}"
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "단계 세부정보는 30일 동안 유지됩니다. 이 실행의 단계가 제거되었습니다."
@@ -32736,9 +32761,6 @@ msgstr "Stripe에는 아직 이 Carbon 고객을 위한 고객이 없습니다. 
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "이 Carbon 고객에 대한 Stripe 고객이 아직 없습니다. 전기하면 연결된 계정에 생성됩니다."
-
-msgid "Struck through"
-msgstr "취소선 적용"
 
 msgid "Structure"
 msgstr "구조"
@@ -36149,6 +36171,9 @@ msgstr "이 수주는 작업 지시가 생성되어야 하는 라인이 있습�
 
 msgid "This sample was removed"
 msgstr "이 샘플은 삭제되었습니다"
+
+msgid "This sample's part was removed."
+msgstr ""
 
 msgid "This serial"
 msgstr "이 일련번호"

@@ -18,7 +18,6 @@ import { useAction } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
 import {
   Button,
-  Checkbox,
   cn,
   Modal,
   ModalBody,
@@ -193,10 +192,12 @@ function ItemsSummaryTable({ itemsIds }: { itemsIds: string[] }) {
 
 export function PreviewStepRecord({
   activeStep,
-  step
+  step,
+  className
 }: {
   activeStep: number;
   step: JobOperationStep;
+  className?: string;
 }) {
   const record = step.jobOperationStepRecord?.find(
     (r) => r.index === activeStep
@@ -205,21 +206,21 @@ export function PreviewStepRecord({
   const photoCountLabel = usePhotoCountLabel()(photoCount);
 
   if (!step.jobOperationStepRecord) return null;
-  // A Task record exists only once the task is done; a Checkbox with no
-  // answer yet (null) is neither Yes nor No.
-  if (step.type === "Task" && !record) return null;
-  if (step.type === "Checkbox" && record?.booleanValue == null) return null;
+  // Nothing recorded, nothing to preview. A Checkbox with no answer yet
+  // (null) is neither Yes nor No.
+  if (!record) return null;
+  if (step.type === "Checkbox" && record.booleanValue == null) return null;
 
   return (
-    <div className="min-w-[200px] truncate text-right font-medium">
-      {record && <StepRecordValue step={step} record={record} />}
+    <div className={cn("truncate font-medium", className)}>
+      <StepRecordValue step={step} record={record} />
       {step.type === "File" && record?.value && (
-        <div className="flex justify-end gap-2 text-sm">
+        <div className="flex gap-2 text-sm">
           <LuPaperclip className="size-4 text-muted-foreground" />
         </div>
       )}
       {step.type === "Inspection" && (
-        <div className="flex justify-end gap-2 items-center text-sm">
+        <div className="flex items-center gap-2 text-sm">
           {photoCount > 0 && (
             <span className="inline-flex items-center gap-1 text-muted-foreground">
               <LuCamera className="size-4" aria-hidden="true" />
@@ -229,10 +230,15 @@ export function PreviewStepRecord({
               <span className="sr-only">{photoCountLabel}</span>
             </span>
           )}
-          <Checkbox
-            aria-label={step.name}
-            checked={record?.booleanValue ?? false}
-          />
+          {record.booleanValue === true ? (
+            <span className="text-emerald-600">
+              <Trans>Passed</Trans>
+            </span>
+          ) : record.booleanValue === false ? (
+            <span className="text-red-500">
+              <Trans>Failed</Trans>
+            </span>
+          ) : null}
         </div>
       )}
     </div>

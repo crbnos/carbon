@@ -522,6 +522,7 @@ msgid "{0} entries to recognize · {amount}"
 msgstr "{0} записей к признанию · {amount}"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} не прошли"
 
@@ -677,6 +678,11 @@ msgstr "{0} из {1} ч"
 #. placeholder {1}: files.length
 msgid "{0} of {1} included"
 msgstr "{0} из {1} включено"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: mappingReadiness.mapped
 #. placeholder {1}: mappingReadiness.required
@@ -1025,9 +1031,6 @@ msgstr "{columns} не соответствует существующему «{
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} не соответствует существующей записи."
-
-msgid "{companyName} logo"
-msgstr "Логотип {companyName}"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} из {quantity}"
@@ -3063,14 +3066,14 @@ msgstr "Поглощённые накладные расходы"
 msgid "Absorption"
 msgstr "Абсорбция"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Academy"
 msgstr "Академия"
 
 msgid "Accept"
 msgstr "Принять"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept changes"
 msgstr "Принять изменения"
@@ -3083,6 +3086,9 @@ msgstr "Принять партию?"
 
 msgid "Accept Quote"
 msgstr "Принять предложение"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
 
 msgid "Acceptable Quality Level — the highest defect rate that's still considered passable under the Z1.4 / ISO 2859-1 tables."
 msgstr "Приемлемый уровень качества — наибольший уровень дефектности, все еще считающийся приемлемым согласно таблицам Z1.4 / ISO 2859-1."
@@ -5991,6 +5997,9 @@ msgstr "При завершении операции"
 msgid "Attach"
 msgstr "Прикрепить"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach File"
 msgstr "Прикрепить файл"
 
@@ -7891,6 +7900,9 @@ msgstr "Отметьте модуль, чтобы переопределить �
 msgid "Check before posting"
 msgstr "Проверьте перед проведением"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check operations on the left to build the batch."
 msgstr "Отметьте операции слева, чтобы создать пакет."
 
@@ -8056,6 +8068,9 @@ msgstr "Выберите, как добавить строки в этот во�
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Выберите «Переместить» для запаса, который нужно отправить в другое место, или «Заполнить» для единицы хранения, которой нужен запас."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
 msgstr "Выберите один файл CSV. Перед загрузкой сохраните таблицу в формате .csv."
@@ -8673,6 +8688,9 @@ msgstr "Завершить в"
 
 msgid "Completed"
 msgstr "Завершено"
+
+msgid "Completed · scrap · rework"
+msgstr ""
 
 msgid "Completed <0/>"
 msgstr "Завершено <0/>"
@@ -13828,6 +13846,9 @@ msgstr "Введите причину вывода единицы из эксп�
 msgid "Enter a received quantity, or tick a unit, on at least one line."
 msgstr "Введите полученное количество или отметьте единицу по крайней мере на одной строке."
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter a web address, such as https://example.com"
 msgstr "Введите веб-адрес, например https://example.com"
 
@@ -16394,9 +16415,6 @@ msgstr "Высокий"
 msgid "Highest allowed"
 msgstr "Максимально допустимое"
 
-msgid "highlighted"
-msgstr "выделено"
-
 msgid "Hints in the first row"
 msgstr "Подсказки в первой строке"
 
@@ -17273,9 +17291,6 @@ msgstr "Проверить первые N"
 msgid "Inspect Item"
 msgstr "Проверить товар"
 
-msgid "inspected"
-msgstr "проверено"
-
 msgid "Inspected by"
 msgstr "Проверил"
 
@@ -17808,24 +17823,6 @@ msgstr "Является группой организаций поставщи�
 
 msgid "Is supplier type group"
 msgstr "Является группой типов поставщиков"
-
-msgid "is what is saved now,"
-msgstr "это то, что сохранено сейчас,"
-
-msgid "is what it became."
-msgstr "это то, чем оно стало."
-
-msgid "is what it becomes if it is approved."
-msgstr "это то, чем оно станет после утверждения."
-
-msgid "is what it becomes when you approve."
-msgstr "это то, чем оно станет при утверждении."
-
-msgid "is what it becomes when you save."
-msgstr "это то, чем оно станет при сохранении."
-
-msgid "is what it was,"
-msgstr "это то, чем оно было,"
 
 msgid "ISO 8601"
 msgstr "ISO 8601"
@@ -20202,6 +20199,9 @@ msgstr "Среднее время между отказами"
 msgid "Mean Time To Repair"
 msgstr "Среднее время на ремонт"
 
+msgid "Measure"
+msgstr ""
+
 msgid "Measurement Standard"
 msgstr "Эталон измерений"
 
@@ -21557,6 +21557,9 @@ msgstr "Следующая страница"
 
 msgid "Next Payment:"
 msgstr "Следующий платеж:"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next Sequence"
 msgstr "Следующая Нумерация"
@@ -24421,6 +24424,9 @@ msgstr "свыше <0/>"
 msgid "Over estimate first"
 msgstr "Превышение сметы сначала"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Over-applied by"
 msgstr "Переприменено на"
 
@@ -25890,6 +25896,9 @@ msgstr "Предыдущий день"
 msgid "Previous page"
 msgstr "Предыдущая страница"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "Предыдущий шаг"
 
@@ -27142,9 +27151,6 @@ msgstr "Сырьё и материалы"
 msgid "Raw Materials (default)"
 msgstr "Сырьё и материалы (по умолчанию)"
 
-msgid "Re"
-msgstr "Повт."
-
 msgid "Re-convert Model"
 msgstr "Переконвертировать модель"
 
@@ -27559,6 +27565,9 @@ msgstr "Запись сканирования"
 
 msgid "Record the payout of {displayId} to the employee. Pay less than the total due to settle it partially."
 msgstr "Запишите выплату {displayId} сотруднику. Оплатите меньше итого к оплате, чтобы рассчитаться частично."
+
+msgid "Record the time"
+msgstr ""
 
 msgid "Record type"
 msgstr "Тип записи"
@@ -29760,11 +29769,20 @@ msgstr "Объём выборки {0} · принять до {1} не проше
 msgid "Sample values"
 msgstr "Примеры значений"
 
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
 msgid "Sampling"
 msgstr "Выборочный контроль"
 
 msgid "Sampling — Characteristic {featureLabel}"
 msgstr "Выборочный контроль — Характеристика {featureLabel}"
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Sampling standard"
 msgstr "Стандарт выборочного контроля"
@@ -29930,6 +29948,9 @@ msgstr "Сохранение изменит метод этого коммерч
 
 msgid "Saving draft…"
 msgstr "Сохранение черновика…"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Saving shares these changes with everyone. Jobs do not change until this version is released."
 msgstr "Сохранение передаёт эти изменения всем. Производственные заказы не изменятся, пока эта версия не выпущена."
@@ -31845,6 +31866,9 @@ msgstr "Войти через Outlook"
 msgid "Sign in with Passkey"
 msgstr "Вход с Ключом доступа"
 
+msgid "Sign off"
+msgstr ""
+
 msgid "Sign out"
 msgstr "Выход"
 
@@ -32450,8 +32474,9 @@ msgstr "Шаг {number}"
 msgid "Step {step} · {name}"
 msgstr "Шаг {step} · {name}"
 
-msgid "step {stepNumber}: {name}"
-msgstr "шаг {stepNumber}: {name}"
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Подробная информация шага хранится 30 дней. Шаги этого запуска удалены."
@@ -32736,9 +32761,6 @@ msgstr "В Stripe еще нет покупателя для этого поку�
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe еще не имеет покупателя для этого покупателя Carbon. Проведение создаст его на вашем подключенном счете."
-
-msgid "Struck through"
-msgstr "Зачёркнуто"
 
 msgid "Structure"
 msgstr "Структура"
@@ -36149,6 +36171,9 @@ msgstr "Этот заказ покупателя имеет строки, тре
 
 msgid "This sample was removed"
 msgstr "Этот образец был удалён"
+
+msgid "This sample's part was removed."
+msgstr ""
 
 msgid "This serial"
 msgstr "Этот серийный номер"

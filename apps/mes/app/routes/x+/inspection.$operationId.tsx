@@ -26,6 +26,7 @@ import {
   getJob,
   getJobMakeMethod,
   getJobOperationById,
+  getMethodVersion,
   getProductionEventsForJobOperation,
   getProductionQuantitiesForJobOperation,
   getReworkCorrectionName,
@@ -213,12 +214,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     }
   }
 
+  const makeMethodPromise = getJobMakeMethod(serviceRole, op.jobMakeMethodId);
   const [
     features,
     measurements,
     issueTypes,
     trackedEntities,
     jobMakeMethod,
+    methodVersion,
     events,
     quantities,
     linkedQuantities,
@@ -238,7 +241,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       jobMakeMethodId: op.jobMakeMethodId,
       companyId
     }),
-    getJobMakeMethod(serviceRole, op.jobMakeMethodId),
+    makeMethodPromise,
+    makeMethodPromise.then((result) =>
+      getMethodVersion(serviceRole, result.data, companyId)
+    ),
     getProductionEventsForJobOperation(serviceRole, { operationId, userId }),
     getProductionQuantitiesForJobOperation(serviceRole, operationId),
     // Verdict-driven postings link back to their sample — the UI derives
@@ -338,6 +344,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     oneJobAtATime: startGates.oneJobAtATime,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
+    methodVersion,
     correctionName,
     inspection,
     samples,

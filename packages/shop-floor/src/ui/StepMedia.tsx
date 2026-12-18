@@ -120,7 +120,7 @@ export function StepMedia({
         <MentionLinks
           html={descriptionHtml}
           renderMention={renderMention}
-          className="my-4 max-w-none text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
+          className="mb-1 mt-2 max-w-[72ch] text-sm prose prose-sm dark:prose-invert [&_img]:max-h-[65vh] [&_img]:w-full [&_img]:object-contain"
         />
       )}
       {mentionIds.length > 0 && renderMentions?.(mentionIds)}

@@ -522,6 +522,7 @@ msgid "{0} entries to recognize · {amount}"
 msgstr "{0} 项待确认分录 · {amount}"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} 项不合格"
 
@@ -677,6 +678,11 @@ msgstr "{0} / {1} h"
 #. placeholder {1}: files.length
 msgid "{0} of {1} included"
 msgstr "已包含 {1} 个中的 {0} 个"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: mappingReadiness.mapped
 #. placeholder {1}: mappingReadiness.required
@@ -1025,9 +1031,6 @@ msgstr "「{columns}」与现有「{target}」不匹配。"
 
 msgid "{columns} does not match an existing record."
 msgstr "「{columns}」与现有记录不匹配。"
-
-msgid "{companyName} logo"
-msgstr "{companyName} 标志"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} / {quantity} 已完成"
@@ -3063,14 +3066,14 @@ msgstr "已分配制造费用"
 msgid "Absorption"
 msgstr "吸收"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Academy"
 msgstr "学院"
 
 msgid "Accept"
 msgstr "接受"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept changes"
 msgstr "接受更改"
@@ -3083,6 +3086,9 @@ msgstr "接受批次？"
 
 msgid "Accept Quote"
 msgstr "接受报价"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
 
 msgid "Acceptable Quality Level — the highest defect rate that's still considered passable under the Z1.4 / ISO 2859-1 tables."
 msgstr "可接受质量水平——根据Z1.4 / ISO 2859-1表，仍被视为可接受的最高缺陷率。"
@@ -5991,6 +5997,9 @@ msgstr "在操作完成时"
 msgid "Attach"
 msgstr "关联"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach File"
 msgstr "附加文件"
 
@@ -7891,6 +7900,9 @@ msgstr "勾选某个模块可覆盖其所有页面的类型；展开后，则可
 msgid "Check before posting"
 msgstr "过账前请检查"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check operations on the left to build the batch."
 msgstr "勾选左侧的操作以构建批次。"
 
@@ -8056,6 +8068,9 @@ msgstr "选择如何向此退货添加行。"
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "如需将库存发往其他位置，请对该库存选择“移动”；如存储单元需要补货，请选择“填充”。"
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
 msgstr "请选择一个 CSV 文件。上传前，请将电子表格保存为 .csv 格式。"
@@ -8673,6 +8688,9 @@ msgstr "完成至"
 
 msgid "Completed"
 msgstr "已完成"
+
+msgid "Completed · scrap · rework"
+msgstr ""
 
 msgid "Completed <0/>"
 msgstr "已完成 <0/>"
@@ -13828,6 +13846,9 @@ msgstr "输入停用该设备的原因"
 msgid "Enter a received quantity, or tick a unit, on at least one line."
 msgstr "请在至少一行上输入收货数量或勾选一个件。"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter a web address, such as https://example.com"
 msgstr "请输入网址，例如 https://example.com"
 
@@ -16394,9 +16415,6 @@ msgstr "高"
 msgid "Highest allowed"
 msgstr "允许的最大值"
 
-msgid "highlighted"
-msgstr "已高亮"
-
 msgid "Hints in the first row"
 msgstr "第一行中的提示"
 
@@ -17273,9 +17291,6 @@ msgstr "检查前N个"
 msgid "Inspect Item"
 msgstr "检查项目"
 
-msgid "inspected"
-msgstr "已检验"
-
 msgid "Inspected by"
 msgstr "检验人"
 
@@ -17808,24 +17823,6 @@ msgstr "是供应商组织组"
 
 msgid "Is supplier type group"
 msgstr "是供应商类型组"
-
-msgid "is what is saved now,"
-msgstr "是当前已保存的内容，"
-
-msgid "is what it became."
-msgstr "是变更后的内容。"
-
-msgid "is what it becomes if it is approved."
-msgstr "是审批通过后的内容。"
-
-msgid "is what it becomes when you approve."
-msgstr "是您审批后的内容。"
-
-msgid "is what it becomes when you save."
-msgstr "是您保存后的内容。"
-
-msgid "is what it was,"
-msgstr "是变更前的内容，"
 
 msgid "ISO 8601"
 msgstr "ISO 8601"
@@ -20202,6 +20199,9 @@ msgstr "平均故障间隔时间"
 msgid "Mean Time To Repair"
 msgstr "平均修复时间"
 
+msgid "Measure"
+msgstr ""
+
 msgid "Measurement Standard"
 msgstr "测量标准"
 
@@ -21557,6 +21557,9 @@ msgstr "下一页"
 
 msgid "Next Payment:"
 msgstr "下次付款:"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next Sequence"
 msgstr "下一个编号规则"
@@ -24421,6 +24424,9 @@ msgstr "超过 <0/>"
 msgid "Over estimate first"
 msgstr "优先显示超额估计"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Over-applied by"
 msgstr "超额应用"
 
@@ -25890,6 +25896,9 @@ msgstr "前一天"
 msgid "Previous page"
 msgstr "上一页"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "上一步骤"
 
@@ -27142,9 +27151,6 @@ msgstr "原材料"
 msgid "Raw Materials (default)"
 msgstr "原材料（默认）"
 
-msgid "Re"
-msgstr "重"
-
 msgid "Re-convert Model"
 msgstr "重新转换模型"
 
@@ -27559,6 +27565,9 @@ msgstr "记录扫码"
 
 msgid "Record the payout of {displayId} to the employee. Pay less than the total due to settle it partially."
 msgstr "记录向员工支付 {displayId} 的款项。支付少于应付总额以部分结算。"
+
+msgid "Record the time"
+msgstr ""
 
 msgid "Record type"
 msgstr "记录类型"
@@ -29760,11 +29769,20 @@ msgstr "样本量 {0} · 不合格不超过 {1} 时接收 · 达到 {2} 时拒�
 msgid "Sample values"
 msgstr "示例值"
 
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
 msgid "Sampling"
 msgstr "抽样"
 
 msgid "Sampling — Characteristic {featureLabel}"
 msgstr "抽样 — 特性{featureLabel}"
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Sampling standard"
 msgstr "抽样标准"
@@ -29930,6 +29948,9 @@ msgstr "保存将更改此报价单的方法。"
 
 msgid "Saving draft…"
 msgstr "正在保存草稿…"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Saving shares these changes with everyone. Jobs do not change until this version is released."
 msgstr "保存会将这些更改与所有人共享。在此版本发布之前，工单不会改变。"
@@ -31845,6 +31866,9 @@ msgstr "使用 Outlook 登录"
 msgid "Sign in with Passkey"
 msgstr "使用通行密钥登录"
 
+msgid "Sign off"
+msgstr ""
+
 msgid "Sign out"
 msgstr "登出"
 
@@ -32450,8 +32474,9 @@ msgstr "步骤 {number}"
 msgid "Step {step} · {name}"
 msgstr "步骤 {step} · {name}"
 
-msgid "step {stepNumber}: {name}"
-msgstr "步骤 {stepNumber}：{name}"
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "步骤详情保留30天。此运行的步骤已被删除。"
@@ -32736,9 +32761,6 @@ msgstr "Stripe还没有为此Carbon客户创建对应的客户。确认将在您
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe还没有该Carbon客户对应的客户。过账将在您的连接账户上创建一个。"
-
-msgid "Struck through"
-msgstr "删除线"
 
 msgid "Structure"
 msgstr "结构"
@@ -36149,6 +36171,9 @@ msgstr "这个销售订单有需要创建工单的行。"
 
 msgid "This sample was removed"
 msgstr "此样本已被删除"
+
+msgid "This sample's part was removed."
+msgstr ""
 
 msgid "This serial"
 msgstr "此序列号"

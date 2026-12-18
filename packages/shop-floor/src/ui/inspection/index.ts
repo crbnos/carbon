@@ -11,6 +11,7 @@ export { InspectionScreenProvider, useInspectionScreen } from "./context";
 export type { InspectionLotAction } from "./InspectionLotActions";
 export {
   CompletePassedButton,
+  InspectionHeaderAction,
   InspectionLotActions,
   InspectionLotPhoneBar,
   InspectionTimerButton,

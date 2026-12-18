@@ -5,7 +5,13 @@
 import { Button, ClientOnly, cn } from "@carbon/react";
 import { formatClock } from "@carbon/utils/duration";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import type {
+  ButtonHTMLAttributes,
+  ComponentProps,
+  ReactNode,
+  Ref
+} from "react";
+import { forwardRef } from "react";
 import {
   LuCheck,
   LuCheckCheck,
@@ -27,14 +33,62 @@ export function timerToggleColor(running: boolean) {
     : "bg-emerald-500 text-white hover:bg-emerald-600";
 }
 
+const actionTone = {
+  default: "text-foreground/80 hover:bg-accent hover:text-foreground",
+  // The screen's finishing action: the one filled green control.
+  complete:
+    "bg-emerald-600 px-4 text-white shadow-sm hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500",
+  danger:
+    "text-red-600 hover:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/15",
+  warning:
+    "text-amber-600 hover:bg-amber-500/10 dark:text-amber-400 dark:hover:bg-amber-500/15",
+  success:
+    "text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
+} as const;
+
+/**
+ * A lot header action: a 40px rounded control, an icon and a label. Without
+ * a label it is a square icon button (give it an aria-label). The MES
+ * work-screen header's `MesHeaderAction`, for a host that is not the MES.
+ */
+export const InspectionHeaderAction = forwardRef<
+  HTMLButtonElement,
+  ComponentProps<"button"> & {
+    icon?: ReactNode;
+    tone?: keyof typeof actionTone;
+  }
+>(function InspectionHeaderAction(
+  { icon, tone = "default", className, children, type = "button", ...props },
+  ref
+) {
+  return (
+    <button
+      ref={ref}
+      // oxlint-disable-next-line react/button-has-type -- the caller's type, "button" by default
+      type={type}
+      {...props}
+      className={cn(
+        "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-[background-color,color,scale] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
+        actionTone[tone],
+        !children && "w-10 px-0",
+        className
+      )}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+});
+
 /** A lot verdict the operator can press, and whether it is open to them now. */
 export type InspectionLotAction = { onPress: () => void; disabled: boolean };
 
 /**
- * The lot's actions at the right of the desktop header: Add Sample, Complete
- * passed, Reject, Partial, Accept, more actions, then the timers. The host
- * passes what each does; `completePassed` and `timers` are its own controls,
- * drawn with `CompletePassedButton` and `InspectionTimerButton`.
+ * The lot's actions at the right of the desktop header: Add Sample, Reject,
+ * Partial, Accept, more actions, then Complete passed, the one filled
+ * finishing action, last. The host passes what each does; `completePassed`
+ * is its own control, drawn with `CompletePassedButton`. The timers go in
+ * `InspectionLotHeader`'s `timers`.
  */
 export function InspectionLotActions({
   addSample,
@@ -42,8 +96,7 @@ export function InspectionLotActions({
   reject,
   partial,
   accept,
-  onMore,
-  timers
+  onMore
 }: {
   /** Absent when the lot cannot take another sample. `prompt` marks it while the plan's samples are short. */
   addSample: { onPress: () => void; prompt: boolean } | null;
@@ -53,75 +106,66 @@ export function InspectionLotActions({
   partial: InspectionLotAction | null;
   accept: InspectionLotAction;
   onMore: () => void;
-  timers: ReactNode;
 }) {
   const { t } = useLingui();
   return (
     <>
       {addSample ? (
-        <button
-          type="button"
+        <InspectionHeaderAction
+          icon={<LuScan />}
           onClick={addSample.onPress}
           className={cn(
-            "hidden h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] op-md:gap-2 op-md:px-4 op-lg:flex",
+            "hidden op-lg:inline-flex",
             addSample.prompt && "text-primary"
           )}
         >
-          <LuScan className="size-4" />
           <Trans>Add Sample</Trans>
-        </button>
+        </InspectionHeaderAction>
       ) : null}
-      {completePassed}
-      <button
+      <InspectionHeaderAction
+        tone="danger"
         title={t`Reject`}
         aria-label={t`Reject`}
-        type="button"
+        icon={<LuX />}
         onClick={reject.onPress}
         disabled={reject.disabled}
-        className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-red-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400 op-md:gap-2 op-md:px-4"
       >
-        <LuX className="size-4" />
         <span className="hidden op-lg:inline">
           <Trans>Reject</Trans>
         </span>
-      </button>
+      </InspectionHeaderAction>
       {partial ? (
-        <button
+        <InspectionHeaderAction
+          tone="warning"
           title={t`Partial`}
           aria-label={t`Partial`}
-          type="button"
+          icon={<LuContrast />}
           onClick={partial.onPress}
           disabled={partial.disabled}
-          className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-amber-600 transition-colors hover:bg-accent active:scale-[0.98] dark:text-amber-400 op-md:gap-2 op-md:px-4"
         >
-          <LuContrast className="size-4" />
           <span className="hidden op-lg:inline">
             <Trans>Partial</Trans>
           </span>
-        </button>
+        </InspectionHeaderAction>
       ) : null}
-      <button
+      <InspectionHeaderAction
+        tone="success"
         title={t`Accept`}
         aria-label={t`Accept`}
-        type="button"
+        icon={<LuCheck />}
         onClick={accept.onPress}
         disabled={accept.disabled}
-        className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400 op-md:gap-2 op-md:px-4"
       >
-        <LuCheck className="size-4" />
         <span className="hidden op-lg:inline">
           <Trans>Accept</Trans>
         </span>
-      </button>
-      <button
-        type="button"
+      </InspectionHeaderAction>
+      <InspectionHeaderAction
         aria-label={t`More actions`}
+        icon={<LuEllipsisVertical />}
         onClick={onMore}
-        className="flex h-full shrink-0 items-center justify-center border-l border-border px-2 transition-colors hover:bg-accent active:scale-[0.98] op-md:px-4"
-      >
-        <LuEllipsisVertical className="size-4" />
-      </button>
-      {timers}
+      />
+      {completePassed}
     </>
   );
 }
@@ -227,11 +271,11 @@ export function CompletePassedButton({
       <Button
         type={type}
         size="lg"
-        variant="secondary"
         isDisabled={busy}
         leftIcon={<LuCheckCheck />}
         onClick={onClick}
-        className="h-12 w-full text-emerald-600 dark:text-emerald-400"
+        // The phone bar's filled green finishing button.
+        className="h-12 w-full bg-none bg-emerald-600 text-white hover:bg-emerald-700"
       >
         <span className="truncate">{label}</span>
       </Button>
@@ -239,28 +283,34 @@ export function CompletePassedButton({
   }
 
   return (
-    <button
-      // oxlint-disable-next-line react/button-has-type -- the host's form decides: submit in the MES
+    <InspectionHeaderAction
       type={type}
+      tone="complete"
       disabled={busy}
       aria-label={label}
       title={label}
+      icon={<LuCheckCheck />}
       onClick={onClick}
-      className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400 op-md:gap-2 op-md:px-4"
     >
-      <LuCheckCheck className="size-4" />
-      {/* The label only where the header has room for it; the count
-          always. */}
+      {/* The full label where the header has room; else the verb and the
+          count, never the count alone. */}
       <span className="hidden tabular-nums op-xl:inline">{label}</span>
-      <span className="tabular-nums op-xl:hidden">{count}</span>
-    </button>
+      <span className="flex items-center gap-1.5 op-xl:hidden">
+        <Trans>Complete</Trans>
+        <span className="rounded-full bg-white/20 px-1.5 text-xs tabular-nums">
+          {count}
+        </span>
+      </span>
+    </InspectionHeaderAction>
   );
 }
 
 /**
- * One work type's timer in the lot header: its elapsed time and a start or
- * pause. The host wraps it in the form that posts the press; `type` and
- * `onClick` reach the button.
+ * One work type's timer in the lot header: a clock pill that is its own
+ * start/pause button. Idle it is neutral with a green play disc; running it
+ * is tinted red with a pause disc and a live dot, so the one filled green
+ * control on the bar stays the finishing action. The host wraps it in the
+ * form that posts the press; `type` and `onClick` reach the button.
  */
 export function InspectionTimerButton({
   workTypeLabel,
@@ -299,12 +349,32 @@ export function InspectionTimerButton({
       // The elapsed time, which the label above replaces as the name.
       aria-describedby={elapsedId}
       className={cn(
-        "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 transition-colors active:scale-[0.98] op-max-md:border-l-0 op-md:gap-2 op-md:px-4 disabled:bg-muted disabled:text-muted-foreground",
-        timerToggleColor(active)
+        "group inline-flex h-10 shrink-0 items-center gap-2.5 rounded-full border py-1 pl-1 pr-4 transition-[background-color,border-color,scale] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 op-max-md:mr-1.5 op-max-md:pr-3",
+        active
+          ? "border-red-500/30 bg-red-500/10 text-red-700 hover:bg-red-500/15 dark:text-red-300"
+          : "border-border bg-card text-foreground hover:bg-accent"
       )}
     >
-      <span className="flex flex-col items-end leading-none">
-        <span id={elapsedId} className="text-sm font-medium tabular-nums">
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm transition-colors",
+          active
+            ? "bg-red-500 group-hover:bg-red-600"
+            : "bg-emerald-600 group-hover:bg-emerald-700"
+        )}
+      >
+        {active ? (
+          <LuPause className="size-3.5 fill-current" />
+        ) : (
+          <LuPlay className="ml-0.5 size-3.5 fill-current" />
+        )}
+      </span>
+      <span className="flex flex-col items-start leading-none">
+        <span
+          id={elapsedId}
+          className="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums"
+        >
           {/* The clock moves between the server render and hydration, so the
               elapsed time is only rendered in the browser. */}
           <ClientOnly fallback={formatClock(0)}>
@@ -315,11 +385,13 @@ export function InspectionTimerButton({
             {active ? t`, running` : t`, not running`}
           </span>
         </span>
-        <span className="text-[0.5625rem] op-max-md:text-xs uppercase tracking-wider opacity-80">
+        <span className="mt-0.5 flex items-center gap-1 text-[0.625rem] font-medium uppercase tracking-wider opacity-70">
+          {active ? (
+            <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
+          ) : null}
           {workTypeLabel}
         </span>
       </span>
-      {active ? <LuPause className="size-4" /> : <LuPlay className="size-4" />}
     </button>
   );
 }

@@ -55,9 +55,16 @@ import { StartGateBanners } from "#/components/JobOperation/components/StartGate
 import { TimerControl } from "#/components/JobOperation/components/TimerControl";
 import { MesAppBar } from "#/components/MesAppBar";
 import { useMesBottomBar } from "#/components/MesBottomBar";
+import { joinDetails } from "#/components/MesHeader";
+import {
+  MethodVersionBadge,
+  releasedMethodVersion,
+  withMethodVersion
+} from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
+import type { MethodVersion } from "#/services/operations.service";
 import type {
   InspectionGauge,
   InspectionMeasurement,
@@ -90,7 +97,7 @@ import { operationUnits } from "#/utils/workUnit";
 import type { AllocatableUnit, FailedFeatureSummary } from "./DispositionModal";
 import DispositionModal from "./DispositionModal";
 import { InspectionDrawing } from "./InspectionDrawing";
-import { MesInspectionScreen } from "./MesInspectionScreen";
+import { InspectionBackLink, MesInspectionScreen } from "./MesInspectionScreen";
 import ScanInspectionSample from "./ScanInspectionSample";
 
 type InspectionViewProps = {
@@ -99,6 +106,8 @@ type InspectionViewProps = {
   operationId: string;
   job: Job;
   operation: OperationWithDetails;
+  /** The make method version the job builds from. */
+  methodVersion?: MethodVersion | null;
   /** The correction this rework operation belongs to, if any. */
   correctionName?: string | null;
   inspection: InspectionLot;
@@ -142,6 +151,7 @@ export function InspectionView({
   operationId,
   job,
   operation,
+  methodVersion = null,
   correctionName,
   inspection,
   samples,
@@ -405,7 +415,7 @@ export function InspectionView({
         {/* ── HEADER ── */}
         <MesAppBar
           title={inspection.inspectionId}
-          subtitle={origin.label}
+          subtitle={withMethodVersion(methodVersion, origin.label)}
           back={{ to: origin.to }}
           actions={
             <>
@@ -436,15 +446,33 @@ export function InspectionView({
         <InspectionLotHeader
           inspection={inspection}
           lot={lot}
-          itemLabel={
-            inspection.itemReadableId ?? job?.itemReadableIdWithRevision
-          }
+          itemLabel={joinDetails(
+            inspection.itemReadableId ?? job?.itemReadableIdWithRevision,
+            releasedMethodVersion(methodVersion)
+          )}
           detail={operation?.description}
+          back={<InspectionBackLink to={origin.to} label={origin.label} />}
           badge={
-            operation?.reworkId ? (
-              <ReworkBadge correctionName={correctionName} />
-            ) : null
+            <>
+              <MethodVersionBadge methodVersion={methodVersion} />
+              {operation?.reworkId ? (
+                <ReworkBadge correctionName={correctionName} />
+              ) : null}
+            </>
           }
+          timers={workTypes.map((wt) => (
+            <TimerControl
+              key={wt}
+              operationId={operationId}
+              workCenterId={operation.workCenterId ?? undefined}
+              events={events}
+              openEvent={openEventForWorkType(wt)}
+              workType={wt}
+              startDisabled={startBlocked(gates, wt)}
+              requirePauseReason={gates.requirePauseReason}
+              TimerButton={InspectionTimerButton}
+            />
+          ))}
         >
           <InspectionLotActions
             addSample={
@@ -475,19 +503,6 @@ export function InspectionView({
             }
             accept={{ onPress: acceptDisclosure.onOpen, disabled: !canAccept }}
             onMore={actionsSheet.onOpen}
-            timers={workTypes.map((wt) => (
-              <TimerControl
-                key={wt}
-                operationId={operationId}
-                workCenterId={operation.workCenterId ?? undefined}
-                events={events}
-                openEvent={openEventForWorkType(wt)}
-                workType={wt}
-                startDisabled={startBlocked(gates, wt)}
-                requirePauseReason={gates.requirePauseReason}
-                TimerButton={InspectionTimerButton}
-              />
-            ))}
           />
         </InspectionLotHeader>
 
@@ -516,9 +531,10 @@ export function InspectionView({
               inspection={inspection}
               lot={lot}
               documentName={documentName}
-            >
-              <InspectionLotProduction quantities={productionQuantities} />
-            </InspectionLotMetaBar>
+              details={
+                <InspectionLotProduction quantities={productionQuantities} />
+              }
+            />
           }
         />
 
@@ -804,7 +820,7 @@ function CompletePassedForm({
     <fetcher.Form
       method="post"
       action={path.to.inspectionCompletePassed(inspectionId)}
-      className={variant === "bar" ? "flex min-w-0 flex-1" : "h-full shrink-0"}
+      className={variant === "bar" ? "flex min-w-0 flex-1" : "flex shrink-0"}
     >
       <input type="hidden" name="operationId" value={operationId} />
       <EventIdInputs eventIds={eventIds} />

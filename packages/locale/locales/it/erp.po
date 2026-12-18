@@ -522,6 +522,7 @@ msgid "{0} entries to recognize · {amount}"
 msgstr "{0} scritture da riconoscere · {amount}"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} non conformi"
 
@@ -677,6 +678,11 @@ msgstr "{0} di {1} h"
 #. placeholder {1}: files.length
 msgid "{0} of {1} included"
 msgstr "{0} di {1} inclusi"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: mappingReadiness.mapped
 #. placeholder {1}: mappingReadiness.required
@@ -1025,9 +1031,6 @@ msgstr "{columns} non corrisponde a un «{target}» esistente."
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} non corrisponde a un record esistente."
-
-msgid "{companyName} logo"
-msgstr "Logo di {companyName}"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete} di {quantity}"
@@ -3063,14 +3066,14 @@ msgstr "Costi generali assorbiti"
 msgid "Absorption"
 msgstr "Assorbimento"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Academy"
 msgstr "Academy"
 
 msgid "Accept"
 msgstr "Accetta"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept changes"
 msgstr "Accetta modifiche"
@@ -3083,6 +3086,9 @@ msgstr "Accettare il lotto?"
 
 msgid "Accept Quote"
 msgstr "Accetta Preventivo"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
 
 msgid "Acceptable Quality Level — the highest defect rate that's still considered passable under the Z1.4 / ISO 2859-1 tables."
 msgstr "Livello di qualità accettabile — il tasso di difetti più alto ancora considerato accettabile secondo le tabelle Z1.4 / ISO 2859-1."
@@ -5991,6 +5997,9 @@ msgstr "Al completamento dell'operazione"
 msgid "Attach"
 msgstr "Allega"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach File"
 msgstr "Allega File"
 
@@ -7891,6 +7900,9 @@ msgstr "Seleziona un modulo per sovrascrivere il tipo su tutte le sue pagine, op
 msgid "Check before posting"
 msgstr "Verificare prima della registrazione"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check operations on the left to build the batch."
 msgstr "Seleziona le operazioni a sinistra per creare il batch."
 
@@ -8056,6 +8068,9 @@ msgstr "Scegli come aggiungere righe a questo reso."
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Scegli Sposta sulla giacenza da inviare altrove, oppure Riempi su un'unità di stoccaggio che ha bisogno di giacenza."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
 msgstr "Scegli un solo file CSV. Salva i fogli di calcolo in formato .csv prima di caricarli."
@@ -8673,6 +8688,9 @@ msgstr "Completa per"
 
 msgid "Completed"
 msgstr "Completato"
+
+msgid "Completed · scrap · rework"
+msgstr ""
 
 msgid "Completed <0/>"
 msgstr "Completato <0/>"
@@ -13828,6 +13846,9 @@ msgstr "Inserisci un motivo per mettere l'unità fuori servizio"
 msgid "Enter a received quantity, or tick a unit, on at least one line."
 msgstr "Inserisci una quantità ricevuta o spunta un'unità su almeno una riga."
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter a web address, such as https://example.com"
 msgstr "Inserisci un indirizzo web, ad esempio https://example.com"
 
@@ -16394,9 +16415,6 @@ msgstr "Alto"
 msgid "Highest allowed"
 msgstr "Massimo consentito"
 
-msgid "highlighted"
-msgstr "evidenziato"
-
 msgid "Hints in the first row"
 msgstr "Suggerimenti nella prima riga"
 
@@ -17273,9 +17291,6 @@ msgstr "Ispeziona i Primi N"
 msgid "Inspect Item"
 msgstr "Ispeziona Articolo"
 
-msgid "inspected"
-msgstr "ispezionato"
-
 msgid "Inspected by"
 msgstr "Ispezionato da"
 
@@ -17808,24 +17823,6 @@ msgstr "È gruppo organizzativo fornitore"
 
 msgid "Is supplier type group"
 msgstr "È gruppo tipo fornitore"
-
-msgid "is what is saved now,"
-msgstr "è ciò che è salvato ora,"
-
-msgid "is what it became."
-msgstr "è ciò che è diventato."
-
-msgid "is what it becomes if it is approved."
-msgstr "è ciò che diventa se viene approvato."
-
-msgid "is what it becomes when you approve."
-msgstr "è ciò che diventa quando approvi."
-
-msgid "is what it becomes when you save."
-msgstr "è ciò che diventa quando salvi."
-
-msgid "is what it was,"
-msgstr "è ciò che era,"
 
 msgid "ISO 8601"
 msgstr "ISO 8601"
@@ -20202,6 +20199,9 @@ msgstr "Tempo Medio Tra i Guasti"
 msgid "Mean Time To Repair"
 msgstr "Tempo Medio di Riparazione"
 
+msgid "Measure"
+msgstr ""
+
 msgid "Measurement Standard"
 msgstr "Campione di riferimento"
 
@@ -21557,6 +21557,9 @@ msgstr "Pagina successiva"
 
 msgid "Next Payment:"
 msgstr "Prossimo pagamento:"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next Sequence"
 msgstr "Sequenza Successiva"
@@ -24421,6 +24424,9 @@ msgstr "oltre <0/>"
 msgid "Over estimate first"
 msgstr "Sovrastima prima"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Over-applied by"
 msgstr "Applicato in eccesso di"
 
@@ -25890,6 +25896,9 @@ msgstr "Giorno precedente"
 msgid "Previous page"
 msgstr "Pagina precedente"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "Passaggio precedente"
 
@@ -27142,9 +27151,6 @@ msgstr "Materie Prime"
 msgid "Raw Materials (default)"
 msgstr "Materie Prime (predefinito)"
 
-msgid "Re"
-msgstr "Ri"
-
 msgid "Re-convert Model"
 msgstr "Ricconverti il modello"
 
@@ -27559,6 +27565,9 @@ msgstr "Scansione record"
 
 msgid "Record the payout of {displayId} to the employee. Pay less than the total due to settle it partially."
 msgstr "Registra il pagamento di {displayId} al dipendente. Paga meno del totale dovuto per saldarlo parzialmente."
+
+msgid "Record the time"
+msgstr ""
 
 msgid "Record type"
 msgstr "Tipo di record"
@@ -29760,11 +29769,20 @@ msgstr "Dimensione campione {0} · accetta fino a {1} non conformi · rifiuta a 
 msgid "Sample values"
 msgstr "Valori di esempio"
 
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
 msgid "Sampling"
 msgstr "Campionamento"
 
 msgid "Sampling — Characteristic {featureLabel}"
 msgstr "Campionamento — Caratteristica {featureLabel}"
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Sampling standard"
 msgstr "Standard di campionamento"
@@ -29930,6 +29948,9 @@ msgstr "Salvando le modifiche si cambia il metodo di questa offerta."
 
 msgid "Saving draft…"
 msgstr "Salvataggio bozza…"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Saving shares these changes with everyone. Jobs do not change until this version is released."
 msgstr "Salvando, queste modifiche vengono condivise con tutti. Gli ordini di produzione non cambiano finché questa versione non viene rilasciata."
@@ -31845,6 +31866,9 @@ msgstr "Accedi con Outlook"
 msgid "Sign in with Passkey"
 msgstr "Accedi con Passkey"
 
+msgid "Sign off"
+msgstr ""
+
 msgid "Sign out"
 msgstr "Esci"
 
@@ -32450,8 +32474,9 @@ msgstr "Passo {number}"
 msgid "Step {step} · {name}"
 msgstr "Passo {step} · {name}"
 
-msgid "step {stepNumber}: {name}"
-msgstr "passo {stepNumber}: {name}"
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Il dettaglio dei passaggi viene mantenuto per 30 giorni. I passaggi di questa esecuzione sono stati rimossi."
@@ -32736,9 +32761,6 @@ msgstr "Stripe non ha ancora un cliente per questo cliente Carbon. La conferma n
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe non ha ancora un cliente per questo cliente Carbon. La registrazione ne creerà uno sul tuo account collegato."
-
-msgid "Struck through"
-msgstr "Barrato"
 
 msgid "Structure"
 msgstr "Struttura"
@@ -36149,6 +36171,9 @@ msgstr "Questo ordine di vendita ha righe che richiedono la creazione di ordini 
 
 msgid "This sample was removed"
 msgstr "Questo campione è stato rimosso"
+
+msgid "This sample's part was removed."
+msgstr ""
 
 msgid "This serial"
 msgstr "Questo numero seriale"

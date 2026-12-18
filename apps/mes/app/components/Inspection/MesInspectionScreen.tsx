@@ -11,6 +11,8 @@ import {
   type InspectionSend
 } from "@carbon/shop-floor/ui";
 import { type ReactNode, useMemo } from "react";
+import { LuChevronLeft } from "react-icons/lu";
+import { Link } from "react-router";
 import { useUser } from "#/hooks";
 import { path } from "#/utils/path";
 
@@ -52,9 +54,7 @@ export function MesInspectionScreen({ children }: { children: ReactNode }) {
         logoLight: company.logoLightIcon,
         logoDark: company.logoDarkIcon
       },
-      headerStart: (
-        <SidebarTrigger className="h-full w-auto shrink-0 rounded-none border-r border-border px-2 hover:bg-accent md:px-4" />
-      )
+      headerStart: <SidebarTrigger className="size-9" />
     }),
     [company.name, company.logoLightIcon, company.logoDarkIcon]
   );
@@ -62,5 +62,24 @@ export function MesInspectionScreen({ children }: { children: ReactNode }) {
     <InspectionScreenProvider value={value}>
       {children}
     </InspectionScreenProvider>
+  );
+}
+
+/** The lot header's quiet way back, as the MES work-screen header draws it. */
+export function InspectionBackLink({
+  to,
+  label
+}: {
+  to: string;
+  label: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      className="flex h-9 items-center gap-1 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+    >
+      <LuChevronLeft className="size-4" />
+      <span className="hidden xl:inline">{label}</span>
+    </Link>
   );
 }

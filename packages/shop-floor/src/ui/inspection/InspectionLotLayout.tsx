@@ -8,14 +8,22 @@ import {
   Badge,
   cn,
   IconButton,
-  useMode,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   usePaneResize,
   useViewport
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { LuChevronDown, LuChevronUp, LuEye, LuEyeOff } from "react-icons/lu";
+import {
+  LuChevronDown,
+  LuChevronUp,
+  LuEye,
+  LuEyeOff,
+  LuInfo
+} from "react-icons/lu";
 import { useInspectionScreen } from "./context";
 import InspectionMeasurementMatrix from "./InspectionMeasurementMatrix";
 import type {
@@ -28,9 +36,11 @@ import type {
 import type { InspectionLotState } from "./useInspectionLotState";
 
 /**
- * The desktop header of a lot view: the sidebar trigger, the company logo and
- * the lot's number, status, item and `detail` (an operation, a work center).
- * `children` are the view's own actions, at the right. Phones use the app bar.
+ * The desktop header of a lot view, in three zones: where you are (the host's
+ * `headerStart`, its `back` link, the lot's number over its item and `detail`,
+ * an operation or a work center), its `timers` beside that, and the view's own
+ * actions (`children`) at the right, the one filled finishing action last.
+ * Phones use the app bar.
  */
 export function InspectionLotHeader({
   inspection,
@@ -38,6 +48,8 @@ export function InspectionLotHeader({
   itemLabel,
   detail,
   badge,
+  back,
+  timers,
   children
 }: {
   inspection: InspectionLot;
@@ -46,112 +58,190 @@ export function InspectionLotHeader({
   detail?: string | null;
   /** Marks the operation itself, e.g. a rework or correction. */
   badge?: ReactNode;
+  /** The host's way back: a link, after `headerStart`. */
+  back?: ReactNode;
+  /** `InspectionTimerButton`s, beside the lot's number. */
+  timers?: ReactNode;
   children: ReactNode;
 }) {
-  const { t } = useLingui();
   const { isPhone } = useViewport();
-  const { company, headerStart } = useInspectionScreen();
-  const mode = useMode();
+  const { headerStart } = useInspectionScreen();
   if (isPhone) return null;
 
-  const companyLogo = mode === "dark" ? company.logoDark : company.logoLight;
-  const companyName = company.name;
+  const subtitle = [itemLabel, detail].filter(Boolean).join(" · ");
 
   return (
-    <header className="flex h-[52px] shrink-0 items-center bg-card border-b border-border op-max-md:hidden">
-      {headerStart}
-      {companyLogo ? (
-        <div className="hidden h-full shrink-0 items-center border-r border-border px-4 op-sm:flex">
-          <img
-            src={companyLogo}
-            alt={t`${companyName} logo`}
-            className="h-7 w-auto max-w-[140px] object-contain"
-          />
-        </div>
+    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card px-3 op-max-md:hidden op-lg:px-4">
+      {headerStart || back ? (
+        <>
+          <div className="flex shrink-0 items-center gap-1">
+            {headerStart}
+            {back}
+          </div>
+          <div aria-hidden className="h-8 w-px shrink-0 bg-border" />
+        </>
       ) : null}
 
-      <div className="flex h-full min-w-0 items-center gap-2 border-r border-border px-3 op-md:px-5">
-        {/* The lot number and status never give way to the actions. */}
-        <h1 className="shrink-0 text-sm font-semibold">
-          {inspection.inspectionId}
-        </h1>
-        <Badge
-          variant={lot.statusVariant}
-          className="shrink-0 op-max-lg:hidden"
-        >
-          {lot.statusLabel}
-        </Badge>
-        <span className="hidden text-muted-foreground op-xl:inline">·</span>
-        <span className="hidden truncate text-sm text-foreground/90 op-xl:inline">
-          {itemLabel}
-        </span>
-        {detail ? (
-          <>
-            <span className="hidden text-muted-foreground op-xl:inline">·</span>
-            <span className="hidden truncate text-sm text-foreground/90 op-xl:inline">
-              {detail}
-            </span>
-          </>
+      {/* The lot number and its badges never give way: the column's minimum
+          width is theirs. Only the subtitle does: it may break anywhere (so
+          it adds nothing to that minimum) and is clamped to one line. */}
+      <div className="flex flex-col justify-center">
+        <div className="flex items-center gap-2 [&>*]:shrink-0">
+          <h1 className="whitespace-nowrap text-base font-semibold leading-tight tracking-tight">
+            {inspection.inspectionId}
+          </h1>
+          {/* Below lg the status moves to the progress strip, so the lot
+              number keeps its room beside the labeled actions. */}
+          <Badge
+            variant={lot.statusVariant}
+            className="hidden shrink-0 op-lg:inline-flex"
+          >
+            {lot.statusLabel}
+          </Badge>
+          {badge}
+        </div>
+        {subtitle ? (
+          <p className="line-clamp-1 text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+            {subtitle}
+          </p>
         ) : null}
-        {badge}
       </div>
 
-      <div className="flex-1" />
+      {timers ? (
+        <div className="ml-2 flex shrink-0 items-center gap-2">{timers}</div>
+      ) : null}
 
-      {children}
+      <div className="flex-1" />
+      <div className="flex shrink-0 items-center gap-1.5">{children}</div>
     </header>
   );
 }
 
 /**
- * The lot's sampling line under the header: status (where the header hides
- * it), inspected / sample size, Ac / Re, the plan and the lot size.
- * `badges` go after the status; `children` after the plan's name.
+ * The lot's progress under the header: how many samples are in and how many
+ * failed, and the lot. The sampling plan (Ac / Re, code letter, plan, lot
+ * size, document) and `details` sit behind the info button: the inspector
+ * needs them to settle a dispute, not to measure. `children` stay inline.
  */
 export function InspectionLotMetaBar({
   inspection,
   lot,
   documentName,
   badges,
+  details,
   children
 }: {
   inspection: InspectionLot;
   lot: InspectionLotState;
   documentName: string | null;
   badges?: ReactNode;
+  /** Extra facts for the plan popover, e.g. production counts. */
+  details?: ReactNode;
   children?: ReactNode;
 }) {
+  const { t } = useLingui();
+  const size = Math.max(1, inspection.sampleSize);
   return (
-    <div className="flex h-9 shrink-0 items-center gap-3 overflow-x-auto bg-card border-b border-border px-5 scrollbar-hide op-max-md:h-auto op-max-md:flex-wrap op-max-md:gap-x-3 op-max-md:gap-y-1 op-max-md:px-4 op-max-md:py-1.5">
+    <div className="flex min-h-11 shrink-0 items-center gap-x-3 gap-y-1 border-b border-border bg-card px-4 py-1.5 op-max-md:flex-wrap op-lg:px-5">
       <Badge variant={lot.statusVariant} className="shrink-0 op-lg:hidden">
         {lot.statusLabel}
       </Badge>
       {badges}
-      <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-        {lot.inspected} / {inspection.sampleSize} <Trans>inspected</Trans> ·{" "}
-        <Trans>Ac</Trans> {inspection.acceptanceNumber} · <Trans>Re</Trans>{" "}
-        {inspection.rejectionNumber}
-        {inspection.codeLetter ? ` · ${inspection.codeLetter}` : ""}
-      </span>
-      <span className="whitespace-nowrap text-xs text-muted-foreground">
-        {lot.planSummary}
-      </span>
-      <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-        <Trans>Lot</Trans> {inspection.lotSize}
-      </span>
-      {documentName ? (
-        <span className="truncate text-xs text-muted-foreground op-max-md:max-w-full">
-          {documentName}
+      <div className="flex min-w-0 items-center gap-2">
+        <div
+          role="progressbar"
+          aria-label={t`Samples inspected`}
+          aria-valuemin={0}
+          aria-valuemax={inspection.sampleSize}
+          aria-valuenow={lot.inspected}
+          className="flex h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-muted op-sm:w-20"
+        >
+          <div
+            className="h-full bg-emerald-500"
+            style={{ width: `${(lot.passes / size) * 100}%` }}
+          />
+          <div
+            className="h-full bg-red-500"
+            style={{ width: `${(lot.fails / size) * 100}%` }}
+          />
+        </div>
+        <span className="whitespace-nowrap text-sm tabular-nums">
+          <Trans>
+            {lot.inspected} of {inspection.sampleSize} inspected
+          </Trans>
+        </span>
+        {lot.fails > 0 && (
+          <span className="whitespace-nowrap text-sm font-medium text-red-600 tabular-nums dark:text-red-400">
+            <Trans>{lot.fails} failed</Trans>
+          </span>
+        )}
+      </div>
+      {/* Why Accept is off, where it can be read on a touch screen. */}
+      {!lot.isLocked && !lot.canAccept ? (
+        <span className="min-w-0 truncate text-sm text-muted-foreground op-max-md:order-last op-max-md:basis-full">
+          {lot.failedStatistically ? (
+            <Trans>Over the reject limit: this lot can only be rejected.</Trans>
+          ) : lot.gridBusy ? (
+            <Trans>Saving readings…</Trans>
+          ) : (
+            <Trans>Accept unlocks when every sample is recorded in spec.</Trans>
+          )}
         </span>
       ) : null}
       {children}
+      <div className="flex-1" />
+      <Popover>
+        <PopoverTrigger asChild>
+          <IconButton
+            aria-label={t`Sampling plan`}
+            variant="ghost"
+            size="md"
+            icon={<LuInfo />}
+            className="-mr-1.5 size-9 shrink-0"
+          />
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 p-0">
+          <dl className="divide-y divide-border text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:px-4 [&>div]:py-2.5 [&_dt]:text-muted-foreground [&_dd]:text-right [&_dd]:tabular-nums">
+            <div>
+              <dt>
+                <Trans>Plan</Trans>
+              </dt>
+              <dd>{lot.planSummary}</dd>
+            </div>
+            <div>
+              <dt>
+                <Trans>Accept / reject at</Trans>
+              </dt>
+              <dd>
+                {inspection.acceptanceNumber} / {inspection.rejectionNumber}
+                {inspection.codeLetter ? ` · ${inspection.codeLetter}` : ""}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <Trans>Lot size</Trans>
+              </dt>
+              <dd>{inspection.lotSize}</dd>
+            </div>
+            {documentName ? (
+              <div>
+                <dt>
+                  <Trans>Drawing</Trans>
+                </dt>
+                <dd className="min-w-0 truncate">{documentName}</dd>
+              </div>
+            ) : null}
+            {details}
+          </dl>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
 
 /**
- * The operation's counts at the end of the meta bar, pushed right on a wide
- * screen and first on a phone.
+ * The operation's counts, a row of the meta bar's sampling plan popover: pass
+ * it as `InspectionLotMetaBar`'s `details`.
  */
 export function InspectionLotProduction({
   quantities
@@ -159,13 +249,14 @@ export function InspectionLotProduction({
   quantities: { production: number; scrap: number; rework: number };
 }) {
   return (
-    <>
-      <div className="flex-1 op-max-md:hidden" />
-      <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums op-max-md:order-first">
-        <Trans>Completed</Trans> {quantities.production} · <Trans>Scrap</Trans>{" "}
-        {quantities.scrap} · <Trans>Rework</Trans> {quantities.rework}
-      </span>
-    </>
+    <div>
+      <dt>
+        <Trans>Completed · scrap · rework</Trans>
+      </dt>
+      <dd>
+        {quantities.production} · {quantities.scrap} · {quantities.rework}
+      </dd>
+    </div>
   );
 }
 

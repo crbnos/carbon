@@ -88,8 +88,9 @@ export function referenceAnnotations(
 
 // The panel's media heights follow the viewport on the MES; a host drawing
 // the screen in a frame sets `--op-vh` to one hundredth of the frame's height.
+// The media stays under half the screen, so the step's instructions show too.
 const MEDIA_BOX =
-  "relative mx-auto h-[calc(var(--op-vh,1vh)*55)] max-h-[calc(var(--op-vh,1vh)*65)] w-full overflow-hidden rounded-lg border border-border bg-muted/40";
+  "relative mx-auto h-[calc(var(--op-vh,1vh)*40)] max-h-[480px] min-h-[200px] w-full overflow-hidden rounded-lg border border-border bg-muted/40 op-max-md:h-[calc(var(--op-vh,1vh)*30)]";
 
 /**
  * The step's reference: the animated playback, a model slide in the host's
@@ -164,7 +165,7 @@ export function AssemblyReference({
           <img
             src={mainImage}
             alt={t`Assembly reference`}
-            className="block h-auto max-h-[calc(var(--op-vh,1vh)*65)] w-full object-contain"
+            className="block h-auto max-h-[min(calc(var(--op-vh,1vh)*40),480px)] w-full object-contain op-max-md:max-h-[calc(var(--op-vh,1vh)*30)]"
           />
           {showPins && (
             <SlidePins

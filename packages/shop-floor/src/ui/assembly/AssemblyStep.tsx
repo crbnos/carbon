@@ -74,6 +74,19 @@ export function AssemblyCurrentStep({
   children?: ReactNode;
 }) {
   const { t } = useLingui();
+  // What the step asks of the operator, not its field type. A plain task
+  // needs no label: its Record button says it.
+  const stepActionLabels: Record<string, string | undefined> = {
+    Value: t`Enter a value`,
+    Measurement: t`Measure`,
+    Checkbox: t`Check off`,
+    Timestamp: t`Record the time`,
+    Person: t`Sign off`,
+    List: t`Choose one`,
+    File: t`Attach a file`,
+    Inspection: t`Inspect`
+  };
+  const actionLabel = step ? stepActionLabels[step.type ?? "Task"] : undefined;
   return (
     <div className="flex shrink-0 flex-col gap-3 p-6">
       {step ? (
@@ -92,9 +105,9 @@ export function AssemblyCurrentStep({
                   <Trans>Done</Trans>
                 </Badge>
               ))}
-            {step.type ? (
+            {actionLabel ? (
               <Badge variant="secondary" className="normal-case">
-                {step.type}
+                {actionLabel}
               </Badge>
             ) : null}
             {/* Here the value has room to wrap: a touch screen has no hover to reveal a truncated one. */}
@@ -118,7 +131,7 @@ export function AssemblyCurrentStep({
                 <MentionLinks
                   html={html}
                   renderMention={renderMention}
-                  className="prose prose-sm max-w-none text-sm text-foreground dark:prose-invert [&_img]:max-h-[calc(var(--op-vh,1vh)*65)] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
+                  className="prose prose-sm max-w-[72ch] text-sm text-foreground dark:prose-invert [&_img]:max-h-[calc(var(--op-vh,1vh)*65)] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-contain"
                 />
               ) : null;
             }}

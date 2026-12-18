@@ -71,32 +71,38 @@ export function OperatorScreenHeader({
   );
 }
 
-/** Details, Model, Instructions and Notes. */
+/** Instructions, Model, Details and Notes: the work first, the job's facts a tab away. */
 export function OperatorScreenTabs({
   modelDisabled = false,
   notesDisabled = false,
-  notesCount = 0
+  notesCount = 0,
+  className
 }: {
   /** No 3D model to show. */
   modelDisabled?: boolean;
   /** No one notes thread to show (a batch). */
   notesDisabled?: boolean;
   notesCount?: number;
+  /** The list's place in the host's row. */
+  className?: string;
 }) {
   const { t } = useLingui();
   return (
     <TabsList
       aria-label={t`Operation sections`}
-      className="ml-auto shrink-0 op-max-md:ml-0 op-max-md:w-full op-max-md:border-b-0 op-max-md:[&>*]:flex-1"
+      className={cn(
+        "ml-auto shrink-0 op-max-md:ml-0 op-max-md:w-full op-max-md:border-b-0 op-max-md:[&>*]:flex-1",
+        className
+      )}
     >
-      <TabsTrigger value="details">
-        <Trans>Details</Trans>
+      <TabsTrigger value="procedure">
+        <Trans>Instructions</Trans>
       </TabsTrigger>
       <TabsTrigger disabled={modelDisabled} value="model">
         <Trans>Model</Trans>
       </TabsTrigger>
-      <TabsTrigger value="procedure">
-        <Trans>Instructions</Trans>
+      <TabsTrigger value="details">
+        <Trans>Details</Trans>
       </TabsTrigger>
       <TabsTrigger value="chat" disabled={notesDisabled}>
         <span className="flex items-center gap-1.5">

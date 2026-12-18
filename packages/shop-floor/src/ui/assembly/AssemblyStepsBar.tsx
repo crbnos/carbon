@@ -42,7 +42,9 @@ export type SubAssemblyLabel = { number: string; title: string };
 /**
  * The segmented steps bar: one segment a step (green done, red out of spec,
  * dark current), a sub-assembly as one entry that opens it, a filter, and
- * the step count. `trailing` follows the count (the unit pager below `op-lg`).
+ * the step count. `status` sits before the filter (the unit's serial, the
+ * time against standard); `trailing` follows the count (the unit pager below
+ * `op-lg`).
  */
 export function AssemblyStepsBar({
   steps,
@@ -55,6 +57,7 @@ export function AssemblyStepsBar({
   onGoToStep,
   onOpenSubAssembly,
   onCloseSubAssembly,
+  status,
   trailing,
   className
 }: {
@@ -71,6 +74,7 @@ export function AssemblyStepsBar({
   onGoToStep: (index: number) => void;
   onOpenSubAssembly?: (headerId: string, indices: readonly number[]) => void;
   onCloseSubAssembly?: () => void;
+  status?: ReactNode;
   trailing?: ReactNode;
   className?: string;
 }) {
@@ -191,6 +195,7 @@ export function AssemblyStepsBar({
           </span>
         )}
       </div>
+      {status}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton

@@ -522,6 +522,7 @@ msgid "{0} entries to recognize · {amount}"
 msgstr "{0} muhasebeleştirilecek kayıt · {amount}"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} başarısız"
 
@@ -677,6 +678,11 @@ msgstr "{0} / {1} h"
 #. placeholder {1}: files.length
 msgid "{0} of {1} included"
 msgstr "{1} dosyanın {0} tanesi dahil"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: mappingReadiness.mapped
 #. placeholder {1}: mappingReadiness.required
@@ -1025,9 +1031,6 @@ msgstr "{columns} mevcut bir «{target}» ile eşleşmez."
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} mevcut bir kayıtla eşleşmez."
-
-msgid "{companyName} logo"
-msgstr "{companyName} logosu"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete}/{quantity}"
@@ -3063,14 +3066,14 @@ msgstr "Emilmiş Genel Üretim Giderleri"
 msgid "Absorption"
 msgstr "Emilim"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Academy"
 msgstr "Akademi"
 
 msgid "Accept"
 msgstr "Kabul et"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept changes"
 msgstr "Değişiklikleri Kabul Et"
@@ -3083,6 +3086,9 @@ msgstr "Lotu kabul edilsin mi?"
 
 msgid "Accept Quote"
 msgstr "Teklifi Kabul Et"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
 
 msgid "Acceptable Quality Level — the highest defect rate that's still considered passable under the Z1.4 / ISO 2859-1 tables."
 msgstr "Kabul Edilebilir Kalite Seviyesi — Z1.4 / ISO 2859-1 tablolarına göre hala kabul edilebilir olarak kabul edilen en yüksek kusur oranı."
@@ -5991,6 +5997,9 @@ msgstr "İşlem tamamlandığında"
 msgid "Attach"
 msgstr "Bağla"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach File"
 msgstr "Dosya Ekle"
 
@@ -7891,6 +7900,9 @@ msgstr "Türü tüm sayfalarında geçersiz kılmak için bir modülü işaretle
 msgid "Check before posting"
 msgstr "Muhasebeleştirmeden önce kontrol edin"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check operations on the left to build the batch."
 msgstr "Toplu işi oluşturmak için sol tarafta operasyonları kontrol edin."
 
@@ -8056,6 +8068,9 @@ msgstr "Bu iade için satırları nasıl ekleyeceğinizi seçin."
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "Stoğu başka bir yere göndermek için stokta Taşı'yı, stoğa ihtiyacı olan bir depolama biriminde ise Doldur'u seçin."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
 msgstr "Tek bir CSV dosyası seçin. Elektronik tabloları yüklemeden önce .csv olarak kaydedin."
@@ -8673,6 +8688,9 @@ msgstr "Tamamla"
 
 msgid "Completed"
 msgstr "Tamamlandı"
+
+msgid "Completed · scrap · rework"
+msgstr ""
 
 msgid "Completed <0/>"
 msgstr "Tamamlandı <0/>"
@@ -13828,6 +13846,9 @@ msgstr "Üniteyi hizmet dışı bırakmak için bir neden girin"
 msgid "Enter a received quantity, or tick a unit, on at least one line."
 msgstr "En az bir satırda miktarı girin veya bir Adet'i işaretleyin."
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter a web address, such as https://example.com"
 msgstr "Bir web adresi girin, örneğin https://example.com"
 
@@ -16394,9 +16415,6 @@ msgstr "Yüksek"
 msgid "Highest allowed"
 msgstr "İzin verilen en yüksek"
 
-msgid "highlighted"
-msgstr "vurgulandı"
-
 msgid "Hints in the first row"
 msgstr "İlk satırdaki ipuçları"
 
@@ -17273,9 +17291,6 @@ msgstr "İlk N'yi İncele"
 msgid "Inspect Item"
 msgstr "Ürünü İncele"
 
-msgid "inspected"
-msgstr "denetlendi"
-
 msgid "Inspected by"
 msgstr "Inceleyen"
 
@@ -17808,24 +17823,6 @@ msgstr "Tedarikçi kuruluş grubu mu"
 
 msgid "Is supplier type group"
 msgstr "Tedarikçi türü grubu mu"
-
-msgid "is what is saved now,"
-msgstr "şu an kayıtlı olan budur,"
-
-msgid "is what it became."
-msgstr "aldığı hâldir."
-
-msgid "is what it becomes if it is approved."
-msgstr "onaylanırsa alacağı hâldir."
-
-msgid "is what it becomes when you approve."
-msgstr "onayladığınızda alacağı hâldir."
-
-msgid "is what it becomes when you save."
-msgstr "kaydettiğinizde alacağı hâldir."
-
-msgid "is what it was,"
-msgstr "önceki hâli,"
 
 msgid "ISO 8601"
 msgstr "ISO 8601"
@@ -20202,6 +20199,9 @@ msgstr "Arızalar Arası Ortalama Süre"
 msgid "Mean Time To Repair"
 msgstr "Onarım Süresi"
 
+msgid "Measure"
+msgstr ""
+
 msgid "Measurement Standard"
 msgstr "Ölçüm Standardı"
 
@@ -21557,6 +21557,9 @@ msgstr "Sonraki sayfa"
 
 msgid "Next Payment:"
 msgstr "Sonraki Ödeme:"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next Sequence"
 msgstr "Sonraki numaralandırma"
@@ -24421,6 +24424,9 @@ msgstr "<0/> üzeri"
 msgid "Over estimate first"
 msgstr "Önce Tahminini Aşma"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Over-applied by"
 msgstr "Fazla uygulandı"
 
@@ -25890,6 +25896,9 @@ msgstr "Önceki Gün"
 msgid "Previous page"
 msgstr "Önceki sayfa"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "Önceki adım"
 
@@ -27142,9 +27151,6 @@ msgstr "Hammadde"
 msgid "Raw Materials (default)"
 msgstr "Hammadde (varsayılan)"
 
-msgid "Re"
-msgstr "Yeniden"
-
 msgid "Re-convert Model"
 msgstr "Modeli yeniden dönüştür"
 
@@ -27559,6 +27565,9 @@ msgstr "Tarama kaydı"
 
 msgid "Record the payout of {displayId} to the employee. Pay less than the total due to settle it partially."
 msgstr "Çalışana {displayId} ödeyişini kayıt edin. Kısmen kapatmak için toplam borçtan daha az ödeme yapabilirsiniz."
+
+msgid "Record the time"
+msgstr ""
 
 msgid "Record type"
 msgstr "Kayıt türü"
@@ -29760,11 +29769,20 @@ msgstr "Örnek boyutu {0} · {1} başarısıza kadar kabul · {2} ile ret"
 msgid "Sample values"
 msgstr "Örnek değerler"
 
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
 msgid "Sampling"
 msgstr "Örnekleme"
 
 msgid "Sampling — Characteristic {featureLabel}"
 msgstr "Örnekleme — Özellik {featureLabel}"
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Sampling standard"
 msgstr "Örnekleme standardı"
@@ -29930,6 +29948,9 @@ msgstr "Kaydetmek, bu teklifin yöntemini değiştirir."
 
 msgid "Saving draft…"
 msgstr "Taslak kaydediliyor…"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Saving shares these changes with everyone. Jobs do not change until this version is released."
 msgstr "Kaydetmek bu değişiklikleri herkesle paylaşır. Bu sürüm serbest bırakılana kadar iş emirleri değişmez."
@@ -31845,6 +31866,9 @@ msgstr "Outlook ile giriş yap"
 msgid "Sign in with Passkey"
 msgstr "Geçiş anahtarıyla giriş yapın"
 
+msgid "Sign off"
+msgstr ""
+
 msgid "Sign out"
 msgstr "Çıkış yap"
 
@@ -32450,8 +32474,9 @@ msgstr "Adım {number}"
 msgid "Step {step} · {name}"
 msgstr "Adım {step} · {name}"
 
-msgid "step {stepNumber}: {name}"
-msgstr "adım {stepNumber}: {name}"
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "Adım ayrıntıları 30 gün boyunca saklanır. Bu çalıştırmanın adımları kaldırılmıştır."
@@ -32736,9 +32761,6 @@ msgstr "Stripe'ın henüz bu Carbon müşterisi için bir müşterisi yok. Onay 
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Bu Carbon müşterisi için Stripe'da henüz müşteri yok. Muhasebeleştirme, bağlı hesabınızda bir tane oluşturacak."
-
-msgid "Struck through"
-msgstr "Üstü çizili"
 
 msgid "Structure"
 msgstr "Yapı"
@@ -36149,6 +36171,9 @@ msgstr "Bu satış siparişi, oluşturulması gereken iş emirlerini gerektiren 
 
 msgid "This sample was removed"
 msgstr "Bu numune kaldırıldı"
+
+msgid "This sample's part was removed."
+msgstr ""
 
 msgid "This serial"
 msgstr "Bu seri numarası"

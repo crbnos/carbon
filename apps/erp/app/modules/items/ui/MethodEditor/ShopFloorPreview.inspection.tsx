@@ -223,6 +223,13 @@ function SampleLot({
           lot={lot}
           itemLabel={inspection.itemReadableId}
           detail={operation.description || null}
+          timers={
+            <SampleTimers
+              operation={operation}
+              labor={labor}
+              setLabor={setLabor}
+            />
+          }
         >
           <InspectionLotActions
             addSample={null}
@@ -230,13 +237,6 @@ function SampleLot({
             partial={null}
             accept={accept}
             onMore={notInPreview}
-            timers={
-              <SampleTimers
-                operation={operation}
-                labor={labor}
-                setLabor={setLabor}
-              />
-            }
           />
         </InspectionLotHeader>
 
@@ -256,9 +256,8 @@ function SampleLot({
               inspection={inspection}
               lot={lot}
               documentName={documentName}
-            >
-              <InspectionLotProduction quantities={NO_PRODUCTION} />
-            </InspectionLotMetaBar>
+              details={<InspectionLotProduction quantities={NO_PRODUCTION} />}
+            />
           }
         />
 

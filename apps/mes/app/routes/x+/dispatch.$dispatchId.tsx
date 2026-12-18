@@ -9,7 +9,6 @@ import {
   Button,
   ClientOnly,
   generateHTML,
-  Heading,
   IconButton,
   isRichTextEmpty,
   type JSONContent,
@@ -21,28 +20,19 @@ import {
   ModalOverlay,
   ModalTitle,
   Status,
-  Table,
-  Tbody,
-  Td,
-  Th,
-  Thead,
-  Tr,
-  useDisclosure,
-  VStack
+  useDisclosure
 } from "@carbon/react";
 import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { BsExclamationSquareFill } from "react-icons/bs";
-import { FaCheck } from "react-icons/fa6";
 import {
   LuCalendarClock,
   LuCheck,
-  LuCirclePlus,
-  LuFactory,
   LuGauge,
   LuInbox,
   LuTimer,
+  LuTriangleAlert,
   LuX
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
@@ -53,24 +43,23 @@ import { LowPriorityIcon } from "#/assets/icons/LowPriorityIcon";
 import { MediumPriorityIcon } from "#/assets/icons/MediumPriorityIcon";
 import { DateTime } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
-import {
-  IconButtonWithTooltip,
-  PauseButton,
-  PlayButton
-} from "#/components/JobOperation/components/Controls";
 import { MaintenanceAddPartModal } from "#/components/MaintenanceDispatch";
 import MaintenanceOeeImpact from "#/components/MaintenanceOeeImpact";
 import MaintenanceSeverity from "#/components/MaintenanceSeverity";
 import {
+  completeButtonClass,
+  MesHeaderAction,
+  MesHeaderClock
+} from "#/components/MesHeader";
+import {
   WorkRecordChip,
-  WorkRecordDock,
   WorkRecordPane,
   WorkRecordSection,
   WorkRecordShell,
   WorkRecordStat,
   WorkRecordStats,
-  WorkRecordTablePanel,
-  WorkRecordTitle
+  WorkRecordList,
+  WorkRecordListItem
 } from "#/components/WorkRecord";
 import {
   getActiveMaintenanceEventByEmployee,
@@ -243,7 +232,7 @@ export default function MaintenanceDetailRoute() {
   const fetcher = useFetcher();
   const deleteFetcher = useFetcher();
   const addPartModal = useDisclosure();
-  const [tab, setTab] = useState("details");
+  const [tab, setTab] = useState("work");
   const [confirmComplete, setConfirmComplete] = useState(false);
   const [allItems] = useItems();
 
@@ -291,7 +280,7 @@ export default function MaintenanceDetailRoute() {
     content: JSONContent | null;
   } | null;
   const hasProcedure =
-    !!procedure?.content && Object.keys(procedure.content).length > 0;
+    !!procedure?.content && !isRichTextEmpty(procedure.content);
   const hasDescription =
     !!dispatch.content && !isRichTextEmpty(dispatch.content as JSONContent);
   const priority =
@@ -308,121 +297,44 @@ export default function MaintenanceDetailRoute() {
     });
   };
 
-  const properties = [
-    {
-      label: <Trans>Assignee</Trans>,
-      value: dispatch.assignee ? (
-        <EmployeeAvatar employeeId={dispatch.assignee} size="xs" />
-      ) : (
-        <span className="text-muted-foreground">
-          <Trans>Unassigned</Trans>
-        </span>
-      )
-    },
-    {
-      label: <Trans>Failure Mode</Trans>,
-      value: dispatch.suspectedFailureMode?.name ?? (
-        <span className="text-muted-foreground">
-          <Trans>Not set</Trans>
-        </span>
-      )
-    }
-  ];
+  const completeAction = isCompleted ? null : (
+    <MesHeaderAction
+      tone="complete"
+      icon={<LuCheck />}
+      disabled={isBusy}
+      onClick={() => setConfirmComplete(true)}
+      className="max-md:hidden"
+    >
+      <Trans>Complete</Trans>
+    </MesHeaderAction>
+  );
 
-  const dock = isCompleted ? (
-    <WorkRecordDock
-      properties={properties}
-      actions={
-        <div className="flex flex-col items-center gap-1 rounded-lg border bg-card p-3 text-center">
-          <LuCheck className="size-6 text-emerald-500" />
-          <MaintenanceStatus status={dispatch.status} />
-          <span className="text-xs text-muted-foreground">
-            <Trans>Total time: {formatDuration(totalDuration)}</Trans>
-          </span>
-        </div>
-      }
-      compactActions={<MaintenanceStatus status={dispatch.status} />}
-    />
-  ) : (
-    <WorkRecordDock
-      properties={properties}
-      clock={
-        <ValidatedForm
-          method="post"
-          action={path.to.maintenanceEvent}
-          validator={eventValidator}
-          fetcher={fetcher}
-          defaultValues={{
-            action: isWorking ? "End" : "Start",
-            dispatchId: dispatch.id,
-            workCenterId: dispatch.workCenterId ?? undefined,
-            eventId: myActiveEvent?.id
-          }}
-        >
-          <Hidden name="dispatchId" value={dispatch.id} />
-          <Hidden name="workCenterId" value={dispatch.workCenterId ?? ""} />
-          <Hidden name="eventId" value={myActiveEvent?.id ?? ""} />
-          <Hidden name="action" value={isWorking ? "End" : "Start"} />
-          {isWorking ? (
-            <PauseButton
-              type="submit"
-              disabled={isBusy}
-              aria-label={t`Pause maintenance`}
-            />
-          ) : (
-            <PlayButton
-              type="submit"
-              disabled={isBusy}
-              aria-label={t`Start maintenance`}
-            />
-          )}
-        </ValidatedForm>
-      }
-      caption={
-        isWorking ? (
-          <>
-            <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 max-md:leading-tight">
-              <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-              <span>
-                <Trans>Working</Trans>
-              </span>
-            </span>
-            {myActiveEvent?.startTime && (
-              <span className="text-sm text-muted-foreground">
-                <Trans>
-                  since{" "}
-                  <DateTime value={myActiveEvent.startTime} variant="time" />
-                </Trans>
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            <Trans>Start work</Trans>
-          </span>
-        )
-      }
-      actions={
-        <Button
-          size="lg"
-          variant="secondary"
-          className="w-full"
-          leftIcon={<FaCheck />}
-          isDisabled={isBusy}
-          onClick={submitComplete}
-        >
-          <Trans>Complete</Trans>
-        </Button>
-      }
-      compactActions={
-        <IconButtonWithTooltip
-          icon={<FaCheck />}
-          tooltip={t`Complete`}
-          disabled={isBusy}
-          onClick={() => setConfirmComplete(true)}
-        />
-      }
-    />
+  const clock = isCompleted ? null : (
+    <ValidatedForm
+      method="post"
+      action={path.to.maintenanceEvent}
+      validator={eventValidator}
+      fetcher={fetcher}
+      className="flex shrink-0"
+      defaultValues={{
+        action: isWorking ? "End" : "Start",
+        dispatchId: dispatch.id,
+        workCenterId: dispatch.workCenterId ?? undefined,
+        eventId: myActiveEvent?.id
+      }}
+    >
+      <Hidden name="dispatchId" value={dispatch.id} />
+      <Hidden name="workCenterId" value={dispatch.workCenterId ?? ""} />
+      <Hidden name="eventId" value={myActiveEvent?.id ?? ""} />
+      <Hidden name="action" value={isWorking ? "End" : "Start"} />
+      <MesHeaderClock
+        type="submit"
+        startTime={myActiveEvent?.startTime ?? null}
+        baseMs={totalDuration * 1000}
+        label={t`Labor`}
+        disabled={isBusy}
+      />
+    </ValidatedForm>
   );
 
   return (
@@ -431,110 +343,85 @@ export default function MaintenanceDetailRoute() {
         recordId={dispatch.maintenanceDispatchId}
         back={{ to: path.to.maintenance, label: <Trans>Maintenance</Trans> }}
         tabs={[
-          { value: "details", label: <Trans>Details</Trans> },
-          {
-            value: "procedure",
-            label: <Trans>Procedure</Trans>,
-            disabled: !hasProcedure
-          }
+          { value: "work", label: <Trans>Work</Trans> },
+          { value: "details", label: <Trans>Details</Trans> }
         ]}
         tab={tab}
         onTabChange={setTab}
         chips={
-          <>
-            <MaintenanceStatus status={dispatch.status} />
-            <WorkRecordChip icon={<LuFactory />}>
-              {dispatch.workCenter?.name ?? t`Unknown`}
-            </WorkRecordChip>
-            <MaintenanceSeverity
-              severity={
-                dispatch.severity as (typeof maintenanceSeverity)[number]
-              }
-            />
-            <WorkRecordChip icon={<LuInbox />}>
-              {dispatch.source}
-            </WorkRecordChip>
-            <WorkRecordChip
-              className="shrink-0"
-              icon={getPriorityIcon(priority)}
-            >
-              {priority}
-            </WorkRecordChip>
-            {dispatch.plannedStartTime && (
-              <WorkRecordChip className="shrink-0" icon={<LuCalendarClock />}>
-                <DateTime value={dispatch.plannedStartTime} variant="date" />
+          // Planning facts: on Details, out of the technician's way.
+          tab === "details" ? (
+            <>
+              <MaintenanceSeverity
+                severity={
+                  dispatch.severity as (typeof maintenanceSeverity)[number]
+                }
+              />
+              <WorkRecordChip icon={<LuInbox />}>
+                {dispatch.source}
               </WorkRecordChip>
-            )}
-          </>
-        }
-        dock={dock}
-      >
-        <WorkRecordPane value="details">
-          <WorkRecordTitle
-            title={dispatch.workCenter?.name ?? t`Unknown`}
-            subtitle={dispatch.maintenanceSchedule?.name}
-          />
-          <WorkRecordStats>
-            <WorkRecordStat
-              title={<Trans>Time Worked</Trans>}
-              icon={<LuTimer className="h-3 w-3 text-muted-foreground" />}
-            >
-              <Heading size="h1" className="font-sans">
-                {formatDuration(totalDuration)}
-              </Heading>
-            </WorkRecordStat>
-            <WorkRecordStat
-              title={<Trans>Impact</Trans>}
-              icon={<LuGauge className="h-3 w-3 text-muted-foreground" />}
-            >
-              <VStack spacing={1} className="justify-start">
-                <MaintenanceOeeImpact oeeImpact={dispatch.oeeImpact} />
-                {dispatch.takesWorkCenterOffline && (
-                  <span className="text-muted-foreground text-sm">
-                    <Trans>Takes the work center offline</Trans>
-                  </span>
-                )}
-              </VStack>
-            </WorkRecordStat>
-            <WorkRecordStat
-              title={<Trans>Planned</Trans>}
-              icon={
-                <LuCalendarClock className="h-3 w-3 text-muted-foreground" />
-              }
-              className="max-xl:col-span-2"
-            >
-              {dispatch.plannedStartTime ? (
-                <VStack spacing={0} className="justify-start">
-                  <Heading size="h3" className="w-full truncate font-sans">
-                    <DateTime
-                      value={dispatch.plannedStartTime}
-                      variant="date"
-                    />
-                  </Heading>
-                  {dispatch.plannedEndTime && (
-                    <span className="text-muted-foreground text-sm">
-                      <Trans>
-                        Until{" "}
-                        <DateTime
-                          value={dispatch.plannedEndTime}
-                          variant="absolute"
-                        />
-                      </Trans>
-                    </span>
-                  )}
-                </VStack>
-              ) : (
-                <span className="text-muted-foreground text-sm">
-                  <Trans>Not scheduled</Trans>
-                </span>
+              <WorkRecordChip
+                className="shrink-0"
+                icon={getPriorityIcon(priority)}
+              >
+                {priority}
+              </WorkRecordChip>
+              {dispatch.assignee && (
+                <EmployeeAvatar employeeId={dispatch.assignee} size="xs" />
               )}
-            </WorkRecordStat>
-          </WorkRecordStats>
-
-          {hasDescription && (
-            <WorkRecordSection title={<Trans>Description</Trans>}>
+              {dispatch.suspectedFailureMode?.name && (
+                <WorkRecordChip icon={<LuTriangleAlert />}>
+                  {dispatch.suspectedFailureMode.name}
+                </WorkRecordChip>
+              )}
+              {dispatch.maintenanceSchedule?.name && (
+                <WorkRecordChip icon={<LuCalendarClock />}>
+                  {dispatch.maintenanceSchedule.name}
+                </WorkRecordChip>
+              )}
+            </>
+          ) : null
+        }
+        title={dispatch.workCenter?.name}
+        status={<MaintenanceStatus status={dispatch.status} />}
+        actions={completeAction}
+        clock={clock}
+        bottomBar={
+          isCompleted ? null : (
+            <Button
+              size="lg"
+              leftIcon={<LuCheck />}
+              isDisabled={isBusy}
+              onClick={() => setConfirmComplete(true)}
+              className={completeButtonClass}
+            >
+              <Trans>Complete</Trans>
+            </Button>
+          )
+        }
+      >
+        {/* Work: what the technician acts on, in the order they need it. */}
+        <WorkRecordPane value="work">
+          {dispatch.takesWorkCenterOffline && !isCompleted && (
+            <div className="mx-4 mt-4 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 lg:mx-6 dark:text-amber-300">
+              <LuTriangleAlert className="size-4 shrink-0" />
+              <Trans>This work takes the work center offline.</Trans>
+            </div>
+          )}
+          {(hasDescription || dispatch.suspectedFailureMode?.name) && (
+            <WorkRecordSection title={<Trans>Problem</Trans>}>
+              {dispatch.suspectedFailureMode?.name && (
+                <p className="text-sm text-muted-foreground">
+                  <Trans>
+                    Suspected failure:{" "}
+                    <span className="font-medium text-foreground">
+                      {dispatch.suspectedFailureMode.name}
+                    </span>
+                  </Trans>
+                </p>
+              )}
               {/* generateHTML is empty on the server, and hydration keeps that
-                  empty markup, so the description renders on the client only. */}
+                  empty markup, so rich text renders on the client only. */}
               <ClientOnly fallback={null}>
                 {() => (
                   <div
@@ -549,144 +436,6 @@ export default function MaintenanceDetailRoute() {
               </ClientOnly>
             </WorkRecordSection>
           )}
-
-          {(!isCompleted || items.length > 0) && (
-            <WorkRecordSection
-              title={
-                isCompleted ? (
-                  <Trans>Spare Parts Used</Trans>
-                ) : (
-                  <Trans>Spare Parts</Trans>
-                )
-              }
-              action={
-                !isCompleted && (
-                  <Button
-                    leftIcon={<LuCirclePlus />}
-                    variant="secondary"
-                    size="lg"
-                    onClick={addPartModal.onOpen}
-                  >
-                    <Trans>Add Part</Trans>
-                  </Button>
-                )
-              }
-            >
-              <WorkRecordTablePanel>
-                <Table className="w-full text-base">
-                  <Thead className="bg-muted/40">
-                    <Tr>
-                      <Th className="text-sm">
-                        <Trans>Part</Trans>
-                      </Th>
-                      <Th className="text-sm">
-                        <Trans>Quantity</Trans>
-                      </Th>
-                      <Th className="text-sm" />
-                    </Tr>
-                  </Thead>
-                  <Tbody className="[&>tr:last-child]:border-0 [&>tr]:border-b">
-                    {items.length > 0 ? (
-                      items.map((item) => (
-                        <Tr key={item.id} className="[&>td]:py-3">
-                          <Td className="font-medium">{item.item?.name}</Td>
-                          <Td className="tabular-nums">
-                            {item.quantity} {item.unitOfMeasureCode}
-                          </Td>
-                          <Td className="text-right">
-                            {!isCompleted && (
-                              <ValidatedForm
-                                method="post"
-                                action={path.to.maintenanceDispatchItem(
-                                  dispatch.id
-                                )}
-                                validator={deletePartValidator}
-                                fetcher={deleteFetcher}
-                              >
-                                <Hidden name="action" value="delete" />
-                                <Hidden name="itemId" value={item.id} />
-                                <IconButton
-                                  type="submit"
-                                  aria-label={t`Remove part`}
-                                  size="lg"
-                                  variant="ghost"
-                                  icon={<LuX className="h-4 w-4" />}
-                                  isDisabled={deleteFetcher.state !== "idle"}
-                                />
-                              </ValidatedForm>
-                            )}
-                          </Td>
-                        </Tr>
-                      ))
-                    ) : (
-                      <Tr>
-                        <Td
-                          colSpan={3}
-                          className="py-8 text-muted-foreground text-center"
-                        >
-                          <Trans>No spare parts added yet</Trans>
-                        </Td>
-                      </Tr>
-                    )}
-                  </Tbody>
-                </Table>
-              </WorkRecordTablePanel>
-            </WorkRecordSection>
-          )}
-
-          {events.length > 0 && (
-            <WorkRecordSection title={<Trans>Time Entries</Trans>}>
-              <WorkRecordTablePanel>
-                <Table className="w-full text-base">
-                  <Thead className="bg-muted/40">
-                    <Tr>
-                      <Th className="text-sm">
-                        <Trans>Employee</Trans>
-                      </Th>
-                      <Th className="text-sm">
-                        <Trans>When</Trans>
-                      </Th>
-                      <Th className="text-sm text-right">
-                        <Trans>Duration</Trans>
-                      </Th>
-                    </Tr>
-                  </Thead>
-                  <Tbody className="[&>tr:last-child]:border-0 [&>tr]:border-b">
-                    {events.map((event) => (
-                      <Tr key={event.id} className="[&>td]:py-3">
-                        <Td>
-                          <EmployeeAvatar
-                            employeeId={event.employeeId}
-                            size="xs"
-                          />
-                        </Td>
-                        <Td className="text-sm">
-                          <DateTime
-                            value={event.startTime}
-                            variant="absolute"
-                          />
-                          {event.endTime && (
-                            <>
-                              {" - "}
-                              <DateTime value={event.endTime} variant="time" />
-                            </>
-                          )}
-                        </Td>
-                        <Td className="text-right font-mono text-sm">
-                          {event.duration
-                            ? formatDuration(event.duration)
-                            : t`Active`}
-                        </Td>
-                      </Tr>
-                    ))}
-                  </Tbody>
-                </Table>
-              </WorkRecordTablePanel>
-            </WorkRecordSection>
-          )}
-        </WorkRecordPane>
-
-        <WorkRecordPane value="procedure">
           {hasProcedure && procedure && (
             <WorkRecordSection title={procedure.name}>
               <ClientOnly fallback={null}>
@@ -701,6 +450,131 @@ export default function MaintenanceDetailRoute() {
                   />
                 )}
               </ClientOnly>
+            </WorkRecordSection>
+          )}
+          {(!isCompleted || items.length > 0) && (
+            <WorkRecordSection
+              title={
+                isCompleted ? (
+                  <Trans>Spare Parts Used</Trans>
+                ) : (
+                  <Trans>Spare Parts</Trans>
+                )
+              }
+            >
+              <WorkRecordList
+                empty={<Trans>No spare parts added yet</Trans>}
+                add={
+                  isCompleted
+                    ? undefined
+                    : {
+                        label: <Trans>Add part</Trans>,
+                        onClick: addPartModal.onOpen
+                      }
+                }
+              >
+                {items.map((item) => (
+                  <WorkRecordListItem
+                    key={item.id}
+                    title={item.item?.name}
+                    meta={`${item.quantity} ${item.unitOfMeasureCode ?? ""}`}
+                    action={
+                      !isCompleted && (
+                        <ValidatedForm
+                          method="post"
+                          action={path.to.maintenanceDispatchItem(dispatch.id)}
+                          validator={deletePartValidator}
+                          fetcher={deleteFetcher}
+                        >
+                          <Hidden name="action" value="delete" />
+                          <Hidden name="itemId" value={item.id} />
+                          <IconButton
+                            type="submit"
+                            aria-label={t`Remove part`}
+                            size="lg"
+                            variant="ghost"
+                            icon={<LuX className="h-4 w-4" />}
+                            isDisabled={deleteFetcher.state !== "idle"}
+                          />
+                        </ValidatedForm>
+                      )
+                    }
+                  />
+                ))}
+              </WorkRecordList>
+            </WorkRecordSection>
+          )}
+        </WorkRecordPane>
+
+        {/* Details: the record's planning and history. */}
+        <WorkRecordPane value="details">
+          <WorkRecordStats>
+            <WorkRecordStat
+              title={<Trans>Time worked</Trans>}
+              icon={<LuTimer />}
+            >
+              <span className="font-medium tabular-nums">
+                {formatDuration(totalDuration)}
+              </span>
+            </WorkRecordStat>
+            <WorkRecordStat title={<Trans>Impact</Trans>} icon={<LuGauge />}>
+              <MaintenanceOeeImpact oeeImpact={dispatch.oeeImpact} />
+            </WorkRecordStat>
+            <WorkRecordStat
+              title={<Trans>Planned</Trans>}
+              icon={<LuCalendarClock />}
+            >
+              {dispatch.plannedStartTime ? (
+                <span className="font-medium">
+                  <DateTime value={dispatch.plannedStartTime} variant="date" />
+                  {dispatch.plannedEndTime && (
+                    <span className="block text-sm font-normal text-muted-foreground">
+                      <Trans>
+                        Until{" "}
+                        <DateTime
+                          value={dispatch.plannedEndTime}
+                          variant="absolute"
+                        />
+                      </Trans>
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="text-muted-foreground text-sm">
+                  <Trans>Not scheduled</Trans>
+                </span>
+              )}
+            </WorkRecordStat>
+          </WorkRecordStats>
+
+          {events.length > 0 && (
+            <WorkRecordSection title={<Trans>Time Entries</Trans>}>
+              <WorkRecordList empty={null}>
+                {events.map((event) => (
+                  <WorkRecordListItem
+                    key={event.id}
+                    title={
+                      <EmployeeAvatar employeeId={event.employeeId} size="xs" />
+                    }
+                    subtitle={
+                      <>
+                        <DateTime value={event.startTime} variant="absolute" />
+                        {event.endTime && (
+                          <>
+                            {" – "}
+                            <DateTime value={event.endTime} variant="time" />
+                          </>
+                        )}
+                      </>
+                    }
+                    meta={
+                      event.duration
+                        ? formatDuration(event.duration)
+                        : t`Active`
+                    }
+                  />
+                ))}
+              </WorkRecordList>
             </WorkRecordSection>
           )}
         </WorkRecordPane>

@@ -24,6 +24,7 @@ import {
 } from "@carbon/react";
 import {
   type DrawingBalloonRow,
+  InspectionHeaderAction,
   type InspectionLot,
   InspectionLotBody,
   InspectionLotHeader,
@@ -48,7 +49,7 @@ import type {
 import { OriginInput, readOrigin, useOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
 import { InspectionDrawing } from "./InspectionDrawing";
-import { MesInspectionScreen } from "./MesInspectionScreen";
+import { InspectionBackLink, MesInspectionScreen } from "./MesInspectionScreen";
 import ScanInspectionSample from "./ScanInspectionSample";
 
 type ManualInspectionViewProps = {
@@ -203,49 +204,46 @@ export function ManualInspectionView({
           lot={lot}
           itemLabel={inspection.itemReadableId ?? inspection.item?.readableId}
           detail={workCenterName}
+          back={<InspectionBackLink to={back.to} label={back.label} />}
         >
           {canAddSample ? (
-            <button
-              type="button"
+            <InspectionHeaderAction
+              icon={<LuScan />}
               onClick={scannerDisclosure.onOpen}
               className={cn(
-                "flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium transition-colors hover:bg-accent active:scale-[0.98] md:gap-2 md:px-4",
                 samples.length < inspection.sampleSize && "text-primary"
               )}
             >
-              <LuScan className="size-4" />
               <span className="hidden lg:inline">
                 <Trans>Add Sample</Trans>
               </span>
-            </button>
+            </InspectionHeaderAction>
           ) : null}
 
-          <button
+          <InspectionHeaderAction
+            tone="danger"
             title={t`Reject`}
             aria-label={t`Reject`}
-            type="button"
+            icon={<LuX />}
             onClick={rejectDisclosure.onOpen}
             disabled={!canReject}
-            className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-red-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-400 md:gap-2 md:px-4"
           >
-            <LuX className="size-4" />
             <span className="hidden lg:inline">
               <Trans>Reject</Trans>
             </span>
-          </button>
-          <button
+          </InspectionHeaderAction>
+          <InspectionHeaderAction
+            tone="complete"
             title={t`Accept`}
             aria-label={t`Accept`}
-            type="button"
+            icon={<LuCheck />}
             onClick={acceptDisclosure.onOpen}
             disabled={!canAccept}
-            className="flex h-full shrink-0 items-center gap-1 border-l border-border px-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400 md:gap-2 md:px-4"
           >
-            <LuCheck className="size-4" />
             <span className="hidden lg:inline">
               <Trans>Accept</Trans>
             </span>
-          </button>
+          </InspectionHeaderAction>
         </InspectionLotHeader>
 
         <InspectionLotBody
@@ -276,7 +274,7 @@ export function ManualInspectionView({
               }
             >
               {inspection.notes ? (
-                <span className="truncate text-xs text-muted-foreground max-md:max-w-full">
+                <span className="min-w-0 truncate text-xs text-muted-foreground">
                   {inspection.notes}
                 </span>
               ) : null}

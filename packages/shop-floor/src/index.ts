@@ -4,7 +4,11 @@
 
 export type { AssemblyBarItem } from "./assembly";
 export { assemblyBarItems, issuedForUnit } from "./assembly";
-export { hasStepDescription, stepMentionIds } from "./description";
+export {
+  hasStepDescription,
+  stepHasMedia,
+  stepMentionIds
+} from "./description";
 export { isUnsampleableEntityStatus } from "./inspection";
 export { measurementInRange } from "./measurement";
 export type { MentionableRow } from "./mention";

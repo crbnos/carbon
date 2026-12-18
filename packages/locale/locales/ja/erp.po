@@ -522,6 +522,7 @@ msgid "{0} entries to recognize · {amount}"
 msgstr "{0}件の認識対象明細 · {amount}"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} 件不合格"
 
@@ -677,6 +678,11 @@ msgstr "{0} / {1} h"
 #. placeholder {1}: files.length
 msgid "{0} of {1} included"
 msgstr "{1} 件中 {0} 件が含まれています"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: mappingReadiness.mapped
 #. placeholder {1}: mappingReadiness.required
@@ -1025,9 +1031,6 @@ msgstr "{columns} は既存の「{target}」と一致しません。"
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} は既存レコードと一致しません。"
-
-msgid "{companyName} logo"
-msgstr "{companyName} のロゴ"
 
 msgid "{complete} of {quantity}"
 msgstr "{complete}/{quantity}個"
@@ -3063,14 +3066,14 @@ msgstr "吸収間接費"
 msgid "Absorption"
 msgstr "吸収"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Academy"
 msgstr "アカデミー"
 
 msgid "Accept"
 msgstr "承諾"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept changes"
 msgstr "変更を承諾"
@@ -3083,6 +3086,9 @@ msgstr "ロットを承諾しますか?"
 
 msgid "Accept Quote"
 msgstr "見積承諾"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
 
 msgid "Acceptable Quality Level — the highest defect rate that's still considered passable under the Z1.4 / ISO 2859-1 tables."
 msgstr "許容品質水準（AQL）—Z1.4 / ISO 2859-1テーブルに基づいて、まだ受け入れ可能と見なされる最高不良率。"
@@ -5991,6 +5997,9 @@ msgstr "操作完了時"
 msgid "Attach"
 msgstr "添付"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach File"
 msgstr "ファイルを添付"
 
@@ -7891,6 +7900,9 @@ msgstr "モジュールにチェックを入れると、そのすべてのペー
 msgid "Check before posting"
 msgstr "転記前に確認"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check operations on the left to build the batch."
 msgstr "左側の工程をチェックしてバッチを構築してください。"
 
@@ -8056,6 +8068,9 @@ msgstr "この返品に明細を追加する方法を選択してください。
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "別の場所へ送る在庫では「移動」を、在庫が必要な保管ユニットでは「補充」を選択してください。"
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
 msgstr "CSV ファイルを 1 つ選択してください。スプレッドシートは .csv 形式で保存してからアップロードしてください。"
@@ -8673,6 +8688,9 @@ msgstr "完了先"
 
 msgid "Completed"
 msgstr "完了"
+
+msgid "Completed · scrap · rework"
+msgstr ""
 
 msgid "Completed <0/>"
 msgstr "完了 <0/>"
@@ -13828,6 +13846,9 @@ msgstr "ユニットを使用停止にする理由を入力"
 msgid "Enter a received quantity, or tick a unit, on at least one line."
 msgstr "少なくとも1つの明細で、受取数量を入力するか個をチェックしてください。"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter a web address, such as https://example.com"
 msgstr "Webアドレスを入力してください（例: https://example.com）"
 
@@ -16394,9 +16415,6 @@ msgstr "高"
 msgid "Highest allowed"
 msgstr "許容最大値"
 
-msgid "highlighted"
-msgstr "強調表示"
-
 msgid "Hints in the first row"
 msgstr "最初の行のヒント"
 
@@ -17273,9 +17291,6 @@ msgstr "最初のNを検査"
 msgid "Inspect Item"
 msgstr "検査項目"
 
-msgid "inspected"
-msgstr "検査済み"
-
 msgid "Inspected by"
 msgstr "検査者"
 
@@ -17808,24 +17823,6 @@ msgstr "仕入先組織グループです"
 
 msgid "Is supplier type group"
 msgstr "仕入先タイプグループです"
-
-msgid "is what is saved now,"
-msgstr "は現在保存されている内容です、"
-
-msgid "is what it became."
-msgstr "は変更後の内容です。"
-
-msgid "is what it becomes if it is approved."
-msgstr "は承認された場合の内容です。"
-
-msgid "is what it becomes when you approve."
-msgstr "は承認時の内容です。"
-
-msgid "is what it becomes when you save."
-msgstr "は保存時の内容です。"
-
-msgid "is what it was,"
-msgstr "は変更前の内容です、"
 
 msgid "ISO 8601"
 msgstr "ISO 8601"
@@ -20202,6 +20199,9 @@ msgstr "平均故障間隔"
 msgid "Mean Time To Repair"
 msgstr "平均修復時間"
 
+msgid "Measure"
+msgstr ""
+
 msgid "Measurement Standard"
 msgstr "計量標準"
 
@@ -21557,6 +21557,9 @@ msgstr "次のページ"
 
 msgid "Next Payment:"
 msgstr "次の支払い:"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next Sequence"
 msgstr "次の採番"
@@ -24421,6 +24424,9 @@ msgstr "<0/> 超"
 msgid "Over estimate first"
 msgstr "見積もりを優先"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Over-applied by"
 msgstr "超過適用額"
 
@@ -25890,6 +25896,9 @@ msgstr "前の日"
 msgid "Previous page"
 msgstr "前のページ"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "前のステップ"
 
@@ -27142,9 +27151,6 @@ msgstr "原材料"
 msgid "Raw Materials (default)"
 msgstr "原材料（デフォルト）"
 
-msgid "Re"
-msgstr "再"
-
 msgid "Re-convert Model"
 msgstr "モデルを再変換"
 
@@ -27559,6 +27565,9 @@ msgstr "スキャン記録"
 
 msgid "Record the payout of {displayId} to the employee. Pay less than the total due to settle it partially."
 msgstr "{displayId}の従業員への支払を記録します。支払うべき合計金額より少ない金額を支払うと、部分的に清算することができます。"
+
+msgid "Record the time"
+msgstr ""
 
 msgid "Record type"
 msgstr "レコード種別"
@@ -29760,11 +29769,20 @@ msgstr "サンプルサイズ {0} · 不合格 {1} 件まで合格 · {2} 件で
 msgid "Sample values"
 msgstr "値の例"
 
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
 msgid "Sampling"
 msgstr "抜取検査"
 
 msgid "Sampling — Characteristic {featureLabel}"
 msgstr "抜取検査 — 特性 {featureLabel}"
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Sampling standard"
 msgstr "抜取検査規格"
@@ -29930,6 +29948,9 @@ msgstr "保存すると、この見積の製法が変更されます。"
 
 msgid "Saving draft…"
 msgstr "下書きを保存中…"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Saving shares these changes with everyone. Jobs do not change until this version is released."
 msgstr "保存すると、この変更が全員に共有されます。このバージョンがリリースされるまで、製造指図は変わりません。"
@@ -31845,6 +31866,9 @@ msgstr "Outlookでサインイン"
 msgid "Sign in with Passkey"
 msgstr "パスキーでサインイン"
 
+msgid "Sign off"
+msgstr ""
+
 msgid "Sign out"
 msgstr "ログアウト"
 
@@ -32450,8 +32474,9 @@ msgstr "ステップ {number}"
 msgid "Step {step} · {name}"
 msgstr "ステップ {step} · {name}"
 
-msgid "step {stepNumber}: {name}"
-msgstr "ステップ {stepNumber}: {name}"
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "ステップの詳細は30日間保持されます。このランのステップは削除されました。"
@@ -32736,9 +32761,6 @@ msgstr "StripeにはこのCarbon得意先用のカスタマーがまだありま
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "StripeにはこのCarbon得意先に対応する顧客がまだありません。転記すると、接続済みアカウント上に作成されます。"
-
-msgid "Struck through"
-msgstr "取り消し線付き"
 
 msgid "Structure"
 msgstr "構造"
@@ -36149,6 +36171,9 @@ msgstr "この受注には製造指図の作成が必要な明細があります
 
 msgid "This sample was removed"
 msgstr "このサンプルは削除されました"
+
+msgid "This sample's part was removed."
+msgstr ""
 
 msgid "This serial"
 msgstr "このシリアル"

@@ -522,6 +522,7 @@ msgid "{0} entries to recognize · {amount}"
 msgstr "{0} प्रविष्टियों को पहचानने के लिए · {amount}"
 
 #. placeholder {0}: counts.failed
+#. placeholder {0}: lot.fails
 msgid "{0} failed"
 msgstr "{0} विफल"
 
@@ -677,6 +678,11 @@ msgstr "{0} में से {1} h"
 #. placeholder {1}: files.length
 msgid "{0} of {1} included"
 msgstr "{1} में से {0} शामिल"
+
+#. placeholder {0}: lot.inspected
+#. placeholder {1}: inspection.sampleSize
+msgid "{0} of {1} inspected"
+msgstr ""
 
 #. placeholder {0}: mappingReadiness.mapped
 #. placeholder {1}: mappingReadiness.required
@@ -1025,9 +1031,6 @@ msgstr "{columns} किसी मौजूदा \"{target}\" से मेल 
 
 msgid "{columns} does not match an existing record."
 msgstr "{columns} किसी मौजूदा रिकॉर्ड से मेल नहीं खाता।"
-
-msgid "{companyName} logo"
-msgstr "{companyName} लोगो"
 
 msgid "{complete} of {quantity}"
 msgstr "{quantity} में से {complete}"
@@ -3063,14 +3066,14 @@ msgstr "अवशोषित उपरिव्यय"
 msgid "Absorption"
 msgstr "अवशोषण"
 
-msgid "Ac"
-msgstr "Ac"
-
 msgid "Academy"
 msgstr "अकादमी"
 
 msgid "Accept"
 msgstr "स्वीकार करें"
+
+msgid "Accept / reject at"
+msgstr ""
 
 msgid "Accept changes"
 msgstr "परिवर्तन स्वीकार करें"
@@ -3083,6 +3086,9 @@ msgstr "लॉट स्वीकार करें?"
 
 msgid "Accept Quote"
 msgstr "उद्धरण स्वीकार करें"
+
+msgid "Accept unlocks when every sample is recorded in spec."
+msgstr ""
 
 msgid "Acceptable Quality Level — the highest defect rate that's still considered passable under the Z1.4 / ISO 2859-1 tables."
 msgstr "स्वीकार्य गुणवत्ता स्तर — सबसे अधिक दोष दर जो Z1.4 / ISO 2859-1 तालिकाओं के तहत अभी भी स्वीकार्य मानी जाती है।"
@@ -5991,6 +5997,9 @@ msgstr "ऑपरेशन पूरी होने पर"
 msgid "Attach"
 msgstr "संलग्न करें"
 
+msgid "Attach a file"
+msgstr ""
+
 msgid "Attach File"
 msgstr "फ़ाइल संलग्न करें"
 
@@ -7891,6 +7900,9 @@ msgstr "सभी पृष्ठों पर प्रकार बदलन�
 msgid "Check before posting"
 msgstr "पोस्टिंग से पहले जाँचें"
 
+msgid "Check off"
+msgstr ""
+
 msgid "Check operations on the left to build the batch."
 msgstr "बैच बनाने के लिए बाईं ओर ऑपरेशन की जांच करें।"
 
@@ -8056,6 +8068,9 @@ msgstr "इस रिटर्न में पंक्तियाँ कै�
 
 msgid "Choose Move on the stock to send somewhere else, or Fill on a storage unit that needs stock."
 msgstr "किसी दूसरी जगह भेजने के लिए स्टॉक पर “स्थानांतरित करें” चुनें, या स्टॉक की ज़रूरत वाली भंडारण इकाई पर “भरें” चुनें."
+
+msgid "Choose one"
+msgstr ""
 
 msgid "Choose one CSV file. Save spreadsheets as .csv before uploading."
 msgstr "एक CSV फ़ाइल चुनें। अपलोड करने से पहले स्प्रेडशीट को .csv के रूप में सहेजें।"
@@ -8673,6 +8688,9 @@ msgstr "को पूर्ण करें"
 
 msgid "Completed"
 msgstr "पूर्ण"
+
+msgid "Completed · scrap · rework"
+msgstr ""
 
 msgid "Completed <0/>"
 msgstr "पूर्ण <0/>"
@@ -13828,6 +13846,9 @@ msgstr "इकाई को सेवा से बाहर निकालन�
 msgid "Enter a received quantity, or tick a unit, on at least one line."
 msgstr "कम से कम एक पंक्ति पर एक प्राप्त मात्रा दर्ज करें, या एक इकाई को चिह्नित करें।"
 
+msgid "Enter a value"
+msgstr ""
+
 msgid "Enter a web address, such as https://example.com"
 msgstr "वेब पता दर्ज करें, जैसे https://example.com"
 
@@ -16394,9 +16415,6 @@ msgstr "उच्च"
 msgid "Highest allowed"
 msgstr "अधिकतम अनुमत"
 
-msgid "highlighted"
-msgstr "हाइलाइट किया गया"
-
 msgid "Hints in the first row"
 msgstr "पहली पंक्ति में संकेत"
 
@@ -17273,9 +17291,6 @@ msgstr "पहले N निरीक्षण करें"
 msgid "Inspect Item"
 msgstr "आइटम का निरीक्षण करें"
 
-msgid "inspected"
-msgstr "निरीक्षण किया गया"
-
 msgid "Inspected by"
 msgstr "निरीक्षक"
 
@@ -17808,24 +17823,6 @@ msgstr "आपूर्तिकर्ता संगठन समूह है
 
 msgid "Is supplier type group"
 msgstr "आपूर्तिकर्ता प्रकार समूह है"
-
-msgid "is what is saved now,"
-msgstr "अभी जो सहेजा गया है,"
-
-msgid "is what it became."
-msgstr "यह बदलकर यही हो गया।"
-
-msgid "is what it becomes if it is approved."
-msgstr "अनुमोदित होने पर यह यही बन जाएगा।"
-
-msgid "is what it becomes when you approve."
-msgstr "आपके अनुमोदित करने पर यह यही बनेगा।"
-
-msgid "is what it becomes when you save."
-msgstr "सहेजने पर यह यही बनेगा।"
-
-msgid "is what it was,"
-msgstr "पहले यह यही था,"
 
 msgid "ISO 8601"
 msgstr "ISO 8601"
@@ -20202,6 +20199,9 @@ msgstr "विफलताओं के बीच औसत समय"
 msgid "Mean Time To Repair"
 msgstr "मरम्मत के लिए औसत समय"
 
+msgid "Measure"
+msgstr ""
+
 msgid "Measurement Standard"
 msgstr "मापन मानक"
 
@@ -21557,6 +21557,9 @@ msgstr "अगला पृष्ठ"
 
 msgid "Next Payment:"
 msgstr "अगला भुगतान:"
+
+msgid "Next sample"
+msgstr ""
 
 msgid "Next Sequence"
 msgstr "अगला अनुक्रम"
@@ -24421,6 +24424,9 @@ msgstr "<0/> से अधिक"
 msgid "Over estimate first"
 msgstr "पहले ओवर अनुमान करें"
 
+msgid "Over the reject limit: this lot can only be rejected."
+msgstr ""
+
 msgid "Over-applied by"
 msgstr "अत्यधिक लागू किया गया"
 
@@ -25890,6 +25896,9 @@ msgstr "पिछला दिन"
 msgid "Previous page"
 msgstr "पिछला पृष्ठ"
 
+msgid "Previous sample"
+msgstr ""
+
 msgid "Previous step"
 msgstr "पिछला चरण"
 
@@ -27142,9 +27151,6 @@ msgstr "कच्चा माल"
 msgid "Raw Materials (default)"
 msgstr "कच्चा माल (डिफ़ॉल्ट)"
 
-msgid "Re"
-msgstr "पुनः"
-
 msgid "Re-convert Model"
 msgstr "मॉडल को पुनः परिवर्तित करें"
 
@@ -27559,6 +27565,9 @@ msgstr "रिकॉर्ड स्कैन"
 
 msgid "Record the payout of {displayId} to the employee. Pay less than the total due to settle it partially."
 msgstr "कर्मचारी को {displayId} का भुगतान रिकॉर्ड करें। इसे आंशिक रूप से निपटाने के लिए कुल देय राशि से कम का भुगतान करें।"
+
+msgid "Record the time"
+msgstr ""
 
 msgid "Record type"
 msgstr "रिकॉर्ड प्रकार"
@@ -29760,11 +29769,20 @@ msgstr "नमूना आकार {0} · {1} विफल तक स्वी
 msgid "Sample values"
 msgstr "नमूना मान"
 
+msgid "Samples"
+msgstr ""
+
+msgid "Samples inspected"
+msgstr ""
+
 msgid "Sampling"
 msgstr "नमूनाकरण"
 
 msgid "Sampling — Characteristic {featureLabel}"
 msgstr "नमूनाकरण — विशेषता {featureLabel}"
+
+msgid "Sampling plan"
+msgstr ""
 
 msgid "Sampling standard"
 msgstr "नमूनाकरण मानक"
@@ -29930,6 +29948,9 @@ msgstr "सहेजने से इस कोटेशन की विधि 
 
 msgid "Saving draft…"
 msgstr "ड्राफ्ट सहेजा जा रहा है…"
+
+msgid "Saving readings…"
+msgstr ""
 
 msgid "Saving shares these changes with everyone. Jobs do not change until this version is released."
 msgstr "सहेजने पर ये बदलाव सभी के साथ साझा होंगे। जब तक यह संस्करण प्रकाशित नहीं होता, जॉब नहीं बदलेंगे।"
@@ -31845,6 +31866,9 @@ msgstr "Outlook के साथ साइन इन करें"
 msgid "Sign in with Passkey"
 msgstr "पासकी के साथ साइन इन करें"
 
+msgid "Sign off"
+msgstr ""
+
 msgid "Sign out"
 msgstr "साइन आउट"
 
@@ -32450,8 +32474,9 @@ msgstr "चरण {number}"
 msgid "Step {step} · {name}"
 msgstr "चरण {step} · {name}"
 
-msgid "step {stepNumber}: {name}"
-msgstr "चरण {stepNumber}: {name}"
+#. placeholder {0}: step.name
+msgid "step {stepNumber}: {0}"
+msgstr ""
 
 msgid "Step detail is kept for 30 days. This run's steps have been removed."
 msgstr "चरण विवरण 30 दिनों के लिए रखा जाता है। इस रन के चरण हटाए गए हैं।"
@@ -32736,9 +32761,6 @@ msgstr "Stripe के पास इस Carbon ग्राहक के लि�
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe के पास इस Carbon ग्राहक के लिए अभी कोई ग्राहक नहीं है। पोस्टिंग आपके जुड़े खाते पर एक नया ग्राहक बना देगी।"
-
-msgid "Struck through"
-msgstr "काटा गया"
 
 msgid "Structure"
 msgstr "संरचना"
@@ -36149,6 +36171,9 @@ msgstr "इस विक्रय आदेश के पास पंक्त�
 
 msgid "This sample was removed"
 msgstr "यह नमूना हटा दिया गया था"
+
+msgid "This sample's part was removed."
+msgstr ""
 
 msgid "This serial"
 msgstr "यह सीरियल"

@@ -427,6 +427,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     oneJobAtATime: startGates.oneJobAtATime,
     job: job.data,
     operation: makeDurations(op) as OperationWithDetails,
+    methodVersion,
     thumbnailPath,
     correctionName,
     trackedEntities: trackedEntities?.data ?? [],
@@ -438,7 +439,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     procedure,
     tools: tools.data ?? [],
     ncrs: ncrs.data ?? [],
-    methodVersion,
     requiresSerialTracking:
       jobMakeMethod?.data?.requiresSerialTracking ?? false,
     requiresBatchTracking: jobMakeMethod?.data?.requiresBatchTracking ?? false,

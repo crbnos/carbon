@@ -42,9 +42,9 @@ import {
   Heading,
   HStack,
   IconButton,
+  isRichTextEmpty,
   MENU_ITEM_SHORTCUTS,
   Separator,
-  SidebarTrigger,
   Table,
   TabsContent,
   Tbody,
@@ -64,21 +64,13 @@ import {
   VStack
 } from "@carbon/react";
 import {
-  DockActions,
-  DockBody,
-  DockFacts,
-  DockStart,
-  InstructionSteps,
   InstructionsProvider,
   type MentionTarget,
   OperationContext,
   OperationFact,
   OperatorScreen,
-  OperatorScreenHeader,
   OperatorScreenTabs,
-  StepRow,
-  WorkInstruction,
-  WorkTypeToggle
+  StepRow
 } from "@carbon/shop-floor/ui";
 import { getTestId } from "@carbon/testing";
 import { batchPlanBreakdown } from "@carbon/utils/batch-duration";
@@ -91,16 +83,10 @@ import { useOptimizedModel } from "@carbon/viewer/use-optimized-model";
 import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from "react";
+import type { ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { FaCheck, FaTrash } from "react-icons/fa6";
+import { FaCheck, FaPlus, FaTrash } from "react-icons/fa6";
 import {
   LuAxis3D,
   LuBarcode,
@@ -113,12 +99,14 @@ import {
   LuClipboardCheck,
   LuDownload,
   LuEllipsisVertical,
+  LuExternalLink,
   LuGitBranch,
   LuGitBranchPlus,
   LuGitPullRequest,
   LuHistory,
   LuLayers,
   LuListChecks,
+  LuPackageCheck,
   LuPackageSearch,
   LuPackageX,
   LuPrinter,
@@ -126,6 +114,7 @@ import {
   LuSquareChartGantt,
   LuSquareUser,
   LuTimer,
+  LuTrash,
   LuTriangleAlert,
   LuWrench
 } from "react-icons/lu";
@@ -139,11 +128,15 @@ import {
   PrintButton
 } from "#/components";
 import { MethodItemTypeIcon } from "#/components/Icons";
+import {
+  MethodVersionBadge,
+  releasedMethodVersion,
+  withMethodVersion
+} from "#/components/MethodVersion";
 import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useDateFormatter, useUrlParams, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
-import type { productionEventType } from "#/services/models";
 import type { MethodVersion } from "#/services/operations.service";
 import type {
   BatchMaterialTotal,
@@ -190,10 +183,17 @@ import {
 } from "#/utils/workUnit";
 import ItemThumbnail from "../ItemThumbnail";
 import { MesAppBar } from "../MesAppBar";
+import {
+  completeButtonClass,
+  MesBottomBar,
+  MesHeader,
+  MesHeaderAction,
+  joinDetails
+} from "../MesHeader";
 import { BatchCompleteModal } from "./components/BatchCompleteModal";
 import { BatchOverview } from "./components/BatchOverview";
 import { OperationChat, useOperationNotes } from "./components/Chat";
-import { Controls, StartStopButton, Times } from "./components/Controls";
+import { StartStopButton, Times } from "./components/Controls";
 import { InspectionResultChips } from "./components/InspectionResults";
 import { IssueMaterialModal } from "./components/IssueMaterialModal";
 import { MaintenanceDispatch } from "./components/MaintenanceDispatch";
@@ -204,6 +204,7 @@ import {
 } from "./components/NeedMaterialModal";
 import { ParametersListItem } from "./components/Parameter";
 import { PartMention } from "./components/PartMention";
+import { ProcedureLayout } from "./components/ProcedureLayout";
 import { QualityIssueModal } from "./components/QualityIssueModal";
 import { QuantityModal } from "./components/QuantityModal";
 import { ReworkModal } from "./components/ReworkModal";
@@ -225,8 +226,6 @@ import { useItemScan } from "./hooks/useItemScan";
 import { useOperation } from "./hooks/useOperation";
 import { useTravelerScan } from "./hooks/useTravelerScan";
 import { useWorkUnit } from "./hooks/useWorkUnit";
-
-const DOCK_COLLAPSED_KEY = "mes:operation-dock-collapsed";
 
 const log = getLogger("mes", "job-operation");
 
@@ -381,7 +380,7 @@ export const JobOperation = ({
   const scope: "batch" | "job" =
     isBatched && params.get("scope") !== "job" ? "batch" : "job";
   const isCompleting = batch?.status === "Completing";
-  // What the header and dock say about the batch as a whole — never one
+  // What the header says about the batch as a whole — never one
   // member's values, which is what made the batch scope read as a job.
   const batchFacts = useMemo(() => {
     if (!batch) return null;
@@ -524,7 +523,6 @@ export const JobOperation = ({
     scrapModal,
     selectedMaterial,
     setActiveTab,
-    setEventType,
     setSelectedMaterial,
     setupProductionEvent
   } = useOperation({
@@ -534,8 +532,15 @@ export const JobOperation = ({
     procedure,
     // In batch mode the realtime subscription follows the batch's events (all
     // members) rather than this operation's own.
-    batchId: batch?.id
+    batchId: batch?.id,
+    // Operators work from the instructions; the job's facts are a tab away.
+    defaultTab: isRichTextEmpty(
+      originalOperation.workInstruction as JSONContent
+    )
+      ? "details"
+      : "procedure"
   });
+  // Images or more than a few paragraphs: the instruction is the main read.
   // Batch mode: the selected material's outstanding requirement ACROSS the
   // batch — the shared pick is split pro-rata over every member, so defaulting
   // to one member's share would under-serve all of them.
@@ -553,8 +558,8 @@ export const JobOperation = ({
   // `duration` (setup + each member's run — the longer of its labor and machine
   // — combined per the process's batch type), shared with the scheduler and the
   // ERP surfaces via `@carbon/utils` `batchPlanBreakdown`. `displayOperation`
-  // feeds the info-bar duration, the work-type toggle, the Times denominators,
-  // and controlsHeight so a batch timer reads against the whole batch, not one
+  // feeds the info-bar duration, the header timers, the Times denominators,
+  // so a batch timer reads against the whole batch, not one
   // member. A batch with no planned time anywhere still gets a Machine timer
   // (fallback of 1).
   const displayOperation = useMemo<OperationWithDetails>(() => {
@@ -638,47 +643,20 @@ export const JobOperation = ({
     };
   }, [batch, operation]);
 
-  // The action panel only exists on some tabs.
   const workTypeLabels = {
     setup: t`Setup`,
     labor: t`Labor`,
     machine: t`Machine`
   } as const;
-  // Phones: the caption follows the toggle, the selected type's timer when it
-  // runs, else the first running one in the toggle's order.
-  const selectedType = eventType.toLowerCase() as keyof typeof workTypeLabels;
-  const runningType =
-    isPhone && active[selectedType]
-      ? selectedType
-      : (isPhone
-          ? (["setup", "machine", "labor"] as const)
-          : (["setup", "labor", "machine"] as const)
-        ).find((type) => active[type]);
+  // The first running timer, announced to assistive tech.
+  const runningType = (["setup", "labor", "machine"] as const).find(
+    (type) => active[type]
+  );
   // Notes are one job's thread, so a Notes tab left open in the job scope falls
   // back to Details on the batch.
   const tab = scope === "batch" && activeTab === "chat" ? "details" : activeTab;
   // Phones on Details show the context row and meters in the scrolling pane.
   const contextInPane = isPhone && tab === "details";
-  const showControls = !["chat", "procedure"].includes(tab);
-  // Read after mount (never during render) so SSR and the first client
-  // render agree; storage can throw in private/locked-down browsers.
-  const [dockCollapsed, setDockCollapsed] = useState(false);
-  useEffect(() => {
-    try {
-      setDockCollapsed(localStorage.getItem(DOCK_COLLAPSED_KEY) === "true");
-    } catch {
-      // storage unavailable: keep the default (expanded)
-    }
-  }, []);
-  const onDockCollapsedChange = useCallback((collapsed: boolean) => {
-    setDockCollapsed(collapsed);
-    try {
-      localStorage.setItem(DOCK_COLLAPSED_KEY, String(collapsed));
-    } catch {
-      // storage unavailable: the choice lasts for this page only
-    }
-  }, []);
-
   const mode = useMode();
   const { operationId } = useParams();
 
@@ -836,6 +814,71 @@ export const JobOperation = ({
       <InspectionResultChips step={step} activeStep={activeStep} />
     )
   });
+  // A batch spans jobs, so it has no one method version.
+  const shownMethodVersion = scope === "batch" ? null : methodVersion;
+
+  // Each work type the operation plans gets a header timer; with none
+  // planned, Labor, so time can always be recorded.
+  const timerTypes = (
+    [
+      displayOperation.setupDuration > 0 ? "Setup" : null,
+      displayOperation.laborDuration > 0 ? "Labor" : null,
+      displayOperation.machineDuration > 0 ? "Machine" : null
+    ] as const
+  ).filter(Boolean) as WorkType[];
+  if (timerTypes.length === 0) timerTypes.push("Labor");
+  // Space starts and pauses one timer: the running one, else the selected.
+  const shortcutType =
+    timerTypes.find(
+      (type) => active[type.toLowerCase() as keyof typeof active]
+    ) ??
+    (timerTypes.includes(eventType as WorkType) ? eventType : timerTypes[0]);
+  const renderTimers = () =>
+    timerTypes.map((type) => (
+      <StartStopButton
+        key={type}
+        shortcut={type === shortcutType}
+        elapsedMs={progress[type.toLowerCase() as keyof typeof progress]}
+        eventType={type}
+        job={job}
+        operation={operation}
+        setupProductionEvent={setupProductionEvent}
+        laborProductionEvent={laborProductionEvent}
+        machineProductionEvent={machineProductionEvent}
+        isTrackedActivity={
+          !isBatched &&
+          (method?.requiresSerialTracking === true ||
+            method?.requiresBatchTracking === true)
+        }
+        trackedEntityId={trackedEntityId}
+        startDisabled={startBlocked(gates, type)}
+        requirePauseReason={gates.requirePauseReason}
+      />
+    ));
+  // One sheet, two lists: what went wrong, and everything else.
+  const [sheetView, setSheetView] = useState<"problem" | "more">("more");
+  const openSheet =
+    (view: "problem" | "more") => (event: { currentTarget: HTMLElement }) => {
+      actionsSheetOpenerRef.current = event.currentTarget;
+      setSheetView(view);
+      actionsSheet.onOpen();
+    };
+  const openActionsSheet = openSheet("more");
+  const runFromSheet = (open: () => void) => () => {
+    actionsSheet.onClose();
+    open();
+  };
+  const openProblemSheet = openSheet("problem");
+  const logCompletedDisabled =
+    abilityBlocked || (isSerialOperation && !heldUnitOpen);
+  const openLogCompleted = isBatched
+    ? batchCompleteModal.onOpen
+    : completeModal.onOpen;
+  const logCompletedLabel = isBatched ? (
+    <Trans>Complete batch</Trans>
+  ) : (
+    <Trans>Log completed</Trans>
+  );
 
   const askForUnit = () => {
     toast.info(t`Select a unit first`);
@@ -1045,104 +1088,89 @@ export const JobOperation = ({
     </div>
   );
 
-  // The job ⋮ menu: in the context row from md, in the app bar on phones.
-  const renderJobMenu = ({
-    className,
-    size,
-    align
-  }: {
-    className?: string;
-    size?: "lg";
-    align: "start" | "end";
-  }) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          aria-label={t`More options`}
-          variant="ghost"
-          size={size}
-          className={className}
-          icon={<LuEllipsisVertical />}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={align}>
-        {scope === "job" && (
-          <DropdownMenuItem asChild>
-            <a
-              href={path.to.file.jobTraveler(operation.jobMakeMethodId)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <DropdownMenuIcon icon={<LuQrCode />} />
-              <Trans>Job Traveler</Trans>
-            </a>
-          </DropdownMenuItem>
-        )}
-        {scope === "job" && (
-          <DropdownMenuItem asChild>
-            <Link
-              to={
-                // A subassembly's operation opens its own make method,
-                // not the job header.
-                operation.parentMaterialId
-                  ? path.to.jobMakeMethodDetail(
-                      operation.jobId,
-                      operation.jobMakeMethodId
-                    )
-                  : path.to.jobDetail(operation.jobId)
-              }
-            >
-              <DropdownMenuIcon icon={<LuCirclePlay />} />
-              <Trans>Job Details</Trans>
-            </Link>
-          </DropdownMenuItem>
-        )}
-        {scope === "job" &&
-          pickingLists.map((list) => (
-            <DropdownMenuItem asChild key={list.id}>
-              <Link to={path.to.pickingDetail(list.id)}>
-                <DropdownMenuIcon icon={<LuListChecks />} />
-                <Trans>Pick List</Trans> {list.pickingListId}
-              </Link>
-            </DropdownMenuItem>
-          ))}
-        {scope === "batch" && batch && (
-          <DropdownMenuItem asChild>
-            <a
-              href={path.to.batchDetail(batch.id as string)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <DropdownMenuIcon icon={<LuLayers />} />
-              <Trans>Batch Details</Trans>
-            </a>
-          </DropdownMenuItem>
-        )}
-        {scope === "batch" && batch && (
-          <DropdownMenuItem asChild>
-            <a
-              href={path.to.file.batchList(batch.id as string)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <DropdownMenuIcon icon={<LuPrinter />} />
-              <Trans>Print batch list</Trans>
-            </a>
-          </DropdownMenuItem>
-        )}
-        {item && (scope === "job" || batchFacts?.items.length === 1) && (
-          <DropdownMenuItem asChild>
-            <Link to={path.to.itemMaster(item?.id, item.type)}>
-              <DropdownMenuIcon
-                icon={<MethodItemTypeIcon type={item.type} />}
-              />
-              <Trans>Item Master</Trans>
-            </Link>
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+  // The sections: in the context row from md, under the app bar on phones.
+  const tabsList = (
+    <OperatorScreenTabs
+      className="ml-0"
+      modelDisabled={!job.modelPath && !operation.itemModelPath}
+      // Notes are kept per job operation — on the batch there is no one
+      // thread to show, so Notes opens from a job.
+      notesDisabled={scope === "batch"}
+      notesCount={notes.messages.length}
+    />
   );
+
+  // The job's pages, listed under More actions. External ones open a tab.
+  const jobLinks: {
+    key: string;
+    to: string;
+    external?: boolean;
+    icon: ReactNode;
+    label: ReactNode;
+  }[] = [
+    ...(scope === "job"
+      ? [
+          {
+            key: "traveler",
+            to: path.to.file.jobTraveler(operation.jobMakeMethodId),
+            external: true,
+            icon: <LuQrCode />,
+            label: <Trans>Job Traveler</Trans>
+          },
+          {
+            key: "job",
+            // A subassembly's operation opens its own make method, not the
+            // job header.
+            to: operation.parentMaterialId
+              ? path.to.jobMakeMethodDetail(
+                  operation.jobId,
+                  operation.jobMakeMethodId
+                )
+              : path.to.jobDetail(operation.jobId),
+            icon: <LuCirclePlay />,
+            label: <Trans>Job Details</Trans>
+          },
+          ...pickingLists.map((list) => ({
+            key: list.id,
+            to: path.to.pickingDetail(list.id),
+            icon: <LuListChecks />,
+            label: (
+              <>
+                <Trans>Pick List</Trans> {list.pickingListId}
+              </>
+            )
+          }))
+        ]
+      : []),
+    ...(scope === "batch" && batch
+      ? [
+          {
+            key: "batch",
+            to: path.to.batchDetail(batch.id as string),
+            external: true,
+            icon: <LuLayers />,
+            label: <Trans>Batch Details</Trans>
+          },
+          {
+            key: "batch-list",
+            to: path.to.file.batchList(batch.id as string),
+            external: true,
+            icon: <LuPrinter />,
+            label: <Trans>Print batch list</Trans>
+          }
+        ]
+      : []),
+    ...(item && (scope === "job" || batchFacts?.items.length === 1)
+      ? [
+          {
+            key: "item",
+            to: path.to.itemMaster(item.id, item.type),
+            icon: <MethodItemTypeIcon type={item.type} />,
+            label: <Trans>Item Master</Trans>
+          }
+        ]
+      : [])
+  ];
 
   // The job, customer, status and due row. Phones on the Details tab render
   // it inside the scrolling pane, so it scrolls away with the content.
@@ -1152,7 +1180,7 @@ export const JobOperation = ({
       leading={
         <HStack
           className={cn(
-            "min-w-22 shrink-0 justify-between",
+            "shrink-0 justify-start gap-4",
             !batch && "max-md:hidden"
           )}
         >
@@ -1254,136 +1282,137 @@ export const JobOperation = ({
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-          ) : (
-            <Heading size="h4" className="max-md:hidden">
-              {operation.jobReadableId}
-            </Heading>
-          )}
-
-          {renderJobMenu({ className: "max-md:hidden", align: "start" })}
+          ) : null}
+          {!isPhone && tabsList}
         </HStack>
       }
     >
-      {scope === "batch" && batchFacts
-        ? batchFacts.customers.length > 0 && (
+      {/* The job's facts are for Details; the work tabs keep to the work. */}
+      {tab === "details" && (
+        <>
+          {scope === "batch" && batchFacts
+            ? batchFacts.customers.length > 0 && (
+                <OperationFact
+                  icon={<LuSquareUser className="text-muted-foreground" />}
+                  label={t`Customer:`}
+                  className="max-md:order-3"
+                >
+                  {batchFacts.customers.length === 1
+                    ? batchFacts.customers[0]
+                    : t`${batchFacts.customers.length} customers`}
+                </OperationFact>
+              )
+            : job.customer?.name && (
+                <OperationFact
+                  icon={<LuSquareUser className="text-muted-foreground" />}
+                  label={t`Customer:`}
+                  className="max-md:order-3"
+                >
+                  {job.customer.name}
+                </OperationFact>
+              )}
+          {operation.description && (
+            // The header names the operation from md; phones show it here.
             <OperationFact
-              icon={<LuSquareUser className="text-muted-foreground" />}
-              label={t`Customer:`}
-              className="max-md:order-3"
+              icon={<LuClipboardCheck className="text-muted-foreground" />}
+              className="max-md:order-4 md:hidden"
             >
-              {batchFacts.customers.length === 1
-                ? batchFacts.customers[0]
-                : t`${batchFacts.customers.length} customers`}
-            </OperationFact>
-          )
-        : job.customer?.name && (
-            <OperationFact
-              icon={<LuSquareUser className="text-muted-foreground" />}
-              label={t`Customer:`}
-              className="max-md:order-3"
-            >
-              {job.customer.name}
+              {operation.description}
             </OperationFact>
           )}
-      {operation.description && (
-        <OperationFact
-          icon={<LuClipboardCheck className="text-muted-foreground" />}
-          className="max-md:order-4"
-        >
-          {operation.description}
-        </OperationFact>
-      )}
-      {scope === "batch" && batch ? (
-        <OperationFact
-          icon={<LuLayers className="text-muted-foreground" />}
-          className="shrink-0 max-md:order-1"
-        >
-          {isCompleting ? t`Completing` : t`Released`}
-        </OperationFact>
-      ) : (
-        operation.operationStatus && (
-          <OperationFact
-            icon={
-              <OperationStatusIcon
-                status={
-                  operation.jobStatus === "Paused"
-                    ? "Paused"
-                    : operation.operationStatus
+          {scope === "batch" && batch ? (
+            <OperationFact
+              icon={<LuLayers className="text-muted-foreground" />}
+              className="shrink-0 max-md:order-1"
+            >
+              {isCompleting ? t`Completing` : t`Released`}
+            </OperationFact>
+          ) : (
+            operation.operationStatus && (
+              <OperationFact
+                icon={
+                  <OperationStatusIcon
+                    status={
+                      operation.jobStatus === "Paused"
+                        ? "Paused"
+                        : operation.operationStatus
+                    }
+                  />
                 }
-              />
-            }
-            className="shrink-0 max-md:order-1"
-          >
-            {operation.jobStatus === "Paused"
-              ? "Paused"
-              : operation.operationStatus}
-          </OperationFact>
-        )
-      )}
-      {scope !== "batch" && methodVersion && (
-        <OperationFact
-          icon={<LuGitBranch className="text-muted-foreground" />}
-          label={t`Method version:`}
-          className="shrink-0 max-md:order-5"
-        >
-          {formatMethodVersion(methodVersion)}
-        </OperationFact>
-      )}
-      {/* Batch mode shows the batch's planned total (shared setup +
+                className="shrink-0 max-md:order-1"
+              >
+                {operation.jobStatus === "Paused"
+                  ? "Paused"
+                  : operation.operationStatus}
+              </OperationFact>
+            )
+          )}
+          {scope !== "batch" && methodVersion && (
+            <OperationFact
+              icon={<LuGitBranch className="text-muted-foreground" />}
+              label={t`Method version:`}
+              className="shrink-0 max-md:order-5"
+            >
+              {formatMethodVersion(methodVersion)}
+            </OperationFact>
+          )}
+          {/* Batch mode shows the batch's planned total (shared setup +
           summed work); a zero plan renders nothing rather than
           "0 milliseconds". */}
-      {typeof displayOperation.duration === "number" &&
-        displayOperation.duration > 1 && (
-          <OperationFact
-            icon={<LuTimer className="text-muted-foreground" />}
-            label={t`Planned duration:`}
-            className="shrink-0 max-md:order-5"
-            valueClassName="tabular-nums"
-          >
-            {formatDurationMilliseconds(displayOperation.duration)}
-          </OperationFact>
-        )}
-      {scope === "batch" && batchFacts ? (
-        <OperationFact
-          icon={
-            <DeadlineIcon
-              deadlineType={
-                (batchFacts.deadline ??
-                  "Hard Deadline") as typeof operation.jobDeadlineType
+          {typeof displayOperation.duration === "number" &&
+            displayOperation.duration > 1 && (
+              <OperationFact
+                icon={<LuTimer className="text-muted-foreground" />}
+                label={t`Planned duration:`}
+                className="shrink-0 max-md:order-5"
+                valueClassName="tabular-nums"
+              >
+                {formatDurationMilliseconds(displayOperation.duration)}
+              </OperationFact>
+            )}
+          {scope === "batch" && batchFacts ? (
+            <OperationFact
+              icon={
+                <DeadlineIcon
+                  deadlineType={
+                    (batchFacts.deadline ??
+                      "Hard Deadline") as typeof operation.jobDeadlineType
+                  }
+                  overdue={batchOverdue}
+                />
               }
-              overdue={batchOverdue}
-            />
-          }
-          tone={batchOverdue ? "danger" : "default"}
-          className="shrink-0 max-md:order-2"
-        >
-          {batchFacts.dueDate
-            ? t`First due ${formatRelativeTime(
-                convertDateStringToIsoString(batchFacts.dueDate)
-              )}`
-            : batchFacts.deadline}
-        </OperationFact>
-      ) : (
-        operation.jobDeadlineType && (
-          <OperationFact
-            icon={
-              <DeadlineIcon
-                deadlineType={operation.jobDeadlineType}
-                overdue={isOverdue}
-              />
-            }
-            tone={isOverdue ? "danger" : "default"}
-            className="shrink-0 max-md:order-2"
-          >
-            {["ASAP", "No Deadline"].includes(operation.jobDeadlineType)
-              ? operation.jobDeadlineType
-              : operation.jobDueDate
-                ? t`Due ${formatRelativeTime(
-                    convertDateStringToIsoString(operation.jobDueDate)
+              tone={batchOverdue ? "danger" : "default"}
+              className="shrink-0 max-md:order-2"
+            >
+              {batchFacts.dueDate
+                ? t`First due ${formatRelativeTime(
+                    convertDateStringToIsoString(batchFacts.dueDate)
                   )}`
-                : "–"}
-          </OperationFact>
-        )
+                : batchFacts.deadline}
+            </OperationFact>
+          ) : (
+            operation.jobDeadlineType && (
+              <OperationFact
+                icon={
+                  <DeadlineIcon
+                    deadlineType={operation.jobDeadlineType}
+                    overdue={isOverdue}
+                  />
+                }
+                tone={isOverdue ? "danger" : "default"}
+                className="shrink-0 max-md:order-2"
+              >
+                {["ASAP", "No Deadline"].includes(operation.jobDeadlineType)
+                  ? operation.jobDeadlineType
+                  : operation.jobDueDate
+                    ? t`Due ${formatRelativeTime(
+                        convertDateStringToIsoString(operation.jobDueDate)
+                      )}`
+                    : "–"}
+              </OperationFact>
+            )
+          )}
+        </>
       )}
     </OperationContext>
   );
@@ -1394,9 +1423,10 @@ export const JobOperation = ({
         key={`operation-${operation.id}`}
         value={tab}
         onValueChange={setActiveTab}
-        // The outlet frame is only min-height bounded (other MES screens
-        // page-scroll), so the shell takes the viewport itself, less the
-        // frame's md:my-2 inset.
+        // The actions and timers are in the header; phones add a bottom bar
+        // (the dock area). The outlet frame is only min-height bounded (other
+        // MES screens page-scroll), so the shell takes the viewport itself,
+        // less the frame's md:my-2 inset.
         className="h-svh md:h-[calc(100svh-1rem)]"
       >
         <div className="[grid-area:header] flex min-w-0 flex-col">
@@ -1406,51 +1436,74 @@ export const JobOperation = ({
                 ? batch.readableId
                 : operation.jobReadableId
             }
-            subtitle={origin.label}
+            subtitle={withMethodVersion(shownMethodVersion, origin.label)}
             back={{ to: origin.to }}
-            actions={renderJobMenu({ size: "lg", align: "end" })}
+            actions={renderTimers()}
           />
-          {/* Phones get the h1 from MesAppBar; from md the header shows tabs,
-              so the page's h1 names the job and operation for assistive tech. */}
-          {!isPhone && (
-            <h1 className="sr-only">
-              {[
-                scope === "batch" && batch
-                  ? batch.readableId
-                  : operation.jobReadableId,
-                operation.description
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </h1>
-          )}
-          <OperatorScreenHeader
-            leading={
-              <>
-                <SidebarTrigger />
-
-                <Button
-                  asChild
-                  variant="ghost"
-                  leftIcon={<LuChevronLeft />}
-                  className="pl-2"
-                >
-                  <Link to={origin.to}>{origin.label}</Link>
-                </Button>
-              </>
+          <MesHeader
+            title={
+              scope === "batch" && batch
+                ? batch.readableId
+                : operation.jobReadableId
             }
+            subtitle={joinDetails(
+              operation.itemReadableId,
+              releasedMethodVersion(shownMethodVersion),
+              operation.description
+            )}
+            badges={<MethodVersionBadge methodVersion={shownMethodVersion} />}
+            back={origin}
+            timers={renderTimers()}
           >
-            <OperatorScreenTabs
-              modelDisabled={!job.modelPath && !operation.itemModelPath}
-              // Notes are kept per job operation — on the batch there is no
-              // one thread to show, so Notes opens from a job.
-              notesDisabled={scope === "batch"}
-              notesCount={notes.messages.length}
+            <MesHeaderAction
+              // An icon beside ⋮: a secondary action, named for assistive tech.
+              aria-label={t`Report problem`}
+              title={t`Report problem`}
+              icon={<LuTriangleAlert />}
+              onClick={openProblemSheet}
             />
-          </OperatorScreenHeader>
+            <MesHeaderAction
+              aria-label={t`More actions`}
+              title={t`More actions`}
+              icon={<LuEllipsisVertical />}
+              onClick={openActionsSheet}
+            />
+            {canPickUnit && (
+              <MesHeaderAction
+                tone="primary"
+                icon={<LuBarcode />}
+                onClick={workUnit.askForUnit}
+              >
+                <Trans>Select a unit</Trans>
+              </MesHeaderAction>
+            )}
+            <MesHeaderAction
+              tone="complete"
+              icon={isBatched ? <LuPackageCheck /> : <FaPlus />}
+              data-testid={getTestId("action", "operation.logCompleted")}
+              disabled={logCompletedDisabled}
+              onClick={openLogCompleted}
+            >
+              {logCompletedLabel}
+            </MesHeaderAction>
+          </MesHeader>
+          {/* What is running, for assistive tech: the header timers name
+              their type and time, but not as one live status. */}
+          {runningType && (
+            <span role="timer" className="sr-only">
+              {t`${workTypeLabels[runningType]} running: ${formatDurationMilliseconds(
+                progress[runningType],
+                { style: "short" }
+              )}`}
+            </span>
+          )}
+          {/* Phones: the tabs on a row of their own, under the app bar. */}
+          {isPhone && <div className="border-b px-2">{tabsList}</div>}
         </div>
 
-        {!contextInPane && (
+        {/* Phones keep the tabs in the header; the row is left for the
+            batch's scope control. */}
+        {!contextInPane && (!isPhone || batch) && (
           <>
             {renderContextRow("[grid-area:context]")}
             <Separator className="[grid-area:sep]" />
@@ -2025,7 +2078,8 @@ export const JobOperation = ({
                                                       </Trans>
                                                     ) : (
                                                       <Trans>
-                                                        {unitPosition + 1} of{" "}
+                                                        Unit {unitPosition + 1}{" "}
+                                                        of{" "}
                                                         {Math.max(
                                                           units.length,
                                                           operation.operationQuantity ??
@@ -2624,12 +2678,34 @@ export const JobOperation = ({
               />
             </div>
           ) : (
-            <div className="flex h-full w-full">
-              <Suspense key={`procedure-${operationId}`}>
+            <>
+              <Suspense
+                key={`procedure-${operationId}`}
+                fallback={
+                  <ProcedureLayout
+                    instruction={operation.workInstruction as JSONContent}
+                    steps={[]}
+                    activeStep={activeStep}
+                    header={null}
+                    parameters={null}
+                    renderMention={renderMention}
+                  />
+                }
+              >
                 <Await resolve={procedure}>
                   {(resolvedProcedure) => {
                     const { parameters } = resolvedProcedure;
-                    const attributes = shownSteps(resolvedProcedure.attributes);
+                    const attributes = shownSteps(
+                      resolvedProcedure.attributes
+                    ).toSorted(
+                      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+                    );
+                    const isDone = (a: (typeof attributes)[number]) =>
+                      a.jobOperationStepRecord.some(
+                        (r) => r.index === activeStep
+                      );
+                    const doneCount = attributes.filter(isDone).length;
+
                     const maxRecords = parentIsSerial
                       ? trackedEntities.length
                       : operation.operationQuantity +
@@ -2654,70 +2730,119 @@ export const JobOperation = ({
 
                     return (
                       <InstructionsProvider {...stepListConfig(attributes)}>
-                        <InstructionSteps
+                        <ProcedureLayout
+                          instruction={operation.workInstruction as JSONContent}
                           steps={attributes}
-                          parameters={parameters}
-                          controls={
-                            <>
+                          activeStep={activeStep}
+                          renderMention={renderMention}
+                          header={
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                              <h2 className="text-base font-semibold">
+                                {parentIsSerial ? (
+                                  recordIndex === null ? (
+                                    <Trans>No unit selected</Trans>
+                                  ) : (
+                                    <Trans>
+                                      Unit {unitPosition + 1} of{" "}
+                                      {operation.operationQuantity}
+                                    </Trans>
+                                  )
+                                ) : (
+                                  <Trans>Steps</Trans>
+                                )}
+                              </h2>
                               {showNavigation && !parentIsSerial && (
-                                <>
+                                <div className="flex items-center gap-1">
                                   <IconButton
                                     aria-label="Previous record set"
-                                    variant="secondary"
+                                    variant="ghost"
                                     icon={<LuChevronLeft />}
-                                    onClick={() => {
-                                      setActiveStep(activeStep - 1);
-                                    }}
+                                    onClick={() =>
+                                      setActiveStep(activeStep - 1)
+                                    }
                                     isDisabled={activeStep === 0}
                                   />
-                                  <span className="text-sm font-medium px-2 min-w-[60px] text-center">
+                                  <span className="min-w-[60px] text-center text-sm font-medium">
                                     <Trans>Record {activeStep + 1}</Trans>
                                   </span>
                                   <IconButton
                                     aria-label="Next record set"
-                                    variant="secondary"
+                                    variant="ghost"
                                     icon={<LuChevronRight />}
-                                    onClick={() => {
-                                      setActiveStep(activeStep + 1);
-                                    }}
+                                    onClick={() =>
+                                      setActiveStep(activeStep + 1)
+                                    }
                                     isDisabled={!canNavigateNext}
                                   />
-                                </>
+                                </div>
                               )}
                               {canCreateNewRecord && !showNavigation && (
                                 <Button
                                   aria-label="Add new record set"
-                                  variant="secondary"
+                                  variant="outline"
                                   leftIcon={<LuCirclePlus />}
                                   onClick={() => {
-                                    const nextIndex = activeStep + 1;
-                                    if (nextIndex >= maxRecords) {
+                                    const nextRecord = activeStep + 1;
+                                    if (nextRecord >= maxRecords) {
                                       toast.warning(
                                         t`Maximum number of records reached`
                                       );
                                       return;
                                     }
                                     setHasMultipleRecords(true);
-                                    setActiveStep(nextIndex);
+                                    setActiveStep(nextRecord);
                                   }}
                                   isDisabled={activeStep + 1 >= maxRecords}
                                 >
                                   <Trans>New Record</Trans>
                                 </Button>
                               )}
-                              {parentIsSerial && (
-                                <Heading size="h2" className="font-sans">
-                                  {recordIndex === null ? (
-                                    <Trans>No unit selected</Trans>
-                                  ) : (
-                                    <Trans>
-                                      {unitPosition + 1} of{" "}
-                                      {operation.operationQuantity}
-                                    </Trans>
-                                  )}
-                                </Heading>
-                              )}
-                            </>
+                              <div className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+                                <span
+                                  aria-hidden
+                                  className="h-1.5 w-24 overflow-hidden rounded-full bg-muted"
+                                >
+                                  <span
+                                    className="block h-full rounded-full bg-emerald-500 transition-[width]"
+                                    style={{
+                                      width: `${(doneCount / attributes.length) * 100}%`
+                                    }}
+                                  />
+                                </span>
+                                <span className="whitespace-nowrap tabular-nums">
+                                  <Trans>
+                                    {doneCount} of {attributes.length} done
+                                  </Trans>
+                                </span>
+                              </div>
+                            </div>
+                          }
+                          parameters={
+                            parameters.length > 0 && (
+                              <section className="flex flex-col gap-3">
+                                <h2 className="text-base font-semibold">
+                                  <Trans>Parameters</Trans>
+                                </h2>
+                                <div className="overflow-hidden rounded-xl border bg-card">
+                                  {parameters
+                                    .toSorted((a, b) =>
+                                      (a.key ?? "").localeCompare(b.key ?? "")
+                                    )
+                                    .map((p, index) => (
+                                      <ParametersListItem
+                                        key={`parameter-${p.id}`}
+                                        parameter={p}
+                                        operationId={operationId}
+                                        className={
+                                          index === parameters.length - 1
+                                            ? "border-none"
+                                            : ""
+                                        }
+                                      />
+                                    ))}
+                                </div>
+                              </section>
+                            )
                           }
                         />
                       </InstructionsProvider>
@@ -2725,17 +2850,12 @@ export const JobOperation = ({
                   }}
                 </Await>
               </Suspense>
-
-              <WorkInstruction
-                content={operation.workInstruction}
-                renderMention={renderMention}
-              />
               {/* The Issue dialog lives with the materials table, which
                   this tab does not show. */}
               <Suspense fallback={null}>
                 <Await resolve={materials}>{renderIssueModal}</Await>
               </Suspense>
-            </div>
+            </>
           )}
         </TabsContent>
         <TabsContent
@@ -2744,84 +2864,47 @@ export const JobOperation = ({
         >
           <OperationChat operation={operation} notes={notes} />
         </TabsContent>
-        {showControls && (
-          <Controls
-            className="[grid-area:dock]"
-            collapsed={dockCollapsed}
-            onCollapsedChange={onDockCollapsedChange}
-          >
-            <DockBody>
-              <DockFacts
-                workCenter={workCenter?.name}
-                item={
-                  scope === "batch" && batchFacts
-                    ? batchFacts.items.length === 1
-                      ? batchFacts.items[0]
-                      : t`${batchFacts.items.length} items`
-                    : operation.itemReadableId
-                }
-              />
-
-              <WorkTypeToggle
-                active={active}
-                operation={displayOperation}
-                value={eventType}
-                onChange={setEventType}
-                className="min-w-0 flex-1 op-lg:flex-none op-max-md:basis-full"
-              />
-
-              <DockStart
-                running={
-                  runningType
-                    ? {
-                        workType: workTypeLabels[runningType],
-                        elapsed: formatDurationMilliseconds(
-                          progress[runningType],
-                          { style: "short" }
-                        )
-                      }
-                    : null
-                }
-                idleLabel={t`Start ${workTypeLabels[
-                  eventType.toLowerCase() as keyof typeof workTypeLabels
-                ].toLowerCase()}`}
+        {/* Phones: the completing action in thumb reach. */}
+        {isPhone && (
+          <MesBottomBar className="[grid-area:dock]">
+            {canPickUnit ? (
+              <Button
+                size="lg"
+                leftIcon={<LuBarcode />}
+                onClick={workUnit.askForUnit}
               >
-                <StartStopButton
-                  eventType={eventType as (typeof productionEventType)[number]}
-                  job={job}
-                  operation={operation}
-                  setupProductionEvent={setupProductionEvent}
-                  laborProductionEvent={laborProductionEvent}
-                  machineProductionEvent={machineProductionEvent}
-                  isTrackedActivity={
-                    !isBatched &&
-                    (method?.requiresSerialTracking === true ||
-                      method?.requiresBatchTracking === true)
-                  }
-                  trackedEntityId={trackedEntityId}
-                  startDisabled={startBlocked(gates, eventType as WorkType)}
-                  requirePauseReason={gates.requirePauseReason}
-                />
-              </DockStart>
-              <DockActions
-                complete={isBatched ? "batch" : "log"}
-                completeDisabled={
-                  abilityBlocked || (isSerialOperation && !heldUnitOpen)
-                }
-                completeTestId={getTestId("action", "operation.logCompleted")}
-                onComplete={
-                  isBatched ? batchCompleteModal.onOpen : completeModal.onOpen
-                }
-                onMore={(opener) => {
-                  actionsSheetOpenerRef.current = opener;
-                  actionsSheet.onOpen();
-                }}
-                onPickUnit={canPickUnit ? workUnit.askForUnit : undefined}
-              />
-            </DockBody>
-          </Controls>
+                <Trans>Select a unit</Trans>
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                leftIcon={isBatched ? <LuPackageCheck /> : <FaPlus />}
+                isDisabled={logCompletedDisabled}
+                onClick={openLogCompleted}
+                className={completeButtonClass}
+              >
+                {logCompletedLabel}
+              </Button>
+            )}
+            <IconButton
+              size="lg"
+              variant="secondary"
+              aria-label={t`Report problem`}
+              icon={<LuTriangleAlert />}
+              onClick={openProblemSheet}
+              className="!size-12 !flex-none"
+            />
+            <IconButton
+              size="lg"
+              variant="secondary"
+              aria-label={t`More actions`}
+              icon={<LuEllipsisVertical />}
+              onClick={openActionsSheet}
+              className="!size-12 !flex-none"
+            />
+          </MesBottomBar>
         )}
-        {!["chat"].includes(activeTab) && !contextInPane && (
+        {tab === "details" && !contextInPane && (
           <Times className="[grid-area:status]">{meters}</Times>
         )}
       </OperatorScreen>
@@ -2834,147 +2917,139 @@ export const JobOperation = ({
         <BottomSheetContent className="max-w-md mx-auto">
           <BottomSheetHeader className="md:sr-only">
             <BottomSheetTitle>
-              <Trans>More actions</Trans>
+              {sheetView === "problem" ? (
+                <Trans>Report a problem</Trans>
+              ) : (
+                <Trans>More actions</Trans>
+              )}
             </BottomSheetTitle>
           </BottomSheetHeader>
           <BottomSheetBody>
-            <div className="flex flex-col gap-2 pb-2">
-              {isBatched && (
-                <button
-                  type="button"
-                  disabled={abilityBlocked}
-                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    batchCompleteModal.onOpen();
-                  }}
-                >
-                  <LuLayers className="size-4 shrink-0 stroke-muted-foreground" />
-                  <span className="text-base/6 font-medium">
-                    <Trans>Complete Batch</Trans>
-                  </span>
-                </button>
-              )}
-              {/* Scrap / Rework / Finish are per-operation writes. In batch mode
-                  the batch completion records production + scrap per member, so
-                  these are hidden to avoid double-counting a member. */}
-              {!isBatched && (
-                <>
-                  <button
-                    type="button"
-                    disabled={abilityBlocked || writesBlocked}
-                    className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
-                    onClick={() => {
-                      actionsSheet.onClose();
-                      scrapModal.onOpen();
-                    }}
-                  >
-                    <FaTrash className="size-4 shrink-0 fill-muted-foreground" />
-                    <span className="text-base/6 font-medium">
+            {sheetView === "problem" ? (
+              <div className="flex flex-col gap-2 pb-2">
+                {/* Scrap and Rework are per-operation writes; on a batch the
+                    batch completion records scrap per member instead. */}
+                {!isBatched && (
+                  <>
+                    <SheetAction
+                      icon={<LuTrash />}
+                      disabled={abilityBlocked || writesBlocked}
+                      onClick={runFromSheet(scrapModal.onOpen)}
+                    >
                       <Trans>Scrap</Trans>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={abilityBlocked || writesBlocked}
-                    className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
-                    onClick={() => {
-                      actionsSheet.onClose();
-                      reworkModal.onOpen();
-                    }}
-                  >
-                    <LuGitPullRequest className="size-4 shrink-0 stroke-muted-foreground" />
-                    <span className="text-base/6 font-medium">
+                    </SheetAction>
+                    <SheetAction
+                      icon={<LuGitPullRequest />}
+                      disabled={abilityBlocked || writesBlocked}
+                      onClick={runFromSheet(reworkModal.onOpen)}
+                    >
                       <Trans>Rework</Trans>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={abilityBlocked}
-                    className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
-                    onClick={() => {
-                      actionsSheet.onClose();
-                      finishModal.onOpen();
-                    }}
-                  >
-                    <LuCheck className="size-4 shrink-0 stroke-muted-foreground" />
-                    <span className="text-base/6 font-medium">
-                      <Trans>Mark as Done</Trans>
-                    </span>
-                  </button>
-                </>
-              )}
-              {isSerialOperation && heldUnit ? (
-                <button
-                  type="button"
-                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    showStepRecords(heldUnit);
-                  }}
+                    </SheetAction>
+                  </>
+                )}
+                <SheetAction
+                  icon={<LuPackageX />}
+                  disabled={abilityBlocked}
+                  onClick={runFromSheet(scrapParts.open)}
                 >
-                  <LuHistory className="size-4 shrink-0 stroke-muted-foreground" />
-                  <span className="text-base/6 font-medium">
-                    <Trans>Step Records</Trans>
-                  </span>
-                </button>
-              ) : null}
-              {workCenter && !gates.maintenance ? (
-                <button
-                  type="button"
-                  className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
-                  onClick={() => {
-                    actionsSheet.onClose();
-                    maintenanceModal.onOpen();
-                  }}
-                >
-                  <LuWrench className="size-4 shrink-0 stroke-muted-foreground" />
-                  <span className="text-base/6 font-medium">
-                    <Trans>Maintenance</Trans>
-                  </span>
-                </button>
-              ) : null}
-              <button
-                type="button"
-                disabled={abilityBlocked}
-                className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform disabled:pointer-events-none disabled:opacity-50"
-                onClick={() => {
-                  actionsSheet.onClose();
-                  scrapParts.open();
-                }}
-              >
-                <LuPackageX className="size-4 shrink-0 stroke-muted-foreground" />
-                <span className="text-base/6 font-medium">
                   <Trans>Scrap parts</Trans>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
-                onClick={() => {
-                  actionsSheet.onClose();
-                  qualityIssueModal.onOpen();
-                }}
-              >
-                <LuTriangleAlert className="size-4 shrink-0 stroke-muted-foreground" />
-                <span className="text-base/6 font-medium">
+                </SheetAction>
+                <SheetAction
+                  icon={<LuTriangleAlert />}
+                  onClick={runFromSheet(qualityIssueModal.onOpen)}
+                >
                   <Trans>Quality Issue</Trans>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 active:scale-[0.98] transition-transform"
-                onClick={() => {
-                  actionsSheet.onClose();
-                  requestMaterial();
-                }}
-              >
-                <LuPackageSearch className="size-4 shrink-0 stroke-muted-foreground" />
-                <span className="text-base/6 font-medium">
+                </SheetAction>
+                <SheetAction
+                  icon={<LuPackageSearch />}
+                  onClick={runFromSheet(() => requestMaterial())}
+                >
                   <Trans>Need material</Trans>
-                </span>
-              </button>
-            </div>
+                </SheetAction>
+                {workCenter && !gates.maintenance && (
+                  <SheetAction
+                    icon={<LuWrench />}
+                    onClick={runFromSheet(maintenanceModal.onOpen)}
+                  >
+                    <Trans>Maintenance</Trans>
+                  </SheetAction>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-col gap-2 pb-2">
+                  {isBatched ? (
+                    <SheetAction
+                      icon={<LuLayers />}
+                      disabled={abilityBlocked}
+                      onClick={runFromSheet(batchCompleteModal.onOpen)}
+                    >
+                      <Trans>Complete Batch</Trans>
+                    </SheetAction>
+                  ) : (
+                    <SheetAction
+                      icon={<LuCheck />}
+                      disabled={abilityBlocked}
+                      onClick={runFromSheet(finishModal.onOpen)}
+                    >
+                      <Trans>Mark as Done</Trans>
+                    </SheetAction>
+                  )}
+                  {isSerialOperation && heldUnit && (
+                    <SheetAction
+                      icon={<LuHistory />}
+                      onClick={runFromSheet(() => showStepRecords(heldUnit))}
+                    >
+                      <Trans>Step Records</Trans>
+                    </SheetAction>
+                  )}
+                </div>
+                {jobLinks.length > 0 && (
+                  <nav aria-label={t`Links`} className="border-t pt-3 pb-2">
+                    <h3 className="px-1 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      <Trans>Links</Trans>
+                    </h3>
+                    {jobLinks.map((link) => {
+                      const content = (
+                        <>
+                          <span className="flex size-4 shrink-0 text-muted-foreground [&>svg]:size-4">
+                            {link.icon}
+                          </span>
+                          <span className="text-sm font-medium">
+                            {link.label}
+                          </span>
+                          {link.external && (
+                            <LuExternalLink className="ml-auto size-3.5 text-muted-foreground" />
+                          )}
+                        </>
+                      );
+                      const className =
+                        "flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-accent";
+                      return link.external ? (
+                        <a
+                          key={link.key}
+                          href={link.to}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={className}
+                        >
+                          {content}
+                        </a>
+                      ) : (
+                        <Link
+                          key={link.key}
+                          to={link.to}
+                          className={className}
+                          onClick={actionsSheet.onClose}
+                        >
+                          {content}
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                )}
+              </>
+            )}
           </BottomSheetBody>
         </BottomSheetContent>
       </BottomSheet>
@@ -3177,5 +3252,29 @@ function recordSetIsStarted(
           record.booleanValue !== null ||
           record.userValue !== null)
     )
+  );
+}
+
+function SheetAction({
+  icon,
+  children,
+  ...props
+}: {
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="flex items-center gap-3 rounded-lg bg-accent px-4 py-4 text-accent-foreground ring-1 ring-black/5 transition-transform active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+      {...props}
+    >
+      <span className="flex size-4 shrink-0 text-muted-foreground [&>svg]:size-4">
+        {icon}
+      </span>
+      <span className="text-base/6 font-medium">{children}</span>
+    </button>
   );
 }

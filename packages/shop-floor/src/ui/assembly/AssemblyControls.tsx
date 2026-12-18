@@ -21,14 +21,17 @@ export function AssemblyTabs({
     <div
       role="group"
       aria-label={label}
-      className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-1.5 op-max-md:gap-5 op-max-md:px-4 op-max-md:py-0 op-max-md:[&>*]:flex-1"
+      className="flex shrink-0 items-center border-b border-border px-3 py-1.5 op-max-md:gap-5 op-max-md:px-4 op-max-md:py-0 op-max-md:[&>*]:flex-1"
     >
-      {children}
+      {/* A segmented control from `op-md`; on phones its tabs sit in the bar. */}
+      <div className="flex items-center gap-0.5 rounded-lg bg-muted p-1 op-max-md:contents">
+        {children}
+      </div>
     </div>
   );
 }
 
-/** One tab of `AssemblyTabs`: Details, Model, Notes. */
+/** One tab of `AssemblyTabs`: Instructions, Model, Notes. */
 export function AssemblyTab({
   active,
   onClick,
@@ -44,10 +47,10 @@ export function AssemblyTab({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+        "h-8 rounded-md px-3 text-sm font-medium transition-colors",
         "op-max-md:min-h-11 op-max-md:min-w-11 op-max-md:rounded-none op-max-md:border-b-2 op-max-md:border-transparent op-max-md:px-0 op-max-md:text-[0.9375rem]",
         active
-          ? "bg-foreground text-background op-max-md:border-foreground op-max-md:bg-transparent op-max-md:text-foreground"
+          ? "bg-background text-foreground shadow-sm op-max-md:border-foreground op-max-md:bg-transparent op-max-md:shadow-none"
           : "text-muted-foreground hover:bg-muted hover:text-foreground op-max-md:hover:bg-transparent"
       )}
     >

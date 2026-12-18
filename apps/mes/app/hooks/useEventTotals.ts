@@ -69,3 +69,14 @@ export function useWorkTypeElapsed({
   );
   return totals[workType.toLowerCase() as keyof EventTotals];
 }
+
+/**
+ * `baseMs` plus the time since `startTime`, ticking each second while
+ * `startTime` is set (a running clock); just `baseMs` otherwise.
+ */
+export function useElapsedSince(startTime: string | null, baseMs = 0) {
+  const [timeNow, setTimeNow] = useState(() => Date.now());
+  useInterval(() => setTimeNow(Date.now()), startTime ? 1000 : null);
+  if (!startTime) return baseMs;
+  return baseMs + Math.max(0, timeNow - new Date(startTime).getTime());
+}

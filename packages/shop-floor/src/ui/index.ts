@@ -46,6 +46,6 @@ export { ProcedureStepTypeIcon } from "./ProcedureStepTypeIcon";
 export { StepMedia } from "./StepMedia";
 export { StepProgress } from "./StepProgress";
 export type { StepRowProps, StepRowVariant } from "./StepRow";
-export { StepRow } from "./StepRow";
+export { StepFocus, StepRow } from "./StepRow";
 export { useMeasurementLimits } from "./useMeasurementLimits";
 export { WorkInstruction } from "./WorkInstruction";

@@ -583,7 +583,7 @@ export function SampleAssemblyRun({
                 active={tab === "details"}
                 onClick={() => setTab("details")}
               >
-                <Trans>Details</Trans>
+                <Trans>Instructions</Trans>
               </AssemblyTab>
               <AssemblyTab
                 active={tab === "chat"}

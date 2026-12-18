@@ -38,3 +38,13 @@ export function stepMentionIds(
     ? parseMentionsFromDocument(description as TiptapDocument)
     : [];
 }
+
+/** Images on the step: slides, or pictures in its description. */
+export function stepHasMedia(
+  step: Pick<InstructionStep, "description" | "slides">
+): boolean {
+  return (
+    (step.slides ?? []).some((slide) => !!slide.imagePath) ||
+    documentHasImages(step.description as TiptapDocument)
+  );
+}
