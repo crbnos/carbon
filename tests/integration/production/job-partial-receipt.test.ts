@@ -6,6 +6,8 @@
 // remaining units are rejected for good can still be completed and closed.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { SCALE } from "@carbon/database/precision";
+import type { TwoCompanies } from "@tests/helpers/callers";
 import {
   type Company,
   createJob,
@@ -55,6 +57,7 @@ import {
   getTrackedReceiptQuantity
 } from "~/modules/production/ui/Jobs/job-complete-logic";
 import { closeIssue } from "~/modules/quality/quality.service";
+import { updateProductionSettings } from "~/modules/settings/settings.server";
 import { invokePosting } from "~/modules/shared/shared.service";
 
 type Rejection = "Scrap" | "Return to Supplier";
@@ -588,6 +591,103 @@ const addLabor = (
       createdBy: USER
     })
     .execute();
+
+describe("proportional job receipt cost", () => {
+  async function enableProportionalCost(as: TwoCompanies["as"]) {
+    const admin = as.employee({ "settings.production": "all" });
+    expect(
+      await updateProductionSettings(admin, {
+        proportionalJobReceiptCost: true
+      })
+    ).toBeOk();
+  }
+
+  test("each receipt takes its share of the remaining WIP and close clears the scrapped unit's share", async ({
+    as,
+    company
+  }) => {
+    const job = await costedJob(company);
+    const { jobId } = job;
+    await enableProportionalCost(as);
+
+    // Receiving two of four takes half of 100 labor and 20 material.
+    const journals = await newJournals(company, async () => {
+      expect(await receive(company, { jobId, quantityComplete: 2 })).toBeOk();
+    });
+    expect(
+      await linesOf(
+        company,
+        journals.filter((j) => j.sourceType === "Job Receipt")
+      )
+    ).toEqual([
+      { accountId: company.account("finished-goods"), amount: 60 },
+      { accountId: company.account("wip"), amount: -60 }
+    ]);
+    const first = { quantity: 2, cost: 60, remaining: 2 };
+    expect(await valuation(company, job)).toEqual({
+      layers: [first],
+      discharges: ["Job Receipt J-hold"],
+      issued: 2,
+      wip: 60
+    });
+
+    // Another 30 labor and 10 material bring WIP to 100. One of the
+    // two remaining units takes 50. A retry must leave the other 50 alone.
+    await addLabor(company, job, "10:00", "10:30");
+    await finishUnits(company, job, [3]);
+    expect(await receive(company, { jobId, quantityComplete: 3 })).toBeOk();
+    expect(await receive(company, { jobId, quantityComplete: 3 })).toBeOk();
+    const posted = {
+      layers: [first, { quantity: 1, cost: 50, remaining: 1 }],
+      discharges: ["Job Receipt J-hold", "Job Receipt J-hold"],
+      issued: 3,
+      wip: 50
+    };
+    expect(await valuation(company, job)).toEqual(posted);
+
+    await rejectUnits(company, [4], "Scrap");
+    expect(await complete(company, { jobId, quantityComplete: 3 })).toBeOk();
+    expect(await valuation(company, job)).toEqual(posted);
+    const closing = await newJournals(company, async () => {
+      expect(await closeJob(contextOf(company), { jobId })).toBeOk();
+    });
+    expect(await linesOf(company, closing)).toEqual([
+      { accountId: company.account("filler"), amount: 50 },
+      { accountId: company.account("wip"), amount: -50 }
+    ]);
+    // The labor calculation divides 100 minutes by 60. Close rounds the
+    // variance posting to ledger precision, leaving a fraction below that precision.
+    expect(await valuation(company, job)).toEqual({
+      ...posted,
+      wip: expect.closeTo(0, SCALE)
+    });
+  });
+
+  test("a short completion takes all remaining WIP including rounding left by an untracked receipt", async ({
+    as,
+    company
+  }) => {
+    const job = await openJob(company, 3, { serial: false });
+    const { jobId } = job;
+    await enableProportionalCost(as);
+
+    // One third of the first part's 10 goes to stock. Complete at two
+    // takes the balance and the second part's 10, even though three were planned.
+    await reportFinished(company, job, 1);
+    expect(await receive(company, { jobId, quantityComplete: 1 })).toBeOk();
+    expect((await valuation(company, job)).wip).toBe(6.66667);
+    expect(await complete(company, { jobId, quantityComplete: 2 })).toBeOk();
+    expect(await valuation(company, job)).toEqual({
+      layers: [
+        { quantity: 1, cost: 3.33333, remaining: 1 },
+        { quantity: 1, cost: 16.66667, remaining: 1 }
+      ],
+      discharges: ["Job Receipt J-open", "Job Completion J-open"],
+      issued: 2,
+      wip: 0
+    });
+  });
+});
 
 // A receipt books finished units into stock. Whether the job is done is a
 // separate decision, so the receipt closes nothing the floor still works on.
