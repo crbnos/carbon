@@ -10,7 +10,8 @@ import {
   suggestFields,
   suggestSeverity,
   suggestStatusMatch,
-  suggestTypes
+  suggestTypes,
+  unsentCompanyFields
 } from "./nc-setup";
 import type { MountIssueField } from "./nc-types";
 
@@ -102,6 +103,19 @@ describe("suggestFields", () => {
     );
     expect(suggestFields(renamed, "def_parts").parts).toBe("f_parts");
     expect(suggestFields(template, "def_other").parts).toBeNull();
+  });
+});
+
+describe("unsentCompanyFields", () => {
+  // Mount allows one company link per template, so setup must say which side
+  // stays in Carbon.
+  it.each([
+    [{ customer: "f_cust", supplier: null }, ["supplier"]],
+    [{ customer: null, supplier: "f_supp" }, ["customer"]],
+    [{ customer: "f_cust", supplier: "f_supp" }, []],
+    [{ customer: null, supplier: null }, ["customer", "supplier"]]
+  ] as const)("a template with %o does not send %o", (fields, unsent) => {
+    expect(unsentCompanyFields(fields)).toEqual(unsent);
   });
 });
 

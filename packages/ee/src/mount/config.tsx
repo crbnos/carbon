@@ -7,11 +7,11 @@ import { z } from "zod";
 import { defineIntegration } from "../fns";
 import {
   MOUNT_DEFAULT_BASE_URL,
-  MOUNT_NC_ACTION_IDS,
   MOUNT_PUBLISH_ACTION_IDS
 } from "./lib/constants";
-import { readSwitchValue } from "./lib/nc-types";
 
+// No `pushOnChange` here: the switches beside the Push actions own it, and a
+// settings save writes every key of this schema, which would turn them off.
 const MountSettingsSchema = z.object({
   clientId: z.string().min(1),
   clientSecret: z.string(),
@@ -30,10 +30,9 @@ const MountSettingsSchema = z.object({
   partDefinitionSlug: z.string().min(1),
   customerTypeTitle: z.string().optional(),
   supplierTypeTitle: z.string().optional(),
-  // SwitchField posts "true"/"false"; z.coerce.boolean would read "false" as
-  // on. Absent, as on every install saved before the NC loop, it stays off.
-  ncSync: z.preprocess(readSwitchValue, z.boolean()),
-  // An empty field means the default wait, never zero: z.coerce reads "" as 0.
+  // Send NCs to Mount is not here: its switch on the Non-conformances tab and
+  // the Actions tab saves on its own. An empty field means the default wait,
+  // never zero: z.coerce reads "" as 0.
   ncCompleteAfterMinutes: z
     .preprocess(
       (value) => (value === "" || value === null ? undefined : value),
@@ -151,16 +150,6 @@ export const Mount = defineIntegration({
       value: ""
     },
     {
-      name: "ncSync",
-      label: "Send NCs to Mount",
-      description:
-        "Each NC raised in Carbon from now on goes to Mount within a minute, with the same number. Carbon reads Mount's status every 5 minutes and completes the NC when Mount closes it with Use as is, Rework or Scrap of serial units. Run Set up NCs first. Off by default.",
-      group: "Non-conformances",
-      type: "switch" as const,
-      required: false,
-      value: false
-    },
-    {
       name: "ncCompleteAfterMinutes",
       label: "Wait before completing (minutes)",
       description:
@@ -168,8 +157,7 @@ export const Mount = defineIntegration({
       group: "Non-conformances",
       type: "number" as const,
       required: false,
-      value: 60,
-      visibleWhen: { field: "ncSync", equals: "true" }
+      value: 60
     }
   ],
   schema: MountSettingsSchema,
@@ -188,21 +176,6 @@ export const Mount = defineIntegration({
       id: MOUNT_PUBLISH_ACTION_IDS.item,
       label: "Push parts",
       endpoint: "/api/integrations/mount/publish?entityType=item"
-    },
-    {
-      id: MOUNT_NC_ACTION_IDS.setup,
-      label: "Set up NCs",
-      description:
-        "Reads Mount's NC template and matches its statuses, fields and closure disposition values. Adds the fields Carbon needs, with help text, when they are missing.",
-      endpoint: "/api/integrations/mount/nc-setup"
-    },
-    {
-      id: MOUNT_NC_ACTION_IDS.sync,
-      label: "Send and read NCs now",
-      description:
-        "Sends waiting NCs and reads Mount now, instead of at the next run. Also retries NCs Mount refused.",
-      endpoint: "/api/integrations/mount/nc-sync",
-      enabledWhenSetting: "ncSync"
     }
   ]
 });

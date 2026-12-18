@@ -3847,6 +3847,9 @@ msgstr "변경 요청에 추가됨"
 msgid "Added to the emails sent to customers."
 msgstr "고객에게 보내는 이메일에 추가됩니다."
 
+msgid "Added to the template: {added}"
+msgstr "템플릿에 추가됨: {added}"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "선택한 값에 대해 단가에 추가되며, 할인 및 마크업 전입니다. 대변을 위해 음수 금액을 사용하세요."
 
@@ -7361,6 +7364,9 @@ msgstr "변경자"
 msgid "Changed for this view only. The item's planning horizon is not updated."
 msgstr "이 보기에서만 변경되었습니다. 품목의 계획 호라이즌은 변경되지 않습니다."
 
+msgid "Changed in Mount"
+msgstr "Mount에서 변경됨"
+
 #. placeholder {0}: conflict.fields.join(", ")
 msgid "changed live: {0}"
 msgstr "실시간으로 변경됨: {0}"
@@ -7951,6 +7957,9 @@ msgstr "마감 처분 결정 {disposition}: 일치하지 않음"
 msgid "Closure disposition {disposition} needs a person"
 msgstr "마감 처분 결정 {disposition}: 담당자 지정 필요"
 
+msgid "Closure disposition changed in Mount to {now} after Carbon completed it"
+msgstr "Carbon이 완료한 후 Mount에서 종결 처분이 {now}(으)로 변경됨"
+
 msgid "Closure disposition without a title"
 msgstr "제목 없는 마감 처분 결정"
 
@@ -8306,9 +8315,6 @@ msgstr "완료 중"
 
 msgid "Completing a job's first operation prints its unit labels."
 msgstr "작업 지시의 첫 공정을 완료하면 개별 라벨이 인쇄됩니다."
-
-msgid "Completing from Mount"
-msgstr "Mount에서 완료 처리 중"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "이 교육을 완료하면 선택한 역량을 부여하거나 갱신합니다."
@@ -9422,8 +9428,8 @@ msgstr "공급자의 장치 목록을 가져올 수 없습니다. 매핑된 장�
 msgid "Could not load operations"
 msgstr "공정을 로드할 수 없습니다"
 
-msgid "Could not load the NCs sent to Mount."
-msgstr "Mount로 전송된 NC를 불러올 수 없습니다."
+msgid "Could not load the NCs sent to Mount"
+msgstr "Mount로 전송된 NC를 불러올 수 없습니다"
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP 제외 보관 단위를 불러오지 못했습니다. 일부 표시가 누락될 수 있습니다."
@@ -11393,6 +11399,9 @@ msgstr "삭제된 속성 값"
 
 msgid "Deleted in Mount"
 msgstr "Mount에서 삭제됨"
+
+msgid "Deleted in Mount. Carbon no longer sends it."
+msgstr "Mount에서 삭제됨. Carbon은 더 이상 보내지 않습니다."
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "이 수정 사항을 삭제하면 해당 공정, 자재 및 결과 매핑이 제거됩니다. 이미 생성된 작업 지시는 자체 사본을 유지합니다."
@@ -16753,9 +16762,6 @@ msgstr "지시사항은 절차서에서 상속됩니다."
 msgid "Integration"
 msgstr "연동"
 
-msgid "Integration credentials"
-msgstr "연동 자격 증명"
-
 msgid "Integration not found"
 msgstr "연동을 찾을 수 없습니다"
 
@@ -17938,17 +17944,29 @@ msgstr "마지막 전송 {when} 실패: {0}"
 msgid "Last push {when}:"
 msgstr "마지막 푸시 {when}:"
 
+msgid "Last push on change {when}:"
+msgstr "변경 시 마지막 푸시 {when}:"
+
 msgid "Last pushed {lastPushed}"
 msgstr "마지막 푸시: {lastPushed}"
 
 msgid "Last Quarter"
 msgstr "지난 분기"
 
+msgid "Last read {lastRead}"
+msgstr "마지막 읽기 {lastRead}"
+
 msgid "Last run"
 msgstr "최근 실행"
 
 msgid "Last Run"
 msgstr "마지막 실행"
+
+msgid "Last run failed {failedAt}"
+msgstr "마지막 실행 실패 {failedAt}"
+
+msgid "Last run failed: {runError}"
+msgstr "마지막 실행 실패: {runError}"
 
 msgid "Last scheduled push {when}:"
 msgstr "마지막 예약된 푸시 {when}:"
@@ -20126,6 +20144,9 @@ msgstr "유형별 NCR"
 msgid "NCRs by type and priority"
 msgstr "유형 및 우선순위별 NCR"
 
+msgid "NCs are sent without their job"
+msgstr "NC가 작업 없이 전송됩니다"
+
 msgid "Need by"
 msgstr "필요일"
 
@@ -21441,6 +21462,12 @@ msgstr "아직 마일스톤이 없습니다."
 msgid "No modules found"
 msgstr "모듈이 없습니다"
 
+msgid "No NCs in this list"
+msgstr "이 목록에 NC가 없습니다"
+
+msgid "No NCs need attention"
+msgstr "확인이 필요한 NC가 없습니다"
+
 msgid "No new notifications"
 msgstr "새 알림이 없습니다"
 
@@ -21648,9 +21675,6 @@ msgstr "프로세스를 선택하지 않았습니다"
 
 msgid "No production events recorded for this operation yet"
 msgstr "이 공정작업에 대해 아직 기록된 생산 이벤트가 없습니다"
-
-msgid "No production order link in Mount: NCs are sent without their job."
-msgstr "Mount에 생산 오더 연결이 없습니다: NC는 작업 지시 없이 전송됩니다."
 
 msgid "No production recorded yet."
 msgstr "아직 기록된 생산이 없습니다."
@@ -22137,8 +22161,8 @@ msgstr "불가능"
 msgid "Not for a company with real books"
 msgstr "실제 장부가 있는 회사에는 사용하지 마세요"
 
-msgid "Not found in the template: {missingFields}"
-msgstr "템플릿에서 찾을 수 없음: {missingFields}"
+msgid "Not found"
+msgstr "찾을 수 없음"
 
 msgid "Not funded"
 msgstr "자금 미지원"
@@ -22184,6 +22208,9 @@ msgstr "부적격"
 msgid "Not reached"
 msgstr "도달하지 않음"
 
+msgid "Not read yet"
+msgstr "아직 읽지 않음"
+
 msgid "Not recorded"
 msgstr "기록되지 않음"
 
@@ -22207,9 +22234,6 @@ msgstr "예약되지 않음 — 가능한 슬롯이 없습니다. 저장된 날�
 
 msgid "Not sent"
 msgstr "전송되지 않음"
-
-msgid "Not sent or not updated"
-msgstr "전송되지 않았거나 업데이트되지 않음"
 
 msgid "Not sent: {problemReason}"
 msgstr "전송되지 않음: {problemReason}"
@@ -22310,6 +22334,9 @@ msgstr "아직 삭제되지 않았습니다. 다음 관리자 중 한 명이 승
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "기한이 없습니다. 송장은 기간이 도래하면 자동으로 생성됩니다."
+
+msgid "Nothing is sent to or read from Mount."
+msgstr "Mount로 전송하거나 Mount에서 읽는 것이 없습니다."
 
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
@@ -22627,6 +22654,9 @@ msgstr "렌탈 일수"
 
 msgid "On-time delivery"
 msgstr "정시 납품"
+
+msgid "On: a record created or changed in Carbon goes to Mount a minute after the last change, or every five minutes while changes keep coming. Off: it goes in the daily push at 02:30 UTC and when you press Run."
+msgstr "켜짐: Carbon에서 만들거나 변경한 레코드는 마지막 변경 1분 후, 또는 변경이 계속되는 동안 5분마다 Mount로 전송됩니다. 꺼짐: 매일 02:30 UTC 푸시와 실행을 누를 때 전송됩니다."
 
 msgid "Onboard your agent to Carbon"
 msgstr "Carbon에 에이전트 등록"
@@ -25209,6 +25239,9 @@ msgstr "생산 예외 항목"
 msgid "Production Lines"
 msgstr "생산 라인"
 
+msgid "Production order"
+msgstr "생산 오더"
+
 msgid "Production planning"
 msgstr "생산 계획"
 
@@ -25720,11 +25753,23 @@ msgstr "보라색"
 msgid "Push"
 msgstr "푸시"
 
+msgid "Push customers on change"
+msgstr "변경 시 고객 푸시"
+
 msgid "Push it re-dated to the first open day, keeping the original date in the narration."
 msgstr "원본 날짜를 설명에 유지하면서 첫 번째 개시 날짜로 재날짜를 지정합니다."
 
+msgid "Push on change"
+msgstr "변경 시 푸시"
+
+msgid "Push parts on change"
+msgstr "변경 시 부품 푸시"
+
 msgid "Push record changes to external systems the moment they happen."
 msgstr "레코드 변경 사항이 발생하는 즉시 외부 시스템으로 전송합니다."
+
+msgid "Push suppliers on change"
+msgstr "변경 시 공급업체 푸시"
 
 msgid "Push the journal without the dimension"
 msgstr "차원 없이 전표를 전기하세요"
@@ -26835,6 +26880,9 @@ msgstr "반려일"
 
 msgid "Rejected in Mount"
 msgstr "Mount에서 거부됨"
+
+msgid "Rejected in Mount: {status}"
+msgstr "Mount에서 거부됨: {status}"
 
 msgid "Rejected storage unit"
 msgstr "반려품 보관 단위"
@@ -28450,6 +28498,9 @@ msgstr "핵심 담당자와 함께 실습 세션을 진행하세요"
 msgid "Run ID"
 msgstr "실행 ID"
 
+msgid "Run it again after the NC template changes in Mount"
+msgstr "Mount에서 NC 템플릿이 바뀌면 다시 실행하세요"
+
 msgid "Run month-end close and standard reconciliations"
 msgstr "월마감 및 표준 조정 작업을 수행하세요"
 
@@ -28462,8 +28513,8 @@ msgstr "지불 배치를 실행하고 에이징을 추적합니다."
 msgid "Run Period"
 msgstr "실행 기간"
 
-msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr "설정 탭에서 NC 설정을 실행하세요. Mount의 NC 템플릿과 맞추고 Carbon에 필요한 필드를 추가합니다."
+msgid "Run Set up NCs on the Non-conformances tab first."
+msgstr "먼저 부적합 탭에서 NC 설정을 실행하세요."
 
 msgid "Run test"
 msgstr "테스트 실행"
@@ -29710,14 +29761,20 @@ msgstr "다시 보내기"
 msgid "Send all to"
 msgstr "모두 다음으로 보내기"
 
-msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr "설정 탭의 '지금 NC 전송 및 읽기'를 실행하면 다시 전송됩니다."
+msgid "Send and read NCs now"
+msgstr "지금 NC 보내고 읽기"
+
+msgid "Send and read NCs now on the Actions tab sends it again"
+msgstr "작업 탭의 지금 NC 보내고 읽기로 다시 보냅니다"
 
 msgid "Send error"
 msgstr "전송 오류"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "견적 {serviceJobId} 전송"
+
+msgid "Send failed"
+msgstr "보내기 실패"
 
 msgid "Send Invite"
 msgstr "초대 보내기"
@@ -29728,8 +29785,14 @@ msgstr "초대 보내기"
 msgid "Send invoice"
 msgstr "송장 보내기"
 
-msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr "Mount로 NC 전송이 꺼져 있습니다. 켜기 전까지 아무것도 전송되거나 읽히지 않습니다."
+msgid "Send NCs"
+msgstr "NC 보내기"
+
+msgid "Send NCs to Mount"
+msgstr "Mount로 NC 보내기"
+
+msgid "Send NCs to Mount is off."
+msgstr "Mount로 NC 보내기가 꺼져 있습니다."
 
 msgid "Send Notifications"
 msgstr "알림 보내기"
@@ -29799,9 +29862,14 @@ msgstr "전송 중…"
 
 msgid "Sends records and posted journals to this provider and brings its changes back."
 msgstr "기록과 전기된 전표를 이 제공업체로 보내고, 변경 사항을 다시 가져옵니다."
+msgid "Sends NCs raised since {since}"
+msgstr "{since} 이후 등록된 NC를 보냅니다"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "이 문서를 활성화하기 전에 승인을 위해 전송합니다."
+
+msgid "Sends waiting NCs and reads Mount now, instead of at the next run. Also sends again the NCs Mount refused."
+msgstr "대기 중인 NC를 보내고 다음 실행을 기다리지 않고 지금 Mount를 읽습니다. Mount가 거부한 NC도 다시 보냅니다."
 
 msgid "Sensor"
 msgstr "센서"
@@ -30129,6 +30197,18 @@ msgstr "이메일 설정"
 
 msgid "Set up Email in Integrations first"
 msgstr "먼저 연동에서 이메일을 설정하세요"
+
+msgid "Set up failed"
+msgstr "설정 실패"
+
+msgid "Set up finished"
+msgstr "설정 완료"
+
+msgid "Set up NCs"
+msgstr "NC 설정"
+
+msgid "Set up NCs reads Mount's NC template and adds the fields Carbon needs. Run it before you turn on Send NCs to Mount."
+msgstr "NC 설정은 Mount의 NC 템플릿을 읽고 Carbon에 필요한 필드를 추가합니다. Mount로 NC 보내기를 켜기 전에 실행하세요."
 
 msgid "Set up the right way"
 msgstr "올바른 방식으로 설정하기"
@@ -31216,6 +31296,9 @@ msgstr "…부터 시작"
 
 msgid "Started"
 msgstr "시작됨"
+
+msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
+msgstr "시작되었습니다. 대기 중인 NC는 1분 안에 Mount로 전송되고 Mount를 읽습니다."
 
 msgid "Starting"
 msgstr "시작 중"
@@ -35708,8 +35791,20 @@ msgstr "내장 기능을 켜세요"
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "켜면 작업 지시가 릴리스될 때마다 작업별로 피킹 리스트가 하나씩 생성됩니다."
 
+msgid "Turned off push on change"
+msgstr "변경 시 푸시를 껐습니다"
+
+msgid "Turned off Send NCs to Mount"
+msgstr "Mount로 NC 보내기를 껐습니다"
+
 msgid "Turned off sync"
 msgstr "동기화 꺼짐"
+
+msgid "Turned on push on change"
+msgstr "변경 시 푸시를 켰습니다"
+
+msgid "Turned on Send NCs to Mount"
+msgstr "Mount로 NC 보내기를 켰습니다"
 
 msgid "Turned on sync"
 msgstr "동기화 켜짐"

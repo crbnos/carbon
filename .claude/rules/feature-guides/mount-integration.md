@@ -1,6 +1,7 @@
 ---
 paths:
   - "packages/jobs/src/inngest/functions/integrations/mount-*.ts"
+  - "packages/jobs/src/inngest/functions/events/mount-publish*.ts"
   - "apps/erp/app/routes/api+/integrations.mount.*.ts"
   - "apps/erp/app/modules/settings/ui/Integrations/Mount*.tsx"
   - "apps/erp/app/modules/quality/ui/Issue/IssueMountStatus.tsx"

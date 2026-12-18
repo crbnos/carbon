@@ -24,9 +24,13 @@ You need the `settings` update permission and an API client from Mount.
   <Step>
   ### Install and push
 
-  Select **Install**, then **Push customers**, **Push suppliers** and **Push parts**. A daily run pushes records created or changed since.
+  Select **Install**. The integration then opens on three tabs: **Actions**, **Non-conformances** and **Settings**, which holds the connection fields. On the **Actions** tab, select **Run** on **Push customers**, **Push suppliers** and **Push parts**. A daily run at 02:30 UTC pushes records created or changed since.
   </Step>
 </Steps>
+
+## Push changes as they happen
+
+Each of **Push customers**, **Push suppliers** and **Push parts** has a **Push on change** switch beside its **Run** button. The switch saves as soon as you turn it, and it is off by default. While it is on, a record of that type created or changed in Carbon reaches Mount a minute after the last change, or every five minutes while changes keep coming, as during an import. Only changes to what Mount receives count: the number, name, website, tax ids, and which revision of a part is current. The daily run still runs. Leave it off while you are still setting Carbon up, and records go only in the daily run and when you select **Run**.
 
 ## Send NCs to Mount
 
@@ -36,21 +40,21 @@ Sending NCs is off until you turn it on, so an install that only pushes records 
   <Step>
   ### Set up NCs
 
-  Select **Set up NCs**. Carbon reads Mount's NC template and matches its statuses, its severity values, its NC types and the production order field that lists NCs. It adds the fields Carbon needs when they are missing: parts, quantity, serial and batch numbers, and a **Carbon closure disposition** with six values. The **Non-conformances** tab shows what it matched and what it could not.
+  On the **Non-conformances** tab, select **Set up NCs**. Carbon reads Mount's NC template and matches its statuses, its severity values, its NC types and the production order field that lists NCs. It adds the fields Carbon needs when they are missing: parts, quantity, serial and batch numbers, and a **Carbon closure disposition** with six values. The tab then shows what it added, each field as matched or not found, the statuses and closure dispositions it matched, or why the run failed. Run it again after the template changes in Mount.
   </Step>
   <Step>
   ### Turn on Send NCs to Mount
 
-  Turn on **Send NCs to Mount** and save. Issues raised from then on go to Mount. Issues that already exist stay in Carbon only.
+  On the **Non-conformances** tab, turn on **Send NCs to Mount**. The switch saves as soon as you turn it, and it stays off until **Set up NCs** has run. The **Send NCs** switch on the **Actions** tab is the same switch. Issues raised from then on go to Mount. Issues that already exist stay in Carbon only.
   </Step>
 </Steps>
 
 <Screenshot label="Mount integration drawer on the Non-conformances tab, with matched statuses and closure dispositions" />
 
-Each new issue reaches Mount within a minute, with the same number. It carries the title, description, priority as severity, due date, quantity, parts, unit numbers and customer. An issue raised on a job is added to the job's production order in Mount. Carbon creates a part, customer or production order that Mount does not have yet. When the parts, quantity, units or customer change in Carbon, Carbon updates them in Mount within 5 minutes, and only the ones that changed. The title, description, type, severity and due date are sent once, so edits made in Mount stay. A part or company Carbon could not match in Mount is left for a Mount user to set.
+Each new issue reaches Mount within a minute, with the same number. It carries the title, description, priority as severity, due date, quantity, parts, unit numbers, and its customers or suppliers, whichever the template has a field for. An issue raised on a job is added to the job's production order in Mount. Carbon creates a part, company or production order that Mount does not have yet. When the parts, quantity, units, customers or suppliers change in Carbon, Carbon updates them in Mount within 5 minutes, and only the ones that changed. The title, description, type, severity and due date are sent once, so edits made in Mount stay. A part or company Carbon could not match in Mount is left for a Mount user to set.
 
 <Callout type="warn" title="One company field per template">
-Mount allows one company field on an NC template. Setup adds a **Customer** field only when the template has neither a customer nor a supplier field. Suppliers are sent only if the template already has a supplier field.
+Mount allows one company field on an NC template. Setup adds a **Customer** field only when the template has neither a customer nor a supplier field. A template with only a **Supplier** field sends suppliers and not customers, and setup warns about the side it cannot send. A template that already has both keeps both.
 </Callout>
 
 ## Completing issues from Mount
@@ -75,11 +79,12 @@ Carbon flags an issue that Mount rejects, reopens after Carbon completed it, or 
 </Callout>
 
 <FieldTable>
-  <Field name="Send NCs to Mount">Off by default. Run **Set up NCs** first.</Field>
   <Field name="Wait before completing (minutes)">Time between the close in Mount and the completion in Carbon. The default is 60; the most is 10,080 (a week).</Field>
 </FieldTable>
 
-**Send and read NCs now** sends waiting issues and reads Mount within a minute. It also sends again the issues Mount refused, which the **Non-conformances** tab lists with Mount's reason. **Send again** on an issue does the same for that issue.
+The top of the **Non-conformances** tab shows whether **Send NCs to Mount** is on, since when issues are sent and when Mount was last read. **Send and read NCs now**, on the **Actions** tab, sends waiting issues and reads Mount within a minute. It also sends again the issues Mount refused. Below it, a table lists the issues that are ready to complete, failed to send, changed in Mount or completing from Mount, with the reason for each. **Changed in Mount** lists the issues Mount rejected, reopened, deleted or gave another closure disposition in the last 30 days; the issue page keeps the flag after that. **Send again** on an issue sends that issue again.
+
+When a whole run fails, for example because Mount cannot be reached or refuses the credentials, the tab shows **Last run failed** with Mount's answer, and the **Actions** tab shows it under **Send and read NCs now**. It clears after the next run that goes through.
 
 <Cards>
   <Card title="Issues" href="/docs/reference/issues">

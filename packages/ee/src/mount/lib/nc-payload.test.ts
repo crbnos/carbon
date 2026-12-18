@@ -18,8 +18,9 @@ import type { MountNcConfig, MountNcProblem } from "./nc-types";
 import {
   planMountNcSweep,
   readCompleteAfterMinutes,
+  readMountNcActivity,
   readMountNcConfig,
-  readSwitchValue
+  mountNcSwitchRefusal
 } from "./nc-types";
 
 const config: MountNcConfig = {
@@ -270,13 +271,28 @@ describe("settings", () => {
     );
   });
 
-  it.each([
-    [true, true],
-    ["true", true],
-    ["false", false],
-    [undefined, false]
-  ])("reads the switch posted as %s as %s", (posted, on) => {
-    expect(readSwitchValue(posted)).toBe(on);
+  it("refuses to turn the switch on before Set up NCs stored its matches", () => {
+    expect(mountNcSwitchRefusal({ ncSync: false }, true)).toMatch(
+      /Run Set up NCs/
+    );
+    expect(mountNcSwitchRefusal({ nc: { version: 2 } }, true)).toMatch(
+      /Run Set up NCs/
+    );
+    expect(mountNcSwitchRefusal({ nc: config }, true)).toBeNull();
+  });
+
+  it("reads the last run's failure only when it names a message and a time", () => {
+    const at = "2026-12-18T11:40:00.000Z";
+    expect(
+      readMountNcActivity({ ncRunError: { message: "Mount answered 401", at } })
+        .runError
+    ).toEqual({ message: "Mount answered 401", at });
+    expect(readMountNcActivity({}).runError).toBeNull();
+    expect(
+      readMountNcActivity({ ncRunError: { message: "Mount answered 401" } })
+        .runError
+    ).toBeNull();
+    expect(readMountNcActivity({ ncRunError: "failed" }).runError).toBeNull();
   });
 
   it("runs the loop where it is on and forgets its start where it is off", () => {

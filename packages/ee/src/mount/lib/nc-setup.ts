@@ -133,6 +133,16 @@ export function suggestDispositionAction(
 }
 
 /**
+ * The company links an NC cannot carry because the template has no field for
+ * them. A template holds one company link, so one side is usually missing.
+ */
+export function unsentCompanyFields(
+  fields: Pick<MountNcFields, "customer" | "supplier">
+): ("customer" | "supplier")[] {
+  return (["customer", "supplier"] as const).filter((key) => !fields[key]);
+}
+
+/**
  * Suggest the Carbon-owned fields by type and name. A field that two
  * candidates could fill is left unmatched: never guess a match.
  */
@@ -352,9 +362,11 @@ export async function runMountNcSetup({
       helpText: MOUNT_NC_HELP_TEXT.customer
     });
   }
-  if (!matched.supplier) {
+  for (const missing of unsentCompanyFields(matched)) {
     warnings.push(
-      "Suppliers are not sent: the template has no supplier field, and Mount allows only one company field per template."
+      missing === "customer"
+        ? "Customers are not sent: the template has no customer field, and Mount allows only one company field per template."
+        : "Suppliers are not sent: the template has no supplier field, and Mount allows only one company field per template."
     );
   }
 

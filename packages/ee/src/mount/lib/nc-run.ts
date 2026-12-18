@@ -46,6 +46,7 @@ import {
   type MountIssue,
   type MountNcConfig,
   type MountNcLink,
+  type MountNcRunError,
   readCompleteAfterMinutes,
   readMountNcConfig
 } from "./nc-types";
@@ -134,14 +135,56 @@ export async function loadMountNcState(
   };
 }
 
-/** Forget when the loop went on, for a company whose switch is now off. */
+/**
+ * Turn Send NCs to Mount on or off. The switch saves on its own, outside the
+ * settings form, so a form opened earlier cannot turn it back.
+ */
+export async function updateMountNcSync(
+  serviceRole: SupabaseClient<Database>,
+  {
+    companyId,
+    enabled,
+    userId
+  }: { companyId: string; enabled: boolean; userId: string }
+) {
+  await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
+    metadata: { ncSync: enabled },
+    updatedBy: userId
+  });
+}
+
+/**
+ * Forget when the loop went on, for a company whose switch is now off, and
+ * the last run's failure with it: nothing runs while it is off.
+ */
 export async function forgetMountNcStart(
   serviceRole: SupabaseClient<Database>,
   companyId: string
 ) {
   await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
-    removeMetadata: ["ncStartedAt"]
+    removeMetadata: ["ncStartedAt", "ncRunError"]
   });
+}
+
+/**
+ * Record why an NC run failed after its retries, or clear it with null after
+ * a run that went through. The Non-conformances tab shows it: a run that
+ * fails as a whole (Mount unreachable, credentials refused, the template
+ * gone) otherwise leaves only a "Last read" that stops moving.
+ */
+export async function recordMountNcRunError(
+  serviceRole: SupabaseClient<Database>,
+  companyId: string,
+  error: MountNcRunError | null
+) {
+  await patchIntegrationState(
+    serviceRole,
+    companyId,
+    MOUNT_INTEGRATION_ID,
+    error
+      ? { metadata: { ncRunError: error } }
+      : { removeMetadata: ["ncRunError"] }
+  );
 }
 
 /** Whether this run reads Mount: every few minutes, or when asked. */

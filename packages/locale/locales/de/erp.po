@@ -3847,6 +3847,9 @@ msgstr "Zur Änderungsanfrage hinzugefügt"
 msgid "Added to the emails sent to customers."
 msgstr "Wird den an Kunden gesendeten E-Mails hinzugefügt."
 
+msgid "Added to the template: {added}"
+msgstr "Zur Vorlage hinzugefügt: {added}"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "Wird zum Einzelpreis für die ausgewählten Werte hinzugefügt, vor Rabatten und Zuschlägen. Verwenden Sie einen negativen Betrag für eine Gutschrift."
 
@@ -7361,6 +7364,9 @@ msgstr "Geändert von"
 msgid "Changed for this view only. The item's planning horizon is not updated."
 msgstr "Nur für diese Ansicht geändert. Der Planungshorizont des Artikels wird nicht aktualisiert."
 
+msgid "Changed in Mount"
+msgstr "In Mount geändert"
+
 #. placeholder {0}: conflict.fields.join(", ")
 msgid "changed live: {0}"
 msgstr "live geändert: {0}"
@@ -7951,6 +7957,9 @@ msgstr "Verwendungsentscheid bei Abschluss {disposition} ist nicht zugeordnet"
 msgid "Closure disposition {disposition} needs a person"
 msgstr "Verwendungsentscheid bei Abschluss {disposition} benötigt eine Person"
 
+msgid "Closure disposition changed in Mount to {now} after Carbon completed it"
+msgstr "Schließungsdisposition in Mount auf {now} geändert, nachdem Carbon sie abgeschlossen hatte"
+
 msgid "Closure disposition without a title"
 msgstr "Verwendungsentscheid bei Abschluss ohne Titel"
 
@@ -8306,9 +8315,6 @@ msgstr "Wird abgeschlossen"
 
 msgid "Completing a job's first operation prints its unit labels."
 msgstr "Das Abschließen des ersten Arbeitsgangs eines Fertigungsauftrags druckt dessen Stücketiketten."
-
-msgid "Completing from Mount"
-msgstr "Wird von Mount abgeschlossen"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Das Abschließen dieser Schulung vergibt oder erneuert die ausgewählte Qualifikation."
@@ -9422,8 +9428,8 @@ msgstr "Die Geräte des Anbieters konnten nicht abgerufen werden. Zugeordnete Ge
 msgid "Could not load operations"
 msgstr "Arbeitsgänge konnten nicht geladen werden"
 
-msgid "Could not load the NCs sent to Mount."
-msgstr "Die an Mount gesendeten NCs konnten nicht geladen werden."
+msgid "Could not load the NCs sent to Mount"
+msgstr "Die an Mount gesendeten NCs konnten nicht geladen werden"
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "Die nicht disponierbaren Lagereinheiten konnten nicht geladen werden. Markierungen fehlen möglicherweise."
@@ -11393,6 +11399,9 @@ msgstr "Attributwert gelöscht"
 
 msgid "Deleted in Mount"
 msgstr "In Mount gelöscht"
+
+msgid "Deleted in Mount. Carbon no longer sends it."
+msgstr "In Mount gelöscht. Carbon sendet sie nicht mehr."
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "Beim Löschen dieser Korrektur werden ihre Arbeitsgänge, Materialien und Ergebniszuordnungen entfernt. Bereits angelegte Fertigungsaufträge behalten ihre eigene Kopie."
@@ -16753,9 +16762,6 @@ msgstr "Anweisungen werden von der Verfahrensanweisung geerbt."
 msgid "Integration"
 msgstr "Integration"
 
-msgid "Integration credentials"
-msgstr "Integrationsanmeldedaten"
-
 msgid "Integration not found"
 msgstr "Integration nicht gefunden"
 
@@ -17938,17 +17944,29 @@ msgstr "Letzter Push {when} fehlgeschlagen: {0}"
 msgid "Last push {when}:"
 msgstr "Letzte Übertragung {when}:"
 
+msgid "Last push on change {when}:"
+msgstr "Letzte Übertragung nach Änderung {when}:"
+
 msgid "Last pushed {lastPushed}"
 msgstr "Zuletzt übertragen: {lastPushed}"
 
 msgid "Last Quarter"
 msgstr "Letztes Quartal"
 
+msgid "Last read {lastRead}"
+msgstr "Zuletzt gelesen {lastRead}"
+
 msgid "Last run"
 msgstr "Letzter Durchlauf"
 
 msgid "Last Run"
 msgstr "Letzte Ausführung"
+
+msgid "Last run failed {failedAt}"
+msgstr "Letzter Lauf fehlgeschlagen {failedAt}"
+
+msgid "Last run failed: {runError}"
+msgstr "Letzter Lauf fehlgeschlagen: {runError}"
 
 msgid "Last scheduled push {when}:"
 msgstr "Letzte geplante Übertragung {when}:"
@@ -20126,6 +20144,9 @@ msgstr "NCRs nach Typ"
 msgid "NCRs by type and priority"
 msgstr "NCRs nach Typ und Priorität"
 
+msgid "NCs are sent without their job"
+msgstr "NCs werden ohne ihren Job gesendet"
+
 msgid "Need by"
 msgstr "Benötigt bis"
 
@@ -21441,6 +21462,12 @@ msgstr "Noch keine Meilensteine."
 msgid "No modules found"
 msgstr "Keine Module gefunden"
 
+msgid "No NCs in this list"
+msgstr "Keine NCs in dieser Liste"
+
+msgid "No NCs need attention"
+msgstr "Keine NCs erfordern Aufmerksamkeit"
+
 msgid "No new notifications"
 msgstr "Keine neuen Benachrichtigungen"
 
@@ -21648,9 +21675,6 @@ msgstr "Kein Prozess ausgewählt"
 
 msgid "No production events recorded for this operation yet"
 msgstr "Für diesen Vorgang wurden noch keine Produktionsereignisse aufgezeichnet"
-
-msgid "No production order link in Mount: NCs are sent without their job."
-msgstr "Keine Verknüpfung zu einem Produktionsauftrag in Mount: NCs werden ohne ihren Fertigungsauftrag gesendet."
 
 msgid "No production recorded yet."
 msgstr "Noch keine Produktion aufgezeichnet."
@@ -22137,8 +22161,8 @@ msgstr "Nicht machbar"
 msgid "Not for a company with real books"
 msgstr "Nicht für ein Unternehmen mit echter Buchhaltung"
 
-msgid "Not found in the template: {missingFields}"
-msgstr "In der Vorlage nicht gefunden: {missingFields}"
+msgid "Not found"
+msgstr "Nicht gefunden"
 
 msgid "Not funded"
 msgstr "Nicht finanziert"
@@ -22184,6 +22208,9 @@ msgstr "Nicht qualifiziert"
 msgid "Not reached"
 msgstr "Nicht erreicht"
 
+msgid "Not read yet"
+msgstr "Noch nicht gelesen"
+
 msgid "Not recorded"
 msgstr "Nicht erfasst"
 
@@ -22207,9 +22234,6 @@ msgstr "Nicht geplant — kein durchführbarer Platz. Die gespeicherten Datumsan
 
 msgid "Not sent"
 msgstr "Nicht versendet"
-
-msgid "Not sent or not updated"
-msgstr "Nicht gesendet oder nicht aktualisiert"
 
 msgid "Not sent: {problemReason}"
 msgstr "Nicht gesendet: {problemReason}"
@@ -22310,6 +22334,9 @@ msgstr "Noch ist nichts gelöscht. Es wird gelöscht, sobald einer dieser Admins
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "Nichts ist fällig. Rechnungen werden automatisch erstellt, wenn ein Zeitraum fällig wird."
+
+msgid "Nothing is sent to or read from Mount."
+msgstr "Es wird nichts an Mount gesendet oder von Mount gelesen."
 
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
@@ -22627,6 +22654,9 @@ msgstr "Miet-Tage"
 
 msgid "On-time delivery"
 msgstr "Pünktliche Lieferung"
+
+msgid "On: a record created or changed in Carbon goes to Mount a minute after the last change, or every five minutes while changes keep coming. Off: it goes in the daily push at 02:30 UTC and when you press Run."
+msgstr "Ein: Ein in Carbon angelegter oder geänderter Datensatz geht eine Minute nach der letzten Änderung an Mount, oder alle fünf Minuten, solange weitere Änderungen kommen. Aus: Er geht mit der täglichen Übertragung um 02:30 UTC und wenn Sie auf Ausführen klicken."
 
 msgid "Onboard your agent to Carbon"
 msgstr "Ihren Agenten bei Carbon registrieren"
@@ -25209,6 +25239,9 @@ msgstr "Produktionsausnahmen"
 msgid "Production Lines"
 msgstr "Produktionspositionen"
 
+msgid "Production order"
+msgstr "Fertigungsauftrag"
+
 msgid "Production planning"
 msgstr "Produktionsplanung"
 
@@ -25720,11 +25753,23 @@ msgstr "Lila"
 msgid "Push"
 msgstr "Senden"
 
+msgid "Push customers on change"
+msgstr "Kunden bei Änderung übertragen"
+
 msgid "Push it re-dated to the first open day, keeping the original date in the narration."
 msgstr "Es mit neuem Datum zum ersten offenen Tag verschieben und das ursprüngliche Datum in der Erzählung behalten."
 
+msgid "Push on change"
+msgstr "Bei Änderung übertragen"
+
+msgid "Push parts on change"
+msgstr "Teile bei Änderung übertragen"
+
 msgid "Push record changes to external systems the moment they happen."
 msgstr "Übertragen Sie Datensatzänderungen in dem Moment an externe Systeme, in dem sie auftreten."
+
+msgid "Push suppliers on change"
+msgstr "Lieferanten bei Änderung übertragen"
 
 msgid "Push the journal without the dimension"
 msgstr "Den Buchungssatz ohne die Dimension verbuchen"
@@ -26835,6 +26880,9 @@ msgstr "Ablehnungsdatum"
 
 msgid "Rejected in Mount"
 msgstr "In Mount abgelehnt"
+
+msgid "Rejected in Mount: {status}"
+msgstr "In Mount abgelehnt: {status}"
 
 msgid "Rejected storage unit"
 msgstr "Lagereinheit für abgelehnte Ware"
@@ -28450,6 +28498,9 @@ msgstr "Führen Sie praktische Sitzungen mit Ihren Champions durch"
 msgid "Run ID"
 msgstr "Durchlauf-ID"
 
+msgid "Run it again after the NC template changes in Mount"
+msgstr "Führen Sie es erneut aus, wenn sich die NC-Vorlage in Mount ändert"
+
 msgid "Run month-end close and standard reconciliations"
 msgstr "Monatsabschluss durchführen und standardmäßige Abstimmungen durchführen"
 
@@ -28462,8 +28513,8 @@ msgstr "Zahlungschargen ausführen und Fälligkeitsanalyse verfolgen"
 msgid "Run Period"
 msgstr "Laufzeitraum"
 
-msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr "Führen Sie „NCs einrichten“ auf der Registerkarte „Einstellungen“ aus. Dabei wird die NC-Vorlage von Mount abgeglichen, einschließlich des Hinzufügens der Felder, die Carbon benötigt."
+msgid "Run Set up NCs on the Non-conformances tab first."
+msgstr "Führen Sie zuerst „NCs einrichten“ auf dem Tab „Nichtkonformitäten“ aus."
 
 msgid "Run test"
 msgstr "Test ausführen"
@@ -29710,14 +29761,20 @@ msgstr "Erneut senden"
 msgid "Send all to"
 msgstr "Alle umlagern nach"
 
-msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr "„NCs jetzt senden und lesen“ auf der Registerkarte „Einstellungen“ sendet sie erneut."
+msgid "Send and read NCs now"
+msgstr "NCs jetzt senden und lesen"
+
+msgid "Send and read NCs now on the Actions tab sends it again"
+msgstr "„NCs jetzt senden und lesen“ auf dem Tab „Aktionen“ sendet sie erneut"
 
 msgid "Send error"
 msgstr "Fehler beim Senden"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "Kostenvoranschlag {serviceJobId} senden"
+
+msgid "Send failed"
+msgstr "Senden fehlgeschlagen"
 
 msgid "Send Invite"
 msgstr "Einladung senden"
@@ -29728,8 +29785,14 @@ msgstr "Einladungen senden"
 msgid "Send invoice"
 msgstr "Rechnung senden"
 
-msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr "„NCs an Mount senden“ ist ausgeschaltet. Es wird nichts gesendet oder gelesen, bis die Einstellung eingeschaltet wird."
+msgid "Send NCs"
+msgstr "NCs senden"
+
+msgid "Send NCs to Mount"
+msgstr "NCs an Mount senden"
+
+msgid "Send NCs to Mount is off."
+msgstr "„NCs an Mount senden“ ist ausgeschaltet."
 
 msgid "Send Notifications"
 msgstr "Benachrichtigungen senden"
@@ -29799,9 +29862,14 @@ msgstr "Wird gesendet…"
 
 msgid "Sends records and posted journals to this provider and brings its changes back."
 msgstr "Sendet Datensätze und gebuchte Buchungssätze an diesen Anbieter und holt dessen Änderungen zurück."
+msgid "Sends NCs raised since {since}"
+msgstr "Sendet NCs, die seit {since} erfasst wurden"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Sendet dieses Dokument zur Genehmigung, bevor es aktiv werden kann."
+
+msgid "Sends waiting NCs and reads Mount now, instead of at the next run. Also sends again the NCs Mount refused."
+msgstr "Sendet wartende NCs und liest Mount jetzt statt beim nächsten Lauf. Sendet auch die NCs erneut, die Mount abgelehnt hat."
 
 msgid "Sensor"
 msgstr "Sensor"
@@ -30129,6 +30197,18 @@ msgstr "E-Mail einrichten"
 
 msgid "Set up Email in Integrations first"
 msgstr "Richten Sie zuerst E-Mail unter Integrationen ein"
+
+msgid "Set up failed"
+msgstr "Einrichtung fehlgeschlagen"
+
+msgid "Set up finished"
+msgstr "Einrichtung abgeschlossen"
+
+msgid "Set up NCs"
+msgstr "NCs einrichten"
+
+msgid "Set up NCs reads Mount's NC template and adds the fields Carbon needs. Run it before you turn on Send NCs to Mount."
+msgstr "„NCs einrichten“ liest die NC-Vorlage von Mount und fügt die Felder hinzu, die Carbon braucht. Führen Sie es aus, bevor Sie „NCs an Mount senden“ einschalten."
 
 msgid "Set up the right way"
 msgstr "Richtig einrichten"
@@ -31216,6 +31296,9 @@ msgstr "Beginnen Sie mit"
 
 msgid "Started"
 msgstr "Gestartet"
+
+msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
+msgstr "Gestartet. Wartende NCs gehen innerhalb einer Minute an Mount, und Mount wird gelesen."
 
 msgid "Starting"
 msgstr "Wird gestartet"
@@ -35708,8 +35791,20 @@ msgstr "Aktivieren Sie die integrierten Komponenten"
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "Einschalten, um beim Freigeben jedes Fertigungsauftrags eine Kommissionierliste zu erstellen."
 
+msgid "Turned off push on change"
+msgstr "Übertragung bei Änderung ausgeschaltet"
+
+msgid "Turned off Send NCs to Mount"
+msgstr "„NCs an Mount senden“ ausgeschaltet"
+
 msgid "Turned off sync"
 msgstr "Synchronisierung ausgeschaltet"
+
+msgid "Turned on push on change"
+msgstr "Übertragung bei Änderung eingeschaltet"
+
+msgid "Turned on Send NCs to Mount"
+msgstr "„NCs an Mount senden“ eingeschaltet"
 
 msgid "Turned on sync"
 msgstr "Synchronisierung aktiviert"

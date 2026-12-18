@@ -14,6 +14,7 @@ export { linearSyncFunction, syncIssueFromLinearSchema } from "./linear";
 export { mountNcSweepFunction } from "./mount-nc-sweep";
 export { mountNcSyncFunction } from "./mount-nc-sync";
 export { mountPublishFunction } from "./mount-publish";
+export { mountPublishChangedFunction } from "./mount-publish-changed";
 export { mountSweepFunction } from "./mount-sweep";
 export { oeeSweepFunction } from "./oee-sweep";
 export { oeeDeviceSyncFunction, oeeSyncFunction } from "./oee-sync";

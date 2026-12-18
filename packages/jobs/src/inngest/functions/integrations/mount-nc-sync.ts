@@ -13,6 +13,10 @@
  * event arrives makes that event skip, as every step picks up where the last
  * run stopped. What a person asks for (a retry, a read now) is written before
  * the event is sent, so a skipped event loses nothing.
+ *
+ * A run that fails after its retries records why on the integration, and the
+ * next run that goes through clears it, so the Non-conformances tab says why
+ * Mount stopped being read.
  */
 import { posting } from "@carbon/api/postings.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -24,6 +28,7 @@ import {
   prepareDueMountNcCompletions,
   readMountNcs,
   recordMountNcCompletion,
+  recordMountNcRunError,
   sendNewMountNcs
 } from "@carbon/ee/mount.server";
 import { trigger } from "@carbon/lib/trigger";
@@ -45,6 +50,15 @@ export const mountNcSyncFunction = inngest.createFunction(
     retries: 2,
     concurrency: [MOUNT_COMPANY_CONCURRENCY],
     singleton: { key: "event.data.companyId", mode: "skip" },
+    onFailure: async ({ event, error }) => {
+      const payload = MountNcSyncPayloadSchema.safeParse(event.data.event.data);
+      if (!payload.success) return;
+      await recordMountNcRunError(
+        getCarbonServiceRole(),
+        payload.data.companyId,
+        { message: error.message, at: datetime.timestamp() }
+      );
+    },
     triggers: { event: "carbon/mount-nc-sync" }
   },
   async ({ event, step }) => {
@@ -68,7 +82,10 @@ export const mountNcSyncFunction = inngest.createFunction(
     };
 
     const sent = await step.run("send", () =>
-      withState((ctx, state) => sendNewMountNcs(ctx, state))
+      withState(async (ctx, state) => ({
+        ...(await sendNewMountNcs(ctx, state)),
+        hadRunError: state.metadata.ncRunError != null
+      }))
     );
     if (sent === null) return { enabled: false };
 
@@ -131,9 +148,15 @@ export const mountNcSyncFunction = inngest.createFunction(
       await step.run("notify", () => notify(companyId, notifications));
     }
 
+    if (sent.hadRunError) {
+      await step.run("clear-run-error", () =>
+        recordMountNcRunError(getCarbonServiceRole(), companyId, null)
+      );
+    }
+
     return {
       enabled: true,
-      sent,
+      sent: { sent: sent.sent, failed: sent.failed },
       read: read ? { read: read.read, updated: read.updated } : null,
       due: prepared?.due.length ?? 0,
       completed,

@@ -3847,6 +3847,9 @@ msgstr "परिवर्तन अनुरोध में जोड़ा �
 msgid "Added to the emails sent to customers."
 msgstr "ग्राहकों को भेजे गए ईमेल में जोड़ा जाता है।"
 
+msgid "Added to the template: {added}"
+msgstr "टेम्पलेट में जोड़ा गया: {added}"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "इकाई मूल्य में चुने गए मानों के लिए जोड़ा जाता है, छूट और अधिशुल्क से पहले। जमा के लिए नकारात्मक राशि का उपयोग करें।"
 
@@ -7361,6 +7364,9 @@ msgstr "द्वारा परिवर्तित"
 msgid "Changed for this view only. The item's planning horizon is not updated."
 msgstr "केवल इस दृश्य के लिए बदला गया। आइटम की योजना क्षितिज अपडेट नहीं की गई है।"
 
+msgid "Changed in Mount"
+msgstr "Mount में बदला गया"
+
 #. placeholder {0}: conflict.fields.join(", ")
 msgid "changed live: {0}"
 msgstr "लाइव बदला गया: {0}"
@@ -7951,6 +7957,9 @@ msgstr "समापन निपटान {disposition} मेल नहीं 
 msgid "Closure disposition {disposition} needs a person"
 msgstr "समापन निपटान {disposition} के लिए एक व्यक्ति चाहिए"
 
+msgid "Closure disposition changed in Mount to {now} after Carbon completed it"
+msgstr "Carbon द्वारा पूरा करने के बाद Mount में समापन निपटान {now} में बदला गया"
+
 msgid "Closure disposition without a title"
 msgstr "शीर्षक के बिना समापन निपटान"
 
@@ -8306,9 +8315,6 @@ msgstr "पूरा कर रहा है"
 
 msgid "Completing a job's first operation prints its unit labels."
 msgstr "जॉब के पहले ऑपरेशन को पूर्ण करने पर उसके इकाई लेबल प्रिंट होते हैं।"
-
-msgid "Completing from Mount"
-msgstr "Mount से पूर्ण किया जा रहा है"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "इस प्रशिक्षण को पूरा करने से चयनित कौशल प्रदान किया जाता है या नवीनीकृत होता है।"
@@ -9422,8 +9428,8 @@ msgstr "प्रदाता के डिवाइस सूचीबद्ध
 msgid "Could not load operations"
 msgstr "ऑपरेशन लोड नहीं कर सके"
 
-msgid "Could not load the NCs sent to Mount."
-msgstr "Mount को भेजे गए NC लोड नहीं हो सके।"
+msgid "Could not load the NCs sent to Mount"
+msgstr "Mount को भेजे गए NC लोड नहीं हो सके"
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP से बाहर स्टोरेज यूनिट लोड नहीं हो सकीं। कुछ मार्कर गायब हो सकते हैं।"
@@ -11393,6 +11399,9 @@ msgstr "विशेषता मान हटाया गया"
 
 msgid "Deleted in Mount"
 msgstr "Mount में हटाया गया"
+
+msgid "Deleted in Mount. Carbon no longer sends it."
+msgstr "Mount में हटाया गया। Carbon अब इसे नहीं भेजता।"
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "इस सुधार को हटाने से इसके ऑपरेशन, आइटम और परिणाम मैपिंग हट जाएँगी। जो जॉब पहले से बन चुके हैं, वे अपनी प्रति रखेंगे।"
@@ -16753,9 +16762,6 @@ msgstr "निर्देश कार्यविधि से विरास
 msgid "Integration"
 msgstr "एकीकरण"
 
-msgid "Integration credentials"
-msgstr "एकीकरण प्रमाणपत्र"
-
 msgid "Integration not found"
 msgstr "एकीकरण नहीं मिला"
 
@@ -17938,17 +17944,29 @@ msgstr "अंतिम पुश ({when}) विफल हुआ: {0}"
 msgid "Last push {when}:"
 msgstr "अंतिम पुश {when}:"
 
+msgid "Last push on change {when}:"
+msgstr "बदलाव पर अंतिम पुश {when}:"
+
 msgid "Last pushed {lastPushed}"
 msgstr "अंतिम बार पुश किया गया: {lastPushed}"
 
 msgid "Last Quarter"
 msgstr "पिछली तिमाही"
 
+msgid "Last read {lastRead}"
+msgstr "अंतिम बार पढ़ा गया {lastRead}"
+
 msgid "Last run"
 msgstr "अंतिम रन"
 
 msgid "Last Run"
 msgstr "अंतिम रन"
+
+msgid "Last run failed {failedAt}"
+msgstr "पिछला रन विफल रहा {failedAt}"
+
+msgid "Last run failed: {runError}"
+msgstr "पिछला रन विफल रहा: {runError}"
 
 msgid "Last scheduled push {when}:"
 msgstr "अंतिम निर्धारित पुश {when}:"
@@ -20126,6 +20144,9 @@ msgstr "प्रकार के अनुसार NCR"
 msgid "NCRs by type and priority"
 msgstr "प्रकार और प्राथमिकता के अनुसार NCR"
 
+msgid "NCs are sent without their job"
+msgstr "NC अपने Job के बिना भेजे जाते हैं"
+
 msgid "Need by"
 msgstr "आवश्यकता की तारीख"
 
@@ -21441,6 +21462,12 @@ msgstr "अभी कोई माइलस्टोन नहीं।"
 msgid "No modules found"
 msgstr "कोई मॉड्यूल नहीं मिला"
 
+msgid "No NCs in this list"
+msgstr "इस सूची में कोई NC नहीं"
+
+msgid "No NCs need attention"
+msgstr "किसी NC पर ध्यान देने की ज़रूरत नहीं"
+
 msgid "No new notifications"
 msgstr "कोई नई सूचनाएं नहीं"
 
@@ -21648,9 +21675,6 @@ msgstr "कोई प्रक्रिया चयनित नहीं ह�
 
 msgid "No production events recorded for this operation yet"
 msgstr "इस ऑपरेशन के लिए अभी तक कोई उत्पादन इवेंट दर्ज नहीं किया गया है"
-
-msgid "No production order link in Mount: NCs are sent without their job."
-msgstr "Mount में उत्पादन ऑर्डर का लिंक नहीं है: NC उनके जॉब के बिना भेजे जाते हैं।"
 
 msgid "No production recorded yet."
 msgstr "अभी तक कोई उत्पादन दर्ज नहीं किया गया।"
@@ -22137,8 +22161,8 @@ msgstr "संभव नहीं"
 msgid "Not for a company with real books"
 msgstr "असली खाता-बही वाली कंपनी के लिए नहीं"
 
-msgid "Not found in the template: {missingFields}"
-msgstr "टेम्पलेट में नहीं मिला: {missingFields}"
+msgid "Not found"
+msgstr "नहीं मिला"
 
 msgid "Not funded"
 msgstr "वित्त पोषित नहीं"
@@ -22184,6 +22208,9 @@ msgstr "योग्य नहीं"
 msgid "Not reached"
 msgstr "प्राप्त नहीं"
 
+msgid "Not read yet"
+msgstr "अभी तक नहीं पढ़ा गया"
+
 msgid "Not recorded"
 msgstr "रिकॉर्ड नहीं किया गया"
 
@@ -22207,9 +22234,6 @@ msgstr "शेड्यूल नहीं किया गया — कोई 
 
 msgid "Not sent"
 msgstr "नहीं भेजा गया"
-
-msgid "Not sent or not updated"
-msgstr "नहीं भेजा गया या अद्यतन नहीं हुआ"
 
 msgid "Not sent: {problemReason}"
 msgstr "नहीं भेजा गया: {problemReason}"
@@ -22310,6 +22334,9 @@ msgstr "अभी कुछ भी नहीं हटाया गया है
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "कुछ भी देय नहीं है। जब अवधि आती है, तो चालान स्वचालित रूप से बनाए जाते हैं।"
+
+msgid "Nothing is sent to or read from Mount."
+msgstr "Mount को कुछ नहीं भेजा जाता और Mount से कुछ नहीं पढ़ा जाता।"
 
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
@@ -22627,6 +22654,9 @@ msgstr "किराये पर दिन"
 
 msgid "On-time delivery"
 msgstr "समय पर डिलीवरी"
+
+msgid "On: a record created or changed in Carbon goes to Mount a minute after the last change, or every five minutes while changes keep coming. Off: it goes in the daily push at 02:30 UTC and when you press Run."
+msgstr "चालू: Carbon में बनाया या बदला गया रिकॉर्ड आखिरी बदलाव के एक मिनट बाद Mount को जाता है, या बदलाव आते रहने तक हर पाँच मिनट में। बंद: यह 02:30 UTC के दैनिक पुश में और जब आप चलाएँ दबाते हैं तब जाता है।"
 
 msgid "Onboard your agent to Carbon"
 msgstr "अपने एजेंट को Carbon पर ऑनबोर्ड करें"
@@ -25209,6 +25239,9 @@ msgstr "उत्पादन अपवाद"
 msgid "Production Lines"
 msgstr "उत्पादन पंक्तियाँ"
 
+msgid "Production order"
+msgstr "उत्पादन आदेश"
+
 msgid "Production planning"
 msgstr "उत्पादन योजना"
 
@@ -25720,11 +25753,23 @@ msgstr "बैंगनी"
 msgid "Push"
 msgstr "धकेलें"
 
+msgid "Push customers on change"
+msgstr "बदलाव पर ग्राहक पुश करें"
+
 msgid "Push it re-dated to the first open day, keeping the original date in the narration."
 msgstr "इसे पहले खुले दिन तक पुनः-तारीखित करें, मूल तारीख को विवरण में रखते हुए।"
 
+msgid "Push on change"
+msgstr "बदलाव पर पुश"
+
+msgid "Push parts on change"
+msgstr "बदलाव पर पार्ट्स पुश करें"
+
 msgid "Push record changes to external systems the moment they happen."
 msgstr "रिकॉर्ड परिवर्तनों को बाहरी सिस्टम में तुरंत भेजें जब वे होते हैं।"
+
+msgid "Push suppliers on change"
+msgstr "बदलाव पर आपूर्तिकर्ता पुश करें"
 
 msgid "Push the journal without the dimension"
 msgstr "आयाम के बिना जर्नल पुश करें"
@@ -26835,6 +26880,9 @@ msgstr "अस्वीकृत तारीख"
 
 msgid "Rejected in Mount"
 msgstr "Mount में अस्वीकृत"
+
+msgid "Rejected in Mount: {status}"
+msgstr "Mount में अस्वीकृत: {status}"
 
 msgid "Rejected storage unit"
 msgstr "अस्वीकृत भंडारण इकाई"
@@ -28450,6 +28498,9 @@ msgstr "अपने चैंपियन के साथ व्यावह�
 msgid "Run ID"
 msgstr "रन आईडी"
 
+msgid "Run it again after the NC template changes in Mount"
+msgstr "Mount में NC टेम्पलेट बदलने के बाद इसे फिर से चलाएँ"
+
 msgid "Run month-end close and standard reconciliations"
 msgstr "महीने के अंत का बंद करना और मानक समन्वय चलाएं"
 
@@ -28462,8 +28513,8 @@ msgstr "भुगतान बैच चलाएं और उम्र ट्�
 msgid "Run Period"
 msgstr "रन अवधि"
 
-msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr "सेटिंग्स टैब पर “NC सेट अप करें” चलाएँ। यह Mount के NC टेम्पलेट से मेल खाता है और Carbon के लिए आवश्यक फ़ील्ड जोड़े जाते हैं।"
+msgid "Run Set up NCs on the Non-conformances tab first."
+msgstr "पहले गैर-अनुरूपताएँ टैब पर NC सेट अप करें चलाएँ।"
 
 msgid "Run test"
 msgstr "परीक्षण चलाएं"
@@ -29710,14 +29761,20 @@ msgstr "फिर से भेजें"
 msgid "Send all to"
 msgstr "सभी को भेजें"
 
-msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr "सेटिंग्स टैब पर “अभी NC भेजें और पढ़ें” उन्हें फिर से भेजता है।"
+msgid "Send and read NCs now"
+msgstr "NC अभी भेजें और पढ़ें"
+
+msgid "Send and read NCs now on the Actions tab sends it again"
+msgstr "कार्य टैब पर NC अभी भेजें और पढ़ें इसे फिर से भेजता है"
 
 msgid "Send error"
 msgstr "त्रुटि भेजें"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "अनुमान भेजें {serviceJobId}"
+
+msgid "Send failed"
+msgstr "भेजना विफल"
 
 msgid "Send Invite"
 msgstr "आमंत्रण भेजें"
@@ -29728,8 +29785,14 @@ msgstr "आमंत्रण भेजें"
 msgid "Send invoice"
 msgstr "चालान भेजें"
 
-msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr "NC को Mount पर भेजना बंद है। इसे चालू करने तक न कुछ भेजा जाता है और न पढ़ा जाता है।"
+msgid "Send NCs"
+msgstr "NC भेजें"
+
+msgid "Send NCs to Mount"
+msgstr "Mount को NC भेजें"
+
+msgid "Send NCs to Mount is off."
+msgstr "Mount को NC भेजें बंद है।"
 
 msgid "Send Notifications"
 msgstr "सूचनाएं भेजें"
@@ -29799,9 +29862,14 @@ msgstr "भेजा जा रहा है…"
 
 msgid "Sends records and posted journals to this provider and brings its changes back."
 msgstr "रिकॉर्ड और पोस्ट किए गए जर्नल इस प्रदाता को भेजता है और उसके बदलाव वापस लाता है।"
+msgid "Sends NCs raised since {since}"
+msgstr "{since} से दर्ज NC भेजता है"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"
+
+msgid "Sends waiting NCs and reads Mount now, instead of at the next run. Also sends again the NCs Mount refused."
+msgstr "प्रतीक्षारत NC भेजता है और अगले रन के बजाय अभी Mount पढ़ता है। Mount द्वारा अस्वीकार किए गए NC भी फिर से भेजता है।"
 
 msgid "Sensor"
 msgstr "सेंसर"
@@ -30129,6 +30197,18 @@ msgstr "ईमेल सेट अप करें"
 
 msgid "Set up Email in Integrations first"
 msgstr "पहले एकीकरण में ईमेल सेट अप करें"
+
+msgid "Set up failed"
+msgstr "सेट अप विफल"
+
+msgid "Set up finished"
+msgstr "सेट अप पूरा हुआ"
+
+msgid "Set up NCs"
+msgstr "NC सेट अप करें"
+
+msgid "Set up NCs reads Mount's NC template and adds the fields Carbon needs. Run it before you turn on Send NCs to Mount."
+msgstr "NC सेट अप करें Mount का NC टेम्पलेट पढ़ता है और Carbon को चाहिए वे फ़ील्ड जोड़ता है। Mount को NC भेजें चालू करने से पहले इसे चलाएँ।"
 
 msgid "Set up the right way"
 msgstr "सही तरीके से सेटअप करें"
@@ -31216,6 +31296,9 @@ msgstr "शुरुआत करें"
 
 msgid "Started"
 msgstr "शुरू किया गया"
+
+msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
+msgstr "शुरू हुआ। प्रतीक्षारत NC एक मिनट के भीतर Mount को जाते हैं और Mount पढ़ा जाता है।"
 
 msgid "Starting"
 msgstr "शुरुआत"
@@ -35708,8 +35791,20 @@ msgstr "बिल्ट-इन पीसेस को चालू करें"
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "योजनाबद्ध ऑर्डरों को दस्तावेज़ों में बदलें: किसी सप्ताह के ऑर्डर या निर्माण सुझाव का ऑर्डर देने पर योजनाबद्ध जॉब या योजनाबद्ध क्रय आदेश पंक्तियाँ बनती हैं, और उस सप्ताह के योजनाबद्ध ऑर्डर “परिवर्तित” चिह्नित हो जाते हैं, बनाए गए प्रत्येक जॉब या पंक्ति के लिए एक। यह जारी करें से अलग है, जो योजनाबद्ध जॉब या क्रय आदेश को उसकी अगली स्थिति में ले जाता है।"
 
+msgid "Turned off push on change"
+msgstr "बदलाव पर पुश बंद किया"
+
+msgid "Turned off Send NCs to Mount"
+msgstr "Mount को NC भेजें बंद किया"
+
 msgid "Turned off sync"
 msgstr "सिंक बंद किया"
+
+msgid "Turned on push on change"
+msgstr "बदलाव पर पुश चालू किया"
+
+msgid "Turned on Send NCs to Mount"
+msgstr "Mount को NC भेजें चालू किया"
 
 msgid "Turned on sync"
 msgstr "सिंक चालू किया गया"

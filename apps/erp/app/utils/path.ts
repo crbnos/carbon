@@ -310,6 +310,8 @@ export const path = {
       modelReoptimize: `${api}/model/reoptimize`,
       modelUpload: `${api}/model/upload`,
       mountNcOverview: `${api}/integrations/mount/nc-overview`,
+      mountNcSetup: `${api}/integrations/mount/nc-setup`,
+      mountNcSync: `${api}/integrations/mount/nc-sync`,
       mountNcPanel: (id: string) =>
         generatePath(`${api}/integrations/mount/nc/${id}`),
       mountNcRetry: (id: string) =>

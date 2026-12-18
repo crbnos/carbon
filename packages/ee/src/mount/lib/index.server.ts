@@ -2,6 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+export * from "./change-push";
+export * from "./change-subscriptions";
 export * from "./client";
 export * from "./constants";
 export * from "./errors";

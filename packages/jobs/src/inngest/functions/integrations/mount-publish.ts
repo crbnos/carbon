@@ -7,10 +7,10 @@ import {
   describePublishForNotification,
   MOUNT_ENTITY_TYPES,
   MOUNT_INTEGRATION_ID,
-  MOUNT_PUBLISH_MAX_BATCHES,
   type MountEntityType,
   type MountPublishRecord,
   markMountPublishFailed,
+  mountPublishBatchPlan,
   runMountPublishBatch
 } from "@carbon/ee/mount.server";
 import { trigger } from "@carbon/lib/trigger";
@@ -20,7 +20,8 @@ import { datetime } from "@carbon/utils/datetime";
 import z from "zod";
 /**
  * Mount publish sweep — the "Push customers / suppliers / parts" actions on
- * the Mount integration's detail page, and the daily `mount-sweep`.
+ * the Mount integration's detail page, the daily `mount-sweep`, and push on
+ * change (`mount-publish-changed`).
  *
  * Carbon is the master for all three; Mount is a downstream mirror that is
  * never read back. The sweep finds records Mount is missing or holds stale
@@ -62,7 +63,7 @@ const MountPublishPayloadSchema = z.object({
     .default([...MOUNT_ENTITY_TYPES]),
   userId: z.string().optional(),
   requestId: z.string().optional(),
-  trigger: z.enum(["manual", "schedule"]).default("manual")
+  trigger: z.enum(["manual", "schedule", "change"]).default("manual")
 });
 
 type MountPublishPayload = z.infer<typeof MountPublishPayloadSchema>;
@@ -113,10 +114,11 @@ export const mountPublishFunction = inngest.createFunction(
       startedAt
     };
 
+    const plan = mountPublishBatchPlan(payload.trigger);
     const records: PublishedRecords = [];
     for (const entityType of payload.entityTypes) {
       let last: MountPublishRecord | null = null;
-      for (let batch = 0; batch < MOUNT_PUBLISH_MAX_BATCHES; batch++) {
+      for (let batch = 0; batch < plan.maxBatches; batch++) {
         // The sweep is idempotent, so a retried batch replaying records that
         // already published is harmless.
         const result = await step.run(
@@ -128,7 +130,9 @@ export const mountPublishFunction = inngest.createFunction(
               companyId,
               entityType,
               run,
-              batch
+              batch,
+              limit: plan.size,
+              maxBatches: plan.maxBatches
             })
         );
 
@@ -171,8 +175,8 @@ type PublishedRecords = Array<{
 
 /**
  * Tell the person who pressed Push when the run needs something from them.
- * Scheduled runs notify nobody: the same stuck record would notify every day,
- * and the integration page already shows it.
+ * Scheduled and change runs notify nobody: the same stuck record would notify
+ * on every run, and the integration page already shows it.
  */
 async function notifyPublisher(
   payload: MountPublishPayload,

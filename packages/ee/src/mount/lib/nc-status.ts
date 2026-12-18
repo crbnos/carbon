@@ -3,8 +3,10 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MOUNT_INTEGRATION_ID } from "./constants";
+import { addMinutes } from "./nc-read";
 import {
   MOUNT_NC_ENTITY_TYPE,
   type MountNcLink,
@@ -13,6 +15,12 @@ import {
 
 /** NCs listed per section of the integration's Non-conformances tab. */
 const MOUNT_NC_OVERVIEW_LIMIT = 50;
+
+/**
+ * How long an NC flagged in Mount stays listed. A flag is news a person acts
+ * on once; it stays on the issue page after it leaves the list.
+ */
+const MOUNT_NC_FLAG_LISTED_DAYS = 30;
 
 /** One NC as the Mount panel on the issue page shows it. */
 export type MountNcPanel = {
@@ -34,6 +42,8 @@ export type MountNcOverview = {
   ready: MountNcOverviewRow[];
   waiting: MountNcOverviewRow[];
   problems: MountNcOverviewRow[];
+  /** Rejected, reopened, deleted or given another disposition in Mount. */
+  changed: MountNcOverviewRow[];
   closedWithoutDisposition: number;
 };
 
@@ -73,13 +83,18 @@ export async function getMountNcPanel(
 /**
  * What the integration's Non-conformances tab lists: NCs Mount closed that
  * a person completes, NCs waiting to be completed, NCs not in Mount because
- * a send failed, and how many closes arrived without a disposition.
+ * a send failed, NCs flagged in Mount lately, and how many closes arrived
+ * without a disposition.
  */
 export async function getMountNcOverview(
   client: SupabaseClient<Database>,
   companyId: string
 ): Promise<Read<MountNcOverview>> {
-  const [sent, ready, waiting, problems, withoutDisposition] =
+  const flaggedSince = addMinutes(
+    datetime.timestamp(),
+    -MOUNT_NC_FLAG_LISTED_DAYS * 24 * 60
+  );
+  const [sent, ready, waiting, problems, changed, withoutDisposition] =
     await Promise.all([
       mappings(client, companyId).not("externalId", "is", null).limit(1),
       mappings(client, companyId)
@@ -95,19 +110,29 @@ export async function getMountNcOverview(
         .order("updatedAt", { ascending: false })
         .limit(MOUNT_NC_OVERVIEW_LIMIT),
       mappings(client, companyId)
+        .gte("metadata->flag->>at", flaggedSince)
+        .order("updatedAt", { ascending: false })
+        .limit(MOUNT_NC_OVERVIEW_LIMIT),
+      mappings(client, companyId)
         .eq("metadata->completion->>cause", "noDisposition")
         .limit(1)
     ]);
-  const failed = [sent, ready, waiting, problems, withoutDisposition].find(
-    (result) => result.error
-  );
+  const failed = [
+    sent,
+    ready,
+    waiting,
+    problems,
+    changed,
+    withoutDisposition
+  ].find((result) => result.error);
   if (failed?.error)
     return { data: null, error: new Error(failed.error.message) };
 
   const rows = [
     ...(ready.data ?? []),
     ...(waiting.data ?? []),
-    ...(problems.data ?? [])
+    ...(problems.data ?? []),
+    ...(changed.data ?? [])
   ];
   const ids = [...new Set(rows.map((row) => row.entityId))];
   const ncs = ids.length
@@ -141,6 +166,7 @@ export async function getMountNcOverview(
       ready: toRows(ready.data),
       waiting: toRows(waiting.data),
       problems: toRows(problems.data),
+      changed: toRows(changed.data),
       closedWithoutDisposition: withoutDisposition.count ?? 0
     },
     error: null

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  MOUNT_NC_ACTION_IDS,
+  isMountPushOnChangeEnabled,
   MOUNT_PUBLISH_ACTION_IDS,
   type MountEntityType,
   type MountPublishRecord,
@@ -18,6 +18,7 @@ import { Link } from "react-router";
 import { useDateFormatter } from "~/hooks";
 import { path } from "~/utils/path";
 import type { IntegrationActionState } from "./IntegrationForm";
+import { MountPushOnChangeSwitch } from "./MountPushOnChangeSwitch";
 
 const POLL_INTERVAL_MS = 3000;
 /** How long a Push may wait for its run to start while no other run is busy. */
@@ -30,7 +31,8 @@ const ACTIONS = Object.entries(MOUNT_PUBLISH_ACTION_IDS) as Array<
 
 /**
  * Action states for the Mount integration's Push buttons, read from the run
- * records the publish job keeps on the integration's metadata. While a run is
+ * records the publish job keeps on the integration's metadata, with each
+ * button's push-on-change switch beside it. While a run is
  * starting or running the page revalidates, so the button and the outcome
  * follow the job without a reload.
  */
@@ -63,6 +65,12 @@ export function useMountActionStates(metadata: Record<string, unknown>) {
     actionStates[actionId] = {
       running,
       runningLabel: starting ? <Trans>Starting</Trans> : <Trans>Running</Trans>,
+      control: (
+        <MountPushOnChangeSwitch
+          entityType={entityType}
+          enabled={isMountPushOnChangeEnabled(metadata, entityType)}
+        />
+      ),
       // While a run is starting or running the button's label is the whole
       // story; the outcome shows once it ends.
       detail:
@@ -70,12 +78,6 @@ export function useMountActionStates(metadata: Record<string, unknown>) {
           <MountPublishDetail entityType={entityType} record={record} />
         ) : null
     };
-  }
-
-  // The NC actions finish before they answer, or start a run the page does
-  // not follow: an entry only makes the page read the integration again.
-  for (const actionId of Object.values(MOUNT_NC_ACTION_IDS)) {
-    actionStates[actionId] = {};
   }
 
   useEffect(() => {
@@ -223,6 +225,8 @@ function MountPublishDetail({
         <p className="text-muted-foreground">
           {record.trigger === "schedule" ? (
             <Trans>Last scheduled push {when}:</Trans>
+          ) : record.trigger === "change" ? (
+            <Trans>Last push on change {when}:</Trans>
           ) : (
             <Trans>Last push {when}:</Trans>
           )}{" "}

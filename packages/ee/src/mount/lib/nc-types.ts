@@ -123,11 +123,39 @@ export function readMountNcConfig(metadata: unknown): {
 }
 
 /**
- * The "Send NCs to Mount" switch as the settings form posts it: "true" or
- * "false". Anything else, a missing value above all, is off.
+ * What the NC loop has done so far, for the Non-conformances tab: since when
+ * it sends NCs, and when it last read Mount.
  */
-export function readSwitchValue(value: unknown): boolean {
-  return value === true || value === "true";
+export function readMountNcActivity(metadata: unknown): {
+  sendingSince: string | null;
+  readAt: string | null;
+  runError: MountNcRunError | null;
+} {
+  const record = (metadata ?? {}) as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === "string" ? value : null);
+  const error = (record.ncRunError ?? {}) as Record<string, unknown>;
+  const message = text(error.message);
+  const at = text(error.at);
+  return {
+    sendingSince: text(record.ncStartedAt),
+    readAt: text(record.ncReadAt),
+    runError: message && at ? { message, at } : null
+  };
+}
+
+/** Why the last NC run failed after its retries, until a run goes through. */
+export type MountNcRunError = { message: string; at: string };
+
+/**
+ * Why the Send NCs to Mount switch may not turn on, or null when it may: the
+ * loop needs the matches Set up NCs stores. Turning it off is always allowed.
+ */
+export function mountNcSwitchRefusal(
+  metadata: unknown,
+  turnOn: boolean
+): string | null {
+  if (!turnOn || readMountNcConfig(metadata).config) return null;
+  return "Run Set up NCs on the Non-conformances tab before you turn on Send NCs to Mount";
 }
 
 /**

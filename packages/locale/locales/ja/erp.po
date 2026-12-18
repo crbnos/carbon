@@ -3847,6 +3847,9 @@ msgstr "変更要求に追加されました"
 msgid "Added to the emails sent to customers."
 msgstr "顧客へ送信されるメールに追加されます。"
 
+msgid "Added to the template: {added}"
+msgstr "テンプレートに追加: {added}"
+
 msgid "Added to the unit price for the chosen values, before discounts and markups. Use a negative amount for a credit."
 msgstr "選択値に対する単価への加算で、値引およびマークアップの前に適用されます。クレジットには負の金額を使用してください。"
 
@@ -7361,6 +7364,9 @@ msgstr "変更者"
 msgid "Changed for this view only. The item's planning horizon is not updated."
 msgstr "このビューのみの変更です。品目の計画期間は更新されません。"
 
+msgid "Changed in Mount"
+msgstr "Mount で変更"
+
 #. placeholder {0}: conflict.fields.join(", ")
 msgid "changed live: {0}"
 msgstr "ライブで変更されました: {0}"
@@ -7951,6 +7957,9 @@ msgstr "クローズ時の処置 {disposition} が一致しません"
 msgid "Closure disposition {disposition} needs a person"
 msgstr "クローズ時の処置 {disposition} には担当者が必要です"
 
+msgid "Closure disposition changed in Mount to {now} after Carbon completed it"
+msgstr "Carbon が完了した後、Mount でクローズ処置が {now} に変更されました"
+
 msgid "Closure disposition without a title"
 msgstr "タイトルのないクローズ時の処置"
 
@@ -8306,9 +8315,6 @@ msgstr "完了中"
 
 msgid "Completing a job's first operation prints its unit labels."
 msgstr "製造指図の最初の工程を完了すると、その個品ラベルが印刷されます。"
-
-msgid "Completing from Mount"
-msgstr "Mount から完了中"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "この教育訓練を完了すると、選択されたスキルが付与または更新されます。"
@@ -9422,8 +9428,8 @@ msgstr "プロバイダーのデバイスを取得できませんでした。マ
 msgid "Could not load operations"
 msgstr "工程を読み込むことができませんでした"
 
-msgid "Could not load the NCs sent to Mount."
-msgstr "Mount に送信した NC を読み込めませんでした。"
+msgid "Could not load the NCs sent to Mount"
+msgstr "Mount に送信した NC を読み込めませんでした"
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP対象外の保管場所を読み込めませんでした。表示が欠けている可能性があります。"
@@ -11393,6 +11399,9 @@ msgstr "属性値を削除"
 
 msgid "Deleted in Mount"
 msgstr "Mount で削除済"
+
+msgid "Deleted in Mount. Carbon no longer sends it."
+msgstr "Mount で削除されました。Carbon はこれ以上送信しません。"
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "この補正を削除すると、その工程、部品、結果の割り当ても削除されます。作成済みの製造指図は独自のコピーを保持します。"
@@ -16753,9 +16762,6 @@ msgstr "手順は手順書から継承されています。"
 msgid "Integration"
 msgstr "連携"
 
-msgid "Integration credentials"
-msgstr "連携認証情報"
-
 msgid "Integration not found"
 msgstr "連携が見つかりません"
 
@@ -17938,17 +17944,29 @@ msgstr "前回の{when}の送信は失敗しました: {0}"
 msgid "Last push {when}:"
 msgstr "最後のプッシュ {when}:"
 
+msgid "Last push on change {when}:"
+msgstr "変更時の最後のプッシュ {when}:"
+
 msgid "Last pushed {lastPushed}"
 msgstr "最終プッシュ: {lastPushed}"
 
 msgid "Last Quarter"
 msgstr "前四半期"
 
+msgid "Last read {lastRead}"
+msgstr "最終読み取り {lastRead}"
+
 msgid "Last run"
 msgstr "最後の実行"
 
 msgid "Last Run"
 msgstr "最終実行"
+
+msgid "Last run failed {failedAt}"
+msgstr "前回の実行が失敗しました {failedAt}"
+
+msgid "Last run failed: {runError}"
+msgstr "前回の実行が失敗しました: {runError}"
 
 msgid "Last scheduled push {when}:"
 msgstr "最後にスケジュールされたプッシュ {when}:"
@@ -20126,6 +20144,9 @@ msgstr "タイプ別NCR"
 msgid "NCRs by type and priority"
 msgstr "種類と優先度別のNCR"
 
+msgid "NCs are sent without their job"
+msgstr "NC はジョブなしで送信されます"
+
 msgid "Need by"
 msgstr "必要日"
 
@@ -21441,6 +21462,12 @@ msgstr "まだマイルストーンはありません"
 msgid "No modules found"
 msgstr "モジュールが見つかりません"
 
+msgid "No NCs in this list"
+msgstr "この一覧に NC はありません"
+
+msgid "No NCs need attention"
+msgstr "対応が必要な NC はありません"
+
 msgid "No new notifications"
 msgstr "新しい通知はありません"
 
@@ -21648,9 +21675,6 @@ msgstr "プロセスが選択されていません"
 
 msgid "No production events recorded for this operation yet"
 msgstr "この操作で記録された生産イベントはまだありません"
-
-msgid "No production order link in Mount: NCs are sent without their job."
-msgstr "Mount に生産指図の連携がありません: NC は製造指図なしで送信されます。"
 
 msgid "No production recorded yet."
 msgstr "生産がまだ記録されていません。"
@@ -22137,8 +22161,8 @@ msgstr "実現不可能"
 msgid "Not for a company with real books"
 msgstr "実際の帳簿を持つ会社には使用しないでください"
 
-msgid "Not found in the template: {missingFields}"
-msgstr "テンプレートに見つかりません: {missingFields}"
+msgid "Not found"
+msgstr "見つかりません"
 
 msgid "Not funded"
 msgstr "未資金化"
@@ -22184,6 +22208,9 @@ msgstr "適格外"
 msgid "Not reached"
 msgstr "未到達"
 
+msgid "Not read yet"
+msgstr "まだ読み取っていません"
+
 msgid "Not recorded"
 msgstr "記録されていません"
 
@@ -22207,9 +22234,6 @@ msgstr "スケジュール未定 — 実行可能なスロットがありませ�
 
 msgid "Not sent"
 msgstr "未送信"
-
-msgid "Not sent or not updated"
-msgstr "未送信または未更新"
 
 msgid "Not sent: {problemReason}"
 msgstr "未送信: {problemReason}"
@@ -22310,6 +22334,9 @@ msgstr "まだ削除されていません。次の管理者のいずれかが承
 
 msgid "Nothing is due. Invoices are created automatically when a period comes due."
 msgstr "期限が来ていません。期間が到来すると請求書が自動作成されます。"
+
+msgid "Nothing is sent to or read from Mount."
+msgstr "Mount への送信も Mount からの読み取りも行われません。"
 
 #. placeholder {0}: formatQuantity(data.targetQuantity)
 msgid "Nothing is short for {0}"
@@ -22627,6 +22654,9 @@ msgstr "レンタル中日数"
 
 msgid "On-time delivery"
 msgstr "オンタイム配送"
+
+msgid "On: a record created or changed in Carbon goes to Mount a minute after the last change, or every five minutes while changes keep coming. Off: it goes in the daily push at 02:30 UTC and when you press Run."
+msgstr "オン：Carbon で作成または変更されたレコードは、最後の変更から 1 分後、または変更が続く間は 5 分ごとに Mount に送られます。オフ：毎日 02:30 UTC のプッシュと、実行を押したときに送られます。"
 
 msgid "Onboard your agent to Carbon"
 msgstr "エージェントを Carbon にオンボード"
@@ -25209,6 +25239,9 @@ msgstr "生産の例外"
 msgid "Production Lines"
 msgstr "生産明細"
 
+msgid "Production order"
+msgstr "製造指図"
+
 msgid "Production planning"
 msgstr "生産計画"
 
@@ -25720,11 +25753,23 @@ msgstr "紫"
 msgid "Push"
 msgstr "プッシュ"
 
+msgid "Push customers on change"
+msgstr "変更時に顧客をプッシュ"
+
 msgid "Push it re-dated to the first open day, keeping the original date in the narration."
 msgstr "元の日付を説明に保持しながら、最初の開いている日に再日付してプッシュする"
 
+msgid "Push on change"
+msgstr "変更時にプッシュ"
+
+msgid "Push parts on change"
+msgstr "変更時に部品をプッシュ"
+
 msgid "Push record changes to external systems the moment they happen."
 msgstr "レコードの変更が発生した直後に社外システムにプッシュします。"
+
+msgid "Push suppliers on change"
+msgstr "変更時にサプライヤーをプッシュ"
 
 msgid "Push the journal without the dimension"
 msgstr "ディメンションなしで仕訳を転記する"
@@ -26835,6 +26880,9 @@ msgstr "却下日"
 
 msgid "Rejected in Mount"
 msgstr "Mount で却下済"
+
+msgid "Rejected in Mount: {status}"
+msgstr "Mount で却下: {status}"
 
 msgid "Rejected storage unit"
 msgstr "却下品保管ユニット"
@@ -28450,6 +28498,9 @@ msgstr "チャンピオンとのハンズオンセッションを実施する"
 msgid "Run ID"
 msgstr "実行ID"
 
+msgid "Run it again after the NC template changes in Mount"
+msgstr "Mount で NC テンプレートを変更したら再実行してください"
+
 msgid "Run month-end close and standard reconciliations"
 msgstr "月末クローズと標準的な照合を実行"
 
@@ -28462,8 +28513,8 @@ msgstr "支払いバッチを実行し、経過期間を追跡する"
 msgid "Run Period"
 msgstr "実行期間"
 
-msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr "設定タブで「NC をセットアップ」を実行してください。Mount の NC テンプレートと照合し、Carbon に必要なフィールドを追加します。"
+msgid "Run Set up NCs on the Non-conformances tab first."
+msgstr "先に「不適合」タブで「NC を設定」を実行してください。"
 
 msgid "Run test"
 msgstr "テストを実行"
@@ -29710,14 +29761,20 @@ msgstr "再送信"
 msgid "Send all to"
 msgstr "すべてを次へ移動"
 
-msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr "設定タブの「今すぐ NC を送信・読み取り」は再送信します。"
+msgid "Send and read NCs now"
+msgstr "NC を今すぐ送信して読み取る"
+
+msgid "Send and read NCs now on the Actions tab sends it again"
+msgstr "「アクション」タブの「NC を今すぐ送信して読み取る」で再送信します"
 
 msgid "Send error"
 msgstr "送信エラー"
 
 msgid "Send Estimate {serviceJobId}"
 msgstr "見積を送信 {serviceJobId}"
+
+msgid "Send failed"
+msgstr "送信失敗"
 
 msgid "Send Invite"
 msgstr "招待を送信"
@@ -29728,8 +29785,14 @@ msgstr "招待を送信"
 msgid "Send invoice"
 msgstr "請求書を送信"
 
-msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr "Mount への NC 送信はオフです。オンにするまで送信も読み取りも行われません。"
+msgid "Send NCs"
+msgstr "NC を送信"
+
+msgid "Send NCs to Mount"
+msgstr "NC を Mount に送信"
+
+msgid "Send NCs to Mount is off."
+msgstr "「NC を Mount に送信」はオフです。"
 
 msgid "Send Notifications"
 msgstr "通知を送信"
@@ -29799,9 +29862,14 @@ msgstr "送信中…"
 
 msgid "Sends records and posted journals to this provider and brings its changes back."
 msgstr "レコードと転記済みの仕訳をこのプロバイダーに送信し、変更を取り込みます。"
+msgid "Sends NCs raised since {since}"
+msgstr "{since} 以降に登録された NC を送信します"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "この文書を有効にする前に承認用に送信します。"
+
+msgid "Sends waiting NCs and reads Mount now, instead of at the next run. Also sends again the NCs Mount refused."
+msgstr "待機中の NC を送信し、次回の実行を待たずに今すぐ Mount を読み取ります。Mount が拒否した NC も再送信します。"
 
 msgid "Sensor"
 msgstr "センサー"
@@ -30129,6 +30197,18 @@ msgstr "Email を設定"
 
 msgid "Set up Email in Integrations first"
 msgstr "まず連携で Email を設定してください"
+
+msgid "Set up failed"
+msgstr "設定に失敗しました"
+
+msgid "Set up finished"
+msgstr "設定が完了しました"
+
+msgid "Set up NCs"
+msgstr "NC を設定"
+
+msgid "Set up NCs reads Mount's NC template and adds the fields Carbon needs. Run it before you turn on Send NCs to Mount."
+msgstr "「NC を設定」は Mount の NC テンプレートを読み取り、Carbon に必要なフィールドを追加します。「NC を Mount に送信」をオンにする前に実行してください。"
 
 msgid "Set up the right way"
 msgstr "正しい方法でセットアップ"
@@ -31216,6 +31296,9 @@ msgstr "まず"
 
 msgid "Started"
 msgstr "開始"
+
+msgid "Started. Waiting NCs go to Mount and Mount is read within a minute."
+msgstr "開始しました。待機中の NC は 1 分以内に Mount に送られ、Mount が読み取られます。"
 
 msgid "Starting"
 msgstr "開始中"
@@ -35708,8 +35791,20 @@ msgstr "組み込み機能をオンにする"
 msgid "Turn planned orders into documents: ordering a week's Order or Make suggestion creates Planned jobs or Planned purchase order lines and marks that week's planned orders Converted, one per job or line created. Not the same as Release, which moves a Planned job or purchase order to its next status."
 msgstr "有効にすると、製造指図のリリース時に製造指図ごとにピッキングリストを1つ作成します。"
 
+msgid "Turned off push on change"
+msgstr "変更時のプッシュをオフにしました"
+
+msgid "Turned off Send NCs to Mount"
+msgstr "「NC を Mount に送信」をオフにしました"
+
 msgid "Turned off sync"
 msgstr "同期がオフになりました"
+
+msgid "Turned on push on change"
+msgstr "変更時のプッシュをオンにしました"
+
+msgid "Turned on Send NCs to Mount"
+msgstr "「NC を Mount に送信」をオンにしました"
 
 msgid "Turned on sync"
 msgstr "同期をオンにしました"
