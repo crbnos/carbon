@@ -243,3 +243,33 @@ export function batchRequiredScanMessage(
     )
     .join("; ")}`;
 }
+
+export type JobCompletionScanMaterial = {
+  itemId: string;
+  estimatedQuantity: number | null;
+  quantityIssued: number | null;
+};
+
+/**
+ * The serial and batch materials of a job that a job-level completion of
+ * `quantityComplete` would leave unissued. `materials` are the job's tracked
+ * materials that `backflush_job_materials` would otherwise take for that
+ * quantity; it prorates each to `estimatedQuantity × quantityComplete /
+ * jobQuantity` and skips tracked ones, so they must already be issued.
+ */
+export function jobCompletionScanShortfall<
+  T extends JobCompletionScanMaterial
+>(args: {
+  materials: T[];
+  jobQuantity: number;
+  quantityComplete: number;
+}): { material: T; issued: number; required: number }[] {
+  const { materials, jobQuantity, quantityComplete } = args;
+  if (jobQuantity <= 0) return [];
+  const ratio = quantityComplete / jobQuantity;
+  return materials.flatMap((material) => {
+    const issued = round(material.quantityIssued ?? 0);
+    const required = round((material.estimatedQuantity ?? 0) * ratio);
+    return issued < required ? [{ material, issued, required }] : [];
+  });
+}

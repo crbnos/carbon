@@ -18,6 +18,15 @@ Until you pick a record, the preview prints sample data that fills nearly every 
 
 Terms are edited on their own block. A record's notes belong to the record, so a template only sets their heading. The company name and address come from the company record; the Header only chooses whether they print. The header prints the company details left aligned, next to the logo.
 
+## Job traveler
+
+The Operations block of the Job Traveler template has two switches:
+
+- **Show work instructions** prints each operation's work instructions and procedure steps under it.
+- **Show QR codes** prints the codes an operator scans in the MES, under **Actions** on each operation. It is on by default. An in-house operation prints **Setup** and **Machine** when it has that kind of time, **Labor** when it has labor time or no time at all, and always **Complete**. Each start code starts that kind of time, and **Complete** completes the operation. An Outside Processing operation prints only **Complete**, and a batched operation prints one **Open in MES** code instead.
+
+Turn **Show QR codes** off when your shop doesn't scan travelers. The Actions row goes away, and a batched operation still prints its batch and how to run it.
+
 ## Language and formats
 
 A document prints its dates and numbers the same way for everyone, whatever the language of the browser that opens it. Three settings decide how:
@@ -64,6 +73,8 @@ What you do not change keeps following the template, including words or hidden f
 On a [production record](/docs/reference/production-record), no value can change: the record is evidence, so every value prints as recorded.
 
 A revision of a quote starts with the same changes as the quote it revises. A record converted to another document starts clean.
+
+A [rental agreement](/docs/reference/rental-agreements#invoice-document) has **"Edit invoice document"** in its header menu instead. It edits the sales invoice template for every invoice the agreement drafts from then on, and each new invoice starts with a copy of it. On a rent line, the wording you type for a unit prints on each of that unit's rent lines, with the period below it. The Issue Date and Due Date are fixed on this edit.
 
 <AgentContext>
 Stored in `documentTemplate` (one per document type per company) and `documentEdit` (one per record). The company's language and formats are `companySettings.language`, `dateFormat` and `numberFormat`, set with `settings_updateCompanyFormats`; a template's and a document's own are in `settings.formats`, which holds only the keys set there. See `packages/documents/docs/document-template-customizer.md`.

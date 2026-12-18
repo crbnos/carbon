@@ -18,6 +18,7 @@ import RentalAgreementsTable from "./RentalAgreementsTable";
 import RentalAgreementSummary from "./RentalAgreementSummary";
 import RentalBillingPeriods from "./RentalBillingPeriods";
 import RentalDeposits from "./RentalDeposits";
+import RentalInvoices from "./RentalInvoices";
 import {
   LeaseClassificationOverrideModal,
   LeaseClassificationPanel,
@@ -25,7 +26,6 @@ import {
   RentalCommencementPreview,
   resolveLineLeaseClassification
 } from "./RentalLeaseClassification";
-import RentalNextInvoice from "./RentalNextInvoice";
 import RentalSetupSteps, {
   rentalAgreementSetupSteps,
   useRentalTermSave
@@ -59,7 +59,7 @@ export {
   RentalBillingPeriods,
   RentalCommencementPreview,
   RentalDeposits,
-  RentalNextInvoice,
+  RentalInvoices,
   RentalSetupSteps,
   RentalStatus,
   RentalUnitsGrid,

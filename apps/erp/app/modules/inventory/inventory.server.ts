@@ -5082,8 +5082,8 @@ export const scanKanban = defineServiceFn({
     }
 
     /** No one at a kanban card can choose a purchase order, so unlike
-     *  `releaseJobs` a supplier's newest Draft PO is reused rather than a
-     *  blocker. */
+     *  `releaseJobs` the supplier's newest Draft or Planned Outside Processing
+     *  PO in its currency is reused rather than a blocker. */
     async function releaseKanbanJob(
       jobId: string,
       locationId: string
@@ -5097,7 +5097,8 @@ export const scanKanban = defineServiceFn({
       const readiness = await getJobReleaseReadiness(
         serviceRole,
         [jobId],
-        companyId
+        companyId,
+        serviceRole
       );
       const ready = readiness.data?.jobs[0];
       if (job.error || readiness.error || !ready) {

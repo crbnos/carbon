@@ -713,13 +713,21 @@ function WatermarkConfig({ block }: { block: WatermarkBlock }) {
 }
 
 function OperationsConfig({ block }: { block: OperationsBlock }) {
+  const { t } = useLingui();
   const { updateBlock } = useDocumentTemplate();
   return (
-    <ToggleRow
-      label="Show work instructions"
-      checked={block.showWorkInstructions ?? false}
-      onChange={(v) => updateBlock(block.id, { showWorkInstructions: v })}
-    />
+    <div className="flex flex-col gap-3">
+      <ToggleRow
+        label={t`Show work instructions`}
+        checked={block.showWorkInstructions ?? false}
+        onChange={(v) => updateBlock(block.id, { showWorkInstructions: v })}
+      />
+      <ToggleRow
+        label={t`Show QR codes`}
+        checked={block.showQrCodes ?? true}
+        onChange={(v) => updateBlock(block.id, { showQrCodes: v })}
+      />
+    </div>
   );
 }
 

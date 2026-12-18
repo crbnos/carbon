@@ -7,6 +7,7 @@ import {
   batchRequiredScanMessage,
   firstOpenOperationIds,
   issuedByJobMaterial,
+  jobCompletionScanShortfall,
   netTrackedInputs,
   type RequiredScanMaterial,
   requiredScanMessage,
@@ -219,5 +220,51 @@ describe("batchRequiredScanMessage", () => {
     expect(
       batchRequiredScanMessage([{ label: "J000001", rows: [] }])
     ).toBeNull();
+  });
+});
+
+describe("jobCompletionScanShortfall", () => {
+  const line = (estimatedQuantity: number, quantityIssued: number) => ({
+    itemId: "item_1",
+    estimatedQuantity,
+    quantityIssued
+  });
+
+  it("refuses a full completion with a tracked line unissued", () => {
+    expect(
+      jobCompletionScanShortfall({
+        materials: [line(4, 0)],
+        jobQuantity: 2,
+        quantityComplete: 2
+      })
+    ).toEqual([{ material: line(4, 0), issued: 0, required: 4 }]);
+  });
+
+  it("prorates to the completed share of the job", () => {
+    const materials = [line(10, 5)];
+    expect(
+      jobCompletionScanShortfall({
+        materials,
+        jobQuantity: 4,
+        quantityComplete: 2
+      })
+    ).toEqual([]);
+    expect(
+      jobCompletionScanShortfall({
+        materials,
+        jobQuantity: 4,
+        quantityComplete: 3
+      })
+    ).toEqual([{ material: materials[0], issued: 5, required: 7.5 }]);
+  });
+
+  it("holds nothing back on a job with no quantity", () => {
+    expect(
+      jobCompletionScanShortfall({
+        materials: [line(1, 0)],
+        jobQuantity: 0,
+        quantityComplete: 1
+      })
+    ).toEqual([]);
   });
 });

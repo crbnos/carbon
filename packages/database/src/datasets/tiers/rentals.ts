@@ -66,6 +66,7 @@ export async function seedRentalAgreements(ctx: Ctx): Promise<void> {
       rentalAgreementId,
       status: spec.status,
       customerId,
+      customerReference: spec.customerReference ?? null,
       customerLocationId: need(
         ctx.refs.misc,
         `cloc:${spec.customer}`,

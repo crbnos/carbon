@@ -6,6 +6,7 @@ import type { Database } from "@carbon/database";
 import { anyOf, type PageGate } from "@carbon/database/access";
 import {
   quoteStatus,
+  rentalAgreementStatus,
   salesOrderStatus,
   salesReturnOrderStatus,
   salesRfqStatus
@@ -1609,6 +1610,12 @@ export const rentalAgreementStatuses = [
   "Cancelled"
 ] as const;
 
+export function isRentalAgreementLocked(
+  status: string | null | undefined
+): boolean {
+  return rentalAgreementStatus.is("locked", status);
+}
+
 export const rentalAgreementLineStatuses = [
   "Pending",
   "On Rent",
@@ -1639,7 +1646,9 @@ export const rentalEarlyInvoiceValidator = z.object({
   periods: zfd.numeric(z.number().int().min(0)),
   /** The preview's first period, so a resubmit cannot bill later periods.
    *  Drafting refuses periods > 0 without it; the preview reads none. */
-  fromPeriodStart: zfd.text(z.string().optional())
+  fromPeriodStart: zfd.text(z.string().optional()),
+  /** "false" leaves it a draft a person posts; the dialog always sends it. */
+  schedule: zfd.checkbox({ trueValue: "true" })
 });
 
 /** A rental unit's rate frequency: what one unit of its `rate` buys. */
@@ -1679,6 +1688,8 @@ export const rentalAgreementValidator = z
     id: zfd.text(z.string().optional()),
     rentalAgreementId: zfd.text(z.string().optional()),
     customerId: z.string().min(1, { message: "Customer is required" }),
+    /** The customer's PO: every invoice drafted copies it. */
+    customerReference: zfd.text(z.string().trim().max(255).optional()),
     customerLocationId: zfd.text(z.string().optional()),
     /** The primary contact: the contact on every invoice drafted. */
     customerContactId: zfd.text(z.string().optional()),
@@ -1938,6 +1949,7 @@ export const contractTermFields = [
  */
 export const rentalTermFields = [
   "customerId",
+  "customerReference",
   "customerLocationId",
   "salesPersonId",
   "locationId",
