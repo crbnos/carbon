@@ -13,7 +13,7 @@
 // spider: the job then needs a replacement scanned in at the station, as for
 // a part inside a kit serial. Every MES view lists these and the scrapJobPart
 // posting checks against them. The water spider brings a replacement unless
-// the operator chooses the shelf, which only a flagged, untracked part allows
+// the operator chooses the shelf, which only a flagged part allows
 // (`shelfReplacementAllowed`).
 
 import type { Kysely, KyselyDatabase } from "./client.ts";
@@ -27,8 +27,8 @@ export type ScrappablePart = {
   perKit: number | null;
   /** How many the job plans to use on this material. */
   quantity: number;
-  /** A serial- or batch-tracked part of a kit, listed by count. */
-  isTracked: boolean;
+  /** A serial- or batch-tracked part of a kit, listed by count; null if untracked. */
+  trackingType: "Serial" | "Batch" | null;
   /** The item lets the operator take its replacement from the shelf. */
   operatorPicksScrapReplacement: boolean;
 };
@@ -203,7 +203,7 @@ export async function getScrappableParts(
       name: part.name ?? "",
       thumbnailPath: part.thumbnailPath ?? null,
       perKit: Number(part.perKit),
-      isTracked: part.itemTrackingType !== "Inventory",
+      trackingType: trackingTypeOf(part.itemTrackingType),
       operatorPicksScrapReplacement: part.operatorPicksScrapReplacement
     });
     partsByKit.set(part.kitItemId!, list);
@@ -279,7 +279,9 @@ export async function getScrappableParts(
           ? (partsByKit.get(m.itemId!) ?? [])
               // A tracked part whose serial or batch was recorded in the kit
               // is scrapped by that serial or batch, not by count.
-              .filter((part) => !part.isTracked || !recorded?.has(part.itemId))
+              .filter(
+                (part) => !part.trackingType || !recorded?.has(part.itemId)
+              )
               .map((part) => ({
                 ...part,
                 quantity: (part.perKit ?? 1) * planned
@@ -293,7 +295,7 @@ export async function getScrappableParts(
                   thumbnailPath: m.thumbnailPath ?? null,
                   perKit: null,
                   quantity: planned,
-                  isTracked: false,
+                  trackingType: null,
                   operatorPicksScrapReplacement: m.operatorPicksScrapReplacement
                 }
               ]
@@ -403,15 +405,34 @@ async function consumedEntities(
     );
 }
 
+const trackingTypeOf = (itemTrackingType: string | null) =>
+  itemTrackingType === "Serial" || itemTrackingType === "Batch"
+    ? itemTrackingType
+    : null;
+
 /**
  * Whether the operator may take a scrapped part's replacement from the shelf:
- * only for an item flagged to allow it, and never for a serial or batch part,
- * whose replacement the water spider brings to be scanned in.
+ * only for an item flagged to allow it. An untracked part is scrapped by
+ * count. A batch used on the unit is scrapped by its number, and the operator
+ * names the batch they took, which is issued to the unit from its bin. Serials,
+ * parts inside a kit serial and tracked parts counted out of a kit are brought
+ * by the water spider.
  */
-export const shelfReplacementAllowed = (part: {
-  operatorPicksScrapReplacement: boolean;
-  isTracked: boolean;
-}) => part.operatorPicksScrapReplacement && !part.isTracked;
+export const shelfReplacementAllowed = (
+  unit:
+    | Pick<ScrappablePart, "operatorPicksScrapReplacement" | "trackingType">
+    | Pick<
+        ScrappableEntity,
+        | "operatorPicksScrapReplacement"
+        | "trackingType"
+        | "trackedEntityId"
+        | "kitReadableId"
+      >
+) =>
+  unit.operatorPicksScrapReplacement &&
+  ("trackedEntityId" in unit
+    ? unit.trackingType === "Batch" && unit.kitReadableId === null
+    : unit.trackingType === null);
 
 /** One part of the operation, however many of its materials use it. */
 export type ScrappableGroup = {
@@ -427,7 +448,7 @@ export type ScrappableGroup = {
   /** The materials a scrap by count can book against; empty if by serial or batch. */
   materialIds: string[];
   /** A serial or batch part of a kit scrapped by count: its replacement is scanned in. */
-  isTracked: boolean;
+  trackingType: "Serial" | "Batch" | null;
   /** The item lets the operator take its replacement from the shelf. */
   operatorPicksScrapReplacement: boolean;
   tracked: (ScrappableEntity & { materialId: string })[];
@@ -467,7 +488,7 @@ export function groupScrappableParts(
             ? { readableId: material.readableId, perKit: item.perKit }
             : null,
           materialIds: [],
-          isTracked: false,
+          trackingType: null,
           operatorPicksScrapReplacement: item.operatorPicksScrapReplacement,
           tracked: []
         };
@@ -479,7 +500,7 @@ export function groupScrappableParts(
       const group = groupOf(part);
       group.quantity += part.quantity;
       group.materialIds.push(material.id);
-      if (part.isTracked) group.isTracked = true;
+      if (part.trackingType) group.trackingType = part.trackingType;
     }
     for (const entity of material.tracked) {
       const group = groupOf({

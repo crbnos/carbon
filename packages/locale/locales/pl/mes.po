@@ -59,6 +59,10 @@ msgstr "{0} · Zestaw {1}"
 msgid "{0} ago"
 msgstr "{0} temu"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "Dostępne: {0}"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Wyświetlanie bieżącej pracy: {0}"
@@ -70,6 +74,10 @@ msgstr "{0} klientów"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} niezgodnych"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} za {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +679,18 @@ msgstr "Numer partii jest wymagany"
 msgid "Batch quantity"
 msgstr "Ilość partii produkcyjnej"
 
+msgid "Batch taken for {replaced}"
+msgstr "Partia pobrana za {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Partia do cofnięcia wydania {0}"
 
 msgid "batch total"
 msgstr "razem partia produkcyjna"
+
+msgid "Batch you took"
+msgstr "Pobrana partia"
 
 msgid "Below the lower limit"
 msgstr "Poniżej dolnej granicy"
@@ -3356,6 +3370,9 @@ msgstr "Skanuj lub wprowadź identyfikator jednostki śledzonej, numer seryjny l
 msgid "Scan or enter tracking number"
 msgstr "Skanuj lub wpisz numer śledzenia"
 
+msgid "Scan or pick the batch"
+msgstr "Zeskanuj lub wybierz partię"
+
 msgid "Scan or search serial number..."
 msgstr "Skanuj lub wyszukaj numer seryjny..."
 
@@ -3367,6 +3384,9 @@ msgstr "Skan odebrany"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Skanuj etykietę partii produkcyjnej każdej partii, którą pobierasz"
+
+msgid "Scan the batch you took"
+msgstr "Zeskanuj pobraną partię"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Zeskanuj pojemnik, z którego go bierzesz, lub wybierz go poniżej."

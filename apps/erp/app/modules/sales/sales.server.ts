@@ -620,7 +620,7 @@ export const attachSalesRfqFile = defineServiceFn({
 
     let lineId = input.lineId;
     if (!lineId) {
-      const inserted = await service.upsertSalesRFQLine(client, {
+      const inserted = await service.insertSalesRFQLine(client, {
         salesRfqId: input.salesRfqId,
         customerPartId: input.customerPartId,
         quantity: [1],
@@ -10703,7 +10703,7 @@ export const createSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.insertSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forCreate()
       )
@@ -10742,7 +10742,7 @@ export const updateSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.updateSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )
