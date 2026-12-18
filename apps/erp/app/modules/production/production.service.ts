@@ -3869,7 +3869,12 @@ export async function getJobTrackedEntitiesPreview(
 
 /** Materialize the state once so the candidate rows and confirmation identify
  * the same receipt. The route reads the ledger and hold explanations alongside
- * it in a repeatable-read transaction. */
+ * it in a repeatable-read transaction.
+ *
+ * Each action confirms its own hash. `receiptPreview` is the Complete dialog's
+ * (`completeJob`): it does not follow what the final operations report.
+ * `earlyReceiptPreview` is the Receive dialog's (`receiveJobOutput`): it does.
+ * `tracking` is the state the second covers, which holds the first's. */
 export async function getJobReceiptPreview(
   db: Kysely<KyselyDatabase>,
   jobId: string,
@@ -3878,12 +3883,15 @@ export async function getJobReceiptPreview(
   const result = await sql<{
     tracking: JobReceiptTracking;
     receiptPreview: string;
+    earlyReceiptPreview: string;
   }>`
     WITH preview AS MATERIALIZED (
-      SELECT util.job_receipt_preview_state(${jobId}, ${companyId}) AS state
+      SELECT util.job_receipt_preview_state(${jobId}, ${companyId}) AS complete,
+             util.job_early_receipt_preview_state(${jobId}, ${companyId}) AS early
     )
-    SELECT state AS tracking, md5(state::text) AS "receiptPreview"
-    FROM preview WHERE state IS NOT NULL
+    SELECT early AS tracking, md5(complete::text) AS "receiptPreview",
+           md5(early::text) AS "earlyReceiptPreview"
+    FROM preview WHERE complete IS NOT NULL AND early IS NOT NULL
   `.execute(db);
   const preview = result.rows[0];
   if (!preview) return undefined;

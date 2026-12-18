@@ -372,7 +372,8 @@ export type JobSerialUnit = {
   finishedAtTerminal?: boolean;
 };
 
-/** Fields used by the dialog from util.job_receipt_preview_state. */
+/** Fields used by the dialogs from util.job_early_receipt_preview_state, which
+ * holds util.job_receipt_preview_state (the Complete dialog's part). */
 export type JobReceiptTracking = {
   itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
   itemId: string;
