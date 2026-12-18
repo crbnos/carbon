@@ -59,6 +59,10 @@ msgstr "{0} · Satz {1}"
 msgid "{0} ago"
 msgstr "vor {0}"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} verfügbar"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Anzeige der aktuellen Arbeit von {0}"
@@ -70,6 +74,10 @@ msgstr "{0} Kunden"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} fehlgeschlagen"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} für {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +679,18 @@ msgstr "Chargennummer ist erforderlich"
 msgid "Batch quantity"
 msgstr "Los-Menge"
 
+msgid "Batch taken for {replaced}"
+msgstr "Entnommene Charge für {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Los zur Rückbuchung {0}"
 
 msgid "batch total"
 msgstr "Los-Gesamtbetrag"
+
+msgid "Batch you took"
+msgstr "Entnommene Charge"
 
 msgid "Below the lower limit"
 msgstr "Unter der unteren Grenze"
@@ -2312,6 +2326,9 @@ msgstr "Keine Materialien"
 msgid "No materials on this batch."
 msgstr "Keine Werkstoffe in diesem Los."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Für Sie sind keine MES-Bildschirme freigegeben. Bitten Sie Ihren Administrator um Zugriff."
+
 msgid "No open inspections"
 msgstr "Keine offenen Prüfungen"
 
@@ -3371,6 +3388,9 @@ msgstr "Verfolgte Einheit, Seriennummer oder Los scannen oder eingeben"
 msgid "Scan or enter tracking number"
 msgstr "Scannen oder Verfolgungsnummer eingeben"
 
+msgid "Scan or pick the batch"
+msgstr "Charge scannen oder wählen"
+
 msgid "Scan or search serial number..."
 msgstr "Seriennummer scannen oder suchen..."
 
@@ -3382,6 +3402,9 @@ msgstr "Scan empfangen"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Scanne das Losetikett jeder Charge, die du entnimmst."
+
+msgid "Scan the batch you took"
+msgstr "Scannen Sie die entnommene Charge"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Scannen Sie den Lagerplatz, aus dem Sie es entnehmen, oder wählen Sie ihn unten aus."

@@ -1,4 +1,4 @@
--- The console operator membership migration (migrations/20261218090008_console-operator-memberships.sql),
+-- The console operator membership migration (migrations/20261219090008_console-operator-memberships.sql),
 -- run twice over four console operators: one with no membership, one already a member,
 -- one deactivated in the company, and one whose user is inactive.
 -- Run from the repository root as supabase_admin, as CI does:
@@ -39,8 +39,8 @@ BEGIN
 END
 $fixtures$;
 
-\i packages/database/supabase/migrations/20261218090008_console-operator-memberships.sql
-\i packages/database/supabase/migrations/20261218090008_console-operator-memberships.sql
+\i packages/database/supabase/migrations/20261219090008_console-operator-memberships.sql
+\i packages/database/supabase/migrations/20261219090008_console-operator-memberships.sql
 
 DO $proof$
 DECLARE

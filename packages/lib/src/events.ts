@@ -827,6 +827,15 @@ export type Events = {
     };
   };
 
+  // Send the files of documents already in the ledger, from the date the
+  // company set (`sendAttachmentsFrom`), when it has files turned on.
+  "carbon/accounting-attachment-backfill": {
+    data: {
+      companyId: string;
+      provider: string;
+    };
+  };
+
   // Journal posting-disposition repair back to postingSync.syncFromDate —
   // the history behind the outbound sweep's 7-day window.
   "carbon/accounting-journal-backfill": {

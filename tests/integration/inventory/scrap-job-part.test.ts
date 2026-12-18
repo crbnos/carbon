@@ -550,7 +550,7 @@ describe("scrap job part", () => {
     ).toEqual([[1, true]]);
   });
 
-  test("refuses a tracked part of a kit off the shelf, even when flagged: the shelf holds its batches", async () => {
+  test("refuses a tracked part of a kit off the shelf, even when flagged: the water spider brings it", async () => {
     const job = await jobWithKit("plug-shelf", plugKitItemId);
     const result = await scrap({
       jobOperationId: job.operationId,
@@ -561,7 +561,7 @@ describe("scrap job part", () => {
       idempotencyKey: `${f.prefix}-plug-shelf`
     });
     expect(result.error?.message).toBe(
-      "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
+      "Ask the water spider for a serial or a part of a kit: it is scanned in at the station"
     );
     expect(await scrapRows(job.jobId)).toHaveLength(0);
   });

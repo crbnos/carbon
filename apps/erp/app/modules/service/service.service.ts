@@ -82,7 +82,8 @@ import {
   isActiveCompanyEmployee,
   refuseUnlessOwned,
   resolveAccountingPeriod,
-  TIME_ENTRY_BEFORE_CUTOVER_ERROR
+  TIME_ENTRY_BEFORE_CUTOVER_ERROR,
+  withItemDescription
 } from "../shared/shared.service";
 import { getUser } from "../users/users.service";
 import type {
@@ -1354,10 +1355,12 @@ export async function upsertServiceJobEstimateLine(
     unitPrice: line.unitPrice
   };
   if ("createdBy" in line) {
+    const described = await withItemDescription(client, line.companyId, values);
+    if (described.error) return { data: null, error: described.error };
     return client
       .from("serviceJobEstimateLine")
       .insert({
-        ...values,
+        ...described.data,
         serviceJobId: line.serviceJobId,
         companyId: line.companyId,
         createdBy: line.createdBy

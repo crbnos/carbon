@@ -159873,7 +159873,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -162828,7 +162829,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -163354,7 +163356,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -196773,7 +196776,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -206750,7 +206754,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"
@@ -208050,7 +208055,8 @@ export default {
             "Printing",
             "Workflows",
             "Projects",
-            "Service"
+            "Service",
+            "Mes"
           ],
           format: "public.module",
           type: "string"

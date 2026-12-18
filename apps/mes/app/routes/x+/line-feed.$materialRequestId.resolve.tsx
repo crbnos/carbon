@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { postingGate } from "@carbon/api/postings";
+import { combineGates, postingGate } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
@@ -26,7 +26,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // A requester who no longer needs the material cancels it instead (`…cancel.tsx`).
   const { client, companyId, userId } = await authorize(
     request,
-    postingGate("issue", "resolveMaterialRequest")
+    combineGates(postingGate("issue", "resolveMaterialRequest"), {
+      "mes.lineFeed": "View"
+    })
   );
   const { materialRequestId } = params;
   if (!materialRequestId) return refuse("Missing materialRequestId");

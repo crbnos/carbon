@@ -76,7 +76,20 @@ type Row = {
   max: Level;
   /** What the database rule lets read the page's records (`pageReadNote`). */
   readNote?: PageReadNote | null;
+  /** Other pages it needs to open, as "Module → Page". */
+  needs?: string;
 };
+
+/** "Inventory → Picking Lists" for each page id, joined. */
+function pagesNamed(ids: readonly string[]): string {
+  return ids
+    .map((id) => {
+      const module = MODULES.find((m) => m.id === moduleOf(id));
+      const page = PAGES.find((p) => p.id === id);
+      return `${module?.label ?? moduleOf(id)} → ${page?.label ?? id}`;
+    })
+    .join(", ");
+}
 
 const AccessGrid = ({
   pages = PAGES,
@@ -168,7 +181,8 @@ const AccessGrid = ({
           page: p.id,
           label: p.label,
           max: p.maxLevel,
-          readNote: pageReadNote(p)
+          readNote: pageReadNote(p),
+          needs: p.alsoNeeds?.length ? pagesNamed(p.alsoNeeds) : undefined
         }));
       return {
         id,
@@ -492,6 +506,7 @@ const AccessGrid = ({
                     <tbody>
                       {module.rows.map((row) => {
                         const own = grantFor(module.enumValue, row.page);
+                        const needs = row.needs;
                         return (
                           <tr
                             key={row.page ?? module.id}
@@ -500,6 +515,11 @@ const AccessGrid = ({
                             <td className="truncate py-2 pr-2">
                               {row.label}
                               {note(row.page)}
+                              {needs ? (
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {t`Also needs ${needs}`}
+                                </span>
+                              ) : null}
                               {row.readNote ? (
                                 <p className="whitespace-normal text-xs text-muted-foreground">
                                   {readNoteText[row.readNote]}

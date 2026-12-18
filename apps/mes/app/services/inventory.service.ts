@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { inventoryAdjustmentPermission } from "@carbon/api/postings";
 import { SUPABASE_URL } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import { fetchAllByIds, fetchAllRecords } from "@carbon/database";
@@ -502,6 +503,12 @@ export async function getPickedTrackedEntitiesForMaterial(
 
   return [...byEntity.values()];
 }
+
+/**
+ * Who may add or remove stock from the MES: the ERP's own rule for the
+ * adjustment posting (`postInventoryAdjustmentPermission`).
+ */
+export const ADJUST_INVENTORY_GATE = inventoryAdjustmentPermission;
 
 /**
  * Thin wrapper over the post-inventory-adjustment operation — the same

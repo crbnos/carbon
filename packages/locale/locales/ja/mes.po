@@ -59,6 +59,10 @@ msgstr "{0} · セット {1}"
 msgid "{0} ago"
 msgstr "{0}前"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} 在庫あり"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} の現在の作業表示"
@@ -70,6 +74,10 @@ msgstr "{0}件の得意先"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} 件不合格"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} の代わりの {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +679,18 @@ msgstr "バッチ番号は必須です"
 msgid "Batch quantity"
 msgstr "バッチ数量"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} の代わりに取ったバッチ"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "消費を取り消すバッチ {0}"
 
 msgid "batch total"
 msgstr "バッチ合計"
+
+msgid "Batch you took"
+msgstr "取ったバッチ"
 
 msgid "Below the lower limit"
 msgstr "下限を下回っています"
@@ -2312,6 +2326,9 @@ msgstr "材料なし"
 msgid "No materials on this batch."
 msgstr "このバッチに材料がありません。"
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "共有されている MES 画面はありません。管理者にアクセスを依頼してください。"
+
 msgid "No open inspections"
 msgstr "オープン中の検査はありません"
 
@@ -3371,6 +3388,9 @@ msgstr "追跡対象のID、シリアル番号、またはバッチをスキャ�
 msgid "Scan or enter tracking number"
 msgstr "スキャンまたは追跡番号を入力"
 
+msgid "Scan or pick the batch"
+msgstr "バッチをスキャンまたは選択"
+
 msgid "Scan or search serial number..."
 msgstr "シリアル番号をスキャンまたは検索..."
 
@@ -3382,6 +3402,9 @@ msgstr "スキャンを受け付けました"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "取り出すロットごとに、バッチラベルをスキャンしてください"
+
+msgid "Scan the batch you took"
+msgstr "取ったバッチをスキャンしてください"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "取り出すビンをスキャンするか、下から選択してください。"

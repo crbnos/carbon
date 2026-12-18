@@ -59,6 +59,7 @@ export type EndScanDeps = {
   client: SupabaseClient<Database>;
   serviceRole: SupabaseClient<Database>;
   post: typeof erpPosting;
+  db: () => Kysely<KyselyDatabase>;
 };
 
 type ScanArgs = {
@@ -93,7 +94,7 @@ export async function startOperationByScan(
 
   if (jobOperation.error || !jobOperation.data) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobOperation.error, "Failed to fetch job operation")
@@ -105,7 +106,7 @@ export async function startOperationByScan(
   // the floor rule below, this must run BEFORE the timer re-open.
   if (jobOperation.data.operationType === "Outside Processing") {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, OUTSIDE_PROCESSING_REFUSAL))
     );
   }
@@ -123,7 +124,7 @@ export async function startOperationByScan(
   });
   if (floor.refusal) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, floor.refusal))
     );
   }
@@ -147,7 +148,7 @@ export async function startOperationByScan(
   // floor rule, before any timer is touched.
   if (gates.nextJob) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, error(null, nextJobMessage(gates.nextJob)))
     );
   }
@@ -321,7 +322,7 @@ export async function startOperationByScan(
   }
   if (startEvent.error) {
     throw redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         // A busy machine is a refusal, not a failure: no cause is logged.
@@ -408,7 +409,7 @@ export async function endOperationByScan(
     !jobOperation.data.jobMakeMethodId
   ) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...error(jobOperation.error, "Failed to fetch job operation"),
         flash: "error"
@@ -439,7 +440,7 @@ export async function endOperationByScan(
 
   if (jobMakeMethod.error || !jobMakeMethod.data) {
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(
         request,
         error(jobMakeMethod.error, "Failed to fetch job make method")
@@ -615,11 +616,14 @@ export async function endOperationByScan(
         }
 
         if (willBeFinished) {
-          const finishOperation = await finishJobOperation(serviceRole, {
-            jobOperationId: jobOperation.data.id,
-            userId,
-            companyId
-          });
+          const finishOperation = await finishJobOperation(
+            { client: serviceRole, db: deps.db },
+            {
+              jobOperationId: jobOperation.data.id,
+              userId,
+              companyId
+            }
+          );
 
           if (finishOperation.error) {
             return redirect(
@@ -632,7 +636,7 @@ export async function endOperationByScan(
           }
 
           return redirect(
-            path.to.operations,
+            path.to.authenticatedRoot,
             await flash(request, {
               ...success("Operation finished successfully"),
               flash: "success"
@@ -740,7 +744,7 @@ export async function endOperationByScan(
       }
 
       const insertProduction = await insertProductionQuantity(
-        client,
+        { client, db: deps.db },
         {
           quantity: quantityToComplete,
           jobOperationId: jobOperation.data.id,
@@ -755,10 +759,12 @@ export async function endOperationByScan(
         return redirect(
           path.to.operation(operationId),
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );
@@ -790,11 +796,14 @@ export async function endOperationByScan(
   }
 
   if (willBeFinished) {
-    const finishOperation = await finishJobOperation(serviceRole, {
-      jobOperationId: jobOperation.data.id,
-      userId,
-      companyId
-    });
+    const finishOperation = await finishJobOperation(
+      { client: serviceRole, db: deps.db },
+      {
+        jobOperationId: jobOperation.data.id,
+        userId,
+        companyId
+      }
+    );
 
     if (finishOperation.error) {
       return redirect(
@@ -807,7 +816,7 @@ export async function endOperationByScan(
     }
 
     return redirect(
-      path.to.operations,
+      path.to.authenticatedRoot,
       await flash(request, {
         ...success("Operation finished successfully"),
         flash: "success"

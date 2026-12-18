@@ -1,4 +1,4 @@
--- The search index cleanup (migrations/20261218090009_search-index-pageless-items.sql), run
+-- The search index cleanup (migrations/20261219090009_search-index-pageless-items.sql), run
 -- twice over a company index holding a Part, a Fixture and a non-item row named by the
 -- Fixture's id.
 -- Run from the repository root as supabase_admin, as CI does:
@@ -36,8 +36,8 @@ BEGIN
 END
 $fixtures$;
 
-\i packages/database/supabase/migrations/20261218090009_search-index-pageless-items.sql
-\i packages/database/supabase/migrations/20261218090009_search-index-pageless-items.sql
+\i packages/database/supabase/migrations/20261219090009_search-index-pageless-items.sql
+\i packages/database/supabase/migrations/20261219090009_search-index-pageless-items.sql
 
 DO $proof$
 DECLARE
@@ -52,7 +52,7 @@ BEGIN
     RAISE EXCEPTION 'unexpected search rows after two runs: %', remaining;
   END IF;
   SELECT count(*) INTO kept FROM util."migrationDeletedRow"
-  WHERE "migration" = '20261218090009_search-index-pageless-items'
+  WHERE "migration" = '20261219090009_search-index-pageless-items'
     AND "tableName" = 'searchIndex_' || company
     AND "row"->>'title' = 'S-FIXTURE';
   IF kept <> 1 THEN

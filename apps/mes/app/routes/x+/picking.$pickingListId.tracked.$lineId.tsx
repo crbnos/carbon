@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { pickingPermission } from "@carbon/api/postings";
+import { combineGates, pickingPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -24,7 +24,9 @@ const logger = getLogger("mes", "picking-tracked-line");
  * smart-ordered for the TrackedEntityPicker. POST: pick/unpick a chosen lot.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
   const { lineId } = params;
   if (!lineId) throw new Response("Not found", { status: 404 });
 
@@ -94,7 +96,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, userId, companyId } = await authorize(
     request,
-    pickingPermission
+    combineGates(pickingPermission, { "mes.picking": "View" })
   );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();

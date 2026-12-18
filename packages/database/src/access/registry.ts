@@ -7,6 +7,7 @@ import * as accounting from "./pages/accounting";
 import * as documents from "./pages/documents";
 import * as inventory from "./pages/inventory";
 import * as invoicing from "./pages/invoicing";
+import * as mes from "./pages/mes";
 import * as parts from "./pages/parts";
 import * as people from "./pages/people";
 import * as production from "./pages/production";
@@ -76,6 +77,8 @@ export type Page = {
   exactReads?: true;
   /** Route path prefixes, used to map route files to pages. */
   paths: readonly string[];
+  /** Other pages a person needs at View for this one to open: its screen reads them. */
+  alsoNeeds?: readonly string[];
 };
 
 /** The page files, one per permission module, in sidebar order. */
@@ -84,6 +87,7 @@ const MODULE_FILES = [
   documents,
   inventory,
   invoicing,
+  mes,
   parts,
   people,
   production,
@@ -127,6 +131,15 @@ export const MODULES: readonly {
   const id = moduleOf(file.PAGES[0].id) as ModuleId;
   return { id, label: file.LABEL, enum: moduleEnum(id) };
 });
+
+/** A module with ERP screens: every module but `mes`, whose pages are MES screens. */
+export type ErpModuleId = Exclude<ModuleId, "mes">;
+
+/** The modules with ERP screens, in sidebar order: the ERP nav and API keys offer these. */
+export const ERP_MODULES = MODULES.filter(
+  (module): module is (typeof MODULES)[number] & { id: ErpModuleId } =>
+    module.id !== "mes"
+);
 
 const MODULE_IDS = new Set<string>(MODULES.map((module) => module.id));
 

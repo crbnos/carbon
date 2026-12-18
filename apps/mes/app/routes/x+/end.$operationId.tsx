@@ -7,6 +7,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
 import type { LoaderFunctionArgs } from "react-router";
+import { getDatabaseClient } from "#/services/database.server";
 import { erpPosting } from "#/services/erp";
 import { endOperationByScan } from "#/services/kanban-scan.server";
 
@@ -27,7 +28,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     {
       client,
       serviceRole: getCarbonServiceRole(),
-      post: erpPosting
+      post: erpPosting,
+      db: getDatabaseClient
     },
     { request, companyId, userId, operationId }
   );

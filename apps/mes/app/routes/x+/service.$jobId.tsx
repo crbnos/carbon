@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { serviceJobEditPermission } from "@carbon/api/postings";
+import { combineGates, serviceJobEditPermission } from "@carbon/api/postings";
 import { assertIsPost, error, success, useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -124,7 +124,9 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {});
+  const { client, companyId, userId } = await authorize(request, {
+    "mes.service": "View"
+  });
   const { jobId } = params;
   if (!jobId) throw new Error("Service job is required");
 
@@ -189,7 +191,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId } = await authorize(
     request,
-    serviceJobEditPermission
+    combineGates(serviceJobEditPermission, { "mes.service": "View" })
   );
   const { jobId } = params;
   if (!jobId) {

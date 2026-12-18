@@ -22777,3 +22777,43 @@ async function claimJournalReference(
     .executeTakeFirst();
   return row?.entityId;
 }
+
+type DescribedLine = {
+  itemId?: string | null;
+  description?: string | null;
+};
+
+/**
+ * Whether a new document line takes its item's name as its description: it
+ * names an item and was sent no description of its own.
+ */
+export function takesItemDescription(line: DescribedLine): boolean {
+  return Boolean(line.itemId) && !line.description?.trim();
+}
+
+/**
+ * Fills a new line's missing description with its item's name.
+ *
+ * @remarks
+ * Every line form fills the description when an item is picked. This gives a
+ * line added through the API, MCP, planning or an import the same text, so
+ * the document and its PDF name the part.
+ */
+export async function withItemDescription<T extends DescribedLine>(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  line: T
+) {
+  if (!takesItemDescription(line)) return { data: line, error: null };
+  const item = await client
+    .from("item")
+    .select("name")
+    .eq("id", line.itemId!)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (item.error) return { data: null, error: item.error };
+  return {
+    data: { ...line, description: item.data?.name ?? line.description },
+    error: null
+  };
+}

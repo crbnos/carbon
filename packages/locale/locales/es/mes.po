@@ -59,6 +59,10 @@ msgstr "{0} · Conjunto {1}"
 msgid "{0} ago"
 msgstr "hace {0}"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} disponibles"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Vista del trabajo actual de {0}"
@@ -70,6 +74,10 @@ msgstr "{0} clientes"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} fallidos"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} para {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +679,18 @@ msgstr "El número de lote es obligatorio"
 msgid "Batch quantity"
 msgstr "Cantidad del lote de producción"
 
+msgid "Batch taken for {replaced}"
+msgstr "Lote tomado para {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Lote de producción a revertir consumo {0}"
 
 msgid "batch total"
 msgstr "total del lote de producción"
+
+msgid "Batch you took"
+msgstr "Lote que tomó"
 
 msgid "Below the lower limit"
 msgstr "Por debajo del límite inferior"
@@ -2312,6 +2326,9 @@ msgstr "Sin materiales"
 msgid "No materials on this batch."
 msgstr "Sin materiales en este lote de producción."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "No tienes pantallas de MES compartidas. Pide acceso a tu administrador."
+
 msgid "No open inspections"
 msgstr "No hay inspecciones abiertas"
 
@@ -3371,6 +3388,9 @@ msgstr "Escanee o ingrese ID de entidad rastreada, serie o lote"
 msgid "Scan or enter tracking number"
 msgstr "Escanear o ingresar número de seguimiento"
 
+msgid "Scan or pick the batch"
+msgstr "Escanee o elija el lote"
+
 msgid "Scan or search serial number..."
 msgstr "Escanear o buscar número de serie..."
 
@@ -3382,6 +3402,9 @@ msgstr "Escaneo recibido"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Escanee la etiqueta de lote de producción de cada lote que tome."
+
+msgid "Scan the batch you took"
+msgstr "Escanee el lote que tomó"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Escanee el contenedor del que lo toma o elija uno abajo."

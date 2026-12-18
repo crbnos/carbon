@@ -11,6 +11,7 @@ import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { getDatabaseClient } from "#/services/database.server";
 import { finishValidator } from "#/services/models";
 import {
   abilityBlockRefusal,
@@ -51,24 +52,25 @@ export async function action({ request }: ActionFunctionArgs) {
     return data({}, await flash(request, error(null, shortfall.message)));
   }
 
-  const finishOperation = await finishJobOperation(serviceRole, {
-    ...validation.data,
-    userId,
-    companyId
-  });
+  const finishOperation = await finishJobOperation(
+    { client: serviceRole, db: getDatabaseClient },
+    { ...validation.data, userId, companyId }
+  );
 
   if (finishOperation.error) {
     return data(
       {},
       await flash(
         request,
-        error(finishOperation.error, "Failed to finish operation")
+        finishOperation.status === 422
+          ? error(null, finishOperation.error.message)
+          : error(finishOperation.error, "Failed to finish operation")
       )
     );
   }
 
   throw redirect(
-    readOrigin(formData) ?? path.to.operations,
+    readOrigin(formData) ?? path.to.authenticatedRoot,
     await flash(request, success("Operation finished successfully"))
   );
 }

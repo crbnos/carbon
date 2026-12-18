@@ -13,6 +13,8 @@ An operator signs in on the login screen with whichever methods the company has 
 
 Once in, the operator sets their context. If the company has more than one location, a **"Location"** submenu appears in the sidebar to pick which floor they're standing on. With a single location the choice is skipped entirely. This selection scopes the board, the assigned lists, and everything they report.
 
+The sidebar lists only the screens the person's [MES access](/docs/reference/permissions#mes-screens) allows, and the MES opens on the first of them. An admin hides a screen, such as Jobs or Service, per employee type or per person.
+
 ### Console (shared-station) mode
 
 **Console mode** turns a station into a shared kiosk. It requires the Business plan and the `consoleEnabled` company setting. Turning console mode on needs **Settings › People** at Edit on the signed-in account, and a console PIN for that account; without one the **Console Mode** switch does not show. Console mode belongs to the browser, not to the sign-in: if the station signs out or its session ends, the next sign-in on that browser starts in console mode again. To turn it off from the operator picker, choose **"Exit console mode"** and enter the station account's console PIN: that pins the station account in as itself, then leaves console mode. When the station account is already pinned in as itself, it can also turn off **"Console Mode"** in its account menu. Either way that account needs the same access. Another operator cannot turn it off, and neither can anyone without the station account's PIN, because leaving hands the browser to the station account. If the station account cannot pin in, an admin sets its console PIN in the ERP, or anyone at the picker chooses **"Sign out of this terminal"**: that signs the station out and forgets the terminal, so the next sign-in, which needs the account's own credentials, starts outside console mode. Turning console mode off for the company signs every station out the next time it opens the MES, and each one then needs a normal sign-in.
@@ -283,6 +285,9 @@ The company requires a pause reason (`companySettings.requirePauseReason`) and t
 
 ### "… is next on …" or "This isn't the next job"
 **"Workers must take the next job"** is on (`companySettings.requireNextJob`) and the operation is not its work center's Next up card (`nextJobRefusal`, `packages/lib/src/production/next-job.ts`). Take the named job, or ask someone who can edit Priorities to start it or reorder the queue. An operation that already has time, a Done or Canceled one and one with no work center are never refused, and a failed read lets the operator through.
+
+### A screen is missing from the sidebar, or "No MES screens are shared with you"
+Each MES menu entry is a page of the **MES** permission module. The person lacks View on it. Line feed and Material requests also need View on **Inventory → Picking Lists**. See [MES screens](/docs/reference/permissions#mes-screens).
 
 ### I can't drag a card to reschedule on the floor
 The MES **"Schedule"** board is display and filter only — it never reschedules. Rebalancing the plan (moving an operation to another work center, or shifting a job's dates) happens on the [ERP scheduling boards](/docs/reference/scheduling), where a planner owns the sequence.
