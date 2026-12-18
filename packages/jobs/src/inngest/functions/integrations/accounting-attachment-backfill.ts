@@ -32,7 +32,7 @@ const log = getLogger("jobs", "accounting-attachment-backfill");
 
 const AttachmentBackfillPayloadSchema = z.object({
   companyId: z.string(),
-  provider: z.nativeEnum(ProviderID)
+  provider: z.enum(ProviderID)
 });
 
 export type AccountingAttachmentBackfillPayload = z.input<
@@ -181,6 +181,9 @@ export const accountingAttachmentBackfillFunction = inngest.createFunction(
       counts[entityType] = entityCounts;
 
       for (const [index, batch] of chunkArray(ids, BATCH_SIZE).entries()) {
+        // One batch at a time: each step drains this integration's queue,
+        // and parallel drains would spend the ledger's rate limit twice as fast.
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         const batchCounts = await step.run(
           `files-${documentEntityType}-${index}`,
           async () => {

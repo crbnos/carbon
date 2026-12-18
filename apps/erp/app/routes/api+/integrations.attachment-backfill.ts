@@ -21,7 +21,7 @@ export const config = {
 };
 
 const QuerySchema = z.object({
-  provider: z.nativeEnum(ProviderID)
+  provider: z.enum(ProviderID)
 });
 
 /**

@@ -425,6 +425,9 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
     let stoppedBy: unknown;
     for (const entityId of entityIds) {
       try {
+        // One document at a time: a rate limit or a dead grant must stop the
+        // batch before the next document calls the ledger.
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         results.push(await this.sendFiles(entityId));
       } catch (error) {
         if (stopsBatch(error)) {
@@ -511,6 +514,9 @@ export abstract class AttachmentSyncerBase implements IEntitySyncer {
     const refused = [...plan.refused];
     let sent = 0;
     for (const file of plan.upload) {
+      // One file at a time: only one file's bytes are held in memory, and the
+      // ledger caps concurrent calls per connection.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
       const bytes = await this.readBytes(localId, file);
       if (!bytes) {
         refused.push({ name: file.name, reason: "Carbon could not read it" });
