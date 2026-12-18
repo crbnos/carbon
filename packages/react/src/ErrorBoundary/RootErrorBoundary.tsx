@@ -35,15 +35,17 @@ const logger = getLogger("react", "error-boundary");
  *      on its own once the connection or the tab is back.
  *   4. Anything else that got thrown (strings, unknown values).
  *
- * With `signOutAction`, every screen also offers "sign out", posting there:
- * when the app shell itself fails, retry and home load it again and fail.
+ * With `logoutAction`, a screen for an error the server answered also offers
+ * "sign out", posting there: when the app shell itself fails, retry and home
+ * load it again and fail. A 503 or an unreachable server has none: the server
+ * refuses the sign-out or never gets it, and the screen retries instead.
  */
 export function RootErrorBoundary({
   error,
-  signOutAction
+  logoutAction
 }: {
   error: unknown;
-  signOutAction?: string;
+  logoutAction?: string;
 }) {
   const navigate = useNavigate();
   const { offline, unavailable, retry } = useNetworkRetry(error);
@@ -63,13 +65,16 @@ export function RootErrorBoundary({
     error,
     offline || unavailable ? retry : () => navigate(0)
   );
+  const serverDown =
+    offline || (isRouteErrorResponse(error) && error.status === 503);
   // English like the other labels: this renders outside the LocaleProvider.
-  const actions: ErrorAction[] = signOutAction
-    ? [
-        ...config.actions,
-        { label: "sign out", formAction: signOutAction, variant: "ghost" }
-      ]
-    : config.actions;
+  const actions: ErrorAction[] =
+    logoutAction && !serverDown
+      ? [
+          ...config.actions,
+          { label: "sign out", formAction: logoutAction, variant: "ghost" }
+        ]
+      : config.actions;
   return <ErrorScreen {...config} actions={actions} />;
 }
 

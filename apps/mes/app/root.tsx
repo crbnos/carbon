@@ -462,7 +462,7 @@ export function ErrorBoundary({ error }: { error: unknown }) {
     <Document mode="dark" title="Error" env={getBrowserEnv()}>
       {/* Sign out here too: a station whose shell fails (an operator pinned in
           on a console) has no account menu left, and `/logout` needs no shell. */}
-      <RootErrorBoundary error={error} signOutAction={path.to.logout} />
+      <RootErrorBoundary error={error} logoutAction={path.to.logout} />
       {/* A test reads the page as idle once it shows the router's location. */}
       <AppState />
     </Document>

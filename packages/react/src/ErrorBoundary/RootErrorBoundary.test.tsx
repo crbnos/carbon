@@ -17,7 +17,7 @@ import { RootErrorBoundary } from "./RootErrorBoundary";
 
 // What a reload of a failing page gets: the server renders the root boundary
 // for whatever the loader threw. Read as HTML alone, before any hydration.
-async function serverRender(thrown: unknown, signOutAction?: string) {
+async function serverRender(thrown: unknown, logoutAction?: string) {
   const handler = createStaticHandler([
     {
       id: "root",
@@ -28,7 +28,7 @@ async function serverRender(thrown: unknown, signOutAction?: string) {
       ErrorBoundary: () => (
         <RootErrorBoundary
           error={useRouteError()}
-          signOutAction={signOutAction}
+          logoutAction={logoutAction}
         />
       )
     }
@@ -55,6 +55,17 @@ function signOutForm(page: Document) {
   };
 }
 
+/** What each action on the screen is: a button, a link or a form that posts. */
+function actionKinds(page: Document) {
+  return [...page.querySelectorAll("main a, main button")].map((element) =>
+    element.closest("form")
+      ? "form"
+      : element.tagName === "A"
+        ? "link"
+        : "button"
+  );
+}
+
 describe("RootErrorBoundary", () => {
   // A session whose every page fails (a console operator's, when the shell
   // cannot load) has no menu left: retry and home load the same failing shell,
@@ -63,10 +74,7 @@ describe("RootErrorBoundary", () => {
     ["a crash", new Error("SUPABASE_JWT_SECRET is required")],
     ["a 500", data("relation does not exist", { status: 500 })],
     ["a refusal", data("Forbidden", { status: 403 })],
-    ["a missing page", data("Not found", { status: 404 })],
-    ["a service restarting", data("Try again in a moment.", { status: 503 })],
-    ["maintenance", data({ message: "maintenance" }, { status: 503 })],
-    ["a lost connection", new TypeError("Failed to fetch")]
+    ["a missing page", data("Not found", { status: 404 })]
   ])(
     "offers a sign-out that posts without hydration after %s",
     async (_, thrown) => {
@@ -78,9 +86,22 @@ describe("RootErrorBoundary", () => {
     }
   );
 
+  // The server refuses a sign-out during maintenance and cannot receive one
+  // while it restarts or is out of reach; these screens retry instead.
+  it.each<[string, unknown]>([
+    ["a service restarting", data("Try again in a moment.", { status: 503 })],
+    ["maintenance", data({ message: "maintenance" }, { status: 503 })],
+    ["a lost connection", new TypeError("Failed to fetch")]
+  ])("offers no sign-out after %s", async (_, thrown) => {
+    expect(actionKinds(await serverRender(thrown, "/logout"))).toEqual(
+      actionKinds(await serverRender(thrown))
+    );
+  });
+
   it("offers no sign-out when the app gives none", async () => {
-    const page = await serverRender(new Error("x"));
-    expect(page.querySelector("main")?.textContent).toContain("retry");
-    expect(signOutForm(page)).toBeNull();
+    expect(actionKinds(await serverRender(new Error("x")))).toEqual([
+      "button",
+      "link"
+    ]);
   });
 });
