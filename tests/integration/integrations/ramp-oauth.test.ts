@@ -269,19 +269,29 @@ test("stores what Ramp granted, its tokens in the vault, and only once", async (
 // switch's scopes are requested only while it is on.
 test("takes a grant that names no scopes as what the connect asked for", async ({
   company,
+  startConnect,
   callback
 }) => {
   ramp = (path) =>
     isToken(path)
       ? Response.json({ access_token: "a", refresh_token: "r" })
       : undefined;
-  const granted = async () =>
-    (await stored(company))!.metadata.grantedScopes as string[];
-  await callback({ mode: "push-only" });
+  const connect = async () => {
+    const started = await startConnect({
+      ...sandboxOwnApp,
+      mode: "push-only"
+    });
+    await callback({ started });
+    const asked = started.location.searchParams.get("scope")!.split(" ");
+    const granted = (await stored(company))!.metadata.grantedScopes;
+    expect(granted).toEqual(asked);
+    return asked;
+  };
 
-  expect(await granted()).toContain("purchase_orders:write");
-  expect(await granted()).not.toContain("unified_requests:write");
-  expect(await granted()).not.toContain("accounting:write");
+  const asked = await connect();
+  expect(asked).toContain("purchase_orders:write");
+  expect(asked).not.toContain("unified_requests:write");
+  expect(asked).not.toContain("accounting:write");
 
   const turnedOn = await getTestServiceRoleClient().rpc(
     "upsert_company_integration_patch",
@@ -293,9 +303,24 @@ test("takes a grant that names no scopes as what the connect asked for", async (
     }
   );
   if (turnedOn.error) throw turnedOn.error;
-  await callback({ mode: "push-only" });
+  expect(await connect()).toContain("unified_requests:write");
+});
 
-  expect(await granted()).toContain("unified_requests:write");
+// A state issued before the scopes were signed into it.
+test("keeps the recorded scopes when neither the grant nor the state names any", async ({
+  company,
+  callback
+}) => {
+  await callback();
+  ramp = (path) =>
+    isToken(path)
+      ? Response.json({ access_token: "a", refresh_token: "r" })
+      : undefined;
+  await callback();
+  expect((await stored(company))!.metadata.grantedScopes).toEqual([
+    "accounting:read",
+    "bills:write"
+  ]);
 });
 
 test("names the missing scope when the Ramp app lacks one", async ({

@@ -295,7 +295,7 @@ receipts:read
 | --- | --- |
 | *Another system is connected to Ramp as its accounting system* | Your other accounting system already holds Ramp's one spot. Uninstall Ramp in Carbon, then connect again and pick **Another system posts my ledger**. Or disconnect the other system in Ramp, then open the Ramp integration in Carbon and save its settings. |
 | *Ramp denied the connection* | Ramp refused access, for example because it was cancelled. Connect again and allow access, signed in as an Admin or Business Owner. |
-| *Your Ramp app is missing a scope* | Turn on every scope in [the list](#use-your-own-ramp-app) for your Ramp app, then connect again. An app made for an earlier version of Carbon can lack the newer ones. |
+| *The Ramp app is missing a scope* | Turn on every scope in [the list](#use-your-own-ramp-app) for your Ramp app, then connect again. An app made for an earlier version of Carbon can lack the newer ones. |
 | *No Ramp environment chosen* | The connect didn't say Production or Sandbox. Press **Install** on the Ramp card and choose one. |
 | *Couldn't start the Ramp connection* | Carbon couldn't save your Ramp app before sending you to Ramp. Connect again. |
 | *Ramp is connected to another environment* | Ramp is installed in Production or Sandbox already. Uninstall Ramp in Carbon, then connect it in the other environment. |
@@ -348,7 +348,7 @@ environment you connect to.
    and turn on the **refresh token** grant.
 2. Open **Set scopes** and turn on every scope in the first list above (it includes
    the second). If one is missing, Ramp refuses the connection with
-   `invalid_scope`, and Carbon shows *Your Ramp app is missing a scope*.
+   `invalid_scope`, and Carbon shows *The Ramp app is missing a scope*.
 3. Add the **Redirect URL** that Carbon's connect dialog shows:
    `https://<your Carbon address>/api/integrations/ramp/oauth`.
 4. Copy the app's client ID and client secret into Carbon's connect dialog.

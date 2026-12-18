@@ -192,6 +192,27 @@ describe("RampClient bill attachments", () => {
     expect(form.get("attachment_type")).toBe("INVOICE");
     expect((form.get("file") as File).name).toBe("invoice.pdf");
   });
+
+  // An upload still running when its job step is repeated leaves a second copy.
+  it("gives an upload a time limit, and the bill lookup none", async () => {
+    const requests = stubRamp([], [{ id: "draft-1" }]);
+    const client = new RampClient(credentials);
+    await client.findBillForAttachment("preq_1");
+    await client.uploadBillAttachment(
+      { id: "draft-1", isDraft: true },
+      { file: new Blob(["%PDF"]), name: "invoice.pdf", type: "INVOICE" }
+    );
+    expect(
+      requests.map(({ init }) => [
+        init.method,
+        init.signal instanceof AbortSignal
+      ])
+    ).toEqual([
+      ["GET", false],
+      ["GET", false],
+      ["POST", true]
+    ]);
+  });
 });
 
 describe("findPurchaseOrderRequestId", () => {

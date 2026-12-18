@@ -645,6 +645,52 @@ describe("sending purchase invoice files to Ramp", () => {
     expect(held()).toEqual([]);
   });
 
+  // Inngest repeats a step the load balancer ended, beside the one still running.
+  test("keeps a file that an earlier upload recorded while this one failed", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    await f.bill("draft-a");
+    const documentId = await f.file("invoice.pdf");
+    onUpload(async () => {
+      await f.mapping.link(
+        "attachment",
+        `${documentId}:draft-a`,
+        "ramp",
+        "draft-a-file-1"
+      );
+      return Response.json({}, { status: 409 });
+    });
+    await f.send();
+    onUpload(() => null);
+    await f.wait();
+    expect(await f.send()).toEqual({ sent: 0, failed: 0 });
+    expect(held()).toEqual([]);
+  });
+
+  test("starts no upload once a slow read has used up the run's time", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    await f.bill("draft-a");
+    await f.file("invoice.pdf");
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const slowRead = async () => {
+      now = 60 * 60_000;
+    };
+    expect(await f.run({ onRead: slowRead })).toMatchObject({
+      sent: 0,
+      failed: 0,
+      more: true
+    });
+    expect(held()).toEqual([]);
+    clock.mockRestore();
+    expect(await f.send()).toEqual({ sent: 1, failed: 0 });
+  });
+
   test("keeps the invoice's place while Ramp cannot take it", async ({
     db,
     client
@@ -934,9 +980,9 @@ describe("sending purchase invoice files to Ramp", () => {
     ["does nothing with files off", { pushInvoiceFiles: "false" }, 0, 0],
     ["sends it with files on", { pushInvoiceFiles: "true" }, 1, 1],
     [
-      "sends nothing with files on and invoices off",
+      "does nothing with files on and invoices off",
       { pushInvoiceFiles: "true", pushInvoices: "false" },
-      1,
+      0,
       0
     ]
   ] as const)(
@@ -1238,17 +1284,17 @@ describe("sending purchase order files to Ramp", () => {
       1
     ],
     [
-      "sends nothing on a connection from before the file scopes",
+      "does nothing on a connection from before the file scopes",
       { pushPurchaseOrderFiles: "true" },
       ["purchase_orders:write"],
-      1,
+      0,
       0
     ],
     [
-      "sends nothing with files on and orders off",
+      "does nothing with files on and orders off",
       { pushPurchaseOrderFiles: "true", pushPurchaseOrders: "false" },
       REQUESTS,
-      1,
+      0,
       0
     ],
     [

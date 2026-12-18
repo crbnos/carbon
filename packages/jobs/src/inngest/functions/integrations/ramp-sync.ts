@@ -21,6 +21,7 @@ import {
   pushChartOfAccounts,
   pushCostCenters,
   pushProjects,
+  rampFileTargets,
   rampOwnsCodingSurface
 } from "@carbon/ee/ramp.server";
 import type { IntegrationTopology } from "@carbon/ee/sync";
@@ -319,11 +320,8 @@ export const rampSyncFunction = inngest.createFunction(
     );
 
     // After the order and request pushes, so a new order or bill gets its files
-    // now. The job decides whose files it may send.
-    if (
-      metadata.sync.pushInvoiceFiles ||
-      metadata.sync.pushPurchaseOrderFiles
-    ) {
+    // now.
+    if (rampFileTargets(metadata).length > 0) {
       await step.sendEvent("ramp-attachments", {
         name: "carbon/ramp-attachments",
         data: { companyId }

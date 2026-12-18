@@ -23,14 +23,18 @@
  *      files that were there with it go out as supporting files.
  */
 
+import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { getFileExtension } from "@carbon/files";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type RawBuilder, sql } from "kysely";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import {
   SPEND_PUSHED_PURCHASE_ORDER_STATUSES,
   SPEND_SETTLED_PURCHASE_ORDER_STATUSES
 } from "../../spend/gates";
+import { buildSpendSyncConfig } from "../../spend/sync-config";
+import { canSendRampOrderFiles } from "../scopes";
 import {
   RAMP_REQUEST_ATTACHMENT_TYPE,
   type RampAttachmentBill,
@@ -40,6 +44,8 @@ import {
   type RampClient,
   RampRateLimitError
 } from "./client";
+import { type RampIntegrationMetadata, readRampSyncGate } from "./models";
+import { resolveRampModeProfile } from "./modes";
 import { RAMP_PAYMENT_REQUEST_ENTITY } from "./payment-requests";
 import { RAMP_CARD_RECEIPT_ENTITY } from "./receipts";
 
@@ -58,8 +64,81 @@ export const RAMP_ATTACHMENT_REFUSED = "RAMP_ATTACHMENT_REFUSED";
  */
 const RUN_BUDGET_MS = 4 * 60_000;
 
+/**
+ * How long past the budget a run's first upload may start; no upload starts
+ * later. With `RAMP_UPLOAD_TIMEOUT_MS`, every upload ends before the load
+ * balancer does, so none runs beside the step Inngest repeats.
+ */
+const FIRST_UPLOAD_GRACE_MS = 2 * 60_000;
+
 /** The documents whose files go to Ramp. */
 export type RampAttachmentTarget = "Purchase Invoice" | "Purchase Order";
+
+/**
+ * Whose files go to Ramp: the company turned them on and pushes the records
+ * they belong to. An order's also need scopes an older grant lacks.
+ */
+export function rampFileTargets(
+  install: Pick<RampIntegrationMetadata, "syncMode" | "sync" | "grantedScopes">
+): RampAttachmentTarget[] {
+  const { bill, purchaseOrder } = buildSpendSyncConfig({
+    ceiling: resolveRampModeProfile(install).outboundCeiling,
+    toggles: {
+      purchaseOrder: install.sync.pushPurchaseOrders,
+      bill: install.sync.pushInvoices
+    }
+  }).entities;
+  const targets: RampAttachmentTarget[] = [];
+  if (install.sync.pushInvoiceFiles && bill.enabled) {
+    targets.push("Purchase Invoice");
+  }
+  if (
+    install.sync.pushPurchaseOrderFiles &&
+    purchaseOrder.enabled &&
+    canSendRampOrderFiles(install.grantedScopes)
+  ) {
+    targets.push("Purchase Order");
+  }
+  return targets;
+}
+
+/**
+ * Whether the company's Ramp install sends the files of this kind of record,
+ * read from the install alone.
+ *
+ * @param client - The service role: the person adding a file may not be
+ * allowed to read the company's integrations.
+ * @throws When the install cannot be read.
+ */
+export async function rampTakesFilesOf(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  sourceDocument: string | undefined
+): Promise<boolean> {
+  if (
+    sourceDocument !== "Purchase Invoice" &&
+    sourceDocument !== "Purchase Order"
+  ) {
+    return false;
+  }
+  const install = await client
+    .from("companyIntegration")
+    .select("metadata")
+    .eq("id", RAMP)
+    .eq("companyId", companyId)
+    .eq("active", true)
+    .maybeSingle();
+  if (install.error) throw install.error;
+  if (!install.data) return false;
+  const granted = (install.data.metadata as { grantedScopes?: unknown } | null)
+    ?.grantedScopes;
+  return rampFileTargets({
+    ...readRampSyncGate(install.data.metadata),
+    grantedScopes: Array.isArray(granted)
+      ? granted.filter((scope): scope is string => typeof scope === "string")
+      : undefined
+  }).includes(sourceDocument);
+}
 
 /** The type a file has in Ramp. */
 type SentType = RampAttachmentType | typeof RAMP_REQUEST_ATTACHMENT_TYPE;
@@ -463,7 +542,7 @@ type Run = {
   targets: readonly RampAttachmentTarget[];
   floor: string;
   readFile: (path: string) => Promise<Blob | null>;
-  /** Whether the run may start another upload. It always may start one. */
+  /** Whether the run may start another upload. */
   hasTime: () => boolean;
   result: RampAttachmentPushResult;
 };
@@ -485,11 +564,13 @@ export async function pushRampAttachments({
 }): Promise<RampAttachmentPushResult> {
   const { db, companyId } = args;
   const startedAt = performance.now();
-  const inBudget = () => performance.now() - startedAt < budgetMs;
+  const inBudget = (graceMs = 0) =>
+    performance.now() - startedAt < budgetMs + graceMs;
   const run: Run = {
     ...args,
     uploads: 0,
-    hasTime: () => run.uploads === 0 || inBudget(),
+    hasTime: () =>
+      inBudget() || (run.uploads === 0 && inBudget(FIRST_UPLOAD_GRACE_MS)),
     result: { sent: [], failed: [], refused: [], settled: [], more: false }
   };
 
@@ -586,6 +667,11 @@ async function sendToRecord(
       if (!bytes || !current) {
         result.settled.push(file.pairId);
         continue;
+      }
+      // The read can be slow: the time is checked again before the upload.
+      if (!run.hasTime()) {
+        result.more = true;
+        return "stop";
       }
       await saveAttempt(run, file, {
         type,
@@ -687,6 +773,7 @@ async function complete(
 /**
  * Saves an upload about to start: a mapping with no Ramp id yet. With the
  * attempt the file had before, or none, it takes back one Ramp did not take.
+ * A mapping with Ramp's id stays as it is: another upload of the file landed.
  */
 async function saveAttempt(
   run: Run,
@@ -694,11 +781,14 @@ async function saveAttempt(
   attempt: Attempt | null
 ): Promise<void> {
   if (!attempt) {
-    await createMappingService(run.db, run.companyId).unlink(
-      RAMP_ATTACHMENT_ENTITY,
-      file.pairId,
-      RAMP
-    );
+    await run.db
+      .deleteFrom("externalIntegrationMapping")
+      .where("companyId", "=", run.companyId)
+      .where("integration", "=", RAMP)
+      .where("entityType", "=", RAMP_ATTACHMENT_ENTITY)
+      .where("entityId", "=", file.pairId)
+      .where("externalId", "is", null)
+      .execute();
     return;
   }
   await run.db
@@ -716,6 +806,7 @@ async function saveAttempt(
       oc
         .columns(["entityType", "entityId", "integration", "companyId"])
         .doUpdateSet({ metadata: attempt, updatedAt: sql<string>`now()` })
+        .where("externalIntegrationMapping.externalId", "is", null)
     )
     .execute();
 }
@@ -733,5 +824,6 @@ async function markRefused(
     .where("integration", "=", RAMP)
     .where("entityType", "=", RAMP_ATTACHMENT_ENTITY)
     .where("entityId", "=", file.pairId)
+    .where("externalId", "is", null)
     .execute();
 }

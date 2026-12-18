@@ -91,7 +91,15 @@ type RequestOptions = {
   searchParams?: SearchParamsInit;
   idempotencyKey?: string;
   headers?: Record<string, string>;
+  /** Aborts the request, and the reading of its answer, after this long. */
+  timeoutMs?: number;
 };
+
+/**
+ * How long an upload may take. Ramp may still keep a file whose answer timed
+ * out, so the caller treats it as a lost answer.
+ */
+export const RAMP_UPLOAD_TIMEOUT_MS = 2 * 60_000;
 
 /** INVOICE is the bill's invoice document; FILE is a supporting file. */
 export type RampAttachmentType = "INVOICE" | "FILE";
@@ -345,6 +353,7 @@ export class RampClient {
     if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
 
     const init: RequestInit = { method, headers };
+    if (opts.timeoutMs) init.signal = AbortSignal.timeout(opts.timeoutMs);
     if (opts.body instanceof FormData) {
       // No Content-Type: `fetch` writes it, with the boundary it chose.
       init.body = opts.body;
@@ -1015,7 +1024,8 @@ export class RampClient {
     try {
       return await this.request<{ id?: string }>("POST", path, {
         body,
-        headers
+        headers,
+        timeoutMs: RAMP_UPLOAD_TIMEOUT_MS
       });
     } catch (err) {
       if (

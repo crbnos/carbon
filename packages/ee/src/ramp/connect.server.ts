@@ -25,7 +25,6 @@ import {
   RampEnvironmentLockedError,
   saveRampOAuthConnection
 } from "./lib/state";
-import { rampConnectScopes } from "./scopes";
 
 const RAMP = "ramp";
 
@@ -52,26 +51,15 @@ export type RampCallback =
   | { code: string }
   | { error: "denied" | "missing-scope" | "invalid-response" };
 
-/** What the connect signed into its state: the mode, the environment and the app. */
+/** What the connect signed into its state: the mode, the environment, the app and the scopes. */
 export type RampConnectState = {
   mode?: string;
   environment?: string;
   clientId?: string;
   pendingAppId?: string;
+  /** Space-separated; absent from a state issued before it was signed in. */
+  scopes?: string;
 };
-
-async function readStoredRampSettings(
-  db: Kysely<KyselyDatabase>,
-  companyId: string
-): Promise<unknown> {
-  const row = await db
-    .selectFrom("companyIntegration")
-    .select("metadata")
-    .where("id", "=", RAMP)
-    .where("companyId", "=", companyId)
-    .executeTakeFirst();
-  return row?.metadata;
-}
 
 /**
  * Finish a Ramp connect after consent, from a state already consumed. The
@@ -154,10 +142,7 @@ export async function completeRampConnect(args: {
       // §3.3). Kept empty, it would leave an earlier grant's list in place.
       grantedScopes: grantedScopes?.length
         ? grantedScopes
-        : rampConnectScopes(
-            state.mode === "push-only" ? "push-only" : "provider",
-            await readStoredRampSettings(db, companyId)
-          ),
+        : state.scopes?.split(" "),
       // Off the SIGNED state, never a query parameter: a user-editable value
       // would let someone consent to push-only's narrow scopes and have Carbon
       // record a provider-mode install, or the reverse.

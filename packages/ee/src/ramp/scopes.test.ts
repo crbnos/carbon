@@ -9,8 +9,7 @@ import {
   RAMP_OAUTH_SCOPES,
   RAMP_PROVIDER_SCOPES,
   RAMP_PUSH_ONLY_OAUTH_SCOPES,
-  RAMP_PUSH_ONLY_SCOPES,
-  rampConnectScopes
+  RAMP_PUSH_ONLY_SCOPES
 } from "./scopes";
 
 const ORDER_FILE_SCOPES = ["unified_requests:read", "unified_requests:write"];
@@ -107,35 +106,6 @@ describe("missingRampScopes", () => {
     expect(
       missingRampScopes("provider", undefined, { pushPurchaseOrderFiles: true })
     ).toEqual(ORDER_FILE_SCOPES);
-  });
-});
-
-// A company's own Ramp app may be set up without a switch's scopes: asking for
-// them before the switch is on would refuse that company's connect.
-describe("rampConnectScopes", () => {
-  it.each([undefined, {}, { pushPurchaseOrderFiles: "false" }])(
-    "asks for no switch's scopes with %j stored",
-    (stored) => {
-      expect(rampConnectScopes("push-only", stored)).toEqual([
-        ...RAMP_PUSH_ONLY_OAUTH_SCOPES
-      ]);
-      expect(rampConnectScopes("provider", stored)).toEqual([
-        ...RAMP_OAUTH_SCOPES
-      ]);
-    }
-  );
-
-  it("asks for a switch's scopes once it is stored on, in that switch's mode", () => {
-    const on = { pushPurchaseOrderFiles: "true", pullOrderCardReceipts: true };
-    expect(rampConnectScopes("push-only", on)).toEqual([
-      ...RAMP_PUSH_ONLY_OAUTH_SCOPES,
-      "receipts:read",
-      ...ORDER_FILE_SCOPES
-    ]);
-    expect(rampConnectScopes("provider", on)).toEqual([
-      ...RAMP_OAUTH_SCOPES,
-      ...ORDER_FILE_SCOPES
-    ]);
   });
 });
 

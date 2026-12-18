@@ -136,26 +136,6 @@ export const RAMP_SWITCH_SCOPES = {
   }
 } as const satisfies Record<RampMode, Record<string, readonly string[]>>;
 
-function isStoredOn(value: unknown): boolean {
-  return value === true || value === "true";
-}
-
-/**
- * The scopes a connect asks Ramp for: the mode's, and those of its switches
- * stored on. What a grant that names no scopes received (RFC 6749 §3.3).
- *
- * @param stored - The install's stored settings, if it has an install.
- */
-export function rampConnectScopes(mode: RampMode, stored: unknown): string[] {
-  const settings = (stored ?? {}) as Record<string, unknown>;
-  const base =
-    mode === "push-only" ? RAMP_PUSH_ONLY_OAUTH_SCOPES : RAMP_OAUTH_SCOPES;
-  const turnedOn = Object.entries(RAMP_SWITCH_SCOPES[mode]).flatMap(
-    ([name, scopes]) => (isStoredOn(settings[name]) ? scopes : [])
-  );
-  return [...new Set([...base, ...turnedOn])];
-}
-
 /**
  * The scopes a mode needs that the grant lacks. A grant with no scopes
  * recorded (an install older than `grantedScopes`) is judged only on the

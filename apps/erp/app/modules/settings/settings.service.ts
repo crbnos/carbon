@@ -4143,7 +4143,7 @@ export async function getSyncOperationReadableIds(
         lookupId = lookupId.slice(0, -JOURNAL_REVERSAL_SUFFIX.length);
       }
     } else if (operation.entityType === "attachment") {
-      // `<document id>:<Ramp bill id>`: a file has a row for each of its bills.
+      // `<document id>:<mapped Ramp id>`: a file has a row for each Ramp record it goes on.
       lookupId = lookupId.split(":")[0]!;
     } else if (lookupId.includes(":")) {
       // A pulled payment's composite remote id — no Carbon row behind it.
@@ -12255,7 +12255,8 @@ export async function startIntegrationConnect(
       mode: plan.mode,
       environment: app?.environment,
       clientId: app?.ownApp?.clientId,
-      pendingAppId
+      pendingAppId,
+      scopes: plan.scopes.join(" ")
     });
     const authorizeUrl = buildIntegrationOAuthUrl(
       { ...oauth, ...app?.authorize, scopes: [...plan.scopes] },

@@ -119,21 +119,35 @@ export abstract class SpendPushOnlyEntitySyncer<
   }
 
   /**
+   * Writes one document to the platform. `created`: the platform has a new
+   * document, whether for the first time or in place of one it lost.
+   */
+  protected abstract pushRemote(
+    payload: Omit<TRemote, TOmit>,
+    localId: string
+  ): Promise<{ remoteId: string; created: boolean }>;
+
+  protected async upsertRemote(
+    payload: Omit<TRemote, TOmit>,
+    localId: string
+  ): Promise<string> {
+    return (await this.pushRemote(payload, localId)).remoteId;
+  }
+
+  /**
    * Push ONE document and persist its mapping immediately, in its own
    * transaction. The separate transaction is the whole point: the remote id has
-   * to survive the NEXT item's failure. `created`: the platform has a new
-   * document, whether for the first time or in place of one it lost.
+   * to survive the NEXT item's failure.
    */
   private async pushAndRecord(
     localId: string,
     payload: Omit<TRemote, TOmit>
   ): Promise<{ remoteId: string; created: boolean }> {
-    const before = await this.getRemoteId(localId);
-    const remoteId = await this.upsertRemote(payload, localId);
+    const pushed = await this.pushRemote(payload, localId);
     await withTriggersDisabled(this.database, async (tx) => {
-      await this.linkEntities(tx, localId, remoteId);
+      await this.linkEntities(tx, localId, pushed.remoteId);
     });
-    return { remoteId, created: remoteId !== before };
+    return pushed;
   }
 
   private summarize(results: SyncResult[]): BatchSyncResult {

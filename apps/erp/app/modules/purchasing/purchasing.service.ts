@@ -176,7 +176,6 @@ import { z } from "zod";
 import { getPaymentTermsList } from "~/modules/accounting/accounting.service";
 import {
   createDocumentUploadUrl,
-  queueRampAttachmentPush,
   upsertDocument
 } from "~/modules/documents/documents.service";
 import {
@@ -10716,11 +10715,6 @@ export async function attachPurchaseOrderPdf(
       cause: document.error
     });
   }
-  await queueRampAttachmentPush(
-    ctx.asSystem.supabase,
-    companyId,
-    "Purchase Order"
-  );
   return { fileName, path, size };
 }
 

@@ -8,8 +8,10 @@ import {
   ValidationRefusal
 } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { generateDownloadToken } from "@carbon/auth/download-token.server";
 import type { Database } from "@carbon/database";
+import { rampTakesFilesOf } from "@carbon/ee/ramp.server";
 import {
   getDocumentType,
   imageTransformErrorMessage,
@@ -176,14 +178,16 @@ export async function upsertDocument(
 ) {
   const type = getDocumentType(document.name ?? "");
   if ("createdBy" in document) {
-    return (
-      client
-        .from("document")
-        // @ts-expect-error
-        .insert({ ...document, type })
-        .select("*")
-        .single()
-    );
+    const created = await client
+      .from("document")
+      // @ts-expect-error
+      .insert({ ...document, type })
+      .select("*")
+      .single();
+    if (!created.error) {
+      await queueRampFilePush(document.companyId, document.sourceDocument);
+    }
+    return created;
   }
 
   // Labels live in documentLabel, not on the document row.
@@ -331,41 +335,23 @@ export async function insertUploadedDocument(
   });
 }
 
-/** The Ramp switch that sends the files of each kind of record. */
-const RAMP_FILE_SWITCHES = new Map<unknown, string>([
-  ["Purchase Invoice", "pushInvoiceFiles"],
-  ["Purchase Order", "pushPurchaseOrderFiles"]
-]);
-
 /**
  * After a file is added to a record Ramp has too, send it there now instead of
- * at the next hourly sync, if the company turned on that record's files. Best
- * effort: that sync sends the same files, so a lost event delays a file and
- * loses nothing.
- *
- * @param client - The service role: the person adding a file may not be
- * allowed to read the company's integrations.
+ * at the next hourly sync. Best effort: that sync sends the same files, so a
+ * lost event delays a file and loses nothing.
  */
-export async function queueRampAttachmentPush(
-  client: SupabaseClient<Database>,
+async function queueRampFilePush(
   companyId: string,
-  sourceDocument: unknown
+  sourceDocument: string | undefined
 ) {
-  const fileSwitch = RAMP_FILE_SWITCHES.get(sourceDocument);
-  if (!fileSwitch) return;
   try {
-    const ramp = await client
-      .from("companyIntegration")
-      .select("id")
-      .eq("id", "ramp")
-      .eq("companyId", companyId)
-      .eq("active", true)
-      .eq(`metadata->>${fileSwitch}`, "true")
-      .maybeSingle();
-    if (ramp.error) throw ramp.error;
-    if (ramp.data) await trigger("ramp-attachments", { companyId });
+    if (
+      await rampTakesFilesOf(getCarbonServiceRole(), companyId, sourceDocument)
+    ) {
+      await trigger("ramp-attachments", { companyId });
+    }
   } catch (error) {
-    logger.warning("Failed to queue the Ramp push of an attachment", {
+    logger.warning("Failed to queue the Ramp push of a file", {
       companyId,
       error
     });

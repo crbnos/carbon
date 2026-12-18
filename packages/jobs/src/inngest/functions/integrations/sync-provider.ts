@@ -25,6 +25,7 @@ import {
   type SyncProviderID
 } from "@carbon/ee/accounting";
 import { getRampIntegration, RampProvider } from "@carbon/ee/ramp.server";
+import type { Events } from "@carbon/lib/events";
 import { loadIntegrationTopology } from "./topology";
 // Side-effect import: registers Ramp's syncers with `SyncFactory` at module
 // scope, exactly as importing an accounting provider's barrel does. Without it
@@ -46,9 +47,16 @@ export type ResolvedSyncProvider = {
   /** Work that waits for a pushed record to exist at the provider. */
   afterCreate?: {
     entityType: AccountingEntityType;
-    event: "carbon/ramp-attachments";
+    event: CompanyEvent;
   };
 };
+
+/** An event that needs nothing but the company. */
+type CompanyEvent = {
+  [Name in keyof Events]: { companyId: string } extends Events[Name]["data"]
+    ? Name
+    : never;
+}[keyof Events];
 
 /**
  * A spend provider's drain claims only the pushes its syncers handle. Its pull
