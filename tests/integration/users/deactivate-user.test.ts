@@ -348,7 +348,13 @@ test("deactivating an employee removes their console PIN in our company only", a
     });
   }
 
-  const result = await deactivateUser(client, id, company.companyId, USER);
+  const result = await deactivateUser(
+    client,
+    company.db,
+    id,
+    company.companyId,
+    USER
+  );
 
   expect(result.success).toBe(true);
   expect({
@@ -501,7 +507,7 @@ test("deactivating an employee clears their cached claims, in every company", as
     await redis.hset(getPermissionCacheKey(id), companyId, "{}");
   await redis.hset(getPermissionCacheKey(bystander), company.companyId, "{}");
 
-  const result = await deactivateEmployee(client, id, company.companyId);
+  const result = await deactivateEmployee(company.db, id, company.companyId);
 
   expect(result.success).toBe(true);
   expect(await redis.exists(getPermissionCacheKey(id))).toBe(0);

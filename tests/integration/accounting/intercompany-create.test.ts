@@ -93,7 +93,7 @@ test("a user with only Intercompany Create saves a transaction and takes one jou
     { ...transaction(company, target, "saved"), sourceCompanyId: target }
   );
 
-  expect(result.error).toBeNull();
+  expect(result).toBeOk();
   expect(await nextJournalNumber(company)).toBe(before + 1);
   const journals = await journalsNamed(company, target, "saved");
   expect(journals).toHaveLength(1);
@@ -101,7 +101,7 @@ test("a user with only Intercompany Create saves a transaction and takes one jou
   const saved = await company.db
     .selectFrom("intercompanyTransaction")
     .select(["sourceCompanyId", "targetCompanyId", "status"])
-    .where("id", "=", result.data!.id)
+    .where("id", "=", result.unwrap().id)
     .where("companyGroupId", "=", company.groupId)
     .executeTakeFirstOrThrow();
   expect(saved).toEqual({
@@ -127,7 +127,7 @@ test("a user with only Intercompany Create saves a transaction and takes one jou
   const control = await company.db
     .selectFrom("intercompanyEliminationLine")
     .select(["accountId", "amount"])
-    .where("intercompanyTransactionId", "=", result.data!.id)
+    .where("intercompanyTransactionId", "=", result.unwrap().id)
     .where("companyId", "=", company.companyId)
     .execute();
   expect(control.map((row) => [row.accountId, Number(row.amount)])).toEqual([
@@ -176,7 +176,7 @@ test.for<[string, "validation" | "notFound", Override]>([
       }
     );
 
-    expect(result.error?.category).toBe(category);
+    expect(result).toBeRefused({ category });
     expect(await nextJournalNumber(company)).toBe(before);
     expect(await journalsNamed(company, target, description)).toEqual([]);
   }
@@ -203,8 +203,9 @@ test("a write refused part-way leaves no journal and takes no number", async ({
       )
   );
 
-  expect(result.data).toBeNull();
-  expect(result.error?.cause).toMatchObject({ code: "44000" });
+  expect(result).toBeRefused({
+    cause: expect.objectContaining({ code: "44000" })
+  });
   expect(await nextJournalNumber(company)).toBe(before);
   expect(await journalsNamed(company, target, "rolled back")).toEqual([]);
 });

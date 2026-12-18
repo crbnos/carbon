@@ -235,7 +235,8 @@ test("Start on an operation that is not next is refused and writes no timer", as
     {
       companyId: company.companyId,
       userId: USER,
-      request: new Request("http://mes.test/x", { method: "POST", body })
+      request: new Request("http://mes.test/x", { method: "POST", body }),
+      formData: body
     }
   );
   expect(await toast(response)).toBe(`J-1 is next on ${company.prefix} bench`);

@@ -36,6 +36,7 @@ import {
 import { closeEarnedValuePeriod } from "@carbon/ee/project-control.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { postingYearRefusal } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import {
@@ -4544,6 +4545,12 @@ export const createIntercompanyTransaction = defineServiceFn({
     }),
   permission: { "accounting.intercompany": "Create" },
   async run(ctx, input) {
+    // The date is checked before any record is read: a bad year is the
+    // caller's to fix whatever the companies and accounts are.
+    const yearRefusal = input.postingDate
+      ? postingYearRefusal(input.postingDate)
+      : null;
+    if (yearRefusal) return new RuleRefusal({ message: yearRefusal });
     if (input.targetCompanyId === ctx.company.id) {
       return new ValidationRefusal({
         message: "The target company must be another company of the group"

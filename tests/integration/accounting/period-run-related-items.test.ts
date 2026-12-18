@@ -41,8 +41,11 @@ test("names only the run journals of the pages the caller holds", async ({
       periodEnd: "2026-11-30",
       journalIds
     });
-    expect(result.error).toBeNull();
-    return result.data?.journals.map((journal) => journal.id).sort();
+    expect(result).toBeOk();
+    return result
+      .unwrap()
+      .journals.map((journal) => journal.id)
+      .sort();
   };
 
   expect(await ids({ "accounting.depreciation": ["view"] })).toEqual([

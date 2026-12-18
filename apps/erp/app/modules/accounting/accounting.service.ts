@@ -10825,7 +10825,7 @@ export async function invokeAssetTransfer(
   }
 ) {
   const { companyId, userId, ...transfer } = args;
-  const result = await invokePosting(
+  return invokePosting(
     { client, db, companyId, userId },
     "post-asset-transfer",
     transfer as z.input<typeof postAssetTransferInput>,
@@ -10837,10 +10837,6 @@ export async function invokeAssetTransfer(
           : resolvePermissions(postAssetTransferPermission, input)
     }
   );
-  if (result.error) return result;
-  // The posting returns its refusal; the callers read it as the error.
-  if (isServiceError(result.data)) return { data: null, error: result.data };
-  return { data: result.data, error: null };
 }
 
 /** The cost a serialized unit would be capitalized at

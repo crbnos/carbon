@@ -101,11 +101,14 @@ async function gates(
     requireMachinePermission: async () => undefined,
     numberUnit: async () => undefined
   };
-  const action = (fields: Record<string, string>) =>
-    productionEventAction(deps, {
+  const action = async (fields: Record<string, string>) => {
+    const request = form({ jobOperationId: op, type: "Labor", ...fields });
+    return productionEventAction(deps, {
       ...caller,
-      request: form({ jobOperationId: op, type: "Labor", ...fields })
+      request,
+      formData: await request.clone().formData()
     });
+  };
   return {
     op,
     jobId: floor.jobId,

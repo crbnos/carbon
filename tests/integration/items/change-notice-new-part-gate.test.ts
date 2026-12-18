@@ -66,12 +66,14 @@ describe("addChangeNoticeAffectedItem with a New Part", () => {
       newPart(notice, readableId, "Part")
     );
 
-    expect(result.error?.category).toBe("forbidden");
-    expect(result.error?.reason).toEqual({
-      code: "needsAccess",
-      values: {
-        pages: [{ page: "parts.parts", level: "Create" }],
-        match: "all"
+    expect(result).toBeRefused({
+      category: "forbidden",
+      reason: {
+        code: "needsAccess",
+        values: {
+          pages: [{ page: "parts.parts", level: "Create" }],
+          match: "all"
+        }
       }
     });
     expect(await itemsNamed(company, readableId)).toEqual([]);
@@ -88,7 +90,7 @@ describe("addChangeNoticeAffectedItem with a New Part", () => {
       newPart(notice, readableId, "Tool")
     );
 
-    expect(result.error).toBeNull();
+    expect(result).toBeOk();
     expect(await itemsNamed(company, readableId)).toEqual(["Tool"]);
   });
 });

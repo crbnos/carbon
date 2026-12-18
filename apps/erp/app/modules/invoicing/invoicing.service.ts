@@ -19833,7 +19833,7 @@ export type RefusedPurchasePostingDate = {
  *   `ifDateRefused`; ValidationRefusal when today's period is locked or closed.
  */
 export async function resolvePurchasePostingDate(
-  ctx: Pick<ServiceContext, "can" | "company">,
+  ctx: Pick<ServiceContext, "can" | "company" | "lacks">,
   db: Kysely<DB>,
   args: {
     requested: string | null | undefined;

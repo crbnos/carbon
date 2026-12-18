@@ -2634,7 +2634,7 @@ type PostingRule<I> =
   | ((input: I, caller: PostingCaller) => Permissions);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
-  | { data: R; error: null }
+  | { data: Exclude<R, ServiceError>; error: null }
   | { data: null; error: ServiceError };
 type PostingSchema = { parse(value: unknown): unknown };
 type PostingOptions<I> = {
@@ -17980,7 +17980,7 @@ export function voidPostingDate(args: {
  * @throws ForbiddenRefusal without Edit on Journal Entries.
  */
 export async function pastInvoicePostingDate(
-  ctx: Pick<ServiceContext, "can" | "company">,
+  ctx: Pick<ServiceContext, "can" | "company" | "lacks">,
   db: Kysely<DB>,
   args: {
     requested: string | null | undefined;
@@ -18022,11 +18022,8 @@ export async function pastInvoicePostingDate(
       message: `The posting date cannot be before the accounting cutover (${cutoverDate}).`
     });
   }
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenRefusal({
-      message: "Posting on a past date needs Edit on Journal Entries."
-    });
-  }
+  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  if (lacking) throw lacking;
   return date.toString();
 }
 

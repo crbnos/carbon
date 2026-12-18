@@ -288,8 +288,9 @@ export async function run<R>(
 
 /**
  * {@link run}, as `{ data, error }`: for a caller that reads the refusal
- * before deciding. `body` gets the span, to name the actor when only it knows
- * who the caller is.
+ * before deciding. A refusal `body` returns (`ctx.lacks`) is the error, as
+ * one it throws is. `body` gets the span, to name the actor when only it
+ * knows who the caller is.
  */
 export function attempt<R>(
   ctx: Pick<ServiceContext, "actor">,
@@ -298,13 +299,22 @@ export function attempt<R>(
     setAttribute(key: string, value: string): unknown;
   }) => Promise<R>,
   defaultStatus = 500
-): Promise<{ data: R; error: null } | { data: null; error: ServiceError }> {
+): Promise<
+  | { data: Exclude<R, ServiceError>; error: null }
+  | { data: null; error: ServiceError }
+> {
   return withSpan(
     `function ${name}`,
     { "carbon.function": name, "carbon.function.actor": ctx.actor.type },
     async (span) => {
       try {
-        return { data: await body(span), error: null };
+        const value = await body(span);
+        if (!isServiceError(value)) {
+          return { data: value as Exclude<R, ServiceError>, error: null };
+        }
+        logger.warning("{name} refused", { name, status: value.status });
+        span.setAttribute("carbon.function.status", value.status);
+        return { data: null, error: value };
       } catch (err) {
         const { error, status } = engineRefusal(err, defaultStatus);
         const kind = classify(err)?.kind;
