@@ -6,7 +6,7 @@ import { DOCUMENT_DEFINITIONS, mapDocumentDefinitions } from "../documents";
 import { interpolateString, tokensAllEmpty } from "../merge";
 import type { DocumentTemplateType } from "../schema";
 import type { DocumentTextCatalog, TextCatalog, TextEntry } from "./types";
-import { HIDEABLE_KINDS } from "./types";
+import { HIDEABLE_ROLES } from "./types";
 
 export * from "./issue";
 export * from "./jobTraveler";
@@ -97,7 +97,7 @@ export const HEADER_TEXT_KEYS = [
 export const FOOTER_LINE_TEXT_KEYS = ["page", "of", "issueNumber"];
 
 export function isHideable(entry: TextEntry): boolean {
-  return HIDEABLE_KINDS.includes(entry.kind);
+  return HIDEABLE_ROLES.includes(entry.role);
 }
 
 export * from "./validate";

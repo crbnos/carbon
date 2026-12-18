@@ -389,17 +389,17 @@ export const themeSchema = z.object({
  * rest are bundled (see pdf/fonts.ts).
  */
 export const DOCUMENT_FONTS = [
-  { value: "Inter", label: "Inter", kind: "Sans" },
-  { value: "Helvetica", label: "Helvetica", kind: "Sans" },
-  { value: "Times-Roman", label: "Times", kind: "Serif" },
-  { value: "Courier", label: "Courier", kind: "Mono" },
-  { value: "Roboto", label: "Roboto", kind: "Sans" },
-  { value: "Open Sans", label: "Open Sans", kind: "Sans" },
-  { value: "Lato", label: "Lato", kind: "Sans" },
-  { value: "Montserrat", label: "Montserrat", kind: "Sans" },
-  { value: "Merriweather", label: "Merriweather", kind: "Serif" },
-  { value: "Playfair Display", label: "Playfair Display", kind: "Serif" },
-  { value: "Lora", label: "Lora", kind: "Serif" }
+  { value: "Inter", label: "Inter", style: "Sans" },
+  { value: "Helvetica", label: "Helvetica", style: "Sans" },
+  { value: "Times-Roman", label: "Times", style: "Serif" },
+  { value: "Courier", label: "Courier", style: "Mono" },
+  { value: "Roboto", label: "Roboto", style: "Sans" },
+  { value: "Open Sans", label: "Open Sans", style: "Sans" },
+  { value: "Lato", label: "Lato", style: "Sans" },
+  { value: "Montserrat", label: "Montserrat", style: "Sans" },
+  { value: "Merriweather", label: "Merriweather", style: "Serif" },
+  { value: "Playfair Display", label: "Playfair Display", style: "Serif" },
+  { value: "Lora", label: "Lora", style: "Serif" }
 ] as const;
 
 export type DocumentFont = (typeof DOCUMENT_FONTS)[number]["value"];

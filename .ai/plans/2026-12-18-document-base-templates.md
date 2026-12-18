@@ -28,7 +28,7 @@ Phase 1 — the template editor (PR 1)
 
 - [x] Task 1: One definition per document type in `@carbon/documents`
 - [x] Task 2: One record definition per edit type in the ERP
-- [ ] Task 3: Remove every "Kind" name
+- [x] Task 3: Remove every "Kind" name
 - [ ] Task 4: Validate the template routes' input and check every read
 - [ ] Task 5: Keep loader data out of the editor store
 - [ ] Task 6: One block row, and block facts in `BLOCK_META`

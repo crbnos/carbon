@@ -34,7 +34,7 @@ export function FontConfig() {
             <SelectItem key={f.value} value={f.value}>
               <span className="flex w-full items-center justify-between gap-3">
                 <span>{f.label}</span>
-                <span className="text-xs text-muted-foreground">{f.kind}</span>
+                <span className="text-xs text-muted-foreground">{f.style}</span>
               </span>
             </SelectItem>
           ))}

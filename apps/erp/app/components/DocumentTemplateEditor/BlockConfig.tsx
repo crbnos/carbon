@@ -40,6 +40,7 @@ import {
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { ReactNode } from "react";
 import { LuExternalLink, LuPencil, LuSlidersHorizontal } from "react-icons/lu";
 import { Link } from "react-router";
 import { usePartNumberDisplayOptions } from "~/components/Form";
@@ -119,7 +120,7 @@ export function BlockConfig() {
             title={<Trans>Options</Trans>}
             className="-mx-3 border-t"
           >
-            <ChromeConfig kind="footer" />
+            <FooterChromeConfig />
           </RememberedSection>
         )}
         <DocumentTextConfig except={HEADER_TEXT_KEYS} />
@@ -418,7 +419,7 @@ const OPTION_TYPES = new Set<DocumentBlockType>([
 function BlockOptions({ block }: { block: DocumentBlock }) {
   return (
     <>
-      {block.type === "header" && <ChromeConfig kind="header" />}
+      {block.type === "header" && <HeaderChromeConfig />}
       {block.type === "watermark" && <WatermarkConfig block={block} />}
       {block.type === "lineItems" && <LineItemsConfig block={block} />}
       {block.type === "operations" && <OperationsConfig block={block} />}
@@ -498,32 +499,56 @@ function TypeBadge({ category }: { category: BlockCategory }) {
  * which company details show; footer: registration line) and content are
  * edited in a dialog opened right here. Page numbers stay per-template below.
  */
-function ChromeConfig({ kind }: { kind: "header" | "footer" }) {
+function HeaderChromeConfig() {
+  return (
+    <SharedSectionConfig
+      sectionId={BUILT_IN_SECTION_IDS.header}
+      description="The header is shared by every document — same logo, fields, and banner everywhere."
+      editLabel="Edit header section"
+    />
+  );
+}
+
+function FooterChromeConfig() {
+  return (
+    <SharedSectionConfig
+      sectionId={BUILT_IN_SECTION_IDS.footer}
+      description="The footer is shared by every document."
+      editLabel="Edit footer section"
+    >
+      <FooterSettings />
+    </SharedSectionConfig>
+  );
+}
+
+function SharedSectionConfig({
+  sectionId,
+  description,
+  editLabel,
+  children
+}: {
+  sectionId: string;
+  description: string;
+  editLabel: string;
+  children?: ReactNode;
+}) {
   const { sections } = useDocumentTemplate();
   const editModal = useDisclosure();
-  const targetId =
-    kind === "header"
-      ? BUILT_IN_SECTION_IDS.header
-      : BUILT_IN_SECTION_IDS.footer;
-  const section = sections.find((s) => s.id === targetId);
+  const section = sections.find((s) => s.id === sectionId);
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-muted-foreground">
-        {kind === "header"
-          ? "The header is shared by every document — same logo, fields, and banner everywhere."
-          : "The footer is shared by every document."}
-      </p>
+      <p className="text-xs text-muted-foreground">{description}</p>
       <Button
         variant="secondary"
         leftIcon={<LuPencil />}
         onClick={editModal.onOpen}
         isDisabled={!section}
       >
-        Edit {kind} section
+        {editLabel}
       </Button>
 
-      {kind === "footer" && <FooterSettings />}
+      {children}
 
       <Link
         to={path.to.documentSections}

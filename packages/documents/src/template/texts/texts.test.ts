@@ -8,9 +8,9 @@ import type { TextEntry } from "./types";
 
 describe("makeText rows", () => {
   const rows = [
-    { key: "date", kind: "field", default: "Date: {order.date}" },
-    { key: "fixed", kind: "field", default: "Thank you" },
-    { key: "qty", kind: "value", default: "{line.quantity} {line.unit}" }
+    { key: "date", role: "field", default: "Date: {order.date}" },
+    { key: "fixed", role: "field", default: "Thank you" },
+    { key: "qty", role: "value", default: "{line.quantity} {line.unit}" }
   ] as const satisfies readonly TextEntry[];
 
   it("prints a row when one variable has a value, without stray spaces", () => {
@@ -23,8 +23,8 @@ describe("makeText rows", () => {
 
 describe("makeText values", () => {
   const owned = [
-    { key: "customer", kind: "field", default: "Customer:" },
-    { key: "customerValue", kind: "value", default: "{c}", of: "customer" }
+    { key: "customer", role: "field", default: "Customer:" },
+    { key: "customerValue", role: "value", default: "{c}", of: "customer" }
   ] as const satisfies readonly TextEntry[];
 
   it("prints no value when the user hid the row it belongs to", () => {

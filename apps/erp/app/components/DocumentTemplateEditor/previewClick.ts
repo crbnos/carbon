@@ -446,7 +446,7 @@ export function findPrintedText(
     );
     const kept: Found[] = onLine.map(({ first, last, printers }): Found => {
       // A column's heading prints in a row of headings, never alone in a cell.
-      const cells = printers.filter((text) => text.kind !== "column");
+      const cells = printers.filter((text) => text.role !== "column");
       const printed = onLine.length < 2 && cells.length > 0 ? cells : printers;
       // Texts print in order, so one before the last text found did not print
       // here: its block left it out ("Supplier:" with no linked supplier). A
@@ -481,7 +481,7 @@ export function findPrintedText(
         label &&
         !above.some(
           (found) =>
-            found.text.kind === "heading" &&
+            found.text.role === "heading" &&
             found.text.scope === label.text.scope &&
             found.left >= label.right &&
             found.left <= left
@@ -559,7 +559,7 @@ export function findPrintedText(
 
     if (
       kept.length >= 2 &&
-      kept.some((found) => found.text.kind === "column")
+      kept.some((found) => found.text.role === "column")
     ) {
       header = kept;
     } else if (
