@@ -8,6 +8,7 @@ import { useCallback } from "react";
 import { LuCircleOff, LuOctagonX, LuTriangleAlert } from "react-icons/lu";
 import type { FetcherSubmitFunction } from "react-router";
 import { Link } from "react-router";
+import { SettingToggle } from "~/components/SettingToggle";
 import type { StepOrderPolicy } from "~/modules/settings/settings.models";
 import { path } from "~/utils/path";
 
@@ -65,36 +66,13 @@ export function ShopFloorSettings({
     <>
       <Separator />
 
-      <HStack className="justify-between items-center w-full">
-        <VStack className="items-start" spacing={1}>
-          <span className="font-medium">
-            {requireNextJob ? (
-              <Trans>Workers must take the next job</Trans>
-            ) : (
-              <Trans>Workers may pick any job</Trans>
-            )}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            {requireNextJob ? (
-              <Trans>
-                Operators can start only their work center's next job on the
-                schedule, or one they already started. Other jobs still open to
-                read. People who can edit Priorities can pick any job.
-              </Trans>
-            ) : (
-              <Trans>
-                Operators can open and start any job on the schedule.
-              </Trans>
-            )}
-          </span>
-        </VStack>
-        <Switch
-          checked={requireNextJob}
-          aria-label={t`Workers must take the next job`}
-          onCheckedChange={handleRequireNextJobToggle}
-          disabled={disabled}
-        />
-      </HStack>
+      <SettingToggle
+        label={t`Workers must take the next job`}
+        help={t`When on, operators can start only their work center's next job, or one they already started. People who can edit Priorities can still pick any job. When off, operators can start any job.`}
+        checked={requireNextJob}
+        onCheckedChange={handleRequireNextJobToggle}
+        disabled={disabled}
+      />
 
       <Separator />
 
