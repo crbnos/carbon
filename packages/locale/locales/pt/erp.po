@@ -1212,6 +1212,9 @@ msgstr "{issueCount, plural, one {Corrija o problema abaixo e envie novamente o 
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# alteração} other {# alterações}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# item usa este tipo de armazenamento. Ao excluí-lo, o tipo de armazenamento do item será limpo.} other {# itens usam este tipo de armazenamento. Ao excluí-lo, o tipo de armazenamento deles será limpo.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: informe um número de série para salvar as propriedades da linha, ou limpe-as."
 
@@ -4131,6 +4134,9 @@ msgstr "Bases de alocação por elemento de custo"
 msgid "Allow lowercase item IDs"
 msgstr "Permitir IDs de item em letras minúsculas"
 
+msgid "Allow with a reason"
+msgstr "Permitir com um motivo"
+
 msgid "Allowability"
 msgstr "Aceitabilidade"
 
@@ -4626,6 +4632,9 @@ msgstr "Aplicado a"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Os valores aplicados, os descontos e as baixas contábeis estão na moeda base da empresa ({baseCurrency})."
+
+msgid "Applies at every location."
+msgstr "Aplica-se a todos os locais."
 
 msgid "Applies to"
 msgstr "Aplica-se a"
@@ -5170,6 +5179,10 @@ msgstr "Tem certeza de que deseja excluir o turno: {name} do {locationName}? Ist
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Tem certeza de que deseja excluir o método de envio: {0}? Isto não pode ser desfeito."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Tem certeza de que deseja excluir o tipo de armazenamento: {0}? {itemsNote} Esta ação não pode ser desfeita."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6385,9 +6398,6 @@ msgstr "Bloquear"
 
 msgid "Block with an error"
 msgstr "Bloquear com um erro"
-
-msgid "Block, allow override"
-msgstr "Bloquear, permitir sobrescrita"
 
 msgid "Blocked"
 msgstr "Bloqueado"
@@ -8179,6 +8189,9 @@ msgstr "Comparar Cotações de Fornecedores"
 
 msgid "Compare with current"
 msgstr "Comparar com atual"
+
+msgid "Compare with field"
+msgstr "Comparar com o campo"
 
 msgid "Compare with…"
 msgstr "Comparar com…"
@@ -13948,6 +13961,9 @@ msgstr "A validade começa quando o processo selecionado é concluído."
 msgid "Expiry begins when the selected process starts."
 msgstr "A validade começa quando o processo selecionado é iniciado."
 
+msgid "Expiry Date"
+msgstr "Data de validade"
+
 msgid "Expiry trace"
 msgstr "Rastreamento de validade"
 
@@ -17125,6 +17141,9 @@ msgstr "Data de Emissão"
 msgid "Issue description"
 msgstr "Descrição do problema"
 
+msgid "Issue ID"
+msgstr "ID da requisição"
+
 msgid "Issue material"
 msgstr "Requisição de material"
 
@@ -17133,6 +17152,9 @@ msgstr "Requisição de Material"
 
 msgid "Issue material (the open element)"
 msgstr "Requisição de material (o elemento aberto)"
+
+msgid "Issue material to job"
+msgstr "Requisitar material para ordem de produção"
 
 msgid "Issue Name"
 msgstr "Nome do Problema"
@@ -17280,6 +17302,9 @@ msgstr "Item"
 
 msgid "Item / Location"
 msgstr "Item / Local"
+
+msgid "Item custom fields"
+msgstr "Campos personalizados do item"
 
 msgid "Item filters"
 msgstr "Filtros de itens"
@@ -17480,9 +17505,6 @@ msgstr "Ordem de produção pausada"
 msgid "Job Priority"
 msgstr "Prioridade da ordem"
 
-msgid "Job readable"
-msgstr "Ordem legível"
-
 msgid "Job released"
 msgstr "Ordem de produção liberada"
 
@@ -17570,6 +17592,9 @@ msgstr "Cartão Kanban"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Kanban para {kanbanName}"
+
+msgid "Kanban ID"
+msgstr ""
 
 msgid "Kanban IDs"
 msgstr "IDs do Kanban"
@@ -18977,6 +19002,9 @@ msgstr "Gerenciar Propriedade"
 
 msgid "Manage shared sections"
 msgstr "Gerenciar seções compartilhadas"
+
+msgid "Manage storage types"
+msgstr "Gerenciar tipos de armazenamento"
 
 msgid "Manage Subscription"
 msgstr "Gerenciar Assinatura"
@@ -21959,9 +21987,6 @@ msgstr "Nom"
 msgid "Nominal Cost"
 msgstr "Custo Nominal"
 
-msgid "Non conformance"
-msgstr "Não conformidade"
-
 msgid "Non Conformance Type"
 msgstr "Tipo de Não Conformidade"
 
@@ -23175,6 +23200,9 @@ msgstr "Operadores podem iniciar qualquer etapa."
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Operadores escolhem um motivo em Produção → Motivos de pausa ao pausar um cronômetro."
 
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Operadores devem informar um motivo. O motivo é salvo no histórico do lote de produção."
+
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Os operadores devem tirar cada foto obrigatória antes de poderem registrar a etapa."
 
@@ -23460,9 +23488,6 @@ msgstr "Sobrepor Classificação de {0}"
 
 msgid "Override line {line}"
 msgstr "Sobrescrita da linha {line}"
-
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "Sobrescrita requer a permissão inventory:update e um motivo."
 
 msgid "Override Peg"
 msgstr "Fixação da Sobrescrita"
@@ -25513,6 +25538,9 @@ msgstr "Pedido de compra para {supplierName}"
 msgid "Purchase Order Force Delete"
 msgstr "Exclusão forçada de pedido de compra"
 
+msgid "Purchase order ID"
+msgstr "ID do pedido de compra"
+
 msgid "Purchase Order ID"
 msgstr "ID do pedido de compra"
 
@@ -26130,9 +26158,6 @@ msgstr "Leia isto — o que o Carbon fará e não fará para sua configuração.
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Leia isto com atenção. Quando estiver correto, assine no final. É a declaração para a qual seu acordo comercial aponta, sem preços ou termos legais aqui."
-
-msgid "Readable"
-msgstr "Legível"
 
 msgid "Readable ID"
 msgstr "ID legível"
@@ -28514,6 +28539,9 @@ msgstr "Pedido de venda"
 msgid "Sales Order"
 msgstr "Pedido de Venda"
 
+msgid "Sales order ID"
+msgstr "ID do pedido de venda"
+
 msgid "Sales Order ID"
 msgstr "ID do pedido de venda"
 
@@ -30130,6 +30158,9 @@ msgstr "Configurações de vida de prateleira e validade atualizadas"
 msgid "Shelf Life Start Process"
 msgstr "Processo inicial da vida de prateleira"
 
+msgid "Shelf Life Type"
+msgstr "Tipo de vida de prateleira"
+
 msgid "Shelf-Life"
 msgstr "Vida de Prateleira"
 
@@ -30874,14 +30905,14 @@ msgstr "Documento de origem"
 msgid "Source Document"
 msgstr "Documento de Origem"
 
+msgid "Source document ID"
+msgstr "ID do documento de origem"
+
 msgid "Source Document ID"
 msgstr "ID do Documento de Origem"
 
 msgid "Source Document Number"
 msgstr "Número do Documento de Origem"
-
-msgid "Source document readable"
-msgstr "Documento de origem legível"
 
 msgid "Source Document Type"
 msgstr "Tipo de Documento de Origem"
@@ -31275,6 +31306,9 @@ msgstr "Transferência de estoque"
 
 msgid "Stock Transfer"
 msgstr "Transferência de Estoque"
+
+msgid "Stock transfer ID"
+msgstr ""
 
 msgid "Stock Transfer ID"
 msgstr "ID de Transferência de Estoque"
@@ -33309,6 +33343,9 @@ msgstr "O saldo de trabalho em andamento da ordem de produção se move para est
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "O tipo de ajuste que esta regra aplica — desconto, acréscimo ou sobrescrita fixa; combinado com Tipo de Valor para calcular a alteração real em cada linha."
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "O tipo de armazenamento que este item exige, como refrigerado ou perigoso. As regras de armazenamento usam essa informação para decidir quais unidades de armazenamento podem guardar o item."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "O tipo de valor que esse atributo aceita (texto, número, data, booleano, lista); bloqueado após o atributo ter valores registrados."

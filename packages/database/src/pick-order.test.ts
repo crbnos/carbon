@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { greedyFillAllocation, sortLotsByPickMethod } from "./issue-allocation";
+import {
+  greedyFillAllocation,
+  sortLotsByPickMethod,
+  unexpiredLots
+} from "./pick-order";
 
 const lot = (id: string, availableQuantity: number) => ({
   trackedEntityId: id,
@@ -59,9 +63,65 @@ describe("sortLotsByPickMethod", () => {
     expect(ids(sortLotsByPickMethod(lots, "LIFO"))).toEqual(["B", "A"]);
   });
 
+  it.each(["Default", "FEFO", "FIFO", "LIFO"] as const)(
+    "%s: a lot with no rank key goes last",
+    (sortMethod) => {
+      const none = { id: "N", createdAt: null, expirationDate: null };
+      expect(ids(sortLotsByPickMethod([none, A, B], sortMethod)).at(-1)).toBe(
+        "N"
+      );
+    }
+  );
+
+  it("FIFO: a split keeps its batch's age", () => {
+    // A stock transfer split part of LOT-A off on 2026-07-01, after LOT-B came in.
+    const split = {
+      id: "A2",
+      readableId: "LOT-A",
+      createdAt: "2026-07-01",
+      expirationDate: null
+    };
+    const parent = { ...A, readableId: "LOT-A" };
+    const other = { ...B, readableId: "LOT-B" };
+    expect(ids(sortLotsByPickMethod([other, split, parent], "FIFO"))).toEqual([
+      "A",
+      "A2",
+      "B"
+    ]);
+  });
+
+  it("the job's project stock ranks before common stock", () => {
+    const common = { ...B, projectId: null };
+    const project = { ...A, projectId: "PRJ" };
+    expect(
+      ids(sortLotsByPickMethod([common, project], "FEFO", ["PRJ", null]))
+    ).toEqual(["A", "B"]);
+  });
+
+  it("lots with the same rank and age rank by id, whatever the input order", () => {
+    const X = { id: "X", createdAt: "2026-01-01", expirationDate: null };
+    const Y = { id: "Y", createdAt: "2026-01-01", expirationDate: null };
+    expect(ids(sortLotsByPickMethod([Y, X], "FEFO"))).toEqual(["X", "Y"]);
+    expect(ids(sortLotsByPickMethod([X, Y], "FEFO"))).toEqual(["X", "Y"]);
+  });
+
   it("does not mutate the input array", () => {
     const input = [A, B];
     sortLotsByPickMethod(input, "FIFO");
     expect(input).toEqual([A, B]);
+  });
+});
+
+describe("unexpiredLots", () => {
+  it("drops a lot that expired before today and keeps one expiring today", () => {
+    const lots = [
+      { id: "X", expirationDate: "2026-12-31" },
+      { id: "T", expirationDate: "2027-01-01" },
+      { id: "N", expirationDate: null }
+    ];
+    expect(unexpiredLots(lots, "2027-01-01").map((lot) => lot.id)).toEqual([
+      "T",
+      "N"
+    ]);
   });
 });

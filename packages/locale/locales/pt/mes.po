@@ -46,6 +46,14 @@ msgstr "«{column}» é obrigatório."
 msgid "(Inactive)"
 msgstr "(Inativo)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lote de produção selecionado está com a data de validade vencida.} other {# lotes de produção selecionados estão com a data de validade vencida.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# número de série selecionado está com a data de validade vencida.} other {# números de série selecionados estão com a data de validade vencida.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Mostrar mais # compartimento} other {Mostrar mais # compartimentos}}"
@@ -844,6 +852,9 @@ msgstr "Escolha como o Carbon se comunica com você."
 msgid "Choose Pass or Fail"
 msgstr "Escolha Aprovado ou Reprovado"
 
+msgid "Choose stock that has not expired."
+msgstr "Escolha estoque que não esteja vencido."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Escolha a operação para abrir nesta unidade"
 
@@ -1321,6 +1332,9 @@ msgstr "Centros de trabalho vazios"
 msgid "End Operations"
 msgstr "Encerrar Operações"
 
+msgid "Enter a reason below to record the override."
+msgstr "Informe um motivo abaixo para registrar a sobrescrita."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Insira o valor de cada ordem de produção ou preencha todas as ordens de produção de uma vez a partir da primeira linha. Linhas vazias são ignoradas."
 
@@ -1358,6 +1372,9 @@ msgstr "Vencido"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Vencido {0}"
+
+msgid "Expired stock selected"
+msgstr "Estoque vencido selecionado"
 
 msgid "Expires <0/>"
 msgstr "Expira em <0/>"
@@ -2717,6 +2734,9 @@ msgstr "Atrasado"
 msgid "Overdue PMs?"
 msgstr "Manutenções preventivas atrasadas?"
 
+msgid "Override required"
+msgstr "Sobrescrita necessária"
+
 msgid "Parameters"
 msgstr "Parâmetros"
 
@@ -4035,6 +4055,9 @@ msgstr "A inspeção será marcada como Aprovada e suas unidades passarão a Dis
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "A inspeção será marcada como Aprovada. Suas unidades passarão a Disponível, exceto as {fails} que foram reprovadas em uma amostra, que permanecerão Rejeitadas."
+
+msgid "The issue will go through with a warning."
+msgstr "A requisição será concluída com um aviso."
 
 msgid "the job"
 msgstr "a ordem de produção"

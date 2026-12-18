@@ -46,6 +46,14 @@ msgstr "«{column}» आवश्यक है।"
 msgid "(Inactive)"
 msgstr "(निष्क्रिय)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित बैच की समाप्ति तिथि निकल चुकी है।} other {# चयनित बैचों की समाप्ति तिथि निकल चुकी है।}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित सीरियल की समाप्ति तिथि निकल चुकी है।} other {# चयनित सीरियलों की समाप्ति तिथि निकल चुकी है।}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# और बिन दिखाएँ} other {# और बिन दिखाएँ}}"
@@ -844,6 +852,9 @@ msgstr "चुनें कि Carbon आपको कैसे पहुंच�
 msgid "Choose Pass or Fail"
 msgstr "उत्तीर्ण या अनुत्तीर्ण चुनें"
 
+msgid "Choose stock that has not expired."
+msgstr "ऐसा स्टॉक चुनें जो समाप्त न हुआ हो।"
+
 msgid "Choose the operation to open for this unit"
 msgstr "इस इकाई के लिए खोलने का ऑपरेशन चुनें"
 
@@ -1321,6 +1332,9 @@ msgstr "खाली वर्क सेंटर"
 msgid "End Operations"
 msgstr "ऑपरेशन समाप्त करें"
 
+msgid "Enter a reason below to record the override."
+msgstr "ओवरराइड दर्ज करने के लिए नीचे कारण लिखें।"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "प्रत्येक जॉब का मान दर्ज करें, या पहली पंक्ति से सभी जॉब्स को एक बार में भरें। खाली पंक्तियां छोड़ दी जाती हैं।"
 
@@ -1358,6 +1372,9 @@ msgstr "समाप्त"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "समाप्त {0}"
+
+msgid "Expired stock selected"
+msgstr "समाप्त स्टॉक चयनित"
 
 msgid "Expires <0/>"
 msgstr "समाप्त होता है <0/>"
@@ -2717,6 +2734,9 @@ msgstr "अतिदेय"
 msgid "Overdue PMs?"
 msgstr "अतिदेय PMs?"
 
+msgid "Override required"
+msgstr "ओवरराइड आवश्यक है"
+
 msgid "Parameters"
 msgstr "पैरामीटर"
 
@@ -4035,6 +4055,9 @@ msgstr "निरीक्षण को उत्तीर्ण चिह्न
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "निरीक्षण को उत्तीर्ण चिह्नित किया जाएगा। इसकी इकाइयाँ उपलब्ध कर दी जाएँगी, सिवाय उन {fails} इकाइयों के जो एक नमूने में विफल रहीं; वे अस्वीकृत रहेंगी।"
+
+msgid "The issue will go through with a warning."
+msgstr "निर्गम चेतावनी के साथ पूरा हो जाएगा।"
 
 msgid "the job"
 msgstr "जॉब"

@@ -71,10 +71,11 @@ export interface SectionRef {
  */
 export const FOOTER_BLOCK_ID = "__footer__";
 
-/** A custom field available to insert (id + display name). */
+/** A custom field available to insert. */
 export interface CustomFieldRef {
   id: string;
   name: string;
+  table: string;
 }
 
 export interface TextFocus {
@@ -149,6 +150,8 @@ interface EditorState extends EditorSnapshot {
   sections: SectionRef[];
   /** Custom fields available to insert as blocks. */
   customFields: CustomFieldRef[];
+  /** Item custom fields a text can print as a variable. */
+  itemCustomFields: CustomFieldRef[];
   /** Company terms setting — seeds the Terms block when it has no content. */
   termsSeed?: JSONContent;
   /** Real records the preview can render against. */
@@ -231,6 +234,7 @@ export interface DocumentTemplateProps {
   initialFooterSectionId: string | null;
   sections: SectionRef[];
   customFields: CustomFieldRef[];
+  itemCustomFields?: CustomFieldRef[];
   previewEntities: PreviewEntity[];
   termsSeed?: JSONContent;
   hasWatermark: boolean;
@@ -346,7 +350,8 @@ export function withHeaderPart(
 
 /** What is wrong with the draft: all of a template; only the edit, on one document. */
 export function draftProblems(
-  s: Pick<EditorState, "documentType" | "document" | "blocks" | "settings">
+  s: Pick<EditorState, "documentType" | "document" | "blocks" | "settings"> &
+    Partial<Pick<EditorState, "itemCustomFields">>
 ): TextProblem[] {
   const draft = { blocks: s.blocks, settings: s.settings };
   return s.document
@@ -355,7 +360,13 @@ export function draftProblems(
         s.document.template,
         diffDocumentEdit(s.documentType, s.document.template, draft)
       )
-    : validateTemplateText({ documentType: s.documentType, ...draft });
+    : validateTemplateText(
+        { documentType: s.documentType, ...draft },
+        {
+          customFieldIds:
+            s.itemCustomFields && new Set(s.itemCustomFields.map((f) => f.id))
+        }
+      );
 }
 
 function useDescribeProblem() {
@@ -393,7 +404,8 @@ export function useTextErrors(): Record<string, string> {
       documentType: s.documentType,
       document: s.document,
       blocks: s.blocks,
-      settings: s.settings
+      settings: s.settings,
+      itemCustomFields: s.itemCustomFields
     }))
   );
   return useMemo(
@@ -429,6 +441,7 @@ function createEditorStore(props: DocumentTemplateProps) {
     documentType: props.documentType,
     sections: props.sections,
     customFields: props.customFields,
+    itemCustomFields: props.itemCustomFields ?? [],
     termsSeed: props.termsSeed,
     previewEntities: props.previewEntities,
     hasWatermark: props.hasWatermark,
@@ -755,6 +768,7 @@ export function useDocumentTemplate() {
       headerConfig: s.headerConfig,
       sections: s.sections,
       customFields: s.customFields,
+      itemCustomFields: s.itemCustomFields,
       termsSeed: s.termsSeed,
       previewEntities: s.previewEntities,
       hasWatermark: s.hasWatermark,

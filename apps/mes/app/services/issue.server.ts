@@ -3,21 +3,21 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { EPSILON, round } from "@carbon/database/precision";
 import {
   evaluateLinesForSurface,
   isBlocked,
   workCenterMaterialBlock
 } from "@carbon/ee/rules.server";
+import { suggestLotsAtLocation } from "@carbon/lib/production/issue-lots.server";
 import { issueUntrackedMaterial } from "@carbon/lib/production/material-issue";
 import { getLogger } from "@carbon/logger";
 import { data } from "react-router";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
+import { getDatabaseClient } from "./database.server";
 import { erpPosting, issuePosting } from "./erp";
-import {
-  getJobOperationIssueScope,
-  getSuggestedAllocationForMaterial
-} from "./inventory.service";
+import { getJobOperationIssueScope } from "./inventory.service";
 import { issueTrackedEntityValidator } from "./models";
 import {
   abilityBlockRefusal,
@@ -96,7 +96,12 @@ export async function issueScannedItem(
   deps: {
     client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
     post: typeof erpPosting;
-  } = { client: getCarbonServiceRole(), post: erpPosting }
+    db: () => Kysely<KyselyDatabase>;
+  } = {
+    client: getCarbonServiceRole(),
+    post: erpPosting,
+    db: getDatabaseClient
+  }
 ): Promise<
   | {
       success: true;
@@ -231,7 +236,7 @@ export async function issueScannedItem(
     companyId
   });
   const lots = scope.locationId
-    ? await getSuggestedAllocationForMaterial(serviceRole, {
+    ? await suggestLotsAtLocation(deps.db(), {
         itemId,
         companyId,
         locationId: scope.locationId,

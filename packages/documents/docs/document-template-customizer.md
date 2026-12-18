@@ -51,6 +51,8 @@ cd tests && pnpm exec vitest list integration/platform/document-edit
 - Formats — the language, date format and number format a document prints with (`DocumentFormats`). Each follows the level above until a level sets its own: `companySettings`, then the template's `settings.formats`, then the document edit's. Only a level's own choices are stored. `language` writes month names; the words come from the template.
 - Own fields — the blocks one document may rewrite freely (`OWN_EDIT_FIELDS`: Rich Text, Key Value, Field, Custom Field), numbers included.
 - Label size — not in the template: a print-time choice (`labelSizes`).
+- Item custom field variable — `{line.custom.<id>}` in a packing slip `line` row, `{item.custom.<id>}` anywhere on the tracking label, keyed by field id across the five item type tables. `itemCustomFieldToken` is the one placement rule: the menu and the label and packing slip variables build tokens with it, and `validateTemplateText` reads one back with `itemCustomFieldId` (ids are `id()` base58, with capitals). The validator also refuses an id the company does not offer, so a template that still holds a deleted field cannot be saved until that token is removed; it prints blank there meanwhile. `DOCUMENT_CUSTOM_FIELD_TABLES` (`apps/erp/app/modules/settings/settings.utils.ts`) names the tables a document's header block and rows offer. The values come formatted from `@carbon/lib/item-print-facts.server`.
+- Expiry — the packing slip prints `{line.expirationDate}` under each batch with an expiry (`serialBatchExpiryCell`), in the document's date format. The label's `{label.expirationDate}` prints `YYYY-MM-DD`: labels have no locale.
 
 ## Never
 

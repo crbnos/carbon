@@ -15,11 +15,17 @@ import {
 } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import { loadDemandStripes } from "@carbon/api/stock-stripes";
 import { fetchAllByIds, type Json } from "@carbon/database";
 import { classify } from "@carbon/database/database-error";
-import { jobOperationStatus } from "@carbon/database/lifecycle";
+import {
+  jobOperationStatus,
+  jobStatus as jobStatusMachine
+} from "@carbon/database/lifecycle";
+import { greedyFillAllocation } from "@carbon/database/pick-order";
+import { readPickOrderPool } from "@carbon/database/pick-order-reads";
 import { Result } from "@carbon/database/postgrest";
-import { scrapAllowance } from "@carbon/database/precision";
+import { EPSILON, round, scrapAllowance } from "@carbon/database/precision";
 import {
   loadProductionRecord,
   productionRecordChanged
@@ -35,6 +41,7 @@ import {
   recordInspectionResult as recordResult,
   resolveInspectionTarget
 } from "@carbon/lib/production/inspection-results";
+import * as issueLots from "@carbon/lib/production/issue-lots.server";
 import * as materialIssue from "@carbon/lib/production/material-issue";
 import {
   getJobCompletionScanShortfall,
@@ -49,7 +56,8 @@ import * as timer from "@carbon/lib/production/timer";
 import { readUnitHolds } from "@carbon/lib/production/unit-hold-read";
 import {
   getTrackedEntitiesForOperation,
-  readOperationUnitFacts
+  readOperationUnitFacts,
+  resolveWorkUnit
 } from "@carbon/lib/production/work-unit-resolve";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
@@ -3935,6 +3943,198 @@ export const completeOperation = defineServiceFn({
   }
 });
 
+const { issuable } = jobStatusMachine.sets;
+/** "Planned, Ready, In Progress or Paused". */
+const ISSUABLE_JOB_STATUSES = `${issuable.slice(0, -1).join(", ")} or ${issuable.at(-1)}`;
+
+/**
+ * Issue an item to a job.
+ *
+ * @remarks
+ * Takes `quantity` of the item from stock at the job's location and issues it
+ * to the job's line for that item, as an operator's issue does. The job must
+ * be Planned, Ready, In Progress or Paused. Make to Order lines are never
+ * issued to; a job with more than one line of the item needs
+ * `jobOperationId`. Refused for a serial-tracked item (its units are scanned
+ * at the station), for more than the line still needs, for an untracked item
+ * when the location holds less than `quantity`, and for a batch item when its
+ * unexpired, unallocated batches at the location hold less. A batch item takes
+ * its batches in the item's pick order. Returns the job and a one-line summary
+ * of what was issued.
+ *
+ * @param jobId - The job to issue to.
+ * @param itemId - The item to issue.
+ * @param quantity - How much to issue, in the line's unit of measure.
+ * @param jobOperationId - The operation whose line takes the item; needed when the job has more than one line of it.
+ *
+ * @mcp
+ */
+export const issueItemToJob = defineServiceFn({
+  input: z.object({
+    jobId: z.string().min(1),
+    itemId: z.string().min(1),
+    quantity: z.number().positive(),
+    jobOperationId: z.string().min(1).optional()
+  }),
+  permission: { "production.jobs": "Edit" },
+  async run(ctx, { jobId, itemId, quantity, jobOperationId }) {
+    const companyId = ctx.company.id;
+    const db = ctx.asSystem.pg;
+
+    const facts = await service.getJobMaterialIssue(db, {
+      companyId,
+      jobId,
+      itemId
+    });
+    if (!facts) {
+      return new NotFoundRefusal({ message: "Job or item not found" });
+    }
+    const { job, item } = facts;
+    const jobName = job.jobId ?? job.id;
+    const itemName = item.readableIdWithRevision ?? item.id;
+
+    if (!jobStatusMachine.is("issuable", job.status)) {
+      return new RuleRefusal({
+        message: `${jobName} is ${job.status}. Only ${ISSUABLE_JOB_STATUSES} jobs take material.`
+      });
+    }
+    const lines = jobOperationId
+      ? facts.lines.filter((line) => line.jobOperationId === jobOperationId)
+      : facts.lines;
+    if (lines.length === 0) {
+      return new RuleRefusal({
+        message: jobOperationId
+          ? `${jobName} has no line for ${itemName} on that operation.`
+          : `${jobName} has no line for ${itemName}.`
+      });
+    }
+    if (lines.length > 1) {
+      return new RuleRefusal({
+        message: jobOperationId
+          ? `${jobName} has more than one line for ${itemName} on that operation.`
+          : `${jobName} has more than one line for ${itemName}. Name the operation.`
+      });
+    }
+    const line = lines[0]!;
+    if (!line.jobOperationId) {
+      return new RuleRefusal({
+        message: `The line for ${itemName} on ${jobName} has no operation to issue to.`
+      });
+    }
+    if (item.itemTrackingType === "Serial") {
+      return new RuleRefusal({
+        message: `${itemName} is serial tracked. Scan its units at the station.`
+      });
+    }
+    if (!job.locationId) {
+      return new RuleRefusal({ message: `${jobName} has no location.` });
+    }
+    // The posting checks again under the line's lock; this names the shortfall first.
+    const stillNeeded = round(
+      Number(line.estimatedQuantity ?? line.quantity ?? 0) -
+        Number(line.quantityIssued ?? 0)
+    );
+    if (round(quantity) - stillNeeded > EPSILON) {
+      return new RuleRefusal({
+        message:
+          stillNeeded > EPSILON
+            ? `${jobName} needs only ${stillNeeded} more ${itemName}.`
+            : `${jobName} already has all its ${itemName}.`
+      });
+    }
+
+    const stripes = await loadDemandStripes(db, companyId, job.projectId);
+    const unit = line.unitOfMeasureCode ? ` ${line.unitOfMeasureCode}` : "";
+    let posting: Parameters<typeof issueMaterial>[1];
+    let batches = "";
+
+    if (item.itemTrackingType !== "Batch") {
+      posting = {
+        type: "partToOperation",
+        id: line.jobOperationId,
+        materialId: line.id,
+        itemId,
+        quantity,
+        adjustmentType: "Negative Adjmt.",
+        refuseOverIssue: true,
+        // A non-inventory item holds no stock to check.
+        refuseShort: item.itemTrackingType === "Inventory"
+      };
+    } else {
+      const pool = await readPickOrderPool(db, {
+        companyId,
+        itemId,
+        locationId: job.locationId,
+        projectIds: stripes,
+        today: datetime
+          .today(await getCompanyTimeZone(db, companyId))
+          .toString()
+      });
+      const fill = greedyFillAllocation(pool.lots, quantity);
+      const filled = round(fill.reduce((sum, lot) => sum + lot.quantity, 0));
+      if (round(quantity) - filled > EPSILON) {
+        return new RuleRefusal({
+          message: `Only ${filled}${unit} of ${itemName} is in batches ${jobName} can take.`
+        });
+      }
+
+      const work = await resolveWorkUnit({
+        client: ctx.asSystem.supabase,
+        companyId,
+        operationId: line.jobOperationId,
+        mode: "require"
+      });
+      if (work.kind === "refuse") {
+        return new RuleRefusal({ message: work.message });
+      }
+      let parentTrackedEntityId = work.kind === "unit" ? work.unitId : null;
+      if (!parentTrackedEntityId) {
+        const units = await service.getLiveMakeMethodUnits(db, {
+          companyId,
+          jobMakeMethodId: line.jobMakeMethodId
+        });
+        if (units.length !== 1) {
+          return new RuleRefusal({
+            message:
+              units.length === 0
+                ? `${jobName} has no unit to issue into.`
+                : `${jobName} has more than one unit to issue into. Issue it at the station.`
+          });
+        }
+        parentTrackedEntityId = units[0]!;
+      }
+
+      posting = {
+        type: "trackedEntitiesToOperation",
+        materialId: line.id,
+        jobOperationId: line.jobOperationId,
+        itemId,
+        parentTrackedEntityId,
+        children: fill.map((lot) => ({
+          trackedEntityId: lot.trackedEntityId,
+          quantity: lot.quantity
+        })),
+        refuseOvershoot: true
+      };
+      batches = ` (${fill.map((lot) => lot.readableId ?? lot.trackedEntityId).join(", ")})`;
+    }
+
+    const posted = await invokePosting(ctx, "issue", posting, issueMaterial);
+    if (posted.error) {
+      return posted.error.status < 500
+        ? posted.error
+        : new InternalFailure({
+            message: "Failed to issue the material",
+            cause: posted.error
+          });
+    }
+    return {
+      id: job.id,
+      summary: `Issued ${round(quantity)}${unit} of ${itemName}${batches} to ${jobName}.`
+    };
+  }
+});
+
 /**
  * List the units of a tracked job operation that can still be completed.
  *
@@ -4179,8 +4379,9 @@ export const getSuggestedIssueLots = defineServiceFn({
     if (!operation.data) {
       return new NotFoundRefusal({ message: "Operation not found" });
     }
-    const suggested = await materialIssue.suggestIssueLots(
+    const suggested = await issueLots.suggestIssueLots(
       ctx.asSystem.supabase,
+      ctx.asSystem.pg,
       { companyId, ...input }
     );
     return suggested.ok ? suggested.lots : service.floorError(suggested);
