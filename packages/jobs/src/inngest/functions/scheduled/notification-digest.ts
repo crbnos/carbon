@@ -33,6 +33,15 @@ export const DIGEST_THRESHOLD = 5;
  */
 export const DIGEST_MIN_AGE_MIN = 60;
 const DIGEST_MAX_CANDIDATES = 5000;
+/**
+ * Events whose next run marks the previous one read (`notify`'s supersede,
+ * which only finds rows outside a digest). Folding one into a digest hides it
+ * from that, so it is never marked read and the digest grows every run. The
+ * SQL gate repeats this list; the `scheduled-sql-constants` check keeps them equal.
+ */
+export const NOTIFY_OWNED_EVENTS = [
+  "training-reminder"
+] as const satisfies readonly `${NotificationEvent}`[];
 
 type Candidate = {
   id: string;
@@ -59,6 +68,17 @@ export function staleDigests(
     const total = children.get(keeper.id) ?? 0;
     return total === keeper.count ? [] : [{ ...keeper, total }];
   });
+}
+
+/**
+ * A digest written by `notify` carries `payload.sourceEvent`, and `notify`
+ * owns it: the next run of that event finds it by that marker to mark it read.
+ * Merging into it or rewriting its payload erases the marker, so the old
+ * digest is never superseded and stacks beside the new one.
+ */
+export function isCronDigest(payload: unknown): boolean {
+  // `== null`, like the SQL gate's `->> 'sourceEvent' IS NULL`.
+  return (payload as { sourceEvent?: unknown } | null)?.sourceEvent == null;
 }
 
 function digestCount(payload: unknown): number | null {
@@ -98,6 +118,7 @@ export const notificationDigestFunction = inngest.createFunction(
           .is("readAt", null)
           .is("digestedInto", null)
           .neq("event", NotificationEvent.Digest)
+          .not("event", "in", `(${NOTIFY_OWNED_EVENTS.join(",")})`)
           .lt("createdAt", cutoff)
           .order("createdAt", { ascending: true })
           .limit(DIGEST_MAX_CANDIDATES),
@@ -107,6 +128,8 @@ export const notificationDigestFunction = inngest.createFunction(
           .is("readAt", null)
           .is("digestedInto", null)
           .eq("event", NotificationEvent.Digest)
+          // Before the limit: `notify`'s digests must not fill the window.
+          .is("payload->>sourceEvent", null)
           .order("createdAt", { ascending: true })
           .limit(DIGEST_MAX_CANDIDATES)
       ]);
@@ -135,6 +158,7 @@ export const notificationDigestFunction = inngest.createFunction(
 
       const digests = new Map<string, ExistingDigest[]>();
       for (const row of (digestRows ?? []) as ExistingDigest[]) {
+        if (!isCronDigest(row.payload)) continue;
         const key = bucketKey(row.userId, row.companyId, row.topic);
         const existing = digests.get(key);
         if (existing) {

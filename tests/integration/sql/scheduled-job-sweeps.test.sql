@@ -112,6 +112,26 @@ BEGIN
   PERFORM pg_temp.notify('1 hour', kind => 'digest', payload => '{"count": 0}');
   PERFORM pg_temp.expect('digest: two digests stacked', util.notification_digest_has_work(), true);
 
+  -- The training reminder belongs to `notify`, which marks last week's read:
+  -- its digests (payload.sourceEvent) and its single rows are no work here.
+  DELETE FROM "notification";
+  PERFORM pg_temp.notify('1 day', kind => 'digest', topic => 'training',
+    payload => '{"count": 2, "sourceEvent": "training-reminder"}');
+  PERFORM pg_temp.expect('digest: a reminder digest with a stale count', util.notification_digest_has_work(), false);
+
+  PERFORM pg_temp.notify('1 hour', kind => 'digest', topic => 'training',
+    payload => '{"count": 0, "sourceEvent": "training-reminder"}');
+  PERFORM pg_temp.expect('digest: two reminder digests', util.notification_digest_has_work(), false);
+
+  PERFORM pg_temp.notify('2 hours', kind => 'training-reminder', topic => 'training') FROM generate_series(1, 5);
+  PERFORM pg_temp.expect('digest: five old reminders', util.notification_digest_has_work(), false);
+
+  PERFORM pg_temp.notify('1 day', kind => 'digest', topic => 'training', payload => '{"count": 0}');
+  PERFORM pg_temp.expect('digest: a reminder beside a cron digest', util.notification_digest_has_work(), false);
+
+  PERFORM pg_temp.notify('2 hours', kind => 'training-assignment', topic => 'training');
+  PERFORM pg_temp.expect('digest: an assignment beside a cron digest', util.notification_digest_has_work(), true);
+
   -- Notification purge -----------------------------------------------------
   DELETE FROM "notification";
   digest := pg_temp.notify('40 days', kind => 'digest');
