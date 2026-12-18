@@ -101,6 +101,13 @@ describe("missingRampScopes", () => {
     expect(missingRampScopes("provider", undefined)).toEqual([]);
     expect(missingRampScopes("provider", [])).toEqual([]);
   });
+
+  // Such a grant holds none of a switch's scopes, so the switch sends nothing.
+  it("names a switch's scopes to a grant with no scopes recorded while it is on", () => {
+    expect(
+      missingRampScopes("provider", undefined, { pushPurchaseOrderFiles: true })
+    ).toEqual(ORDER_FILE_SCOPES);
+  });
 });
 
 // A company's own Ramp app may be set up without a switch's scopes: asking for

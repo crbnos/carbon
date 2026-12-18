@@ -60,7 +60,6 @@ export type RampConnectState = {
   pendingAppId?: string;
 };
 
-/** The settings stored on the company's Ramp install, if it has one. */
 async function readStoredRampSettings(
   db: Kysely<KyselyDatabase>,
   companyId: string
@@ -153,12 +152,12 @@ export async function completeRampConnect(args: {
       credentials,
       // A response that names no scopes granted what was requested (RFC 6749
       // §3.3). Kept empty, it would leave an earlier grant's list in place.
-      grantedScopes:
-        grantedScopes ??
-        rampConnectScopes(
-          state.mode === "push-only" ? "push-only" : "provider",
-          await readStoredRampSettings(db, companyId)
-        ),
+      grantedScopes: grantedScopes?.length
+        ? grantedScopes
+        : rampConnectScopes(
+            state.mode === "push-only" ? "push-only" : "provider",
+            await readStoredRampSettings(db, companyId)
+          ),
       // Off the SIGNED state, never a query parameter: a user-editable value
       // would let someone consent to push-only's narrow scopes and have Carbon
       // record a provider-mode install, or the reverse.

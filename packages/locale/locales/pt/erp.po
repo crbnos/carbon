@@ -16429,6 +16429,9 @@ msgstr "Se houver pedido emitido, nenhuma ruptura de estoque projetada nas próx
 msgid "If something is off track"
 msgstr "Se algo estiver fora do caminho"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "Se deseja alterar os números das peças, clique em Cancelar e atribua manualmente as peças para cada item de linha antes de converter."
 
@@ -16589,9 +16592,6 @@ msgstr "Em Andamento"
 
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "No Ramp, abra a fatura e copie o link da barra de endereço do navegador."
-
-msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
-msgstr ""
 
 msgid "In Review"
 msgstr "Em Revisão"
@@ -34277,6 +34277,9 @@ msgstr "A cotação foi criada"
 msgid "The quote will be copied with a revision suffix"
 msgstr "A cotação será copiada com um sufixo de revisão"
 
+msgid "The Ramp app is missing a scope"
+msgstr ""
+
 msgid "The Ramp connection expired"
 msgstr "A conexão com o Ramp está vencida"
 
@@ -38810,9 +38813,6 @@ msgstr "Sua Equipe de Projeto"
 
 msgid "Your Ramp app is missing"
 msgstr "O seu app do Ramp está ausente"
-
-msgid "Your Ramp app is missing a scope"
-msgstr ""
 
 msgid "Your rate"
 msgstr "Sua taxa"

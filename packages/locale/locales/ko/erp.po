@@ -16429,6 +16429,9 @@ msgstr "주문할 경우, 향후 48주간 재고 부족이 예상되지 않습�
 msgid "If something is off track"
 msgstr "일정에서 벗어난 경우"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "부품 번호를 변경하려면 취소를 클릭하고 변환 전에 각 라인의 부품을 수동으로 할당하세요."
 
@@ -16589,9 +16592,6 @@ msgstr "진행 중"
 
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "Ramp에서 청구서를 열고 브라우저 주소창의 링크를 복사하세요."
-
-msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
-msgstr ""
 
 msgid "In Review"
 msgstr "검토 중"
@@ -34277,6 +34277,9 @@ msgstr "견적이 생성되었습니다"
 msgid "The quote will be copied with a revision suffix"
 msgstr "견적이 리비전 접미사와 함께 복사됩니다"
 
+msgid "The Ramp app is missing a scope"
+msgstr ""
+
 msgid "The Ramp connection expired"
 msgstr "Ramp 연결 만료됨"
 
@@ -38810,9 +38813,6 @@ msgstr "프로젝트 팀"
 
 msgid "Your Ramp app is missing"
 msgstr "Ramp 앱이 없습니다"
-
-msgid "Your Ramp app is missing a scope"
-msgstr ""
 
 msgid "Your rate"
 msgstr "사용자 환율"

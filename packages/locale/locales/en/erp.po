@@ -16429,6 +16429,9 @@ msgstr "If ordered, no stockout projected in the next 48 weeks"
 msgid "If something is off track"
 msgstr "If something is off track"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 
@@ -16589,9 +16592,6 @@ msgstr "In Progress"
 
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "In Ramp, open the bill and copy the link from the browser's address bar."
-
-msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
-msgstr "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
 
 msgid "In Review"
 msgstr "In Review"
@@ -34277,6 +34277,9 @@ msgstr "The quote has been created"
 msgid "The quote will be copied with a revision suffix"
 msgstr "The quote will be copied with a revision suffix"
 
+msgid "The Ramp app is missing a scope"
+msgstr "The Ramp app is missing a scope"
+
 msgid "The Ramp connection expired"
 msgstr "The Ramp connection expired"
 
@@ -38813,9 +38816,6 @@ msgstr "Your Project Team"
 
 msgid "Your Ramp app is missing"
 msgstr "Your Ramp app is missing"
-
-msgid "Your Ramp app is missing a scope"
-msgstr "Your Ramp app is missing a scope"
 
 msgid "Your rate"
 msgstr "Your rate"

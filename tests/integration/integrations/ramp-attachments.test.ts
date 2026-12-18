@@ -13,6 +13,7 @@ import {
 } from "@carbon/database/payment-requests";
 import {
   patchRampSettings,
+  RAMP_CARD_RECEIPT_ENTITY,
   type RampBill,
   RampProvider,
   type RampSyncFlags
@@ -984,6 +985,21 @@ describe("sending purchase order files to Ramp", () => {
       { requestId: "request-order-a", type: "SPEND_REQUEST", name: "quote.pdf" }
     ]);
     expect(api.attachments).toEqual([]);
+  });
+
+  // Ramp cannot remove a copy sent back to it.
+  test("never sends Ramp a card receipt Carbon stored from it", async ({
+    db,
+    client
+  }) => {
+    const f = await createInvoice(db, client);
+    const order = await f.order("order-a");
+    const receipt = await order.file("Ramp card receipt r-1 - lunch.pdf");
+    await f.mapping.link(RAMP_CARD_RECEIPT_ENTITY, receipt, "ramp", "r-1");
+    await order.file("quote.pdf");
+
+    expect(await f.send()).toEqual({ sent: 1, failed: 0 });
+    expect(api.orderFiles.map((file) => file.name)).toEqual(["quote.pdf"]);
   });
 
   test("each kind of file waits while its own switch is off", async ({

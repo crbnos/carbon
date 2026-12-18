@@ -16429,6 +16429,9 @@ msgstr "यदि ऑर्डर किया जाता है, तो अ�
 msgid "If something is off track"
 msgstr "अगर कुछ गलत रास्ते पर है"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "यदि आप पार्ट नंबर बदलना चाहते हैं, तो कृपया रद्द करें पर क्लिक करें और परिवर्तित करने से पहले प्रत्येक पंक्ति आइटम के लिए पार्ट्स को मैन्युअल रूप से असाइन करें।"
 
@@ -16589,9 +16592,6 @@ msgstr "प्रगति में"
 
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "Ramp में बिल खोलें और ब्राउज़र के एड्रेस बार से लिंक कॉपी करें।"
-
-msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
-msgstr ""
 
 msgid "In Review"
 msgstr "समीक्षा में"
@@ -34277,6 +34277,9 @@ msgstr "उद्धरण बनाया जा चुका है"
 msgid "The quote will be copied with a revision suffix"
 msgstr "कोटेशन को एक रिवीजन प्रत्यय के साथ कॉपी किया जाएगा"
 
+msgid "The Ramp app is missing a scope"
+msgstr ""
+
 msgid "The Ramp connection expired"
 msgstr "Ramp कनेक्शन समाप्त हो गया"
 
@@ -38810,9 +38813,6 @@ msgstr "आपकी प्रोजेक्ट टीम"
 
 msgid "Your Ramp app is missing"
 msgstr "आपका Ramp ऐप गायब है"
-
-msgid "Your Ramp app is missing a scope"
-msgstr ""
 
 msgid "Your rate"
 msgstr "आपकी दर"

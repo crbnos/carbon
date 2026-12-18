@@ -16429,6 +16429,9 @@ msgstr "Sipariş edildiyse, sonraki 48 haftada stoksuzluk projeksiyonu yoktur"
 msgid "If something is off track"
 msgstr "Bir şey yolunda değilse"
 
+msgid "If you connect with your own Ramp app, turn on every scope Carbon's Ramp setup guide lists for it in Ramp's developer settings, then connect again. Otherwise contact Carbon support."
+msgstr ""
+
 msgid "If you wish to change the part numbers, please click Cancel and manually assign the parts for each line item before converting."
 msgstr "Parça numaralarını değiştirmek isterseniz, lütfen iptal'e tıklayın ve dönüştürmeden önce her bir satır öğesi için parçaları manuel olarak atayın."
 
@@ -16589,9 +16592,6 @@ msgstr "Devam Ediyor"
 
 msgid "In Ramp, open the bill and copy the link from the browser's address bar."
 msgstr "Ramp'te faturayı açın ve tarayıcınızın adres çubuğundaki bağlantıyı kopyalayın."
-
-msgid "In Ramp's developer settings, turn on every scope Carbon's Ramp setup guide lists for this app, then connect again."
-msgstr ""
 
 msgid "In Review"
 msgstr "İncelemede"
@@ -34277,6 +34277,9 @@ msgstr "Teklif oluşturuldu"
 msgid "The quote will be copied with a revision suffix"
 msgstr "Teklif revizyon ekiyle kopyalanacaktır"
 
+msgid "The Ramp app is missing a scope"
+msgstr ""
+
 msgid "The Ramp connection expired"
 msgstr "Ramp bağlantısının süresi doldu"
 
@@ -38811,9 +38814,6 @@ msgstr "Proje Ekibiniz"
 
 msgid "Your Ramp app is missing"
 msgstr "Ramp uygulamanız eksik"
-
-msgid "Your Ramp app is missing a scope"
-msgstr ""
 
 msgid "Your rate"
 msgstr "Sizin kurunuz"

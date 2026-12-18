@@ -55,7 +55,7 @@ export const RAMP_PROVIDER_SCOPES = [
  * family's scope is dropped except bills and vendors: push-only pulls bill
  * payments, which is how a Carbon invoice learns it was paid, and, when their
  * switches are on, bills for Carbon's orders and vendors as suppliers. A switch
- * that needs a scope of its own lists it in `RAMP_PUSH_ONLY_SWITCH_SCOPES`.
+ * that needs a scope of its own lists it in `RAMP_SWITCH_SCOPES`.
  *
  * NOT requested: `item_receipts:write`. Pushing item receipts was designed and then
  * dropped (2026-09-25) — see `.ai/specs/implemented/2026-09-23-spend-management-push-only-mode.md`
@@ -158,23 +158,26 @@ export function rampConnectScopes(mode: RampMode, stored: unknown): string[] {
 
 /**
  * The scopes a mode needs that the grant lacks. A grant with no scopes
- * recorded (an install older than `grantedScopes`) is not judged.
+ * recorded (an install older than `grantedScopes`) is judged only on the
+ * switches turned on: it holds none of their scopes, and nothing else would say
+ * why the switch sends nothing.
  *
- * @param switches - The install's sync switches. A push-only switch's scopes
- * count only while it is on.
+ * @param switches - The install's sync switches. A switch's scopes count only
+ * while it is on.
  */
 export function missingRampScopes(
   mode: RampMode,
   granted: readonly string[] | undefined,
   switches: Partial<Record<string, boolean>> = {}
 ): string[] {
-  if (!granted?.length) return [];
+  const forSwitches = Object.entries(RAMP_SWITCH_SCOPES[mode]).flatMap(
+    ([name, scopes]) => (switches[name] ? scopes : [])
+  );
+  if (!granted?.length) return [...new Set(forSwitches)];
   const have = new Set(granted);
   const required = new Set<string>([
     ...(mode === "push-only" ? RAMP_PUSH_ONLY_SCOPES : RAMP_PROVIDER_SCOPES),
-    ...Object.entries(RAMP_SWITCH_SCOPES[mode]).flatMap(([name, scopes]) =>
-      switches[name] ? scopes : []
-    )
+    ...forSwitches
   ]);
   return [...required].filter((scope) => !have.has(scope));
 }

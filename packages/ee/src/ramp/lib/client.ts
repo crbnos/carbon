@@ -32,11 +32,7 @@ const logger = getLogger("ee", "ramp");
 // The canonical scope lists live in the browser-safe `../scopes` module so the
 // client-bundled `config.tsx` can share them without importing this file (which
 // pulls `node:crypto`). Re-exported here to preserve the public contract.
-export {
-  canSendRampOrderFiles,
-  RAMP_OAUTH_SCOPES,
-  RAMP_SCOPES
-} from "../scopes";
+export { RAMP_OAUTH_SCOPES, RAMP_SCOPES } from "../scopes";
 
 /** Re-mint a client-credentials token when fewer than this many ms remain. */
 const TOKEN_REFRESH_MARGIN_MS = 60_000;

@@ -41,6 +41,7 @@ import {
   RampRateLimitError
 } from "./client";
 import { RAMP_PAYMENT_REQUEST_ENTITY } from "./payment-requests";
+import { RAMP_CARD_RECEIPT_ENTITY } from "./receipts";
 
 const RAMP = "ramp";
 
@@ -241,6 +242,16 @@ const sendablePairs = (db: Kysely<KyselyDatabase>, companyId: string) =>
     .where(
       sql<boolean>`NOT starts_with(d."path", ${`${companyId}/supplier-interaction-line/`})`
     )
+    // A card receipt came from Ramp, and Ramp cannot remove a copy sent back.
+    .where(
+      sql<boolean>`NOT EXISTS (
+        SELECT 1 FROM "externalIntegrationMapping" r
+        WHERE r."companyId" = d."companyId"
+          AND r."integration" = ${RAMP}
+          AND r."entityType" = ${RAMP_CARD_RECEIPT_ENTITY}
+          AND r."entityId" = d."id"
+      )`
+    )
     .where(sql<boolean>`NOT ${IS_REPLACED}`)
     .where(sql<boolean>`NOT ${IS_SENT_AS_COPY}`);
 
@@ -332,7 +343,7 @@ async function loadSent(
     .where("integration", "=", RAMP)
     .where("entityType", "=", RAMP_ATTACHMENT_ENTITY)
     .where("externalId", "is not", null)
-    .where(mappedId, "in", args.mappedIds)
+    .where(sql<boolean>`${mappedId} = any(${args.mappedIds}::text[])`)
     .groupBy(mappedId)
     .execute();
   return new Map(rows.map(({ mappedId, ...sent }) => [mappedId, sent]));

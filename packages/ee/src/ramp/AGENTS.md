@@ -62,7 +62,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 
 ### Sync Activity
 
-Each inbound family records a `Warning` row on the `accountingSyncOperation` ledger per failed or skipped item. The row goes when the item syncs (`clearResolvedSyncOperations`), or, in push-only, when a run no longer raises it (`clearSettledRampRows`). The inbound families do not use the ledger's enqueue and drain.
+Each inbound family, and the file push, records a `Warning` row on the `accountingSyncOperation` ledger per failed or skipped item. The row goes when the item syncs (`clearResolvedSyncOperations`), or, in push-only, when a run no longer raises it (`clearSettledRampRows`). They do not use the ledger's enqueue and drain.
 
 - Retried rows, family failures, bill dates: the doc comments in `ramp-sync-shared.ts`.
 
