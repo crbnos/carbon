@@ -52,7 +52,7 @@ export type AddableBlockType = Extract<
 >;
 
 /** A block the user adds: its type, and what that type needs. */
-export type NewBlock =
+type NewBlock =
   | { type: AddableBlockType }
   | { type: "shared"; sectionId: string }
   | { type: "customField"; fieldId: string; label: string }
@@ -60,7 +60,7 @@ export type NewBlock =
   | { type: "field"; withLabel: boolean };
 
 /** How `focusText` shows the text. */
-export interface FocusTextOptions {
+interface FocusTextOptions {
   /** A click on the page chose it. */
   fromPage?: boolean;
   /** Put the caret in it; defaults to `fromPage`. */
@@ -158,7 +158,7 @@ interface EditorSnapshot {
  * What the route loaded for the editor. It stays out of the store, so a
  * revalidated loader reaches every reader (a section saved in its own modal).
  */
-export interface EditorData {
+interface EditorData {
   /** All shared sections available to reference (id, name, placement). */
   sections: SectionRef[];
   /** Custom fields available to insert as blocks. */
@@ -786,7 +786,8 @@ export function usePrintedValues(): CollectedValues | null {
   const search = useEditorStore(selectValuesSearch);
   const values = useLoaderQuery<{ data: CollectedValues }>(
     search ? `${valuesPath}?${search}` : valuesPath,
-    { keepPreviousData: true }
+    // Each attempt renders the whole PDF on the server.
+    { keepPreviousData: true, retry: false }
   );
   // One document's editor is keyed by its record, so the values it keeps are
   // its own in the last formats, and the pencils stay. A template's preview

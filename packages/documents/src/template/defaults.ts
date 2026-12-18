@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { JSONContent } from "@carbon/react";
-import { BLOCK_META } from "./blockMeta";
+import { BLOCK_META, isBuiltInBlock } from "./blockMeta";
 import {
   DOCUMENT_DEFINITIONS,
   DOCUMENT_TEMPLATE_TYPES,
@@ -256,7 +256,7 @@ export function resolveTemplate(
 
   const present = new Set(storedBlocks.map((b) => b.type));
   const missingBuiltIns = fallback.blocks
-    .filter((b) => BLOCK_META[b.type].isBuiltIn && !present.has(b.type))
+    .filter((b) => isBuiltInBlock(b.type) && !present.has(b.type))
     .map((b) => ({
       ...b,
       visible: b.visible && !!BLOCK_META[b.type].showWhenAppended
@@ -313,7 +313,6 @@ export function collectSectionIds(template: {
 
 export interface DocumentCatalogEntry {
   type: DocumentTemplateType;
-  label: string;
   group: DocumentGroup;
 }
 
@@ -321,7 +320,6 @@ export interface DocumentCatalogEntry {
 export const DOCUMENT_CATALOG: DocumentCatalogEntry[] =
   DOCUMENT_TEMPLATE_TYPES.map((type) => ({
     type,
-    label: DOCUMENT_DEFINITIONS[type].label,
     group: DOCUMENT_DEFINITIONS[type].group
   }));
 

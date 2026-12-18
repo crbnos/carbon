@@ -10,7 +10,8 @@ import type {
 import {
   BLOCK_META,
   BUILT_IN_SECTION_IDS,
-  extensionSupport
+  extensionSupport,
+  isBuiltInBlock
 } from "@carbon/documents/template";
 import {
   Badge,
@@ -667,13 +668,14 @@ function TemplateBlockRowBody({ block }: { block: DocumentBlock }) {
   const added = useEditorStore((s) => isAddedBlock(s.document, block.id));
   const meta = BLOCK_META[block.type];
   // One record's document can remove only the blocks it added.
-  const canRemove = !meta.isBuiltIn && !locked && (!isDocument || added);
+  const canRemove =
+    !isBuiltInBlock(block.type) && !locked && (!isDocument || added);
 
   return (
     <>
       <BlockRow.Label
         badge={
-          meta.isBuiltIn ? undefined : (
+          isBuiltInBlock(block.type) ? undefined : (
             <BlockCategoryBadge
               category={meta.category}
               className="shrink-0 text-xs"

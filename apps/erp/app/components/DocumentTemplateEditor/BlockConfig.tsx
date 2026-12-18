@@ -19,6 +19,7 @@ import {
   documentDefinition,
   getTextEntries,
   HEADER_TEXT_KEYS,
+  isBuiltInBlock,
   ownEditFields
 } from "@carbon/documents/template";
 import {
@@ -166,7 +167,7 @@ export function BlockConfig() {
           </h3>
           <BlockCategoryBadge category={meta.category} />
         </div>
-        {meta.isBuiltIn && !hasOwnConfig && !isDocument && (
+        {isBuiltInBlock(block.type) && !hasOwnConfig && !isDocument && (
           <p className="text-xs text-muted-foreground">
             <Trans>Reorder or show/hide it from the list.</Trans>
           </p>

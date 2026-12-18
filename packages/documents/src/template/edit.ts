@@ -6,7 +6,7 @@ import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
 import { formatOverridesSchema, mergeFormatOverrides } from "../utils/formats";
 import type { PartNumberDisplay } from "../utils/part-number";
-import { BLOCK_META } from "./blockMeta";
+import { BLOCK_META, isBuiltInBlock } from "./blockMeta";
 import { extensionSupport, withFixedPlaces } from "./defaults";
 import {
   DOCUMENT_TEMPLATE_TYPES,
@@ -460,8 +460,8 @@ function layoutProblems(
   });
   const problems: TextProblem[] = [];
   for (const block of added) {
-    const { label, isBuiltIn } = BLOCK_META[block.type];
-    if (isBuiltIn) {
+    const { label } = BLOCK_META[block.type];
+    if (isBuiltInBlock(block.type)) {
       problems.push(
         problem(block.id, "added", `${label}: cannot be added to one document`)
       );

@@ -67,6 +67,7 @@ Phase 3 — the other hand-built documents (PR 3)
 - Task 8: `TextConfig`'s insert works on a contentEditable range, so the four plain inputs get `VariableInput` with the same handle. It adds no space before a variable, so barcode values such as `SN-{serial}` stay as typed.
 - Task 7: `documentNames.ts` also holds `SECTION_PLACEMENT_NAMES`, because the section form shows the placement names. Raw literals stay where they are data, not text: block type keys, font family names, and the placeholder variables. `getDocumentLabel` has no callers now; Task 10 deletes it. "Issue Details" names the quality issue block, so each locale uses its glossary word for a nonconformance, not the stock-issue word.
 - Task 10: `returnOrderBlocks` and `rfqBlocks` no longer exist after Task 1, so nothing merged. `getDocumentLabel` is deleted here too (Task 7 left it unused). The stacked TSDoc at `defaults.ts:585` was already gone.
+- Task 12 (self-review): `useLoaderQuery` takes `retry: false`, so the printed values read tries once as the old fetch did; each try renders a PDF. `isBuiltIn` became `isBuiltInBlock(type)`, computed from `category`. The 404 test calls the values route, because the integration config cannot import the editor route's `.tsx` macros. Two small UI changes stay: the delete button is disabled while a delete runs (conformance requires it), and the Custom or Shared badge now shows on static rows too.
 
 ## Dependencies
 

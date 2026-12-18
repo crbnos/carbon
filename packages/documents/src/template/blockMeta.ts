@@ -10,8 +10,6 @@ export type BlockCategory = "page" | "built-in" | "custom" | "shared";
 export interface BlockMeta {
   /** Human label shown in the editor block list. */
   label: string;
-  /** Built-in blocks are data-bound: a user can neither add nor remove one. */
-  isBuiltIn: boolean;
   /** How the editor badges the block. Only the header is page chrome. */
   category: BlockCategory;
   /** Whether the editor shows settings of the block's own, under Options. */
@@ -34,7 +32,6 @@ export interface BlockMeta {
 export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   header: {
     label: "Header",
-    isBuiltIn: true,
     category: "page",
     hasOptions: true,
     hideable: true,
@@ -42,7 +39,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   watermark: {
     label: "Watermark",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -50,7 +46,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   parties: {
     label: "Addresses & Details",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -58,7 +53,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   notes: {
     label: "Notes",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -66,7 +60,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   details: {
     label: "Details",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -74,7 +67,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   lineItems: {
     label: "Line Items",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: false,
@@ -82,7 +74,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   summary: {
     label: "Summary",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: false,
@@ -90,7 +81,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   terms: {
     label: "Terms & Conditions",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -98,7 +88,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   jobDetails: {
     label: "Job Details",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -106,7 +95,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   operations: {
     label: "Operations",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: false,
@@ -114,7 +102,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   issueDetails: {
     label: "Issue Details",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -122,7 +109,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   associations: {
     label: "Associations",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -130,7 +116,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   actionTasks: {
     label: "Action Tasks",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -138,7 +123,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   reviewers: {
     label: "Reviewers",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -146,7 +130,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   recordIdentification: {
     label: "Identification",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: false,
@@ -155,7 +138,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   recordMaterials: {
     label: "Materials",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -163,7 +145,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   recordSteps: {
     label: "Steps",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -171,7 +152,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   recordScrap: {
     label: "Scrap",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -179,7 +159,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   recordOutput: {
     label: "Output",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -187,7 +166,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   recordPurchases: {
     label: "Material Purchases",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -195,7 +173,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   recordSignOff: {
     label: "Sign-off",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: false,
@@ -203,7 +180,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   approval: {
     label: "Approval",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -212,7 +188,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   labelHeading: {
     label: "Item ID",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: false,
     hideable: true,
@@ -220,7 +195,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   labelRevision: {
     label: "Revision",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -228,7 +202,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   labelQuantity: {
     label: "Quantity",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -236,7 +209,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   labelTracking: {
     label: "Serial / Batch",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -244,7 +216,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   labelEntityId: {
     label: "Identifier",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -253,7 +224,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   labelBarcode: {
     // The scannable code (QR / barcode) — built-in, configurable symbology.
     label: "Code",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -262,7 +232,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   labelLogo: {
     // Built-in like the Code block — toggle it on/off, not add/remove.
     label: "Logo",
-    isBuiltIn: true,
     category: "built-in",
     hasOptions: true,
     hideable: true,
@@ -270,7 +239,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   richText: {
     label: "Rich Text",
-    isBuiltIn: false,
     category: "custom",
     hasOptions: true,
     hideable: true,
@@ -278,7 +246,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   keyValue: {
     label: "Key-Value List",
-    isBuiltIn: false,
     category: "custom",
     hasOptions: true,
     hideable: true,
@@ -286,7 +253,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   },
   spacer: {
     label: "Spacer / Divider",
-    isBuiltIn: false,
     category: "custom",
     hasOptions: true,
     hideable: true,
@@ -296,7 +262,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
     // Added via the "Shared section" submenu (lists real sections), not the
     // generic add menu — so addable is false.
     label: "Shared Section",
-    isBuiltIn: false,
     category: "shared",
     hasOptions: false,
     hideable: true,
@@ -305,7 +270,6 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   customField: {
     // Added via the "Custom field" submenu (lists the record's fields).
     label: "Custom Field",
-    isBuiltIn: false,
     category: "custom",
     hasOptions: true,
     hideable: true,
@@ -314,10 +278,15 @@ export const BLOCK_META: Record<DocumentBlockType, BlockMeta> = {
   field: {
     // Added via the label add menu ("Text" / "Key-value"), not the generic one.
     label: "Field",
-    isBuiltIn: false,
     category: "custom",
     hasOptions: true,
     hideable: true,
     addable: false
   }
 };
+
+/** A built-in block is data-bound page content or chrome: a user can neither add nor remove one. */
+export function isBuiltInBlock(type: DocumentBlockType): boolean {
+  const { category } = BLOCK_META[type];
+  return category === "page" || category === "built-in";
+}

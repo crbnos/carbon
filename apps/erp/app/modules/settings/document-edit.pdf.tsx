@@ -239,10 +239,7 @@ const latest = { ascending: false };
  * so they read `revisionId` for the picker to label them apart. Sales orders
  * are NOT revised (the column exists but nothing writes it).
  */
-export const DOCUMENT_EDIT_PRINTERS: Record<
-  DocumentEditType,
-  DocumentEditPrinter
-> = {
+const DOCUMENT_EDIT_PRINTERS: Record<DocumentEditType, DocumentEditPrinter> = {
   purchaseOrder: {
     render: async (
       client,
