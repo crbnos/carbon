@@ -6,6 +6,9 @@ import type { StoredGrant } from "@carbon/database/access-write";
 import { subjectGates } from "@carbon/ee/permission-grants";
 import { ValidatedForm } from "@carbon/form";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Avatar,
   Button,
   HStack,
@@ -39,6 +42,10 @@ type EmployeePermissionsFormProps = {
   roleGrants: RoleGrant[];
   /** Access as saved, per page: what grew in the conversion. */
   effectiveAccess: { page: string; gained: string[] }[];
+  /** An identity provider manages this person over SCIM. */
+  isScimManaged?: boolean;
+  /** SCIM sets the type from the person's groups, so it is read-only here. */
+  isTypeSetByScim?: boolean;
   initialValues: Omit<z.infer<typeof employeeValidator>, "grants"> & {
     /** The person's own overrides. */
     grants: StoredGrant[];
@@ -50,6 +57,8 @@ const EmployeePermissionsForm = ({
   employeeTypes,
   roleGrants,
   effectiveAccess,
+  isScimManaged = false,
+  isTypeSetByScim = false,
   initialValues
 }: EmployeePermissionsFormProps) => {
   const { t } = useLingui();
@@ -108,17 +117,35 @@ const EmployeePermissionsForm = ({
             </div>
           </ModalHeader>
           <ModalBody className="flex flex-col gap-8">
+            {isScimManaged && (
+              <Alert variant="info">
+                <AlertTitle>
+                  <Trans>Managed by your identity provider</Trans>
+                </AlertTitle>
+                <AlertDescription>
+                  <Trans>
+                    SCIM sets this person's name and active state, and their
+                    employee type once groups are mapped. Change those in your
+                    identity provider.
+                  </Trans>
+                </AlertDescription>
+              </Alert>
+            )}
             <Select
               name="employeeType"
               label={t`Employee Type`}
               termId="employee-permissions-employee-type-override"
-              helperText={t`The type sets this person's access, and changes to it reach them too.`}
+              helperText={
+                isTypeSetByScim
+                  ? t`Set by your identity provider's group mappings`
+                  : t`The type sets this person's access, and changes to it reach them too.`
+              }
               options={employeeTypes.map((et) => ({
                 value: et.id,
                 label: et.name
               }))}
               placeholder={t`Select Employee Type`}
-              isReadOnly={!canEdit}
+              isReadOnly={!canEdit || isTypeSetByScim}
               onChange={(option) => {
                 if (option) setEmployeeTypeId(option.value);
               }}

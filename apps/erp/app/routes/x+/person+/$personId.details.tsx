@@ -5,7 +5,9 @@
 import { ProfileForm } from "@carbon/account/ui";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { getScimOwnedFields } from "@carbon/ee/scim.server";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -13,12 +15,17 @@ import { useUser } from "~/hooks";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "people.employees": "View" });
+  const { api, companyId } = await authorize(request, {
+    "people.employees": "View"
+  });
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
 
-  const account = await api.users.getAccount({ id: personId });
+  const [account, scimOwned] = await Promise.all([
+    api.users.getAccount({ id: personId }),
+    getScimOwnedFields(getCarbonServiceRole(), companyId, personId)
+  ]);
 
   if (account.error) {
     throw redirect(
@@ -28,12 +35,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   return {
-    user: account.data
+    user: account.data,
+    // A failed read only leaves the name editable; the save still checks.
+    isNameSetByIdentityProvider: scimOwned.data.name
   };
 }
 
 export default function PersonProfileRoute() {
-  const { user } = useLoaderData<typeof loader>();
+  const { user, isNameSetByIdentityProvider } = useLoaderData<typeof loader>();
   const { company } = useUser();
 
   return (
@@ -41,6 +50,7 @@ export default function PersonProfileRoute() {
       user={user}
       action={path.to.person(user.id)}
       photo={{ action: path.to.api.accountProfile, companyId: company.id }}
+      isNameSetByIdentityProvider={isNameSetByIdentityProvider}
     />
   );
 }

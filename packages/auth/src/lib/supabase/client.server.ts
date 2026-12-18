@@ -95,8 +95,31 @@ export const getCarbonServiceRole = (): SupabaseClient<Database> => {
   return getCarbonClient(SUPABASE_SERVICE_ROLE_KEY!, undefined, requestFetch());
 };
 
-/** A 5-minute token that signs in as `userId`; server-side only. */
-async function signUserToken(userId: string, workflowRunId?: string) {
+/**
+ * A service-role client whose changes the audit log shows as made by
+ * `actorLabel` ("SCIM") rather than "System". `dispatch_event_batch` reads
+ * the `x-carbon-actor` header from service-role requests only.
+ */
+export const getCarbonServiceRoleAs = (
+  actorLabel: string
+): SupabaseClient<Database> => {
+  return getCarbonClient(
+    SUPABASE_SERVICE_ROLE_KEY!,
+    undefined,
+    requestFetch(),
+    { "x-carbon-actor": actorLabel }
+  );
+};
+
+/**
+ * A 5-minute access token for `userId`, signed with the project's JWT secret.
+ * It carries no `session_id`: GoTrue's `/logout?scope=global` reads that as
+ * "every session of this user" and revokes all their refresh tokens.
+ */
+export async function signUserAccessToken(
+  userId: string,
+  claims?: Record<string, string>
+): Promise<string> {
   if (!SUPABASE_JWT_SECRET) {
     throw new Error("SUPABASE_JWT_SECRET is required for user-scoped clients");
   }
@@ -105,7 +128,7 @@ async function signUserToken(userId: string, workflowRunId?: string) {
     sub: userId,
     aud: "authenticated",
     role: "authenticated",
-    ...(workflowRunId ? { workflow_run_id: workflowRunId } : {})
+    ...claims
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
@@ -117,7 +140,12 @@ export async function getUserScopedClient(
   userId: string,
   options?: { workflowRunId?: string }
 ): Promise<SupabaseClient<Database>> {
-  const jwt = await signUserToken(userId, options?.workflowRunId);
+  const jwt = await signUserAccessToken(
+    userId,
+    options?.workflowRunId
+      ? { workflow_run_id: options.workflowRunId }
+      : undefined
+  );
   return getCarbonClient(SUPABASE_ANON_KEY!, jwt, requestFetch());
 }
 
@@ -133,7 +161,7 @@ export const getCarbonAsUserForRequest = (
   oncePerRequest(`carbon:user:${userId}`, async () =>
     getCarbonClient(
       SUPABASE_ANON_KEY!,
-      await signUserToken(userId),
+      await signUserAccessToken(userId),
       requestFetch(request)
     )
   );

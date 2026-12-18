@@ -24,6 +24,7 @@ cd tests && pnpm exec vitest list integration/platform/audit-log-writes
 ```
 
 - A company's first write runs no policy or trigger DDL: `tests/integration/sql/audit-log-no-ddl-on-write.test.sql`.
+- A change with no user behind it carries its actor label into the AUDIT event: `tests/integration/sql/event-actor-label.test.sql`.
 
 ## Rules no test proves yet
 
@@ -46,7 +47,8 @@ cd tests && pnpm exec vitest list integration/platform/audit-log-writes
 - Entity — the business record a change rolls up to, keyed in `auditConfig.entities`. Keys are not always table names (`salesQuote`, `productionJob`).
 - Table role — `root` (its id is the entity id), `extension` (1:1, INSERT not logged), a child with `entityIdColumn`, or `resolve` through a junction.
 - `tableName` and `recordId` — the raw table and row a change came from; they differ from `entityType` and `entityId` for a child.
-- Actor — `auth.uid()` at write time. On a direct Kysely connection it is null, so the handler falls back to the row's `updatedBy`, then `createdBy`. A write that stamps neither logs as "System".
+- Actor — `auth.uid()` at write time. On a direct Kysely connection it is null, so the handler falls back to the row's `updatedBy`, then `createdBy`. A write that stamps neither logs as "System", unless it carries an actor label.
+- Actor label — the name of the system that made a change ("SCIM"). `dispatch_event_batch` reads the transaction-local `app.actor_label`, or the `x-carbon-actor` header on a service-role request only (`getCarbonServiceRoleAs(label)`, `@carbon/auth/client.server`), into `handlerConfig.metadata.actorLabel`. The UI shows it (`nonUserActorLabel`) in place of "System".
 - Snapshot — the display value of a foreign key frozen into the diff, so a later rename does not rewrite history. Targets come from `fkDisplayRegistry`, one-hop targets from `fkDisplayHops`, and a column with no foreign key in the schema needs a per-table `snapshotFields` override.
 - Append-only — UPDATE is always refused; DELETE only inside the archive path, which sets `app.audit_archiving` for its transaction.
 - Opt-in — `company.auditLogEnabled`, a commercial entitlement, except under `CONTROLLED_ENVIRONMENT` (ITAR/CUI), where it is mandatory.

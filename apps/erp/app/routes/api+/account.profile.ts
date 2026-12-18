@@ -6,7 +6,9 @@ import type { AccountProfileData } from "@carbon/account";
 import { accountProfileValidator } from "@carbon/account";
 import { error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { getScimOwnedFields } from "@carbon/ee/scim.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { isOwnSignaturePath, SIGNATURES_BUCKET } from "@carbon/utils/signature";
@@ -18,8 +20,17 @@ const logger = getLogger("erp", "account-profile");
 
 /** Data and writes for the Profile pane of the account settings modal. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, userId, api } = await authorize(request);
-  const user = await api.users.getAccount({ id: userId });
+  const { client, companyId, userId, api } = await authorize(request);
+  const [user, scimOwned] = await Promise.all([
+    api.users.getAccount({ id: userId }),
+    getScimOwnedFields(getCarbonServiceRole(), companyId, userId)
+  ]);
+  if (scimOwned.error) {
+    logger.error("Failed to read the fields SCIM owns", {
+      userId,
+      error: scimOwned.error
+    });
+  }
 
   if (user.error) {
     logger.error("Failed to get user", { userId, error: user.error });
@@ -44,7 +55,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   return {
     user: user.data ?? null,
-    signatureUrl
+    signatureUrl,
+    isNameSetByIdentityProvider: scimOwned.data.name
   } satisfies AccountProfileData;
 }
 

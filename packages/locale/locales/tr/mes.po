@@ -3637,6 +3637,9 @@ msgstr "Oturum kilitlendi"
 msgid "Set {typed}"
 msgstr "Set {typed}"
 
+msgid "Set by your identity provider"
+msgstr "Kimlik sağlayıcınız tarafından ayarlanır"
+
 msgid "Set Clock Out"
 msgstr "İş bitişini ayarla"
 

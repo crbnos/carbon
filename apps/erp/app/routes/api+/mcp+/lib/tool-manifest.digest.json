@@ -1943,7 +1943,7 @@
     {"name":"users_revokeInvites","classification":"DESTRUCTIVE","schema":"beff8e3b8a27","response":"ad8b1f48ca75","permission":"users.accounts:create+delete+update+view","paginates":false},
     {"name":"users_searchUsersForSelect","classification":"READ","schema":"e0c4197e1048","response":"42b5a3c2c5ac","permission":"users:view one of users.accounts|users.operators|users.groups|users.employeeTypes","paginates":false},
     {"name":"users_updateGroup","classification":"WRITE","schema":"17613355e3ff","response":"3797626bd17e","permission":"users.groups:create+update+view","paginates":false},
-    {"name":"users_updatePublicAccount","classification":"WRITE","schema":"bc18456e6778","response":"8394fbabd845","permission":"none","paginates":false},
+    {"name":"users_updatePublicAccount","classification":"WRITE","schema":"70bef1996731","response":"8394fbabd845","permission":"none","paginates":false},
     {"name":"users_upsertNotificationPreference","classification":"WRITE","schema":"bb747b245c43","response":"bcde375ebd4c","permission":"none","paginates":false}
   ]
 }

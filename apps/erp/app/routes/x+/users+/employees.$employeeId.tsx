@@ -8,6 +8,10 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { isAdminType } from "@carbon/database/access";
+import {
+  getScimManagedUserIds,
+  getScimOwnedFields
+} from "@carbon/ee/scim.server";
 import { validator } from "@carbon/form";
 import {
   Modal,
@@ -80,17 +84,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const client = getCarbonServiceRole();
 
-  const [employee, employeeTypes, grants, roleGrants, effectiveAccess] =
-    await Promise.all([
-      getEmployee(client, employeeId, companyId),
-      getEmployeeTypes(client, companyId),
-      api.users.getAccessGrants({
-        subjectType: "person",
-        subjectId: employeeId
-      }),
-      api.users.getRoleGrants({}),
-      api.users.getEffectiveAccess({ userId: employeeId })
-    ]);
+  const [
+    employee,
+    employeeTypes,
+    grants,
+    roleGrants,
+    effectiveAccess,
+    scimManaged,
+    scimOwned
+  ] = await Promise.all([
+    getEmployee(client, employeeId, companyId),
+    getEmployeeTypes(client, companyId),
+    api.users.getAccessGrants({
+      subjectType: "person",
+      subjectId: employeeId
+    }),
+    api.users.getRoleGrants({}),
+    api.users.getEffectiveAccess({ userId: employeeId }),
+    getScimManagedUserIds(client, companyId, [employeeId]),
+    getScimOwnedFields(client, companyId, employeeId)
+  ]);
 
   if (employee.error || grants.error || roleGrants.error) {
     throw redirect(
@@ -118,7 +131,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     })),
     grants: grants.data,
     roleGrants: roleGrants.data,
-    effectiveAccess: effectiveAccess.data ?? []
+    effectiveAccess: effectiveAccess.data ?? [],
+    // A failed read only hides the note; the drawer still works.
+    isScimManaged: scimManaged.data.includes(employeeId),
+    // The save refuses a type change too; this only shows it.
+    isTypeSetByScim: scimOwned.data.employeeType
   };
 }
 
@@ -135,8 +152,15 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function UsersEmployeeRoute() {
-  const { employee, employeeTypes, grants, roleGrants, effectiveAccess } =
-    useLoaderData<typeof loader>();
+  const {
+    employee,
+    employeeTypes,
+    grants,
+    roleGrants,
+    effectiveAccess,
+    isScimManaged,
+    isTypeSetByScim
+  } = useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "PERMISSIONS" });
 
   if (isGated) {
@@ -160,6 +184,8 @@ export default function UsersEmployeeRoute() {
       employeeTypes={employeeTypes}
       roleGrants={roleGrants}
       effectiveAccess={effectiveAccess}
+      isScimManaged={isScimManaged}
+      isTypeSetByScim={isTypeSetByScim}
       initialValues={initialValues}
     />
   );

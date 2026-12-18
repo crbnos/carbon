@@ -92,6 +92,39 @@ describe("deleteEmployeeType", () => {
     });
   });
 
+  // Nobody holds the role, so naming people would point the admin nowhere.
+  test("refuses the SCIM connection's default role and says where to change it", async ({
+    client,
+    company
+  }) => {
+    const id = await employeeType(company, "scim-default");
+    await withoutTriggers(company.db, (trx) =>
+      trx
+        .insertInto("scimConnection")
+        .values({
+          id: `${company.prefix}-scim`,
+          companyId: company.companyId,
+          defaultEmployeeTypeId: id,
+          defaultLocationId: company.locationId,
+          createdBy: company.ctx.userId
+        })
+        .execute()
+    );
+
+    const result = await deleteEmployeeType(client, {
+      companyId: company.companyId,
+      id
+    });
+
+    expect(result).toEqual({
+      error: {
+        code: "validation",
+        message:
+          "SCIM provisioning gives new people this employee type. Choose another default type in SCIM settings first."
+      }
+    });
+  });
+
   test("deletes a role nobody holds", async ({ client, company }) => {
     const id = await employeeType(company, "unused");
 

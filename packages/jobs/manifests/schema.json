@@ -1,7 +1,7 @@
 {
   "kind": "carbon-company-backup",
   "version": 1,
-  "schemaVersion": "20261217193234",
+  "schemaVersion": "20261218081443",
   "sourceCompanyId": "schema-baseline",
   "sourceCompanyGroupId": null,
   "sourceCompanyName": null,
@@ -4943,6 +4943,65 @@
         "customerPartRevision",
         "tags"
       ]
+    },
+    {
+      "name": "scimConnection",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "tokenHash",
+        "tokenPreview",
+        "defaultEmployeeTypeId",
+        "defaultLocationId",
+        "lastRequestAt",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "scimGroup",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "connectionId",
+        "displayName",
+        "externalId",
+        "employeeTypeId",
+        "priority",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "scimUser",
+      "rows": 0,
+      "columns": [
+        "id",
+        "companyId",
+        "connectionId",
+        "userId",
+        "userName",
+        "externalId",
+        "email",
+        "givenName",
+        "familyName",
+        "active",
+        "createdBy",
+        "createdAt",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    {
+      "name": "scimGroupMember",
+      "rows": 0,
+      "columns": ["groupId", "scimUserId", "companyId"]
     },
     {
       "name": "shift",
