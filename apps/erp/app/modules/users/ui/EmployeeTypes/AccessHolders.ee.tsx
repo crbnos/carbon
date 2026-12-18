@@ -30,23 +30,24 @@ import { LuKeyRound } from "react-icons/lu";
 import type { loader } from "~/routes/api+/users.access-holders";
 import { path } from "~/utils/path";
 
-/** A holder's level as the grid draws it: four steps, filled up to the level. */
+/**
+ * A holder's level as the grid draws it: four steps, filled up to the level,
+ * named beside them so the bars read without a hover.
+ */
 const Meter = ({ level, label }: { level: Level; label: string }) => (
-  <span
-    role="img"
-    aria-label={label}
-    title={label}
-    className="flex w-16 shrink-0 gap-0.5"
-  >
-    {ACTIONS.map((action) => (
-      <span
-        key={action}
-        className={cn(
-          "h-1.5 flex-1 rounded-full",
-          levelHolds(level, action) ? "bg-primary" : "bg-foreground/10"
-        )}
-      />
-    ))}
+  <span className="flex shrink-0 items-center gap-2">
+    <span className="min-w-12 text-right text-xs text-foreground">{label}</span>
+    <span aria-hidden className="flex w-16 gap-0.5">
+      {ACTIONS.map((action) => (
+        <span
+          key={action}
+          className={cn(
+            "h-1.5 flex-1 rounded-full",
+            levelHolds(level, action) ? "bg-primary" : "bg-foreground/10"
+          )}
+        />
+      ))}
+    </span>
   </span>
 );
 
