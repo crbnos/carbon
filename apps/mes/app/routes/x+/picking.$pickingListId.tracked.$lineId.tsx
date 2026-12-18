@@ -23,7 +23,9 @@ const logger = getLogger("mes", "picking-tracked-line");
  * smart-ordered for the TrackedEntityPicker. POST: pick/unpick a chosen lot.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
   const { lineId } = params;
   if (!lineId) throw new Response("Not found", { status: 404 });
 
@@ -91,7 +93,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { userId, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();
 

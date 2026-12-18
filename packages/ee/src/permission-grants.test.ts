@@ -126,6 +126,13 @@ describe("refusedModules", () => {
       ])
     ).toEqual(["Workflows"]);
   });
+
+  // MES pages gate only MES screens, which a key never opens.
+  it("refuses MES on an API key and accepts it on a role", () => {
+    const mes = [{ module: "Mes", page: null, level: "View" }] as const;
+    expect(refusedModules("key", mes)).toEqual(["Mes"]);
+    expect(refusedModules("role", mes)).toEqual([]);
+  });
 });
 
 describe("claimsMayEditAccounts", () => {
