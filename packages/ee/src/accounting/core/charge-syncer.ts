@@ -12,7 +12,8 @@ import {
   type BatchSyncResult,
   getPushedVersion,
   type SyncResult,
-  toSyncResultError
+  toSyncResultError,
+  stopsBatch
 } from "./types";
 import { withTriggersDisabled } from "./utils";
 
@@ -173,6 +174,7 @@ export abstract class ChargeSyncerBase<
   }
 
   private failedPush(entityId: string, error: unknown): SyncResult {
+    if (stopsBatch(error)) throw error;
     return {
       status: "error",
       action: "none",
@@ -185,6 +187,7 @@ export abstract class ChargeSyncerBase<
     entityIds: string[]
   ): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
+    let stoppedBy: unknown;
     // Tally per UNIQUE entity: a caller passing duplicate ids must not
     // double-count success/skipped/error. The no-duplicate case is unchanged.
     const ids = [...new Set(entityIds)];
@@ -220,14 +223,16 @@ export abstract class ChargeSyncerBase<
           results.push(result);
         }
       } catch (error) {
-        results.push(...ids.map((id) => this.failedPush(id, error)));
+        if (stopsBatch(error)) stoppedBy = error;
+        else results.push(...ids.map((id) => this.failedPush(id, error)));
       }
     }
     return {
       results,
       successCount: results.filter((r) => r.status === "success").length,
       errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
+      skippedCount: results.filter((r) => r.status === "skipped").length,
+      ...(stoppedBy !== undefined ? { stoppedBy } : {})
     };
   }
 }

@@ -6,7 +6,7 @@ import type { ComboboxProps } from "@carbon/form";
 import { Combobox, useField } from "@carbon/form";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { usePeople } from "~/stores";
+import { type Person, usePeople } from "~/stores";
 import Avatar from "../Avatar";
 import EmployeeAvatar from "../EmployeeAvatar";
 import { useEmptyState } from "./emptyStates";
@@ -17,7 +17,12 @@ type EmployeeSelectProps = Omit<
 > & {
   type?: "assignee";
   inline?: boolean;
+  /** Which people the list offers (active people by default). Define it
+   *  outside the component, or the list is rebuilt on every render. */
+  isSelectable?: (person: Person) => boolean;
 };
+
+const isActivePerson = (person: Person) => person.active !== false;
 
 const EmployeePreview = (
   value: string,
@@ -26,7 +31,12 @@ const EmployeePreview = (
   return <EmployeeAvatar employeeId={value} />;
 };
 
-const Employee = ({ type, inline, ...props }: EmployeeSelectProps) => {
+const Employee = ({
+  type,
+  inline,
+  isSelectable = isActivePerson,
+  ...props
+}: EmployeeSelectProps) => {
   const { t } = useLingui();
   const [people] = usePeople();
   // A deactivated user or an invite that was never accepted (or was revoked)
@@ -38,7 +48,7 @@ const Employee = ({ type, inline, ...props }: EmployeeSelectProps) => {
   const options = useMemo(() => {
     const base =
       people
-        .filter((person) => person.active !== false || person.id === selected)
+        .filter((person) => isSelectable(person) || person.id === selected)
         .map((person) => ({
           value: person.id,
           label: (
@@ -65,7 +75,7 @@ const Employee = ({ type, inline, ...props }: EmployeeSelectProps) => {
     }
 
     return base;
-  }, [type, people, selected, t]);
+  }, [type, people, selected, isSelectable, t]);
 
   const emptyMessage = useEmptyState("employee");
 

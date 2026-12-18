@@ -7,7 +7,7 @@
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import { sql } from "kysely";
-import { seed } from "./company";
+import { seedBatch } from "./company";
 import { type Db, testId } from "./database";
 import { getTestServiceRoleClient } from "./supabase";
 
@@ -40,7 +40,7 @@ export async function createBuyer(db: Db, setup: Setup = {}) {
     request: `${p}-request`
   };
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await sql`
       INSERT INTO "companyGroup" (id, name, "createdBy") VALUES
         (${groupId}, ${p}, 'system'),

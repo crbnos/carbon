@@ -80,6 +80,27 @@ describe("listSelectCoversColumns", () => {
     ).toEqual(["KITS_LIST_COLUMNS"]);
   });
 
+  it("checks a list mapped to no table for its cursor columns only", () => {
+    expect(
+      listSelectCoversColumns
+        .find({
+          sources: {
+            listTables: { KITS_LIST_COLUMNS: null },
+            services: [
+              service(
+                { KITS_LIST_COLUMNS: "id" },
+                {
+                  KITS_PAGING: `{ defaultSorts: [{ column: "createdAt", ascending: false }] }`
+                }
+              )
+            ],
+            tables: []
+          }
+        })
+        .map((v) => v.snippet)
+    ).toEqual(["KITS_LIST_COLUMNS lacks cursor column createdAt"]);
+  });
+
   it("flags a mapped constant that no service defines any more", () => {
     expect(snippets(null, "")).toEqual(["PARTS_LIST_COLUMNS"]);
   });

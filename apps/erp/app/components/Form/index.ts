@@ -86,6 +86,7 @@ import PaymentTerm from "./PaymentTerm";
 import Procedure from "./Procedure";
 import Process from "./Process";
 import Processes from "./Processes";
+import { Recipients } from "./Recipients";
 import Sequence from "./Sequence";
 import SequenceOrCustomId from "./SequenceOrCustomId";
 import {
@@ -191,6 +192,7 @@ export {
   Process,
   Processes,
   Radios,
+  Recipients,
   Select,
   SelectControlled,
   Sequence,

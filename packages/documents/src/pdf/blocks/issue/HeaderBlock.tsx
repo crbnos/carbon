@@ -13,7 +13,6 @@ export function HeaderBlock({ data }: { data: IssueData }) {
       title={data.documentTitle}
       documentId={data.documentNumber}
       date={data.nonConformance.openDate}
-      locale={data.locale}
       options={data.headerOptions}
     />
   );

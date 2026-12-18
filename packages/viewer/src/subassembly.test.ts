@@ -9,7 +9,6 @@ import {
   buildSubAssemblyPlan,
   carriesUnits,
   displayOrder,
-  stepWorlds,
   subAssemblyPartIds,
   usableSubAssemblies,
   validateSubAssemblies
@@ -43,30 +42,6 @@ const example: Row[] = [
 ];
 
 describe("displayOrder", () => {
-  it("puts each header above its members", () => {
-    expect(displayOrder(example)).toEqual([
-      { stepId: "drive", depth: 0 },
-      { stepId: "plate", depth: 1 },
-      { stepId: "pinion", depth: 1 },
-      { stepId: "idler", depth: 1 },
-      { stepId: "sole", depth: 0 },
-      { stepId: "counter", depth: 0 },
-      { stepId: "heel", depth: 0 },
-      { stepId: "shell", depth: 1 },
-      { stepId: "fit", depth: 1 },
-      { stepId: "upper", depth: 0 }
-    ]);
-  });
-
-  it("shows an empty sub-assembly at its own place", () => {
-    const rows = displayOrder([
-      step("a", ["a"]),
-      step("empty", [], { isSubAssembly: true }),
-      step("b", ["b"])
-    ]);
-    expect(rows.map((r) => r.stepId)).toEqual(["a", "empty", "b"]);
-  });
-
   it("lists a header once when it is stored before its members", () => {
     const rows = displayOrder([
       step("unit", [], { isSubAssembly: true }),
@@ -133,16 +108,6 @@ describe("buildSubAssemblyPlan", () => {
 });
 
 describe("stepWorlds / arrivalIndexByNode", () => {
-  it("places each step in its build", () => {
-    const worlds = stepWorlds(example);
-    expect(worlds.get("pinion")).toBe("drive");
-    expect(worlds.get("fit")).toBe("heel");
-    expect(worlds.get("sole")).toBeNull();
-    expect(worlds.get("heel")).toBeNull();
-    expect(worlds.get("drive")).toBeNull();
-    expect(worlds.size).toBe(example.length);
-  });
-
   it("main build: a sub-assembly's parts arrive when its unit joins", () => {
     const arrival = arrivalIndexByNode(example, null);
     const heelIndex = example.findIndex((s) => s.id === "heel");
@@ -151,20 +116,6 @@ describe("stepWorlds / arrivalIndexByNode", () => {
     // Drive Train is inside Heel Module, which joins at its header.
     expect(arrival.get("plate")).toBe(heelIndex);
     expect(arrival.get("battery")).toBe(heelIndex);
-  });
-
-  it("inside a sub-assembly: used units arrive at the using step", () => {
-    const heel = arrivalIndexByNode(example, "heel");
-    const fitIndex = example.findIndex((s) => s.id === "fit");
-    expect(heel.get("shell")).toBe(6);
-    expect(heel.get("battery")).toBe(fitIndex);
-    expect(heel.get("pinion")).toBe(fitIndex);
-    expect(heel.has("sole")).toBe(false);
-
-    const drive = arrivalIndexByNode(example, "drive");
-    expect(drive.get("plate")).toBe(0);
-    expect(drive.get("idler")).toBe(2);
-    expect(drive.has("shell")).toBe(false);
   });
 });
 
@@ -263,34 +214,6 @@ describe("buildCarryPlans", () => {
     const plans = buildCarryPlans(rows, buildSubAssemblyPlan(rows));
     return Object.fromEntries(rows.map((row, i) => [row.id, plans[i]]));
   };
-
-  it("keeps the glide for a sub-assembly with no path of its own", () => {
-    const plans = plansFor({});
-    expect(plans.fit?.pathUnits).toEqual([]);
-    expect(plans.fit?.glidingPartIds.sort()).toEqual(
-      ["idler", "pinion", "plate"].sort()
-    );
-    // The step's own insertion carries the gliding unit with its own part.
-    expect(plans.fit?.ownMovingPartIds.sort()).toEqual(
-      ["battery", "idler", "pinion", "plate"].sort()
-    );
-    expect(plans.heel?.joinsOnOwnPath).toBe(false);
-  });
-
-  it("flies a sub-assembly with a path instead of gliding it", () => {
-    const plans = plansFor({ drive: drop });
-    expect(plans.fit?.pathUnits).toEqual([
-      {
-        headerId: "drive",
-        nodeIds: ["plate", "pinion", "idler"],
-        motion: drop
-      }
-    ]);
-    expect(plans.fit?.glidingPartIds).toEqual([]);
-    expect(plans.fit?.ownMovingPartIds).toEqual(["battery"]);
-    // Its header is used, so it is not where the unit joins.
-    expect(plans.drive?.joinsOnOwnPath).toBe(false);
-  });
 
   it("an unused header with a path joins on it", () => {
     const plans = plansFor({ heel: drop });

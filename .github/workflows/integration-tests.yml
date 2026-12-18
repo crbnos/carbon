@@ -197,7 +197,7 @@ jobs:
           CARBON_TEST_REPORT_DIR: ${{ runner.temp }}/integration-results
           CARBON_TEST_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha || github.sha }}/tests
         run: |
-          [ -e "$CARBON_TEST_REPORT_DIR/sql.json" ] || [ -e "$CARBON_TEST_REPORT_DIR/vitest.json" ] || exit 0
+          [ -e "$CARBON_TEST_REPORT_DIR/vitest.json" ] || exit 0
           mkdir -p report
           node packages/testing/src/integration-results.ts "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/results.md
           node packages/testing/src/integration-results.ts --summary "$CARBON_TEST_REPORT_DIR" "$PWD/tests" > report/comment.md

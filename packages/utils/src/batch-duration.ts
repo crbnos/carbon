@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Planned-duration model for a job operation batch. See
-// .ai/specs/2026-09-04-batch-release-and-scheduling.md.
+// .ai/specs/implemented/2026-09-04-batch-release-and-scheduling.md.
 
 import { clamp } from "./math";
 

@@ -63,7 +63,7 @@ import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import posthog from "posthog-js";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Suspense, useEffect, useState } from "react";
 import type {
   LoaderFunctionArgs,
@@ -82,6 +82,7 @@ import {
 } from "react-router";
 import { AppSidebar } from "#/components";
 import { ConsolePill } from "#/components/ConsolePill";
+import { IdleTimerCheck } from "#/components/IdleTimerCheck";
 import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
 import { PinInOverlay } from "#/components/PinInOverlay";
 import RealtimeDataProvider from "#/components/RealtimeDataProvider";
@@ -97,8 +98,8 @@ import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
 import {
-  getActiveJobCount,
-  getLocationsByCompany
+  getLocationsByCompany,
+  getOpenEventSummary
 } from "#/services/operations.service";
 import { getOpenClockEntry } from "#/services/people.service";
 import { getOpenServiceJobsCount } from "#/services/service.service";
@@ -195,14 +196,14 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     getActiveMaintenanceEventsCount(client, locationId),
     getStripeCustomerByCompanyId(companyId, userId),
     getLocationsByCompany(client, companyId),
-    getActiveJobCount(client, {
+    getOpenEventSummary(client, {
       employeeId: effectiveUserId,
       companyId
     }),
     client
       .from("companySettings")
       .select(
-        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa"
+        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes, autoStartOperationTimer"
       )
       .eq("id", companyId)
       .single(),
@@ -247,6 +248,15 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     // the ERP's /x routes (which would themselves bounce a no-company user,
     // i.e. a redirect loop).
     throw redirect(path.to.setupRequired);
+  }
+
+  // Shown as nothing open, and the idle check skips this screen; the idle
+  // sweep still ends abandoned time on the server.
+  if (activeEvents.error) {
+    log.error("Failed to read the operator's open events", {
+      companyId,
+      error: activeEvents.error
+    });
   }
 
   const locationEmployeeIds =
@@ -314,7 +324,7 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
       expiresIn,
       expiresAt
     },
-    activeEvents: activeEvents.data ?? 0,
+    activeEvents: activeEvents.data?.activeJobs ?? 0,
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
@@ -323,6 +333,12 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     consoleEnabled,
     canEnterConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
+    // A hint for `useAutoStartTimer`; the auto-start route decides.
+    autoStartOperationTimer:
+      consoleEnabled &&
+      consoleMode &&
+      !!pinnedInUser &&
+      companySettings.data?.autoStartOperationTimer === true,
     location: locationId,
     locationEmployeeIds,
     locations: locations.data ?? [],
@@ -337,6 +353,12 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     printerRoutes: printerRoutes.data ?? [],
     timeCardEnabled,
     useMetric: companySettings.data?.useMetric ?? false,
+    // The idle check (`IdleTimerCheck`): minutes without input before the
+    // screen asks whether the operator is still working; null when it is off.
+    idleCheck: {
+      timeoutMinutes: companySettings.data?.operationIdleTimeoutMinutes ?? null,
+      running: activeEvents.data?.ownTimerRunning ?? false
+    },
     user: user.data,
     itarCertification,
     // Server-decided, never client-inferred — same reason as the ITAR gate.
@@ -383,7 +405,8 @@ export default function AuthenticatedRoute() {
     user,
     itarCertification,
     mfaEnrollmentRequired,
-    sessionTimeout
+    sessionTimeout,
+    idleCheck
   } = loaderData;
   // During render, not in an effect: the first child reads it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
@@ -450,6 +473,7 @@ export default function AuthenticatedRoute() {
   const navigate = useNavigate();
   const onOperationPage =
     pathname.startsWith("/x/operation/") || pathname.startsWith("/x/assembly/");
+  const onPickingList = /^\/x\/picking\/[^/]+\/?$/.test(pathname);
   // A traveler label goes to the scan endpoint, from any origin and also from
   // a focused text field. The operation and assembly pages take it themselves.
   const sendScan = async (code: string) => {
@@ -490,8 +514,8 @@ export default function AuthenticatedRoute() {
       !input.includes("/kanban/complete/") && // we handle this more gracefully in JobOperation
       !parseTravelerCode(input) &&
       // Both pages take a scanned item sticker themselves: the operator
-      // stays on the job.
-      !(onOperationPage && parseItemCode(input)),
+      // stays on the job. An open picking list picks it.
+      !((onOperationPage || onPickingList) && parseItemCode(input)),
     inTextFields: true,
     onUnrecognized: (input) => {
       const travelerId = parseTravelerCode(input);
@@ -508,18 +532,6 @@ export default function AuthenticatedRoute() {
     path.to.api.systemStatus,
     { invalidate: false, refetchInterval: RefreshRate.Low }
   );
-  const { locale } = useLocale();
-  const moveDate = systemStatus.data?.accountMoveDate;
-  // The account move outranks the deployment-wide announcement, and cannot
-  // be dismissed: it stays until the date is cleared on the company.
-  const announcement = moveDate
-    ? {
-        id: `account-move:${moveDate}`,
-        severity: "warning" as const,
-        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
-        dismissible: false
-      }
-    : systemStatus.data?.announcement;
   const userEmail = user?.email;
   const userFullName = user ? `${user.firstName} ${user.lastName}` : undefined;
   const companyId = company?.companyId;
@@ -671,13 +683,12 @@ export default function AuthenticatedRoute() {
                       {/* A company switch stays on the same page. Without the key the page
                           keeps its state, so a form still held the previous company's
                           values and saving wrote them to the new one. */}
-                      <AnnouncementBar
-                        announcement={announcement}
+                      <ShellAnnouncement
+                        moveDate={systemStatus.data?.accountMoveDate}
+                        announcement={systemStatus.data?.announcement}
                         // The pinned-in operator on a console, so one
                         // operator's dismissal is not everyone's.
                         userId={loaderData.effectiveUserId ?? user?.id ?? ""}
-                        dismissLabel={t`Dismiss`}
-                        defaultLinkLabel={t`Learn more`}
                       />
                       <Outlet key={companyId} />
                     </main>
@@ -716,6 +727,7 @@ export default function AuthenticatedRoute() {
                       </Suspense>
                     )}
                     {scanPending && <ScanPendingOverlay />}
+                    <IdleTimerCheck {...idleCheck} />
                     {consoleMode && !pinnedInUser && (
                       <PinInOverlay
                         companyId={company.companyId!}
@@ -740,5 +752,41 @@ export default function AuthenticatedRoute() {
         </CarbonProvider>
       )}
     </div>
+  );
+}
+
+// Its own component, not part of the layout: react-aria's useLocale reads
+// useIsSSR, which re-renders synchronously right after hydration. In the layout
+// that re-render reached the deferred <Await> boundaries still hydrating below
+// it and threw "This Suspense boundary received an update before it finished
+// hydrating" (React #421) on every page load.
+function ShellAnnouncement({
+  moveDate,
+  announcement,
+  userId
+}: {
+  moveDate: string | null | undefined;
+  announcement: ComponentProps<typeof AnnouncementBar>["announcement"];
+  userId: string;
+}) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  // The account move outranks the deployment-wide announcement, and cannot
+  // be dismissed: it stays until the date is cleared on the company.
+  const shown = moveDate
+    ? {
+        id: `account-move:${moveDate}`,
+        severity: "warning" as const,
+        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
+        dismissible: false
+      }
+    : announcement;
+  return (
+    <AnnouncementBar
+      announcement={shown}
+      userId={userId}
+      dismissLabel={t`Dismiss`}
+      defaultLinkLabel={t`Learn more`}
+    />
   );
 }

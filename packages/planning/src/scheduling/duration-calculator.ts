@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { HOUR_MS, MINUTE_MS, SECOND_MS } from "./date-utils.ts";
 import type { BaseOperation, FactorUnit } from "./types.ts";
 
 const HOURS_PER_WORKDAY = 8;
@@ -59,68 +58,11 @@ function convertToHours(
 }
 
 /**
- * Convert time value to milliseconds based on the unit type
- */
-function convertToMilliseconds(
-  time: number | null | undefined,
-  unit: FactorUnit | null | undefined,
-  quantity: number
-): number {
-  if (!time || !unit) return 0;
-
-  switch (unit) {
-    case "Total Hours":
-      return time * HOUR_MS;
-    case "Total Minutes":
-      return time * MINUTE_MS;
-    case "Hours/Piece":
-      return time * quantity * HOUR_MS;
-    case "Hours/100 Pieces":
-      return (time / 100) * quantity * HOUR_MS;
-    case "Hours/1000 Pieces":
-      return (time / 1000) * quantity * HOUR_MS;
-    case "Minutes/Piece":
-      return time * quantity * MINUTE_MS;
-    case "Minutes/100 Pieces":
-      return (time / 100) * quantity * MINUTE_MS;
-    case "Minutes/1000 Pieces":
-      return (time / 1000) * quantity * MINUTE_MS;
-    case "Pieces/Hour":
-      return time > 0 ? (quantity / time) * HOUR_MS : 0;
-    case "Pieces/Minute":
-      return time > 0 ? (quantity / time) * MINUTE_MS : 0;
-    case "Seconds/Piece":
-      return time * quantity * SECOND_MS;
-    default:
-      return 0;
-  }
-}
-
-/**
  * Calculate the total duration of an operation in hours
  * Total = setup + max(labor, machine) since labor and machine can overlap
  */
 export function calculateDurationHours(operation: BaseOperation): number {
-  const quantity = operation.operationQuantity || 1;
-
-  const setupHours = convertToHours(
-    operation.setupTime,
-    operation.setupUnit,
-    quantity
-  );
-  const laborHours = convertToHours(
-    operation.laborTime,
-    operation.laborUnit,
-    quantity
-  );
-  const machineHours = convertToHours(
-    operation.machineTime,
-    operation.machineUnit,
-    quantity
-  );
-
-  // Total = setup + max(labor, machine) since labor and machine can overlap
-  return setupHours + Math.max(laborHours, machineHours);
+  return calculateDurationBreakdown(operation).totalHours;
 }
 
 /**
@@ -136,33 +78,6 @@ export function calculateDurationDays(
 }
 
 /**
- * Calculate the total duration of an operation in milliseconds
- * Used for load balancing calculations
- */
-export function calculateDurationMs(operation: BaseOperation): number {
-  const quantity = operation.operationQuantity || 1;
-
-  const setupMs = convertToMilliseconds(
-    operation.setupTime,
-    operation.setupUnit,
-    quantity
-  );
-  const laborMs = convertToMilliseconds(
-    operation.laborTime,
-    operation.laborUnit,
-    quantity
-  );
-  const machineMs = convertToMilliseconds(
-    operation.machineTime,
-    operation.machineUnit,
-    quantity
-  );
-
-  // Total = setup + max(labor, machine) since labor and machine can overlap
-  return setupMs + Math.max(laborMs, machineMs);
-}
-
-/**
  * Calculate detailed duration breakdown for an operation
  */
 export function calculateDurationBreakdown(operation: OperationTimes): {
@@ -170,8 +85,6 @@ export function calculateDurationBreakdown(operation: OperationTimes): {
   laborHours: number;
   machineHours: number;
   totalHours: number;
-  totalDays: number;
-  totalMs: number;
 } {
   const quantity = operation.operationQuantity || 1;
 
@@ -192,16 +105,12 @@ export function calculateDurationBreakdown(operation: OperationTimes): {
   );
 
   const totalHours = setupHours + Math.max(laborHours, machineHours);
-  const totalDays = Math.max(Math.ceil(totalHours / HOURS_PER_WORKDAY), 1);
-  const totalMs = totalHours * HOUR_MS;
 
   return {
     setupHours,
     laborHours,
     machineHours,
-    totalHours,
-    totalDays,
-    totalMs
+    totalHours
   };
 }
 
@@ -262,5 +171,3 @@ export function remainingWorkHours(
     attendedHours: Math.min(setupHours + laborHours, durationHours)
   };
 }
-
-export { convertToHours, convertToMilliseconds, HOURS_PER_WORKDAY };

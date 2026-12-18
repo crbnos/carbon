@@ -28,7 +28,7 @@ import {
   RentalAgreementSummary,
   RentalBillingPeriods,
   RentalDeposits,
-  RentalNextInvoice
+  RentalInvoices
 } from "~/modules/sales/ui/Rentals";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
@@ -140,12 +140,14 @@ export default function RentalAgreementDetailsRoute() {
         lines={lines}
         invoiceLinks={invoiceLinks}
       />
-      {rentalAgreement.status === "Active" && (
-        <RentalNextInvoice
-          rentalAgreement={rentalAgreement}
-          nextInvoice={nextInvoice}
-        />
-      )}
+      <RentalInvoices
+        rentalAgreement={rentalAgreement}
+        lines={lines}
+        periods={periods}
+        charges={charges}
+        invoiceLinks={invoiceLinks}
+        nextInvoice={nextInvoice}
+      />
       <RentalBillingPeriods
         rentalAgreement={rentalAgreement}
         periods={periods}

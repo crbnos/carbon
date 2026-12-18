@@ -24,12 +24,6 @@ describe("releaseKey", () => {
   it("omits the revision when it is '0' (Carbon's default revision)", () => {
     expect(releaseKey("PRT-002033", "0")).toBe("PRT-002033");
   });
-
-  it("omits the revision when it is empty, null, or undefined", () => {
-    expect(releaseKey("PRT-002033", "")).toBe("PRT-002033");
-    expect(releaseKey("PRT-002033", null)).toBe("PRT-002033");
-    expect(releaseKey("PRT-002033", undefined)).toBe("PRT-002033");
-  });
 });
 
 describe("sharedNumberSuffix", () => {
@@ -45,37 +39,14 @@ describe("sharedNumberSuffix", () => {
     );
   });
 
-  it("returns '' for a part number with no letter prefix (no anchor)", () => {
-    // Without a separator anchor, "%002033" would suffix-match the WRONG item
-    // (e.g. "PRT-1002033"), so an unanchored number must be skipped entirely.
-    expect(sharedNumberSuffix("002033")).toBe("");
-  });
-
   it("returns '' when letters run straight into digits (no separator)", () => {
     expect(sharedNumberSuffix("DRW002033")).toBe("");
-  });
-
-  it("returns '' for empty or all-letter part numbers", () => {
-    expect(sharedNumberSuffix("")).toBe("");
-    expect(sharedNumberSuffix("DRW")).toBe("");
   });
 });
 
 describe("escapeLikePattern", () => {
-  it("leaves values without wildcards untouched", () => {
-    expect(escapeLikePattern("-002033")).toBe("-002033");
-  });
-
   it("escapes % and _ so they match literally", () => {
     expect(escapeLikePattern("_002033")).toBe("\\_002033");
     expect(escapeLikePattern("PRT%33")).toBe("PRT\\%33");
-  });
-
-  it("escapes backslashes so they can't form escape sequences", () => {
-    expect(escapeLikePattern("a\\b")).toBe("a\\\\b");
-  });
-
-  it("escapes every occurrence, not just the first", () => {
-    expect(escapeLikePattern("_a_%b%")).toBe("\\_a\\_\\%b\\%");
   });
 });

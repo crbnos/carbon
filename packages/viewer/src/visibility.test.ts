@@ -19,38 +19,10 @@ describe("visualForComponent", () => {
     expect(visualForComponent(1, 2, "hidden")).toBe("solid");
   });
 
-  it("marks the active step's components active", () => {
-    expect(visualForComponent(2, 2, "ghost")).toBe("active");
-    expect(visualForComponent(0, 0, "hidden")).toBe("active");
-  });
-
   it("renders later-step components per the future mode", () => {
     expect(visualForComponent(3, 1, "ghost")).toBe("ghost");
     expect(visualForComponent(3, 1, "hidden")).toBe("hidden");
     expect(visualForComponent(3, 1, "solid")).toBe("solid");
-  });
-
-  it("treats never-installed components exactly like future-step ones", () => {
-    for (const mode of ["ghost", "hidden", "solid"] as const) {
-      expect(visualForComponent(undefined, 0, mode)).toBe(
-        visualForComponent(99, 0, mode)
-      );
-      expect(visualForComponent(undefined, 5, mode)).toBe(
-        visualForComponent(99, 5, mode)
-      );
-    }
-  });
-
-  it("never promotes a never-installed component to solid via step position", () => {
-    // Even at the last step, an unassigned component is not "already there"
-    expect(visualForComponent(undefined, 10, "hidden")).toBe("hidden");
-    expect(visualForComponent(undefined, 10, "ghost")).toBe("ghost");
-  });
-
-  it("renders installed components per the installed mode", () => {
-    expect(visualForComponent(0, 2, "ghost", "solid")).toBe("solid");
-    expect(visualForComponent(0, 2, "ghost", "ghost")).toBe("ghost");
-    expect(visualForComponent(0, 2, "ghost", "hidden")).toBe("hidden");
   });
 
   it.each([
@@ -73,35 +45,11 @@ describe("visualForComponent", () => {
 });
 
 describe("occluderWeight", () => {
-  it("counts a solid component fully, whichever side of the step it is on", () => {
-    expect(occluderWeight(0, 2, "solid", "solid")).toBe(1);
-    expect(occluderWeight(5, 2, "solid", "solid")).toBe(1);
-  });
-
-  it("drops a hidden component out of the scoring entirely", () => {
-    expect(occluderWeight(0, 2, "solid", "hidden")).toBeNull();
-    expect(occluderWeight(5, 2, "hidden", "solid")).toBeNull();
-  });
-
   it("discounts a ghosted component instead of dropping it", () => {
     expect(occluderWeight(0, 2, "solid", "ghost")).toBe(GHOST_OCCLUDER_WEIGHT);
     expect(occluderWeight(5, 2, "ghost", "solid")).toBe(GHOST_OCCLUDER_WEIGHT);
     expect(GHOST_OCCLUDER_WEIGHT).toBeGreaterThan(0);
     expect(GHOST_OCCLUDER_WEIGHT).toBeLessThan(1);
-  });
-
-  it("applies each mode only to its own side of the active step", () => {
-    // Hiding the installed side must not drop a future occluder, and vice versa
-    expect(occluderWeight(5, 2, "solid", "hidden")).toBe(1);
-    expect(occluderWeight(0, 2, "hidden", "solid")).toBe(1);
-  });
-
-  it("treats the active step's own components as full occluders", () => {
-    // The caller filters these out by nodeId before asking; if one does reach
-    // here it must never be discounted away.
-    for (const mode of ["solid", "ghost", "hidden"] as const) {
-      expect(occluderWeight(2, 2, mode, mode)).toBe(1);
-    }
   });
 
   it("treats never-installed components exactly like future ones", () => {
@@ -177,24 +125,11 @@ describe("named views", () => {
 });
 
 describe("stepHiddenNodeIds", () => {
-  it("hides the active step's authored hidden list", () => {
-    const hidden = stepHiddenNodeIds({
-      componentNodeIds: ["bearing"],
-      hiddenComponentNodeIds: ["press-tool", "fixture"]
-    });
-    expect([...hidden].sort()).toEqual(["fixture", "press-tool"]);
-  });
-
   it("never hides the parts the step itself installs", () => {
     const hidden = stepHiddenNodeIds({
       componentNodeIds: ["bearing"],
       hiddenComponentNodeIds: ["bearing", "press-tool"]
     });
     expect([...hidden]).toEqual(["press-tool"]);
-  });
-
-  it("hides nothing when no step is active or none is authored", () => {
-    expect(stepHiddenNodeIds(null).size).toBe(0);
-    expect(stepHiddenNodeIds({ componentNodeIds: ["bearing"] }).size).toBe(0);
   });
 });

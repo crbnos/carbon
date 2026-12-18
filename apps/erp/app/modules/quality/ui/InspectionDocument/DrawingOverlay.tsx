@@ -7,7 +7,8 @@ import {
   BALLOON_CALLOUT_STROKE,
   clippedBalloonToAnchorLine
 } from "@carbon/utils/balloons";
-import type { MutableRefObject } from "react";
+import type Konva from "konva";
+import type { RefObject } from "react";
 import { Circle, Group, Layer, Line, Rect, Stage, Text } from "react-konva";
 import type {
   AnnotationDraft,
@@ -22,7 +23,7 @@ import type {
 const CALLOUT_TEXT = "#171717";
 
 type DrawingOverlayProps = {
-  stageRef: MutableRefObject<unknown>;
+  stageRef: RefObject<Konva.Stage>;
   /** The page on screen, in pixels. */
   renderedWidth: number;
   overlayHeight: number;
@@ -66,13 +67,13 @@ export default function DrawingOverlay({
   const pageHeightPx = overlayHeight;
   return (
     <Stage
-      ref={stageRef as never}
+      ref={stageRef}
       width={renderedWidth}
       height={overlayHeight}
       listening
-      onMouseDown={onMouseDown as never}
-      onMouseMove={onMouseMove as never}
-      onMouseUp={onMouseUp as never}
+      onMouseDown={onMouseDown}
+      onMouseMove={onMouseMove}
+      onMouseUp={onMouseUp}
     >
       <Layer>
         {anchorRects

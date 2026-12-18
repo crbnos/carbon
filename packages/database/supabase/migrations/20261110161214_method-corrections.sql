@@ -2,7 +2,7 @@
 -- sequence of one or more operations (with steps, tools, parameters) and
 -- materials that normal units never run. A step result can suggest one: a List
 -- or Inspection value, or a Measurement below its minimum / above its maximum.
--- Spec: .ai/specs/2026-11-10-conditional-corrections.md
+-- Spec: .ai/specs/implemented/2026-11-10-conditional-corrections.md
 --
 -- Correction operations and materials live in methodOperation / methodMaterial
 -- with methodCorrectionId set. Every reader of the normal routing and bill of

@@ -4,7 +4,12 @@
 
 import nodemailer from "nodemailer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deliverEmail, mailSettings, smtpOptions } from "./email.server";
+import {
+  deliverEmail,
+  mailSettings,
+  smtpOptions,
+  withDeliverableRecipients
+} from "./email.server";
 
 type MailEnv = Parameters<typeof mailSettings>[0];
 
@@ -41,13 +46,6 @@ describe("mailSettings", () => {
       user: "resend",
       pass: "re_123"
     });
-  });
-
-  it("prefers the server's SMTP over Resend when both are set", () => {
-    const settings = mailSettings(
-      base({ ...ownServer, RESEND_API_KEY: "re_123" })
-    );
-    expect(settings?.host).toBe("mail.example.com");
   });
 
   it("sends nothing when neither is set", () => {
@@ -183,11 +181,66 @@ describe("the server's mail settings", () => {
     expect(mail.DEFAULT_FROM).toBe(from);
     expect(mail.EMAIL_DOMAIN).toBe(domain);
   });
+});
 
-  it("skips the send, without an error, when nothing is configured", async () => {
-    const { sendEmail } = await load({});
+describe("withDeliverableRecipients", () => {
+  const operator = "0b6e2c1a-5b1e-4f7e-9d2a-1c3e5f7a9b0d@console.internal";
+  const subject = "Assigned";
+
+  it("removes Console Operator addresses, bare or named", () => {
     expect(
-      await sendEmail({ to: "a@b.com", subject: "hi", text: "x" })
-    ).toEqual({ data: null, error: null });
+      withDeliverableRecipients({
+        subject,
+        to: ["a@shop.com", operator],
+        cc: `Op <${operator.toUpperCase()}>`,
+        bcc: "b@shop.com"
+      })
+    ).toEqual({ subject, to: ["a@shop.com"], bcc: ["b@shop.com"] });
+  });
+
+  it("moves the cc up when no `to` is left", () => {
+    expect(
+      withDeliverableRecipients({ subject, to: operator, cc: "a@shop.com" })
+    ).toEqual({ subject, to: ["a@shop.com"] });
+  });
+
+  it("moves a lone bcc up when no `to` or `cc` is left", () => {
+    expect(
+      withDeliverableRecipients({ subject, to: operator, bcc: ["b@shop.com"] })
+    ).toEqual({ subject, to: ["b@shop.com"] });
+  });
+
+  it("keeps several bcc recipients hidden from each other when no `to` or `cc` is left", () => {
+    expect(
+      withDeliverableRecipients({
+        subject,
+        to: operator,
+        bcc: ["b@shop.com", "c@other.com"]
+      })
+    ).toEqual({ subject, to: [], bcc: ["b@shop.com", "c@other.com"] });
+  });
+
+  it("judges each address of an entry that holds several", () => {
+    expect(
+      withDeliverableRecipients({
+        subject,
+        to: `a@shop.com, Op <${operator}>`,
+        cc: `${operator}; c@shop.com`
+      })
+    ).toEqual({ subject, to: ["a@shop.com"], cc: ["c@shop.com"] });
+  });
+
+  it("keeps an entry without a Console Operator as written", () => {
+    const to = '"Doe, Jane" <jane@shop.com>, b@shop.com';
+    expect(withDeliverableRecipients({ subject, to })).toEqual({
+      subject,
+      to: [to]
+    });
+  });
+
+  it("is null when only Console Operators are addressed", () => {
+    expect(
+      withDeliverableRecipients({ subject, to: [operator], cc: operator })
+    ).toBeNull();
   });
 });

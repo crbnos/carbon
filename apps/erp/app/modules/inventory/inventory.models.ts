@@ -8,7 +8,7 @@ import {
   stockTransferStatus,
   warehouseTransferStatus
 } from "@carbon/database/lifecycle";
-import { equals, round } from "@carbon/database/precision";
+import { EPSILON, equals, round } from "@carbon/database/precision";
 import { getFieldDef } from "@carbon/utils/field-registry";
 import {
   isFieldAvailableOnSurfaces,
@@ -1099,3 +1099,1347 @@ export const storageRuleValidator = z
  */
 export const storageTypesGate = <L extends GateLevel>(level: L) =>
   [{ "inventory.storageTypes": level }, { "parts.parts": level }] as const;
+
+// ---------------------------------------------------------------------------
+// Receipt serial import: a supplier file of one serial per row, planned onto a
+// Draft purchase order receipt and staged on its lines as one write. The plan
+// is pure: the service reads the state, the operation signs what it plans.
+// ---------------------------------------------------------------------------
+
+/** The largest import file the server reads, as the upload allows. */
+export const RECEIPT_SERIAL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+
+/** For each field, the header of the CSV column that fills it. */
+export const receiptSerialImportMappingValidator = z.object({
+  partNumber: z.string().trim().min(1),
+  serialNumber: z.string().trim().min(1),
+  expirationDate: z.string().trim().min(1).optional()
+});
+export type ReceiptSerialImportMapping = z.infer<
+  typeof receiptSerialImportMappingValidator
+>;
+
+export const previewReceiptSerialImportValidator = z.object({
+  receiptId: z.string().min(1),
+  filePath: z.string().min(1),
+  mapping: receiptSerialImportMappingValidator
+});
+
+export const applyReceiptSerialImportValidator =
+  previewReceiptSerialImportValidator.extend({
+    confirmation: z.string().min(1).max(4096)
+  });
+
+/** An upload of the company's import folder: `<companyId>/imports/<id>.csv`. */
+export function isReceiptSerialImportPath(companyId: string, path: string) {
+  const prefix = `${companyId}/imports/`;
+  return (
+    !!companyId &&
+    path.startsWith(prefix) &&
+    /^[A-Za-z0-9_-]+\.csv$/.test(path.slice(prefix.length))
+  );
+}
+
+/** One problem. `line` is the physical line its record starts on (the header
+ *  is 1); null for a problem of the whole file or of a receipt line. */
+export type ReceiptSerialImportIssue = {
+  line: number | null;
+  partNumber: string | null;
+  serialNumber: string | null;
+  message: string;
+};
+
+export type ReceiptSerialImportUnit = {
+  index: number;
+  serialNumber: string;
+  expirationDate: string | null;
+  /** entered: on the draft, not in the file. matched: in the file and already
+   *  on this draft, where it stays. new: staged by the import. */
+  origin: "entered" | "matched" | "new";
+};
+
+/** One receipt line of a purchase order line, before and after the import. */
+export type ReceiptSerialImportSplit = {
+  receiptLineId: string;
+  storageUnitId: string | null;
+  unitPrice: number;
+  currentQuantity: number;
+  proposedQuantity: number;
+  enteredCount: number;
+  matchedCount: number;
+  newCount: number;
+  /** Positions below the proposed quantity with no serial after the import:
+   *  Post refuses the receipt until they are filled. */
+  emptyIndexes: number[];
+  units: ReceiptSerialImportUnit[];
+};
+
+/** A purchase order line the file reaches, in inventory units. */
+export type ReceiptSerialImportLine = {
+  purchaseOrderLineId: string;
+  itemId: string;
+  partNumber: string;
+  openQuantity: number;
+  currentQuantity: number;
+  proposedQuantity: number;
+  remainingOpen: number;
+  splits: ReceiptSerialImportSplit[];
+};
+
+/** Something else on the receipt that posts with it. */
+export type ReceiptSerialImportAlsoPosting =
+  | {
+      type: "line";
+      receiptLineId: string;
+      itemId: string;
+      partNumber: string;
+      receivedQuantity: number;
+    }
+  | { type: "fixedAsset"; fixedAssetLineId: string; serialNumber: string };
+
+export type ReceiptSerialImportPreview =
+  | {
+      status: "invalid";
+      headers: string[];
+      rowCount: number;
+      issues: ReceiptSerialImportIssue[];
+    }
+  | {
+      status: "ready";
+      headers: string[];
+      rowCount: number;
+      lines: ReceiptSerialImportLine[];
+      alsoPosting: ReceiptSerialImportAlsoPosting[];
+      /** Apply changes a received quantity, so it needs Edit on receipts. */
+      changesQuantity: boolean;
+      /** Send back unchanged to apply exactly this preview. */
+      confirmation: string;
+    };
+
+export type ReceiptSerialImportApplied =
+  | {
+      status: "applied";
+      receiptId: string;
+      staged: number;
+      lines: { receiptLineId: string; receivedQuantity: number }[];
+    }
+  | {
+      /** The confirmed result is already on the draft: nothing was written. */
+      status: "unchanged";
+      receiptId: string;
+      lines: { receiptLineId: string; receivedQuantity: number }[];
+    }
+  | {
+      /** The draft, file or order changed since the preview: nothing was
+       *  written. Show this preview; applying it takes another click. */
+      status: "stale";
+      preview: ReceiptSerialImportPreview;
+    };
+
+/** A data row of the file, cells trimmed; "" where a cell is empty. */
+export type ReceiptSerialImportRow = {
+  line: number;
+  partNumber: string;
+  serialNumber: string;
+  expirationDate: string;
+};
+
+export type ReceiptSerialImportFile = {
+  headers: string[];
+  rowCount: number;
+  rows: ReceiptSerialImportRow[];
+  issues: ReceiptSerialImportIssue[];
+};
+
+/**
+ * Reads the records of an import file (`parseCsvLines` output) by the
+ * mapping. A file that cannot be read, an empty or header-only file and a
+ * mapping that names a missing, repeated or shared header are problems of
+ * the whole file. A row with the wrong number of cells or a blank part or
+ * serial is a problem of its line and is left out of `rows`.
+ */
+export function readReceiptSerialImportFile(
+  parsed: {
+    lines: { line: number; cells: string[] }[];
+    errors: { message: string; code?: string }[];
+  },
+  mapping: ReceiptSerialImportMapping
+): ReceiptSerialImportFile {
+  const fileIssue = (message: string): ReceiptSerialImportIssue => ({
+    line: null,
+    partNumber: null,
+    serialNumber: null,
+    message
+  });
+  const [header, ...body] = parsed.lines;
+  const headers = header?.cells ?? [];
+  // A file of one column or one row gives the parser too little to guess
+  // the delimiter; it reads it as commas, which the mapping then checks.
+  const errors = parsed.errors.filter(
+    (error) => error.code !== "UndetectableDelimiter"
+  );
+  if (errors.length > 0) {
+    return {
+      headers,
+      rowCount: body.length,
+      rows: [],
+      issues: errors.map((error) =>
+        fileIssue(`The file cannot be read: ${error.message}`)
+      )
+    };
+  }
+  if (!header) {
+    return {
+      headers,
+      rowCount: 0,
+      rows: [],
+      issues: [fileIssue("The file is empty")]
+    };
+  }
+
+  const issues: ReceiptSerialImportIssue[] = [];
+  if (body.length === 0) issues.push(fileIssue("The file has no rows"));
+
+  const fields = [
+    ["partNumber", "Part Number"],
+    ["serialNumber", "Serial Number"],
+    ["expirationDate", "Expiration Date"]
+  ] as const;
+  const columns: Partial<Record<(typeof fields)[number][0], number>> = {};
+  const used = new Map<string, string>();
+  for (const [field, label] of fields) {
+    const name = mapping[field];
+    if (name === undefined) continue;
+    const at = headers.flatMap((cell, index) => (cell === name ? [index] : []));
+    if (used.has(name)) {
+      issues.push(
+        fileIssue(
+          `The column "${name}" is mapped to both ${used.get(name)} and ${label}`
+        )
+      );
+    } else if (at.length === 0) {
+      issues.push(fileIssue(`The file has no column "${name}" for ${label}`));
+    } else if (at.length > 1) {
+      issues.push(
+        fileIssue(
+          `The file has more than one column "${name}"; rename one and map it again`
+        )
+      );
+    } else {
+      columns[field] = at[0];
+    }
+    used.set(name, label);
+  }
+  if (issues.length > 0) {
+    return { headers, rowCount: body.length, rows: [], issues };
+  }
+
+  const rows: ReceiptSerialImportRow[] = [];
+  const cell = (cells: string[], at: number | undefined) =>
+    at === undefined ? "" : (cells[at] ?? "");
+  for (const { line, cells } of body) {
+    const partNumber = cell(cells, columns.partNumber);
+    const serialNumber = cell(cells, columns.serialNumber);
+    const rowIssue = (message: string) =>
+      issues.push({
+        line,
+        partNumber: partNumber || null,
+        serialNumber: serialNumber || null,
+        message
+      });
+    if (cells.length !== headers.length) {
+      rowIssue(
+        `The row has ${cells.length} cells and the header has ${headers.length}`
+      );
+      continue;
+    }
+    if (!partNumber) {
+      rowIssue("Part Number is required");
+      continue;
+    }
+    if (!serialNumber) {
+      rowIssue("Serial Number is required");
+      continue;
+    }
+    rows.push({
+      line,
+      partNumber,
+      serialNumber,
+      expirationDate: cell(cells, columns.expirationDate)
+    });
+  }
+  return { headers, rowCount: body.length, rows, issues };
+}
+
+export type ReceiptSerialImportShelfLifeMode =
+  | "Fixed Duration"
+  | "Calculated"
+  | "Set on Receipt";
+
+/**
+ * What the planner decides on, read by the service. Everything here is part
+ * of the before-state a confirmation binds: a change to any of it makes an
+ * earlier preview stale.
+ */
+export type ReceiptSerialImportState = {
+  receipt: {
+    id: string;
+    status: string;
+    sourceDocument: string | null;
+    sourceDocumentId: string | null;
+    locationId: string | null;
+    supplierId: string | null;
+    postingDate: string | null;
+  };
+  purchaseOrder: {
+    id: string;
+    status: string;
+    purchaseOrderType: string;
+  } | null;
+  lines: {
+    id: string;
+    itemId: string;
+    lineId: string | null;
+    receivedQuantity: number;
+    outstandingQuantity: number;
+    orderQuantity: number;
+    conversionFactor: number | null;
+    unitPrice: number;
+    storageUnitId: string | null;
+    storageUnitName: string | null;
+    locationId: string | null;
+    requiresSerialTracking: boolean;
+    requiresBatchTracking: boolean;
+    requiresInspection: boolean;
+    createdAt: string;
+  }[];
+  purchaseOrderLines: {
+    id: string;
+    purchaseOrderId: string;
+    itemId: string | null;
+    purchaseOrderLineType: string;
+    purchaseQuantity: number | null;
+    quantityReceived: number | null;
+    conversionFactor: number | null;
+    receivedComplete: boolean;
+    sortOrder: number;
+    createdAt: string;
+  }[];
+  items: {
+    id: string;
+    readableId: string;
+    readableIdWithRevision: string | null;
+    itemTrackingType: string;
+    shelfLifeMode: ReceiptSerialImportShelfLifeMode | null;
+    /** `resolve_shelf_life_start_for_receipt` for this receipt today. */
+    resolvedExpirationDate: string | null;
+    batchPropertyIds: string[];
+  }[];
+  /** The serial units whose `Receipt` is this receipt. */
+  units: {
+    id: string;
+    serialNumber: string | null;
+    itemId: string | null;
+    receiptLineId: string | null;
+    /** The `Receipt Line Index` attribute as stored. */
+    index: unknown;
+    expirationDate: string | null;
+    /** The item's batch property values the unit carries. */
+    properties: Record<string, unknown>;
+    /** Stock movements outside a voided receipt and its inspection. */
+    hasLiveHistory: boolean;
+  }[];
+  /** For each identity in the file, the units of that item and serial that
+   *  are not on this receipt. */
+  claims: {
+    itemId: string;
+    serialNumber: string;
+    candidates: {
+      id: string;
+      receiptId: string | null;
+      onVoidedReceipt: boolean;
+      hasLiveHistory: boolean;
+    }[];
+  }[];
+  fixedAssetLines: {
+    id: string;
+    received: boolean;
+    serialNumber: string | null;
+  }[];
+};
+
+/** A unit the import writes: a new record, or one from a voided receipt. */
+export type ReceiptSerialImportWrite = {
+  /** The unit taken over from a voided receipt; null for a new record. */
+  entityId: string | null;
+  receiptLineId: string;
+  itemId: string;
+  index: number;
+  serialNumber: string;
+  expirationDate: string | null;
+  properties: Record<string, unknown>;
+};
+
+export type ReceiptSerialImportPlan = {
+  issues: ReceiptSerialImportIssue[];
+  lines: ReceiptSerialImportLine[];
+  alsoPosting: ReceiptSerialImportAlsoPosting[];
+  units: ReceiptSerialImportWrite[];
+  quantities: { receiptLineId: string; receivedQuantity: number }[];
+  changesQuantity: boolean;
+};
+
+const STOCKED_PURCHASE_LINE_TYPES = new Set([
+  "Part",
+  "Material",
+  "Tool",
+  "Consumable",
+  "Fixture"
+]);
+const CLOSED_PURCHASE_ORDER_STATUSES = new Set(["Closed", "Completed"]);
+
+/** A serial's identity: the item it is of and its number as written. */
+export const serialIdentityKey = (itemId: string, serialNumber: string) =>
+  JSON.stringify([itemId, serialNumber]);
+
+/** A stored position, or null when it is not a whole number from 0. */
+function positionOf(index: unknown): number | null {
+  return typeof index === "number" && Number.isInteger(index) && index >= 0
+    ? index
+    : null;
+}
+
+/** A real calendar date written YYYY-MM-DD, or null. */
+function calendarDate(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split("-").map(Number) as [
+    number,
+    number,
+    number
+  ];
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1]!
+    ? value
+    : null;
+}
+
+const byOrder =
+  <T>(...keys: ((value: T) => string | number)[]) =>
+  (a: T, b: T) => {
+    for (const key of keys) {
+      const x = key(a);
+      const y = key(b);
+      if (x < y) return -1;
+      if (x > y) return 1;
+    }
+    return 0;
+  };
+
+/**
+ * Plans an import file onto a Draft purchase order receipt.
+ *
+ * 1. Each row's part resolves to an item on the receipt by its
+ *    revision-qualified number, or by a base number only one of them has.
+ *    A repeated item and serial is refused, aliases included.
+ * 2. A row whose unit is already on this receipt is a match: it stays where
+ *    it is and counts once. Other units of the item and serial refuse the row
+ *    unless the only one is from a voided receipt with no other history,
+ *    which the row takes over.
+ * 3. New units go in file order to the lowest free position of the first
+ *    split (purchase order lines by sort order, creation, id; their receipt
+ *    lines by creation, id) whose outstanding quantity and order balance take
+ *    them. A split that gains units receives its highest position plus one;
+ *    the rest keep their quantities.
+ *
+ * Every problem it can determine is in `issues`; with any, nothing is to be
+ * written.
+ */
+export function planReceiptSerialImport(
+  file: ReceiptSerialImportFile,
+  state: ReceiptSerialImportState
+): ReceiptSerialImportPlan {
+  const issues: ReceiptSerialImportIssue[] = [...file.issues];
+  const lineIssue = (message: string) =>
+    issues.push({ line: null, partNumber: null, serialNumber: null, message });
+  const rowIssue = (row: ReceiptSerialImportRow, message: string) =>
+    issues.push({
+      line: row.line,
+      partNumber: row.partNumber,
+      serialNumber: row.serialNumber,
+      message
+    });
+
+  const itemsById = new Map(state.items.map((item) => [item.id, item]));
+  const partNumberOf = (itemId: string) => {
+    const item = itemsById.get(itemId);
+    return item?.readableIdWithRevision ?? item?.readableId ?? itemId;
+  };
+  const purchaseOrderLines = new Map(
+    state.purchaseOrderLines.map((line) => [line.id, line])
+  );
+  const receiptLines = new Map(state.lines.map((line) => [line.id, line]));
+  const isOutsideProcessing =
+    state.purchaseOrder?.purchaseOrderType === "Outside Processing";
+  const orderClosed = CLOSED_PURCHASE_ORDER_STATUSES.has(
+    state.purchaseOrder?.status ?? ""
+  );
+
+  // Why a receipt line cannot take serials from a file, or null when it can.
+  const ineligible = (line: ReceiptSerialImportState["lines"][number]) => {
+    const orderLine = line.lineId ? purchaseOrderLines.get(line.lineId) : null;
+    const item = itemsById.get(line.itemId);
+    if (isOutsideProcessing) {
+      return "is an outside processing line, which is received without serials";
+    }
+    if (!line.requiresSerialTracking) {
+      return item?.itemTrackingType === "Batch" || line.requiresBatchTracking
+        ? "is batch tracked, not serial tracked"
+        : "is not serial tracked";
+    }
+    if (!orderLine) return "is not linked to a purchase order line";
+    if (orderLine.purchaseOrderId !== state.receipt.sourceDocumentId) {
+      return "is linked to a line of another purchase order";
+    }
+    if (orderLine.itemId !== line.itemId) {
+      return "is linked to a purchase order line for another part";
+    }
+    if (!STOCKED_PURCHASE_LINE_TYPES.has(orderLine.purchaseOrderLineType)) {
+      return `is a ${orderLine.purchaseOrderLineType} line`;
+    }
+    if (orderClosed || orderLine.receivedComplete) {
+      return "is on a closed purchase order line";
+    }
+    if (
+      line.orderQuantity <= 0 ||
+      line.outstandingQuantity <= 0 ||
+      line.receivedQuantity < 0 ||
+      (orderLine.purchaseQuantity ?? 0) <= 0
+    ) {
+      return "has no positive quantity to receive";
+    }
+    return null;
+  };
+
+  // Units on the draft by line, and the positions each line's units hold.
+  const unitItemId = (unit: ReceiptSerialImportState["units"][number]) =>
+    unit.itemId;
+  const unitsOnLine = new Map<string, ReceiptSerialImportState["units"]>();
+  for (const unit of state.units) {
+    if (!unit.receiptLineId) continue;
+    const list = unitsOnLine.get(unit.receiptLineId) ?? [];
+    list.push(unit);
+    unitsOnLine.set(unit.receiptLineId, list);
+  }
+  // A line whose units hold positions the import cannot reason about.
+  const unreadableLine = (lineId: string): string | null => {
+    const line = receiptLines.get(lineId);
+    if (!line) return null;
+    const seen = new Set<number>();
+    for (const unit of unitsOnLine.get(lineId) ?? []) {
+      const index = positionOf(unit.index);
+      if (index === null) return "has a serial with no valid position";
+      if (!unit.serialNumber?.trim()) return "has a box with no serial";
+      if (unit.itemId !== line.itemId) {
+        return unit.itemId
+          ? "has a serial of another part"
+          : "has a serial of no known part";
+      }
+      if (seen.has(index)) return "has two serials in one position";
+      if (index >= line.receivedQuantity) {
+        return "has a serial beyond its received quantity";
+      }
+      seen.add(index);
+    }
+    return null;
+  };
+
+  // 1. Parts to items, among the receipt's items.
+  const receiptItems = [
+    ...new Set(state.lines.map((line) => line.itemId))
+  ].flatMap((id) => itemsById.get(id) ?? []);
+  const resolve = (partNumber: string): string | string[] | null => {
+    const qualified = receiptItems.filter(
+      (item) => item.readableIdWithRevision === partNumber
+    );
+    if (qualified.length === 1) return qualified[0]!.id;
+    const base = receiptItems.filter((item) => item.readableId === partNumber);
+    if (base.length === 1) return base[0]!.id;
+    if (qualified.length + base.length > 1) {
+      return [...qualified, ...base].map(
+        (item) => item.readableIdWithRevision ?? item.readableId
+      );
+    }
+    return null;
+  };
+
+  const claims = new Map(
+    state.claims.map((claim) => [
+      serialIdentityKey(claim.itemId, claim.serialNumber),
+      claim.candidates
+    ])
+  );
+  const onReceipt = new Map<string, ReceiptSerialImportState["units"]>();
+  for (const unit of state.units) {
+    const itemId = unitItemId(unit);
+    if (!itemId || unit.serialNumber === null) continue;
+    const key = serialIdentityKey(itemId, unit.serialNumber);
+    onReceipt.set(key, [...(onReceipt.get(key) ?? []), unit]);
+  }
+
+  type Accepted = {
+    row: ReceiptSerialImportRow;
+    itemId: string;
+    expirationDate: string | null;
+    match: ReceiptSerialImportState["units"][number] | null;
+    reuseId: string | null;
+  };
+  const accepted: Accepted[] = [];
+  const firstLineOf = new Map<string, number>();
+  const reportedLines = new Set<string>();
+
+  for (const row of file.rows) {
+    const resolved = resolve(row.partNumber);
+    if (resolved === null) {
+      rowIssue(row, `Part ${row.partNumber} is not on this receipt`);
+      continue;
+    }
+    if (Array.isArray(resolved)) {
+      rowIssue(
+        row,
+        `Part ${row.partNumber} matches more than one revision on this receipt (${resolved.join(", ")}); use the revision's number`
+      );
+      continue;
+    }
+    const itemId = resolved;
+    const item = itemsById.get(itemId)!;
+    const key = serialIdentityKey(itemId, row.serialNumber);
+    const first = firstLineOf.get(key);
+    if (first !== undefined) {
+      rowIssue(
+        row,
+        `Serial ${row.serialNumber} is already on line ${first} of the file`
+      );
+      continue;
+    }
+    firstLineOf.set(key, row.line);
+
+    // 2. An existing unit on this receipt.
+    const matches = onReceipt.get(key) ?? [];
+    if (matches.length > 1) {
+      rowIssue(
+        row,
+        `Serial ${row.serialNumber} is on this receipt more than once`
+      );
+      continue;
+    }
+    const match = matches[0] ?? null;
+    if (match) {
+      const problem = match.receiptLineId
+        ? unreadableLine(match.receiptLineId)
+        : "is not on a line of this receipt";
+      const matchLine = match.receiptLineId
+        ? receiptLines.get(match.receiptLineId)
+        : undefined;
+      const reason =
+        problem ?? (matchLine ? ineligible(matchLine) : "no longer exists");
+      if (reason) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} is on a receipt line that ${reason}`
+        );
+        continue;
+      }
+      if (match.hasLiveHistory) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} already belongs to a unit with stock history`
+        );
+        continue;
+      }
+    }
+
+    // Dates.
+    let expirationDate: string | null = null;
+    if (row.expirationDate !== "") {
+      if (item.shelfLifeMode !== "Set on Receipt") {
+        rowIssue(
+          row,
+          `Part ${row.partNumber} takes no expiration date on receipt`
+        );
+        continue;
+      }
+      expirationDate = calendarDate(row.expirationDate);
+      if (!expirationDate) {
+        rowIssue(
+          row,
+          `Expiration Date "${row.expirationDate}" is not a date written YYYY-MM-DD`
+        );
+        continue;
+      }
+      if (match && match.expirationDate !== expirationDate) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} is on this receipt with expiration date ${match.expirationDate ?? "none"}`
+        );
+        continue;
+      }
+    } else if (match) {
+      expirationDate = match.expirationDate;
+    } else if (item.shelfLifeMode === "Set on Receipt") {
+      rowIssue(row, `Expiration Date is required for part ${row.partNumber}`);
+      continue;
+    } else if (item.shelfLifeMode === "Fixed Duration") {
+      expirationDate = item.resolvedExpirationDate;
+    }
+
+    // Units of the item and serial elsewhere.
+    // A match keeps its own unit, but another live unit of the same serial
+    // still makes the serial ambiguous; only a new unit may take one over.
+    let reuseId: string | null = null;
+    {
+      const others = (claims.get(key) ?? []).filter(
+        (unit) => !match || unit.hasLiveHistory || !unit.onVoidedReceipt
+      );
+      if (others.some((unit) => unit.hasLiveHistory)) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} already belongs to a unit with stock history`
+        );
+        continue;
+      }
+      if (others.length > 1) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} matches more than one existing unit`
+        );
+        continue;
+      }
+      const other = others[0];
+      if (other && !other.onVoidedReceipt) {
+        rowIssue(
+          row,
+          other.receiptId
+            ? `Serial ${row.serialNumber} is on another receipt`
+            : `Serial ${row.serialNumber} is reserved by another document`
+        );
+        continue;
+      }
+      reuseId = match ? null : (other?.id ?? null);
+    }
+
+    accepted.push({ row, itemId, expirationDate, match, reuseId });
+  }
+
+  // 3. Splits that can take new units, per item, in allocation order.
+  type Split = {
+    line: ReceiptSerialImportState["lines"][number];
+    occupied: Set<number>;
+    highest: number;
+    added: number;
+  };
+  const splits = new Map<string, Split>();
+  const splitOf = (lineId: string): Split => {
+    let split = splits.get(lineId);
+    if (!split) {
+      const line = receiptLines.get(lineId)!;
+      const occupied = new Set(
+        (unitsOnLine.get(lineId) ?? []).flatMap((unit) => {
+          const index = positionOf(unit.index);
+          return index === null ? [] : [index];
+        })
+      );
+      split = { line, occupied, highest: Math.max(-1, ...occupied), added: 0 };
+      splits.set(lineId, split);
+    }
+    return split;
+  };
+  // A split the file adds to receives up to its highest filled box; any
+  // other keeps the quantity the receiver gave it.
+  const finalQuantity = (line: ReceiptSerialImportState["lines"][number]) => {
+    const split = splits.get(line.id);
+    return split && split.added > 0 ? split.highest + 1 : line.receivedQuantity;
+  };
+  const siblingsOf = (orderLineId: string) =>
+    state.lines
+      .filter((line) => line.lineId === orderLineId)
+      .sort(
+        byOrder(
+          (line) => line.createdAt,
+          (line) => line.id
+        )
+      );
+  // The delivery against the order line's open balance. A split the file
+  // has not reached does not count here: a row goes where the allocation
+  // order puts it, and a sibling's own quantity is checked on the whole
+  // proposal below, so the receiver decides which one changes.
+  const orderLineFits = (
+    orderLineId: string,
+    changed: Split,
+    quantity: number
+  ) => {
+    const orderLine = purchaseOrderLines.get(orderLineId)!;
+    const factor = orderLine.conversionFactor || 1;
+    const incoming = siblingsOf(orderLineId).reduce((sum, line) => {
+      if (line.id === changed.line.id) return sum + quantity;
+      return (splits.get(line.id)?.added ?? 0) > 0
+        ? sum + finalQuantity(line)
+        : sum;
+    }, 0);
+    return (
+      incoming / factor + (orderLine.quantityReceived ?? 0) <=
+      (orderLine.purchaseQuantity ?? 0) + EPSILON
+    );
+  };
+
+  // The same, with every sibling's quantity: the first row that puts the
+  // order line over is the one the receiver is told about.
+  const proposalFits = (
+    orderLineId: string,
+    changed: Split,
+    quantity: number
+  ) => {
+    const orderLine = purchaseOrderLines.get(orderLineId)!;
+    const factor = orderLine.conversionFactor || 1;
+    const incoming = siblingsOf(orderLineId).reduce(
+      (sum, line) =>
+        sum + (line.id === changed.line.id ? quantity : finalQuantity(line)),
+      0
+    );
+    return (
+      incoming / factor + (orderLine.quantityReceived ?? 0) <=
+      (orderLine.purchaseQuantity ?? 0) + EPSILON
+    );
+  };
+  const overflowRows = new Map<string, ReceiptSerialImportRow[]>();
+  const describeLine = (line: ReceiptSerialImportState["lines"][number]) =>
+    `the line ${line.storageUnitName ? `in ${line.storageUnitName}` : "with no storage unit"} already receives ${round(line.receivedQuantity)}`;
+
+  const candidatesByItem = new Map<string, string[]>();
+  const candidateOrderLines = (itemId: string): string[] => {
+    const cached = candidatesByItem.get(itemId);
+    if (cached) return cached;
+    const lines = state.lines.filter((line) => line.itemId === itemId);
+    const eligible = lines.filter((line) => ineligible(line) === null);
+    if (eligible.length === 0 && lines.length > 0) {
+      const reason = ineligible(lines[0]!)!;
+      const key = `ineligible:${itemId}`;
+      if (!reportedLines.has(key)) {
+        reportedLines.add(key);
+        lineIssue(
+          `The receipt line for part ${partNumberOf(itemId)} ${reason}`
+        );
+      }
+    }
+    const orderLineIds = [...new Set(eligible.map((line) => line.lineId!))]
+      .filter((orderLineId) => {
+        const orderLine = purchaseOrderLines.get(orderLineId)!;
+        const factor = orderLine.conversionFactor ?? 1;
+        const consistent = siblingsOf(orderLineId).every(
+          (line) =>
+            (line.conversionFactor ?? 1) > 0 &&
+            equals(line.conversionFactor ?? 1, factor)
+        );
+        if (!consistent || factor <= 0) {
+          const key = `factor:${orderLineId}`;
+          if (!reportedLines.has(key)) {
+            reportedLines.add(key);
+            lineIssue(
+              `The receipt lines for part ${partNumberOf(itemId)} do not share the purchase order line's unit conversion`
+            );
+          }
+          return false;
+        }
+        const problems = siblingsOf(orderLineId).flatMap((line) => {
+          const problem = unreadableLine(line.id);
+          return problem ? [problem] : [];
+        });
+        if (problems.length > 0) {
+          const key = `positions:${orderLineId}`;
+          if (!reportedLines.has(key)) {
+            reportedLines.add(key);
+            lineIssue(
+              `The receipt line for part ${partNumberOf(itemId)} ${problems[0]}; clear that box on the receipt and preview again`
+            );
+          }
+          return false;
+        }
+        return true;
+      })
+      .sort(
+        byOrder(
+          (id) => purchaseOrderLines.get(id)!.sortOrder,
+          (id) => purchaseOrderLines.get(id)!.createdAt,
+          (id) => id
+        )
+      );
+    candidatesByItem.set(itemId, orderLineIds);
+    return orderLineIds;
+  };
+
+  const units: ReceiptSerialImportWrite[] = [];
+  const placed = new Map<string, ReceiptSerialImportUnit[]>();
+  const place = (lineId: string, unit: ReceiptSerialImportUnit) =>
+    placed.set(lineId, [...(placed.get(lineId) ?? []), unit]);
+  const touchedOrderLines = new Set<string>();
+
+  for (const entry of accepted) {
+    const { row, itemId, expirationDate, match } = entry;
+    if (match) {
+      const line = receiptLines.get(match.receiptLineId!)!;
+      if (line.lineId) touchedOrderLines.add(line.lineId);
+      place(line.id, {
+        index: positionOf(match.index)!,
+        serialNumber: row.serialNumber,
+        expirationDate,
+        origin: "matched"
+      });
+      continue;
+    }
+    const orderLineIds = candidateOrderLines(itemId);
+    if (orderLineIds.length === 0) {
+      if (
+        state.lines.some(
+          (line) => line.itemId === itemId && ineligible(line) === null
+        )
+      ) {
+        rowIssue(
+          row,
+          `Part ${row.partNumber} cannot be received from this file`
+        );
+      } else {
+        rowIssue(
+          row,
+          `Part ${row.partNumber} has no receipt line that takes serials`
+        );
+      }
+      continue;
+    }
+    let target: { split: Split; index: number } | null = null;
+    for (const orderLineId of orderLineIds) {
+      const eligibleSplits = siblingsOf(orderLineId).filter(
+        (line) => ineligible(line) === null
+      );
+      for (const line of eligibleSplits) {
+        const split = splitOf(line.id);
+        let index = 0;
+        while (split.occupied.has(index)) index++;
+        const quantity = Math.max(split.highest, index) + 1;
+        if (quantity > line.outstandingQuantity + EPSILON) continue;
+        if (!orderLineFits(orderLineId, split, quantity)) continue;
+        target = { split, index };
+        break;
+      }
+      if (target) break;
+    }
+    if (!target) {
+      const busy = orderLineIds.flatMap((orderLineId) =>
+        siblingsOf(orderLineId).filter(
+          (line) =>
+            !(splits.get(line.id)?.added ?? 0) &&
+            line.receivedQuantity > 0 &&
+            !(unitsOnLine.get(line.id)?.length ?? 0)
+        )
+      );
+      rowIssue(
+        row,
+        busy.length > 0
+          ? `No open quantity is left for part ${row.partNumber}: another line of this receipt already receives ${round(busy.reduce((sum, line) => sum + line.receivedQuantity, 0))} of it. Adjust the draft and preview again`
+          : `No open quantity is left for part ${row.partNumber} on this purchase order`
+      );
+      continue;
+    }
+    const { split, index } = target;
+    const orderLineId = split.line.lineId!;
+    // A row that raises its split's quantity while the order line is over
+    // is one the receiver must remove or move; one filling an empty box
+    // below the split's quantity adds nothing.
+    const raised = Math.max(split.highest, index) + 1;
+    if (
+      raised > finalQuantity(split.line) + EPSILON &&
+      !proposalFits(orderLineId, split, raised)
+    ) {
+      overflowRows.set(orderLineId, [
+        ...(overflowRows.get(orderLineId) ?? []),
+        row
+      ]);
+    }
+    split.occupied.add(index);
+    split.highest = Math.max(split.highest, index);
+    split.added++;
+    if (split.line.lineId) touchedOrderLines.add(split.line.lineId);
+    const item = itemsById.get(itemId)!;
+    const shared = [...(unitsOnLine.get(split.line.id) ?? [])].sort(
+      byOrder(
+        (unit) => positionOf(unit.index) ?? Number.MAX_SAFE_INTEGER,
+        (unit) => unit.id
+      )
+    )[0];
+    const properties = Object.fromEntries(
+      Object.entries(shared?.properties ?? {}).filter(([id]) =>
+        item.batchPropertyIds.includes(id)
+      )
+    );
+    units.push({
+      entityId: entry.reuseId,
+      receiptLineId: split.line.id,
+      itemId,
+      index,
+      serialNumber: row.serialNumber,
+      expirationDate,
+      properties
+    });
+    place(split.line.id, {
+      index,
+      serialNumber: row.serialNumber,
+      expirationDate,
+      origin: "new"
+    });
+  }
+
+  // The whole proposal against each order line it reaches.
+  for (const orderLineId of touchedOrderLines) {
+    const orderLine = purchaseOrderLines.get(orderLineId);
+    if (!orderLine) continue;
+    const siblings = siblingsOf(orderLineId);
+    const factor = orderLine.conversionFactor || 1;
+    const incoming = siblings.reduce(
+      (sum, line) => sum + finalQuantity(line),
+      0
+    );
+    const excess =
+      incoming / factor +
+      (orderLine.quantityReceived ?? 0) -
+      (orderLine.purchaseQuantity ?? 0);
+    if (excess > EPSILON) {
+      const part = partNumberOf(orderLine.itemId ?? "");
+      const over = round(excess * factor);
+      const untouched = siblings.filter(
+        (line) => !placed.has(line.id) && line.receivedQuantity > 0
+      );
+      const which =
+        untouched.length > 0
+          ? `: ${untouched.map(describeLine).join(", ")}. Adjust that line or the file and preview again`
+          : "; adjust the draft and preview again";
+      const rows = overflowRows.get(orderLineId) ?? [];
+      for (const row of rows) {
+        rowIssue(
+          row,
+          `Serial ${row.serialNumber} goes over part ${part}'s purchase order line (${over} over in all)${which}`
+        );
+      }
+      if (rows.length === 0) {
+        lineIssue(
+          `Part ${part} would be received ${over} over its purchase order line${which}`
+        );
+      }
+    }
+  }
+
+  // The summary.
+  const lines: ReceiptSerialImportLine[] = [...touchedOrderLines]
+    .sort(
+      byOrder(
+        (id) => purchaseOrderLines.get(id)?.sortOrder ?? 0,
+        (id) => purchaseOrderLines.get(id)?.createdAt ?? "",
+        (id) => id
+      )
+    )
+    .map((orderLineId) => {
+      const orderLine = purchaseOrderLines.get(orderLineId)!;
+      const factor = orderLine.conversionFactor || 1;
+      const lineSplits = siblingsOf(orderLineId).map((line) => {
+        const mine = placed.get(line.id) ?? [];
+        const fromFile = new Set(
+          mine
+            .filter((unit) => unit.origin === "matched")
+            .map((unit) => unit.index)
+        );
+        const entered: ReceiptSerialImportUnit[] = (
+          unitsOnLine.get(line.id) ?? []
+        )
+          .filter((unit) => !fromFile.has(positionOf(unit.index) ?? -1))
+          .flatMap((unit) => {
+            const index = positionOf(unit.index);
+            return index === null
+              ? []
+              : [
+                  {
+                    index,
+                    serialNumber: unit.serialNumber ?? "",
+                    expirationDate: unit.expirationDate,
+                    origin: "entered" as const
+                  }
+                ];
+          });
+        const all = [...entered, ...mine].sort(byOrder((unit) => unit.index));
+        const proposedQuantity = finalQuantity(line);
+        const held = new Set(all.map((unit) => unit.index));
+        return {
+          receiptLineId: line.id,
+          storageUnitId: line.storageUnitId,
+          unitPrice: line.unitPrice,
+          currentQuantity: line.receivedQuantity,
+          proposedQuantity,
+          enteredCount: entered.length,
+          matchedCount: mine.filter((unit) => unit.origin === "matched").length,
+          newCount: mine.filter((unit) => unit.origin === "new").length,
+          emptyIndexes: Array.from(
+            { length: Math.max(0, proposedQuantity) },
+            (_, i) => i
+          ).filter((index) => !held.has(index)),
+          units: all
+        };
+      });
+      const currentQuantity = round(
+        lineSplits.reduce((sum, split) => sum + split.currentQuantity, 0)
+      );
+      const proposedQuantity = round(
+        lineSplits.reduce((sum, split) => sum + split.proposedQuantity, 0)
+      );
+      const openQuantity = round(
+        ((orderLine.purchaseQuantity ?? 0) -
+          (orderLine.quantityReceived ?? 0)) *
+          factor
+      );
+      return {
+        purchaseOrderLineId: orderLineId,
+        itemId: orderLine.itemId ?? "",
+        partNumber: partNumberOf(orderLine.itemId ?? ""),
+        openQuantity,
+        currentQuantity,
+        proposedQuantity,
+        remainingOpen: round(openQuantity - proposedQuantity),
+        splits: lineSplits
+      };
+    });
+
+  const inSummary = new Set(
+    lines.flatMap((line) => line.splits.map((split) => split.receiptLineId))
+  );
+  const alsoPosting: ReceiptSerialImportAlsoPosting[] = [
+    ...state.lines
+      .filter((line) => !inSummary.has(line.id) && line.receivedQuantity > 0)
+      .sort(
+        byOrder(
+          (line) => line.createdAt,
+          (line) => line.id
+        )
+      )
+      .map((line) => ({
+        type: "line" as const,
+        receiptLineId: line.id,
+        itemId: line.itemId,
+        partNumber: partNumberOf(line.itemId),
+        receivedQuantity: line.receivedQuantity
+      })),
+    ...state.fixedAssetLines
+      .filter((line) => line.received)
+      .sort(byOrder((line) => line.id))
+      .map((line) => ({
+        type: "fixedAsset" as const,
+        fixedAssetLineId: line.id,
+        serialNumber: line.serialNumber ?? ""
+      }))
+  ];
+
+  const quantities = [...splits.values()]
+    .filter((split) => split.added > 0)
+    .map((split) => ({
+      receiptLineId: split.line.id,
+      receivedQuantity: finalQuantity(split.line)
+    }))
+    .sort(byOrder((line) => line.receiptLineId));
+  const changesQuantity = quantities.some(
+    (line) =>
+      !equals(
+        line.receivedQuantity,
+        receiptLines.get(line.receiptLineId)!.receivedQuantity
+      )
+  );
+
+  return { issues, lines, alsoPosting, units, quantities, changesQuantity };
+}
+
+const sortedObject = (value: Record<string, unknown>) =>
+  Object.keys(value)
+    .sort()
+    .map((key) => [key, value[key]]);
+
+/**
+ * The before-state a confirmation binds, as text: everything the planner
+ * reads, in a fixed order. Two reads give the same text only when they would
+ * give the same plan.
+ */
+export function receiptSerialImportStateKey(state: ReceiptSerialImportState) {
+  return JSON.stringify([
+    state.receipt,
+    state.purchaseOrder,
+    [...state.lines]
+      .sort(byOrder((line) => line.id))
+      .map((line) => [
+        line.id,
+        line.itemId,
+        line.lineId,
+        round(line.receivedQuantity),
+        round(line.outstandingQuantity),
+        round(line.orderQuantity),
+        round(line.conversionFactor ?? 1),
+        round(line.unitPrice),
+        line.storageUnitId,
+        line.locationId,
+        line.requiresSerialTracking,
+        line.requiresBatchTracking,
+        line.requiresInspection,
+        line.createdAt
+      ]),
+    [...state.purchaseOrderLines]
+      .sort(byOrder((line) => line.id))
+      .map((line) => [
+        line.id,
+        line.itemId,
+        line.purchaseOrderLineType,
+        round(line.purchaseQuantity ?? 0),
+        round(line.quantityReceived ?? 0),
+        round(line.conversionFactor ?? 1),
+        line.receivedComplete,
+        line.sortOrder,
+        line.createdAt
+      ]),
+    [...state.items]
+      .sort(byOrder((item) => item.id))
+      .map((item) => [
+        item.id,
+        item.readableId,
+        item.readableIdWithRevision,
+        item.itemTrackingType,
+        item.shelfLifeMode,
+        item.resolvedExpirationDate,
+        [...item.batchPropertyIds].sort()
+      ]),
+    [...state.units]
+      .sort(byOrder((unit) => unit.id))
+      .map((unit) => [
+        unit.id,
+        unit.serialNumber,
+        unit.itemId,
+        unit.receiptLineId,
+        unit.index ?? null,
+        unit.expirationDate,
+        sortedObject(unit.properties),
+        unit.hasLiveHistory
+      ]),
+    [...state.claims]
+      .sort(
+        byOrder((claim) => serialIdentityKey(claim.itemId, claim.serialNumber))
+      )
+      .map((claim) => [
+        claim.itemId,
+        claim.serialNumber,
+        [...claim.candidates]
+          .sort(byOrder((unit) => unit.id))
+          .map((unit) => [
+            unit.id,
+            unit.receiptId,
+            unit.onVoidedReceipt,
+            unit.hasLiveHistory
+          ])
+      ]),
+    [...state.fixedAssetLines]
+      .sort(byOrder((line) => line.id))
+      .map((line) => [line.id, line.received, line.serialNumber])
+  ]);
+}
+
+/**
+ * The draft a confirmation promises, as text: each line's quantity and each
+ * unit by id, line, position, item, serial, date and properties, with the
+ * order balances and the rest that posts. With a plan, the draft after it is
+ * written, each new unit under the id `newUnitId` gives it; without, the
+ * draft as it is. A replay is answered as done only while the draft still
+ * reads as promised, the same records included.
+ *
+ * @throws when a plan adds a unit and no `newUnitId` is given.
+ */
+export function receiptSerialImportResultKey(
+  state: ReceiptSerialImportState,
+  plan?: Pick<ReceiptSerialImportPlan, "units" | "quantities">,
+  newUnitId?: (unit: ReceiptSerialImportWrite) => string
+) {
+  const idOf = (unit: ReceiptSerialImportWrite) => {
+    if (unit.entityId) return unit.entityId;
+    if (!newUnitId) throw new Error("A new unit needs the id it will get");
+    return newUnitId(unit);
+  };
+  const quantities = new Map(
+    (plan?.quantities ?? []).map((line) => [
+      line.receiptLineId,
+      line.receivedQuantity
+    ])
+  );
+  const units = [
+    ...state.units
+      .filter(
+        (unit) =>
+          !plan?.units.some(
+            (write) => write.entityId !== null && write.entityId === unit.id
+          )
+      )
+      .map((unit) => ({
+        id: unit.id,
+        receiptLineId: unit.receiptLineId,
+        index: unit.index ?? null,
+        itemId: unit.itemId,
+        serialNumber: unit.serialNumber,
+        expirationDate: unit.expirationDate,
+        properties: unit.properties
+      })),
+    ...(plan?.units ?? []).map((unit) => ({
+      id: idOf(unit),
+      receiptLineId: unit.receiptLineId,
+      index: unit.index as unknown,
+      itemId: unit.itemId as string | null,
+      serialNumber: unit.serialNumber as string | null,
+      expirationDate: unit.expirationDate,
+      properties: unit.properties
+    }))
+  ];
+  return JSON.stringify([
+    state.receipt.id,
+    state.receipt.status,
+    [...state.lines]
+      .sort(byOrder((line) => line.id))
+      .map((line) => [
+        line.id,
+        line.itemId,
+        line.lineId,
+        round(quantities.get(line.id) ?? line.receivedQuantity),
+        round(line.conversionFactor ?? 1),
+        round(line.unitPrice),
+        line.storageUnitId,
+        line.locationId
+      ]),
+    units
+      .map((unit) => [
+        unit.id,
+        unit.receiptLineId,
+        unit.index,
+        unit.itemId,
+        unit.serialNumber,
+        unit.expirationDate,
+        sortedObject(unit.properties)
+      ])
+      .sort(byOrder((unit) => JSON.stringify(unit))),
+    [...state.purchaseOrderLines]
+      .sort(byOrder((line) => line.id))
+      .map((line) => [
+        line.id,
+        round(line.purchaseQuantity ?? 0),
+        round(line.quantityReceived ?? 0),
+        line.receivedComplete
+      ]),
+    [...state.fixedAssetLines]
+      .sort(byOrder((line) => line.id))
+      .map((line) => [line.id, line.received, line.serialNumber])
+  ]);
+}

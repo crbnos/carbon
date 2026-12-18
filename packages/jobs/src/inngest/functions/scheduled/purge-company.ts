@@ -183,7 +183,8 @@ export async function removeCompanyFiles(
   return null;
 }
 
-const isBucketGone = async (error: unknown) =>
+/** A bucket already gone (an earlier attempt removed it, then failed) is done. */
+export const isBucketGone = async (error: unknown) =>
   (await isStorageNotFound(error)) ||
   /not found/i.test((error as { message?: string }).message ?? "");
 

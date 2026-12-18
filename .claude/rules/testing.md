@@ -49,9 +49,9 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 ## Mocks
 
 - Never mock a first-party module (`vi.mock("./x")`, `vi.mock("~/...")`). Extract the decision into a pure function and test it by value.
-- Stub only what a test process cannot reach: the network (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
-- If the code needs the database, a job runner and Redis faked, extract the decision, or let an integration test cover it.
-- A stateful in-memory fake at a data boundary is fine when it keeps rows, applies filters, and the test reads the resulting state.
+- Stub only what a test process cannot reach: a third-party API (stub global `fetch`), the clock (fake timers or an injected `now`), the filesystem (a temp dir), randomness (an injected seed).
+- Never fake the database in a unit test: it proves only that the code agrees with the fake. Extract the decision, or use an integration test.
+- If the code needs a job runner or Redis faked, extract the decision, or use an integration test.
 - A mock that exists only so a module can be imported (`@lingui/core/macro`, `@carbon/env`, `@carbon/logger`) is an import-graph problem. Import the smaller module, or fix the side effect at import time.
 
 ## Integration tests
@@ -62,7 +62,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - Start a company of your own from `insertCompany` (`tests/helpers/company.ts`).
 - Name every row with `testId()` or a company's `prefix`. The run's teardown (`tests/helpers/setup.ts`) removes the run's rows. Put back what a later test in the file needs (a shared fixture's setting).
 - Keep `tests/helpers/test.ts` and what it imports free of services, or `--changed` runs every integration test.
-- Put setup that must skip the interceptors in `seed(company, (trx) => …)`. Reach a state through the real operations where you can.
+- Put setup that must skip the interceptors in `seedBatch(company, (trx) => …)`: one round trip for its rows, as its writes run when it reads or commits. Use `seed`, whose writes run when awaited, when the callback holds a write's locks, expects its error, or waits on anything but its own statements. Reach a state through the real operations where you can.
 - Call the real operation (`postReceipt`, the RPC, an insert as a role) and assert the business outcome (ledger rows, balances, what the role may see).
 - Build every row a test needs, users and permissions too. CI migrates an empty database with no seed data.
 - To fail a write part-way through an operation, use `withRefusedWrites` (`tests/helpers/database.ts`).
@@ -109,7 +109,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `database-tests-home`: a test that needs a database lives in `tests/integration`.
 - `no-silent-test-pass`: a test case never returns early when what it needs is missing; it skips.
 - `test-weak-assertion`: `toBeDefined()`, `toBeTruthy()`, `not.toBeNull()` or `not.toBeUndefined()` is never the only assertion on a value, and every test file asserts something.
-- `unit-test-no-database`: a test beside the code opens no database or Supabase client, and reads no `DATABASE_URL` or `SUPABASE_DB_URL`.
+- `unit-test-no-database`: a test or `*-test-fixture.ts` beside the code builds no database client, real or faked, nor reads `DATABASE_URL`.
 - `no-restricted-imports` (oxlint): app code never imports `@packages/…`, `@mes/…` or `@tests/…`.
 
 ## Copy from
@@ -119,7 +119,7 @@ If you cannot answer all three, the test is a scratch proof. Keep it in your scr
 - `it.each` over one branch: `parseVerifiedRampMinorAmount` in `packages/ee/src/ramp/lib/__tests__/money.test.ts`.
 - Worked money example: `apps/erp/app/modules/accounting/lease-liabilities.test.ts`.
 - Stubbed `fetch`: `packages/ee/src/accounting/core/oauth-refresh.test.ts`.
-- Stateful fake: `packages/ee/src/rules/sales/invoice-shipto.test.ts`.
+- Split from a query: `salesOrderShipTo` in `packages/ee/src/rules/sales/invoice-shipto.test.ts`.
 
 ## See also
 

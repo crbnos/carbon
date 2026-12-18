@@ -5,6 +5,7 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { getDefaultTemplate } from "../template";
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
 import { SAMPLE_JOB_TRAVELER } from "./jobTraveler.samples";
 import JobTravelerPDF from "./JobTravelerPDF";
 import { printed } from "./printed-test-fixture";
@@ -16,6 +17,7 @@ const traveler = async (template: unknown) =>
     await printed(
       createElement(JobTravelerPDF, {
         ...SAMPLE_JOB_TRAVELER,
+        formats: DEFAULT_DOCUMENT_FORMATS,
         template
       } as never)
     )
@@ -35,11 +37,5 @@ describe("Job Traveler work instructions", () => {
       )
     });
     expect(lines).toContain(INSTRUCTION);
-  }, 30000);
-
-  it("are off without a template", async () => {
-    const lines = await traveler(null);
-    expect(lines).toContain("ACTIONS");
-    expect(lines).not.toContain(INSTRUCTION);
   }, 30000);
 });

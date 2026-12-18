@@ -17,6 +17,9 @@ import {
 } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Card,
   CardContent,
   CardDescription,
@@ -35,11 +38,13 @@ import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
+import { LuTriangleAlert } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
-import { EmailRecipients, Users } from "~/components/Form";
+import { EmailRecipients, FormGroup, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
+import { useIntegrations } from "~/hooks/useIntegrations";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   accountsReceivableBillingAddressValidator,
@@ -110,8 +115,9 @@ const invoicingSettingsForm = z.discriminatedUnion("intent", [
     })),
   defaultCustomerCcValidator
     .extend({ intent: z.literal("emails") })
-    .transform(({ defaultCustomerCc }) => ({
-      defaultCustomerCc: defaultCustomerCc ?? []
+    .transform(({ defaultCustomerCc, defaultInvoiceBcc }) => ({
+      defaultCustomerCc: defaultCustomerCc ?? [],
+      defaultInvoiceBcc: defaultInvoiceBcc ?? []
     }))
 ]);
 
@@ -165,6 +171,8 @@ export default function InvoicingSettingsRoute() {
     "Post and Email": t`Post and email`,
     "Post and Send via Stripe": t`Post and send via Stripe`
   };
+  // Without the Email integration on this server, nothing can email an invoice.
+  const canEmail = useIntegrations().has("email");
   // Only the user's pick is state; until they pick, the saved mode shows.
   const [pickedInvoiceAutomation, setInvoiceAutomation] = useState<
     string | null
@@ -232,7 +240,9 @@ export default function InvoicingSettingsRoute() {
                     helper:
                       mode === "Post and Send via Stripe" && !isStripeConnected
                         ? t`Connect Stripe in Integrations first`
-                        : undefined
+                        : mode === "Post and Email" && !canEmail
+                          ? t`Set up Email in Integrations first`
+                          : undefined
                   }))}
                   onChange={(selected) =>
                     setInvoiceAutomation(selected?.value ?? "")
@@ -245,6 +255,25 @@ export default function InvoicingSettingsRoute() {
                       : undefined
                   }
                 />
+                {invoiceAutomation === "Post and Email" && !canEmail ? (
+                  <Alert variant="warning">
+                    <LuTriangleAlert />
+                    <AlertTitle>
+                      <Trans>
+                        Email isn't set up. Invoices are posted but not emailed,
+                        and each one shows as Not sent.
+                      </Trans>
+                    </AlertTitle>
+                    <AlertDescription>
+                      <Link
+                        to={path.to.integrations}
+                        className="font-medium hover:underline"
+                      >
+                        <Trans>Set up Email</Trans>
+                      </Link>
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
               </div>
             </CardContent>
             <CardFooter>
@@ -353,7 +382,8 @@ export default function InvoicingSettingsRoute() {
             method="post"
             validator={defaultCustomerCcValidator}
             defaultValues={{
-              defaultCustomerCc: companySettings.defaultCustomerCc ?? []
+              defaultCustomerCc: companySettings.defaultCustomerCc ?? [],
+              defaultInvoiceBcc: companySettings.defaultInvoiceBcc ?? []
             }}
             fetcher={fetcher}
           >
@@ -363,18 +393,33 @@ export default function InvoicingSettingsRoute() {
                 <Trans>Emails</Trans>
               </CardTitle>
               <CardDescription>
-                <Trans>
-                  These email addresses will be automatically CC'd on all quote
-                  emails sent to customers.
-                </Trans>
+                <Trans>Added to the emails sent to customers.</Trans>
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-col gap-8 max-w-[400px]">
-                <EmailRecipients
-                  name="defaultCustomerCc"
-                  label={t`Default CC Recipients`}
-                />
+              <div className="flex flex-col gap-6 max-w-[400px]">
+                <FormGroup
+                  title={t`CC`}
+                  description={t`Copied on every customer email. Customers see these addresses.`}
+                >
+                  <div className="md:col-span-2">
+                    <EmailRecipients
+                      name="defaultCustomerCc"
+                      label={t`Default CC Recipients`}
+                    />
+                  </div>
+                </FormGroup>
+                <FormGroup
+                  title={t`BCC`}
+                  description={t`Copied on every invoice email. Customers don't see these addresses.`}
+                >
+                  <div className="md:col-span-2">
+                    <EmailRecipients
+                      name="defaultInvoiceBcc"
+                      label={t`Default Invoice BCC Recipients`}
+                    />
+                  </div>
+                </FormGroup>
               </div>
             </CardContent>
             <CardFooter>

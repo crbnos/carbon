@@ -25,6 +25,8 @@ export const PAGES = [
       "jobOperationStep",
       "jobOperationStepRecord",
       "jobOperationStepRecordFile",
+      "jobOperationStepResult",
+      "jobOperationStepResultFile",
       "jobOperationStepSlide",
       "jobOperationTool",
       "jobOperationToolStep",
@@ -138,6 +140,13 @@ export const PAGES = [
     maxLevel: "Full",
     tables: ["procedure", "procedureParameter", "procedureStep"],
     paths: ["/x/production/procedures", "/x/procedure/"]
+  },
+  {
+    id: "production.pauseReasons",
+    label: "Pause Reasons",
+    maxLevel: "Full",
+    tables: ["pauseReason"],
+    paths: ["/x/production/pause-reasons"]
   },
   {
     id: "production.scrapReasons",

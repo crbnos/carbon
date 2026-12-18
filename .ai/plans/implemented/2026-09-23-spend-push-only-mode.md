@@ -1,7 +1,6 @@
 # Push-only spend mode, uncoded (spec slice 4)
 
 **Spec:** `.ai/specs/implemented/2026-09-23-spend-management-push-only-mode.md` §2, §3, §5, §7, §9
-**Research:** `.ai/research/spend-management-one-way-push.md`
 **Depends on:** slice 2 (`provider-roles-topology`) and slice 3 (`spend-outbound-event-engine`)
 
 > **Provisional.** Tasks 1–2 rest on the `InstallMode` / `SyncProviderCapabilities`
@@ -252,8 +251,8 @@ What is known:
 - The endpoint and path are live. Ramp's health badge reads HEALTHY, and
   `rampHealthcheck` only returns true after that call comes back with a linked
   connection (verified 2026-09-25, provider-mode token).
-- Ramp enforces scopes at the RESOURCE call, not at token mint
-  (`.ai/research/ramp-sandbox-verification.md`): a token mints for any requested scope
+- Ramp enforces scopes at the RESOURCE call, not at token mint:
+  a token mints for any requested scope
   string and the endpoint is the real gate, answering
   `403 DEVELOPER_7100 "These scopes are not allowed for this client: <scope>"`.
 

@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { appStateAttributes } from "@carbon/testing";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import { useLocation } from "react-router";
+import { useIsomorphicLayoutEffect } from "./hooks/useIsomorphicLayoutEffect";
 
 /**
  * Sets `data-app-hydrated` on `<html>` once the page is hydrated, so an
@@ -21,7 +22,9 @@ export function AppState() {
     document.documentElement.setAttribute(appStateAttributes.hydrated, "");
   }, []);
 
-  useLayoutEffect(() => {
+  // A layout effect on the client; on the server, where it would only warn,
+  // it never runs anyway.
+  useIsomorphicLayoutEffect(() => {
     document.documentElement.setAttribute(appStateAttributes.location, key);
   }, [key]);
 

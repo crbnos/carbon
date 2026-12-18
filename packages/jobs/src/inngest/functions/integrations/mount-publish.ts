@@ -87,9 +87,9 @@ export const mountPublishFunction = inngest.createFunction(
       await step.run("notify-failure", async () =>
         notifyPublisher(payload, written as PublishedRecords)
       );
-    }
+    },
+    triggers: { event: "carbon/mount-publish" }
   },
-  { event: "carbon/mount-publish" },
   async ({ event, step, runId }) => {
     const payload = MountPublishPayloadSchema.parse(event.data);
     const { companyId } = payload;

@@ -2,33 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { DB } from "@carbon/database/client";
-import {
-  type DatabaseConnection,
-  DummyDriver,
-  Kysely,
-  PostgresAdapter,
-  PostgresIntrospector,
-  PostgresQueryCompiler
-} from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
-import { KyselyMasterDataProvider } from "./master-data-provider.ts";
+import { cachedPerId } from "./master-data-provider.ts";
 
-describe("per-id cached availability", () => {
-  // Every read fails, as a dropped connection would.
-  class FailingDriver extends DummyDriver {
-    override async acquireConnection(): Promise<DatabaseConnection> {
-      return {
-        executeQuery: async () => {
-          throw new Error("connection lost");
-        },
-        // oxlint-disable-next-line require-yield -- never streamed
-        streamQuery: async function* () {
-          throw new Error("not streamed");
-        }
-      };
-    }
-  }
+describe("cachedPerId", () => {
+  const key = (id: string) => `windows:${id}`;
 
   const unhandled: unknown[] = [];
   const onUnhandled = (reason: unknown) => unhandled.push(reason);
@@ -37,29 +15,46 @@ describe("per-id cached availability", () => {
     unhandled.length = 0;
   });
 
-  it.each(["getEmployeeAvailability", "getWorkCenterAvailability"] as const)(
-    "%s rejects once when the read fails for several uncached ids, leaving no rejection unobserved",
-    async (method) => {
-      process.on("unhandledRejection", onUnhandled);
-      const db = new Kysely<DB>({
-        dialect: {
-          createAdapter: () => new PostgresAdapter(),
-          createDriver: () => new FailingDriver(),
-          createIntrospector: (k) => new PostgresIntrospector(k),
-          createQueryCompiler: () => new PostgresQueryCompiler()
-        }
-      });
-      const provider = new KyselyMasterDataProvider(db, {} as never, "co", {
-        cacheCompanyData: true
-      });
+  it("loads only the ids not cached, in one call, and caches each", async () => {
+    const cache = new Map<string, Promise<unknown>>([
+      [key("a"), Promise.resolve([1])]
+    ]);
+    const asked: string[][] = [];
+    const load = async (missing: string[]) => {
+      asked.push(missing);
+      return new Map(missing.map((id) => [id, [2]]));
+    };
 
-      await expect(
-        provider[method](["id-1", "id-2"], 0, 3_600_000)
-      ).rejects.toThrow("connection lost");
-      // Node reports an unobserved rejection once the microtask queue drains.
-      await new Promise((resolve) => setImmediate(resolve));
+    const first = await cachedPerId(cache, ["a", "b", "c"], key, load);
+    const again = await cachedPerId(cache, ["b", "c"], key, load);
 
-      expect(unhandled).toEqual([]);
-    }
-  );
+    expect(asked).toEqual([["b", "c"]]);
+    expect(first).toEqual(
+      new Map([
+        ["a", [1]],
+        ["b", [2]],
+        ["c", [2]]
+      ])
+    );
+    expect(again).toEqual(
+      new Map([
+        ["b", [2]],
+        ["c", [2]]
+      ])
+    );
+  });
+
+  it("rejects once when the load fails for several uncached ids, leaving no rejection unobserved", async () => {
+    process.on("unhandledRejection", onUnhandled);
+
+    await expect(
+      cachedPerId(new Map(), ["id-1", "id-2"], key, async () => {
+        throw new Error("connection lost");
+      })
+    ).rejects.toThrow("connection lost");
+    // Node reports an unobserved rejection once the microtask queue drains.
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(unhandled).toEqual([]);
+  });
 });

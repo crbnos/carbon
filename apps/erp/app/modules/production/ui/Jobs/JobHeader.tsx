@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { cachedApiQuery, useAction } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -45,7 +46,7 @@ import {
   parseDate,
   today
 } from "@internationalized/date";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -57,6 +58,7 @@ import {
   LuCirclePlay,
   LuCircleStop,
   LuClipboardList,
+  LuGauge,
   LuClock,
   LuFileCheck,
   LuFolderKanban,
@@ -77,6 +79,7 @@ import {
 import { RiProgress8Line } from "react-icons/ri";
 import type { FetcherWithComponents } from "react-router";
 import { Link, useFetcher, useNavigate, useParams } from "react-router";
+import { DateTime, EmployeeAvatar } from "~/components";
 import { useAuditLog } from "~/components/AuditLog";
 import {
   EditDocumentMenuItem,
@@ -90,6 +93,7 @@ import Select from "~/components/Select";
 import SupplierAvatar from "~/components/SupplierAvatar";
 import { flattenTree } from "~/components/TreeView";
 import {
+  useBaseCurrency,
   useOptimisticLocation,
   usePermissions,
   useRouteData,
@@ -139,6 +143,8 @@ const JobHeader = () => {
         return "Workflow";
       case "step-records":
         return t`Step Records`;
+      case "inspection-results":
+        return t`Inspection Results`;
       case "events":
         return t`Production Events`;
       case "quantities":
@@ -196,6 +202,24 @@ const JobHeader = () => {
       if (data?.warning) toast.error(data.warning);
     }
   });
+  // A pause stops the job's running timers: the first press returns them, so
+  // the person pausing sees whose work stops before confirming.
+  const pauseModal = useDisclosure();
+  const pause = useAction<typeof statusAction>({
+    onSuccess: (result) => {
+      if ("runningTimers" in result) {
+        pauseModal.onOpen();
+        return;
+      }
+      pauseModal.onClose();
+      toast.success(t`Job paused`);
+      if (result.data && "warning" in result.data && result.data.warning) {
+        toast.error(result.data.warning);
+      }
+    }
+  });
+  const runningTimers =
+    pause.data && "runningTimers" in pause.data ? pause.data.runningTimers : [];
   const expediteFetcher = useFetcher<{
     expedite: {
       projectedCompletionAt: string | null;
@@ -213,6 +237,8 @@ const JobHeader = () => {
       return "operations";
     if (location.pathname.includes(path.to.jobOperationStepRecords(jobId)))
       return "step-records";
+    if (location.pathname.includes(path.to.jobInspectionResults(jobId)))
+      return "inspection-results";
     if (location.pathname.includes(path.to.jobProductionEvents(jobId)))
       return "events";
     if (location.pathname.includes(path.to.jobProductionQuantities(jobId)))
@@ -295,6 +321,7 @@ const JobHeader = () => {
         disabled={
           !["Cancelled", "Completed"].includes(routeData?.job?.status ?? "") ||
           statusFetcher.state !== "idle" ||
+          pause.state !== "idle" ||
           !permissions.has({ "production.jobs": "Edit" })
         }
         onClick={() => {
@@ -505,14 +532,18 @@ const JobHeader = () => {
                       </DropdownMenuRadioItem>
                     ))}
                     <DropdownMenuSeparator />
-                    {["events", "quantities", "step-records", "record"].map(
-                      (i) => (
-                        <DropdownMenuRadioItem value={i} key={i}>
-                          <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
-                          {getExplorerLabel(i)}
-                        </DropdownMenuRadioItem>
-                      )
-                    )}
+                    {[
+                      "events",
+                      "quantities",
+                      "step-records",
+                      "inspection-results",
+                      "record"
+                    ].map((i) => (
+                      <DropdownMenuRadioItem value={i} key={i}>
+                        <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
+                        {getExplorerLabel(i)}
+                      </DropdownMenuRadioItem>
+                    ))}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -523,28 +554,27 @@ const JobHeader = () => {
               isPhone &&
               !["Ready", "In Progress"].includes(status ?? "") ? null : (
                 <RecordAction slot="secondary">
-                  <statusFetcher.Form
-                    method="post"
-                    action={path.to.jobStatus(jobId)}
+                  {/* `pause.submit`, not a form: its answer always reaches
+                      onSuccess, which opens the confirmation. */}
+                  <Button
+                    isLoading={pause.state !== "idle"}
+                    isDisabled={
+                      !["Ready", "In Progress"].includes(status ?? "") ||
+                      pause.state !== "idle" ||
+                      statusFetcher.state !== "idle" ||
+                      !permissions.has({ "production.jobs": "Edit" })
+                    }
+                    leftIcon={<LuCirclePause />}
+                    onClick={() =>
+                      pause.submit(
+                        { status: "Paused" },
+                        { method: "post", action: path.to.jobStatus(jobId) }
+                      )
+                    }
+                    variant="secondary"
                   >
-                    <input type="hidden" name="status" value="Paused" />
-                    <Button
-                      isLoading={
-                        statusFetcher.state !== "idle" &&
-                        statusFetcher.formData?.get("status") === "Paused"
-                      }
-                      isDisabled={
-                        !["Ready", "In Progress"].includes(status ?? "") ||
-                        statusFetcher.state !== "idle" ||
-                        !permissions.has({ "production.jobs": "Edit" })
-                      }
-                      leftIcon={<LuCirclePause />}
-                      type="submit"
-                      variant="secondary"
-                    >
-                      <Trans>Pause</Trans>
-                    </Button>
-                  </statusFetcher.Form>
+                    <Trans>Pause</Trans>
+                  </Button>
                 </RecordAction>
               )
             ) : (
@@ -561,6 +591,7 @@ const JobHeader = () => {
                     }
                     isDisabled={
                       statusFetcher.state !== "idle" ||
+                      pause.state !== "idle" ||
                       !permissions.has({ "production.jobs": "Edit" })
                     }
                     leftIcon={<LuCirclePlay />}
@@ -580,6 +611,7 @@ const JobHeader = () => {
                 isDisabled={
                   !isReleasable ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   release.isPending ||
                   !permissions.has({ "production.jobs": "Edit" }) ||
                   (routeData?.job?.quantity === 0 &&
@@ -607,6 +639,7 @@ const JobHeader = () => {
                 isDisabled={
                   ["Completed", "Cancelled"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   !permissions.has({ "production.jobs": "Edit" })
                 }
                 leftIcon={<LuCircleCheck />}
@@ -623,6 +656,7 @@ const JobHeader = () => {
                 isDisabled={
                   ["Cancelled", "Completed"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   cancel.isPending ||
                   !permissions.has({ "production.jobs": "Edit" })
                 }
@@ -665,6 +699,13 @@ const JobHeader = () => {
         job={routeData?.job}
         onClose={cancelModal.onClose}
         cancel={cancel}
+      />
+      <JobPauseModal
+        open={pauseModal.isOpen && runningTimers.length > 0}
+        job={routeData?.job}
+        timers={runningTimers}
+        onClose={pauseModal.onClose}
+        pause={pause}
       />
       {completeModal.openCount > 0 && (
         <JobCompleteModal
@@ -713,6 +754,8 @@ function getExplorerMenuIcon(type: string) {
       return <LuWorkflow />;
     case "step-records":
       return <LuClipboardList />;
+    case "inspection-results":
+      return <LuGauge />;
     case "events":
       return <LuClock />;
     case "quantities":
@@ -734,6 +777,8 @@ const getExplorePath = (jobId: string, type: string) => {
       return path.to.jobDag(jobId);
     case "step-records":
       return path.to.jobOperationStepRecords(jobId);
+    case "inspection-results":
+      return path.to.jobInspectionResults(jobId);
     case "events":
       return path.to.jobProductionEvents(jobId);
     case "quantities":
@@ -758,6 +803,7 @@ export function JobStartModal({
 }) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
+  const baseCurrency = useBaseCurrency();
   const [suppliers] = useSuppliers();
   const companySettings = useCompanySettings();
   const strictBackflush = companySettings?.requireBackflushStorageUnit === true;
@@ -837,6 +883,11 @@ export function JobStartModal({
       operations.data?.filter(
         (op) => op.operationType === "Outside Processing"
       ) || [];
+    // Started here, so it runs alongside the reads below. It never rejects.
+    const supplierCurrenciesRead =
+      outsideOperations.length > 0
+        ? getJobSupplierCurrencies(job.id!)
+        : Promise.resolve([]);
     const existingPurchaseOrderLines =
       outsideOperations.length > 0
         ? await carbon
@@ -973,23 +1024,44 @@ export function JobStartModal({
     setSelectedSupplierProcessByOperationId(resolvedSupplierChoice);
 
     if (uniqueSupplierIds.size) {
-      const draftPurchaseOrders = await carbon
-        .from("purchaseOrder")
-        .select("id, purchaseOrderId, supplierId")
-        .eq("status", "Draft")
-        .in("supplierId", Array.from(uniqueSupplierIds));
+      // Only an order release can add to: a Draft or Planned Outside
+      // Processing order of the supplier, in the supplier's currency.
+      const [draftPurchaseOrders, supplierCurrencies] = await Promise.all([
+        carbon
+          .from("purchaseOrder")
+          .select("id, purchaseOrderId, supplierId, currencyCode")
+          .eq("companyId", job.companyId!)
+          .eq("purchaseOrderType", "Outside Processing")
+          .in("status", [...purchaseOrderStatus.sets.staging])
+          .in("supplierId", Array.from(uniqueSupplierIds)),
+        supplierCurrenciesRead
+      ]);
+      const currencyOf = new Map(
+        (supplierCurrencies ?? []).map((supplier) => [
+          supplier.id,
+          supplier.currencyCode ?? baseCurrency
+        ])
+      );
 
       setExistingPurchaseOrdersBySupplierId(
-        draftPurchaseOrders.data?.reduce<
-          Record<string, { id: string; purchaseOrderId: string }[]>
-        >((acc, po) => {
-          acc[po.supplierId] = acc[po.supplierId] || [];
-          acc[po.supplierId].push({
-            id: po.id,
-            purchaseOrderId: po.purchaseOrderId
-          });
-          return acc;
-        }, {}) ?? {}
+        (draftPurchaseOrders.error ? [] : (draftPurchaseOrders.data ?? []))
+          .filter(
+            (po) =>
+              supplierCurrencies !== null &&
+              (po.currencyCode ?? baseCurrency) ===
+                currencyOf.get(po.supplierId)
+          )
+          .reduce<Record<string, { id: string; purchaseOrderId: string }[]>>(
+            (acc, po) => {
+              acc[po.supplierId] = acc[po.supplierId] || [];
+              acc[po.supplierId].push({
+                id: po.id,
+                purchaseOrderId: po.purchaseOrderId
+              });
+              return acc;
+            },
+            {}
+          )
       );
     }
 
@@ -1390,6 +1462,163 @@ function JobCancelModal({
   );
 }
 
+type RunningTimers = Extract<
+  Awaited<ReturnType<typeof statusAction>>,
+  { runningTimers: unknown }
+>["runningTimers"];
+
+function JobPauseModal({
+  open,
+  job,
+  timers,
+  onClose,
+  pause
+}: {
+  open: boolean;
+  job?: Job;
+  timers: RunningTimers;
+  onClose: () => void;
+  pause: ReturnType<typeof useAction<typeof statusAction>>;
+}) {
+  if (!job) return null;
+  // A batch's shared timer covers other jobs' operations: the pause leaves it.
+  const stopping = timers.filter((timer) => !timer.jobOperationBatchId);
+  const batched = timers.filter((timer) => timer.jobOperationBatchId);
+  const stoppingCount = stopping.length;
+  const sensorStopping = stopping.some(isSensorTimer);
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Pause</Trans> {job.jobId}
+          </ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <VStack spacing={2}>
+            {stoppingCount > 0 && (
+              <Alert variant="warning">
+                <LuTriangleAlert />
+                <AlertTitle>
+                  <Plural
+                    value={stoppingCount}
+                    one="# running timer will stop"
+                    other="# running timers will stop"
+                  />
+                </AlertTitle>
+                <AlertDescription>
+                  <Trans>
+                    Time logged so far will be saved. Operators won't be able to
+                    log more time on this job until it's resumed.
+                  </Trans>
+                  {sensorStopping && (
+                    <>
+                      {" "}
+                      <Trans>
+                        While the job is paused, the machine's run time will go
+                        to Unattributed Time.
+                      </Trans>
+                    </>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+            {stopping.map((timer) => (
+              <RunningTimerRow key={timer.id} timer={timer} />
+            ))}
+            {batched.length > 0 && (
+              <>
+                <p className="text-sm text-muted-foreground pt-2">
+                  <Trans>
+                    Batch timers will keep running: a batch covers other jobs
+                    too.
+                  </Trans>
+                </p>
+                {batched.map((timer) => (
+                  <RunningTimerRow key={timer.id} timer={timer} />
+                ))}
+              </>
+            )}
+          </VStack>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Don't Pause</Trans>
+          </Button>
+          <Button
+            isLoading={pause.state !== "idle"}
+            isDisabled={pause.state !== "idle"}
+            onClick={() => {
+              pause.submit(
+                { status: "Paused", stopRunningTimers: "true" },
+                { method: "post", action: path.to.jobStatus(job.id!) }
+              );
+            }}
+          >
+            <Trans>Pause Job</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
+  const { t } = useLingui();
+  const typeLabel =
+    timer.type === "Setup"
+      ? t`Setup`
+      : timer.type === "Machine"
+        ? t`Machine`
+        : t`Labor`;
+  return (
+    <HStack
+      className="w-full justify-between rounded-md border border-border px-3 py-2"
+      spacing={4}
+    >
+      <VStack spacing={0} className="min-w-0">
+        {/* A new tab, so the confirmation stays open. */}
+        <a
+          href={path.to.external.mesJobOperation(timer.jobOperationId)}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm font-medium truncate hover:underline"
+        >
+          {timer.jobOperation?.description}
+        </a>
+        <span className="text-xs text-muted-foreground truncate">
+          {typeLabel}
+          {timer.workCenter?.name ? ` · ${timer.workCenter.name}` : null}
+          {" · "}
+          <DateTime value={timer.startTime} />
+        </span>
+      </VStack>
+      <div className="shrink-0">
+        {isSensorTimer(timer) ? (
+          <span className="text-xs text-muted-foreground">
+            <Trans>Sensor</Trans>
+          </span>
+        ) : (
+          <EmployeeAvatar employeeId={timer.employeeId} />
+        )}
+      </div>
+    </HStack>
+  );
+}
+
+/** A machine sensor's time: the OEE sync writes it as the system user. */
+function isSensorTimer(timer: RunningTimers[number]) {
+  return timer.type === "Machine" && timer.createdBy === "system";
+}
+
 function JobExpediteModal({
   open = true,
   job,
@@ -1491,6 +1720,26 @@ function JobExpediteModal({
       </ModalContent>
     </Modal>
   );
+}
+
+/**
+ * The currency of each supplier the job's outside operations can go to, or
+ * null when the read fails. The server reads them: viewing a supplier takes
+ * Purchasing, and a planner who sees the orders through Receipts or Purchase
+ * Invoices may not have it. Cached by URL, so picking another supplier in the
+ * dialog does not read them again.
+ */
+async function getJobSupplierCurrencies(
+  jobId: string
+): Promise<{ id: string; currencyCode: string | null }[] | null> {
+  try {
+    const body = await cachedApiQuery<{
+      currencies: { id: string; currencyCode: string | null }[];
+    }>(path.to.api.jobSupplierCurrencies(jobId));
+    return body.currencies;
+  } catch {
+    return null;
+  }
 }
 
 // What the job has received as of now, from api+/production.job.$jobId.receipts.

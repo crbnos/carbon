@@ -263,8 +263,9 @@ export type StackServices = "integration" | "e2e";
 
 export type TestStack = {
   addresses: StackAddresses;
-  /** The Postgres container, for `psql` in it. */
-  postgresContainer: string;
+  /** The SQL test files' own Postgres (`"integration"` only): its container,
+   *  for `psql` in it, and its port on this machine. */
+  sqlPostgres?: { container: string; port: number };
   jwt: JwtCreds;
   /** The ERP and MES ports the stack was set up for (`"e2e"` only). */
   appPorts?: { erp: number; mes: number };
@@ -279,8 +280,8 @@ const seconds = (start: number) =>
 /**
  * Starts the run's test stack. Postgres starts from the snapshot image of
  * this checkout's migrations, built first when it is missing. `"integration"`
- * adds PostgREST, the gateway and Redis; `"e2e"` also GoTrue, Realtime,
- * Storage, imgproxy and Inngest, which calls the ERP on `appPorts.erp`.
+ * adds PostgREST, Storage, imgproxy, the gateway and Redis; `"e2e"` also
+ * GoTrue, Realtime and Inngest, which calls the ERP on `appPorts.erp`.
  */
 export async function startTestStack({
   root,
@@ -443,13 +444,7 @@ async function startOn(
           ]
         : []
     );
-    // The SQL tests run psql in this container and read repository files,
-    // so the checkout is there, read-only, at /repo.
-    if (!fresh) {
-      container = container
-        .withBindMounts([{ source: root, target: "/repo", mode: "ro" }])
-        .withEntrypoint(["bash", "-c", COPY_DATA_UP, "postgres"]);
-    }
+    if (!fresh) container = container.withEntrypoint(COPY_DATA_UP);
     const c = await container.start();
     started.push(c);
     await waitForPostgres(db);
@@ -475,8 +470,29 @@ async function startOn(
   });
 
   const start = performance.now();
-  const postgresContainer = (await startPostgres(snapshot, false)).getId();
+  await startPostgres(snapshot, false);
   log(`Postgres started from the snapshot image in ${seconds(start)}`);
+
+  // The SQL test files get a Postgres of their own, from the same snapshot:
+  // they change what the migrations made inside transactions, and in the
+  // tests' database those locks would hold up every test running beside them.
+  // It takes none of the compose aliases, so "postgres" and "db" stay the
+  // tests' database. psql runs in it from the checkout, read-only at /repo,
+  // as some files read repository files.
+  const sqlPostgres = browser
+    ? undefined
+    : (async () => {
+        const alone = { ...postgres, networks: undefined };
+        const c = await containerOf("sql-postgres", alone, where, snapshot)
+          .withExposedPorts(5432)
+          .withBindMounts([{ source: root, target: "/repo", mode: "ro" }])
+          .withEntrypoint(COPY_DATA_UP)
+          .start();
+        started.push(c);
+        const port = c.getMappedPort(5432);
+        await waitForPostgres({ port, database: "postgres" });
+        return { container: c.getId(), port };
+      })();
 
   const run = async (
     name: string,
@@ -494,12 +510,15 @@ async function startOn(
   const starts = await Promise.allSettled([
     run("postgrest", dev),
     run("redis", shared, [{ container: 6379, host: redisPort }]),
+    // Without Storage the gateway answers every storage read with a 503, and
+    // the server's client retries a read 1.5 s before it fails.
+    run("imgproxy", shared),
+    run("storage", dev),
+    ...(sqlPostgres ? [sqlPostgres] : []),
     ...(browser
       ? [
           run("gotrue", dev),
           run("realtime", dev),
-          run("imgproxy", shared),
-          run("storage", dev),
           run("inngest", dev, [{ container: 8288, host: inngestPort }]),
           run("inbucket", dev, [
             { container: 2500, host: smtpPort },
@@ -511,7 +530,7 @@ async function startOn(
   const failed = starts.find((start) => start.status === "rejected");
   if (failed) throw failed.reason;
   await run("api-gw", dev, [{ container: 8000, host: apiPort }]);
-  await waitForApi(apiPort, jwt.serviceKey, { auth: browser });
+  await waitForApi(apiPort, jwt.serviceKey, { auth: browser, storage: true });
   if (browser) {
     await ensureConfigRow(db, jwt.anonKey, {
       api: "api-gw",
@@ -528,7 +547,7 @@ async function startOn(
       ...(browser ? { inngestPort, smtpPort, mailPort } : {})
     },
     jwt,
-    postgresContainer,
+    ...(sqlPostgres ? { sqlPostgres: await sqlPostgres } : {}),
     ...(browser ? { appPorts: { erp, mes } } : {}),
     stop
   };
@@ -545,10 +564,15 @@ async function startOn(
  * one process per core copies 64 of the 5,800 files at a time.
  */
 const COPY_DATA_UP = [
-  // The data directory of supabase/postgres.
-  `find /var/lib/postgresql/data -type f -print0 | xargs -0 -P "$(nproc)" -n 64 sh -c 'for f; do : >> "$f"; done' _`,
-  'exec docker-entrypoint.sh "$@"'
-].join("\n");
+  "bash",
+  "-c",
+  [
+    // The data directory of supabase/postgres.
+    `find /var/lib/postgresql/data -type f -print0 | xargs -0 -P "$(nproc)" -n 64 sh -c 'for f; do : >> "$f"; done' _`,
+    'exec docker-entrypoint.sh "$@"'
+  ].join("\n"),
+  "postgres"
+];
 
 /** An RSA key as GoTrue reads `GOTRUE_SAML_PRIVATE_KEY`: PKCS#1 DER, base64. */
 function samlKey(): string {

@@ -660,6 +660,8 @@ class PageUi implements Scope {
       .getByRole("button", byName(read))
       .or(scope.getByRole("link", byName(read)))
       .or(scope.getByRole("menuitem", byName(read)))
+      // A menu item that switches a setting (the MES's Console Mode).
+      .or(scope.getByRole("menuitemcheckbox", byName(read)))
       .or(scope.getByRole("tab", byName(read)))
       .or(scope.getByRole("radio", byName(read)))
       .or(scope.getByRole("checkbox", byName(read)))
@@ -1080,11 +1082,26 @@ async function fillDate(group: Locator, date: string, label: string) {
   const [year, month, day] = date.split("-");
   if (!year || !month || !day)
     throw new Error(`${label} takes a YYYY-MM-DD date, not "${date}"`);
-  for (const [part, value] of Object.entries({ month, day, year })) {
-    await group
-      .getByRole("spinbutton", byName(new RegExp(`^${part}`)))
-      .pressSequentially(value);
-  }
+  // A picker filled just before gives focus back to its own field a moment
+  // after its list has gone (13 ms in a measured run), and a key typed then
+  // lands there: "12" typed into the month read 01. A person who sees the
+  // wrong date types it again. The date the form posts is the field's hidden
+  // input; a date and time posts a UTC instant, whose day can differ, and is
+  // not checked.
+  const posted = group.locator('input[type="hidden"]');
+  await poll(
+    async () => {
+      for (const [part, value] of Object.entries({ month, day, year })) {
+        await group
+          .getByRole("spinbutton", byName(new RegExp(`^${part}`)))
+          .pressSequentially(value);
+      }
+      if ((await posted.count()) === 0) return true;
+      const value = await posted.first().inputValue();
+      return !isDate(value) || value === date;
+    },
+    { message: `${label} does not take ${date}` }
+  ).toBe(true);
 }
 
 /** Picks the option a picker lists as `value`, searching where it can be;
@@ -1152,8 +1169,7 @@ async function pick(
       async () => {
         const at = (await listed()).findIndex(({ text }) => text === name);
         if (at < 0) return false;
-        await options.nth(at).click();
-        return true;
+        return clicked(options.nth(at));
       },
       { message: `${label} no longer lists ${name}` }
     ).toBe(true);
@@ -1175,8 +1191,7 @@ async function pick(
         if ((await popover.count()) === 0) await trigger.click();
         if ((await search.count()) > 0) await search.fill(String(value));
         if ((await option.count()) === 0) return false;
-        await option.click();
-        return true;
+        return clicked(option);
       },
       { message: `${label} does not list ${value}` }
     ).toBe(true);
@@ -1188,6 +1203,21 @@ async function pick(
     timeout: ANSWER_TIMEOUT
   }).toBeNull();
   return page.evaluate(labelOf, popoverId);
+}
+
+/** Clicks a picker's option; false when it is gone before the click lands.
+ *  A list draws itself again while it loads, or closes itself: the option
+ *  found a moment ago is no longer on the page, and a click with no bound
+ *  waits for it past the test's own timeout. Short, so the caller looks again:
+ *  it opens the list once more and finds the option anew, as a person does. */
+async function clicked(option: Locator) {
+  try {
+    await option.click({ timeout: 1000 });
+    return true;
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) return false;
+    throw error;
+  }
 }
 
 /** Runs in the page. What a list of terms gives for one: the `dd` of a `dt`. */

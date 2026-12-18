@@ -10,7 +10,7 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 
 ## Do
 
-- Use pnpm. The workspaces are listed in `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `ci`, `ci/checks`, `docs`, `docs/content`, `contrib/building/examples/*`, `e2e`).
+- Use pnpm. The workspaces are listed in `pnpm-workspace.yaml` (`.claude`, `apps/*`, `packages/*`, `ci`, `ci/checks`, `docs`, `docs/content`, `contrib/building/examples/*`, `tests`, `tests/e2e`).
 - Treat the apps as React Router v7 apps with `remix-flat-routes`, not Remix.
 - Start every new source file with its SPDX header: `AGPL-3.0-only`, or `LicenseRef-Carbon-Commercial` under `packages/ee/` and in `.ee.` files. Write it with `pnpm --filter @carbon/checks license-headers`. Moving a file across that boundary swaps its header (`commercial-licensing.md`).
 - Read and write with the Supabase client (`SupabaseClient<Database>`); use Kysely for multi-row transactions.

@@ -4,7 +4,6 @@
 
 import type { Database } from "@carbon/database";
 import { formatCityStatePostalCode } from "@carbon/utils/address";
-import { formatDate } from "@carbon/utils/date";
 import {
   Body,
   Column,
@@ -16,6 +15,7 @@ import {
   Text
 } from "react-email";
 import type { Email } from "../types";
+import { formatDocumentDate, formatDocumentQuantity } from "../utils/formats";
 import {
   getLineDescription,
   getLineDescriptionDetails,
@@ -49,7 +49,7 @@ interface PurchaseOrderEmailProps extends Email {
 
 const PurchaseOrderEmail = ({
   company,
-  locale,
+  formats,
   purchaseOrder,
   purchaseOrderLines,
   purchaseOrderLocations,
@@ -79,7 +79,7 @@ const PurchaseOrderEmail = ({
   // The DOCUMENT's currency, not the company's — a supplier priced in JPY must
   // not be emailed as "$20.00". Decimals come from that currency's row.
   const formatter = getMoneyFormatter(
-    locale,
+    formats,
     currencyDecimals,
     purchaseOrder.currencyCode ?? company.baseCurrencyCode ?? "USD"
   );
@@ -87,7 +87,7 @@ const PurchaseOrderEmail = ({
   // decimals are its FLOOR, not its ceiling, so a sub-cent price does not
   // print as 0.00. The PDFs already split these two kinds.
   const rateFormatter = getRateFormatter(
-    locale,
+    formats,
     currencyDecimals,
     purchaseOrder.currencyCode ?? company.baseCurrencyCode ?? "USD"
   );
@@ -204,10 +204,9 @@ const PurchaseOrderEmail = ({
                       </Text>
                       <Text style={detailText}>
                         {purchaseOrder.receiptRequestedDate
-                          ? formatDate(
+                          ? formatDocumentDate(
                               purchaseOrder.receiptRequestedDate,
-                              undefined,
-                              locale
+                              formats
                             )
                           : "-"}
                       </Text>
@@ -295,7 +294,7 @@ const PurchaseOrderEmail = ({
                   <Text style={lineTitle}>
                     {line.purchaseOrderLineType === "Comment"
                       ? ""
-                      : `(${line.purchaseQuantity} ${line.purchaseUnitOfMeasureCode})`}
+                      : `(${formatDocumentQuantity(line.purchaseQuantity, formats)} ${line.purchaseUnitOfMeasureCode})`}
                   </Text>
                 </Column>
                 <Column className="text-right align-top w-[100px]">

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { insertCompany, locationOf, newCompany, seed } from "./company";
+import { insertCompany, locationOf, newCompany, seedBatch } from "./company";
 import type { Db } from "./database";
 
 /**
@@ -18,7 +18,7 @@ export async function createKanban(db: Db) {
   const itemId = `${prefix}-item`;
   const kanbanId = `${prefix}-kanban`;
 
-  await seed({ db }, async (trx) => {
+  await seedBatch({ db }, async (trx) => {
     await insertCompany(trx, company, { sequences: { stockTransfer: "ST" } });
     await trx
       .insertInto("location")

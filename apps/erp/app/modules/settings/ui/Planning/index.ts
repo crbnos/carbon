@@ -10,3 +10,4 @@ export { PlanningPurchaseOrderApprovalCard } from "./PlanningPurchaseOrderApprov
 export { ReorderPointFromStockCard } from "./ReorderPointFromStockCard";
 export { RescheduleToleranceCard } from "./RescheduleToleranceCard";
 export { ResponsibleEmployeeCard } from "./ResponsibleEmployeeCard";
+export { WeekStartDayCard } from "./WeekStartDayCard";

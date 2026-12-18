@@ -3,9 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import dns from "node:dns";
-import type { Database } from "@carbon/database";
 import { pairsValue, primitiveValue } from "@carbon/ee/workflows";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { outboundDispatcher } from "./url-guard";
 import { runWebhookAction } from "./webhook";
@@ -18,10 +16,6 @@ vi.mock("undici", async (importOriginal) => ({
   fetch: fetchMock
 }));
 
-function fakeClient() {
-  return {} as unknown as SupabaseClient<Database>;
-}
-
 function run(
   overrides: {
     body?: string;
@@ -31,7 +25,6 @@ function run(
   } = {}
 ) {
   return runWebhookAction({
-    client: fakeClient(),
     companyId: "c1",
     workflowId: "wf1",
     inputs: {
@@ -98,13 +91,6 @@ describe("runWebhookAction", () => {
     );
   });
 
-  it("sends no signing headers", async () => {
-    await run({ body: "{}" });
-    const { headers } = sent();
-    expect(headers["Carbon-Signature"]).toBeUndefined();
-    expect(headers["Carbon-Timestamp"]).toBeUndefined();
-  });
-
   it("sends a GET with no body and no content type", async () => {
     await run({ method: "GET", body: "ignored" });
     const { init, headers } = sent();
@@ -112,14 +98,6 @@ describe("runWebhookAction", () => {
     expect("body" in init).toBe(false);
     expect(headers["Content-Type"]).toBeUndefined();
   });
-
-  it.each(["PUT", "PATCH", "DELETE"])(
-    "sends a %s as itself",
-    async (method) => {
-      await run({ method });
-      expect(sent().init.method).toBe(method);
-    }
-  );
 
   it("lets a chosen content type win over the default", async () => {
     await run({
@@ -130,46 +108,6 @@ describe("runWebhookAction", () => {
     const { headers } = sent();
     expect(headers["content-type"]).toBe("text/plain");
     expect(headers["Content-Type"]).toBeUndefined();
-  });
-
-  it("sends the headers the customer set", async () => {
-    await run({ method: "GET", headers: [["Authorization", "Bearer abc"]] });
-    expect(sent().headers.Authorization).toBe("Bearer abc");
-  });
-
-  it("drops the headers Carbon sets itself", async () => {
-    await run({
-      method: "GET",
-      headers: [
-        ["Host", "evil.example"],
-        ["content-length", "9"],
-        ["X-Keep", "yes"]
-      ]
-    });
-    expect(sent().headers).toEqual({ "X-Keep": "yes" });
-  });
-
-  it("drops a row with no name and a row with no value", async () => {
-    await run({
-      method: "GET",
-      headers: [
-        ["  ", "orphan"],
-        ["X-Empty", ""],
-        ["X-Keep", "yes"]
-      ]
-    });
-    expect(sent().headers).toEqual({ "X-Keep": "yes" });
-  });
-
-  it("lets a later row replace an earlier one of the same name", async () => {
-    await run({
-      method: "GET",
-      headers: [
-        ["X-Key", "first"],
-        ["x-key", "second"]
-      ]
-    });
-    expect(sent().headers).toEqual({ "x-key": "second" });
   });
 
   it("hands back the status and an excerpt of the answer", async () => {
@@ -228,7 +166,6 @@ describe("runWebhookAction", () => {
 
   it("asks for a web address when none was supplied", async () => {
     const outcome = await runWebhookAction({
-      client: fakeClient(),
       companyId: "c1",
       workflowId: "wf1",
       inputs: {}

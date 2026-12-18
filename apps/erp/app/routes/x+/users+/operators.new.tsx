@@ -24,6 +24,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher } from "react-router";
 import { Input, Location, Submit } from "~/components/Form";
 import { useUser } from "~/hooks";
+import { ConsolePinField } from "~/modules/users/ui";
 import { createOperatorValidator } from "~/modules/users/users.models";
 import { path } from "~/utils/path";
 
@@ -37,8 +38,8 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
   const result = await api.users.addConsoleOperator(input.data);
-  // The PIN is generated on the server and stored only as a hash; the result
-  // carries it so the modal can show it to the admin exactly once.
+  // The PIN, chosen or generated, is stored only as a hash; the result carries
+  // it so the modal can show it to the admin exactly once.
   if (result.error) {
     return respond(args.request, result).redirect(path.to.operators);
   }
@@ -94,11 +95,9 @@ export default function NewOperatorRoute() {
                   <Input name="lastName" label={t`Last Name`} />
                 </div>
                 <Location name="locationId" label={t`Location`} />
-                <p className="text-xs text-muted-foreground">
-                  <Trans>
-                    A 4-digit PIN is generated when the operator is created.
-                  </Trans>
-                </p>
+                <ConsolePinField
+                  helperText={t`Carbon generates a PIN unless you choose one.`}
+                />
               </VStack>
             </ModalBody>
             <ModalFooter>

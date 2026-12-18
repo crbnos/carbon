@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CameraStatus } from "./camera";
 import { startCamera, statusForError, takePhotoMode } from "./camera";
 
@@ -61,18 +61,31 @@ describe("takePhotoMode", () => {
 });
 
 function fakeCamera() {
-  const track = Object.assign(new EventTarget(), { stop: vi.fn() });
-  const stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+  const requests: {
+    constraints: MediaStreamConstraints;
+    track: EventTarget & { stop: ReturnType<typeof vi.fn> };
+    stream: object;
+    grant: () => void;
+    refuse: (error: unknown) => void;
+  }[] = [];
   const video = Object.assign(new EventTarget(), {
     srcObject: null as unknown
   });
-  let grant!: () => void;
-  let refuse!: (error: unknown) => void;
   const mediaDevices = {
-    getUserMedia: () =>
+    getUserMedia: (constraints: MediaStreamConstraints) =>
       new Promise((resolve, reject) => {
-        grant = () => resolve(stream);
-        refuse = reject;
+        const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+        const stream = {
+          getTracks: () => [track],
+          getVideoTracks: () => [track]
+        };
+        requests.push({
+          constraints,
+          track,
+          stream,
+          grant: () => resolve(stream),
+          refuse: reject
+        });
       })
   } as unknown as MediaDevices;
   const statuses: CameraStatus[] = [];
@@ -81,11 +94,25 @@ function fakeCamera() {
     (status) => statuses.push(status),
     mediaDevices
   );
-  const settle = () => new Promise((resolve) => setTimeout(resolve));
-  return { track, stream, video, statuses, stop, settle, grant, refuse };
+  const latest = () => requests[requests.length - 1]!;
+  return {
+    requests,
+    video,
+    statuses,
+    stop,
+    settle: () => vi.advanceTimersByTimeAsync(0),
+    waitForFrame: () => vi.runOnlyPendingTimersAsync(),
+    grant: () => latest().grant(),
+    refuse: (error: unknown) => latest().refuse(error),
+    track: requests[0]!.track,
+    stream: requests[0]!.stream
+  };
 }
 
 describe("startCamera", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
   it("is live once a frame arrives, not when the stream opens", async () => {
     const camera = fakeCamera();
     camera.grant();
@@ -94,6 +121,59 @@ describe("startCamera", () => {
     expect(camera.statuses).toEqual(["starting"]);
     camera.video.dispatchEvent(new Event("loadeddata"));
     expect(camera.statuses).toEqual(["starting", "live"]);
+    await camera.waitForFrame();
+    expect(camera.requests).toHaveLength(1);
+    expect(camera.track.stop).not.toHaveBeenCalled();
+  });
+
+  it("asks for no more than 1080p first", () => {
+    const { video } = fakeCamera().requests[0]!.constraints;
+    expect(video).toMatchObject({
+      width: { ideal: 1920 },
+      height: { ideal: 1080 }
+    });
+  });
+
+  it("opens the camera again with no resolution asked when it sends no frame", async () => {
+    const camera = fakeCamera();
+    camera.grant();
+    await camera.settle();
+    await camera.waitForFrame();
+    expect(camera.track.stop).toHaveBeenCalled();
+    expect(camera.requests).toHaveLength(2);
+    expect(camera.requests[1]!.constraints.video).toBe(true);
+    // A late frame from the stalled stream does not count.
+    camera.video.dispatchEvent(new Event("loadeddata"));
+    expect(camera.statuses).toEqual(["starting"]);
+    camera.grant();
+    await camera.settle();
+    expect(camera.video.srcObject).toBe(camera.requests[1]!.stream);
+    camera.video.dispatchEvent(new Event("loadeddata"));
+    expect(camera.statuses).toEqual(["starting", "live"]);
+  });
+
+  it("reports a camera that sends no frame at its default resolution either", async () => {
+    const camera = fakeCamera();
+    camera.grant();
+    await camera.settle();
+    await camera.waitForFrame();
+    camera.grant();
+    await camera.settle();
+    await camera.waitForFrame();
+    expect(camera.statuses).toEqual(["starting", "unresponsive"]);
+    expect(camera.requests[1]!.track.stop).toHaveBeenCalled();
+    expect(camera.video.srcObject).toBeNull();
+    expect(camera.requests).toHaveLength(2);
+  });
+
+  it("stops waiting for a frame when stopped", async () => {
+    const camera = fakeCamera();
+    camera.grant();
+    await camera.settle();
+    camera.stop();
+    await camera.waitForFrame();
+    expect(camera.requests).toHaveLength(1);
+    expect(camera.statuses).toEqual(["starting"]);
   });
 
   it("turns the camera off when stopped during the permission prompt", async () => {

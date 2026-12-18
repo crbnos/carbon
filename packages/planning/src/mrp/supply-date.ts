@@ -14,8 +14,30 @@ import type { Database } from "@carbon/database";
 
 import { parseDate } from "@internationalized/date";
 
-/** Lead time assumed for a line whose item has none recorded. */
-const DEFAULT_LEAD_TIME_DAYS = 7;
+/** An ISO calendar date: "2026-12-09". */
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A document's date as read, checked to be an ISO calendar date. MRP compares
+ * these as strings (`earlierDate`), which orders them by date only in that
+ * form; a timestamp or an unpadded date would compare wrong without an error.
+ *
+ * @throws when it is not one, naming `field`.
+ */
+function documentDate(value: string, field: string): string {
+  if (!ISO_DATE.test(value)) {
+    throw new Error(
+      `${field} is not an ISO calendar date (YYYY-MM-DD): ${JSON.stringify(value)}`
+    );
+  }
+  return value;
+}
+
+/**
+ * Days an item takes when it has no lead time recorded: the default of
+ * `itemReplenishment.leadTime`, the lead time on the item's page.
+ */
+export const DEFAULT_LEAD_TIME_DAYS = 7;
 
 export type PurchaseOrderLineDates = {
   /** The supplier's confirmed date (line, else the order's delivery). */
@@ -39,8 +61,8 @@ export function purchaseOrderLineArrivalDate(
   line: PurchaseOrderLineDates,
   todayIso: string
 ): string {
-  if (line.promisedDate) return line.promisedDate;
-  if (line.dueDate) return line.dueDate;
+  if (line.promisedDate) return documentDate(line.promisedDate, "promisedDate");
+  if (line.dueDate) return documentDate(line.dueDate, "dueDate");
   return parseDate(line.orderDate ?? todayIso)
     .add({ days: line.leadTime ?? DEFAULT_LEAD_TIME_DAYS })
     .toString();
@@ -60,7 +82,7 @@ export type JobDates = {
  * hard-deadline job that has not been given its date yet).
  */
 export function jobCompletionDate(job: JobDates, todayIso: string): string {
-  if (job.dueDate) return job.dueDate;
+  if (job.dueDate) return documentDate(job.dueDate, "dueDate");
   if (job.deadlineType === "No Deadline") {
     return parseDate(todayIso).add({ days: NO_DEADLINE_DAYS }).toString();
   }

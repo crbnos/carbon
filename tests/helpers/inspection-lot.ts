@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Company, createJob, seed, USER } from "./company";
+import { type Company, createJob, seedBatch, USER } from "./company";
 
 /**
  * An open lot of three assemblies on a job's operation, two to be sampled. Its
@@ -15,7 +15,7 @@ export async function inspectionLot(company: Company, key = "1") {
   const lotId = `${prefix}-lot-${key}`;
   const boreId = `${prefix}-bore-${key}`;
   const burrId = `${prefix}-burr-${key}`;
-  await seed(company, async (trx) => {
+  await seedBatch(company, async (trx) => {
     const own = { companyId, createdBy: USER };
     await trx
       .insertInto("inspectionDocument")

@@ -90,7 +90,7 @@ function ExplorerLine({
             thumbnailPath={line.fixedAsset?.item?.thumbnailPath}
             type="Part"
           />
-          <VStack spacing={0} className="min-w-0">
+          <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
             <span className="font-semibold line-clamp-1">
               {line.description}
             </span>

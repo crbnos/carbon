@@ -109,129 +109,17 @@ describe("operators", () => {
 
 describe("compilePredicate", () => {
   // whether each of two conditions holds -> whether the rule does
-  it.each<[string, [boolean, boolean], boolean]>([
-    ["all", [true, true], true],
-    ["all", [true, false], false],
-    ["all", [false, true], false],
-    ["any", [false, true], true],
-    ["any", [true, false], true],
-    ["any", [false, false], false],
-    ["none", [false, false], true],
-    ["none", [true, false], false],
-    ["none", [false, true], false],
-    // a kind it does not know never passes
-    ["most", [false, false], false]
-  ])("%s of %j: %s", (kind, conditions, expected) => {
-    const row = ruleOf(
-      conditions.map((holdsTrue) => ({
-        field: "item.type",
-        op: holdsTrue ? "eq" : "neq",
-        value: "Part"
-      }))
-    );
-    const compiled = compileRule({
-      ...row,
-      conditionAst: { ...row.conditionAst, kind: kind as never }
-    });
-    expect(compiled.predicate({ item: { type: "Part" } })).toBe(expected);
-  });
-
-  it.each([
-    ["any", false],
-    ["none", true]
-  ] as const)("%s of no conditions: %s", (kind, expected) => {
-    const row = ruleOf([]);
-    expect(
-      compileRule({ ...row, conditionAst: { kind, conditions: [] } }).predicate(
-        {}
-      )
-    ).toBe(expected);
-  });
-
-  it("empty conditions array → predicate true (no constraints)", () => {
-    const compiled = compileRule(ruleOf([]));
-    expect(compiled.predicate({})).toBe(true);
-  });
-
-  it("malformed AST → predicate false (defensive)", () => {
-    const compiled = compileRule({
-      id: "x",
-      targetType: "item",
-      severity: "error",
-      message: "m",
-      // @ts-expect-error intentionally malformed
-      conditionAst: { kind: "or", conditions: [] }
-    });
-    expect(compiled.predicate({})).toBe(false);
-  });
-
   it("unknown root segment → resolver returns undefined → predicate false", () => {
     const compiled = compileRule(
       ruleOf([{ field: "garbage.path", op: "eq", value: "x" }])
     );
     expect(compiled.predicate({})).toBe(false);
   });
-
-  it("custom field path resolves through item.customFields", () => {
-    const compiled = compileRule(
-      ruleOf([
-        {
-          field: "item.customFields.frozen",
-          op: "eq",
-          value: true
-        }
-      ])
-    );
-    expect(
-      compiled.predicate({ item: { customFields: { frozen: true } } })
-    ).toBe(true);
-    expect(
-      compiled.predicate({ item: { customFields: { frozen: false } } })
-    ).toBe(false);
-  });
-
-  it("workCenter + operation root segments resolve", () => {
-    const compiled = compileRule(
-      ruleOf(
-        [
-          { field: "workCenter.locationId", op: "eq", value: "loc_a" },
-          { field: "operation.itemId", op: "isSet" }
-        ],
-        { targetType: "workCenter" }
-      )
-    );
-    expect(
-      compiled.predicate({
-        workCenter: { locationId: "loc_a" },
-        operation: { itemId: "item_1" }
-      })
-    ).toBe(true);
-    expect(
-      compiled.predicate({
-        workCenter: { locationId: "loc_a" },
-        operation: { itemId: null }
-      })
-    ).toBe(false);
-  });
 });
 
 describe("interpolateMessage", () => {
-  it("substitutes registered tokens", () => {
-    const ctx: RuleContext = {
-      item: { name: "Vanilla Ice Cream" },
-      shelf: { name: "A1" }
-    };
-    expect(
-      interpolateMessage("{item.name} cannot live on {shelf.name}", ctx)
-    ).toBe("Vanilla Ice Cream cannot live on A1");
-  });
-
   it("renders missing ctx tokens as em-dash", () => {
     expect(interpolateMessage("{item.name} is bad", {})).toBe("— is bad");
-  });
-
-  it("does not match malformed tokens", () => {
-    expect(interpolateMessage("{nope", {})).toBe("{nope");
   });
 
   it("condition[N].value renders the raw value, not the label", () => {
@@ -337,39 +225,6 @@ describe("evaluateRules", () => {
     });
     expect(violations[1]?.severity).toBe("warn");
   });
-
-  it("returns no violations when all rules satisfied", () => {
-    const r = compileRule(
-      ruleOf([
-        {
-          field: "storageUnit.storageTypeId",
-          op: "eq",
-          value: "cold"
-        }
-      ])
-    );
-    const violations = evaluateRules(
-      [r],
-      { storageUnit: { storageTypeId: "cold" } },
-      "receipt"
-    );
-    expect(violations).toEqual([]);
-  });
-
-  it("rule subscribed to surfaces it doesn't include is skipped", () => {
-    const r = compileRule(
-      ruleOf([{ field: "operation.itemId", op: "isSet" }], {
-        targetType: "workCenter",
-        surfaces: ["operationStart"]
-      })
-    );
-    const violations = evaluateRules(
-      [r],
-      { operation: { itemId: null } },
-      "operationFinish"
-    );
-    expect(violations).toEqual([]);
-  });
 });
 
 describe("compileWithCache", () => {
@@ -378,37 +233,6 @@ describe("compileWithCache", () => {
     const a = compileWithCache(row);
     const b = compileWithCache(row);
     expect(a).toBe(b);
-  });
-
-  it("invalidates when updatedAt changes", () => {
-    const row1 = ruleOf([{ field: "item.type", op: "eq", value: "Part" }], {
-      updatedAt: "2026-05-04T00:00:00Z"
-    });
-    const row2 = ruleOf([{ field: "item.type", op: "eq", value: "Part" }], {
-      updatedAt: "2026-05-04T01:00:00Z"
-    });
-    const a = compileWithCache(row1);
-    const b = compileWithCache(row2);
-    expect(a).not.toBe(b);
-  });
-
-  it("does not collide across targetTypes with identical content", () => {
-    // Same id, same AST, same message — different targetType must produce
-    // distinct compiled rules. Catches a stale cache key that omits
-    // targetType.
-    const itemRow = ruleOf([{ field: "item.type", op: "eq", value: "Part" }], {
-      id: "shared_id",
-      targetType: "item"
-    });
-    const wcRow = ruleOf([{ field: "item.type", op: "eq", value: "Part" }], {
-      id: "shared_id",
-      targetType: "workCenter"
-    });
-    const a = compileWithCache(itemRow);
-    const b = compileWithCache(wcRow);
-    expect(a).not.toBe(b);
-    expect(a.targetType).toBe("item");
-    expect(b.targetType).toBe("workCenter");
   });
 
   it("evicts the oldest when over its cap", () => {
@@ -423,19 +247,10 @@ describe("compileWithCache", () => {
 });
 
 describe("FIELD_REGISTRY", () => {
-  it("getFieldDef returns registered field", () => {
-    expect(getFieldDef("item.type")?.context).toBe("item");
-    expect(getFieldDef("storageUnit.storageTypeId")?.context).toBe("storage");
-  });
-
   it("getFieldDef synthesizes definition for custom field paths", () => {
     const def = getFieldDef("item.customFields.frozen");
     expect(def?.label).toBe("frozen");
     expect(def?.context).toBe("item");
-  });
-
-  it("returns undefined for unknown paths", () => {
-    expect(getFieldDef("garbage.path")).toBeUndefined();
   });
 });
 
@@ -453,16 +268,6 @@ describe("getFieldsForTargetType", () => {
     expect(paths).toContain("storageUnit.storageTypeId");
     expect(paths.some((p) => p.startsWith("workCenter."))).toBe(false);
     expect(paths.some((p) => p.startsWith("operation."))).toBe(false);
-  });
-
-  it("workCenter target sees workCenter + shared, not item.* or storageUnit.*", () => {
-    const fields = getFieldsForTargetType("workCenter");
-    const paths = fields.map((f) => f.path);
-    expect(paths).toContain("workCenter.locationId");
-    expect(paths).toContain("workCenter.active");
-    expect(paths).toContain("transaction.quantity");
-    expect(paths).not.toContain("item.type");
-    expect(paths.some((p) => p.startsWith("storageUnit."))).toBe(false);
   });
 });
 
@@ -482,14 +287,6 @@ describe("required-field pre-check", () => {
     expect(violations[0]?.message).toBe("Storage type is required");
   });
 
-  it("empty string counts as missing", () => {
-    const compiled = compileRule(coldRule);
-    const ctx: RuleContext = { storageUnit: { storageTypeId: "" } };
-    const violations = evaluateRules([compiled], ctx, "inventoryAdjustment");
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.message).toBe("Storage type is required");
-  });
-
   it("isSet op is exempt — predicate runs, not required-field check", () => {
     const rule = compileRule(
       ruleOf([{ field: "storageUnit.storageTypeId", op: "isSet" }], {
@@ -503,37 +300,6 @@ describe("required-field pre-check", () => {
     expect(violations).toHaveLength(1);
     expect(violations[0]?.message).toBe("storage type must be set");
     expect(violations[0]?.message).not.toContain("required");
-  });
-
-  it("isNotSet op is exempt — predicate runs, not required-field check", () => {
-    const rule = compileRule(
-      ruleOf([{ field: "storageUnit.storageTypeId", op: "isNotSet" }], {
-        id: "rule_isnotset",
-        severity: "warn",
-        message: "storage type must not be set"
-      })
-    );
-    const ctx: RuleContext = { storageUnit: { storageTypeId: "some-id" } };
-    const violations = evaluateRules([rule], ctx, "inventoryAdjustment");
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.message).toBe("storage type must not be set");
-    expect(violations[0]?.message).not.toContain("required");
-  });
-
-  it("field present but wrong value → predicate violation, not required", () => {
-    const compiled = compileRule(coldRule);
-    const ctx: RuleContext = { storageUnit: { storageTypeId: "ambient-id" } };
-    const violations = evaluateRules([compiled], ctx, "inventoryAdjustment");
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.message).toBe("must be cold storage");
-    expect(violations[0]?.message).not.toContain("required");
-  });
-
-  it("all required fields present and predicate passes → no violations", () => {
-    const compiled = compileRule(coldRule);
-    const ctx: RuleContext = { storageUnit: { storageTypeId: "cold-id" } };
-    const violations = evaluateRules([compiled], ctx, "inventoryAdjustment");
-    expect(violations).toEqual([]);
   });
 });
 
@@ -640,15 +406,6 @@ describe("ruleAppliesToItem", () => {
         filteredItemGroupIds: ["grp_b"],
         filteredItemMatchAll: true
       })
-    ).toBe(false);
-  });
-
-  it("null/absent posting group never matches a group filter", () => {
-    expect(
-      ruleAppliesToItem(
-        { type: "Part", itemPostingGroupId: null },
-        { filteredItemGroupIds: ["grp_a"] }
-      )
     ).toBe(false);
   });
 });

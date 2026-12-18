@@ -1,13 +1,13 @@
 # Workflows — Phase 1 Foundation: data model and the shared definition contract
 
-> Status: draft
+> Status: implemented (on main). `packages/workflows` named below now lives at `packages/ee/src/workflows`.
 > Author: aashu
 > Date: 2026-07-30
-> Phase doc: `/Users/aashu/work/carbon/plans/automations-engine/phases/phase-1-foundation.md`
-> PRD: `/Users/aashu/work/carbon/plans/automations-engine/prd.md`
-> Technical decisions: `/Users/aashu/work/carbon/plans/automations-engine/technical-decisions.md`
-> Research: `/Users/aashu/work/carbon/plans/automations-engine/research/` (`research.md`, `01-current-architecture.md`, `02-what-we-need-to-build.md`, `04-brainstorm-open-items.md`)
-> Siblings: phases 2-9 in `/Users/aashu/work/carbon/plans/automations-engine/phases/`
+> Phase doc: `<local plans>/automations-engine/phases/phase-1-foundation.md`
+> PRD: `<local plans>/automations-engine/prd.md`
+> Technical decisions: `<local plans>/automations-engine/technical-decisions.md`
+> Research: `<local plans>/automations-engine/research/` (`research.md`, `01-current-architecture.md`, `02-what-we-need-to-build.md`, `04-brainstorm-open-items.md`)
+> Siblings: phases 2-9 in `<local plans>/automations-engine/phases/`
 
 ## TLDR
 
@@ -211,7 +211,7 @@ the same migration.
 | Schedule config home | In the trigger node (`freq`/`hour`/`minute`/`weekdays`/`day`/`tz`); only `workflow.nextRunAt` is a column | Customer settings live in the definition like every other node's config; only the scheduler's own bookkeeping needs to be queryable and claimable. Wall time plus zone name is stored, never a UTC instant plus 24 hours, which would leave every US and EU schedule an hour off after a clock change |
 | Run-log audit columns | `workflowRun` / `workflowStepRun` / `workflowTriggerEvent` omit `createdBy` / `updatedBy` / `updatedAt` | These rows are machine-written and never edited by a person; `createdBy TEXT NOT NULL REFERENCES "user"` is a fiction for a scheduler-started run. Precedent: `auditLog` and `eventSystemSubscription` both skip them. `workflowRun.ownerId` records the identity it actually ran as, which is the fact worth keeping |
 | Run status representation | Inline `CHECK` constraint, not a Postgres enum | Follows `printJob` (`20260326000000_print-manager.sql`), the closest and newest in-repo run-log precedent |
-| Permission | A new `Workflows` module enum value | `technical-decisions.md` settles that this gets its own permission rather than a corner of Settings: a workflow can act across every module, so gating it on Settings would let anyone with Settings access build something that writes to Sales. This is a deliberate exception to the `.ai/lessons.md` rule "features live inside existing permission modules" — no existing domain module fits a feature that acts across all of them |
+| Permission | A new `Workflows` module enum value | `technical-decisions.md` settles that this gets its own permission rather than a corner of Settings: a workflow can act across every module, so gating it on Settings would let anyone with Settings access build something that writes to Sales. This is a deliberate exception to the rule "features live inside existing permission modules" — no existing domain module fits a feature that acts across all of them |
 | Realtime | Enabled on `workflowRun` and `workflowStepRun` | The builder watches one run stream live, which means step rows appearing as they happen. Precedent: `printJob` |
 
 ### What this phase deliberately does not build
@@ -875,7 +875,7 @@ Package:
 | Risk | Severity | Mitigation |
 |------|----------|------------|
 | The derived `workflowTriggerEvent` rows drift from the definition, so a workflow silently stops firing or fires when it should not | High | The invariant is stated in this spec and in `packages/workflows/AGENTS.md`. Phase 7 must rewrite the rows in the same transaction as the promotion/toggle. Phase 2's catalog check script gains a drift check: for every active workflow, the rows must equal the event ids in its active version's trigger nodes |
-| Adding a deep zod discriminated union tips `erp` over TypeScript's instantiation budget (TS2589), breaking typecheck in unrelated files | Medium | Known chronic issue on this repo (`.ai/lessons.md`). Keep the union flat, avoid recursive generics, prefer explicit `z.ZodType<T>` annotations on the one self-referential schema. Verify with `tsgo` directly rather than trusting the turbo cache, and if it surfaces use `@ts-ignore` not `@ts-expect-error` (the latter flips used/unused as files are added) |
+| Adding a deep zod discriminated union tips `erp` over TypeScript's instantiation budget (TS2589), breaking typecheck in unrelated files | Medium | Known chronic issue on this repo. Keep the union flat, avoid recursive generics, prefer explicit `z.ZodType<T>` annotations on the one self-referential schema. Verify with `tsgo` directly rather than trusting the turbo cache, and if it surfaces use `@ts-ignore` not `@ts-expect-error` (the latter flips used/unused as files are added) |
 | The circular FK between `workflow` and `workflowVersion` blocks inserts or deletes in some order | Medium | `activeVersionId` is nullable and its FK is added after both tables exist; `ON DELETE SET NULL` on that side and `ON DELETE CASCADE` on the version's parent FK, so deleting a workflow cascades without the pointer blocking it. Covered by two acceptance criteria |
 | Adding the `module` enum value needs a mid-migration `COMMIT`, which makes the migration non-atomic — a later failure leaves the enum added but the tables absent | Medium | Unavoidable (Postgres will not let a new enum value be used in the transaction that adds it) and precedented twice (Quality, Printing). All later blocks use `IF NOT EXISTS` / `DO $$ ... EXCEPTION WHEN duplicate_object` forms so re-running is safe |
 | Seeding `workflows_*` from `settings_*` grants it to more people than intended, or to fewer | Medium | Exactly what Printing did. Non-protected employee types needed two follow-up migrations for Quality (`20250904222822_quality-admin-permissions.sql`, `20250904230803_add-quality-to-non-protected-employee-types.sql`) — expect the same, and check the seeded set on a real company before phase 7 exposes a UI |
@@ -897,7 +897,7 @@ All resolved with the user on 2026-07-30, before this spec was written. Recorded
       (`getUserScopedClient`, `packages/auth/src/lib/supabase/client.server.ts:14`, as used by
       `apps/erp/app/routes/api+/mcp+/_index.ts:81`) plus an explicit `get_claims` check that phase 4
       adds so a permission loss reads as "the owner no longer has access to Sales" rather than an empty
-      result. Accepted as a deliberate exception to the `.ai/lessons.md` rule about not inventing
+      result. Accepted as a deliberate exception to the rule about not inventing
       permission modules.
 - [x] How is "exactly one active version" enforced? — **Answer:** a nullable
       `workflow.activeVersionId` pointer on the parent. Promotion is a single-column UPDATE, so

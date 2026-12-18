@@ -8,7 +8,7 @@ import {
   type KyselyDatabase
 } from "@carbon/database/client";
 import { queryLog, traceConnectionWaits } from "@carbon/logger/tracing.server";
-import { type Kysely, PostgresDriver } from "kysely";
+import type { Kysely } from "kysely";
 
 let client: Kysely<KyselyDatabase> | undefined;
 let clientPool: ReturnType<typeof getProcessPool> | undefined;
@@ -23,7 +23,7 @@ export function getJobDatabaseClient(): Kysely<KyselyDatabase> {
   const pool = getProcessPool();
   if (!client || clientPool !== pool) {
     clientPool = traceConnectionWaits(pool);
-    client = getPostgresClient(pool, PostgresDriver, queryLog);
+    client = getPostgresClient(pool, queryLog);
   }
   return client;
 }

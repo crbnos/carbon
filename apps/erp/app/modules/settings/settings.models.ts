@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { Constants, type Database } from "@carbon/database";
 import { weekNumberings } from "@carbon/database/sequence-tokens";
 import { serialNumberTimings } from "@carbon/database/serial-number-timing";
+import { stepOrderPolicies } from "@carbon/database/step-order-policy";
 import {
   blockSchema,
   documentSectionPlacementSchema,
@@ -63,6 +64,16 @@ export const purchasePriceUpdateTimingTypes = [
   "Purchase Invoice Post",
   "Purchase Order Finalize"
 ] as const;
+
+/** The connect step's form, posted to `api+/integrations.$id.connect`. */
+export const integrationConnectValidator = zfd.formData({
+  mode: zfd.text(z.string().optional()),
+  environment: zfd.text(z.string().optional()),
+  app: zfd.text(z.string().optional()),
+  clientId: zfd.text(z.string().optional()),
+  clientSecret: zfd.text(z.string().optional()),
+  testCompany: zfd.checkbox()
+});
 
 export const apiKeyValidator = z.object({
   id: zfd.text(z.string().optional()),
@@ -338,6 +349,12 @@ export const serviceSettingsValidator = z.object({
 
 export const mrpScheduleTypes = ["Every 3 Hours", "Daily"] as const;
 
+export const weekStartDays = Constants.public.Enums.weekStartDay;
+
+export const planningWeekStartDayValidator = z.object({
+  planningWeekStartDay: z.enum(weekStartDays)
+});
+
 /**
  * "Every 3 Hours" is the default cadence and ignores the time; "Daily" runs
  * once a day at `mrpRunTime` on the company's own clock. The form offers whole
@@ -543,12 +560,38 @@ export const serialNumberTimingValidator = z.object({
 });
 
 export {
+  asStepOrderPolicy,
+  type StepOrderPolicy,
+  stepOrderPolicies
+} from "@carbon/database/step-order-policy";
+
+export const stepOrderPolicyValidator = z.object({
+  stepOrderPolicy: z.enum(stepOrderPolicies).default("Off")
+});
+
+export {
   type WeekNumbering,
   weekNumberings
 } from "@carbon/database/sequence-tokens";
 
 export const sequenceWeekNumberingValidator = z.object({
   sequenceWeekNumbering: z.enum(weekNumberings).default("iso")
+});
+
+/** One sandbox allowlist entry: an exact address or `@domain`. */
+const sandboxRecipient = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine(
+    (entry) =>
+      /^@[^@\s]+\.[^@\s]+$/.test(entry) ||
+      z.string().email().safeParse(entry).success,
+    { message: "Enter an email address or an @domain" }
+  );
+
+export const sandboxRecipientsValidator = z.object({
+  sandboxRecipients: z.array(sandboxRecipient).max(50).optional()
 });
 
 export const updateLeadTimesOnReceiptValidator = z.object({
@@ -635,7 +678,8 @@ export const accountsReceivableEmailValidator = z.object({
 });
 
 export const defaultCustomerCcValidator = z.object({
-  defaultCustomerCc: z.array(z.string().email()).optional()
+  defaultCustomerCc: z.array(z.string().email()).optional(),
+  defaultInvoiceBcc: z.array(z.string().email()).optional()
 });
 
 export const subsidiaryValidator = z.object({
@@ -1096,3 +1140,23 @@ export const documentSectionValidator = zfd.formData({
   content: jsonField(z.any(), "Invalid section content"),
   config: jsonField(sectionConfigSchema, "Invalid section config").optional()
 });
+
+/** The tables whose records take tags from a properties panel. A
+ *  suggestion has no audit columns. */
+export const taggableTables = [
+  "consumable",
+  "customer",
+  "job",
+  "jobOperation",
+  "material",
+  "methodOperation",
+  "nonConformance",
+  "part",
+  "procedure",
+  "qualityDocument",
+  "service",
+  "suggestion",
+  "supplier",
+  "tool",
+  "training"
+] as const;

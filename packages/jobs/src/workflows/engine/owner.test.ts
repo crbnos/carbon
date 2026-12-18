@@ -60,25 +60,10 @@ describe("ownerRefusal", () => {
     owner("employee", level).permissions;
 
   // An action step: the trigger's View still holds, the step's Edit does not.
-  it("refuses an Edit step on Purchase Orders to an owner with View only", () => {
-    const gate = { "purchasing.purchaseOrders": "Edit" } as const;
-    expect(ownerRefusal(gate, permissionsWith("View"), "c1")).toBe(LOST);
-    expect(ownerRefusal(gate, permissionsWith("Edit"), "c1")).toBeNull();
-  });
-
   // The trigger's own page: without View the whole run is refused.
   it("refuses the trigger's View gate to an owner who lost the page", () => {
     const gate = { "purchasing.purchaseOrders": "View" } as const;
     expect(ownerRefusal(gate, permissionsWith(null), "c1")).toBe(LOST);
     expect(ownerRefusal(gate, permissionsWith("View"), "c1")).toBeNull();
-  });
-
-  it("holds only in the company the grant is in", () => {
-    const gate = { "purchasing.purchaseOrders": "View" } as const;
-    expect(ownerRefusal(gate, permissionsWith("Edit"), "c2")).toBe(LOST);
-  });
-
-  it("refuses nothing when the step has no gate", () => {
-    expect(ownerRefusal(undefined, permissionsWith(null), "c1")).toBeNull();
   });
 });

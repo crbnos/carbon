@@ -9,7 +9,7 @@ import type { JobTravelerData } from "./types";
 
 /** Company logo + "Job Traveler" title + job id (and SO sub-id). */
 export function HeaderBlock({ data }: { data: JobTravelerData }) {
-  const { company, job, locale, headerOptions } = data;
+  const { company, job, headerOptions } = data;
   return (
     <View style={tw("mb-6")}>
       <Header
@@ -18,7 +18,6 @@ export function HeaderBlock({ data }: { data: JobTravelerData }) {
         documentId={data.documentNumber}
         documentSubId={data.documentSubId}
         date={job.startDate}
-        locale={locale}
         options={headerOptions}
       />
     </View>

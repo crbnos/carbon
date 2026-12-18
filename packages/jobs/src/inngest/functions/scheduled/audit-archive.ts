@@ -133,8 +133,7 @@ async function archiveCompanyLogs(
 }
 
 export const auditArchiveFunction = inngest.createFunction(
-  { id: "audit-log-archive", retries: 2 },
-  { cron: "0 2 * * *" },
+  { id: "audit-log-archive", retries: 2, triggers: { cron: "0 2 * * *" } },
   async ({ step, logger }) => {
     const results = await step.run("archive-audit-logs", async () => {
       const client = getCarbonServiceRole();
