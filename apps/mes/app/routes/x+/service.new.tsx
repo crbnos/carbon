@@ -3,26 +3,27 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { userContext } from "~/context";
-import { serviceJobNewValidator } from "~/services/models";
+import { userContext } from "#/context";
+import { serviceJobNewValidator } from "#/services/models";
 import {
   CLOCK_ALREADY_RUNNING,
   getRunningServiceClock,
   getServiceLaborRates,
+  getServiceUnit,
   insertServiceJob,
   isRunningClockConflict,
   SERVICE_LABOR_COST_RATE_MISSING,
   startServiceClock
-} from "~/services/service.service";
-import { path } from "~/utils/path";
+} from "#/services/service.service";
+import { path } from "#/utils/path";
 
 const log = getLogger("mes", "service-job");
 
@@ -32,7 +33,7 @@ const log = getLogger("mes", "service-job");
  */
 export async function action({ context, request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {});
+  const { companyId, userId } = await authorize(request, {});
   const locationId = context.get(userContext)?.locationId;
 
   const formData = await request.formData();
@@ -52,34 +53,34 @@ export async function action({ context, request }: ActionFunctionArgs) {
   const serviceRole = await getCarbonServiceRole();
 
   // The writes below are service-role, so every id from the form must be this
-  // company's: the customer, and the asset (which must be that customer's).
-  const [customer, asset, rates, running] = await Promise.all([
+  // company's: the customer, and the unit (which must be that customer's). A
+  // rental line is a unit only while On Rent.
+  const link = input.customerAssetId
+    ? { assetType: "Sale" as const, id: input.customerAssetId }
+    : input.rentalAgreementLineId
+      ? { assetType: "Rental" as const, id: input.rentalAgreementLineId }
+      : null;
+  const [customer, unit, rates, running] = await Promise.all([
     serviceRole
       .from("customer")
       .select("id")
       .eq("id", input.customerId)
       .eq("companyId", companyId)
       .maybeSingle(),
-    input.customerAssetId
-      ? serviceRole
-          .from("customerAsset")
-          .select("id, customerId, itemId, trackedEntityId")
-          .eq("id", input.customerAssetId)
-          .eq("companyId", companyId)
-          .maybeSingle()
-      : null,
+    link ? getServiceUnit(serviceRole, companyId, link) : null,
     getServiceLaborRates(serviceRole, companyId),
     getRunningServiceClock(serviceRole, { employeeId: userId, companyId })
   ]);
   if (
     !customer.data ||
-    (asset && (!asset.data || asset.data.customerId !== input.customerId))
+    (unit && (!unit.data || unit.data.customerId !== input.customerId))
   ) {
-    log.warn("Service job references records outside the company", {
+    log.warning("Service job references records outside the company", {
       companyId,
       customerId: input.customerId,
       customerAssetId: input.customerAssetId,
-      error: customer.error ?? asset?.error
+      rentalAgreementLineId: input.rentalAgreementLineId,
+      error: customer.error ?? unit?.error
     });
     return data(
       {},
@@ -119,9 +120,11 @@ export async function action({ context, request }: ActionFunctionArgs) {
 
   const job = await insertServiceJob(serviceRole, {
     customerId: input.customerId,
-    customerAssetId: asset?.data?.id ?? null,
-    itemId: asset?.data?.itemId ?? null,
-    trackedEntityId: asset?.data?.trackedEntityId ?? null,
+    customerAssetId: unit?.data?.assetType === "Sale" ? unit.data.id : null,
+    rentalAgreementLineId:
+      unit?.data?.assetType === "Rental" ? unit.data.id : null,
+    itemId: unit?.data?.itemId ?? null,
+    trackedEntityId: unit?.data?.trackedEntityId ?? null,
     locationId,
     workSite: input.workSite,
     coverage: input.coverage,
@@ -146,11 +149,6 @@ export async function action({ context, request }: ActionFunctionArgs) {
     createdBy: userId
   });
   if (clock.error) {
-    log.error("Failed to start the clock on a new service job", {
-      companyId,
-      serviceJobId: job.data.id,
-      error: clock.error
-    });
     throw redirect(
       path.to.serviceJob(job.data.id),
       await flash(
@@ -159,7 +157,8 @@ export async function action({ context, request }: ActionFunctionArgs) {
           clock.error,
           isRunningClockConflict(clock.error)
             ? CLOCK_ALREADY_RUNNING
-            : `${job.data.serviceJobId} created, but the clock did not start`
+            : `${job.data.serviceJobId} created, but the clock did not start`,
+          { serviceJobId: job.data.id }
         )
       )
     );

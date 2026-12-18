@@ -3,35 +3,35 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { upsertEnforcementRule } from "@carbon/ee/rules.server";
 import { validationError, validator } from "@carbon/form";
-import type { ConditionAst } from "@carbon/utils";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
+import type { ConditionAst } from "@carbon/utils/rules";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, useLoaderData, useNavigate } from "react-router";
+import { data, useLoaderData } from "react-router";
 import { storageRuleValidator } from "~/modules/inventory/inventory.models";
 import StorageRuleForm from "~/modules/inventory/ui/StorageRules/StorageRuleForm";
-import { getEnforcementRule } from "~/modules/shared/shared.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "inventory"
+  const { api } = await authorize(request, {
+    "inventory.storageRules": "View"
   });
   const { id } = params;
   if (!id) throw notFound("id required");
-  const rule = await getEnforcementRule(client, "storage", id, companyId);
+  const rule = await api.shared.getEnforcementRule({ family: "storage", id });
   if (rule.error || !rule.data) throw notFound("Rule not found");
   return { rule: rule.data };
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "inventory"
+  const { client, companyId, userId } = await authorize(request, {
+    "inventory.storageRules": "Edit"
   });
 
   await requireFeature({
@@ -68,17 +68,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function EditStorageRuleRoute() {
   const { rule } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.storageRules);
   return (
     <StorageRuleForm
-      initialValues={
-        {
-          ...((rule ?? {}) as Record<string, unknown>),
-          conditionAst: (rule as { conditionAst: unknown })
-            .conditionAst as unknown as ConditionAst
-        } as never
-      }
-      onClose={() => navigate(path.to.storageRules)}
+      initialValues={{
+        ...((rule ?? {}) as Record<string, unknown>),
+        conditionAst: (rule as { conditionAst: unknown })
+          .conditionAst as unknown as ConditionAst
+      }}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

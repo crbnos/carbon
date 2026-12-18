@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { FileObject } from "@supabase/storage-js";
+import type { StockShortage } from "#/utils/materialStock";
 import type {
   getJob,
   getJobMakeMethod,
@@ -17,7 +18,8 @@ import type {
   getProductionQuantitiesForJobOperation,
   getRecentJobOperationsByEmployee,
   getTrackedEntitiesByMakeMethodId,
-  getTrackedInputs
+  getTrackedInputs,
+  getUnitStepRecords
 } from "./operations.service";
 import type {
   getInspectionGauges,
@@ -47,11 +49,23 @@ export type Location = NonNullable<
 
 export type Job = NonNullable<Awaited<ReturnType<typeof getJob>>["data"]>;
 
+/** A bin that holds stock a line or material can draw now. `id` and `name`
+ *  are null for stock in no storage unit. */
+export type LiveStorageUnit = {
+  id: string | null;
+  name: string | null;
+  quantity: number;
+};
+
 export type JobMaterial = NonNullable<
   Awaited<ReturnType<typeof getJobMaterialsByOperationId>>
 >["materials"][number] & {
   isKitComponent?: boolean;
   kitParentId?: string;
+  /** Set when the stock the job can draw does not cover what it still needs. */
+  stockShortage?: StockShortage | null;
+  /** Scrapped quantity the water spider has not brought a replacement for. */
+  replacementRequested?: number;
 };
 
 export type Kanban = Awaited<ReturnType<typeof getKanbanByJobId>>["data"];
@@ -62,6 +76,11 @@ export type JobMakeMethod = NonNullable<
 
 export type JobOperationStep = NonNullable<
   Awaited<ReturnType<typeof getJobOperationProcedure>>["attributes"]
+>[number];
+
+/** One operation's recorded steps of a serial unit. */
+export type UnitStepRecords = NonNullable<
+  Awaited<ReturnType<typeof getUnitStepRecords>>["data"]
 >[number];
 
 export type JobOperationParameter = NonNullable<
@@ -100,7 +119,11 @@ export type StorageItem = FileObject & {
 
 export type TrackedEntity = NonNullable<
   Awaited<ReturnType<typeof getTrackedEntitiesByMakeMethodId>>["data"]
->[number];
+>[number] & {
+  /** Set by `getTrackedEntitiesForOperation`; false = the operation applies to other units. */
+  inOperationScope?: boolean;
+  completedOperationId?: string;
+};
 
 export type TrackedInput = NonNullable<
   Awaited<ReturnType<typeof getTrackedInputs>>["data"]

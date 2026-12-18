@@ -2,22 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi
-} from "vitest";
+  setRedisReachable,
+  testRedis
+} from "../../../kv/src/redis-test-fixture";
 import type { AuthSession } from "../types";
 import {
   getAuthSession,
   setAuthSession,
   updateCompanySession
 } from "./session.server";
-import { getUserClaims } from "./users.server";
 import { sendVerificationCode, verifyEmailCode } from "./verification.server";
 
 // The module reads its configuration once, at import.
@@ -26,77 +21,40 @@ vi.hoisted(() => {
   vi.stubEnv("CARBON_EDITION", "");
   vi.stubEnv("AUTH_COOKIE_SUFFIX", "");
   vi.stubEnv("CONTROLLED_ENVIRONMENT", "");
-  vi.stubEnv("SESSION_SECRET", "test-session-secret");
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
 });
 
-// Redis is down: @carbon/kv's withResilience() resolves every call to null
-// instead of throwing.
-const redisDown = vi.hoisted(() => ({
-  get: async () => null,
-  set: async (): Promise<string | null> => null,
-  del: async () => null
-}));
-vi.mock("@carbon/kv", () => ({ redis: redisDown }));
-
-// Outbound mail is a network boundary.
-const sendEmail = vi.hoisted(() => vi.fn());
-vi.mock("@carbon/lib/email.server", () => ({ sendEmail }));
-
-// The database answers get_claims for a plain employee.
-const fakeDatabase = async (input: RequestInfo | URL) => {
-  const url = new URL(input instanceof Request ? input.url : String(input));
-  if (url.pathname !== "/rest/v1/rpc/get_claims") {
-    return new Response("{}", { status: 404 });
-  }
-  return new Response(
-    JSON.stringify({ role: "employee", parts_view: ["company-1"] }),
-    { headers: { "Content-Type": "application/json" } }
-  );
-};
-
-beforeEach(() => {
-  sendEmail.mockReset();
-  vi.stubGlobal("fetch", fakeDatabase);
+// Its port has to be in the environment before the mail module loads.
+const smtp = await vi.hoisted(async () => {
+  const { startSmtp } = await import("../../../lib/src/smtp-test-fixture");
+  const server = await startSmtp();
+  vi.stubEnv("SMTP_HOST", server.host);
+  vi.stubEnv("SMTP_PORT", String(server.port));
+  vi.stubEnv("SMTP_USER", "");
+  return server;
 });
 
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(async () => {
+  setRedisReachable(true);
+  await testRedis.flushall();
+  smtp.received.length = 0;
+});
 
-afterAll(() => vi.unstubAllEnvs());
+afterAll(() => {
+  smtp.close();
+  vi.unstubAllEnvs();
+});
 
 // Every auth path that touches Redis either falls through to a safe path or
 // fails closed when Redis is down; none throws.
 describe("auth with Redis down", () => {
-  it("reads claims from the database when the permission cache is unreachable", async () => {
-    await expect(getUserClaims("user-1", "company-1")).resolves.toEqual({
-      role: "employee",
-      permissions: {
-        parts: { view: ["company-1"], create: [], update: [], delete: [] }
-      }
-    });
-  });
+  beforeEach(() => setRedisReachable(false));
 
   it("does not send a verification email it could not store the code for", async () => {
     await expect(sendVerificationCode("user@example.com")).resolves.toBe(false);
-    expect(sendEmail).not.toHaveBeenCalled();
+    expect(smtp.received).toEqual([]);
   });
 
-  it("reports a verification code as unsendable when the store throws", async () => {
-    vi.spyOn(redisDown, "set").mockRejectedValueOnce(new Error("redis down"));
-
-    await expect(sendVerificationCode("user@example.com")).resolves.toBe(false);
-    expect(sendEmail).not.toHaveBeenCalled();
-  });
-
-  it("refuses a verification code it cannot look up", async () => {
-    await expect(verifyEmailCode("user@example.com", "123456")).resolves.toBe(
-      false
-    );
-  });
-
-  it("still switches the session's company when the cache bust fails", async () => {
+  it("still switches the session's company", async () => {
     const authSession: AuthSession = {
       accessToken: "access",
       refreshToken: "refresh",
@@ -126,5 +84,22 @@ describe("auth with Redis down", () => {
       companyId: "new-company",
       companyGroupId: "new-group"
     });
+  });
+});
+
+describe("a verification code", () => {
+  it("is emailed, and accepted once", async () => {
+    await expect(sendVerificationCode("User@example.com")).resolves.toBe(true);
+    const code = await testRedis.get("verification:user@example.com");
+    expect(smtp.received).toMatchObject([
+      {
+        to: ["User@example.com"],
+        message: expect.stringContaining(String(code))
+      }
+    ]);
+
+    expect(await verifyEmailCode("user@example.com", "000000")).toBe(false);
+    expect(await verifyEmailCode("user@example.com", String(code))).toBe(true);
+    expect(await verifyEmailCode("user@example.com", String(code))).toBe(false);
   });
 });

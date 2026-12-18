@@ -4,6 +4,7 @@
 
 import type { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import {
   isReminderItemStatus,
   NotificationEmail,
@@ -11,12 +12,15 @@ import {
   WeeklyReminderEmail
 } from "@carbon/documents/email";
 import { ERP_URL } from "@carbon/env";
+import { getLogger } from "@carbon/logger";
 import {
   type NotificationDetail,
   NotificationEvent,
   type RecurringInvoicingDocumentType
 } from "@carbon/notifications";
 import { NonRetriableError } from "inngest";
+
+const logger = getLogger("jobs", "notify");
 
 type ApprovalDocumentType = Database["public"]["Enums"]["approvalDocumentType"];
 /** The approvable document of an Approval* event, or what a Recurring
@@ -25,8 +29,10 @@ type NotificationDocumentType =
   | ApprovalDocumentType
   | RecurringInvoicingDocumentType;
 
-// The ERP's /api/link route resolves event + documentId to the right page
-// (switching the user's active company first) — route shapes never leak here.
+/**
+ * The ERP's /api/link route resolves event + documentId to the right page
+ * (switching the user's active company first) — route shapes never leak here.
+ */
 export function buildNotificationLink(
   event: NotificationEvent,
   documentId: string,
@@ -38,8 +44,10 @@ export function buildNotificationLink(
   return `${ERP_URL}/api/link?${params.toString()}`;
 }
 
-// Routed through /api/link so the company-switch flow runs before landing on
-// the settings page.
+/**
+ * Routed through /api/link so the company-switch flow runs before landing on
+ * the settings page.
+ */
 export function buildNotificationSettingsLink(companyId: string): string {
   const params = new URLSearchParams({
     page: "notification-settings",
@@ -48,8 +56,10 @@ export function buildNotificationSettingsLink(companyId: string): string {
   return `${ERP_URL}/api/link?${params.toString()}`;
 }
 
-// One document inside a digest-shaped notification. documentId + description
-// drive the in-app child rows; the rest renders in the digest email.
+/**
+ * One document inside a digest-shaped notification. documentId + description
+ * drive the in-app child rows; the rest renders in the digest email.
+ */
 export type DigestItem = {
   documentId: string;
   // Full sentence for the in-app child row.
@@ -78,8 +88,10 @@ export type NotificationContent = {
   };
 };
 
-// Format an ISO date column for a detail row ("Aug 14, 2026"). Returns null for
-// missing/invalid values so the row is dropped rather than shown blank.
+/**
+ * Format an ISO date column for a detail row ("Aug 14, 2026"). Returns null for
+ * missing/invalid values so the row is dropped rather than shown blank.
+ */
 export function formatDetailDate(value?: string | null): string | null {
   if (!value) return null;
   const date = new Date(value);
@@ -94,7 +106,7 @@ export function formatDetailDate(value?: string | null): string | null {
   });
 }
 
-// Format a monetary amount for a detail row using the document's currency.
+/** Format a monetary amount for a detail row using the document's currency. */
 export function formatDetailAmount(
   amount: number | null | undefined,
   currencyCode: string | null | undefined
@@ -110,8 +122,10 @@ export function formatDetailAmount(
   }
 }
 
-// Build a details array, dropping any row whose value is missing/empty so the
-// email/slack/in-app never render a label with a blank value.
+/**
+ * Build a details array, dropping any row whose value is missing/empty so the
+ * email/slack/in-app never render a label with a blank value.
+ */
 export function buildDetails(
   rows: Array<{ label: string; value: string | null | undefined }>
 ): NotificationDetail[] {
@@ -141,7 +155,7 @@ type EventContentOptions = {
 // notify step for good instead of burning every Inngest retry on it. Any other
 // error (network, timeout) is returned unchanged and retried as before.
 function documentLookupError(error: { code?: string; message: string }) {
-  if (error.code === "PGRST116") {
+  if (classify(error)?.kind === "notFound") {
     return new NonRetriableError(
       `Notification document not found in this company: ${error.message}`,
       { cause: error }
@@ -181,7 +195,7 @@ async function buildEventContent(
         .single();
 
       if (salesRfq.error) {
-        console.error("Failed to get salesRfq", salesRfq.error);
+        logger.error("Failed to get salesRfq", { error: salesRfq.error });
         throw documentLookupError(salesRfq.error);
       }
 
@@ -222,7 +236,7 @@ async function buildEventContent(
         .eq("companyId", opts.companyId)
         .single();
       if (quote.error) {
-        console.error("Failed to get quote", quote.error);
+        logger.error("Failed to get quote", { error: quote.error });
         throw documentLookupError(quote.error);
       }
       return {
@@ -248,7 +262,7 @@ async function buildEventContent(
         .eq("companyId", opts.companyId)
         .single();
       if (expiredQuote.error) {
-        console.error("Failed to get quote", expiredQuote.error);
+        logger.error("Failed to get quote", { error: expiredQuote.error });
         throw documentLookupError(expiredQuote.error);
       }
       return {
@@ -277,7 +291,7 @@ async function buildEventContent(
         .single();
 
       if (salesOrder.error) {
-        console.error("Failed to get salesOrder", salesOrder.error);
+        logger.error("Failed to get salesOrder", { error: salesOrder.error });
         throw documentLookupError(salesOrder.error);
       }
 
@@ -308,10 +322,9 @@ async function buildEventContent(
         .single();
 
       if (maintenanceDispatchCreated.error) {
-        console.error(
-          "Failed to get maintenanceDispatchCreated",
-          maintenanceDispatchCreated.error
-        );
+        logger.error("Failed to get maintenanceDispatchCreated", {
+          error: maintenanceDispatchCreated.error
+        });
         throw documentLookupError(maintenanceDispatchCreated.error);
       }
 
@@ -346,10 +359,9 @@ async function buildEventContent(
         .single();
 
       if (maintenanceDispatch.error) {
-        console.error(
-          "Failed to get maintenanceDispatch",
-          maintenanceDispatch.error
-        );
+        logger.error("Failed to get maintenanceDispatch", {
+          error: maintenanceDispatch.error
+        });
         throw documentLookupError(maintenanceDispatch.error);
       }
 
@@ -377,7 +389,9 @@ async function buildEventContent(
         .single();
 
       if (nonConformance.error) {
-        console.error("Failed to get nonConformance", nonConformance.error);
+        logger.error("Failed to get nonConformance", {
+          error: nonConformance.error
+        });
         throw documentLookupError(nonConformance.error);
       }
 
@@ -407,7 +421,7 @@ async function buildEventContent(
         .single();
 
       if (job.error) {
-        console.error("Failed to get job", job.error);
+        logger.error("Failed to get job", { error: job.error });
         throw documentLookupError(job.error);
       }
 
@@ -437,7 +451,7 @@ async function buildEventContent(
         .single();
 
       if (completedJob.error) {
-        console.error("Failed to get job", completedJob.error);
+        logger.error("Failed to get job", { error: completedJob.error });
         throw documentLookupError(completedJob.error);
       }
 
@@ -471,7 +485,7 @@ async function buildEventContent(
         .in("id", ids)
         .eq("companyId", opts.companyId);
       if (jobs.error) {
-        console.error("Failed to get jobs", jobs.error);
+        logger.error("Failed to get jobs", { error: jobs.error });
         throw documentLookupError(jobs.error);
       }
       const rows = jobs.data ?? [];
@@ -504,7 +518,9 @@ async function buildEventContent(
         .single();
 
       if (jobOperation.error) {
-        console.error("Failed to get jobOperation", jobOperation.error);
+        logger.error("Failed to get jobOperation", {
+          error: jobOperation.error
+        });
         throw documentLookupError(jobOperation.error);
       }
 
@@ -524,10 +540,8 @@ async function buildEventContent(
         return {
           description: `New message on ${jobOperation?.data?.job?.jobId} operation: ${jobOperation?.data?.description}`,
           reference: jobOperation?.data?.job?.jobId ?? undefined,
-          // The email body shows the reference (job id), so surface the message
-          // text itself as a row — otherwise it's only in the subject.
           details: buildDetails([
-            { label: "Message", value: jobOperation.data?.description },
+            { label: "Message", value: opts.body },
             ...details
           ])
         };
@@ -544,7 +558,7 @@ async function buildEventContent(
         .single();
 
       if (procedure.error) {
-        console.error("Failed to get procedure", procedure.error);
+        logger.error("Failed to get procedure", { error: procedure.error });
         throw documentLookupError(procedure.error);
       }
 
@@ -574,7 +588,9 @@ async function buildEventContent(
         .single();
 
       if (digitalQuote.error) {
-        console.error("Failed to get digital quote", digitalQuote.error);
+        logger.error("Failed to get digital quote", {
+          error: digitalQuote.error
+        });
         throw documentLookupError(digitalQuote.error);
       }
 
@@ -639,7 +655,7 @@ async function buildEventContent(
         .single();
 
       if (gauge.error) {
-        console.error("Failed to get gauge", gauge.error);
+        logger.error("Failed to get gauge", { error: gauge.error });
         throw documentLookupError(gauge.error);
       }
 
@@ -687,7 +703,9 @@ async function buildEventContent(
           .single();
 
         if (salesInvoice.error) {
-          console.error("Failed to get salesInvoice", salesInvoice.error);
+          logger.error("Failed to get salesInvoice", {
+            error: salesInvoice.error
+          });
           throw documentLookupError(salesInvoice.error);
         }
 
@@ -710,7 +728,7 @@ async function buildEventContent(
           .single();
 
         if (salesOrder.error) {
-          console.error("Failed to get salesOrder", salesOrder.error);
+          logger.error("Failed to get salesOrder", { error: salesOrder.error });
           throw documentLookupError(salesOrder.error);
         }
 
@@ -732,7 +750,7 @@ async function buildEventContent(
         .single();
 
       if (quote.error) {
-        console.error("Failed to get quote", quote.error);
+        logger.error("Failed to get quote", { error: quote.error });
         throw documentLookupError(quote.error);
       }
 
@@ -755,7 +773,9 @@ async function buildEventContent(
         .single();
 
       if (stockTransfer.error) {
-        console.error("Failed to get stockTransfer", stockTransfer.error);
+        logger.error("Failed to get stockTransfer", {
+          error: stockTransfer.error
+        });
         throw documentLookupError(stockTransfer.error);
       }
 
@@ -790,7 +810,7 @@ async function buildEventContent(
         .single();
 
       if (pickingList.error) {
-        console.error("Failed to get pickingList", pickingList.error);
+        logger.error("Failed to get pickingList", { error: pickingList.error });
         throw documentLookupError(pickingList.error);
       }
 
@@ -814,10 +834,9 @@ async function buildEventContent(
         .single();
 
       if (trainingAssignment.error) {
-        console.error(
-          "Failed to get trainingAssignment",
-          trainingAssignment.error
-        );
+        logger.error("Failed to get trainingAssignment", {
+          error: trainingAssignment.error
+        });
         throw documentLookupError(trainingAssignment.error);
       }
 
@@ -853,7 +872,9 @@ async function buildEventContent(
         .eq("companyId", opts.companyId);
 
       if (assignments.error) {
-        console.error("Failed to get trainingAssignments", assignments.error);
+        logger.error("Failed to get trainingAssignments", {
+          error: assignments.error
+        });
         throw documentLookupError(assignments.error);
       }
       const rows = assignments.data ?? [];
@@ -875,10 +896,9 @@ async function buildEventContent(
           rpcArgs
         );
         if (status.error) {
-          console.error(
-            "Failed to get training assignment status",
-            status.error
-          );
+          logger.error("Failed to get training assignment status", {
+            error: status.error
+          });
         } else {
           for (const row of status.data ?? []) {
             if (row.employeeId !== opts.userId) continue;
@@ -948,7 +968,7 @@ async function buildEventContent(
         .single();
 
       if (training.error) {
-        console.error("Failed to get training", training.error);
+        logger.error("Failed to get training", { error: training.error });
         throw documentLookupError(training.error);
       }
 
@@ -980,7 +1000,9 @@ async function buildEventContent(
         .single();
 
       if (purchaseOrder.error) {
-        console.error("Failed to get purchaseOrder", purchaseOrder.error);
+        logger.error("Failed to get purchaseOrder", {
+          error: purchaseOrder.error
+        });
         throw documentLookupError(purchaseOrder.error);
       }
 
@@ -1011,7 +1033,9 @@ async function buildEventContent(
         .single();
 
       if (purchaseInvoice.error) {
-        console.error("Failed to get purchaseInvoice", purchaseInvoice.error);
+        logger.error("Failed to get purchaseInvoice", {
+          error: purchaseInvoice.error
+        });
         throw documentLookupError(purchaseInvoice.error);
       }
 
@@ -1041,7 +1065,7 @@ async function buildEventContent(
         .single();
 
       if (suggestion.error) {
-        console.error("Failed to get suggestion", suggestion.error);
+        logger.error("Failed to get suggestion", { error: suggestion.error });
         throw documentLookupError(suggestion.error);
       }
 
@@ -1064,7 +1088,7 @@ async function buildEventContent(
         .single();
 
       if (risk.error) {
-        console.error("Failed to get risk", risk.error);
+        logger.error("Failed to get risk", { error: risk.error });
         throw documentLookupError(risk.error);
       }
 
@@ -1100,7 +1124,9 @@ async function buildEventContent(
         .single();
 
       if (purchasingRfq.error) {
-        console.error("Failed to get purchasing RFQ", purchasingRfq.error);
+        logger.error("Failed to get purchasing RFQ", {
+          error: purchasingRfq.error
+        });
         throw documentLookupError(purchasingRfq.error);
       }
 
@@ -1130,10 +1156,9 @@ async function buildEventContent(
         .single();
 
       if (supplierQuoteAssignment.error) {
-        console.error(
-          "Failed to get supplier quote",
-          supplierQuoteAssignment.error
-        );
+        logger.error("Failed to get supplier quote", {
+          error: supplierQuoteAssignment.error
+        });
         throw documentLookupError(supplierQuoteAssignment.error);
       }
 
@@ -1165,7 +1190,9 @@ async function buildEventContent(
         .single();
 
       if (supplierQuote.error) {
-        console.error("Failed to get supplier quote", supplierQuote.error);
+        logger.error("Failed to get supplier quote", {
+          error: supplierQuote.error
+        });
         throw documentLookupError(supplierQuote.error);
       }
 
@@ -1221,9 +1248,9 @@ async function buildEventContent(
           .single();
 
         if (po.error || !po.data) {
-          console.error(
+          logger.error(
             "Failed to retrieve purchase order for approval notification",
-            po.error
+            { error: po.error }
           );
           return {
             description: `Purchase order ${poPhrase}`,
@@ -1251,9 +1278,9 @@ async function buildEventContent(
           .single();
 
         if (qd.error || !qd.data) {
-          console.error(
+          logger.error(
             "Failed to retrieve quality document for approval notification",
-            qd.error
+            { error: qd.error }
           );
           return {
             description: `Quality document ${docPhrase}`,
@@ -1275,6 +1302,121 @@ async function buildEventContent(
         };
       }
 
+      if (opts.documentType === "documentForceDelete") {
+        // The document id is "<documentType>:<documentId>:<requestId>": the
+        // request outlives the document, so it is read by its own id.
+        const requestId = documentId.split(":").pop() ?? documentId;
+        const request = await client
+          .from("forceDeleteRequest")
+          .select("documentType, documentReadableId, documentStatus, reason")
+          .eq("id", requestId)
+          .eq("companyId", opts.companyId)
+          .single();
+
+        const fallback =
+          outcome === "requested"
+            ? "A force delete requires your approval"
+            : `Your force delete was ${outcome}`;
+        if (request.error || !request.data) {
+          logger.error(
+            "Failed to retrieve force delete request for approval notification",
+            { error: request.error }
+          );
+          return { description: fallback, details: [] };
+        }
+
+        const label = {
+          purchaseInvoice: "purchase invoice",
+          salesInvoice: "sales invoice",
+          receipt: "receipt",
+          payment: "payment"
+        }[request.data.documentType];
+        const readableId = request.data.documentReadableId;
+        return {
+          description:
+            outcome === "requested"
+              ? `Force delete of ${label} ${readableId} requires your approval`
+              : outcome === "approved"
+                ? `Force delete of ${label} ${readableId} was approved: it was deleted`
+                : `Force delete of ${label} ${readableId} was rejected`,
+          reference: readableId,
+          details: buildDetails([
+            { label: "Reason", value: request.data.reason },
+            {
+              label: "Status when requested",
+              value: request.data.documentStatus
+            },
+            {
+              label: "What approving does",
+              value:
+                outcome === "requested"
+                  ? `An Admin asked to permanently delete this ${label}, which its normal delete refuses. Approving it from the ${label}'s page unapplies any payments, voids it if it is posted (reversing its postings), then deletes it. It cannot be undone. If it should only be reversed, reject the request and void the ${label} instead.`
+                  : null
+            }
+          ])
+        };
+      }
+
+      if (opts.documentType === "purchaseOrderForceDelete") {
+        // The document id is "<purchaseOrderId>:<requestId>": the request
+        // outlives the order, so it is read by its own id.
+        const requestId = documentId.split(":").pop() ?? documentId;
+        const request = await client
+          .from("purchaseOrderForceDeleteRequest")
+          .select(
+            "purchaseOrderId, purchaseOrderReadableId, purchaseOrderStatus, reason"
+          )
+          .eq("id", requestId)
+          .eq("companyId", opts.companyId)
+          .single();
+
+        const fallback =
+          outcome === "requested"
+            ? "A purchase order force delete requires your approval"
+            : `Your purchase order force delete was ${outcome}`;
+        if (request.error || !request.data) {
+          logger.error(
+            "Failed to retrieve force delete request for approval notification",
+            { error: request.error }
+          );
+          return { description: fallback, details: [] };
+        }
+
+        const order = request.data.purchaseOrderId
+          ? await client
+              .from("purchaseOrder")
+              .select("supplier(name)")
+              .eq("id", request.data.purchaseOrderId)
+              .eq("companyId", opts.companyId)
+              .maybeSingle()
+          : null;
+        const readableId = request.data.purchaseOrderReadableId;
+        return {
+          description:
+            outcome === "requested"
+              ? `Force delete of purchase order ${readableId} requires your approval`
+              : outcome === "approved"
+                ? `Force delete of purchase order ${readableId} was approved: the order was deleted`
+                : `Force delete of purchase order ${readableId} was rejected`,
+          reference: readableId,
+          details: buildDetails([
+            { label: "Reason", value: request.data.reason },
+            { label: "Supplier", value: order?.data?.supplier?.name },
+            {
+              label: "Status when requested",
+              value: request.data.purchaseOrderStatus
+            },
+            {
+              label: "What approving does",
+              value:
+                outcome === "requested"
+                  ? "An Admin asked to permanently delete this purchase order and its lines, which its normal delete refuses. Approving it from the order's page reverses its receipts, then deletes it. It cannot be undone. If it should only be stopped, reject the request and close the order instead."
+                  : null
+            }
+          ])
+        };
+      }
+
       if (opts.documentType === "projectChangeRequest") {
         // The document id is "<projectId>:<changeRequestId>", so the link can
         // open the page; a bare change request id reads too.
@@ -1287,9 +1429,9 @@ async function buildEventContent(
           .single();
 
         if (cr.error || !cr.data) {
-          console.error(
+          logger.error(
             "Failed to retrieve change request for approval notification",
-            cr.error
+            { error: cr.error }
           );
           return {
             description: `Project change request ${docPhrase}`,
@@ -1313,9 +1455,9 @@ async function buildEventContent(
           .single();
 
         if (co.error || !co.data) {
-          console.error(
+          logger.error(
             "Failed to retrieve change notice for approval notification",
-            co.error
+            { error: co.error }
           );
           return {
             description: `Change notice ${docPhrase}`,
@@ -1358,7 +1500,7 @@ async function buildEventContent(
         .eq("companyId", companyId)
         .maybeSingle();
       if (rowLookup.error) {
-        console.error("Failed to get changeOrder", rowLookup.error);
+        logger.error("Failed to get changeOrder", { error: rowLookup.error });
         throw documentLookupError(rowLookup.error);
       }
 
@@ -1371,7 +1513,9 @@ async function buildEventContent(
           .eq("companyId", companyId)
           .maybeSingle();
         if (readableIdLookup.error) {
-          console.error("Failed to get changeOrder", readableIdLookup.error);
+          logger.error("Failed to get changeOrder", {
+            error: readableIdLookup.error
+          });
           throw documentLookupError(readableIdLookup.error);
         }
         changeNoticeData = readableIdLookup.data;
@@ -1394,7 +1538,9 @@ async function buildEventContent(
           .eq("id", changeNoticeData.assignee)
           .maybeSingle();
         if (assignee.error) {
-          console.error("Failed to get change notice assignee", assignee.error);
+          logger.error("Failed to get change notice assignee", {
+            error: assignee.error
+          });
         }
         assigneeName = assignee.data?.fullName ?? null;
       }
@@ -1459,7 +1605,7 @@ async function buildEventContent(
         .eq("companyId", opts.companyId)
         .single();
       if (lease.error) {
-        console.error("Failed to get lease", lease.error);
+        logger.error("Failed to get lease", { error: lease.error });
         throw documentLookupError(lease.error);
       }
       return {
@@ -1496,6 +1642,15 @@ async function buildEventContent(
       return {
         description: opts?.title ?? "Contract funding notice",
         details: opts?.body ? [{ label: "Funding", value: opts.body }] : []
+      };
+    }
+
+    // Payload-carried: the digital quote acceptance sends the order as `title`
+    // and why it was not emailed as `body`; documentId is the sales order.
+    case NotificationEvent.SalesOrderNotEmailed: {
+      return {
+        description: opts?.title ?? "Order not emailed",
+        details: opts?.body ? [{ label: "Why", value: opts.body }] : []
       };
     }
 
@@ -1566,8 +1721,10 @@ export function getActorLabel(type: NotificationEvent): string | null {
   }
 }
 
-// Adds the "who did this" row (from = assigner/requester/approver/rejecter).
-// The sender is filtered out of recipients upstream.
+/**
+ * Adds the "who did this" row (from = assigner/requester/approver/rejecter).
+ * The sender is filtered out of recipients upstream.
+ */
 export async function getNotificationContent(
   client: ReturnType<typeof getCarbonServiceRole>,
   type: NotificationEvent,
@@ -1596,8 +1753,10 @@ export async function getNotificationContent(
   return content;
 }
 
-// Template dispatch: add a case to give a notification type its own email;
-// everything else renders the generic NotificationEmail card.
+/**
+ * Template dispatch: add a case to give a notification type its own email;
+ * everything else renders the generic NotificationEmail card.
+ */
 export function getNotificationEmailComponent(args: {
   companyId: string;
   content: NotificationContent;

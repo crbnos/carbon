@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
+  Boolean,
   Hidden,
   Input,
   Number,
@@ -11,6 +12,7 @@ import {
   useControlField,
   ValidatedForm
 } from "@carbon/form";
+import { toastServiceError, useAction } from "@carbon/query";
 import {
   Button,
   FormControl,
@@ -38,14 +40,13 @@ import {
   Thead,
   Tr,
   toast,
-  toastError,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Hyperlink } from "~/components";
 import CustomFormFields from "~/components/Form/CustomFormFields";
@@ -54,12 +55,8 @@ import Location from "~/components/Form/Location";
 import Processes from "~/components/Form/Processes";
 import Shifts from "~/components/Form/Shifts";
 import StandardFactor from "~/components/Form/StandardFactor";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import type { getWorkCenterCapitalCost } from "~/modules/accounting/accounting.service";
 import {
   workCenterFormValidator,
@@ -93,13 +90,10 @@ const WorkCenterForm = ({
 }: WorkCenterFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
 
   const { company } = useUser();
   const baseCurrency = company?.baseCurrencyCode ?? "USD";
   const currencyDecimals = useCurrencyDecimals(baseCurrency);
-  const currencyFormatter = useCurrencyFormatter({ currency: baseCurrency });
-
   // Book depreciation is only derivable for Straight Line assets, so the
   // monthly total covers the assets that have one and is absent when none do.
   const totalNetBookValue = (capitalCost ?? []).reduce(
@@ -126,21 +120,24 @@ const WorkCenterForm = ({
         : "all"
   );
 
-  useEffect(() => {
-    if (type !== "modal") return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(t`Created work center`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toastError(t`Failed to create work center`, fetcher.data.error);
+    },
+    onError: (data) => {
+      if (type !== "modal" || !open) return;
+      toastServiceError(data);
     }
-  }, [fetcher.data, fetcher.state, onClose, type, t]);
+  });
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "resources")
-    : !permissions.can("create", "resources");
+    ? !permissions.has({ "resources.workCenters": "Edit" })
+    : !permissions.has({ "resources.workCenters": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>
@@ -152,6 +149,7 @@ const WorkCenterForm = ({
       >
         <ModalDrawerContent size="lg">
           <ValidatedForm
+            data-testid={getTestId("form", "workCenter")}
             validator={workCenterFormValidator}
             method="post"
             action={
@@ -272,14 +270,20 @@ const WorkCenterForm = ({
                             </Td>
                             <Td>{asset.name}</Td>
                             <Td className="text-right tabular-nums">
-                              {currencyFormatter.format(asset.netBookValue)}
+                              <Money
+                                value={asset.netBookValue}
+                                currency={baseCurrency}
+                              />
                             </Td>
                             <Td className="text-right tabular-nums">
-                              {asset.monthlyDepreciation === null
-                                ? "—"
-                                : currencyFormatter.format(
-                                    asset.monthlyDepreciation
-                                  )}
+                              {asset.monthlyDepreciation === null ? (
+                                "—"
+                              ) : (
+                                <Money
+                                  value={asset.monthlyDepreciation}
+                                  currency={baseCurrency}
+                                />
+                              )}
                             </Td>
                           </Tr>
                         ))}
@@ -290,14 +294,20 @@ const WorkCenterForm = ({
                             <Trans>Total</Trans>
                           </Td>
                           <Td className="text-right tabular-nums">
-                            {currencyFormatter.format(totalNetBookValue)}
+                            <Money
+                              value={totalNetBookValue}
+                              currency={baseCurrency}
+                            />
                           </Td>
                           <Td className="text-right tabular-nums">
-                            {totalMonthlyDepreciation === null
-                              ? "—"
-                              : currencyFormatter.format(
-                                  totalMonthlyDepreciation
-                                )}
+                            {totalMonthlyDepreciation === null ? (
+                              "—"
+                            ) : (
+                              <Money
+                                value={totalMonthlyDepreciation}
+                                currency={baseCurrency}
+                              />
+                            )}
                           </Td>
                         </Tr>
                       </Tfoot>
@@ -374,6 +384,15 @@ const WorkCenterForm = ({
                     helperText={t`Smallest run worth batching. Leave empty for none.`}
                   />
                 </div>
+
+                <Subheading variant="heavy" className="block pt-2">
+                  <Trans>Shop Floor</Trans>
+                </Subheading>
+                <Boolean
+                  name="oneJobAtATime"
+                  label={t`One job at a time`}
+                  helperText={t`Refuse a Machine start while another job's machine time runs here.`}
+                />
 
                 <CustomFormFields table="workCenter" />
               </VStack>

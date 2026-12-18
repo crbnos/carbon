@@ -152,9 +152,6 @@ export class HTTPClient {
   }
 }
 
-// /********************************************************\
-// *                     Custom Errors Start                *
-// \********************************************************/
 export class NotImplementedError extends Error {
   constructor(name: string) {
     super(`Method ${name} is not implemented.`);
@@ -296,9 +293,6 @@ export class AccountingApiError extends Error {
     return this.details.providerMessage || this.details.statusText;
   }
 }
-// /********************************************************\
-// *                     Custom Errors End                  *
-// \********************************************************/
 
 // /********************************************************\
 // *              Xero Error Parsing Start                  *
@@ -326,7 +320,7 @@ export class AccountingApiError extends Error {
  * { "error": "invalid_grant", "error_description": "Token expired" }
  *
  * 4. RFC 7807 problem+json:
- * { "type": "...", "title": "...", "detail": "..." }
+ * { "type": "...", "title": "...", "detail": "..." } (Xero: "Title", "Detail")
  */
 export function extractXeroErrorDetails(
   statusCode: number,
@@ -372,9 +366,9 @@ export function extractXeroErrorDetails(
     details.providerMessage = obj.Message;
   } else if (typeof obj.message === "string") {
     details.providerMessage = obj.message;
-  } else if (typeof obj.detail === "string") {
-    // RFC 7807 format
-    details.providerMessage = obj.detail;
+  } else if (typeof obj.detail === "string" || typeof obj.Detail === "string") {
+    // RFC 7807 format; Xero's own problem responses capitalise it.
+    details.providerMessage = (obj.detail ?? obj.Detail) as string;
   } else if (typeof obj.error_description === "string") {
     // OAuth format
     details.providerMessage = obj.error_description;
@@ -403,11 +397,9 @@ export function extractXeroErrorDetails(
   return details;
 }
 
-const isDevelopment = process.env.NODE_ENV !== "production";
-
 /**
- * Creates and logs an AccountingApiError from an HTTP response, then throws it.
- * Logs full error details to console for debugging.
+ * Throws an AccountingApiError from a failed Xero response. The caller that
+ * handles it logs it; its `details` carry the provider's response.
  *
  * @param operation - Description of the operation that failed (e.g., "create item", "batch upsert contacts")
  * @param response - The HTTP response object from HTTPClient
@@ -423,26 +415,7 @@ export function throwXeroApiError(
     response.data
   );
 
-  const error = new AccountingApiError("xero", operation, details);
-
-  // Log full error details for debugging
-  const logDetails: Record<string, unknown> = {
-    statusCode: details.statusCode,
-    statusText: details.statusText,
-    providerErrorType: details.providerErrorType,
-    providerErrorCode: details.providerErrorCode,
-    providerMessage: details.providerMessage,
-    validationErrors: details.validationErrors
-  };
-
-  // Only include raw response in development to avoid log bloat
-  if (isDevelopment) {
-    logDetails.rawResponse = details.rawResponse;
-  }
-
-  logger.error("Xero API error", { operation, ...logDetails });
-
-  throw error;
+  throw new AccountingApiError("xero", operation, details);
 }
 
 // /********************************************************\

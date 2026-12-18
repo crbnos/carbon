@@ -17,7 +17,7 @@ const SECTIONS: { label: string; prefix: string }[] = [
   { label: "Building on Carbon", prefix: "docs/building/" },
   { label: "Integrations", prefix: "docs/integrations/" },
   { label: "Platform", prefix: "docs/platform/" },
-  { label: "Overview", prefix: "docs/" },
+  { label: "Overview", prefix: "docs/" }
 ];
 
 export async function GET() {
@@ -43,10 +43,10 @@ export async function GET() {
     "# Carbon Docs",
     "> Documentation for Carbon, a manufacturing ERP + MES: editorial guides that tour the flows, a product reference per entity, and platform/self-hosting docs. The full page contents in plain markdown are at " +
       `${SITE.url}/llms-full.txt; the REST API reference is at ${SITE.url}/api.`,
-    ...sections,
+    ...sections
   ].join("\n\n");
 
   return new Response(`${body}\n`, {
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
+    headers: { "Content-Type": "text/plain; charset=utf-8" }
   });
 }

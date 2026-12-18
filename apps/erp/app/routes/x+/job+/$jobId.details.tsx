@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
@@ -20,7 +20,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
 import { LuShoppingCart } from "react-icons/lu";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -38,16 +38,7 @@ import {
   jobFormRefusalField,
   jobValidator
 } from "~/modules/production/production.models";
-import {
-  getJob,
-  getJobDocumentsWithItemId,
-  getJobMakeMethodById,
-  getJobMaterialsByMethodId,
-  getJobOperationsByMethodId,
-  getJobPurchaseOrderLines,
-  getProductionDataByOperations,
-  getRootMakeMethod
-} from "~/modules/production/production.service";
+import { getJobCorrections } from "~/modules/production/production.service";
 import type { Job, JobPurchaseOrderLine } from "~/modules/production/types";
 import {
   JobBillOfMaterial,
@@ -57,22 +48,21 @@ import {
   JobNotes,
   JobRiskRegister
 } from "~/modules/production/ui/Jobs";
+import JobCorrections from "~/modules/production/ui/Jobs/JobCorrections";
 import JobMakeMethodTools from "~/modules/production/ui/Jobs/JobMakeMethodTools";
 import PurchasingStatus from "~/modules/purchasing/ui/PurchaseOrder/PurchasingStatus";
-import {
-  getTagsList,
-  requireCompanyRecord
-} from "~/modules/shared/shared.service";
+import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { useItems } from "~/stores";
 import type { StorageItem } from "~/types";
 import { setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "production",
-    bypassRls: true
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    { "production.jobs": "View" },
+    { bypassRls: true }
+  );
 
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");
@@ -83,9 +73,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // is returned unless it passes.
   const [, job, rootMethod, tags] = await Promise.all([
     requireCompanyRecord(client, "job", companyId, { id: jobId }),
-    getJob(client, jobId),
-    getRootMakeMethod(client, jobId, companyId),
-    getTagsList(client, companyId, "operation")
+    api.production.getJob({ id: jobId }),
+    api.production.getRootMakeMethod({ jobId }),
+    api.shared.getTagsList({ table: "operation" })
   ]);
   if (job.error) {
     throw redirect(
@@ -97,10 +87,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (rootMethod.error) {
     return {
       notes: (job.data?.notes ?? {}) as JSONContent,
-      purchaseOrderLines: getJobPurchaseOrderLines(client, jobId),
+      purchaseOrderLines: api.production.getJobPurchaseOrderLines({ jobId }),
       materials: [],
       operations: [],
       makeMethod: null,
+      corrections: [],
       files: Promise.resolve([] as StorageItem[]),
       productionData: Promise.resolve({
         quantities: [],
@@ -113,15 +104,16 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const methodId = rootMethod.data.id;
 
-  const [materials, operations, makeMethod] = await Promise.all([
-    getJobMaterialsByMethodId(client, methodId),
-    getJobOperationsByMethodId(client, methodId),
-    getJobMakeMethodById(client, methodId, companyId)
+  const [materials, operations, makeMethod, corrections] = await Promise.all([
+    api.production.getJobMaterialsByMethodId({ jobMakeMethodId: methodId }),
+    api.production.getJobOperationsByMethodId({ jobMakeMethodId: methodId }),
+    api.production.getJobMakeMethodById({ jobMakeMethodId: methodId }),
+    getJobCorrections(client, methodId, companyId)
   ]);
 
   return {
     notes: (job.data?.notes ?? {}) as JSONContent,
-    purchaseOrderLines: getJobPurchaseOrderLines(client, jobId),
+    purchaseOrderLines: api.production.getJobPurchaseOrderLines({ jobId }),
     materials:
       materials?.data?.map((m) => ({
         ...m,
@@ -141,16 +133,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         workInstruction: o.workInstruction as JSONContent
       })) ?? [],
     makeMethod: makeMethod.data ?? null,
-    files: getJobDocumentsWithItemId(
-      client,
-      companyId,
-      job.data,
-      rootMethod.data.itemId
-    ),
-    productionData: getProductionDataByOperations(
-      client,
-      operations?.data?.map((o) => o.id) ?? []
-    ),
+    corrections: corrections.data ?? [],
+    files: api.production
+      .getJobDocumentsWithItemId({
+        job: job.data,
+        itemId: rootMethod.data.itemId
+      })
+      .then(dataOrThrow),
+    productionData: api.production
+      .getProductionDataByOperations({
+        jobOperationIds: operations?.data?.map((o) => o.id) ?? []
+      })
+      .then(dataOrThrow),
     tags: tags.data ?? []
   };
 }
@@ -161,7 +155,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { jobId } = input.params;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.production.updateJobDetails({
     ...input.data,
     id: jobId,
@@ -196,7 +190,8 @@ export default function JobDetailsRoute() {
     makeMethod,
     productionData,
     tags,
-    files
+    files,
+    corrections
   } = useLoaderData<typeof loader>();
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
@@ -250,6 +245,10 @@ export default function JobDetailsRoute() {
               // @ts-expect-error
               operations={operations}
             />
+            <JobCorrections
+              key={`corrections:${methodId}`}
+              corrections={corrections}
+            />
           </>
         )}
         <Suspense>
@@ -296,7 +295,7 @@ export default function JobDetailsRoute() {
         </DeferredFiles>
 
         <CadModel
-          isReadOnly={!permissions.can("update", "production")}
+          isReadOnly={!permissions.has({ "production.jobs": "Edit" })}
           metadata={{
             jobId: jobData?.job?.id ?? undefined,
             itemId: jobData?.job?.itemId ?? undefined

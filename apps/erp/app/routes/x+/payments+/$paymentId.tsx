@@ -2,12 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import type { FundingSource } from "@carbon/utils";
-import { fundingScopeOf, getErrorMessage, redirect } from "@carbon/utils";
+import { getErrorMessage } from "@carbon/utils/errors";
+import type { FundingSource } from "@carbon/utils/payment-funding";
+import { fundingScopeOf } from "@carbon/utils/payment-funding";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type {
   ActionFunctionArgs,
@@ -16,23 +20,21 @@ import type {
 } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { DocumentPage, DocumentSidebar } from "~/components/DocumentPage";
+import { DocumentForceDeleteBanner } from "~/components/ForceDelete/DocumentForceDelete";
 import {
   isPaymentLocked,
   paymentValidator
 } from "~/modules/invoicing/invoicing.models";
 import {
   checkDepositDocument,
-  getAvailableCreditsForParty,
-  getAvailableOnAccountCreditSources,
+  type getAvailableCreditsForParty,
   getDepositDocuments,
-  getInvoiceSettlements,
-  getOpenPurchaseInvoicesForSupplier,
-  getOpenReimbursementsForEmployee,
-  getOpenSalesInvoicesForCustomer,
+  getDocumentForceDeleteData,
+  type getOpenSalesInvoicesForCustomer,
   getPayment,
   getPaymentCurrencyConfiguration,
   getSettlementRelatedItems,
-  getStagedCreditsForPayment,
+  type getStagedCreditsForPayment,
   upsertPayment
 } from "~/modules/invoicing/invoicing.service";
 import {
@@ -41,8 +43,10 @@ import {
   PaymentApplyTable,
   PaymentDocuments,
   PaymentForm,
-  PaymentHeader
+  PaymentHeader,
+  PaymentPostingNotice
 } from "~/modules/invoicing/ui";
+import { getDatabaseClient } from "~/services/database.server";
 import { setCustomFields } from "~/utils/form";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
@@ -52,22 +56,28 @@ export const handle: Handle = {
   breadcrumb: detailBreadcrumb(
     { breadcrumb: msg`Payments`, to: path.to.payments },
     (data) => data?.payment?.paymentId
-  ),
-  module: "invoicing"
+  )
 };
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.payment?.paymentId, "Payment");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "invoicing"
+  const { client, companyId, userId, api } = await authorize(request, {
+    "invoicing.payments": "View"
   });
   const { paymentId } = params;
   if (!paymentId) throw notFound("Missing paymentId");
-  const [payment, applications] = await Promise.all([
-    getPayment(client, paymentId, companyId),
-    getInvoiceSettlements(client, companyId, paymentId)
+  const [payment, applications, forceDelete] = await Promise.all([
+    api.invoicing.getPayment({ id: paymentId }),
+    api.invoicing.getInvoiceSettlements({ paymentId }),
+    // The Admin force-delete override (`force-delete+`).
+    getDocumentForceDeleteData(getCarbonServiceRole(), getDatabaseClient(), {
+      companyId,
+      userId,
+      documentType: "payment",
+      documentId: paymentId
+    })
   ]);
   if (payment.error || !payment.data)
     throw redirect(
@@ -77,13 +87,18 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   try {
     if (applications.error) throw new Error(applications.error.message);
     const [configuration, depositDocuments] = await Promise.all([
-      getPaymentCurrencyConfiguration(
+      api.invoicing
+        .getPaymentCurrencyConfiguration({
+          currencyCode: payment.data.currencyCode
+        })
+        .then(dataOrThrow),
+      // The payment's own document stays listed even once it is closed.
+      getDepositDocuments(
         client,
         companyId,
-        payment.data.currencyCode
-      ),
-      // The payment's own document stays listed even once it is closed.
-      getDepositDocuments(client, companyId, [payment.data.salesOrderId])
+        [payment.data.salesOrderId],
+        [payment.data.purchaseOrderId]
+      )
     ]);
     let openInvoices: NonNullable<
       Awaited<ReturnType<typeof getOpenSalesInvoicesForCustomer>>["data"]
@@ -106,12 +121,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     // `stagedCredits` all stay empty — exactly what
     // `replaceInvoiceSettlements`' employee arm assumes.
     if (payment.data.status === "Draft" && payment.data.employeeId) {
-      const reimbursements = await getOpenReimbursementsForEmployee(
-        client,
-        companyId,
-        payment.data.employeeId,
-        payment.data.currencyCode
-      );
+      const reimbursements =
+        await api.invoicing.getOpenReimbursementsForEmployee({
+          employeeId: payment.data.employeeId,
+          currencyCode: payment.data.currencyCode
+        });
       if (reimbursements.error) throw reimbursements.error;
       openInvoices = (reimbursements.data ?? []).map((reimbursement) => ({
         id: reimbursement.id,
@@ -127,7 +141,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         status: "Posted",
         rentalAgreementIds: [],
         salesOrderIds: [],
-        customerContractIds: []
+        customerContractIds: [],
+        purchaseOrderIds: []
       }));
     } else if (payment.data.status === "Draft") {
       const isAR = Boolean(payment.data.customerId);
@@ -138,16 +153,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         Boolean(payment.data.customerId) === Boolean(payment.data.supplierId)
       )
         throw new Error("Payment requires exactly one customer or supplier");
-      if (isRefund) {
-        const memos = await getAvailableCreditsForParty(
-          client,
-          companyId,
-          isAR
+      if (isRefund && !fundingScopeOf(payment.data)) {
+        const memos = await api.invoicing.getAvailableCreditsForParty({
+          party: isAR
             ? { side: "sales", customerId: partyId }
             : { side: "purchase", supplierId: partyId },
-          paymentId,
-          payment.data.currencyCode
-        );
+          excludePaymentId: paymentId,
+          currencyCode: payment.data.currencyCode
+        });
         if (memos.error) throw memos.error;
         openInvoices = (memos.data ?? []).map((memo) => ({
           id: memo.id,
@@ -163,46 +176,37 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           status: "Posted",
           rentalAgreementIds: [],
           salesOrderIds: [],
-          customerContractIds: []
+          customerContractIds: [],
+          purchaseOrderIds: []
         }));
-      } else {
+      } else if (!isRefund) {
         const [invoices, credit, credits, staged] = await Promise.all([
           isAR
-            ? getOpenSalesInvoicesForCustomer(
-                client,
-                companyId,
-                partyId,
-                payment.data.currencyCode
-              )
-            : getOpenPurchaseInvoicesForSupplier(
-                client,
-                companyId,
-                partyId,
-                payment.data.currencyCode
-              ),
-          getAvailableOnAccountCreditSources(
-            client,
-            companyId,
-            isAR
+            ? api.invoicing.getOpenSalesInvoicesForCustomer({
+                customerId: partyId,
+                currencyCode: payment.data.currencyCode
+              })
+            : api.invoicing.getOpenPurchaseInvoicesForSupplier({
+                supplierId: partyId,
+                currencyCode: payment.data.currencyCode
+              }),
+          api.invoicing.getAvailableOnAccountCreditSources({
+            party: isAR
               ? { paymentType: "Receipt", customerId: partyId }
               : { paymentType: "Disbursement", supplierId: partyId },
-            payment.data.currencyCode
-          ),
-          getAvailableCreditsForParty(
-            client,
-            companyId,
-            isAR
+            currencyCode: payment.data.currencyCode
+          }),
+          api.invoicing.getAvailableCreditsForParty({
+            party: isAR
               ? { side: "sales", customerId: partyId }
               : { side: "purchase", supplierId: partyId },
+            excludePaymentId: paymentId,
+            currencyCode: payment.data.currencyCode
+          }),
+          api.invoicing.getStagedCreditsForPayment({
             paymentId,
-            payment.data.currencyCode
-          ),
-          getStagedCreditsForPayment(
-            client,
-            paymentId,
-            isAR ? "sales" : "purchase",
-            companyId
-          )
+            side: isAR ? "sales" : "purchase"
+          })
         ]);
         const loadError =
           invoices.error ?? credit.error ?? credits.error ?? staged.error;
@@ -228,7 +232,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
         targets: applications.data ?? [],
         appliedViaPaymentId: payment.data.id,
         appliedViaPaymentStaged: payment.data.status === "Draft"
-      })
+      }),
+      ...forceDelete
     };
   } catch (e) {
     throw redirect(
@@ -249,8 +254,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "invoicing"
+  const { client, companyId, userId, api } = await authorize(request, {
+    "invoicing.payments": "Edit"
   });
   const { paymentId } = params;
   if (!paymentId) throw notFound("Missing paymentId");
@@ -321,6 +326,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
 
+  if (formData.get("intent") === "post") {
+    const posted = await api.invoicing.postPayment({ paymentId });
+    return respond(request, posted).redirect(path.to.payment(paymentId), {
+      message: "Payment saved and posted",
+      onError: path.to.payment(paymentId)
+    });
+  }
+
   throw redirect(
     path.to.payment(paymentId),
     await flash(request, success("Payment updated"))
@@ -337,7 +350,10 @@ export default function PaymentDetailRoute() {
     currencyDecimals,
     availableCredits,
     stagedCredits,
-    depositDocuments
+    depositDocuments,
+    isAdmin,
+    forceDeleteApproval,
+    forceDeleteRequest
   } = useLoaderData<typeof loader>();
   const locked = isPaymentLocked(payment.status);
   const isReimbursement = Boolean(payment.employeeId);
@@ -347,10 +363,10 @@ export default function PaymentDetailRoute() {
   const isRefund =
     !isReimbursement &&
     (side === "sales") !== (payment.paymentType === "Receipt");
-  // A deposit receipt applies only to its own document's invoices; a deposit
-  // REFUND (a disbursement) targets memos and is not scoped.
-  const depositScope =
-    side === "sales" && !isRefund ? fundingScopeOf(payment) : null;
+  // Advances fund their document's invoices. Advance refunds consume the
+  // original payments; other refunds target memos without a document scope.
+  const isDepositRefund = isRefund && Boolean(fundingScopeOf(payment));
+  const depositScope = !isRefund ? fundingScopeOf(payment) : null;
   const paymentScope = depositScope && {
     ...depositScope,
     readableId:
@@ -375,6 +391,7 @@ export default function PaymentDetailRoute() {
     salesOrderId: payment.salesOrderId ?? "",
     rentalAgreementId: payment.rentalAgreementId ?? "",
     customerContractId: payment.customerContractId ?? "",
+    purchaseOrderId: payment.purchaseOrderId ?? "",
     status: payment.status ?? undefined
   };
 
@@ -392,6 +409,18 @@ export default function PaymentDetailRoute() {
         />
       }
     >
+      <DocumentForceDeleteBanner
+        documentType="payment"
+        documentId={payment.id}
+        readableId={payment.paymentId ?? payment.id}
+        status={payment.status ?? "Draft"}
+        forceDelete={{ isAdmin, forceDeleteApproval, forceDeleteRequest }}
+      />
+      <PaymentPostingNotice
+        status={payment.status}
+        postError={payment.postError}
+        hasApplications={applications.length > 0}
+      />
       <PaymentForm
         key={payment.id}
         initialValues={initialValues}
@@ -403,10 +432,12 @@ export default function PaymentDetailRoute() {
         paymentCurrency={payment.currencyCode}
         baseCurrency={baseCurrencyCode}
         isRefund={isRefund}
+        isDepositRefund={isDepositRefund}
+        isDeposit={Boolean(depositScope)}
         isReimbursement={isReimbursement}
       />
 
-      {!locked && (
+      {!locked && !isDepositRefund && (
         <PaymentApplyTable
           key={`${payment.id}:${side}:${payment.customerId ?? payment.supplierId ?? payment.employeeId}:${payment.currencyCode}:${payment.paymentType}`}
           isRefund={isRefund}
@@ -433,7 +464,8 @@ export default function PaymentDetailRoute() {
             status: inv.status,
             rentalAgreementIds: inv.rentalAgreementIds,
             salesOrderIds: inv.salesOrderIds,
-            customerContractIds: inv.customerContractIds
+            customerContractIds: inv.customerContractIds,
+            purchaseOrderIds: inv.purchaseOrderIds
           }))}
           existingApplications={applications.map((a) => ({
             targetSalesInvoiceId: a.targetSalesInvoiceId,

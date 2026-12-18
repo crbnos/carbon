@@ -20,7 +20,8 @@ import {
 import type { OnshapeOAuthIntegrationId } from "@carbon/ee/onshape/integration-id";
 import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape/integration-id";
 import type { Events } from "@carbon/lib/events";
-import { datetime } from "@carbon/utils";
+import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NonRetriableError, RetryAfterError } from "inngest";
 import { sql } from "kysely";
@@ -55,6 +56,8 @@ import {
   type SyncOnshapeDrawingInput,
   type SyncOnshapeElementInput
 } from "./onshape-sync-element";
+
+const logger = getLogger("jobs", "onshape-panel-assets");
 
 // The STEP models of an assembly push's child rows, exported onto the items
 // the push linked, and the drawing PDFs of the rows a push names: each drawing
@@ -151,7 +154,7 @@ async function readOrWarn<T>(
     return await withRateLimitRetry(read, label);
   } catch (error) {
     if (error instanceof RetryAfterError) throw error;
-    console.warn(`onshape-panel-assets: could not read ${label}`, error);
+    logger.warning("Could not read an Onshape element", { label, error });
     return null;
   }
 }
@@ -410,9 +413,9 @@ export const onshapePanelAssetExportFunction = inngest.createFunction(
         key: "'onshape-panel-asset-export-' + event.data.companyId",
         limit: EXPORTS_AT_ONCE
       }
-    ]
+    ],
+    triggers: { event: "carbon/onshape-panel-asset-export" }
   },
-  { event: "carbon/onshape-panel-asset-export" },
   async ({ event, step }) => {
     const carbon = getCarbonServiceRole();
     if (event.data.kind === "drawing") {
@@ -485,9 +488,9 @@ export const onshapePanelAssetBatchFunction = inngest.createFunction(
   {
     id: "onshape-panel-asset-batch",
     // Each export retries itself; a retry here replays the memoized invokes.
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/onshape-panel-asset-batch" }
   },
-  { event: "carbon/onshape-panel-asset-batch" },
   async ({ event, step }) => {
     const { companyId, userId } = event.data;
     const tasks: AssetTask[] = event.data.tasks;
@@ -520,10 +523,10 @@ export const onshapePanelAssetBatchFunction = inngest.createFunction(
         const task = batch[index]!;
         const counts = task.kind === "model" ? result.models : result.drawings;
         if (outcome.status === "rejected") {
-          console.error(
-            `onshape-panel-asset-batch: ${task.label} failed`,
-            outcome.reason
-          );
+          logger.error("Onshape panel asset export failed", {
+            label: task.label,
+            error: outcome.reason
+          });
           counts.failed++;
           result.consecutiveFailures++;
           continue;
@@ -561,9 +564,9 @@ export const onshapePanelAssetBatchFunction = inngest.createFunction(
               });
             } catch (error) {
               // Only an optimization: the next push exports it again.
-              console.warn(
-                `onshape-panel-asset-batch: could not record ${task.label}`,
-                error
+              logger.warning(
+                "Could not record an exported Onshape panel asset",
+                { label: task.label, error }
               );
             }
           });
@@ -585,9 +588,9 @@ export const onshapePanelAssetsFunction = inngest.createFunction(
       scope: "env",
       key: "'onshape-panel-assets-' + event.data.companyId",
       limit: 1
-    }
+    },
+    triggers: { event: "carbon/onshape-panel-assets" }
   },
-  { event: "carbon/onshape-panel-assets" },
   async ({ event, step }) => {
     const payload = payloadSchema.parse(event.data) as AssetsPayload;
     const carbon = getCarbonServiceRole();
@@ -725,7 +728,10 @@ export const onshapePanelAssetsFunction = inngest.createFunction(
           }
         });
       } catch (error) {
-        console.error(`onshape-panel-assets: batch ${index} failed`, error);
+        logger.error("Onshape panel asset batch failed", {
+          batch: index,
+          error
+        });
         result = {
           ...emptyBatchResult(consecutiveFailures + batch.length),
           models: {

@@ -39,7 +39,10 @@ export default async function ChangelogEntryPage(props: Params) {
         {formatChangelogDate(page.data.date)}
       </time>
 
-      <h1 style={{ viewTransitionName: `title-${slug}` }} className="m-0 mt-3 font-display text-ed-40 font-semibold leading-[1.12] tracking-[-0.025em] text-ed-ink">
+      <h1
+        style={{ viewTransitionName: `title-${slug}` }}
+        className="m-0 mt-3 font-display text-ed-40 font-semibold leading-[1.12] tracking-[-0.025em] text-ed-ink"
+      >
         {page.data.title}
       </h1>
 
@@ -52,7 +55,6 @@ export default async function ChangelogEntryPage(props: Params) {
       )}
 
       {page.data.image && (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={page.data.image}
           alt=""
@@ -85,7 +87,7 @@ export default async function ChangelogEntryPage(props: Params) {
 
 export function generateStaticParams() {
   return getChangelogEntries().map((entry) => ({
-    slug: entry.slugs[entry.slugs.length - 1],
+    slug: entry.slugs[entry.slugs.length - 1]
   }));
 }
 
@@ -99,6 +101,6 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
     ogTitle: page.data.title,
     description: page.data.description,
     path: page.url,
-    eyebrow: "Changelog",
+    eyebrow: "Changelog"
   });
 }

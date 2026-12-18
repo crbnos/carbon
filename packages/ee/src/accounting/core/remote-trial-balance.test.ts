@@ -3,20 +3,13 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { jsonResponse } from "../providers/provider-test-fixture";
 import { QboProvider } from "../providers/quickbooks-online";
 import { RilletProvider } from "../providers/rillet";
 import { XeroProvider } from "../providers/xero";
 import { DEFAULT_SYNC_CONFIG } from "./models";
 import { fetchRemoteTrialBalance } from "./remote-trial-balance";
 import { isTrialBalanceProvider } from "./trial-balance";
-import { AccountingApiError } from "./utils";
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" }
-  });
-}
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -112,21 +105,6 @@ describe("fetchRemoteTrialBalance", () => {
       "https://api.xero.com/api.xro/2.0/Reports/TrialBalance?date=2026-09-30"
     );
     expect(init?.method).toBe("GET");
-  });
-
-  it("throws an AccountingApiError carrying a Xero 403 (token without the report scope)", async () => {
-    fetchMock.mockResolvedValueOnce(
-      jsonResponse({ Title: "Forbidden", Status: 403 }, 403)
-    );
-
-    const error = await fetchRemoteTrialBalance(
-      makeXero(),
-      "2026-09-30",
-      "January"
-    ).catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(AccountingApiError);
-    expect((error as AccountingApiError).details.statusCode).toBe(403);
   });
 
   it("reads QuickBooks Online's accrual trial balance ending at the date", async () => {

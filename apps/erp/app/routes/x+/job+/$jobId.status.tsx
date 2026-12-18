@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -19,7 +20,9 @@ const statusForm = z.object({
     "In Progress",
     "Closed",
     "Cancelled"
-  ])
+  ]),
+  // Pause only: the person pausing confirmed the running timers it stops.
+  stopRunningTimers: z.literal("true").optional()
 });
 
 export async function action(args: ActionFunctionArgs) {
@@ -28,7 +31,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { jobId } = input.params;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
 
   switch (input.data.status) {
     case "Planned": {
@@ -39,8 +42,29 @@ export async function action(args: ActionFunctionArgs) {
         { message: "Job marked as planned" }
       );
     }
-    case "Paused":
-      return api.production.pauseJob({ jobId });
+    case "Paused": {
+      // pauseJob refuses an unconfirmed pause that would stop timers, as a
+      // conflict. Then list them, so the person sees whose work stops and
+      // confirms. Any other refusal is shown as it is.
+      const stopRunningTimers = input.data.stopRunningTimers === "true";
+      const pause = () => api.production.pauseJob({ jobId, stopRunningTimers });
+      const stopping = (timers: { jobOperationBatchId: string | null }[]) =>
+        timers.some((timer) => !timer.jobOperationBatchId);
+      let result = await pause();
+      if (stopRunningTimers || result.error?.category !== "conflict") {
+        return result;
+      }
+      let timers = await api.production.getJobRunningTimers({ jobId });
+      if (timers.error) return timers;
+      if (!stopping(timers.data)) {
+        // The timers it named stopped before they were listed: ask again.
+        result = await pause();
+        if (result.error?.category !== "conflict") return result;
+        timers = await api.production.getJobRunningTimers({ jobId });
+        if (timers.error) return timers;
+      }
+      return stopping(timers.data) ? { runningTimers: timers.data } : result;
+    }
     case "Ready":
       return api.production.resumeJob({ jobId });
     case "Draft":

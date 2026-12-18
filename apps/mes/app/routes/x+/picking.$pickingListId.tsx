@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
+import { PrintButton } from "@carbon/printing/ui";
 import type {
   TrackedEntityOption,
   TrackedEntityPickOrder,
@@ -39,6 +40,7 @@ import {
   TooltipTrigger,
   TrackedEntityPicker,
   toast,
+  useDisclosure,
   useViewport,
   VStack
 } from "@carbon/react";
@@ -62,21 +64,24 @@ import {
 } from "react-icons/lu";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Await, useFetcher, useLoaderData } from "react-router";
-import { Enumerable } from "~/components/Enumerable";
-import ItemThumbnail from "~/components/ItemThumbnail";
-import { MesAppBar } from "~/components/MesAppBar";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import { PickingListStatus } from "~/components/PickingListStatus";
-import { ShortPickModal } from "~/components/ShortPickModal";
-import type { PickingListRecommendation } from "~/services/inventory.service";
-import { getPickingListRecommendations } from "~/services/inventory.service";
-import { isPickingListLocked } from "~/services/models";
-import type { UnresolvedPickingListLine } from "~/services/picking.service";
-import { getPickingListForExecution } from "~/services/picking.service";
-import { useItems } from "~/stores";
-import type { Handle } from "~/utils/handle";
-import { recordMeta } from "~/utils/meta";
-import { path } from "~/utils/path";
+import { Enumerable } from "#/components/Enumerable";
+import ItemThumbnail from "#/components/ItemThumbnail";
+import { MesAppBar } from "#/components/MesAppBar";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import { PickingListStatus } from "#/components/PickingListStatus";
+import { PickScanSheet } from "#/components/PickScan/PickScanSheet";
+import { usePickScan } from "#/components/PickScan/usePickScan";
+import { ShortPickModal } from "#/components/ShortPickModal";
+import type { PickingListRecommendation } from "#/services/inventory.service";
+import { getPickingListRecommendations } from "#/services/inventory.service";
+import { isPickingListLocked } from "#/services/models";
+import type { UnresolvedPickingListLine } from "#/services/picking.service";
+import { getPickingListForExecution } from "#/services/picking.service";
+import type { LiveStorageUnit } from "#/services/types";
+import { useItems } from "#/stores";
+import type { Handle } from "#/utils/handle";
+import { recordMeta } from "#/utils/meta";
+import { path } from "#/utils/path";
 
 export const handle: Handle = {
   realtime: [
@@ -85,18 +90,40 @@ export const handle: Handle = {
       table: "pickingListLine",
       column: "pickingListId",
       param: "pickingListId"
+    },
+    {
+      table: "itemLedger",
+      filter: ({ data }) => {
+        const itemIds = [
+          ...new Set(
+            (data?.pickingList?.lines ?? [])
+              .map((line: { itemId?: string | null }) => line.itemId)
+              .filter((id: string | null | undefined): id is string => !!id)
+          )
+        ];
+        return itemIds.length ? `itemId=in.(${itemIds.join(",")})` : false;
+      }
     }
   ]
 };
+
+const itemIdOrder = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base"
+});
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.pickingList?.pickingListId, "Picking List");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {});
+  const { client, companyId } = await authorize(request, {});
   const pickingListId = params.pickingListId!;
 
-  const result = await getPickingListForExecution(client, pickingListId);
+  const result = await getPickingListForExecution(
+    client,
+    pickingListId,
+    companyId
+  );
 
   if (result.error || !result.data) {
     throw new Response("Picking list not found", { status: 404 });
@@ -156,6 +183,15 @@ export default function PickingExecutionRoute() {
       }
       groups.get(key)!.lines.push(line);
     }
+    for (const kit of groups.values()) {
+      kit.lines.sort((a, b) => {
+        const aId =
+          (a.item as { readableId?: string } | null)?.readableId ?? "";
+        const bId =
+          (b.item as { readableId?: string } | null)?.readableId ?? "";
+        return itemIdOrder.compare(aId, bId) || a.id.localeCompare(b.id);
+      });
+    }
     return Array.from(groups.values()).sort((a, b) => {
       const job = (a.jobReadableId ?? "").localeCompare(b.jobReadableId ?? "");
       if (job !== 0) return job;
@@ -175,8 +211,30 @@ export default function PickingExecutionRoute() {
 
   const completedCount = lines.filter((l) => isLineResolved(l)).length;
 
+  // A scanned serial or batch item opens its line's lot picker.
+  const trackedPickers = useRef(new Map<string, () => void>());
+  const registerPicker = (lineId: string, open: (() => void) | null) => {
+    if (open) trackedPickers.current.set(lineId, open);
+    else trackedPickers.current.delete(lineId);
+  };
+  const scan = usePickScan({
+    pickingListId: pickingList.id,
+    active: !isLocked,
+    onTracked: (lineId) => trackedPickers.current.get(lineId)?.()
+  });
+  const scannedBins = (() => {
+    if (scan.sheet?.kind !== "pick") return [];
+    const itemId = scan.sheet.result.item.id;
+    const byBin = new Map<string, LiveStorageUnit>();
+    for (const line of lines) {
+      if (line.itemId !== itemId) continue;
+      for (const bin of line.liveStorageUnits) byBin.set(bin.id ?? "", bin);
+    }
+    return [...byBin.values()];
+  })();
+
   return (
-    <div className="flex flex-col flex-1">
+    <div className="flex flex-col flex-1 min-h-0">
       <MesAppBar
         title={pickingList.pickingListId}
         subtitle={<Trans>Picking</Trans>}
@@ -198,6 +256,7 @@ export default function PickingExecutionRoute() {
             <PickingListControls
               pickingListId={pickingList.id}
               status={pickingList.status}
+              locationId={pickingList.locationId ?? undefined}
             />
           </div>
         </header>
@@ -206,6 +265,11 @@ export default function PickingExecutionRoute() {
       <div className="flex-1 min-h-0 w-full overflow-y-auto scrollbar-thin scrollbar-thumb-accent scrollbar-track-transparent p-4 max-md:pb-28">
         <div className="w-full max-w-5xl mx-auto pb-16">
           <VStack spacing={4} className="w-full">
+            {!isLocked && (
+              <p className="w-full text-center text-sm text-muted-foreground">
+                <Trans>Scan any item on the list to pick it.</Trans>
+              </p>
+            )}
             {kits.map((kit, index) => (
               <PickingKitCard
                 key={kit.key}
@@ -215,6 +279,7 @@ export default function PickingExecutionRoute() {
                 pickingListId={pickingList.id}
                 isLocked={isLocked}
                 recommendations={recommendations}
+                registerPicker={registerPicker}
               />
             ))}
           </VStack>
@@ -232,12 +297,20 @@ export default function PickingExecutionRoute() {
           <PickingListControls
             pickingListId={pickingList.id}
             status={pickingList.status}
+            locationId={pickingList.locationId ?? undefined}
             size="lg"
             finishVariant="primary"
             className="min-w-0 flex-1 [&_button]:w-full [&_button]:h-12"
           />
         </div>
       )}
+      <PickScanSheet
+        sheet={scan.sheet}
+        bins={scannedBins}
+        isConfirming={scan.isConfirming}
+        onConfirm={scan.confirm}
+        onDismiss={scan.dismiss}
+      />
     </div>
   );
 }
@@ -253,12 +326,14 @@ type FinishStatusResponse = {
 function PickingListControls({
   pickingListId,
   status,
+  locationId,
   size = "md",
   finishVariant = "secondary",
   className
 }: {
   pickingListId: string;
   status: string;
+  locationId: string | undefined;
   size?: "md" | "lg";
   finishVariant?: "primary" | "secondary";
   className?: string;
@@ -268,16 +343,18 @@ function PickingListControls({
   const [acknowledgeLines, setAcknowledgeLines] = useState<
     UnresolvedPickingListLine[] | null
   >(null);
+  const [isAcknowledgeOpen, setIsAcknowledgeOpen] = useState(false);
 
   useEffect(() => {
     if (!fetcher.data) return;
     // 'warn' policy → server asks the operator to confirm the shortfall.
     if (fetcher.data.needsAcknowledgement && fetcher.data.unresolvedLines) {
       setAcknowledgeLines(fetcher.data.unresolvedLines);
+      setIsAcknowledgeOpen(true);
       return;
     }
     if (fetcher.data.success === true) {
-      setAcknowledgeLines(null);
+      setIsAcknowledgeOpen(false);
       return;
     }
     if (fetcher.data.success === false) {
@@ -304,11 +381,36 @@ function PickingListControls({
     });
   };
 
-  if (isPickingListLocked(status)) return null;
+  // Travelers can be reprinted after the list finishes; a cancelled list has
+  // no units to travel with.
+  const printTravelers =
+    status === "Cancelled" ? null : (
+      <PrintButton
+        sourceDocument="PickingList"
+        sourceDocumentId={pickingListId}
+        locationId={locationId}
+        context="inventory"
+        size={size}
+        label={<Trans>Print travelers</Trans>}
+        fileRoutes={{
+          pdf: path.to.file.pickingListTravelersPdf,
+          zpl: path.to.file.pickingListTravelersZpl
+        }}
+      />
+    );
+
+  if (isPickingListLocked(status)) {
+    return printTravelers ? (
+      <HStack spacing={2} className={className}>
+        {printTravelers}
+      </HStack>
+    ) : null;
+  }
 
   return (
     <>
       <HStack spacing={2} className={className}>
+        {printTravelers}
         {status === "Draft" && (
           <Button
             size={size}
@@ -335,9 +437,10 @@ function PickingListControls({
       </HStack>
       {acknowledgeLines && (
         <IncompletePickAcknowledgeModal
+          open={isAcknowledgeOpen}
           lines={acknowledgeLines}
           isSubmitting={isSubmitting}
-          onCancel={() => setAcknowledgeLines(null)}
+          onCancel={() => setIsAcknowledgeOpen(false)}
           onAcknowledge={() => setStatus("Completed", true)}
         />
       )}
@@ -349,11 +452,13 @@ function PickingListControls({
 // policy: lists the still-unpicked material and lets the operator acknowledge &
 // finish (which flags the list Partial) or back out and keep picking.
 function IncompletePickAcknowledgeModal({
+  open,
   lines,
   isSubmitting,
   onCancel,
   onAcknowledge
 }: {
+  open: boolean;
   lines: UnresolvedPickingListLine[];
   isSubmitting: boolean;
   onCancel: () => void;
@@ -361,7 +466,7 @@ function IncompletePickAcknowledgeModal({
 }) {
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}
@@ -435,7 +540,8 @@ function PickingKitCard({
   status,
   pickingListId,
   isLocked,
-  recommendations
+  recommendations,
+  registerPicker
 }: {
   kit: Kit;
   lineNumbers: Map<string, number>;
@@ -444,6 +550,7 @@ function PickingKitCard({
   pickingListId: string;
   isLocked: boolean;
   recommendations: RecommendationsPromise;
+  registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
   const totalToPick = kit.lines.reduce(
     (sum, l) => sum + Number(l.quantityToPick ?? 0),
@@ -492,6 +599,7 @@ function PickingKitCard({
               isLast={index === kit.lines.length - 1}
               isLocked={isLocked}
               recommendations={recommendations}
+              registerPicker={registerPicker}
             />
           ))}
         </div>
@@ -506,7 +614,8 @@ function PickLineItem({
   pickingListId,
   isLast,
   isLocked,
-  recommendations
+  recommendations,
+  registerPicker
 }: {
   line: Line;
   lineNumber?: number;
@@ -514,13 +623,14 @@ function PickLineItem({
   isLast: boolean;
   isLocked: boolean;
   recommendations: RecommendationsPromise;
+  registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
   const { t } = useLingui();
   const [items] = useItems();
   const fetcher = useFetcher<{ success: boolean; message?: string }>();
   const isSubmitting = fetcher.state !== "idle";
-  const [shortOpen, setShortOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const shortModal = useDisclosure();
+  const picker = useDisclosure();
   const trackedFetcher = useFetcher<{
     entities: TrackedEntityOption[];
     trackingType: "Serial" | "Batch";
@@ -619,11 +729,10 @@ function PickLineItem({
     const n = Number(line.quantityToPick ?? 0) / (perAssembly * factor);
     return Number.isInteger(n) ? n : null;
   })();
-  const source = (line.storageUnit as { name?: string } | null)?.name;
-  const availableQuantity = Number(
-    (line as { availableQuantity?: number }).availableQuantity ?? 0
+  const liveStorageUnits = line.liveStorageUnits.filter(
+    (unit) => unit.quantity > 0
   );
-  const isShortStock = availableQuantity <= 0;
+  const isShortStock = liveStorageUnits.length === 0;
   const quantityToPick = Number(line.quantityToPick ?? 0);
   const quantityPicked = Number(line.quantityPicked ?? 0);
   const isTracked =
@@ -640,6 +749,12 @@ function PickLineItem({
   ).filter((t) => Number(t.quantityPicked ?? 0) > 0);
 
   const isFullyPicked = quantityToPick > 0 && quantityPicked >= quantityToPick;
+  // Once picked, the stock is at lineside and its warehouse bin may be empty:
+  // the line then names the bin it was picked from.
+  const pickedFrom =
+    quantityPicked > 0
+      ? (line.storageUnit as { name?: string } | null)?.name
+      : undefined;
   const isShort = line.status === "Short";
   const isCancelled = line.status === "Cancelled";
   const isResolved = isFullyPicked || isShort || isCancelled;
@@ -660,7 +775,7 @@ function PickLineItem({
   };
 
   const openPicker = () => {
-    setPickerOpen(true);
+    picker.onOpen();
     trackedFetcher.load(path.to.pickingTracked(pickingListId, line.id));
   };
 
@@ -681,7 +796,7 @@ function PickLineItem({
       method: "post",
       action: path.to.pickingTracked(pickingListId, line.id)
     });
-    setPickerOpen(false);
+    picker.onClose();
   };
 
   const unpickTracked = (trackedEntityId: string) => {
@@ -742,6 +857,11 @@ function PickLineItem({
   return (
     <div
       role="listitem"
+      ref={
+        isTracked && !isLocked
+          ? (element) => registerPicker(line.id, element ? openPicker : null)
+          : undefined
+      }
       className={cn(
         "flex flex-col gap-4 p-4 border-b transition-opacity duration-150",
         "sm:flex-row sm:items-center sm:justify-between sm:gap-6",
@@ -761,11 +881,11 @@ function PickLineItem({
           <div className="shrink-0 max-md:[&>*]:size-11 max-md:[&_svg]:size-7">
             <ItemThumbnail
               size="xl"
-              thumbnailPath={null}
+              thumbnailPath={item?.thumbnailPath}
               type={(item?.type as "Part") ?? "Part"}
             />
           </div>
-          <VStack spacing={1} className="min-w-0">
+          <VStack spacing={1} className="min-w-0 [&>*]:max-w-full">
             <p className="w-full text-base font-medium md:truncate max-md:line-clamp-2">
               {itemName}
             </p>
@@ -804,11 +924,19 @@ function PickLineItem({
         ref={controlsRef}
         className="flex items-center justify-end gap-3 sm:gap-6 sm:shrink-0"
       >
-        {source ? (
-          <div className="text-base font-medium whitespace-nowrap">
-            {source}
-          </div>
-        ) : isShortStock && !isFullyPicked ? (
+        <div className="flex flex-wrap justify-end gap-x-2 text-base font-medium">
+          {isFullyPicked && pickedFrom
+            ? pickedFrom
+            : liveStorageUnits.length > 0
+              ? liveStorageUnits.map((unit, index) => (
+                  <span key={unit.id ?? `unassigned-${index}`}>
+                    {unit.name ?? t`Location not known`}
+                    {liveStorageUnits.length > 1 ? ` (${unit.quantity})` : ""}
+                  </span>
+                ))
+              : (pickedFrom ?? <Trans>Location not known</Trans>)}
+        </div>
+        {isShortStock && !isFullyPicked ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Badge
@@ -927,10 +1055,23 @@ function PickLineItem({
           </Button>
         ) : (
           <HStack spacing={1} className="flex-1 justify-end sm:flex-none">
+            {quantityPicked > 0 && (
+              <Button
+                size="lg"
+                variant="secondary"
+                leftIcon={<LuUndo2 />}
+                onClick={() => pick(0)}
+                isDisabled={isSubmitting}
+                className="flex-1 sm:flex-none max-md:h-12"
+                aria-label={t`Unpick ${itemName}`}
+              >
+                <Trans>Unpick</Trans>
+              </Button>
+            )}
             <Button
               size="lg"
               variant="secondary"
-              onClick={() => setShortOpen(true)}
+              onClick={shortModal.onOpen}
               isDisabled={isSubmitting}
               className="flex-1 sm:flex-none max-md:h-12"
               aria-label={t`Mark ${itemName} short`}
@@ -952,39 +1093,31 @@ function PickLineItem({
         )}
       </div>
 
-      {shortOpen && (
-        <ShortPickModal
-          pickingListId={pickingListId}
-          lineId={line.id}
-          itemName={itemName}
-          quantityToPick={quantityToPick}
-          quantityPicked={quantityPicked}
-          unitOfMeasureCode={unitOfMeasureCode}
-          onClose={() => setShortOpen(false)}
-        />
-      )}
+      <ShortPickModal
+        open={shortModal.isOpen}
+        pickingListId={pickingListId}
+        lineId={line.id}
+        itemName={itemName}
+        quantityToPick={quantityToPick}
+        quantityPicked={quantityPicked}
+        unitOfMeasureCode={unitOfMeasureCode}
+        onClose={shortModal.onClose}
+      />
 
-      {pickerOpen && (
-        <TrackedEntityPicker
-          size="lg"
-          trackingType={
-            item?.itemTrackingType === "Serial" ? "Serial" : "Batch"
-          }
-          entities={trackedFetcher.data?.entities ?? []}
-          quantityRequired={Math.max(0, quantityToPick - quantityPicked)}
-          title={`Pick ${itemName}`}
-          description="Choose a lot to pick — expiring/oldest first."
-          nearExpiryWarningDays={
-            trackedFetcher.data?.nearExpiryWarningDays ?? 0
-          }
-          expiredEntityPolicy={
-            trackedFetcher.data?.expiredEntityPolicy ?? "Warn"
-          }
-          defaultOrder={trackedFetcher.data?.defaultOrder}
-          onSelect={pickTracked}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
+      <TrackedEntityPicker
+        open={picker.isOpen}
+        size="lg"
+        trackingType={item?.itemTrackingType === "Serial" ? "Serial" : "Batch"}
+        entities={trackedFetcher.data?.entities ?? []}
+        quantityRequired={Math.max(0, quantityToPick - quantityPicked)}
+        title={`Pick ${itemName}`}
+        description="Choose a lot to pick — expiring/oldest first."
+        nearExpiryWarningDays={trackedFetcher.data?.nearExpiryWarningDays ?? 0}
+        expiredEntityPolicy={trackedFetcher.data?.expiredEntityPolicy ?? "Warn"}
+        defaultOrder={trackedFetcher.data?.defaultOrder}
+        onSelect={pickTracked}
+        onClose={picker.onClose}
+      />
     </div>
   );
 }

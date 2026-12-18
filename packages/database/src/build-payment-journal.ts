@@ -6,14 +6,18 @@
 // Cash/sourceAmount are document currency. Control, relief, carrying remainders,
 // and the persisted per-application realized FX snapshots are company base.
 
-import { assertExchangeRate, toBaseAmount } from "./accounting-currency.ts";
 import {
-  CUSTOMER_DEPOSIT_APPLIED_DESCRIPTION,
-  CUSTOMER_DEPOSIT_DESCRIPTION,
+  assertCurrencyDecimals,
+  assertExchangeRate,
+  toBaseAmount
+} from "./accounting-currency.ts";
+import {
+  depositAppliedDescription,
+  depositDescription,
   onAccountCreditDescription
 } from "./accounting-posting.ts";
 import { accountTypeFromClass, credit, debit } from "./ledger.ts";
-import { assertBalanced, EPSILON, round } from "./precision.ts";
+import { assertBalanced, EPSILON, round, SCALE } from "./precision.ts";
 
 export interface PaymentJournalLine {
   accountId: string;
@@ -28,6 +32,7 @@ export interface PaymentJournalLine {
 }
 
 export interface PaymentJournalApplicationInput {
+  targetPaymentId?: string | null;
   targetMemoId?: string | null;
   targetSalesInvoiceId?: string | null;
   targetPurchaseInvoiceId?: string | null;
@@ -43,9 +48,10 @@ export interface PaymentJournalApplicationInput {
   /** Original booked control accounts, resolved by the locked posting driver. */
   targetControlAccountId?: string;
   sourceControlAccountId?: string;
-  /** The prior credit was booked as a customer deposit — a liability on the
-   *  prepayment account — rather than on-account receivable credit, so its
-   *  release debits a liability and is described as a deposit release. The
+  /** The prior credit was booked as a deposit — a customer deposit, a liability
+   *  on the prepayment account, or a supplier prepayment, an asset on the
+   *  supplier prepayment account — rather than on-account control credit, so
+   *  its release moves that account and is described as a deposit release. The
    *  driver reads this off the source's own journal line, never off today's
    *  defaults. */
   sourceIsDeposit?: boolean;
@@ -63,13 +69,32 @@ export interface PaymentJournalAccounts {
   writeOffAccountId: string | null;
   fxGainAccountId: string | null;
   fxLossAccountId: string | null;
+  /** The FX gain account's glAccountClass. Signs the Realized FX Gain line by
+   *  the account's natural balance, so one account set as both FX defaults
+   *  reads each line on its side. Falls back to "revenue" when absent. */
+  fxGainAccountClass?: string | null;
+  /** The FX loss account's glAccountClass, as `fxGainAccountClass` for the
+   *  Realized FX Loss line. Falls back to "expense" when absent. */
+  fxLossAccountClass?: string | null;
+  /** Takes the difference an application leaves at equal source and target
+   *  rates: cash in whole cents against a carrying value with more decimals.
+   *  An account of any class; the caller refuses a control, prepayment or
+   *  bank account. Null only for a caller whose applications can leave no
+   *  such difference; the build refuses one that does. */
+  roundingAccountId: string | null;
+  /** The rounding account's glAccountClass. Signs the Rounding line by the
+   *  account's natural balance, as `discountAccountClass` signs the discount
+   *  line. Required when the journal books a Rounding line. */
+  roundingAccountClass?: string | null;
 }
 
-// A fee withheld by a payment processor BEFORE the cash reaches the bank (e.g.
-// Stripe Connect's per-charge commission) — never a fee billed separately. The
-// caller resolves the account (a per-integration override or the company's
-// service-charge default) and converts nothing; `amount` is in the payment's
-// own currency, same as `totalAmount`, and gets the same exchangeRate applied.
+/**
+ * A fee withheld by a payment processor BEFORE the cash reaches the bank (e.g.
+ * Stripe Connect's per-charge commission) — never a fee billed separately. The
+ * caller resolves the account (a per-integration override or the company's
+ * service-charge default) and converts nothing; `amount` is in the payment's
+ * own currency, same as `totalAmount`, and gets the same exchangeRate applied.
+ */
 export interface PaymentJournalFeeInput {
   amount: number;
   accountId: string;
@@ -93,29 +118,65 @@ export interface BuildPaymentJournalInput {
   totalAmount: number;
   exchangeRate: number;
   bankAccount: string;
+  /** The class of `bankAccount`: Asset for a bank or cash account, Liability
+   *  for a credit card. Defaults to Asset. */
+  bankAccountClass?: "Asset" | "Liability";
   // Resolved once by the driver (nanoid) so this stays pure.
   journalLineReference: string;
   applications: PaymentJournalApplicationInput[];
   /** Authoritative unused current-cash carrying remainder from funding allocation. */
   newOnAccountBase: number;
+  /** The payment currency's `currency.decimalPlaces`; its targets share the
+   *  currency. Bounds the difference an equal-rate application books as
+   *  rounding. */
+  currencyDecimals: number;
   accounts: PaymentJournalAccounts;
   fee?: PaymentJournalFeeInput;
-  /** A customer deposit: the payment references a sales order or rental
-   *  agreement. Its unapplied cash is a liability on `depositAccountId`
-   *  (Customer Prepayments) instead of on-account receivable credit, and a
-   *  Disbursement carrying the same reference refunds it from that account.
-   *  Ignored for supplier payments; applications are unaffected. */
+  /** A deposit: the payment references a document. A customer payment with a
+   *  sales order, rental agreement or contract holds its unapplied cash as a
+   *  liability on `depositAccountId` (Customer Prepayments); a supplier payment
+   *  with a purchase order holds it as an asset there (Supplier Prepayments).
+   *  Neither is on-account control credit. A refund releases its original
+   *  advances through payment-target applications, never a new unapplied leg. */
   isDeposit?: boolean;
   depositAccountId?: string | null;
+  /** Historical customer refunds predate explicit advance-consumption applications. */
+  legacyCustomerDepositRefund?: boolean;
 }
 
 export interface BuildPaymentJournalResult {
   lines: PaymentJournalLine[];
   // Running debit(+)/credit(−) balance; ~0 for a balanced entry.
   signedDebitTotal: number;
-  // Accumulated realized FX in base currency (+gain / −loss). Mirrors the sum of
-  // the applications' stored fxGainLossAmount.
+  /** Realized FX in base currency (+gain / −loss), booked as one Realized FX
+   *  Gain or Loss line: the stored `fxGainLossAmount` of every application
+   *  that is not rounding (`isRoundingDifference`). A deposit refund computes
+   *  it from gross cash and the refunded carrying value instead. */
   totalFxImpact: number;
+  /** Rounding in base currency (+gain / −loss), booked as one Rounding line:
+   *  the stored `fxGainLossAmount` of every application at equal source and
+   *  target rates, within half a minor unit of the currency at that rate. */
+  totalRoundingImpact: number;
+}
+
+/**
+ * At equal rates no exchange moved: the stored difference is the cash's
+ * rounding to whole minor units against a carrying value with more decimals.
+ * That is at most half a minor unit at the rate, plus one base step for the
+ * conversions' own rounding. A larger difference, or any difference between
+ * two rates, is FX. Rates compare exactly: a weak base currency has tiny
+ * rates, so a tolerance would hide a real rate change.
+ */
+function isRoundingDifference(
+  app: PaymentJournalApplicationInput,
+  currencyDecimals: number
+): boolean {
+  if (app.sourceExchangeRate !== app.targetExchangeRate) return false;
+  const limit =
+    (0.5 * 10 ** -currencyDecimals) / app.sourceExchangeRate +
+    10 ** -SCALE +
+    EPSILON;
+  return Math.abs(app.fxGainLossAmount) <= limit;
 }
 
 function nonnegative(value: number, label: string): number {
@@ -143,10 +204,14 @@ export function buildPaymentJournal(
     fee,
     depositAccountId
   } = input;
-  const isDeposit = isAR && Boolean(input.isDeposit);
+  const isDeposit = Boolean(input.isDeposit);
+  // A customer deposit is money owed back (liability); a supplier prepayment
+  // is goods owed to us (asset).
+  const depositType = isAR ? "liability" : "asset";
   if (!accounts.controlAccountId) {
     throw new Error("Missing control account default");
   }
+  assertCurrencyDecimals(input.currencyDecimals);
   const grossBase = toBaseAmount(
     nonnegative(totalAmount, "Payment amount"),
     exchangeRate
@@ -195,7 +260,7 @@ export function buildPaymentJournal(
   };
   push(
     cashIn ? "debit" : "credit",
-    "asset",
+    accountTypeFromClass(input.bankAccountClass ?? "Asset"),
     round(grossBase - feeBase),
     bankAccount,
     "Bank / Cash"
@@ -209,7 +274,29 @@ export function buildPaymentJournal(
       fee.description ?? "Payment Processing Fee"
     );
   }
+  const legacyCustomerDepositRefund =
+    input.legacyCustomerDepositRefund ?? false;
+  if (
+    legacyCustomerDepositRefund &&
+    (!isAR ||
+      !isDeposit ||
+      cashIn ||
+      isReimbursement ||
+      applications.some((application) => application.targetPaymentId))
+  ) {
+    throw new Error(
+      "Only historical customer deposit refunds may use legacy reconstruction"
+    );
+  }
+  const isDepositRefund =
+    isDeposit &&
+    !isReimbursement &&
+    cashIn !== isAR &&
+    !legacyCustomerDepositRefund;
+  let refundedPrincipal = 0;
+  let refundedCarrying = 0;
   let totalFxImpact = 0;
+  let totalRoundingImpact = 0;
   let currentCashReleased = 0;
   let currentDocumentReleased = 0;
   const priorCreditReleased = new Map<
@@ -217,6 +304,41 @@ export function buildPaymentJournal(
     { amount: number; isDeposit: boolean }
   >();
   for (const app of applications) {
+    if (isDepositRefund) {
+      if (
+        !app.targetPaymentId ||
+        app.sourcePaymentId !== app.targetPaymentId ||
+        app.targetPaymentId === paymentId ||
+        !app.sourceControlAccountId ||
+        !app.sourceIsDeposit ||
+        app.targetSalesInvoiceId ||
+        app.targetPurchaseInvoiceId ||
+        app.targetMemoId ||
+        app.targetReimbursementId ||
+        app.discountAmount !== 0 ||
+        app.writeOffAmount !== 0 ||
+        app.fxGainLossAmount !== 0 ||
+        app.sourceExchangeRate !== app.targetExchangeRate
+      )
+        throw new Error("Deposit refunds must consume their original advances");
+      assertExchangeRate(app.sourceExchangeRate);
+      refundedPrincipal += nonnegative(app.sourceAmount, "Refund principal");
+      const carrying = nonnegative(app.appliedAmount, "Refund carrying value");
+      if (app.sourceAmount === 0 && carrying !== 0)
+        throw new Error("Zero refund principal cannot release carrying value");
+      refundedCarrying += carrying;
+      push(
+        cashIn ? "credit" : "debit",
+        depositType,
+        carrying,
+        app.sourceControlAccountId,
+        depositAppliedDescription(isAR),
+        app.targetPaymentId
+      );
+      continue;
+    }
+    if (app.targetPaymentId)
+      throw new Error("Only deposit refunds can target payments");
     const isRefund = !isReimbursement && cashIn !== isAR;
     const target = isReimbursement
       ? app.targetReimbursementId
@@ -273,7 +395,7 @@ export function buildPaymentJournal(
     if (app.sourcePaymentId) {
       const sourceAccount =
         app.sourceControlAccountId ?? accounts.controlAccountId;
-      const sourceIsDeposit = isAR && Boolean(app.sourceIsDeposit);
+      const sourceIsDeposit = Boolean(app.sourceIsDeposit);
       const released = priorCreditReleased.get(sourceAccount);
       if (released && released.isDeposit !== sourceIsDeposit) {
         throw new Error(
@@ -321,30 +443,45 @@ export function buildPaymentJournal(
       isAR ? "Bad Debt Expense" : "Vendor Write-Off Income",
       target
     );
-    totalFxImpact += app.fxGainLossAmount;
+    if (isRoundingDifference(app, input.currencyDecimals)) {
+      totalRoundingImpact += app.fxGainLossAmount;
+    } else {
+      totalFxImpact += app.fxGainLossAmount;
+    }
   }
   if (currentDocumentReleased > totalAmount + EPSILON) {
     throw new Error("Applications exceed current document cash");
   }
-  assertBalanced(
-    grossBase,
-    round(currentCashReleased + newOnAccountBase),
-    EPSILON,
-    "Current payment funding"
-  );
-  // Unapplied cash. A deposit is the customer's money held against a document,
-  // so a Receipt books it as a liability on the prepayment account and a
-  // Disbursement carrying the same reference refunds it from there — the same
-  // two-direction leg the on-account credit below is, on a different account.
-  if (isDeposit) {
+  if (isDepositRefund) {
+    assertBalanced(
+      refundedPrincipal,
+      totalAmount,
+      EPSILON,
+      "Deposit refund principal"
+    );
+    if (newOnAccountBase !== 0)
+      throw new Error("Deposit refund cannot leave unapplied cash");
+    totalFxImpact = cashIn
+      ? round(grossBase - refundedCarrying)
+      : round(refundedCarrying - grossBase);
+  } else {
+    assertBalanced(
+      grossBase,
+      round(currentCashReleased + newOnAccountBase),
+      EPSILON,
+      "Current payment funding"
+    );
+  }
+  // Refunds release original advances above and cannot create new credit.
+  if (!isDepositRefund && isDeposit) {
     push(
       cashIn ? "credit" : "debit",
-      "liability",
+      depositType,
       newOnAccountBase,
       depositAccountId ?? null,
-      CUSTOMER_DEPOSIT_DESCRIPTION
+      depositDescription(isAR)
     );
-  } else {
+  } else if (!isDepositRefund) {
     push(
       cashIn ? "credit" : "debit",
       isAR ? "asset" : "liability",
@@ -356,11 +493,11 @@ export function buildPaymentJournal(
   for (const [accountId, released] of priorCreditReleased) {
     push(
       cashIn ? "debit" : "credit",
-      released.isDeposit ? "liability" : isAR ? "asset" : "liability",
+      released.isDeposit ? depositType : isAR ? "asset" : "liability",
       released.amount,
       accountId,
       released.isDeposit
-        ? CUSTOMER_DEPOSIT_APPLIED_DESCRIPTION
+        ? depositAppliedDescription(isAR)
         : `${isAR ? "Accounts Receivable" : "Accounts Payable"} (credit applied)`
     );
   }
@@ -368,7 +505,9 @@ export function buildPaymentJournal(
   if (totalFxImpact > 0) {
     push(
       "credit",
-      "revenue",
+      accounts.fxGainAccountClass
+        ? accountTypeFromClass(accounts.fxGainAccountClass)
+        : "revenue",
       totalFxImpact,
       accounts.fxGainAccountId,
       "Realized FX Gain"
@@ -376,10 +515,30 @@ export function buildPaymentJournal(
   } else if (totalFxImpact < 0) {
     push(
       "debit",
-      "expense",
+      accounts.fxLossAccountClass
+        ? accountTypeFromClass(accounts.fxLossAccountClass)
+        : "expense",
       -totalFxImpact,
       accounts.fxLossAccountId,
       "Realized FX Loss"
+    );
+  }
+  totalRoundingImpact = round(totalRoundingImpact);
+  if (totalRoundingImpact !== 0) {
+    if (!accounts.roundingAccountId) {
+      throw new Error("Set a Rounding Account in the account defaults first.");
+    }
+    if (!accounts.roundingAccountClass) {
+      throw new Error(
+        "Set an account of this company group as the Rounding Account in Account Defaults."
+      );
+    }
+    push(
+      totalRoundingImpact > 0 ? "credit" : "debit",
+      accountTypeFromClass(accounts.roundingAccountClass),
+      Math.abs(totalRoundingImpact),
+      accounts.roundingAccountId,
+      "Rounding"
     );
   }
   assertBalanced(
@@ -388,5 +547,5 @@ export function buildPaymentJournal(
     EPSILON,
     "Payment journal (base currency)"
   );
-  return { lines, signedDebitTotal, totalFxImpact };
+  return { lines, signedDebitTotal, totalFxImpact, totalRoundingImpact };
 }

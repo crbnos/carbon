@@ -16,7 +16,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { formatDateTime } from "@carbon/utils";
+import { formatDateTime } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
@@ -65,6 +65,7 @@ const ChangeNoticeHeader = () => {
   const approvalFetcher = useFetcher<unknown>();
   const [approvalDecision, setApprovalDecision] =
     useState<ApprovalDecision | null>(null);
+  const approvalModal = useDisclosure();
   const deleteModal = useDisclosure();
   const cancelModal = useDisclosure();
 
@@ -130,7 +131,7 @@ const ChangeNoticeHeader = () => {
         <DropdownMenuItem
           disabled={
             statusFetcher.state !== "idle" ||
-            !permissions.can("update", "parts")
+            !permissions.has({ "parts.changeNotices": "Edit" })
           }
           onClick={() => {
             statusFetcher.submit(
@@ -152,7 +153,7 @@ const ChangeNoticeHeader = () => {
         <DropdownMenuItem
           disabled={
             statusFetcher.state !== "idle" ||
-            !permissions.can("update", "parts")
+            !permissions.has({ "parts.changeNotices": "Edit" })
           }
           onClick={() => {
             statusFetcher.submit(
@@ -176,7 +177,8 @@ const ChangeNoticeHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         destructive
         disabled={
-          !permissions.can("delete", "parts") || !permissions.is("employee")
+          !permissions.has({ "parts.changeNotices": "Full" }) ||
+          !permissions.is("employee")
         }
         onClick={deleteModal.onOpen}
       >
@@ -208,7 +210,9 @@ const ChangeNoticeHeader = () => {
                 <Button
                   leftIcon={<LuCircleStop />}
                   variant="secondary"
-                  isDisabled={!permissions.can("update", "parts")}
+                  isDisabled={
+                    !permissions.has({ "parts.changeNotices": "Edit" })
+                  }
                   onClick={cancelModal.onOpen}
                 >
                   {t`Cancel`}
@@ -226,7 +230,10 @@ const ChangeNoticeHeader = () => {
                     leftIcon={<LuCheckCheck />}
                     variant="primary"
                     isDisabled={approvalFetcher.state !== "idle"}
-                    onClick={() => setApprovalDecision("Approved")}
+                    onClick={() => {
+                      setApprovalDecision("Approved");
+                      approvalModal.onOpen();
+                    }}
                   >
                     {t`Approve`}
                   </Button>
@@ -236,7 +243,10 @@ const ChangeNoticeHeader = () => {
                     leftIcon={<LuX />}
                     variant="destructive"
                     isDisabled={approvalFetcher.state !== "idle"}
-                    onClick={() => setApprovalDecision("Rejected")}
+                    onClick={() => {
+                      setApprovalDecision("Rejected");
+                      approvalModal.onOpen();
+                    }}
                   >
                     {t`Reject`}
                   </Button>
@@ -270,7 +280,7 @@ const ChangeNoticeHeader = () => {
                       variant="primary"
                       isDisabled={
                         statusFetcher.state !== "idle" ||
-                        !permissions.can("update", "parts")
+                        !permissions.has({ "parts.changeNotices": "Edit" })
                       }
                       isLoading={statusFetcher.state !== "idle"}
                     >
@@ -287,7 +297,9 @@ const ChangeNoticeHeader = () => {
                 <Button
                   leftIcon={<LuCircleCheck />}
                   variant="primary"
-                  isDisabled={!permissions.can("update", "parts")}
+                  isDisabled={
+                    !permissions.has({ "parts.changeNotices": "Edit" })
+                  }
                   onClick={() => setReleaseDialogOpen(true)}
                 >
                   {t`Release`}
@@ -297,38 +309,36 @@ const ChangeNoticeHeader = () => {
           </>
         }
       />
-      {deleteModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteChangeNotice(id)}
-          isOpen={deleteModal.isOpen}
-          name={routeData?.changeNotice?.changeOrderId ?? ""}
-          text={t`Are you sure you want to delete ${
-            routeData?.changeNotice?.changeOrderId ?? ""
-          }? This cannot be undone.`}
-          onCancel={deleteModal.onClose}
-          onSubmit={deleteModal.onClose}
-        />
-      )}
-      {cancelModal.isOpen && (
-        <Confirm
-          action={path.to.changeNoticeStatus(id)}
-          title={t`Cancel change notice`}
-          text={t`Are you sure you want to cancel ${
-            routeData?.changeNotice?.changeOrderId ?? ""
-          }? It will be closed and read-only until you reopen it.`}
-          confirmText={t`Cancel Change Notice`}
-          cancelText={t`Keep Open`}
-          confirmVariant="destructive"
-          onCancel={cancelModal.onClose}
-          onSubmit={cancelModal.onClose}
-        >
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="fromStatus" value={status} />
-          <input type="hidden" name="status" value="Cancelled" />
-        </Confirm>
-      )}
+      <ConfirmDelete
+        action={path.to.deleteChangeNotice(id)}
+        isOpen={deleteModal.isOpen}
+        name={routeData?.changeNotice?.changeOrderId ?? ""}
+        text={t`Are you sure you want to delete ${
+          routeData?.changeNotice?.changeOrderId ?? ""
+        }? This cannot be undone.`}
+        onCancel={deleteModal.onClose}
+        onSubmit={deleteModal.onClose}
+      />
+      <Confirm
+        isOpen={cancelModal.isOpen}
+        action={path.to.changeNoticeStatus(id)}
+        title={t`Cancel change notice`}
+        text={t`Are you sure you want to cancel ${
+          routeData?.changeNotice?.changeOrderId ?? ""
+        }? It will be closed and read-only until you reopen it.`}
+        confirmText={t`Cancel Change Notice`}
+        cancelText={t`Keep Open`}
+        confirmVariant="destructive"
+        onCancel={cancelModal.onClose}
+        onSubmit={cancelModal.onClose}
+      >
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="fromStatus" value={status} />
+        <input type="hidden" name="status" value="Cancelled" />
+      </Confirm>
       {approvalDecision && pendingRequestId && (
         <ApprovalDecisionModal
+          open={approvalModal.isOpen}
           action={path.to.changeNoticeApproval(id)}
           approvalRequestId={pendingRequestId}
           decision={approvalDecision}
@@ -343,7 +353,7 @@ const ChangeNoticeHeader = () => {
               : t`Are you sure you want to reject this change notice? It stays at Engineering Complete so it can be changed and submitted again.`
           }
           fetcher={approvalFetcher}
-          onClose={() => setApprovalDecision(null)}
+          onClose={approvalModal.onClose}
         />
       )}
       {auditLogDrawer}

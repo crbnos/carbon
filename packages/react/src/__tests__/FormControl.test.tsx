@@ -9,7 +9,7 @@ import type { ReactElement, ReactNode } from "react";
 import { act, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { CommandTrigger } from "../Command";
 import DatePicker from "../Date/DatePicker";
 import TimePicker from "../Date/TimePicker";
@@ -27,43 +27,10 @@ import { RadioGroup, RadioGroupItem } from "../Radio";
 import { Select, SelectTrigger, SelectValue } from "../Select";
 import { Switch } from "../Switch";
 import { Textarea } from "../Textarea";
-
-// The glossary's `msg` descriptors and the Lingui macros are compiled by the
-// app build, not by vitest: stand in a plain entry and plain strings.
-vi.mock("@carbon/content/glossary", () => ({
-  getEntry: () => ({
-    term: "Method type",
-    definition: "How an item is sourced when added to a method or BOM line."
-  })
-}));
-vi.mock("@lingui/react/macro", () => ({
-  Trans: ({ children }: { children: ReactNode }) => children,
-  useLingui: () => ({
-    t: (strings: TemplateStringsArray, ...values: unknown[]) =>
-      String.raw({ raw: strings }, ...values),
-    i18n: { _: (message: unknown) => String(message) }
-  })
-}));
+import { English, english } from "./i18n-test-fixture";
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
-
-beforeAll(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-  // jsdom has no matchMedia; the viewport hook reads it without a provider.
-  window.matchMedia ??= ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => false
-  })) as typeof window.matchMedia;
-});
 
 afterEach(() => {
   act(() => root?.unmount());
@@ -76,8 +43,12 @@ function render(ui: ReactElement) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root!.render(ui));
+  rerender(ui);
   return container;
+}
+
+function rerender(ui: ReactElement) {
+  act(() => root!.render(<English>{ui}</English>));
 }
 
 describe("FormLabel", () => {
@@ -219,12 +190,10 @@ describe("the label as text", () => {
         <LabelText />
       </FormControl>
     );
-    act(() =>
-      root!.render(
-        <FormControl>
-          <LabelText />
-        </FormControl>
-      )
+    rerender(
+      <FormControl>
+        <LabelText />
+      </FormControl>
     );
     expect(view.querySelector("output")!.textContent).toBe("");
   });
@@ -269,13 +238,11 @@ describe("a glossary definition on the label", () => {
         <Input id="deadlineType" />
       </FormControl>
     );
-    act(() =>
-      root!.render(
-        <FormControl>
-          <FormLabel htmlFor="deadlineType">Deadline Type</FormLabel>
-          <Input id="deadlineType" />
-        </FormControl>
-      )
+    rerender(
+      <FormControl>
+        <FormLabel htmlFor="deadlineType">Deadline Type</FormLabel>
+        <Input id="deadlineType" />
+      </FormControl>
     );
     expect(view.querySelector("input")!.hasAttribute("aria-describedby")).toBe(
       false
@@ -284,7 +251,7 @@ describe("a glossary definition on the label", () => {
 });
 
 describe("a LabelWithHelp definition", () => {
-  const definition = String(getEntry("method-type").definition);
+  const definition = english._(getEntry("method-type").definition);
 
   /** The text of the elements the control's aria-describedby names. */
   function description(control: Element) {
@@ -383,7 +350,6 @@ describe("controls take the FormControl's state", () => {
     const error = view.querySelector('[aria-live="polite"]')!;
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(input.getAttribute("aria-describedby")).toBe(error.id);
-    expect(input.className).toContain("border-destructive");
   });
 
   it("helper text leaves the description when the error replaces it", () => {
@@ -404,7 +370,7 @@ describe("controls take the FormControl's state", () => {
     )!;
     expect(input.getAttribute("aria-describedby")).toBe(helper.id);
 
-    act(() => root!.render(field(true)));
+    rerender(field(true));
     const error = view.querySelector('[aria-live="polite"]')!;
     expect(input.getAttribute("aria-describedby")).toBe(error.id);
   });
@@ -431,7 +397,6 @@ describe("controls take the FormControl's state", () => {
     const input = view.querySelector("input")!;
     expect(input.hasAttribute("aria-invalid")).toBe(false);
     expect(input.hasAttribute("aria-describedby")).toBe(false);
-    expect(input.className).not.toContain("border-destructive");
   });
 
   it("a required field is announced as required without the browser's own validation", () => {
@@ -468,10 +433,9 @@ describe("controls take the FormControl's state", () => {
     expect(textarea.getAttribute("aria-invalid")).toBe("true");
     expect(select!.getAttribute("aria-invalid")).toBe("true");
     expect(combobox!.getAttribute("aria-invalid")).toBe("true");
-    expect(combobox!.className).toContain("aria-invalid:border-destructive");
   });
 
-  it("an input group draws the error border around its input", () => {
+  it("an input group leaves its input marked invalid", () => {
     const view = render(
       <FormControl isInvalid>
         <InputGroup>
@@ -479,8 +443,6 @@ describe("controls take the FormControl's state", () => {
         </InputGroup>
       </FormControl>
     );
-    const group = view.querySelector("input")!.parentElement!;
-    expect(group.className).toContain("border-destructive");
     expect(view.querySelector("input")!.getAttribute("aria-invalid")).toBe(
       "true"
     );

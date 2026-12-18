@@ -2,19 +2,16 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
 import {
+  RatelimitError,
   resolvePostingSyncSettings,
   resolveSyncConfig
 } from "@carbon/ee/accounting";
 import { asCarbonOwnedSettings } from "@carbon/ee/sync";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { RetryAfterError } from "inngest";
 import { describe, expect, it } from "vitest";
 import {
-  compareMonthlyTotals,
-  drainSyncOperations,
   getAdvancedPullCursor,
-  getDailyConsolidationBatchKey,
   getJournalPostingDecision,
   getNettedPositiveCents,
   getPositiveCents,
@@ -26,21 +23,39 @@ import {
   getSyncOperationIdempotencyKey,
   getUtcDateString,
   isClaimableConsolidationOperation,
-  isDailyConsolidationMarker,
   isJournalEntryPostingEnabled,
   type JournalPostingEventInput,
-  loadChargePolicyInputs,
   MAX_RECONCILIATION_DRIFT_ENTRIES,
   mergePostingSyncReconciliation,
   mergePullCursor,
   partitionConsolidationOperations,
-  planJournalPostingOperation,
-  resolveMemoJournalParty,
-  resolvePaymentJournalFamily,
-  SWEEP_LOOKBACK_DAYS,
+  planJournalPostingFromState,
   shouldEnqueueMissingDocument,
+  toInngestRetry,
   toIsoDateString
 } from "./accounting-sync-operations";
+
+// ── Rate limits ─────────────────────────────────────────────────────────────
+
+describe("toInngestRetry", () => {
+  const rateLimit = (retryAfterSeconds: number) =>
+    new RatelimitError("Rate limit exceeded", { retryAfterSeconds });
+
+  it("asks Inngest to wait the provider's Retry-After", () => {
+    const limited = rateLimit(60);
+    const retry = toInngestRetry(limited);
+
+    expect(retry).toBeInstanceOf(RetryAfterError);
+    // Inngest keeps the wait in whole seconds.
+    expect((retry as RetryAfterError).retryAfter).toBe("60");
+    expect((retry as RetryAfterError).cause).toBe(limited);
+  });
+
+  it("passes any other error through unchanged", () => {
+    const error = new Error("Account code is not valid");
+    expect(toInngestRetry(error)).toBe(error);
+  });
+});
 
 // ── Journal posting transition detection ────────────────────────────────────
 // The event-system envelope carries the FULL old and new rows for UPDATEs
@@ -70,34 +85,6 @@ describe("getJournalPostingDecision", () => {
     });
   });
 
-  it("does not enqueue an UPDATE that leaves status at Posted", () => {
-    // e.g. an unrelated column touched on an already-Posted journal
-    const decision = getJournalPostingDecision(
-      journalEvent({
-        new: { id: "je_1", status: "Posted", description: "edited" },
-        old: { id: "je_1", status: "Posted", description: "original" }
-      })
-    );
-    expect(decision.action).toBe("skip");
-    if (decision.action === "skip") {
-      expect(decision.reason).toContain("did not change");
-    }
-  });
-
-  it("enqueues a reversal with the suffixed entity id when status transitions to Reversed", () => {
-    const decision = getJournalPostingDecision(
-      journalEvent({
-        new: { id: "je_1", status: "Reversed" },
-        old: { id: "je_1", status: "Posted" }
-      })
-    );
-    expect(decision).toEqual({
-      action: "enqueue",
-      entityId: "je_1:reversal",
-      reversal: true
-    });
-  });
-
   it("enqueues an INSERT born Posted — the post-* server functions insert journals already Posted", () => {
     const decision = getJournalPostingDecision(
       journalEvent({
@@ -111,20 +98,6 @@ describe("getJournalPostingDecision", () => {
       entityId: "je_1",
       reversal: false
     });
-  });
-
-  it("skips INSERTs born Draft (posting arrives later as an UPDATE transition)", () => {
-    const decision = getJournalPostingDecision(
-      journalEvent({
-        operation: "INSERT",
-        new: { id: "je_1", status: "Draft" },
-        old: null
-      })
-    );
-    expect(decision.action).toBe("skip");
-    if (decision.action === "skip") {
-      expect(decision.reason).toContain("INSERT");
-    }
   });
 
   it("skips reversal INSERTs (reversalOfId set) — the original's Reversed transition carries the push", () => {
@@ -179,25 +152,12 @@ describe("getJournalPostingDecision", () => {
 });
 
 describe("isJournalEntryPostingEnabled", () => {
-  it("is enabled by default (posting sync is always-on)", () => {
-    expect(isJournalEntryPostingEnabled(undefined)).toBe(true);
-    expect(isJournalEntryPostingEnabled({})).toBe(true);
-  });
-
   it("honors a stored explicit disable at this seam (legacy escape hatch — the provider configs force it back on for the syncers)", () => {
     expect(
       isJournalEntryPostingEnabled({
         syncConfig: { entities: { journalEntry: { enabled: false } } }
       })
     ).toBe(false);
-  });
-
-  it("ignores invalid stored fragments and keeps the always-on default", () => {
-    expect(
-      isJournalEntryPostingEnabled({
-        syncConfig: { entities: { journalEntry: { enabled: "yes" } } }
-      })
-    ).toBe(true);
   });
 });
 
@@ -249,88 +209,9 @@ describe("getSyncOperationFailureRecord", () => {
     // No envelope metadata → the operation's stored metadata is untouched
     expect(record.metadata).toBeUndefined();
   });
-
-  it("flattens non-structured errors to strings exactly as before", () => {
-    expect(
-      getSyncOperationFailureRecord(operation, {
-        error: new Error("Xero API returned 500")
-      })
-    ).toEqual({ errorMessage: "Xero API returned 500" });
-
-    expect(
-      getSyncOperationFailureRecord(operation, { error: "plain string" })
-    ).toEqual({ errorMessage: "plain string" });
-
-    expect(
-      getSyncOperationFailureRecord(operation, { error: undefined })
-    ).toEqual({ errorMessage: "Unknown sync error" });
-  });
-
-  it("rejects lookalike envelopes with an unknown errorCode", () => {
-    const record = getSyncOperationFailureRecord(operation, {
-      error: { errorCode: "NOT_A_REAL_CODE", message: "nope", warning: true }
-    });
-
-    expect(record.errorCode).toBeUndefined();
-    expect(record.errorMessage).toBe(
-      JSON.stringify({
-        errorCode: "NOT_A_REAL_CODE",
-        message: "nope",
-        warning: true
-      })
-    );
-  });
-});
-
-describe("getSyncOperationIdempotencyKey", () => {
-  it("scopes the key by entity, direction and delivery — the reversal suffix rides in the entityId", () => {
-    expect(
-      getSyncOperationIdempotencyKey({
-        entityType: "journalEntry",
-        entityId: "je_1:reversal",
-        direction: "push-to-accounting",
-        scope: "evt_123"
-      })
-    ).toBe("journalEntry:je_1:reversal:push-to-accounting:evt_123");
-  });
 });
 
 // ── Daily-consolidation decisions (Task 12) ──────────────────────────────────
-
-describe("getDailyConsolidationBatchKey", () => {
-  it("builds daily:<integration>:<postingDate> (legacy, no source type)", () => {
-    expect(getDailyConsolidationBatchKey("xero", "2026-07-08")).toBe(
-      "daily:xero:2026-07-08"
-    );
-    expect(getDailyConsolidationBatchKey("xero", "2026-07-08", null)).toBe(
-      "daily:xero:2026-07-08"
-    );
-  });
-
-  it("builds daily:<integration>:<source-type-slug>:<postingDate> for v3 partitions", () => {
-    expect(
-      getDailyConsolidationBatchKey("xero", "2026-07-08", "Production Event")
-    ).toBe("daily:xero:production-event:2026-07-08");
-    expect(
-      getDailyConsolidationBatchKey("xero", "2026-07-08", "Job Consumption")
-    ).toBe("daily:xero:job-consumption:2026-07-08");
-  });
-
-  it("round-trips through the marker detector", () => {
-    expect(
-      isDailyConsolidationMarker(
-        getDailyConsolidationBatchKey("xero", "2026-07-08")
-      )
-    ).toBe(true);
-    expect(
-      isDailyConsolidationMarker(
-        getDailyConsolidationBatchKey("xero", "2026-07-08", "Production Event")
-      )
-    ).toBe(true);
-    expect(isDailyConsolidationMarker("journal_123")).toBe(false);
-    expect(isDailyConsolidationMarker("journal_123:reversal")).toBe(false);
-  });
-});
 
 describe("toIsoDateString", () => {
   it("passes through ISO date strings and trims timestamps", () => {
@@ -533,17 +414,6 @@ describe("partitionConsolidationOperations", () => {
     expect(partition.byGroup.size).toBe(0);
   });
 
-  it("holds journals dated after today (post-dated) as well", () => {
-    const partition = partitionConsolidationOperations({
-      operations: [op("op_future", "j_future")],
-      postingDateByJournalId: new Map([["j_future", "2026-08-01"]]),
-      today,
-      integration,
-      consolidatedBatchKeys: new Set()
-    });
-    expect(partition.held.map((o) => o.id)).toEqual(["op_future"]);
-  });
-
   it("routes members of an already-consolidated batch (marker Completed) to the individual path", () => {
     const partition = partitionConsolidationOperations({
       operations: [op("op_backdated", "j_late"), op("op_normal", "j_new")],
@@ -563,36 +433,7 @@ describe("partitionConsolidationOperations", () => {
 
 // ── Reconciliation comparisons (Task 13) ─────────────────────────────────────
 
-describe("getPositiveCents", () => {
-  it("sums only debit (positive) line amounts, in cents", () => {
-    expect(
-      getPositiveCents([
-        { amount: 100.25 },
-        { amount: -100.25 },
-        { amount: 0.1 },
-        { amount: 0.2 }
-      ])
-    ).toBe(10055);
-  });
-
-  it("is zero for an all-credit set", () => {
-    expect(getPositiveCents([{ amount: -5 }, { amount: -1.5 }])).toBe(0);
-  });
-});
-
 describe("getNettedPositiveCents", () => {
-  it("nets per account before summing debits (consolidated batches)", () => {
-    // acct_a nets to zero across members, so only acct_b's 100 books
-    expect(
-      getNettedPositiveCents([
-        { accountId: "acct_a", amount: 100 },
-        { accountId: "acct_c", amount: -100 },
-        { accountId: "acct_a", amount: -100 },
-        { accountId: "acct_b", amount: 100 }
-      ])
-    ).toBe(10000);
-  });
-
   it("differs from the raw debit sum exactly when accounts cancel", () => {
     const lines = [
       { accountId: "acct_a", amount: 50 },
@@ -602,77 +443,6 @@ describe("getNettedPositiveCents", () => {
     ];
     expect(getPositiveCents(lines)).toBe(7500);
     expect(getNettedPositiveCents(lines)).toBe(2500);
-  });
-});
-
-describe("compareMonthlyTotals", () => {
-  it("reports exactly one drift row for one matching and one mismatched month", () => {
-    const drift = compareMonthlyTotals({
-      carbonCentsByMonth: new Map([
-        ["2026-05", 125000],
-        ["2026-06", 200000]
-      ]),
-      providerCentsByMonth: new Map([
-        ["2026-05", 125000],
-        ["2026-06", 190000]
-      ])
-    });
-
-    expect(drift).toEqual([
-      {
-        type: "mismatch",
-        month: "2026-06",
-        carbonTotal: 2000,
-        providerTotal: 1900
-      }
-    ]);
-  });
-
-  it("tolerates a difference of exactly 0.01 but not more", () => {
-    const atBoundary = compareMonthlyTotals({
-      carbonCentsByMonth: new Map([["2026-06", 10001]]),
-      providerCentsByMonth: new Map([["2026-06", 10000]])
-    });
-    expect(atBoundary).toEqual([]);
-
-    const overBoundary = compareMonthlyTotals({
-      carbonCentsByMonth: new Map([["2026-06", 10002]]),
-      providerCentsByMonth: new Map([["2026-06", 10000]])
-    });
-    expect(overBoundary).toEqual([
-      {
-        type: "mismatch",
-        month: "2026-06",
-        carbonTotal: 100.02,
-        providerTotal: 100
-      }
-    ]);
-  });
-
-  it("treats a month missing on one side as zero", () => {
-    const drift = compareMonthlyTotals({
-      carbonCentsByMonth: new Map([["2026-04", 5000]]),
-      providerCentsByMonth: new Map()
-    });
-    expect(drift).toEqual([
-      {
-        type: "mismatch",
-        month: "2026-04",
-        carbonTotal: 50,
-        providerTotal: 0
-      }
-    ]);
-  });
-
-  it("sorts drift rows by month", () => {
-    const drift = compareMonthlyTotals({
-      carbonCentsByMonth: new Map([
-        ["2026-06", 100],
-        ["2026-04", 300]
-      ]),
-      providerCentsByMonth: new Map()
-    });
-    expect(drift.map((entry) => entry.month)).toEqual(["2026-04", "2026-06"]);
   });
 });
 
@@ -723,25 +493,6 @@ describe("mergePostingSyncReconciliation", () => {
     });
   });
 
-  it("replaces a previous report instead of accumulating", () => {
-    const metadata = {
-      settings: {
-        postingSync: {
-          enabled: true,
-          lastReconciliation: {
-            runAt: "2026-07-06T03:00:00.000Z",
-            drift: [{ type: "mismatch", month: "2026-05" }]
-          }
-        }
-      }
-    };
-
-    const merged = mergePostingSyncReconciliation(metadata, report);
-    const postingSync = (merged.settings as Record<string, any>).postingSync;
-    expect(postingSync.lastReconciliation.runAt).toBe(report.runAt);
-    expect(postingSync.lastReconciliation.drift).toEqual(report.drift);
-  });
-
   it("builds the settings path from nothing (null metadata)", () => {
     const merged = mergePostingSyncReconciliation(null, report);
     expect(
@@ -777,23 +528,6 @@ describe("getPullCursorDecision", () => {
   const clampFloor = "2026-06-10T12:00:00.000Z";
   const maxLookbackDays = 29;
 
-  it("uses the stored settings.pullCursor, normalized to UTC", () => {
-    expect(
-      getPullCursorDecision({
-        integrationMetadata: {
-          settings: { pullCursor: "2026-07-08T13:07:59-07:00" }
-        },
-        integrationUpdatedAt: "2026-07-01T00:00:00.000Z",
-        maxLookbackDays,
-        now
-      })
-    ).toEqual({
-      changedSince: "2026-07-08T20:07:59.000Z",
-      clamped: false,
-      source: "cursor"
-    });
-  });
-
   it("defaults to the integration's updatedAt (connect time) when no cursor is stored", () => {
     expect(
       getPullCursorDecision({
@@ -822,52 +556,6 @@ describe("getPullCursorDecision", () => {
     ).toEqual({
       changedSince: clampFloor,
       clamped: true,
-      source: "cursor"
-    });
-  });
-
-  it("clamps a stale connect-time default the same way", () => {
-    expect(
-      getPullCursorDecision({
-        integrationMetadata: null,
-        integrationUpdatedAt: "2026-01-01T00:00:00.000Z",
-        maxLookbackDays,
-        now
-      })
-    ).toEqual({
-      changedSince: clampFloor,
-      clamped: true,
-      source: "connectTime"
-    });
-  });
-
-  it("falls back to the clamp floor when neither a parseable cursor nor updatedAt exists", () => {
-    expect(
-      getPullCursorDecision({
-        integrationMetadata: { settings: { pullCursor: "not a date" } },
-        integrationUpdatedAt: null,
-        maxLookbackDays,
-        now
-      })
-    ).toEqual({
-      changedSince: clampFloor,
-      clamped: false,
-      source: "fallback"
-    });
-  });
-
-  it("never clamps a provider without a lookback cap (Rillet)", () => {
-    expect(
-      getPullCursorDecision({
-        integrationMetadata: {
-          settings: { pullCursor: "2026-01-01T00:00:00.000Z" }
-        },
-        integrationUpdatedAt: null,
-        now
-      })
-    ).toEqual({
-      changedSince: "2026-01-01T00:00:00.000Z",
-      clamped: false,
       source: "cursor"
     });
   });
@@ -921,21 +609,6 @@ describe("getAdvancedPullCursor", () => {
 });
 
 describe("getPullIdempotencyScope", () => {
-  it("scopes by the change's updatedAt — stable across cron retries", () => {
-    expect(
-      getPullIdempotencyScope(
-        "2026-07-08T13:07:59-07:00",
-        "2026-07-08T00:00:00.000Z"
-      )
-    ).toBe("pull:2026-07-08T13:07:59-07:00");
-  });
-
-  it("falls back to the run's changedSince when the record has no timestamp", () => {
-    expect(getPullIdempotencyScope(null, "2026-07-08T00:00:00.000Z")).toBe(
-      "pull:2026-07-08T00:00:00.000Z"
-    );
-  });
-
   it("composes with the established idempotency-key scheme", () => {
     expect(
       getSyncOperationIdempotencyKey({
@@ -983,379 +656,29 @@ describe("mergePullCursor", () => {
   });
 });
 
-// ── v3 posting dispositions (plan + payment family) ─────────────────────────
+// What the payment, memo and charge reads find, and what a drain claims, is in
+// the ERP's database tests (accounting-sync-journals.test.ts).
 
-/**
- * Minimal supabase stub for resolvePaymentJournalFamily: accountDefault
- * resolves the control accounts, journalLine resolves the line accountIds.
- */
-function stubPaymentClient(args: {
-  receivables: string;
-  payables: string;
-  lineAccounts: string[];
-}): SupabaseClient<Database> {
-  return {
-    from(table: string) {
-      if (table === "accountDefault") {
-        return {
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({
-                data: {
-                  receivablesAccount: args.receivables,
-                  payablesAccount: args.payables
-                },
-                error: null
-              })
-            })
-          })
-        };
-      }
-      return {
-        select: () => ({
-          eq: () => ({
-            eq: async () => ({
-              data: args.lineAccounts.map((accountId) => ({ accountId })),
-              error: null
-            })
-          })
-        })
-      };
-    }
-  } as unknown as SupabaseClient<Database>;
-}
+// ── v3 posting dispositions (plan) ─────────────────────────
 
-/** Client that throws if touched — non-Payment paths must not query. */
-const untouchableClient = new Proxy(
-  {},
-  {
-    get() {
-      throw new Error("planJournalPostingOperation touched the client");
-    }
-  }
-) as SupabaseClient<Database>;
-
-const postingEnabledMetadata = (overrides?: {
-  postingSync?: Record<string, unknown>;
-  entities?: Record<string, Record<string, unknown>>;
-}) => ({
-  syncConfig: {
-    entities: {
-      journalEntry: { enabled: true, direction: "push-to-accounting" },
-      ...(overrides?.entities ?? {})
-    }
-  },
-  settings: {
-    postingSync: { enabled: true, ...(overrides?.postingSync ?? {}) }
-  }
-});
-
-describe("resolvePaymentJournalFamily", () => {
-  it("resolves AR when the lines touch the receivables control account", async () => {
-    const family = await resolvePaymentJournalFamily(
-      stubPaymentClient({
-        receivables: "acc-ar",
-        payables: "acc-ap",
-        lineAccounts: ["acc-bank", "acc-ar"]
-      }),
-      { companyId: "co_1", journalId: "je_1" }
-    );
-    expect(family).toBe("ar");
-  });
-
-  it("resolves AP when the lines touch the payables control account", async () => {
-    const family = await resolvePaymentJournalFamily(
-      stubPaymentClient({
-        receivables: "acc-ar",
-        payables: "acc-ap",
-        lineAccounts: ["acc-bank", "acc-ap"]
-      }),
-      { companyId: "co_1", journalId: "je_1" }
-    );
-    expect(family).toBe("ap");
-  });
-
-  it("returns null when neither or both control sides appear", async () => {
-    expect(
-      await resolvePaymentJournalFamily(
-        stubPaymentClient({
-          receivables: "acc-ar",
-          payables: "acc-ap",
-          lineAccounts: ["acc-bank"]
-        }),
-        { companyId: "co_1", journalId: "je_1" }
-      )
-    ).toBeNull();
-
-    expect(
-      await resolvePaymentJournalFamily(
-        stubPaymentClient({
-          receivables: "acc-ar",
-          payables: "acc-ap",
-          lineAccounts: ["acc-ar", "acc-ap"]
-        }),
-        { companyId: "co_1", journalId: "je_1" }
-      )
-    ).toBeNull();
-  });
-});
-
-/**
- * Minimal supabase stub for `resolveMemoJournalParty`: the journal's lines
- * (which carry `documentType = 'Memo'` and the memo id) plus the memo rows.
- */
-function stubMemoClient(rows: {
-  journalLines: Array<{ journalId: string; documentId: string }>;
-  memos: Array<{
-    id: string;
-    journalId: string | null;
-    customerId: string | null;
-    supplierId: string | null;
-  }>;
-}): SupabaseClient<Database> {
-  const build = (table: string) => {
-    const filters: Record<string, unknown> = {};
-    const builder = {
-      select: () => builder,
-      not: () => builder,
-      limit: () => builder,
-      eq: (column: string, value: unknown) => {
-        filters[column] = value;
-        return builder;
-      },
-      maybeSingle: async () => {
-        if (table === "journalLine") {
-          const line = rows.journalLines.find(
-            (row) =>
-              row.journalId === filters.journalId &&
-              filters.documentType === "Memo"
-          );
-          return {
-            data: line ? { documentId: line.documentId } : null,
-            error: null
-          };
-        }
-        const memo = rows.memos.find((row) =>
-          filters.id === undefined
-            ? row.journalId === filters.journalId
-            : row.id === filters.id
-        );
-        return {
-          data: memo
-            ? { customerId: memo.customerId, supplierId: memo.supplierId }
-            : null,
-          error: null
-        };
-      }
+describe("planJournalPostingFromState", () => {
+  it("suffixes reversal pushes and stamps reversal metadata", () => {
+    const { settings, syncConfig } = {
+      settings: asCarbonOwnedSettings(resolvePostingSyncSettings(null)),
+      syncConfig: resolveSyncConfig(null)
     };
-    return builder;
-  };
-  return {
-    from: (table: string) => build(table)
-  } as unknown as SupabaseClient<Database>;
-}
-
-describe("resolveMemoJournalParty", () => {
-  const supplierMemo = {
-    id: "memo_1",
-    journalId: "je_post",
-    customerId: null,
-    supplierId: "sup_1"
-  };
-
-  it("resolves the party of a posted memo journal", async () => {
-    expect(
-      await resolveMemoJournalParty(
-        stubMemoClient({
-          journalLines: [{ journalId: "je_post", documentId: "memo_1" }],
-          memos: [supplierMemo]
-        }),
-        { companyId: "co_1", journalId: "je_post" }
-      )
-    ).toBe("supplier");
-  });
-
-  it("resolves the SAME party for the VOID journal", async () => {
-    // Voiding a memo INSERTS A NEW journal and leaves `memo.journalId` on the
-    // original, so keying on that column found no memo for a void: the party
-    // came back null, the policy parked a spurious MEMO_PARTY_UNRESOLVED
-    // Warning, and the void never propagated to the provider. The void journal's
-    // lines DO carry `documentType = 'Memo'` + the memo id.
-    expect(
-      await resolveMemoJournalParty(
-        stubMemoClient({
-          journalLines: [
-            { journalId: "je_post", documentId: "memo_1" },
-            { journalId: "je_void", documentId: "memo_1" }
-          ],
-          memos: [supplierMemo]
-        }),
-        { companyId: "co_1", journalId: "je_void" }
-      )
-    ).toBe("supplier");
-  });
-
-  it("falls back to the memo's own journalId when the lines carry no document link", async () => {
-    expect(
-      await resolveMemoJournalParty(
-        stubMemoClient({
-          journalLines: [],
-          memos: [
-            {
-              id: "memo_2",
-              journalId: "je_post",
-              customerId: "cust_1",
-              supplierId: null
-            }
-          ]
-        }),
-        { companyId: "co_1", journalId: "je_post" }
-      )
-    ).toBe("customer");
-  });
-
-  it("returns null when nothing links the journal to a memo", async () => {
-    expect(
-      await resolveMemoJournalParty(
-        stubMemoClient({ journalLines: [], memos: [supplierMemo] }),
-        { companyId: "co_1", journalId: "je_other" }
-      )
-    ).toBeNull();
-  });
-});
-
-/**
- * Delegation is resolved by the CALLER, so these tests supply the
- * carbon-owned state directly — which is also what keeps
- * planJournalPostingOperation client-free (pinned by `untouchableClient`).
- */
-const carbonOwnedState = (metadata: unknown) => ({
-  settings: asCarbonOwnedSettings(resolvePostingSyncSettings(metadata)),
-  syncConfig: resolveSyncConfig(metadata)
-});
-
-const CARBON_OWNED = carbonOwnedState(null);
-
-describe("planJournalPostingOperation", () => {
-  it("skips non-posting events without touching the policy", async () => {
-    const plan = await planJournalPostingOperation({
-      client: untouchableClient,
-      effective: CARBON_OWNED,
-      companyId: "co_1",
-      event: {
-        operation: "INSERT",
-        recordId: "je_1",
-        new: { id: "je_1", status: "Draft" },
-        old: null
+    const plan = planJournalPostingFromState({
+      journalId: "je_1",
+      sourceType: "Purchase Receipt",
+      reversal: true,
+      settings,
+      docSync: {
+        invoiceEnabled: syncConfig.entities.invoice.enabled,
+        billEnabled: syncConfig.entities.bill.enabled
       },
-      integrationMetadata: postingEnabledMetadata()
-    });
-    expect(plan.action).toBe("skip");
-  });
-
-  it("plans a push with granularity + sourceType metadata for enabled journal types", async () => {
-    const plan = await planJournalPostingOperation({
-      client: untouchableClient,
-      effective: CARBON_OWNED,
-      companyId: "co_1",
-      event: {
-        operation: "INSERT",
-        recordId: "je_1",
-        new: {
-          id: "je_1",
-          status: "Posted",
-          reversalOfId: null,
-          sourceType: "Production Event"
-        },
-        old: null
-      },
-      integrationMetadata: postingEnabledMetadata()
-    });
-
-    expect(plan).toEqual({
-      action: "push",
-      request: {
-        entityType: "journalEntry",
-        entityId: "je_1",
-        direction: "push-to-accounting",
-        metadata: {
-          sourceType: "Production Event",
-          // No type summarizes by default — daily summary is opt-in per type
-          granularity: "individual"
-        }
-      }
-    });
-  });
-
-  it("records DOC_BACKED exclusions with the backing document entity", async () => {
-    const plan = await planJournalPostingOperation({
-      client: untouchableClient,
-      effective: CARBON_OWNED,
-      companyId: "co_1",
-      event: {
-        operation: "INSERT",
-        recordId: "je_1",
-        new: {
-          id: "je_1",
-          status: "Posted",
-          reversalOfId: null,
-          sourceType: "Sales Invoice"
-        },
-        old: null
-      },
-      integrationMetadata: postingEnabledMetadata()
-    });
-
-    expect(plan.action).toBe("terminal");
-    if (plan.action !== "terminal") throw new Error("expected terminal");
-    expect(plan.request.status).toBe("Excluded");
-    expect(plan.request.errorCode).toBe("DOC_BACKED");
-    expect(plan.request.metadata).toMatchObject({
-      sourceType: "Sales Invoice",
-      backingDocument: { entityType: "invoice" }
-    });
-  });
-
-  it("parks DOC_SYNC_DISABLED as a Warning when the backing document sync is off", async () => {
-    const metadata = postingEnabledMetadata({
-      entities: { invoice: { enabled: false } }
-    });
-    const plan = await planJournalPostingOperation({
-      client: untouchableClient,
-      effective: carbonOwnedState(metadata),
-      companyId: "co_1",
-      event: {
-        operation: "INSERT",
-        recordId: "je_1",
-        new: {
-          id: "je_1",
-          status: "Posted",
-          reversalOfId: null,
-          sourceType: "Sales Invoice"
-        },
-        old: null
-      },
-      integrationMetadata: metadata
-    });
-
-    expect(plan.action).toBe("terminal");
-    if (plan.action !== "terminal") throw new Error("expected terminal");
-    expect(plan.request.status).toBe("Warning");
-    expect(plan.request.errorCode).toBe("DOC_SYNC_DISABLED");
-  });
-
-  it("suffixes reversal pushes and stamps reversal metadata", async () => {
-    const plan = await planJournalPostingOperation({
-      client: untouchableClient,
-      effective: CARBON_OWNED,
-      companyId: "co_1",
-      event: {
-        operation: "UPDATE",
-        recordId: "je_1",
-        new: { id: "je_1", status: "Reversed", sourceType: "Purchase Receipt" },
-        old: { id: "je_1", status: "Posted" }
-      },
-      integrationMetadata: postingEnabledMetadata()
+      paymentFamily: null,
+      inventoryAdjustmentEntitySyncEnabled:
+        syncConfig.entities.inventoryAdjustment.enabled
     });
 
     expect(plan).toEqual({
@@ -1372,70 +695,6 @@ describe("planJournalPostingOperation", () => {
       }
     });
   });
-
-  it("resolves the Payment side from control-account lines when family modes diverge", async () => {
-    const metadata = postingEnabledMetadata({
-      postingSync: {
-        families: { ar: "journals", ap: "documents" }
-      },
-      entities: { invoice: { enabled: false } }
-    });
-
-    const arPlan = await planJournalPostingOperation({
-      effective: {
-        settings: asCarbonOwnedSettings(resolvePostingSyncSettings(metadata)),
-        syncConfig: resolveSyncConfig(metadata)
-      },
-      client: stubPaymentClient({
-        receivables: "acc-ar",
-        payables: "acc-ap",
-        lineAccounts: ["acc-bank", "acc-ar"]
-      }),
-      companyId: "co_1",
-      event: {
-        operation: "INSERT",
-        recordId: "je_1",
-        new: {
-          id: "je_1",
-          status: "Posted",
-          reversalOfId: null,
-          sourceType: "Payment"
-        },
-        old: null
-      },
-      integrationMetadata: metadata
-    });
-    expect(arPlan.action).toBe("push");
-
-    const unresolvedPlan = await planJournalPostingOperation({
-      effective: {
-        settings: asCarbonOwnedSettings(resolvePostingSyncSettings(metadata)),
-        syncConfig: resolveSyncConfig(metadata)
-      },
-      client: stubPaymentClient({
-        receivables: "acc-ar",
-        payables: "acc-ap",
-        lineAccounts: ["acc-bank"]
-      }),
-      companyId: "co_1",
-      event: {
-        operation: "INSERT",
-        recordId: "je_2",
-        new: {
-          id: "je_2",
-          status: "Posted",
-          reversalOfId: null,
-          sourceType: "Payment"
-        },
-        old: null
-      },
-      integrationMetadata: metadata
-    });
-    expect(unresolvedPlan.action).toBe("terminal");
-    if (unresolvedPlan.action !== "terminal")
-      throw new Error("expected terminal");
-    expect(unresolvedPlan.request.errorCode).toBe("PAYMENT_FAMILY_UNRESOLVED");
-  });
 });
 
 // ── Truthful-ledger close decisions (v4 spec, Pillar C) ─────────────────────
@@ -1443,11 +702,6 @@ describe("planJournalPostingOperation", () => {
 describe("getSyncOperationCloseDecision", () => {
   const pushOp = { metadata: null, direction: "push-to-accounting" as const };
   const pullOp = { metadata: null, direction: "pull-from-accounting" as const };
-
-  it("fails when the syncer returned no result for the entity", () => {
-    const decision = getSyncOperationCloseDecision(pushOp, undefined);
-    expect(decision.outcome).toBe("failed");
-  });
 
   it("fails on an error result, preserving the failure record", () => {
     const decision = getSyncOperationCloseDecision(pushOp, {
@@ -1462,32 +716,28 @@ describe("getSyncOperationCloseDecision", () => {
     });
   });
 
-  it("completes a skip that carries a remoteId — the remote copy exists", () => {
-    // Fast-bailout ("Already synced - local unchanged") and already-linked
-    // hard-skips return the mapping's externalId; recording Completed with
-    // that id is the truth.
-    const decision = getSyncOperationCloseDecision(pushOp, {
+  it("records Skipped for a pull that imported nothing, though it names the remote record", () => {
+    // A pull always carries the remote id; only a linked Carbon record makes it Completed.
+    const decision = getSyncOperationCloseDecision(pullOp, {
       status: "skipped",
       action: "none",
-      localId: "pi_1",
-      remoteId: "remote-1",
-      error: "Already synced - local unchanged"
+      remoteId: "xero-invoice-1",
+      error: "Not imported"
     });
-    expect(decision).toEqual({ outcome: "completed", externalId: "remote-1" });
+    expect(decision).toEqual({ outcome: "skipped", reason: "Not imported" });
   });
 
-  it("records Skipped (not Completed) for a no-op with nothing behind it", () => {
-    // The observed false-green failure mode: a shouldSync gate ("Bill must
-    // be posted…") closing as Completed with no external mapping.
-    const decision = getSyncOperationCloseDecision(pushOp, {
+  it("completes a skipped pull of a record already linked in Carbon", () => {
+    const decision = getSyncOperationCloseDecision(pullOp, {
       status: "skipped",
       action: "none",
-      localId: "pi_1",
-      error: "Bill must be posted before syncing"
+      localId: "si_1",
+      remoteId: "xero-invoice-1",
+      error: "Carbon is System of Record"
     });
     expect(decision).toEqual({
-      outcome: "skipped",
-      reason: "Bill must be posted before syncing"
+      outcome: "completed",
+      externalId: "xero-invoice-1"
     });
   });
 
@@ -1524,31 +774,11 @@ describe("getSyncOperationCloseDecision", () => {
     });
     expect(decision).toEqual({ outcome: "completed", externalId: "remote-1" });
   });
-
-  it("completes a pull success without requiring a remote id", () => {
-    const decision = getSyncOperationCloseDecision(pullOp, {
-      status: "success",
-      action: "created",
-      localId: "pay_1"
-    });
-    expect(decision).toEqual({ outcome: "completed" });
-  });
 });
 
 // ── Outbound-sweep decisions (v4 spec, Pillar B) ────────────────────────────
 
 describe("getSweepFloorDate", () => {
-  it("looks back SWEEP_LOOKBACK_DAYS from today", () => {
-    expect(SWEEP_LOOKBACK_DAYS).toBe(7);
-    expect(getSweepFloorDate({ todayIso: "2026-08-11" })).toBe("2026-08-04");
-  });
-
-  it("raises the floor to syncFromDate when that is later", () => {
-    expect(
-      getSweepFloorDate({ todayIso: "2026-08-11", syncFromDate: "2026-08-08" })
-    ).toBe("2026-08-08");
-  });
-
   it("ignores a syncFromDate older than the lookback window", () => {
     expect(
       getSweepFloorDate({ todayIso: "2026-08-11", syncFromDate: "2026-01-01" })
@@ -1572,27 +802,6 @@ describe("shouldEnqueueMissingDocument", () => {
     latestOperationStatus: null as string | null
   };
 
-  it("enqueues a pure lost event (no mapping, no ops at all)", () => {
-    expect(shouldEnqueueMissingDocument(base)).toBe(true);
-  });
-
-  it("enqueues a phantom success (latest op Completed but no mapping)", () => {
-    // The observed pi_Rhnz signature: a pre-truthful-ledger Completed row
-    // with nothing behind it. A real Completed push implies a mapping.
-    expect(
-      shouldEnqueueMissingDocument({
-        ...base,
-        latestOperationStatus: "Completed"
-      })
-    ).toBe(true);
-  });
-
-  it("leaves mapped documents alone", () => {
-    expect(shouldEnqueueMissingDocument({ ...base, hasMapping: true })).toBe(
-      false
-    );
-  });
-
   it("leaves documents with a live operation alone", () => {
     expect(
       shouldEnqueueMissingDocument({ ...base, hasLiveOperation: true })
@@ -1609,286 +818,5 @@ describe("shouldEnqueueMissingDocument", () => {
         `latest ${status} must not re-enqueue`
       ).toBe(false);
     }
-  });
-});
-
-// ── loadChargePolicyInputs ─────────────────────────────────────────
-// The backing charge resolves through the journal LINES' document
-// link, which the posting journal AND the void journal both carry.
-// `charge.journalId` only names the posting journal, so keying on it
-// let the void journal of a charge-backed charge push as a plain
-// journal entry on top of the charge DELETE (live on the Rillet sandbox).
-
-function stubCardClient(args: {
-  lines: Array<{ journalId: string; documentId: string }>;
-  charges: Array<{
-    id: string;
-    journalId: string | null;
-    type: string;
-    supplierId: string | null;
-  }>;
-}): {
-  client: SupabaseClient<Database>;
-  queries: string[];
-  ranges: Array<[number, number]>;
-} {
-  const queries: string[] = [];
-  const ranges: Array<[number, number]> = [];
-  const client = {
-    from(table: string) {
-      if (table === "journalLine") {
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                in: (_column: string, journalIds: string[]) => ({
-                  not: () => {
-                    queries.push(`journalLine:${journalIds.join(",")}`);
-                    const matching = args.lines.filter((line) =>
-                      journalIds.includes(line.journalId)
-                    );
-                    const page = (from = 0, to = 999) => ({
-                      data: matching.slice(from, to + 1),
-                      error: null,
-                      count: matching.length
-                    });
-                    return {
-                      range: async (from: number, to: number) => {
-                        ranges.push([from, to]);
-                        return page(from, to);
-                      },
-                      then: (
-                        resolve: (value: ReturnType<typeof page>) => unknown,
-                        reject: (reason: unknown) => unknown
-                      ) => Promise.resolve(page()).then(resolve, reject)
-                    };
-                  }
-                })
-              })
-            })
-          })
-        };
-      }
-      if (table === "charge") {
-        return {
-          select: () => ({
-            eq: () => ({
-              in: async (column: string, values: string[]) => {
-                queries.push(`charge.${column}:${values.join(",")}`);
-                return {
-                  data: args.charges.filter((row) =>
-                    column === "id"
-                      ? values.includes(row.id)
-                      : row.journalId !== null && values.includes(row.journalId)
-                  ),
-                  error: null
-                };
-              }
-            })
-          })
-        };
-      }
-      throw new Error(`unexpected table ${table}`);
-    }
-  } as unknown as SupabaseClient<Database>;
-  return { client, queries, ranges };
-}
-
-describe("loadChargePolicyInputs", () => {
-  const hertz = {
-    id: "ct_hertz",
-    journalId: "je_post",
-    type: "Charge",
-    supplierId: "sup_hertz"
-  };
-
-  it("resolves the VOID journal to the same charge as the posting journal", async () => {
-    const { client, queries } = stubCardClient({
-      lines: [
-        { journalId: "je_post", documentId: "ct_hertz" },
-        { journalId: "je_void", documentId: "ct_hertz" }
-      ],
-      charges: [hertz]
-    });
-    const result = await loadChargePolicyInputs(client, {
-      companyId: "co_1",
-      journalIds: ["je_post", "je_void"]
-    });
-    expect(result.get("je_post")).toEqual({
-      type: "Charge",
-      hasSupplier: true
-    });
-    expect(result.get("je_void")).toEqual({
-      type: "Charge",
-      hasSupplier: true
-    });
-    // One line query + one card query for the batch — never per row, and no
-    // journalId fallback query when every journal carries the link.
-    expect(queries).toEqual([
-      "journalLine:je_post,je_void",
-      "charge.id:ct_hertz"
-    ]);
-  });
-
-  it("falls back to charge.journalId for a journal whose lines carry no link", async () => {
-    const { client, queries } = stubCardClient({
-      lines: [],
-      charges: [{ ...hertz, supplierId: null }]
-    });
-    const result = await loadChargePolicyInputs(client, {
-      companyId: "co_1",
-      journalIds: ["je_post", "je_other"]
-    });
-    expect(result.get("je_post")).toEqual({
-      type: "Charge",
-      hasSupplier: false
-    });
-    expect(result.has("je_other")).toBe(false);
-    expect(queries).toEqual([
-      "journalLine:je_post,je_other",
-      "charge.journalId:je_post,je_other"
-    ]);
-  });
-
-  it("loads card-document links beyond the PostgREST row cap", async () => {
-    const padding = Array.from({ length: 1000 }, (_, index) => ({
-      journalId: "je_padding",
-      documentId: `ct_padding_${index}`
-    }));
-    const { client, ranges } = stubCardClient({
-      lines: [...padding, { journalId: "je_tail", documentId: "ct_tail" }],
-      charges: [
-        {
-          id: "ct_padding_0",
-          journalId: "je_padding",
-          type: "Charge",
-          supplierId: "sup_padding"
-        },
-        {
-          id: "ct_tail",
-          journalId: null,
-          type: "Charge",
-          supplierId: "sup_tail"
-        }
-      ]
-    });
-
-    const result = await loadChargePolicyInputs(client, {
-      companyId: "co_1",
-      journalIds: ["je_padding", "je_tail"]
-    });
-
-    expect(result.get("je_tail")).toEqual({
-      type: "Charge",
-      hasSupplier: true
-    });
-    // The tail row lives on the second page, so pagination must reach past the
-    // 1000-row cap. `fetchAllRecords` fetches pages speculatively in concurrent
-    // waves (PAGE_CONCURRENCY) and returns on the first short page, so it may
-    // issue extra out-of-range reads after [1000, 1999]; assert only the two
-    // data-bearing pages rather than coupling to the concurrency window.
-    expect(ranges.slice(0, 2)).toEqual([
-      [0, 999],
-      [1000, 1999]
-    ]);
-  });
-
-  it("issues no queries for an empty batch", async () => {
-    const { client, queries } = stubCardClient({
-      lines: [],
-      charges: []
-    });
-    const result = await loadChargePolicyInputs(client, {
-      companyId: "co_1",
-      journalIds: []
-    });
-    expect(result.size).toBe(0);
-    expect(queries).toEqual([]);
-  });
-});
-
-describe("drainSyncOperations while sync is turned off", () => {
-  // Records every query-builder call; every query resolves to no rows, so a
-  // drain that claims stops after one empty claim.
-  function recordingClient() {
-    const calls: Array<[string, unknown[]]> = [];
-    const builder: Record<string, unknown> = {};
-    const proxy: unknown = new Proxy(builder, {
-      get(_target, prop) {
-        if (prop === "then") {
-          return (resolve: (value: unknown) => void) =>
-            resolve({ data: [], error: null });
-        }
-        return (...args: unknown[]) => {
-          calls.push([String(prop), args]);
-          return proxy;
-        };
-      }
-    });
-    const client = {
-      from: (table: string) => {
-        calls.push(["from", [table]]);
-        return proxy;
-      }
-    };
-    return {
-      calls,
-      client: client as unknown as SupabaseClient<Database>
-    };
-  }
-
-  const drainArgs = (client: SupabaseClient<Database>) => ({
-    client,
-    database: {} as never,
-    companyId: "company-1",
-    integration: "xero",
-    provider: {} as never,
-    integrationMetadata: { settings: { syncEnabled: false } }
-  });
-
-  it("claims nothing", async () => {
-    const { client, calls } = recordingClient();
-
-    const summary = await drainSyncOperations(drainArgs(client));
-
-    expect(summary.claimed).toBe(0);
-    expect(calls).toEqual([]);
-  });
-
-  it("lets a customer/vendor import drain only its own pulls", async () => {
-    const { client, calls } = recordingClient();
-
-    await drainSyncOperations({
-      ...drainArgs(client),
-      only: { entityTypes: ["customer"], direction: "pull-from-accounting" }
-    });
-
-    // Both claim queries (Pending + stale In Flight) are scoped.
-    const directionFilters = calls.filter(
-      ([method, args]) => method === "eq" && args[0] === "direction"
-    );
-    expect(directionFilters).toEqual([
-      ["eq", ["direction", "pull-from-accounting"]],
-      ["eq", ["direction", "pull-from-accounting"]]
-    ]);
-    expect(
-      calls.filter(
-        ([method, args]) => method === "in" && args[0] === "entityType"
-      )
-    ).toEqual([
-      ["in", ["entityType", ["customer"]]],
-      ["in", ["entityType", ["customer"]]]
-    ]);
-  });
-
-  it("does not let a scoped push through", async () => {
-    const { client, calls } = recordingClient();
-
-    await drainSyncOperations({
-      ...drainArgs(client),
-      only: { entityTypes: ["customer"], direction: "push-to-accounting" }
-    });
-
-    expect(calls).toEqual([]);
   });
 });

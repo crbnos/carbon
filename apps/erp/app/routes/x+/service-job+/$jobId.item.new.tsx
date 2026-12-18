@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { isServiceJobLocked } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { useRouteData } from "~/hooks";
 import { serviceJobItemValidator } from "~/modules/service/service.models";
 import type { ServiceJobDetail } from "~/modules/service/types";
@@ -17,7 +18,7 @@ import { path } from "~/utils/path";
 export async function loader(args: LoaderFunctionArgs) {
   const { jobId } = args.params;
   if (!jobId) throw new Error("Could not find jobId");
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
   const result = await api.service.getLinkableCostLines({
     serviceJobId: jobId
   });
@@ -29,7 +30,7 @@ export async function action(args: ActionFunctionArgs) {
     params: ["jobId"]
   });
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
   return api.service.upsertServiceJobCharge({
     ...input.data,
     id: undefined,
@@ -40,7 +41,7 @@ export async function action(args: ActionFunctionArgs) {
 export default function NewServiceJobChargeRoute() {
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.serviceJob(jobId));
   const { lines, coverageAccount } = useLoaderData<typeof loader>();
   const routeData = useRouteData<{ job: ServiceJobDetail }>(
     path.to.serviceJob(jobId)
@@ -59,7 +60,8 @@ export default function NewServiceJobChargeRoute() {
       costLines={lines}
       coverageAccount={coverageAccount}
       isLocked={isServiceJobLocked(routeData?.job?.status)}
-      onClose={() => navigate(path.to.serviceJob(jobId))}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

@@ -15,7 +15,19 @@ import { removeWorktreeCmd } from "./commands/remove.js";
 import { reset } from "./commands/reset.js";
 import { type RestoreMode, restore } from "./commands/restore.js";
 import { status } from "./commands/status.js";
+import { test } from "./commands/test.js";
 import { up } from "./commands/up.js";
+import { mainCheckoutRoot } from "./git.js";
+import { APPS_IDLE_MINUTES, IDLE_MINUTES } from "./services/hibernate.js";
+import { worktreePath } from "./worktree.js";
+
+/** A string flag's value, or undefined when it was not given. */
+const stringArg = (value: unknown) =>
+  typeof value === "string" && value !== "" ? value : undefined;
+
+// Read once, before any command runs: ui.ts sets CI=true for an instant to
+// calm clack's spinner, which a later read would take for a CI runner.
+const runsInCi = Boolean(process.env.CI);
 
 const main = defineCommand({
   meta: {
@@ -61,11 +73,11 @@ const main = defineCommand({
           description:
             "Pick another worktree's running containers to use instead of booting a new stack"
         },
+        // No default: unset falls back to CARBON_PORTLESS.
         portless: {
           type: "boolean",
-          default: true,
           description:
-            "Use portless .dev URLs (use --no-portless for localhost mode)"
+            "Use portless .dev URLs (--no-portless for localhost mode; default: on, or CARBON_PORTLESS=0 for off)"
         },
         run: {
           type: "string",
@@ -82,7 +94,7 @@ const main = defineCommand({
           type: "boolean",
           default: false,
           description:
-            "Also start Studio, Postgres-Meta, the edge runtime and imgproxy (off by default; `crbn reload studio` / `crbn reload imgproxy` starts one on a running stack)"
+            "Also start Studio, Postgres-Meta, a private edge runtime (used instead of the shared one, for editing functions) and imgproxy (off by default; `crbn reload studio` / `crbn reload imgproxy` starts one on a running stack)"
         },
         minimal: {
           type: "boolean",
@@ -99,8 +111,7 @@ const main = defineCommand({
         hibernate: {
           type: "boolean",
           default: true,
-          description:
-            "Stop the containers after 30 min without ERP/MES traffic, and the dev servers after 2 h; the next request starts them again (--no-hibernate to keep them up; CRBN_IDLE_MINUTES / CRBN_APPS_IDLE_MINUTES change the waits)"
+          description: `Stop the containers after ${IDLE_MINUTES} min without ERP/MES traffic, and the dev servers after ${APPS_IDLE_MINUTES} min; the next request starts them again (--no-hibernate to keep them up; CRBN_IDLE_MINUTES / CRBN_APPS_IDLE_MINUTES change the waits)`
         }
       },
       run: ({ args }) =>
@@ -111,7 +122,7 @@ const main = defineCommand({
           all: args.all === true,
           pull: args.pull === true,
           borrow: args.borrow === true,
-          portless: args.portless !== false,
+          portless: args.portless as boolean | undefined,
           run: typeof args.run === "string" ? args.run : undefined,
           volumes: args.volumes === true,
           full: args.full === true,
@@ -180,6 +191,12 @@ const main = defineCommand({
           description:
             "Regenerate db types + swagger after migrations (use --no-regen to skip)"
         },
+        "dump-service-schemas": {
+          type: "boolean",
+          default: false,
+          description:
+            "CI: write packages/dev/docker/service-schemas.sql from the booted services"
+        },
         force: {
           type: "boolean",
           default: false,
@@ -188,7 +205,89 @@ const main = defineCommand({
         }
       },
       run: ({ args }) =>
-        args.force ? reset() : migrate({ regen: args.regen !== false })
+        args.force
+          ? reset()
+          : migrate({
+              regen: args.regen !== false,
+              ci: runsInCi,
+              dumpSchemas: args["dump-service-schemas"] === true
+            })
+    }),
+    test: defineCommand({
+      meta: {
+        description:
+          "Run the unit, integration and e2e tests, each suite on a test stack of its own (no flag runs all three; arguments after -- go to the suite's runner)"
+      },
+      args: {
+        unit: {
+          type: "boolean",
+          default: false,
+          description: "The unit tests"
+        },
+        integration: {
+          type: "boolean",
+          default: false,
+          description: "The integration tests (tests/integration)"
+        },
+        e2e: {
+          type: "boolean",
+          default: false,
+          description: "The end-to-end browser tests (tests/e2e)"
+        },
+        snapshot: {
+          type: "boolean",
+          default: false,
+          description:
+            "No tests: build the database snapshot image if this checkout has none, and start a stack from it"
+        },
+        "all-triggers": {
+          type: "boolean",
+          default: false,
+          description:
+            "Integration tests: keep the live-update and search-index triggers on"
+        },
+        generate: {
+          type: "boolean",
+          default: false,
+          description:
+            "Integration tests: first write the database types and swagger from the test stack"
+        },
+        headed: {
+          type: "boolean",
+          default: false,
+          description: "E2E tests: run the browser on this machine, to watch it"
+        },
+        "erp-image": {
+          type: "string",
+          description: "E2E tests: the ERP image to test"
+        },
+        "mes-image": {
+          type: "string",
+          description: "E2E tests: the MES image to test"
+        },
+        built: {
+          type: "boolean",
+          default: false,
+          description:
+            "E2E tests: the apps are built already (apps/*/build); start that build without building"
+        }
+      },
+      run: ({ args, rawArgs }) => {
+        const dashes = rawArgs.indexOf("--");
+        return test({
+          unit: args.unit === true,
+          integration: args.integration === true,
+          e2e: args.e2e === true,
+          snapshot: args.snapshot === true,
+          allTriggers: args["all-triggers"] === true,
+          generate: args.generate === true,
+          headed: args.headed === true,
+          erpImage: stringArg(args["erp-image"]),
+          mesImage: stringArg(args["mes-image"]),
+          built: args.built === true,
+          args: dashes === -1 ? [] : rawArgs.slice(dashes + 1)
+        });
+      }
     }),
     restore: defineCommand({
       meta: {
@@ -418,6 +517,19 @@ const main = defineCommand({
         })
       }
     }),
+    // For bin/crbn: the directory `crbn checkout` gives a branch's worktree.
+    "worktree-path": defineCommand({
+      meta: {
+        description: "Print the directory crbn gives <branch>'s worktree"
+      },
+      args: { branch: { type: "positional", required: true } },
+      run: async ({ args }) => {
+        const mainRoot = await mainCheckoutRoot();
+        process.stdout.write(
+          `${worktreePath(mainRoot, String(args.branch))}\n`
+        );
+      }
+    }),
     // Stubs so shell completion lists these — the bash router (`bin/crbn`)
     // intercepts them before tsx is invoked. Direct invocation lands here.
     checkout: defineCommand({
@@ -433,10 +545,7 @@ const main = defineCommand({
   }
 });
 
-try {
-  const { default: tab } = await import("@bomb.sh/tab/citty");
-  await tab(main);
-} catch {
-  // Optional: shell completions only; continue if the package is missing (run `pnpm install`).
-}
+// Shell completions only: a worktree without `pnpm install` runs without.
+const completions = await import("@bomb.sh/tab/citty").catch(() => null);
+if (completions) await completions.default(main);
 await runMain(main);

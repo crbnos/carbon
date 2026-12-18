@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { getLogger } from "@carbon/logger";
 import {
@@ -27,7 +27,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import {
   endOfMonth,
   endOfWeek,
@@ -51,11 +51,7 @@ import { ActiveFilters, Filter } from "~/components/Table/components/Filter";
 import type { ColumnFilter } from "~/components/Table/components/Filter/types";
 import { useUrlParams } from "~/hooks";
 import { isDateColumnSentinel } from "~/modules/production/production.models";
-import {
-  getJobProjects,
-  getJobsByDateRange,
-  getUnscheduledJobs
-} from "~/modules/production/production.service";
+import { getJobProjects } from "~/modules/production/production.service";
 import type { Column, JobItem } from "~/modules/production/ui/Schedule";
 import type { DisplaySettings } from "~/modules/production/ui/Schedule/Kanban";
 import { DateKanban } from "~/modules/production/ui/Schedule/Kanban/DateKanban";
@@ -63,7 +59,6 @@ import { comparePriorityThenId } from "~/modules/production/ui/Schedule/Kanban/p
 import { ScheduleNavigation } from "~/modules/production/ui/Schedule/Kanban/ScheuleNavigation";
 import {
   getLocationTimeZone,
-  getTagsList,
   resolveLocationId
 } from "~/modules/shared/shared.service";
 import { usePeople } from "~/stores";
@@ -74,17 +69,17 @@ const logger = getLogger("erp", "dates");
 
 export const handle: Handle = {
   breadcrumb: msg`Priorities`,
-  to: path.to.priorityDates,
-  module: "production"
+  to: path.to.priorityDates
 };
 
 type ViewType = "week" | "month";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "production",
-    bypassRls: true
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    { "production.priorities": "View" },
+    { bypassRls: true }
+  );
 
   const url = new URL(request.url);
   const searchParams = new URLSearchParams(url.search);
@@ -165,13 +160,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   const [jobs, unscheduledJobs, tags] = await Promise.all([
-    getJobsByDateRange(client, locationId ?? "", startDate, endDate),
-    getUnscheduledJobs(client, locationId ?? ""),
-    getTagsList(client, companyId, "job")
+    api.production.getJobsByDateRange({
+      locationId: locationId ?? "",
+      startDate,
+      endDate
+    }),
+    api.production.getUnscheduledJobs({ locationId: locationId ?? "" }),
+    api.shared.getTagsList({ table: "job" })
   ]);
 
   if (jobs.error) {
-    logger.error(jobs.error);
     throw redirect(
       path.to.priorityOperation,
       await flash(request, error(jobs.error, "Failed to fetch jobs"))
@@ -179,7 +177,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   if (unscheduledJobs.error) {
-    logger.error(unscheduledJobs.error);
     throw redirect(
       path.to.priorityOperation,
       await flash(
@@ -256,7 +253,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   // Jobs are already sorted by due date and priority from the SQL function
 
-  // Create columns based on view type
   let columns: Column[] = [];
   const todayDate = toCalendarDate(now(timezone));
 
@@ -308,7 +304,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
       // Each week is exactly 7 days
       const currentWeekEnd = currentWeekStart.add({ days: 6 });
 
-      // Check if this week contains today
       const isTodayInWeek =
         todayDate.compare(currentWeekStart) >= 0 &&
         todayDate.compare(currentWeekEnd) <= 0;
@@ -371,7 +366,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
           dueDate.compare(monthStart) >= 0 &&
           dueDate.compare(monthEnd) <= 0
         ) {
-          // Find which week column this date belongs to
           // Weeks start on the 1st, 8th, 15th, 22nd, etc.
           let weekStart = monthStart;
           while (weekStart.compare(monthEnd) <= 0) {
@@ -488,7 +482,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       allJobs.reduce(
         (acc, job) => {
           if (job.tags) {
-            // biome-ignore lint/suspicious/useIterableCallbackReturn: suppressed due to migration
+            // oxlint-disable-next-line array-callback-return -- suppressed due to migration
             job.tags.forEach((tag: string) => (acc[tag] = true));
           }
           return acc;

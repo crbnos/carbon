@@ -28,9 +28,9 @@ import {
 } from "@carbon/react";
 import {
   getFileSizeLimit,
-  MODEL_RAW_KEEP_MAX_BYTES,
-  requireAffected
-} from "@carbon/utils";
+  MODEL_RAW_KEEP_MAX_BYTES
+} from "@carbon/utils/const";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { ModelPreview } from "@carbon/viewer/model-preview";
 import { modelPreviewUrls } from "@carbon/viewer/model-upload-preview";
 import { OptimizeProgress } from "@carbon/viewer/optimize-progress";
@@ -381,45 +381,43 @@ const CadModel = ({
                 </div>
               ) : null}
             </div>
-            {deleteModal.isOpen && (
-              <Modal
-                open
-                onOpenChange={(open) => {
-                  if (!open) deleteModal.onClose();
-                }}
-              >
-                <ModalOverlay />
-                <ModalContent>
-                  <ModalHeader>
-                    <ModalTitle>Delete 3D model</ModalTitle>
-                  </ModalHeader>
-                  <ModalBody>
-                    <p className="text-sm text-muted-foreground">
-                      Are you sure you want to delete this 3D file and image?
-                      Continuing will remove both the preview image and the 3D
-                      file from this record. This action cannot be undone.
-                    </p>
-                  </ModalBody>
-                  <ModalFooter>
-                    <Button
-                      variant="secondary"
-                      onClick={deleteModal.onClose}
-                      isDisabled={isDeleting}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      onClick={onDelete}
-                      isLoading={isDeleting}
-                      isDisabled={isDeleting}
-                    >
-                      Delete
-                    </Button>
-                  </ModalFooter>
-                </ModalContent>
-              </Modal>
-            )}
+            <Modal
+              open={deleteModal.isOpen}
+              onOpenChange={(open) => {
+                if (!open) deleteModal.onClose();
+              }}
+            >
+              <ModalOverlay />
+              <ModalContent>
+                <ModalHeader>
+                  <ModalTitle>Delete 3D model</ModalTitle>
+                </ModalHeader>
+                <ModalBody>
+                  <p className="text-sm text-muted-foreground">
+                    Are you sure you want to delete this 3D file and image?
+                    Continuing will remove both the preview image and the 3D
+                    file from this record. This action cannot be undone.
+                  </p>
+                </ModalBody>
+                <ModalFooter>
+                  <Button
+                    variant="secondary"
+                    onClick={deleteModal.onClose}
+                    isDisabled={isDeleting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={onDelete}
+                    isLoading={isDeleting}
+                    isDisabled={isDeleting}
+                  >
+                    Delete
+                  </Button>
+                </ModalFooter>
+              </ModalContent>
+            </Modal>
           </>
         ) : (
           <CadModelUpload
@@ -519,7 +517,7 @@ const CadModelUpload = ({
           {!isReadOnly && (
             <div {...getRootProps()}>
               <input {...getInputProps()} name="file" className="sr-only" />
-              <Button variant="secondary" leftIcon={<LuCloudUpload />}>
+              <Button variant="primary" leftIcon={<LuCloudUpload />}>
                 <Trans>Upload</Trans>
               </Button>
             </div>

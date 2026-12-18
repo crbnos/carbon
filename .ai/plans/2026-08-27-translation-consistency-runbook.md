@@ -92,8 +92,7 @@ the same ones. Fixing the glossary once removes them from all twelve runs;
 skipping it means paying to blank and re-translate correct strings twelve times,
 and shipping worse text each time.
 
-Drafted wording for the 16 worst terms is in
-`.ai/runs/translation-consistency/glossary-ambiguity-draft.md`. Adding a note is
+Adding a note is
 a reviewed decision — get the user's sign-off, apply, then re-measure the
 backlog before choosing a language.
 
@@ -276,7 +275,7 @@ Three things the zh run hit that the skill's own docs do not warn you about:
 
 - **`extract-missing.mjs` has no `--locale` flag** — it always chunks all twelve
   locales. To honour one-language-per-run, read
-  `.ai/scratch/translate/manifest.json` and dispatch only the entries whose
+  the `manifest.json` it writes and dispatch only the entries whose
   `locale` matches yours. The other locales' chunks stay unwritten, which is
   fine: the merge skips them.
 - **Skip `pnpm run lingui:extract`** unless source strings actually changed. You

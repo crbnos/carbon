@@ -15,6 +15,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher } from "react-router";
@@ -42,10 +43,15 @@ import {
 
 type FixedAssetFormProps = {
   initialValues: z.infer<typeof fixedAssetValidator>;
+  open?: boolean;
   onClose: () => void;
 };
 
-const FixedAssetForm = ({ initialValues, onClose }: FixedAssetFormProps) => {
+const FixedAssetForm = ({
+  initialValues,
+  open = true,
+  onClose
+}: FixedAssetFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const settings = useSettings();
@@ -55,8 +61,8 @@ const FixedAssetForm = ({ initialValues, onClose }: FixedAssetFormProps) => {
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "accounting")
-    : !permissions.can("create", "accounting");
+    ? !permissions.has({ "accounting.assets": "Edit" })
+    : !permissions.has({ "accounting.assets": "Create" });
 
   const { assetClasses } = useAssetClasses();
 
@@ -111,13 +117,14 @@ const FixedAssetForm = ({ initialValues, onClose }: FixedAssetFormProps) => {
   return (
     <ModalDrawerProvider type="drawer">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose?.();
         }}
       >
         <ModalDrawerContent>
           <ValidatedForm
+            data-testid={getTestId("form", "fixedAsset")}
             validator={fixedAssetValidator}
             method="post"
             action={

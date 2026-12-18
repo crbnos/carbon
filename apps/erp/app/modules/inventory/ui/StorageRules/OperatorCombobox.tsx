@@ -15,7 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger
 } from "@carbon/react";
-import type { Operator } from "@carbon/utils";
+import type { Operator } from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {

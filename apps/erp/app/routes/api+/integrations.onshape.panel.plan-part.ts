@@ -8,9 +8,16 @@ import type {
   PartPlan,
   PlanItemRow,
   PlanMappingContext,
-  PlanMappingRow
+  PlanMappingRow,
+  StandardSources
 } from "@carbon/ee";
-import { buildPartPlan, normalizeConfiguration } from "@carbon/ee";
+import {
+  buildPartPlan,
+  hasIdentityOverride,
+  mapsPartProperties,
+  normalizeConfiguration,
+  withIdentitySources
+} from "@carbon/ee";
 import type { OnshapeDocument } from "@carbon/ee/onshape";
 import {
   createPanelPlan,
@@ -18,13 +25,14 @@ import {
   loadPlanMapping,
   loadPlanOptions,
   loadReleasedRevisions,
+  loadStandardSources,
   ONSHAPE_V2_INTEGRATION_ID,
   OnshapeWVMType,
   onshapeFailure,
   selectInBatches
 } from "@carbon/ee/onshape";
-import { requireOnshapePanelPermissions } from "@carbon/ee/onshape/panel-session.server";
 import { readPartProperties } from "@carbon/ee/onshape.server";
+import { authorizePanel } from "@carbon/ee/onshape/panel-session.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -51,13 +59,9 @@ const ITEM_COLUMNS =
 
 /** Plan a part push without writing; the apply makes no Onshape call. */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requireOnshapePanelPermissions(
-    request,
-    {
-      create: "parts",
-      update: "parts"
-    }
-  );
+  const { client, companyId, userId } = await authorizePanel(request, {
+    "parts.parts": "Edit"
+  });
 
   const parsed = payloadSchema.safeParse(
     await request.json().catch(() => null)
@@ -114,13 +118,44 @@ export async function action({ request }: ActionFunctionArgs) {
         await onshape.client.getWorkspaceSourceStates(documentId, wvId)
       ).parts;
     } catch (error) {
-      logger.warn("Onshape source state read failed; every part exports", {
+      logger.warning("Onshape source state read failed; every part exports", {
         companyId,
         documentId,
         error
       });
       sourceState = null;
     }
+  }
+
+  let sources: StandardSources;
+  try {
+    sources = await loadStandardSources(serviceRole, companyId);
+  } catch (error) {
+    logger.error("Failed to read the Onshape property map", {
+      companyId,
+      error
+    });
+    return data(
+      { error: "Failed to read the Onshape property map" },
+      { status: 500 }
+    );
+  }
+  // An identity override reads the part metadata now; the map reuses it.
+  let identityProperties: Map<string, OnshapePropertyValue[]> | undefined;
+  if (hasIdentityOverride(sources)) {
+    try {
+      identityProperties = await readPartProperties(
+        onshape.client,
+        document,
+        elementId,
+        partIds,
+        configuration
+      );
+    } catch (error) {
+      const failure = onshapeFailure(error);
+      return data(failure.body, { status: failure.status });
+    }
+    parts = withIdentitySources(parts, identityProperties, sources);
   }
 
   const requested = parts.filter((part) => partIds.includes(part.partId));
@@ -222,8 +257,12 @@ export async function action({ request }: ActionFunctionArgs) {
 
   // No map means no extra Onshape read. Unchanged parts are read too: a
   // property mapped after the last push must reach Carbon.
-  let propertiesByPartId: Map<string, OnshapePropertyValue[]> | undefined;
-  if (mapping.map.length > 0 && requested.length > 0) {
+  let propertiesByPartId = identityProperties;
+  if (
+    !propertiesByPartId &&
+    mapsPartProperties(mapping.map) &&
+    requested.length > 0
+  ) {
     try {
       propertiesByPartId = await readPartProperties(
         onshape.client,

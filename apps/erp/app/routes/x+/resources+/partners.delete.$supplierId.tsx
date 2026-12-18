@@ -3,29 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate } from "react-router";
+import { useLoaderData } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  deletePartner,
-  getPartnerBySupplierId
-} from "~/modules/resources/resources.service";
+import { deletePartner } from "~/modules/resources/resources.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "resources",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "resources.abilities": "View" });
 
   const { supplierId } = params;
   if (!supplierId) throw notFound("supplierId not found");
 
-  const partner = await getPartnerBySupplierId(client, supplierId);
+  const partner = await api.resources.getPartnerBySupplierId({
+    partnerId: supplierId
+  });
   if (partner.error) {
     throw redirect(
       path.to.partners,
@@ -39,8 +36,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "resources"
+  const { client } = await authorize(request, {
+    "resources.abilities": "Full"
   });
 
   const { supplierId } = params;
@@ -70,10 +67,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function DeletePartnerRoute() {
   const { partner } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.partners);
   const { t } = useLingui();
-
-  const onCancel = () => navigate(path.to.partners);
 
   if (!partner) return null;
   if (!partner.supplierLocationId)
@@ -84,7 +79,8 @@ export default function DeletePartnerRoute() {
       action={path.to.deletePartner(partner.supplierLocationId)}
       name={name}
       text={t`Are you sure you want to delete the partner: ${name}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

@@ -8,8 +8,8 @@ import { useMount } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
 import { useFetcher } from "react-router";
-import type { getScrapReasonsList } from "~/services/operations.service";
-import { path } from "~/utils/path";
+import type { getScrapReasonsList } from "#/services/operations.service";
+import { path } from "#/utils/path";
 
 type ScrapReasonSelectProps = Omit<ComboboxProps, "options">;
 
@@ -20,6 +20,7 @@ const ScrapReason = (props: ScrapReasonSelectProps) => {
   return (
     <Combobox
       options={options}
+      autoSelectSingleOption
       {...props}
       label={props?.label ?? t`Scrap Reason`}
     />

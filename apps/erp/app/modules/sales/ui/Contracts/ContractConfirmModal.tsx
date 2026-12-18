@@ -21,8 +21,9 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import { DateTime, MotionMoney } from "~/components";
+import { DateTime } from "~/components";
 import { Hidden, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
 import { stripeCustomerChoiceValidator } from "~/modules/invoicing/invoicing.models";
 import StripeCustomerPanel, {
@@ -30,11 +31,13 @@ import StripeCustomerPanel, {
 } from "~/modules/invoicing/ui/SalesInvoice/StripeCustomerPanel";
 import type { loader as contractConfirmLoader } from "~/routes/x+/contract+/$id.confirm";
 import { path } from "~/utils/path";
+import { untaxedContractInvoices } from "../../sales.utils";
 import type { Contract, ContractRouteData } from "./types";
 import { useContractLabels } from "./useContractLabels";
 
 type ContractConfirmModalProps = {
   contract: Contract;
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -45,9 +48,26 @@ type ContractConfirmModalProps = {
  *  invoice post modal does (use a match, or create one) and the confirm
  *  action links the answer before confirming. */
 const ContractConfirmModal = ({
+  open = true,
+  onClose,
+  ...props
+}: ContractConfirmModalProps) => (
+  <Modal
+    open={open}
+    onOpenChange={(open) => {
+      if (!open) onClose();
+    }}
+  >
+    <ModalContent size="medium">
+      <ContractConfirmBody onClose={onClose} {...props} />
+    </ModalContent>
+  </Modal>
+);
+
+const ContractConfirmBody = ({
   contract,
   onClose
-}: ContractConfirmModalProps) => {
+}: Omit<ContractConfirmModalProps, "open">) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const labels = useContractLabels();
@@ -62,12 +82,29 @@ const ContractConfirmModal = ({
   const isStripe = mode === "Post and Send via Stripe";
 
   const routeData = useRouteData<ContractRouteData>(path.to.contract(id));
-  const planned = plannedInvoices(routeData);
-  const first = planned[0] ?? null;
+  // The invoices still to be drafted, priced and taxed on the server as the
+  // drafted invoices will be; when the tax codes could not be read, the
+  // schedule's nets alone.
+  const taxed = routeData?.plannedInvoices ?? null;
+  const planned: { invoiceDate: string; total: number }[] | null = taxed
+    ? taxed.map((invoice) => ({
+        invoiceDate: invoice.invoiceDate,
+        total: invoice.net + invoice.tax
+      }))
+    : routeData
+      ? untaxedContractInvoices({
+          computedSchedule: routeData.computedSchedule,
+          invoices: routeData.schedule
+        }).map((invoice) => ({
+          invoiceDate: invoice.invoiceDate,
+          total: invoice.net
+        }))
+      : null;
+  const first = planned?.[0] ?? null;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `stripeLink` is a fresh object each render, so depending on it would re-run this effect forever.
   useEffect(() => {
     if (isStripe) stripeLink.load(path.to.contractConfirm(id));
+    // oxlint-disable-next-line react/exhaustive-deps -- `stripeLink` is a fresh object each render, so depending on it would re-run this effect forever.
   }, [isStripe, id]);
 
   // The action redirects with a flash; close once it has settled.
@@ -84,7 +121,8 @@ const ContractConfirmModal = ({
     isStripe && !isCheckingStripe && !stripeLink.data?.stripeCustomerLinked;
   // Invoices that post on their own need the invoicing permission too.
   const needsInvoicing =
-    mode !== "Draft Only" && !permissions.can("create", "invoicing");
+    mode !== "Draft Only" &&
+    !permissions.has({ "invoicing.salesInvoices": "Create" });
 
   // An unlinked billing customer is linked as part of confirming: resolve it
   // against the connected account the way the invoice post modal does. The
@@ -113,6 +151,7 @@ const ContractConfirmModal = ({
         resolution.state === "missing-email"));
 
   const automation: Record<typeof mode, string> = {
+    Manual: t`Invoices are drafted for review and posted by hand.`,
     "Draft Only": t`Invoices are drafted for review and posted by hand.`,
     Post: t`Invoices are drafted and posted automatically.`,
     "Post and Email": t`Invoices are drafted, posted and emailed automatically.`,
@@ -120,173 +159,141 @@ const ContractConfirmModal = ({
   };
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <ValidatedForm
+      validator={stripeCustomerChoiceValidator}
+      method="post"
+      action={path.to.contractConfirm(id)}
+      fetcher={fetcher}
+      onSubmit={() => {
+        submitted.current = true;
       }}
     >
-      <ModalContent size="medium">
-        <ValidatedForm
-          validator={stripeCustomerChoiceValidator}
-          method="post"
-          action={path.to.contractConfirm(id)}
-          fetcher={fetcher}
-          onSubmit={() => {
-            submitted.current = true;
-          }}
-        >
-          <ModalHeader>
-            <ModalTitle>
-              <Trans>Confirm {contract.customerContractId}</Trans>
-            </ModalTitle>
-            <ModalDescription>
-              <Trans>
-                Confirming fixes the invoice schedule and starts invoicing. The
-                terms and lines are then changed with Amend.
-              </Trans>
-            </ModalDescription>
-          </ModalHeader>
-          <ModalBody>
-            <VStack spacing={4}>
-              <VStack spacing={2} className="w-full">
-                <HStack className="justify-between text-sm w-full">
-                  <span className="text-muted-foreground">
-                    <Trans>First invoice</Trans>
-                  </span>
-                  {first ? (
-                    <span className="flex items-center gap-2">
-                      <DateTime value={first.invoiceDate} variant="date" />
-                      <span aria-hidden>·</span>
-                      <MotionMoney
-                        value={first.total}
-                        currency={currencyCode}
-                        decimalPlaces={currencyDecimals}
-                      />
-                    </span>
-                  ) : (
-                    <span>—</span>
-                  )}
-                </HStack>
-                <HStack className="justify-between text-sm w-full">
-                  <span className="text-muted-foreground">
-                    {contract.endDate ? (
-                      <Trans>Planned invoices</Trans>
-                    ) : (
-                      <Trans>Planned invoices so far</Trans>
-                    )}
-                  </span>
-                  <span>{planned.length}</span>
-                </HStack>
-                <HStack className="justify-between text-sm w-full">
-                  <span className="text-muted-foreground">
-                    <Trans>Invoicing</Trans>
-                  </span>
-                  <span>{labels.invoiceAutomation[mode]}</span>
-                </HStack>
-                <p className="text-xs text-muted-foreground w-full">
-                  {automation[mode]} <Trans>Amounts are before tax.</Trans>
-                </p>
-              </VStack>
-
-              {isStripe &&
-                (isCheckingStripe ? (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Spinner className="size-4" />
-                    <Trans>Checking the Stripe customer link…</Trans>
-                  </div>
-                ) : isStripeUnlinked ? (
-                  needsInvoicing ? null : (
-                    <VStack spacing={2} className="w-full">
-                      <StripeCustomerPanel
-                        subject="contract"
-                        resolution={resolution}
-                        isLoading={isResolving}
-                        email={stripeEmail}
-                        onEmailChange={setStripeEmail}
-                        onEmailCommit={(email) => {
-                          // Re-resolve once an address exists: Stripe may
-                          // already have a customer under it, and linking beats
-                          // duplicating.
-                          if (email.includes("@")) setCommittedEmail(email);
-                        }}
-                      />
-                      {committedEmail && (
-                        <Hidden
-                          name="stripeContactEmail"
-                          value={committedEmail}
-                        />
-                      )}
-                    </VStack>
-                  )
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    <Trans>
-                      Invoices are sent to the Stripe customer already linked to
-                      the billing customer.
-                    </Trans>
-                  </p>
-                ))}
-
-              {needsInvoicing && (
-                <p className="text-sm text-muted-foreground">
-                  <Trans>
-                    This contract's invoices post automatically, so confirming
-                    it needs permission to create invoices.
-                  </Trans>
-                </p>
+      <ModalHeader>
+        <ModalTitle>
+          <Trans>Confirm {contract.customerContractId}</Trans>
+        </ModalTitle>
+        <ModalDescription>
+          <Trans>
+            Confirming fixes the invoice schedule and starts invoicing. The
+            terms and lines are then changed with Amend.
+          </Trans>
+        </ModalDescription>
+      </ModalHeader>
+      <ModalBody>
+        <VStack spacing={4}>
+          <VStack spacing={2} className="w-full">
+            <HStack className="justify-between text-sm w-full">
+              <span className="text-muted-foreground">
+                <Trans>First invoice</Trans>
+              </span>
+              {first ? (
+                <span className="flex items-center gap-2">
+                  <DateTime value={first.invoiceDate} variant="date" />
+                  <span aria-hidden>·</span>
+                  <Money
+                    value={first.total}
+                    currency={currencyCode}
+                    decimalPlaces={currencyDecimals}
+                  />
+                </span>
+              ) : (
+                <span>—</span>
               )}
-            </VStack>
-          </ModalBody>
-          <ModalFooter>
-            <Button
-              variant="secondary"
-              isDisabled={fetcher.state !== "idle"}
-              onClick={onClose}
-            >
-              <Trans>Cancel</Trans>
-            </Button>
-            <Submit
-              withBlocker={false}
-              shortcut={SHORTCUTS.confirm}
-              isDisabled={
-                isStripeBlocked ||
-                needsInvoicing ||
-                !permissions.can("update", "sales")
-              }
-            >
-              <Trans>Confirm</Trans>
-            </Submit>
-          </ModalFooter>
-        </ValidatedForm>
-      </ModalContent>
-    </Modal>
+            </HStack>
+            <HStack className="justify-between text-sm w-full">
+              <span className="text-muted-foreground">
+                {contract.endDate ? (
+                  <Trans>Planned invoices</Trans>
+                ) : (
+                  <Trans>Planned invoices so far</Trans>
+                )}
+              </span>
+              <span>{planned ? planned.length : "—"}</span>
+            </HStack>
+            <HStack className="justify-between text-sm w-full">
+              <span className="text-muted-foreground">
+                <Trans>Invoicing</Trans>
+              </span>
+              <span>{labels.invoiceAutomation[mode]}</span>
+            </HStack>
+            <p className="text-xs text-muted-foreground w-full">
+              {automation[mode]}{" "}
+              {taxed ? (
+                <Trans>Amounts include tax.</Trans>
+              ) : (
+                <Trans>Amounts exclude tax.</Trans>
+              )}
+            </p>
+          </VStack>
+
+          {isStripe &&
+            (isCheckingStripe ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner className="size-4" />
+                <Trans>Checking the Stripe customer link…</Trans>
+              </div>
+            ) : isStripeUnlinked ? (
+              needsInvoicing ? null : (
+                <VStack spacing={2} className="w-full">
+                  <StripeCustomerPanel
+                    subject="contract"
+                    resolution={resolution}
+                    isLoading={isResolving}
+                    email={stripeEmail}
+                    onEmailChange={setStripeEmail}
+                    onEmailCommit={(email) => {
+                      // Re-resolve once an address exists: Stripe may
+                      // already have a customer under it, and linking beats
+                      // duplicating.
+                      if (email.includes("@")) setCommittedEmail(email);
+                    }}
+                  />
+                  {committedEmail && (
+                    <Hidden name="stripeContactEmail" value={committedEmail} />
+                  )}
+                </VStack>
+              )
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                <Trans>
+                  Invoices are sent to the Stripe customer already linked to the
+                  billing customer.
+                </Trans>
+              </p>
+            ))}
+
+          {needsInvoicing && (
+            <p className="text-sm text-muted-foreground">
+              <Trans>
+                This contract's invoices post automatically, so confirming it
+                needs permission to create invoices.
+              </Trans>
+            </p>
+          )}
+        </VStack>
+      </ModalBody>
+      <ModalFooter>
+        <Button
+          variant="secondary"
+          isDisabled={fetcher.state !== "idle"}
+          onClick={onClose}
+        >
+          <Trans>Cancel</Trans>
+        </Button>
+        <Submit
+          withBlocker={false}
+          shortcut={SHORTCUTS.confirm}
+          isDisabled={
+            isStripeBlocked ||
+            needsInvoicing ||
+            !permissions.has({ "sales.serviceContracts": "Edit" })
+          }
+        >
+          <Trans>Confirm</Trans>
+        </Submit>
+      </ModalFooter>
+    </ValidatedForm>
   );
 };
-
-/** The invoices still to be drafted, with their totals — planned live for an
- *  unedited Draft, else persisted. Billed Externally rows are not invoiced. */
-function plannedInvoices(
-  data: ContractRouteData | undefined
-): { invoiceDate: string; total: number }[] {
-  if (!data) return [];
-  if (data.computedSchedule) {
-    return data.computedSchedule
-      .filter((invoice) => invoice.status === "Planned")
-      .map((invoice) => ({
-        invoiceDate: invoice.invoiceDate,
-        total: invoice.rows.reduce((sum, row) => sum + row.amount, 0)
-      }));
-  }
-  return data.schedule
-    .filter((invoice) => invoice.status === "Planned")
-    .map((invoice) => ({
-      invoiceDate: invoice.invoiceDate,
-      total: invoice.customerContractInvoiceLine.reduce(
-        (sum, row) => sum + Number(row.amount),
-        0
-      )
-    }));
-}
 
 export default ContractConfirmModal;

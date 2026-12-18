@@ -2,28 +2,28 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
 import { useResourceReferenceLabels } from "~/modules/resources/ui/useResourceReferenceLabels";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "resources"
+  const { api, client, companyId } = await authorize(request, {
+    "resources.workCenters": "View"
   });
 
   const { id } = params;
   if (!id) throw notFound("Invalid work center id");
 
-  const api = await carbon(request);
   // Read the table, not getWorkCenter: an inactive work center can be deleted too.
   const [workCenter, references] = await Promise.all([
     client
@@ -53,7 +53,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action(args: ActionFunctionArgs) {
   const input = await validator().request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.resources.deleteWorkCenter({
     id: input.params.id
   });
@@ -65,14 +65,13 @@ export async function action(args: ActionFunctionArgs) {
 export default function DeleteWorkCenterRoute() {
   const { id } = useParams();
   const { workCenter, references } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.workCenters);
   const { t } = useLingui();
   const usages = useResourceReferenceLabels(references);
 
   if (!workCenter) return null;
   if (!id) throw new Error("id is not found");
 
-  const onCancel = () => navigate(path.to.workCenters);
   const name = workCenter.name;
 
   return (
@@ -85,7 +84,8 @@ export default function DeleteWorkCenterRoute() {
           : t`Are you sure you want to permanently delete the work center: ${name}? This cannot be undone.`
       }
       isDisabled={!!usages}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

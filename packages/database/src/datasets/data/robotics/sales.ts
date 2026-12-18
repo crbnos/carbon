@@ -10,6 +10,7 @@ import type {
   ContractSpec,
   CustomerAssetSpec,
   PriceBreak,
+  RentalAgreementSpec,
   SalesData,
   SalesOpportunitySpec,
   SalesReturnSpec,
@@ -36,14 +37,18 @@ export const CTRL_PRICE_BREAKS: readonly PriceBreak[] = [
   }
 ];
 
-// The Sent quote is the one the docs screenshot at /share/quote/:externalLinkId.
-// The expiration offset must stay positive or the public page renders its
-// Expired state instead of the quote.
+/**
+ * The Sent quote is the one the docs screenshot at /share/quote/:externalLinkId.
+ * The expiration offset must stay positive or the public page renders its
+ * Expired state instead of the quote.
+ */
 export const CASCADE_QUOTE_EXPIRATION_OFFSET = 321;
 
-// Three deliveries of the same make part, three weeks apart. Gives the docs a
-// real delivery schedule, and three Make to Order lines with no job attached is
-// what puts the "Jobs Required" / Create Jobs card on the order.
+/**
+ * Three deliveries of the same make part, three weeks apart. Gives the docs a
+ * real delivery schedule, and three Make to Order lines with no job attached is
+ * what puts the "Jobs Required" / Create Jobs card on the order.
+ */
 export const STAGGERED_DELIVERIES: StaggeredDeliverySpec[] = [
   { key: "1", promisedDateOffset: 22, sortOrder: 1 },
   { key: "2", promisedDateOffset: 43, sortOrder: 2 },
@@ -386,9 +391,11 @@ export const OPPORTUNITIES: SalesOpportunitySpec[] = [
   }
 ];
 
-// One order per remaining job status. Tier 6 hangs exactly one job on each of
-// these, so every jobStatus is reachable from an order of its own. The
-// opportunities above already carry the In Progress and Ready jobs.
+/**
+ * One order per remaining job status. Tier 6 hangs exactly one job on each of
+ * these, so every jobStatus is reachable from an order of its own. The
+ * opportunities above already carry the In Progress and Ready jobs.
+ */
 export const STATUS_ORDERS: SalesStatusOrderSpec[] = [
   {
     key: "planned",
@@ -446,9 +453,11 @@ export const STATUS_ORDERS: SalesStatusOrderSpec[] = [
   }
 ];
 
-// Released order — "To Ship and Invoice". The status is written by the app
-// (confirmSalesOrder), not derived by a trigger, but it must still agree with
-// what getSalesOrderStatus would compute: nothing sent and nothing invoiced.
+/**
+ * Released order — "To Ship and Invoice". The status is written by the app
+ * (confirmSalesOrder), not derived by a trigger, but it must still agree with
+ * what getSalesOrderStatus would compute: nothing sent and nothing invoiced.
+ */
 export const RELEASED_ORDERS: SalesOpportunitySpec[] = [
   {
     log: "sales order — To Ship and Invoice (Cascade, staggered deliveries)",
@@ -925,8 +934,10 @@ export const RELEASED_ORDERS: SalesOpportunitySpec[] = [
   }
 ];
 
-// Quantities come from the posted shipments above; the Completed RMA books
-// stock back into the shelf it shipped from.
+/**
+ * Quantities come from the posted shipments above; the Completed RMA books
+ * stock back into the shelf it shipped from.
+ */
 export const SALES_RETURNS: SalesReturnSpec[] = [
   {
     key: "servodrive",
@@ -984,9 +995,11 @@ export const SALES_RETURNS: SalesReturnSpec[] = [
   }
 ];
 
-// One Active contract: an implementation fee and two subscriptions on Service
-// items, two months in. Tier 04 marks every invoice dated up to today Billed
-// Externally, so the schedule shows history without drafted invoices.
+/**
+ * One Active contract: an implementation fee and two subscriptions on Service
+ * items, two months in. Tier 04 marks every invoice dated up to today Billed
+ * Externally, so the schedule shows history without drafted invoices.
+ */
 export const CONTRACTS: ContractSpec[] = [
   {
     key: "cascade-uptime",
@@ -1035,8 +1048,10 @@ export const CONTRACTS: ContractSpec[] = [
   }
 ];
 
-// Field service: three units at customers (one in warranty, one whose
-// labor warranty has ended, one expired).
+/**
+ * Field service: three units at customers (one in warranty, one whose
+ * labor warranty has ended, one expired).
+ */
 export const CUSTOMER_ASSETS: CustomerAssetSpec[] = [
   {
     key: "in-warranty",
@@ -1067,10 +1082,12 @@ export const CUSTOMER_ASSETS: CustomerAssetSpec[] = [
   }
 ];
 
-// Service jobs: one per status the job page and the RMA show. The Open job is
-// the one the "arm-repair" RMA receipt created; Completed and Invoiced carry
-// their completion journal (tier 09), and Invoiced its Draft invoice. No parts:
-// an issued part needs the issue posting's ledger, cost and journal rows.
+/**
+ * Service jobs: one per status the job page and the RMA show. The Open job is
+ * the one the "arm-repair" RMA receipt created; Completed and Invoiced carry
+ * their completion journal (tier 09), and Invoiced its Draft invoice. No parts:
+ * an issued part needs the issue posting's ledger, cost and journal rows.
+ */
 export const SERVICE_JOBS: ServiceJobSpec[] = [
   {
     key: "arm-repair",
@@ -1230,6 +1247,68 @@ export const SERVICE_JOBS: ServiceJobSpec[] = [
   }
 ];
 
+/**
+ * Rental agreements over the fleet units (accounting FIXED_ASSETS "fleet-*").
+ * The Active one is open-ended, so every line classifies as a Rental.
+ */
+export const RENTAL_AGREEMENTS: RentalAgreementSpec[] = [
+  {
+    key: "active",
+    customer: "Alpine Research Institute",
+    customerReference: "ARI-PO-24117",
+    primaryContact: "Rahn",
+    contacts: [{ contact: "Weber", role: "Site contact" }],
+    status: "Active",
+    startOffset: -45,
+    billingCycle: "Calendar Month",
+    billingTiming: "Advance",
+    lines: [
+      {
+        fixedAsset: "fleet-1",
+        rateUnit: "Month",
+        rate: 1450,
+        fairValue: 31900,
+        economicLifeMonths: 60,
+        deliveredOffset: -40
+      },
+      {
+        fixedAsset: "fleet-2",
+        rateUnit: "Month",
+        rate: 1450,
+        fairValue: 31900,
+        economicLifeMonths: 60
+      }
+    ],
+    charges: [
+      {
+        line: 1,
+        description: "Delivery and cell commissioning",
+        amount: 850,
+        dateOffset: -40
+      }
+    ]
+  },
+  {
+    key: "draft",
+    customer: "Cascade Integration Group",
+    primaryContact: "Aguilar",
+    status: "Draft",
+    startOffset: 14,
+    endOffset: 379,
+    billingCycle: "Calendar Month",
+    billingTiming: "Advance",
+    lines: [
+      {
+        fixedAsset: "fleet-3",
+        rateUnit: "Month",
+        rate: 1450,
+        fairValue: 31900,
+        economicLifeMonths: 60
+      }
+    ]
+  }
+];
+
 export const roboticsSales: SalesData = {
   opportunities: OPPORTUNITIES,
   statusOrders: STATUS_ORDERS,
@@ -1283,5 +1362,6 @@ export const roboticsSales: SalesData = {
   ],
   customerAssets: CUSTOMER_ASSETS,
   serviceLaborRates: { cost: 72, bill: 165 },
-  serviceJobs: SERVICE_JOBS
+  serviceJobs: SERVICE_JOBS,
+  rentalAgreements: RENTAL_AGREEMENTS
 };

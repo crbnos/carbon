@@ -3,26 +3,24 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import { deleteGroup, getGroup } from "~/modules/users/users.service";
+import { deleteGroup } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "users",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "users.groups": "View" });
 
   const { groupId } = params;
   if (!groupId) throw notFound("groupId not found");
 
-  const group = await getGroup(client, groupId);
+  const group = await api.users.getGroup({ groupId });
   if (group.error) {
     throw redirect(
       path.to.groups,
@@ -34,9 +32,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "users"
-  });
+  const { client } = await authorize(request, { "users.groups": "Full" });
 
   const { groupId } = params;
   if (!groupId) {
@@ -63,20 +59,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function DeleteEmployeeTypeRoute() {
   const { groupId } = useParams();
   const { group } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.groups);
   const { t } = useLingui();
 
   if (!group) return null;
   if (!groupId) throw new Error("groupId not found");
-
-  const onCancel = () => navigate(path.to.groups);
 
   return (
     <ConfirmDelete
       action={path.to.deleteGroup(groupId)}
       name={group.name}
       text={t`Are you sure you want to delete the group: ${group.name}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

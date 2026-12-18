@@ -3,6 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import type { InferOk } from "@carbon/database/postgrest";
+import type { getProductionRecord } from "./production.server";
 import type {
   getActiveProductionEvents,
   getAssemblyComponentMappings,
@@ -33,6 +35,7 @@ import type {
   getMaintenanceSchedule,
   getMaintenanceScheduleItems,
   getMaintenanceSchedules,
+  getPauseReasons,
   getPlanningActions,
   getProcedure,
   getProcedureParameters,
@@ -42,6 +45,7 @@ import type {
   getProductionPlanning,
   getProductionProjections,
   getProductionQuantities,
+  getProductionRecordVersions,
   getScrapReasons,
   JobOperationBatchListMember
 } from "./production.service";
@@ -128,8 +132,10 @@ export type JobMaterialPurchaseOrderLine = {
   status: Database["public"]["Enums"]["purchaseOrderStatus"] | null;
 };
 
-// An active job that produces a (manufactured) material item — the supply-side
-// counterpart to JobMaterialPurchaseOrderLine.
+/**
+ * An active job that produces a (manufactured) material item — the supply-side
+ * counterpart to JobMaterialPurchaseOrderLine.
+ */
 export type JobMaterialSupplyJobLine = {
   itemId: string | null;
   status: Database["public"]["Enums"]["jobStatus"] | null;
@@ -230,6 +236,10 @@ export type PlanningAction = NonNullable<
   Awaited<ReturnType<typeof getPlanningActions>>["data"]
 >[number];
 
+export type PauseReason = NonNullable<
+  Awaited<ReturnType<typeof getPauseReasons>>["data"]
+>[number];
+
 export type ScrapReason = NonNullable<
   Awaited<ReturnType<typeof getScrapReasons>>["data"]
 >[number];
@@ -254,7 +264,9 @@ export type JobOperationBatchEvent = NonNullable<
   Awaited<ReturnType<typeof getJobOperationBatchEvents>>["data"]
 >[number];
 
-// Material properties of one BOM line, as returned by get_batchable_operations.
+/**
+ * Material properties of one BOM line, as returned by get_batchable_operations.
+ */
 export type BatchMaterial = {
   itemReadableId: string | null;
   description: string | null;
@@ -271,10 +283,12 @@ export type BatchMaterial = {
   finishName: string | null;
 };
 
-// A candidate operation for the batch builder. The base shape is the
-// get_batchable_operations RPC row; the batchable-operations API route enriches
-// each with the op's setupTime/setupUnit/dueDate (for the setup-saving and
-// due-spread chips), which the RPC does not return.
+/**
+ * A candidate operation for the batch builder. The base shape is the
+ * get_batchable_operations RPC row; the batchable-operations API route enriches
+ * each with the op's setupTime/setupUnit/dueDate (for the setup-saving and
+ * due-spread chips), which the RPC does not return.
+ */
 export type BatchCandidate = {
   id: string;
   jobId: string;
@@ -346,3 +360,49 @@ export type AssemblyUnit = NonNullable<
 export type AssemblyComponentMapping = NonNullable<
   Awaited<ReturnType<typeof getAssemblyComponentMappings>>["data"]
 >[number];
+
+export type JobSerialUnit = {
+  id: string;
+  status: string;
+  quantity: number;
+  readableId: string | null;
+  createdAt: string;
+};
+
+/** Fields used by the dialog from util.job_receipt_preview_state. */
+export type JobReceiptTracking = {
+  itemTrackingType: Database["public"]["Enums"]["itemTrackingType"];
+  itemId: string;
+  consumeToProject: boolean;
+  fixedAssetId: string | null;
+  fixedAssetClassId: string | null;
+  salesOrderId: string | null;
+  salesOrderLineId: string | null;
+  locationId: string | null;
+  storageUnitId: string | null;
+  quantity: number;
+  quantityReceived: number;
+  requiresSerialTracking: boolean;
+  requiresBatchTracking: boolean;
+  sequenceId: string | null;
+  /** Serial jobs only: what a completion can still receive and what quality
+   * holds keep out, from util.job_serial_receipt_capacity. */
+  serialReceiptCapacity: { held: number; receivable: number } | null;
+  trackedEntities: (JobSerialUnit & {
+    held: boolean;
+    issued: boolean;
+    received: number | null;
+    fixedAsset: boolean;
+  })[];
+};
+
+export type ProductionRecordVersion = Awaited<
+  ReturnType<typeof getProductionRecordVersions>
+>[number];
+
+/** What `getProductionRecord` returns: the record on screen and its versions. */
+export type ProductionRecordPageData = InferOk<
+  Awaited<ReturnType<typeof getProductionRecord>>
+>;
+
+export type { ProductionRecordV1 } from "@carbon/database/production-record";

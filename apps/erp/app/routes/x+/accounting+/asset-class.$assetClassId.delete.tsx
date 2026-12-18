@@ -3,28 +3,27 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  deleteFixedAssetClass,
-  getFixedAssetClass
-} from "~/modules/accounting/accounting.service";
+import { deleteFixedAssetClass } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { api } = await authorize(request, {
+    "accounting.assetClasses": "View"
   });
 
   const { assetClassId } = params;
   if (!assetClassId) throw notFound("assetClassId not found");
 
-  const assetClass = await getFixedAssetClass(client, assetClassId);
+  const assetClass = await api.accounting.getFixedAssetClass({
+    id: assetClassId
+  });
   if (assetClass.error) {
     throw redirect(
       path.to.assetClasses,
@@ -36,8 +35,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "accounting"
+  const { client } = await authorize(request, {
+    "accounting.assetClasses": "Full"
   });
 
   const { assetClassId } = params;
@@ -68,19 +67,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function DeleteAssetClassRoute() {
   const { assetClassId } = useParams();
   const { assetClass } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.assetClasses);
 
   if (!assetClass) return null;
   if (!assetClassId) throw new Error("assetClassId is not found");
-
-  const onCancel = () => navigate(path.to.assetClasses);
 
   return (
     <ConfirmDelete
       action={path.to.deleteAssetClass(assetClassId)}
       name={assetClass.name}
       text={`Are you sure you want to delete the asset class: ${assetClass.name}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

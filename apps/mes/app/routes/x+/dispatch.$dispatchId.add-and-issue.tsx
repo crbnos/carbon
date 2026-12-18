@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
-import { erpPosting } from "~/services/erp";
+import { erpPosting } from "#/services/erp";
 
 const log = getLogger("mes");
 
@@ -30,7 +30,7 @@ const addAndIssueValidator = z.object({
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await requirePermissions(request, {});
+  const { userId, companyId } = await authorize(request, {});
   const { dispatchId } = params;
 
   if (!dispatchId) {
@@ -83,7 +83,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
         error: issued.error
       });
       return data(
-        { success: false, message: "Failed to issue tracked items" },
+        {
+          success: false,
+          message: issued.error.message || "Failed to issue tracked items"
+        },
         { status: 400 }
       );
     }
@@ -106,7 +109,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
         error: issued.error
       });
       return data(
-        { success: false, message: "Failed to issue from inventory" },
+        {
+          success: false,
+          message: issued.error.message || "Failed to issue from inventory"
+        },
         { status: 400 }
       );
     }

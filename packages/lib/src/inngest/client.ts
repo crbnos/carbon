@@ -12,8 +12,16 @@ import { Inngest } from "inngest";
  */
 export const inngest = new Inngest({
   id: "carbon",
-  logger: createInngestLogger()
+  logger: createInngestLogger(),
+  // v4 turns these on by default; each stays off as under v3.
+  // Checkpointing is opted into per function (`ONSHAPE_CHECKPOINTING`): single
+  // steps here run for minutes (MRP per company, backups), past what one
+  // request may last on Vercel.
+  checkpointing: false,
+  // The self-hosted Inngest server (v1.19.4) reads neither: sessions arrived in
+  // v1.31.0.
+  sessionPropagation: false,
+  aiMetadata: false
 });
 
-// Re-export the typed client for use in functions
 export type InngestClient = typeof inngest;

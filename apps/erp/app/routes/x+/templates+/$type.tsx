@@ -2,42 +2,40 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import {
   documentTemplateTypeSchema,
   getDocumentLabel,
   resolveTemplate,
   withBuiltInSections
 } from "@carbon/documents/template";
+import { toCompanyFormats } from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
+import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { DocumentTemplateEditor } from "~/components/DocumentTemplateEditor";
 import { usePermissions } from "~/hooks";
 import { documentTemplateValidator } from "~/modules/settings/settings.models";
+import { listPreviewEntities } from "~/modules/settings/settings.service";
 import {
-  getCompany,
-  getCompanySettings,
-  getDocumentSections,
-  getDocumentTemplate,
-  getTerms,
-  listPreviewEntities
-} from "~/modules/settings/settings.service";
-import { DOCUMENT_TERMS_FIELD } from "~/modules/settings/settings.utils";
+  customFieldNames,
+  DOCUMENT_TERMS_FIELD
+} from "~/modules/settings/settings.utils";
 import { getCustomFieldsSchemas } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
+
+const logger = getLogger("erp", "settings", "templates");
 
 export const handle: Handle = {
   breadcrumb: (params: { type?: string }) => getDocumentLabel(params.type ?? "")
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings",
-    role: "employee"
+  const { client, companyId, api } = await authorize(request, {
+    "settings.documentTemplates": "View"
   });
 
   const documentType = documentTemplateTypeSchema.parse(params.type);
@@ -51,19 +49,31 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     company,
     companySettings
   ] = await Promise.all([
-    getDocumentTemplate(client, companyId, documentType),
-    getDocumentSections(client, companyId),
+    api.settings.getDocumentTemplate({ documentType }),
+    api.settings.getDocumentSections({}),
     // Custom field definitions for this record type, to offer as insertable
     // blocks. The customField `table` matches the document type.
     getCustomFieldsSchemas(client, { companyId, table: documentType }),
-    // Recent records to optionally preview against live data.
-    listPreviewEntities(client, companyId, documentType),
+    // Recent records to optionally preview against live data. The picker is
+    // optional, so a failed read is logged and the editor opens without it.
+    listPreviewEntities(client, companyId, documentType).catch((error) => {
+      logger.error("Failed to load preview records", {
+        companyId,
+        documentType,
+        error
+      });
+      return [];
+    }),
     // Company terms setting — seeds the Terms block when it has no content.
-    getTerms(client, companyId),
-    getCompany(client, companyId),
-    // Company's configured label stock — seeds the label-size preview picker.
-    getCompanySettings(client, companyId)
+    api.settings.getTerms({}),
+    api.settings.getCompany({}),
+    // The formats the template follows, and the label stock that seeds the
+    // label-size preview picker.
+    api.settings.getCompanySettings({})
   ]);
+  if (companySettings.error) {
+    throw new Error("The company's language and formats could not be read.");
+  }
 
   const termsField = DOCUMENT_TERMS_FIELD[documentType];
   const termsSeed = termsField
@@ -71,10 +81,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       undefined)
     : undefined;
 
-  const customFields = (
-    ((customFieldSchemas.data ?? []).find((t) => t.table === documentType)
-      ?.fields ?? []) as { id: string; name: string }[]
-  ).map((f) => ({ id: f.id, name: f.name }));
+  const customFields = customFieldNames(
+    customFieldSchemas.data ?? [],
+    documentType
+  );
 
   const { blocks, theme, settings, headerSectionId, footerSectionId } =
     resolveTemplate(
@@ -107,6 +117,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     customFields,
     previewEntities,
     termsSeed,
+    companyFormats: toCompanyFormats(companySettings.data),
     hasWatermark: Boolean(
       (company.data as { logoWatermark?: string | null } | null)?.logoWatermark
     ),
@@ -121,7 +132,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(documentTemplateValidator).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.saveDocumentTemplate(input.data);
 }
 
@@ -138,6 +149,7 @@ export default function DocumentTemplateRoute() {
     previewEntities,
     termsSeed,
     hasWatermark,
+    companyFormats,
     initialLabelSizeId
   } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
@@ -157,8 +169,9 @@ export default function DocumentTemplateRoute() {
       previewEntities={previewEntities}
       termsSeed={termsSeed as JSONContent | undefined}
       hasWatermark={hasWatermark}
+      companyFormats={companyFormats}
       initialLabelSizeId={initialLabelSizeId}
-      canEdit={permissions.can("update", "settings")}
+      canEdit={permissions.has({ "settings.documentTemplates": "Edit" })}
     />
   );
 }

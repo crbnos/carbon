@@ -8,12 +8,13 @@ import {
   readInternalCallHeaders,
   verifyInternalCall
 } from "@carbon/api/internal-call";
-import { isMesPosting } from "@carbon/api/postings";
+import { isMesPosting, isMesPostingInput } from "@carbon/api/postings";
 import { type PostingHandles, posting } from "@carbon/api/postings.server";
 import { getCarbon } from "@carbon/auth";
 import { SESSION_SECRET } from "@carbon/env";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
+import { reasonText } from "@carbon/utils/error-reason";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "~/services/database.server";
 
@@ -34,12 +35,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // Checked before the body is read, so a request with no signature never
   // has its body buffered.
   if (!readInternalCallHeaders(name, request.headers)) {
-    logger.warn("Refused an internal call with no valid signature", { name });
+    logger.warning("Refused an internal call with no valid signature", {
+      name
+    });
     return refuse(401, "Unauthorized");
   }
   const body = await readInternalCallBody(request);
   if (body === null) {
-    logger.warn("Refused an internal call with a body too large", { name });
+    logger.warning("Refused an internal call with a body too large", { name });
     return refuse(413, "The body is too large");
   }
 
@@ -50,7 +53,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
     body
   );
   if (!call) {
-    logger.warn("Refused an internal call with no valid signature", { name });
+    logger.warning("Refused an internal call with no valid signature", {
+      name
+    });
     return refuse(401, "Unauthorized");
   }
 
@@ -61,11 +66,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return refuse(400, "The body is not JSON");
   }
   if (!isMesPosting(name, input)) {
-    logger.warn("Refused an internal call MES does not make", {
+    logger.warning("Refused an internal call MES does not make", {
       name,
       companyId: call.companyId
     });
     return refuse(404, `MES does not call ${name} with this input`);
+  }
+  if (!isMesPostingInput(name, input)) {
+    return refuse(400, `The input is not what ${name} takes`);
   }
 
   // `@carbon/kv` answers null both for a nonce already set and when Redis is
@@ -85,14 +93,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (fresh !== "OK") {
     const holder = await redis.get(nonceKey);
     if (holder !== null && holder !== claim) {
-      logger.warn("Refused a repeated internal call", {
+      logger.warning("Refused a repeated internal call", {
         name,
         companyId: call.companyId
       });
       return refuse(409, "This call was already made");
     }
     if (holder === null) {
-      logger.warn("Accepted an internal call without a replay check", {
+      logger.warning("Accepted an internal call without a replay check", {
         name,
         companyId: call.companyId
       });
@@ -111,11 +119,22 @@ export async function action({ request, params }: ActionFunctionArgs) {
     handles.client = getCarbon(token);
   }
 
-  const result = await posting(name, handles, input as never);
+  const result = await posting(name, handles, input);
   if (result.error) {
-    const { status, message, body: details } = result.error;
+    // MES and the ERP deploy apart: `status`, `message` and `body` are what
+    // an older MES reads. An internal failure's message is ours; MES gets the
+    // reason it failed, or nothing. `body` holds the refusal's own fields
+    // (`overIssue`), which MES puts back on the refusal it rebuilds.
+    const { status, category, reason, _tag: code } = result.error;
+    const message =
+      category === "internal"
+        ? reason
+          ? reasonText(reason)
+          : ""
+        : result.error.message;
+    const body = result.error.fields();
     return Response.json(
-      { data: null, error: { status, message, body: details } },
+      { data: null, error: { status, message, code, category, body } },
       { status }
     );
   }

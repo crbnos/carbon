@@ -4,11 +4,19 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import {
+  groups as companyGroups,
+  getGroupId
+} from "@carbon/database/seed-data";
+import {
   rewriteValueEditRowKeys,
   type ValueEdits
 } from "@carbon/documents/template";
 import { type Kysely, sql } from "kysely";
-import { ID_REF_COLUMNS } from "../../../backups/id-refs";
+import {
+  EMBEDDED_ID_COLUMNS,
+  ID_REF_COLUMNS,
+  ROW_ID_REF_COLUMNS
+} from "../../../backups/id-refs";
 import {
   type Catalog,
   type ColumnInfo,
@@ -31,6 +39,16 @@ import {
 
 /** FKs to these collapse to the importing user when re-stamping a foreign backup. */
 export const USER_REF_TABLES = new Set(["user", "employee"]);
+
+/**
+ * Tables whose `path` is a file in an Inspection step's upload folder
+ * (`{companyId}/job/{operationId}/{stepId}/…`). Left as the source company's
+ * path, the nightly cleanup finds the restored object unnamed and deletes it.
+ */
+const STEP_FILE_TABLES = new Set([
+  "jobOperationStepRecordFile",
+  "jobOperationStepResultFile"
+]);
 
 export type DanglingRef = {
   table: string;
@@ -244,10 +262,17 @@ export async function loadSubstrateIds(
  */
 export function buildIdMaps(
   tables: TableInfo[],
-  dataByTable: Record<string, Array<{ [col: string]: unknown }>>
+  dataByTable: Record<string, Array<{ [col: string]: unknown }>>,
+  companies?: GroupRemap
 ): Map<string, Map<string, string>> {
   const idMaps = new Map<string, Map<string, string>>();
+  let groupTable: TableInfo | undefined;
   for (const table of tables) {
+    // Mapped last: a derived group takes the new id of the row it mirrors.
+    if (table.name === "group") {
+      groupTable = table;
+      continue;
+    }
     // A readable-id table's `id` is a part number other rows match by value
     // (`item."readableId"`), not an identifier — minting a fresh one orphans
     // every row from its item. Skipped in BOTH the restore and the reseed/import
@@ -273,7 +298,75 @@ export function buildIdMaps(
     }
     idMaps.set(table.name, map);
   }
+  if (groupTable) {
+    idMaps.set(
+      "group",
+      mapGroupIds(groupTable, dataByTable.group ?? [], idMaps, companies)
+    );
+  }
   return idMaps;
+}
+
+/**
+ * Groups the database derives from another row (`sync_create_*_group`): the
+ * group's id IS that row's id, which is how a membership, an approver group or
+ * a notification group reaches the customer, supplier or type behind it.
+ */
+const MIRRORED_GROUPS = [
+  ["isCustomerOrgGroup", "customer"],
+  ["isSupplierOrgGroup", "supplier"],
+  ["isCustomerTypeGroup", "customerType"],
+  ["isSupplierTypeGroup", "supplierType"],
+  ["isEmployeeTypeGroup", "employeeType"]
+] as const;
+
+/** What a foreign load needs to give a backup's groups their target ids. */
+export type GroupRemap = {
+  source: string;
+  target: string;
+  /** The target's own employee types by name: a restore keeps them, so the
+   *  backup's employee type groups map onto the same-named kept type. */
+  employeeTypeIdsByName?: ReadonlyMap<string, string>;
+};
+
+/**
+ * New ids for a foreign backup's groups. A derived group follows the row it
+ * mirrors, an employee type group the same-named kept type, and a company-wide
+ * group the target company, so the ids stay equal to what the database derives
+ * and approver or notification groups naming them stay connected; a group of
+ * the person's own gets a fresh id. One with nothing to follow gets a fresh id
+ * too, and `rebuildDerivedGroups` removes it after the load.
+ */
+function mapGroupIds(
+  table: TableInfo,
+  rows: Array<{ [col: string]: unknown }>,
+  idMaps: Map<string, Map<string, string>>,
+  companies?: GroupRemap
+): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const row of rows) {
+    if (typeof row.id !== "string") continue;
+    const id = row.id;
+    const companyWide = companies
+      ? companyGroups.find(
+          (g) => id === getGroupId(g.idPrefix, companies.source)
+        )
+      : undefined;
+    const mirrored =
+      MIRRORED_GROUPS.map(([flag, entity]) =>
+        row[flag] === true ? idMaps.get(entity)?.get(id) : undefined
+      ).find(Boolean) ??
+      (row.isEmployeeTypeGroup === true && typeof row.name === "string"
+        ? companies?.employeeTypeIdsByName?.get(row.name)
+        : undefined);
+    map.set(
+      id,
+      companyWide && companies
+        ? getGroupId(companyWide.idPrefix, companies.target)
+        : (mirrored ?? newIdForTable(table))
+    );
+  }
+  return map;
 }
 
 export type RowTransform = (value: unknown) => unknown;
@@ -347,7 +440,13 @@ export function buildRowTransforms(
     }
     if (col.name === "companyId") return () => ctx.companyId;
     if (col.name === "companyGroupId") return () => ctx.targetGroupId;
-    if (STORAGE_PATH_COLUMNS.has(col.name)) {
+    // A step photo's or result file's `path` is matched by table:
+    // STORAGE_PATH_COLUMNS is keyed by column name, and "path" there would
+    // rewrite every table's `path`.
+    if (
+      STORAGE_PATH_COLUMNS.has(col.name) ||
+      (STEP_FILE_TABLES.has(table.name) && col.name === "path")
+    ) {
       const { sourceCompanyId, companyId, idRewrite, templateIndustryId } = ctx;
       return (v) => {
         if (typeof v !== "string") return v;
@@ -356,13 +455,38 @@ export function buildRowTransforms(
           : rewriteStoragePath(v, sourceCompanyId, companyId, idRewrite);
       };
     }
+    if (col.name === "photoCaptures") {
+      const { sourceCompanyId, companyId, idRewrite, templateIndustryId } = ctx;
+      return (v) =>
+        rewritePhotoCaptureImages(v, (path) =>
+          templateIndustryId
+            ? rewriteToTemplateAssetPath(
+                path,
+                sourceCompanyId,
+                templateIndustryId
+              )
+            : rewriteStoragePath(path, sourceCompanyId, companyId, idRewrite)
+        );
+    }
     if (table.name === "documentEdit" && col.name === "settings") {
       return (v) => rewriteDocumentEditRowKeys(v, ctx.idRewrite);
     }
+    if (EMBEDDED_ID_COLUMNS[table.name] === col.name) {
+      return (v) => rewriteIds(v, ctx.idRewrite);
+    }
+    // The key is in the vault under the source company and route ids, which a
+    // backup never carries: a remapped route has no key to point at.
+    if (table.name === "printerRoute" && col.name === "hasApiKey") {
+      return () => false;
+    }
     if (!fk && ID_REF_COLUMNS[table.name]?.includes(col.name)) {
       const { idRewrite } = ctx;
+      const unmapped =
+        col.isNullable && ROW_ID_REF_COLUMNS[table.name]?.includes(col.name)
+          ? () => null
+          : (id: string) => id;
       const rewrite = (id: unknown) =>
-        typeof id === "string" ? (idRewrite.get(id) ?? id) : id;
+        typeof id === "string" ? (idRewrite.get(id) ?? unmapped(id)) : id;
       return (v) => (Array.isArray(v) ? v.map(rewrite) : rewrite(v));
     }
     if (fk) {
@@ -585,6 +709,58 @@ export async function getUniqueColumnGroups(
     GROUP BY ix.indexrelid
   `.execute(db);
   return result.rows.map((r) => r.cols);
+}
+
+/**
+ * Rewrites every id a JSON value or a text holds, wherever it stands: a whole
+ * string (`{"Job": id}`), part of one (`receipt:<id>`) or part of a key
+ * (`{"Operation <id>": …}`). For columns that hold ids no FK can remap.
+ */
+export function rewriteIds(
+  value: unknown,
+  idRewrite: ReadonlyMap<string, string>
+): unknown {
+  if (typeof value === "string") {
+    return value.replace(/[\w-]+/g, (word) => idRewrite.get(word) ?? word);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => rewriteIds(item, idRewrite));
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        rewriteIds(key, idRewrite),
+        rewriteIds(item, idRewrite)
+      ])
+    );
+  }
+  return value;
+}
+
+/**
+ * An Inspection step's `photoCaptures` (`{ items: [{ referenceImagePath }] }`)
+ * names storage paths inside JSON, which no column rule reaches. Each
+ * reference image moves with the company, as a storage path column does.
+ */
+export function rewritePhotoCaptureImages(
+  photoCaptures: unknown,
+  rewritePath: (path: string) => string
+): unknown {
+  const parsed =
+    typeof photoCaptures === "string"
+      ? JSON.parse(photoCaptures)
+      : photoCaptures;
+  const items = (parsed as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return photoCaptures;
+  const next = {
+    ...(parsed as object),
+    items: items.map((item) =>
+      item && typeof item.referenceImagePath === "string"
+        ? { ...item, referenceImagePath: rewritePath(item.referenceImagePath) }
+        : item
+    )
+  };
+  return typeof photoCaptures === "string" ? JSON.stringify(next) : next;
 }
 
 /** A document's changed row values are keyed by record ids that a restore changes. */

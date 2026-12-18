@@ -25,7 +25,6 @@ export function ChangelogFeed() {
           <article key={entry.url} id={slug} className="group scroll-mt-24">
             <ChangelogRow date={entry.data.date} href={entry.url}>
               {entry.data.image && (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={entry.data.image}
                   alt=""
@@ -35,7 +34,10 @@ export function ChangelogFeed() {
                   className="mb-7 aspect-video w-full rounded-xl bg-[#09090B] object-cover ring-1 ring-ed-ink/10 ring-inset"
                 />
               )}
-              <h2 style={{ viewTransitionName: `title-${slug}` }} className="m-0 font-display text-ed-24 font-semibold leading-[1.3] tracking-[-0.015em] text-ed-ink">
+              <h2
+                style={{ viewTransitionName: `title-${slug}` }}
+                className="m-0 font-display text-ed-24 font-semibold leading-[1.3] tracking-[-0.015em] text-ed-ink"
+              >
                 {/* A plain anchor, not next/link: a cross-document navigation is what lets
                     the browser run the view transition. Stretched over the whole row, so
                     anywhere in the entry is clickable. */}

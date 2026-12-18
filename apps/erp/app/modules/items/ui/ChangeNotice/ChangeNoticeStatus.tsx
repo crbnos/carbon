@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Status } from "@carbon/react";
-import { CHANGE_ORDER_STATUS_COLOR_MAP } from "@carbon/utils";
+import { CHANGE_ORDER_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "../../types";
 
 type ChangeNoticeStatusProps = {

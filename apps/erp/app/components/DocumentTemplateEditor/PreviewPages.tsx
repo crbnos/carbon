@@ -61,11 +61,12 @@ export default function PreviewPages({
   file: string;
   onDrawFailed: () => void;
   /** A new file has replaced the one on screen. */
-  onShown: (file: string) => void;
-  /** Whether the click landed on a text the panel can edit. */
-  onTextClick: (click: PageClick) => boolean;
+  onShown?: (file: string) => void;
+  /** Whether the click landed on a text the panel can edit. Without it the
+   *  pages are only shown. */
+  onTextClick?: (click: PageClick) => boolean;
   /** The clicked run stays outlined only while the panel shows what it prints. */
-  keepMark: boolean;
+  keepMark?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const width = useResizeObserver(containerRef)?.contentRect.width;
@@ -79,7 +80,6 @@ export default function PreviewPages({
     marked.current = run;
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `mark` only touches a ref.
   useEffect(() => {
     if (!keepMark) mark(null);
   }, [keepMark]);
@@ -91,14 +91,13 @@ export default function PreviewPages({
   }, [file]);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: a shortcut to what the block list and the text picker reach by keyboard
-    // biome-ignore lint/a11y/useKeyWithClickEvents: a shortcut to what the block list and the text picker reach by keyboard
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a shortcut to what the block list and the text picker reach by keyboard
     <div
       ref={containerRef}
       onClick={(e) => {
         const run = (e.target as HTMLElement).closest(RUN);
         const layer = run?.closest(".textLayer");
-        if (!run || !layer) return;
+        if (!run || !layer || !onTextClick) return;
         if (onTextClick(readPage(layer, run, files[0]))) mark(run);
       }}
       className={cn(
@@ -106,7 +105,8 @@ export default function PreviewPages({
         // width, so a scrollbar that comes and goes redraws them; a page about
         // as tall as the box then brings it back and removes it forever.
         "relative h-full overflow-x-auto overflow-y-scroll",
-        "[&_.textLayer_span]:cursor-pointer [&_.textLayer_span:hover]:bg-blue-500/15",
+        onTextClick &&
+          "[&_.textLayer_span]:cursor-pointer [&_.textLayer_span:hover]:bg-blue-500/15",
         "[&_.textLayer_span[data-selected]]:bg-blue-500/15 [&_.textLayer_span[data-selected]]:outline-2 [&_.textLayer_span[data-selected]]:outline-blue-500"
       )}
     >
@@ -119,7 +119,7 @@ export default function PreviewPages({
               hidden={index > 0}
               onReady={() => {
                 setFiles((current) => current.slice(index));
-                onShown(f);
+                onShown?.(f);
               }}
               onFailed={onDrawFailed}
             />

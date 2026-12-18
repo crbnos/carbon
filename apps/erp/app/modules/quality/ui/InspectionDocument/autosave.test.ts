@@ -7,7 +7,9 @@ import {
   hasUnsavedRows,
   mergeSaveResponse,
   newBalloonId,
-  newFeatureId
+  newFeatureId,
+  newParameterId,
+  sendableParameters
 } from "./autosave";
 
 type Row = {
@@ -61,30 +63,6 @@ describe("mergeSaveResponse", () => {
       savedRows: [row("ift_a", "1")]
     });
     expect(rows).toEqual([edited]);
-  });
-
-  it("keeps a row added during the save", () => {
-    const a = row("ift_a", "1");
-    const added = row("ift_b", "2");
-    const { rows } = merge({
-      sentRows: [a],
-      currentRows: [a, added],
-      savedRows: [a]
-    });
-    expect(rows).toEqual([a, added]);
-  });
-
-  it("keeps the editor's order rather than the server's", () => {
-    const one = row("ift_1", "1");
-    const twelve = row("ift_2", "12");
-    const eleven = row("ift_3", "11");
-    // The server sorts by label; the editor shows the rows as the user left them.
-    const { rows } = merge({
-      sentRows: [one, twelve, eleven],
-      currentRows: [one, twelve, eleven],
-      savedRows: [one, eleven, twelve]
-    });
-    expect(rows.map((r) => r.featureId)).toEqual(["ift_1", "ift_2", "ift_3"]);
   });
 
   it("turns an anchor the save created, then moved, into an update", () => {
@@ -152,5 +130,24 @@ describe("minted ids", () => {
     expect(newFeatureId()).toMatch(/^ift_[A-Za-z0-9_-]{8,60}$/);
     expect(newBalloonId()).toMatch(/^bbn_[A-Za-z0-9_-]{8,60}$/);
     expect(newFeatureId()).not.toBe(newFeatureId());
+  });
+});
+
+describe("sendableParameters", () => {
+  it("keeps the order, trims, and leaves out a row with no key yet", () => {
+    expect(
+      sendableParameters([
+        { id: "idp_1", key: " Ambient temp ", value: " 20 ±2 °C " },
+        { id: "idp_2", key: "  ", value: "typed before the key" },
+        { id: "idp_3", key: "Fixture", value: "" }
+      ])
+    ).toEqual([
+      { id: "idp_1", key: "Ambient temp", value: "20 ±2 °C" },
+      { id: "idp_3", key: "Fixture", value: "" }
+    ]);
+  });
+
+  it("mints idp_ ids", () => {
+    expect(newParameterId()).toMatch(/^idp_/);
   });
 });

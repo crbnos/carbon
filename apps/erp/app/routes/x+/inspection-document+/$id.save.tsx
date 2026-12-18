@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -20,13 +20,14 @@ const save = z.object({
   features: zfd.json(shape.features),
   balloons: zfd.json(shape.balloons),
   anchors: zfd.json(shape.anchors),
-  samplingDefault: zfd.json(shape.samplingDefault)
+  samplingDefault: zfd.json(shape.samplingDefault),
+  parameters: zfd.json(shape.parameters)
 });
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(save).request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.quality.saveInspectionDocument({
     ...input.data,
     inspectionDocumentId: input.params.id

@@ -8,7 +8,6 @@ import { createContext, forwardRef, useContext } from "react";
 import { LuGripVertical } from "react-icons/lu";
 import type { ImperativePanelHandle } from "react-resizable-panels";
 import * as ResizablePrimitive from "react-resizable-panels";
-import { ClientOnly } from "./ClientOnly";
 import { cn } from "./utils/cn";
 import { useViewport } from "./Viewport";
 
@@ -44,20 +43,20 @@ const ResizablePanelGroup = ({
     );
   }
 
+  // Rendered on the server too: until the browser has measured, each panel
+  // takes its `defaultSize`, so give every panel one. Rendered on the client
+  // alone, a page made of panels (every record page) had an empty body until
+  // its scripts ran, then drew in at once.
   return (
-    <ClientOnly fallback={null}>
-      {() => (
-        <ResizablePrimitive.PanelGroup
-          className={cn(
-            "flex h-full w-full data-[panel-group-direction=vertical]:flex-col",
-            className
-          )}
-          {...props}
-        >
-          {children}
-        </ResizablePrimitive.PanelGroup>
+    <ResizablePrimitive.PanelGroup
+      className={cn(
+        "flex h-full w-full data-[panel-group-direction=vertical]:flex-col",
+        className
       )}
-    </ClientOnly>
+      {...props}
+    >
+      {children}
+    </ResizablePrimitive.PanelGroup>
   );
 };
 

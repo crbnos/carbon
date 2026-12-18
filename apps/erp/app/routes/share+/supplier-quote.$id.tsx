@@ -42,7 +42,8 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { async, groupBy } from "@carbon/utils";
+import { async } from "@carbon/utils/async";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { motion } from "motion/react";
@@ -58,8 +59,10 @@ import {
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
 import { DateTime } from "~/components";
+import Money from "~/components/Money";
+import { CompanySettingsProvider, CurrenciesProvider } from "~/hooks";
+import { getCurrenciesList } from "~/modules/accounting/accounting.server";
 import { externalSupplierQuoteValidator } from "~/modules/purchasing/purchasing.models";
-import { recordSupplierQuoteLinkVisit } from "~/modules/purchasing/purchasing.server";
 import {
   getItemSupplierFiles,
   getSupplierQuoteByExternalLinkId,
@@ -67,14 +70,15 @@ import {
   getSupplierQuoteLines,
   signItemFile
 } from "~/modules/purchasing/purchasing.service";
-import type {
-  SupplierQuote,
-  SupplierQuoteLine,
-  SupplierQuoteLinePrice
-} from "~/modules/purchasing/types";
+import {
+  type SharedSupplierQuote,
+  type SharedSupplierQuoteLine,
+  type SharedSupplierQuoteLinePrice,
+  supplierQuoteForSupplier
+} from "~/modules/purchasing/purchasing.utils";
 import { shareLinkContext } from "~/modules/service-context.server";
+import { getCompanySettings } from "~/modules/settings/settings.server";
 import { getCompany } from "~/modules/settings/settings.service";
-import type { Company } from "~/modules/settings/types";
 import { getBase64ImageFromSupabase } from "~/modules/shared/shared.service";
 import type { action } from "~/routes/api+/purchasing.digital-quote.$id";
 import { path } from "~/utils/path";
@@ -119,13 +123,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     };
   }
 
-  const ctx = await shareLinkContext(quote.data);
-  if (ctx && quote.data.externalLinkId) {
-    await recordSupplierQuoteLinkVisit(ctx, {
-      externalLinkId: quote.data.externalLinkId
-    });
-  }
-
   if (
     quote.data.expirationDate &&
     new Date(quote.data.expirationDate) < new Date() &&
@@ -137,14 +134,35 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     };
   }
 
-  // No companySettings here: the page never reads it, and the row carries
-  // internal config (markups, notification groups, printing) that must not
-  // reach an unauthenticated supplier.
-  const [company, quoteLines, quoteLinePrices] = await Promise.all([
-    getCompany(serviceRole, quote.data.companyId),
-    getSupplierQuoteLines(serviceRole, quote.data.id),
-    getSupplierQuoteLinePricesByQuoteId(serviceRole, quote.data.id)
-  ]);
+  const ctx = await shareLinkContext(quote.data);
+
+  // Of companySettings only the amount display preference leaves the server:
+  // the row carries internal config (markups, notification groups, printing)
+  // that must not reach an unauthenticated supplier. The currencies API is
+  // permission-gated, so the page carries the group's configured decimals
+  // itself, as the customer quote page does.
+  const [company, quoteLines, quoteLinePrices, companySettings, currencies] =
+    await Promise.all([
+      getCompany(serviceRole, quote.data.companyId),
+      getSupplierQuoteLines(serviceRole, quote.data.id),
+      getSupplierQuoteLinePricesByQuoteId(serviceRole, quote.data.id),
+      ctx ? getCompanySettings(ctx, {}) : null,
+      ctx ? getCurrenciesList(ctx, {}) : null
+    ]);
+  // The amounts still render without them: padded, at CLDR's decimals.
+  const settings = companySettings?.isOk() ? companySettings.value : null;
+  const currencyList = currencies?.isOk() ? currencies.value : null;
+  const displayError = companySettings?.isErr()
+    ? companySettings.error
+    : currencies?.isErr()
+      ? currencies.error
+      : null;
+  if (displayError) {
+    logger.error("Failed to read a supplier quote's amount display settings", {
+      supplierQuoteId: quote.data.id,
+      error: displayError
+    });
+  }
 
   // The part files the quote was shared with (`sharedFilePaths`, picked when
   // it was sent), as links signed for an hour (a reload signs them again).
@@ -218,24 +236,28 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   // A picked file that can't be signed stays, shown as unavailable.
   const filesByItem = groupBy(await filesPromise, (file) => file.itemId);
 
+  // The page is public: only what it shows or posts back goes to the browser.
   return {
     state: QuoteState.Valid,
     data: {
-      quote: quote.data,
-      company: company.data,
-      quoteLines:
-        quoteLines.data?.map(({ internalNotes, ...line }) => ({
-          ...line
-        })) ?? [],
+      ...supplierQuoteForSupplier({
+        quote: quote.data,
+        company: company.data,
+        lines: quoteLines.data ?? [],
+        prices: quoteLinePrices.data ?? []
+      }),
       thumbnails: thumbnails,
+      companySettings: settings
+        ? { showCurrencyTrailingZeros: settings.showCurrencyTrailingZeros }
+        : null,
+      currencies: currencyList ?? [],
       files: Object.fromEntries(
         (quoteLines.data ?? []).flatMap((line) =>
           line.id && line.itemId
             ? [[line.id, filesByItem[line.itemId] ?? []]]
             : []
         )
-      ),
-      quoteLinePrices: quoteLinePrices.data ?? []
+      )
     }
   };
 }
@@ -331,7 +353,7 @@ const NotesEditorModal = ({
 }: {
   notes: JSONContent;
   onSave: (content: JSONContent) => void;
-  quoteStatus: SupplierQuote["status"];
+  quoteStatus: SharedSupplierQuote["status"];
 }) => {
   const { t } = useLingui();
   const isDraft = quoteStatus === "Draft";
@@ -383,47 +405,45 @@ const NotesEditorModal = ({
           {hasNotes ? "Edit Notes" : "Add Notes"}
         </Button>
 
-        {modal.isOpen && (
-          <Modal
-            open
-            onOpenChange={(open) => {
-              if (!open) handleCancel();
-            }}
+        <Modal
+          open={modal.isOpen}
+          onOpenChange={(open) => {
+            if (!open) handleCancel();
+          }}
+        >
+          <ModalOverlay />
+          <ModalContent
+            className="max-w-4xl"
+            onClick={(e) => e.stopPropagation()}
           >
-            <ModalOverlay />
-            <ModalContent
-              className="max-w-4xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <ModalHeader>
-                <ModalTitle>Edit Notes</ModalTitle>
-                <ModalDescription>
-                  Add or edit notes for this line item
-                </ModalDescription>
-              </ModalHeader>
-              <ModalBody>
-                <VStack spacing={4} className="w-full">
-                  <div className="flex flex-col gap-2 w-full">
-                    <Label>Notes</Label>
-                    <Editor
-                      label={t`Notes`}
-                      initialValue={editorContent}
-                      onChange={handleEditorChange}
-                      className="min-h-[300px] p-4 border rounded-lg transition-colors"
-                      disableFileUpload
-                    />
-                  </div>
-                </VStack>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="secondary" onClick={handleCancel}>
-                  Cancel
-                </Button>
-                <Button onClick={handleSave}>Save Notes</Button>
-              </ModalFooter>
-            </ModalContent>
-          </Modal>
-        )}
+            <ModalHeader>
+              <ModalTitle>Edit Notes</ModalTitle>
+              <ModalDescription>
+                Add or edit notes for this line item
+              </ModalDescription>
+            </ModalHeader>
+            <ModalBody>
+              <VStack spacing={4} className="w-full">
+                <div className="flex flex-col gap-2 w-full">
+                  <Label>Notes</Label>
+                  <Editor
+                    label={t`Notes`}
+                    initialValue={editorContent}
+                    onChange={handleEditorChange}
+                    className="min-h-[300px] p-4 border rounded-lg transition-colors"
+                    disableFileUpload
+                  />
+                </div>
+              </VStack>
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="secondary" onClick={handleCancel}>
+                Cancel
+              </Button>
+              <Button onClick={handleSave}>Save Notes</Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
       </>
     );
   }
@@ -446,8 +466,8 @@ const LineItems = ({
   setSelectedLines: Dispatch<
     SetStateAction<Record<string, Record<number, SelectedLine>>>
   >;
-  quoteStatus: SupplierQuote["status"];
-  quoteLinePrices: SupplierQuoteLinePrice[];
+  quoteStatus: SharedSupplierQuote["status"];
+  quoteLinePrices: SharedSupplierQuoteLinePrice[];
   onSaveNotes: (lineId: string, content: JSONContent) => void;
 }) => {
   const { t } = useLingui();
@@ -499,7 +519,7 @@ const LineItems = ({
                   thumbnail beside it, pushing the description past the card
                   edge. min-w-0 is what lets truncate bite. */}
               <VStack spacing={0} className="flex-1 min-w-0">
-                {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
+                {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only shortcut so a click anywhere on the header toggles; the chevron button is the keyboard/AT toggle */}
                 <div
                   className="flex flex-col cursor-pointer w-full min-w-0"
                   onClick={(e) => {
@@ -597,15 +617,15 @@ const LinePricing = ({
   quoteStatus,
   quoteLinePrices
 }: {
-  line: Omit<SupplierQuoteLine, "internalNotes">;
+  line: SharedSupplierQuoteLine;
   currencyCode: string;
   locale: string;
   selectedLines: Record<number, SelectedLine>;
   setSelectedLines: Dispatch<
     SetStateAction<Record<string, Record<number, SelectedLine>>>
   >;
-  quoteStatus: SupplierQuote["status"];
-  quoteLinePrices: SupplierQuoteLinePrice[];
+  quoteStatus: SharedSupplierQuote["status"];
+  quoteLinePrices: SharedSupplierQuoteLinePrice[];
 }) => {
   const { t } = useLingui();
   const lineLabel =
@@ -626,11 +646,6 @@ const LinePricing = ({
         : [1]; // Default to showing at least one row with quantity 1
 
   const isDisabled = !["Draft"].includes(quoteStatus || "");
-
-  const formatter = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: currencyCode
-  });
 
   // Get pricing data for a specific quantity
   const getPricingForQuantity = (qty: number) => {
@@ -727,9 +742,11 @@ const LinePricing = ({
               storedPricing?.supplierUnitPrice ??
               pricing?.supplierUnitPrice ??
               0,
-            unitPrice: pricing?.unitPrice ?? 0,
+            // The base-currency prices are the buyer's: never sent, and the
+            // submit ignores them.
+            unitPrice: 0,
             leadTime: storedPricing?.leadTime ?? pricing?.leadTime ?? 0,
-            shippingCost: pricing?.shippingCost ?? 0,
+            shippingCost: 0,
             supplierShippingCost:
               storedPricing?.supplierShippingCost ??
               pricing?.supplierShippingCost ??
@@ -938,7 +955,11 @@ const LinePricing = ({
                   </Td>
                 )}
                 <Td className="w-[150px]">
-                  {isSelected && total > 0 ? formatter.format(total) : "—"}
+                  {isSelected && total > 0 ? (
+                    <Money value={total} currency={currencyCode} />
+                  ) : (
+                    "—"
+                  )}
                 </Td>
               </Tr>
             );
@@ -953,10 +974,10 @@ const Quote = ({
   data
 }: {
   data: {
-    company: Company;
-    quote: SupplierQuote;
-    quoteLines: SupplierQuoteLine[];
-    quoteLinePrices: SupplierQuoteLinePrice[];
+    company: ReturnType<typeof supplierQuoteForSupplier>["company"];
+    quote: SharedSupplierQuote;
+    quoteLines: SharedSupplierQuoteLine[];
+    quoteLinePrices: SharedSupplierQuoteLinePrice[];
   };
 }) => {
   const { company, quote, quoteLinePrices } = data;
@@ -997,9 +1018,9 @@ const Quote = ({
         initial[price.supplierQuoteLineId][price.quantity] = {
           quantity: price.quantity,
           supplierUnitPrice: price.supplierUnitPrice ?? 0,
-          unitPrice: price.unitPrice ?? 0,
+          unitPrice: 0,
           leadTime: price.leadTime ?? 0,
-          shippingCost: price.shippingCost ?? 0,
+          shippingCost: 0,
           supplierShippingCost: price.supplierShippingCost ?? 0,
           supplierTaxAmount: price.supplierTaxAmount ?? 0
         };
@@ -1094,127 +1115,123 @@ const Quote = ({
         </CardContent>
       </Card>
 
-      {submitModal.isOpen && (
-        <Modal
-          open
-          onOpenChange={(open) => {
-            if (!open) submitModal.onClose();
-          }}
-        >
-          <ModalOverlay />
-          <ModalContent>
-            <ValidatedForm
-              validator={externalSupplierQuoteValidator}
-              action={path.to.api.digitalSupplierQuote(id)}
-              method="post"
-              fetcher={fetcher}
-              onSubmit={() => {
-                submitted.current = true;
-              }}
-            >
-              <ModalHeader>
-                <ModalTitle>Submit Quote</ModalTitle>
-                <ModalDescription>
-                  Are you sure you want to submit the updated pricing?
-                </ModalDescription>
-              </ModalHeader>
-              <ModalBody>
-                <input type="hidden" name="intent" value="submit" />
-                <input
-                  type="hidden"
-                  name="selectedLines"
-                  value={JSON.stringify(selectedLines)}
+      <Modal
+        open={submitModal.isOpen}
+        onOpenChange={(open) => {
+          if (!open) submitModal.onClose();
+        }}
+      >
+        <ModalOverlay />
+        <ModalContent>
+          <ValidatedForm
+            validator={externalSupplierQuoteValidator}
+            action={path.to.api.digitalSupplierQuote(id)}
+            method="post"
+            fetcher={fetcher}
+            onSubmit={() => {
+              submitted.current = true;
+            }}
+          >
+            <ModalHeader>
+              <ModalTitle>Submit Quote</ModalTitle>
+              <ModalDescription>
+                Are you sure you want to submit the updated pricing?
+              </ModalDescription>
+            </ModalHeader>
+            <ModalBody>
+              <input type="hidden" name="intent" value="submit" />
+              <input
+                type="hidden"
+                name="selectedLines"
+                value={JSON.stringify(selectedLines)}
+              />
+              <div className="space-y-4 py-4">
+                <Input
+                  name="digitalSupplierQuoteSubmittedBy"
+                  label={t`Your Name`}
+                  placeholder="Enter your name"
                 />
-                <div className="space-y-4 py-4">
-                  <Input
-                    name="digitalSupplierQuoteSubmittedBy"
-                    label={t`Your Name`}
-                    placeholder="Enter your name"
-                  />
-                  <Input
-                    name="digitalSupplierQuoteSubmittedByEmail"
-                    label={t`Your Email`}
-                    placeholder="Enter your email"
-                  />
-                </div>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="secondary" onClick={submitModal.onClose}>
-                  Cancel
-                </Button>
-                <Button
-                  isLoading={fetcher.state !== "idle"}
-                  isDisabled={fetcher.state !== "idle"}
-                  type="submit"
-                >
-                  Submit
-                </Button>
-              </ModalFooter>
-            </ValidatedForm>
-          </ModalContent>
-        </Modal>
-      )}
+                <Input
+                  name="digitalSupplierQuoteSubmittedByEmail"
+                  label={t`Your Email`}
+                  placeholder="Enter your email"
+                />
+              </div>
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="secondary" onClick={submitModal.onClose}>
+                Cancel
+              </Button>
+              <Button
+                isLoading={fetcher.state !== "idle"}
+                isDisabled={fetcher.state !== "idle"}
+                type="submit"
+              >
+                Submit
+              </Button>
+            </ModalFooter>
+          </ValidatedForm>
+        </ModalContent>
+      </Modal>
 
-      {declineModal.isOpen && (
-        <Modal
-          open
-          onOpenChange={(open) => {
-            if (!open) declineModal.onClose();
-          }}
-        >
-          <ModalOverlay />
-          <ModalContent>
-            <ValidatedForm
-              validator={externalSupplierQuoteValidator}
-              action={path.to.api.digitalSupplierQuote(id)}
-              method="post"
-              fetcher={fetcher}
-              onSubmit={() => {
-                submitted.current = true;
-              }}
-            >
-              <ModalHeader>
-                <ModalTitle>Decline Quote</ModalTitle>
-                <ModalDescription>
-                  Are you sure you want to decline this quote?
-                </ModalDescription>
-              </ModalHeader>
-              <ModalBody>
-                <input type="hidden" name="intent" value="decline" />
-                <div className="space-y-4 py-4">
-                  <TextArea
-                    name="note"
-                    label={t`Reason for declining (Optional)`}
-                  />
-                  <Input
-                    name="digitalSupplierQuoteSubmittedBy"
-                    label={t`Your Name`}
-                    placeholder="Enter your name"
-                  />
-                  <Input
-                    name="digitalSupplierQuoteSubmittedByEmail"
-                    label={t`Your Email`}
-                    placeholder="Enter your email"
-                  />
-                </div>
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="ghost" onClick={declineModal.onClose}>
-                  Cancel
-                </Button>
-                <Button
-                  isLoading={fetcher.state !== "idle"}
-                  isDisabled={fetcher.state !== "idle"}
-                  type="submit"
-                  variant="destructive"
-                >
-                  Decline Quote
-                </Button>
-              </ModalFooter>
-            </ValidatedForm>
-          </ModalContent>
-        </Modal>
-      )}
+      <Modal
+        open={declineModal.isOpen}
+        onOpenChange={(open) => {
+          if (!open) declineModal.onClose();
+        }}
+      >
+        <ModalOverlay />
+        <ModalContent>
+          <ValidatedForm
+            validator={externalSupplierQuoteValidator}
+            action={path.to.api.digitalSupplierQuote(id)}
+            method="post"
+            fetcher={fetcher}
+            onSubmit={() => {
+              submitted.current = true;
+            }}
+          >
+            <ModalHeader>
+              <ModalTitle>Decline Quote</ModalTitle>
+              <ModalDescription>
+                Are you sure you want to decline this quote?
+              </ModalDescription>
+            </ModalHeader>
+            <ModalBody>
+              <input type="hidden" name="intent" value="decline" />
+              <div className="space-y-4 py-4">
+                <TextArea
+                  name="note"
+                  label={t`Reason for declining (Optional)`}
+                />
+                <Input
+                  name="digitalSupplierQuoteSubmittedBy"
+                  label={t`Your Name`}
+                  placeholder="Enter your name"
+                />
+                <Input
+                  name="digitalSupplierQuoteSubmittedByEmail"
+                  label={t`Your Email`}
+                  placeholder="Enter your email"
+                />
+              </div>
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="ghost" onClick={declineModal.onClose}>
+                Cancel
+              </Button>
+              <Button
+                isLoading={fetcher.state !== "idle"}
+                isDisabled={fetcher.state !== "idle"}
+                type="submit"
+                variant="destructive"
+              >
+                Decline Quote
+              </Button>
+            </ModalFooter>
+          </ValidatedForm>
+        </ModalContent>
+      </Modal>
     </VStack>
   );
 };
@@ -1240,8 +1257,16 @@ export default function ExternalSupplierQuote() {
   switch (state) {
     case QuoteState.Valid:
       if (data) {
-        // TODO: Remove any (gaurav)
-        return <Quote data={data as any} />;
+        // The authenticated route these would otherwise be read from isn't
+        // mounted here, so the loader's copies are handed down.
+        return (
+          <CompanySettingsProvider value={data.companySettings ?? undefined}>
+            <CurrenciesProvider value={data.currencies}>
+              {/* TODO: Remove any (gaurav) */}
+              <Quote data={data as any} />
+            </CurrenciesProvider>
+          </CompanySettingsProvider>
+        );
       }
       return (
         <ErrorMessage

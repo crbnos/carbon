@@ -5,8 +5,8 @@
 import type { CreatableMultiSelectProps } from "@carbon/form";
 import { CreatableMultiSelect } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
-import { useDisclosure } from "@carbon/react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
+import { useDrawerItem } from "~/hooks";
 import { batchRuleInitialValues } from "~/modules/resources/resources.models";
 import type { getProcessesList } from "~/modules/resources/resources.service";
 import ProcessForm from "~/modules/resources/ui/Processes/ProcessForm";
@@ -16,7 +16,7 @@ import { useEmptyState } from "./emptyStates";
 type ProcessSelectProps = Omit<CreatableMultiSelectProps, "options"> & {
   /** Leave out Outside Processing — work a station or person never runs. */
   inHouseOnly?: boolean;
-  /** Processes already saved: shown whatever their type, so they can be removed. */
+  /** Processes already saved: shown whatever their type or status, so they can be removed. */
   saved?: string[];
 };
 
@@ -25,14 +25,13 @@ const Processes = ({
   saved,
   ...props
 }: ProcessSelectProps) => {
-  const newProcessModal = useDisclosure();
-  const [created, setCreated] = useState<string>("");
+  const create = useDrawerItem<string>();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const options = useProcesses({ inHouseOnly, keep: saved });
 
   const emptyMessage = useEmptyState("process", {
-    onCreate: () => newProcessModal.onOpen()
+    onCreate: () => create.open("")
   });
 
   return (
@@ -44,20 +43,20 @@ const Processes = ({
         label={props?.label ?? "Work Center"}
         emptyMessage={emptyMessage}
         onCreateOption={(option) => {
-          newProcessModal.onOpen();
-          setCreated(option);
+          create.open(option);
         }}
       />
-      {newProcessModal.isOpen && (
+      {create.item !== null && (
         <ProcessForm
+          key={create.key}
+          open={create.isOpen}
           type="modal"
           onClose={() => {
-            setCreated("");
-            newProcessModal.onClose();
-            triggerRef.current?.click();
+            create.close();
+            create.afterClose(() => triggerRef.current?.click());
           }}
           initialValues={{
-            name: created,
+            name: create.item,
             defaultStandardFactor: "Minutes/Piece",
             processType: "Process",
             workCenters: [],
@@ -82,7 +81,7 @@ export const useProcesses = ({
   keep
 }: {
   inHouseOnly?: boolean;
-  /** Ids shown whatever their type. */
+  /** Ids shown whatever their type or status. */
   keep?: string[];
 } = {}) => {
   const fetcher = useLoaderQuery<Awaited<ReturnType<typeof getProcessesList>>>(
@@ -94,9 +93,9 @@ export const useProcesses = ({
       (fetcher.data?.data ?? [])
         .filter(
           (process) =>
-            !inHouseOnly ||
-            process.processType !== "Outside Processing" ||
-            keep?.includes(process.id)
+            keep?.includes(process.id) ||
+            (process.active &&
+              (!inHouseOnly || process.processType !== "Outside Processing"))
         )
         .map((process) => ({
           value: process.id,

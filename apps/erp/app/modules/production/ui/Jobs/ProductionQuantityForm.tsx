@@ -12,7 +12,7 @@ import {
   DrawerHeader,
   DrawerTitle,
   HStack,
-  useCloseRoute,
+  useRouteDialog,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -45,8 +45,8 @@ const ProductionQuantityForm = ({
 }: ProductionQuantityFormProps) => {
   const permissions = usePermissions();
   const { t } = useLingui();
-  const closeRoute = useCloseRoute();
-  const onClose = () => closeRoute();
+  const dialog = useRouteDialog();
+  const onClose = dialog.close;
 
   const [type, setType] = useState<"Production" | "Scrap" | "Rework">(
     initialValues.type
@@ -60,11 +60,11 @@ const ProductionQuantityForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "production")
-    : !permissions.can("create", "production");
+    ? !permissions.has({ "production.jobs": "Edit" })
+    : !permissions.has({ "production.jobs": "Create" });
   return (
     <Drawer
-      open
+      open={dialog.open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

@@ -9,7 +9,7 @@
 
 import type { Events } from "@carbon/lib/events";
 import { NotificationEvent } from "@carbon/notifications";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { sql } from "kysely";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
@@ -89,8 +89,12 @@ export const timesheetMissingTimeFunction = inngest.createFunction(
   // Woken by the database, not the clock: pg_cron asks each day at 12:00 UTC
   // whether any company runs DCAA timekeeping
   // (`util.timesheet_missing_time_has_work`) and only then sends this event.
-  { id: "timesheet-missing-time", retries: 2, concurrency: { limit: 1 } },
-  { event: "carbon/timesheet-missing-time.process" },
+  {
+    id: "timesheet-missing-time",
+    retries: 2,
+    concurrency: { limit: 1 },
+    triggers: { event: "carbon/timesheet-missing-time.process" }
+  },
   async ({ step }) => {
     // One query: every DCAA company, yesterday on its own calendar
     // (`company_today`), and the scheduled days with no entry.

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatCityStatePostalCode } from "@carbon/utils";
+import { formatCityStatePostalCode } from "@carbon/utils/address";
 import { Text, View } from "@react-pdf/renderer";
 import { DEFAULT_HEADER_OPTIONS, type HeaderOptions } from "../../template";
 import type { Company } from "../../types";
@@ -16,7 +16,6 @@ type HeaderProps = {
   documentSubId?: string | null;
   date?: string | null;
   currencyCode?: string | null;
-  locale?: string;
   /** Per-template display options (logo + which fields show). */
   options?: HeaderOptions;
   /**
@@ -49,10 +48,12 @@ const Header = ({
     opts.showLogo && !logoSrc && !opts.showCompanyDetails;
 
   const headerView = (
-    <View style={tw("flex flex-row justify-between mb-1")}>
-      {/* Unconstrained flex children overlap in react-pdf when both sides are
-          wide (long titles like "Return Merchandise Authorization") — bound
-          each side so the title wraps instead of colliding. */}
+    <View style={tw("flex flex-row flex-wrap justify-between mb-1")}>
+      {/* react-pdf lays out a text's lines once, at the width it first measures
+          it with. A title squeezed later by a wide logo and the company details
+          kept one line and ran off the page ("Return Merchandise Authorization").
+          `flex-wrap` moves the title to its own line when both sides do not fit,
+          so nothing has to shrink. */}
       <View style={tw("flex flex-row grow shrink items-center pr-3")}>
         {showLogo ? (
           <LogoImage
@@ -69,7 +70,7 @@ const Header = ({
         {opts.showCompanyDetails ? (
           <View
             style={tw(
-              "flex flex-col grow items-center text-[9px] text-gray-800"
+              "flex flex-col grow items-start text-[9px] text-gray-800"
             )}
           >
             {company.name ? (
@@ -89,11 +90,13 @@ const Header = ({
           </View>
         ) : null}
       </View>
-      {/* `shrink` (not `shrink-0`) so a long title — "Return Merchandise
-          Authorization" — wraps inside its 55% bound instead of overflowing
-          the page. Short titles still size to their content. */}
+      {/* A title longer than 55% of the header wraps inside this bound; short
+          titles size to their content. `ml-auto` keeps the title on the right
+          when it wraps onto its own line. */}
       <View
-        style={tw("flex flex-col items-end justify-start shrink max-w-[55%]")}
+        style={tw(
+          "flex flex-col items-end justify-start shrink max-w-[55%] ml-auto"
+        )}
       >
         {opts.showDocumentTitle ? (
           <Text style={tw("text-2xl font-bold text-gray-800 text-right")}>

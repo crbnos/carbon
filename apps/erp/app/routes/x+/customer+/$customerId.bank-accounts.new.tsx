@@ -3,12 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { data, useNavigate, useParams } from "react-router";
+import { data, useParams } from "react-router";
 import { useUser } from "~/hooks";
 import { customerBankAccountValidator } from "~/modules/sales/sales.models";
 import { upsertCustomerBankAccount } from "~/modules/sales/sales.service";
@@ -19,8 +20,8 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await requirePermissions(request, {
-    create: "accounting"
+  const { companyId, userId } = await authorize(request, {
+    "accounting.bankAccounts": "Create"
   });
 
   const formData = await request.formData();
@@ -37,7 +38,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  // biome-ignore lint/correctness/noUnusedVariables: id is absent on create
   const { id, ...rest } = validation.data;
 
   let created: { id: string };
@@ -73,10 +73,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function NewCustomerBankAccountRoute() {
-  const navigate = useNavigate();
   const { company } = useUser();
   const { customerId } = useParams();
   if (!customerId) throw new Error("customerId not found");
+  const dialog = useRouteDialog(path.to.customerBankAccounts(customerId));
 
   const initialValues = {
     customerId,
@@ -95,7 +95,8 @@ export default function NewCustomerBankAccountRoute() {
   return (
     <CustomerBankAccountForm
       initialValues={initialValues}
-      onClose={() => navigate(path.to.customerBankAccounts(customerId))}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

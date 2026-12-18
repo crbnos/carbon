@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
@@ -11,13 +11,15 @@ import { data } from "react-router";
 import { assemblyUnitValidator } from "~/modules/production/production.models";
 import { upsertAssemblyUnit } from "~/modules/production/production.service";
 
-// Edit an authored subassembly unit in place — rename and/or change which parts
-// it groups. Membership feeds the motion planner, so applying a change requires
-// re-running motion planning (the editor nudges the user after saving).
+/**
+ * Edit an authored subassembly unit in place — rename and/or change which parts
+ * it groups. Membership feeds the motion planner, so applying a change requires
+ * re-running motion planning (the editor nudges the user after saving).
+ */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "production"
+  const { client, companyId, userId } = await authorize(request, {
+    "production.assemblies": "Edit"
   });
 
   const { unitId } = params;

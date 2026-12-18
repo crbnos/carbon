@@ -175,7 +175,7 @@ const InventoryCountsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.can("delete", "inventory") ||
+                !permissions.has({ "inventory.inventoryCount": "Full" }) ||
                 row.status === "Posted"
               }
               destructive
@@ -202,7 +202,7 @@ const InventoryCountsTable = memo(
           count={count}
           defaultColumnPinning={{ left: ["inventoryCountId"] }}
           primaryAction={
-            permissions.can("create", "inventory") && (
+            permissions.has({ "inventory.inventoryCount": "Create" }) && (
               <New label={t`Inventory Count`} to={path.to.newInventoryCount} />
             )
           }
@@ -219,11 +219,9 @@ const InventoryCountsTable = memo(
             text={t`Are you sure you want to delete ${selected.inventoryCountId}? This cannot be undone.`}
             onCancel={() => {
               deleteModal.onClose();
-              setSelected(null);
             }}
             onSubmit={() => {
               deleteModal.onClose();
-              setSelected(null);
             }}
           />
         )}

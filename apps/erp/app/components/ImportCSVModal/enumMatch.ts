@@ -17,8 +17,10 @@ export type MatchableOption = {
 
 const normalize = (value: string): string => value.toLowerCase().trim();
 
-// Build a normalized lookup of every match key (label + aliases) -> option
-// value. Earlier options win on collision so results are deterministic.
+/**
+ * Build a normalized lookup of every match key (label + aliases) -> option
+ * value. Earlier options win on collision so results are deterministic.
+ */
 export function buildOptionLookup(
   options: MatchableOption[]
 ): Map<string, string> {
@@ -33,7 +35,9 @@ export function buildOptionLookup(
   return lookup;
 }
 
-// Resolve a CSV cell value to an option value, or undefined when no key matches.
+/**
+ * Resolve a CSV cell value to an option value, or undefined when no key matches.
+ */
 export function matchCsvValue(
   lookup: Map<string, string>,
   csvValue: string
@@ -41,11 +45,13 @@ export function matchCsvValue(
   return lookup.get(normalize(csvValue));
 }
 
-// Derive a MatchableOption from a fetched list item. Employees (items with an
-// email) match by email ONLY — their names are not unique, so name must not be
-// a match key. For suppliers and other no-email lookups, the label is the
-// readableId when the company displays readable IDs (else the name), and the
-// other identifier(s) become aliases so auto-match resolves by either.
+/**
+ * Derive a MatchableOption from a fetched list item. Employees (items with an
+ * email) match by email ONLY — their names are not unique, so name must not be
+ * a match key. For suppliers and other no-email lookups, the label is the
+ * readableId when the company displays readable IDs (else the name), and the
+ * other identifier(s) become aliases so auto-match resolves by either.
+ */
 export function toMatchableOption(
   item: ListItem,
   showReadableId: boolean

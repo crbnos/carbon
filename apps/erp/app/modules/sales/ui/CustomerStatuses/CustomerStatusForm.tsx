@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
+import { useAction } from "@carbon/query";
 import {
   Button,
   HStack,
@@ -14,14 +15,14 @@ import {
   ModalDrawerProvider,
   ModalDrawerTitle,
   toast,
+  toastError,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { useEffect } from "react";
-import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
+import BadgeColor from "~/components/Form/BadgeColor";
 import { usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import { customerStatusValidator } from "../../sales.models";
@@ -41,25 +42,25 @@ const CustomerStatusForm = ({
 }: CustomerStatusFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const fetcher = useFetcher<PostgrestResponse<{ id: string }>>();
 
-  useEffect(() => {
-    if (type !== "modal") return;
-
-    if (fetcher.state === "loading" && fetcher.data?.data) {
+  // Only a modal reacts here: the page form's route handles its own result.
+  // A modal closed by hand mid-save already ran onClose: skip it and the toast.
+  const fetcher = useAction<PostgrestResponse<{ id: string }>>({
+    onSuccess: () => {
+      if (type !== "modal" || !open) return;
       onClose?.();
       toast.success(t`Created customer status`);
-    } else if (fetcher.state === "idle" && fetcher.data?.error) {
-      toast.error(
-        t`Failed to create customer status: ${fetcher.data.error.message}`
-      );
+    },
+    onError: (data) => {
+      if (type !== "modal" || !open) return;
+      toastError(t`Failed to create customer status`, data.error);
     }
-  }, [fetcher.data, fetcher.state, onClose, t, type]);
+  });
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.statuses": "Edit" })
+    : !permissions.has({ "sales.statuses": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>
@@ -93,6 +94,7 @@ const CustomerStatusForm = ({
               <Hidden name="type" value={type} />
               <VStack spacing={4}>
                 <Input name="name" label={t`Customer Status`} />
+                <BadgeColor />
                 <CustomFormFields table="customerStatus" />
               </VStack>
             </ModalDrawerBody>

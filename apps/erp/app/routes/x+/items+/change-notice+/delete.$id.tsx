@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { cancelPendingApprovals } from "@carbon/ee/approvals/document.server";
 import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { deleteChangeNotice } from "~/modules/items/items.service";
@@ -18,8 +18,8 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "change-notice-delete");
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    delete: "parts"
+  const { client, companyId, userId } = await authorize(request, {
+    "parts.changeNotices": "Full"
   });
 
   const { id } = params;

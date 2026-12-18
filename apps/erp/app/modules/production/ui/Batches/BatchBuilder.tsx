@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
   Badge,
@@ -41,14 +42,12 @@ import {
 import {
   type BatchRuleDimension,
   type BatchRules,
-  type BatchType,
-  distinctItemText,
-  formatDate,
-  formatDurationMilliseconds,
-  RoundingMode,
-  resolveBatchRules,
-  round
-} from "@carbon/utils";
+  resolveBatchRules
+} from "@carbon/utils/batch-compatibility";
+import type { BatchType } from "@carbon/utils/batch-duration";
+import { formatDate } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
+import { distinctItemText } from "@carbon/utils/items";
 import {
   type CalendarDate,
   getLocalTimeZone,
@@ -86,14 +85,6 @@ import type { jobStatus } from "../../production.models";
 import type { BatchCandidate } from "../../types";
 import JobStatus from "../Jobs/JobStatus";
 import {
-  BatchOutputLots,
-  initialOutputLots,
-  type OutputLotsState,
-  outputLotsPayload,
-  outputLotsProblem
-} from "./BatchOutputLots";
-import { BatchReleaseModal } from "./BatchReleaseModal";
-import {
   type BatchAddTarget,
   batchPlanBreakdown,
   candidateValueSets,
@@ -116,6 +107,14 @@ import {
   resolveRepCapacity,
   type Suggestion
 } from "./batch-builder-logic";
+import {
+  BatchOutputLots,
+  initialOutputLots,
+  type OutputLotsState,
+  outputLotsPayload,
+  outputLotsProblem
+} from "./BatchOutputLots";
+import { BatchReleaseModal } from "./BatchReleaseModal";
 
 // The candidate list is fetched whole (no server paging) and neither view
 // virtualizes, so cap the DOM and say so when truncated.
@@ -299,6 +298,7 @@ type CandidatesResponse = {
 };
 
 export function BatchBuilder({
+  open = true,
   onClose,
   defaultLocationId,
   initialLocationId,
@@ -308,6 +308,7 @@ export function BatchBuilder({
   workCenters,
   batch
 }: {
+  open?: boolean;
   onClose: () => void;
   defaultLocationId: string;
   initialLocationId?: string | null;
@@ -873,7 +874,7 @@ export function BatchBuilder({
 
   return (
     <Drawer
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -1039,18 +1040,17 @@ export function BatchBuilder({
           </HStack>
         </DrawerFooter>
       </DrawerContent>
-      {createReleaseOpen && (
-        <BatchReleaseModal
-          target={{ jobIds: [...new Set(selected.map((c) => c.jobId))] }}
-          title={t`Create & release batch`}
-          confirmLabel={t`Create & Release`}
-          onClose={() => setCreateReleaseOpen(false)}
-          onConfirm={(purchaseOrdersBySupplierId) => {
-            submit(undefined, { release: true, purchaseOrdersBySupplierId });
-            setCreateReleaseOpen(false);
-          }}
-        />
-      )}
+      <BatchReleaseModal
+        open={createReleaseOpen}
+        target={{ jobIds: [...new Set(selected.map((c) => c.jobId))] }}
+        title={t`Create & release batch`}
+        confirmLabel={t`Create & Release`}
+        onClose={() => setCreateReleaseOpen(false)}
+        onConfirm={(purchaseOrdersBySupplierId) => {
+          submit(undefined, { release: true, purchaseOrdersBySupplierId });
+          setCreateReleaseOpen(false);
+        }}
+      />
     </Drawer>
   );
 }
@@ -1255,6 +1255,7 @@ function ScopeBar({
             value={locationId}
             options={locationOptions}
             onChange={onLocationChange}
+            aria-label={t`Location`}
             placeholder={t`Location`}
           />
         </div>
@@ -1264,6 +1265,7 @@ function ScopeBar({
             value={processId ?? ""}
             options={processOptions}
             onChange={onProcessChange}
+            aria-label={t`Batchable process`}
             placeholder={t`Batchable process`}
           />
         </div>
@@ -1877,7 +1879,7 @@ function CandidateTable({
               type="Part"
               size="sm"
             />
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="text-sm truncate">
                 {row.original.itemReadableId}
               </span>
@@ -2213,7 +2215,7 @@ function CandidateGroup({
                   type="Part"
                   size="sm"
                 />
-                <VStack spacing={0} className="min-w-0 flex-1">
+                <VStack spacing={0} className="min-w-0 flex-1 [&>*]:max-w-full">
                   <HStack spacing={2} className="items-baseline">
                     <span className="text-sm font-medium">
                       {c.jobReadableId}
@@ -2526,7 +2528,7 @@ function ReviewPanel({
                     : "opacity-60"
                 )}
               >
-                <VStack spacing={0} className="min-w-0">
+                <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
                   <span className="text-sm font-medium truncate">
                     {m.jobReadableId}
                   </span>
@@ -2558,7 +2560,7 @@ function ReviewPanel({
                   type="Part"
                   size="sm"
                 />
-                <VStack spacing={0} className="min-w-0">
+                <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
                   <span className="text-sm font-medium truncate">
                     {c.jobReadableId}
                   </span>

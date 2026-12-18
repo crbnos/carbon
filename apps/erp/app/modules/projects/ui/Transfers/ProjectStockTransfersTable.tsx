@@ -145,7 +145,7 @@ const ProjectStockTransfersTable = memo(
           accessorKey: "reason",
           header: t`Reason`,
           cell: ({ row }) => (
-            <span className="line-clamp-1">{row.original.reason}</span>
+            <span className="block truncate">{row.original.reason}</span>
           ),
           meta: { icon: <LuText /> }
         },
@@ -222,7 +222,7 @@ const ProjectStockTransfersTable = memo(
         count={count}
         defaultColumnVisibility={{ createdAt: false, postedAt: false }}
         primaryAction={
-          permissions.can("update", "projects") && (
+          permissions.has({ "projects.projects": "Edit" }) && (
             <New label={t`Transfer`} to={path.to.newProjectStockTransfer} />
           )
         }

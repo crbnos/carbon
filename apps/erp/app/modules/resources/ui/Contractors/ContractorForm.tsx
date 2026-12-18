@@ -13,7 +13,7 @@ import {
   DrawerHeader,
   DrawerTitle,
   HStack,
-  useCloseRoute,
+  useRouteDialog,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -38,9 +38,9 @@ type ContractorFormProps = {
 const ContractorForm = ({ initialValues }: ContractorFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
   const location = useLocation();
-  const onClose = () => closeRoute();
+  const onClose = dialog.close;
 
   const [supplier, setSupplier] = useState<string | null>(
     initialValues?.supplierId ?? null
@@ -48,12 +48,12 @@ const ContractorForm = ({ initialValues }: ContractorFormProps) => {
 
   const isEditing = !location.pathname.includes("new");
   const isDisabled = isEditing
-    ? !permissions.can("update", "resources")
-    : !permissions.can("create", "resources");
+    ? !permissions.has({ "resources.abilities": "Edit" })
+    : !permissions.has({ "resources.abilities": "Create" });
 
   return (
     <Drawer
-      open
+      open={dialog.open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

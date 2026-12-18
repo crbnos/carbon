@@ -28,7 +28,8 @@ const ChangeRequestsTable = ({
   isClosed
 }: ChangeRequestsTableProps) => {
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "projects") && !isClosed;
+  const canUpdate =
+    permissions.has({ "projects.projects": "Edit" }) && !isClosed;
   const [isOpening, setIsOpening] = useState(false);
 
   return (
@@ -69,12 +70,11 @@ const ChangeRequestsTable = ({
         </div>
       )}
 
-      {isOpening && (
-        <NewChangeRequestModal
-          projectId={projectId}
-          onClose={() => setIsOpening(false)}
-        />
-      )}
+      <NewChangeRequestModal
+        open={isOpening}
+        projectId={projectId}
+        onClose={() => setIsOpening(false)}
+      />
     </div>
   );
 };

@@ -3,31 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
-import { getProjectStockTransfers } from "~/modules/projects/projects.service";
 import ProjectStockTransfersTable from "~/modules/projects/ui/Transfers/ProjectStockTransfersTable";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 import { getGenericQueryFilters } from "~/utils/query";
 
-const logger = getLogger("erp", "project-stock-transfers");
-
 export const handle: Handle = {
   breadcrumb: msg`Transfers`,
-  to: path.to.projectStockTransfers,
-  module: "projects"
+  to: path.to.projectStockTransfers
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "projects"
+  const { api } = await authorize(request, {
+    "projects.projects": "View"
   });
 
   const searchParams = new URL(request.url).searchParams;
@@ -35,7 +30,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { limit, offset, sorts, filters } =
     getGenericQueryFilters(searchParams);
 
-  const transfers = await getProjectStockTransfers(client, companyId, {
+  const transfers = await api.projects.getProjectStockTransfers({
     search,
     limit,
     offset,
@@ -44,10 +39,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
 
   if (transfers.error) {
-    logger.error("Failed to load project stock transfers", {
-      companyId,
-      error: transfers.error
-    });
     throw redirect(
       path.to.projects,
       await flash(
@@ -58,8 +49,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
-    transfers: transfers.data ?? [],
-    count: transfers.count ?? 0
+    transfers: transfers.data?.rows ?? [],
+    count: transfers.data?.count ?? 0
   };
 }
 

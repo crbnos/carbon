@@ -10,20 +10,21 @@
 
 import type { Database } from "@carbon/database";
 import {
+  getFieldDef,
+  type ValueOptionsLoader
+} from "@carbon/utils/field-registry";
+import { type ItemFilter, ruleAppliesToItem } from "@carbon/utils/rule-filters";
+import {
   type CompiledRule,
   type Condition,
   type ConditionAst,
   compileWithCache,
   evaluateRules,
-  getFieldDef,
-  type ItemFilter,
-  ruleAppliesToItem,
   type Severity,
   type TargetType,
   type TransactionSurface,
-  type ValueOptionsLoader,
   type Violation
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { companyHasFeature } from "../../plan.server";
 import { dedupeViolations, isBlocked } from "../violations";
@@ -223,8 +224,10 @@ const LOADERS: Record<ValueOptionsLoader, LoaderFn | null> = {
 
 const EMPTY_RESOLVER = (): undefined => undefined;
 
-// Exported for the sales evaluator (`../sales/server.ts`) — same loaders,
-// same `{condition[N].name}` semantics, one implementation.
+/**
+ * Exported for the sales evaluator (`../sales/server.ts`) — same loaders,
+ * same `{condition[N].name}` semantics, one implementation.
+ */
 export async function buildConditionValueResolver(
   client: Client,
   companyId: string,
@@ -608,4 +611,53 @@ function* iterateConditions(
     const conds = broadcasts[i]!.conditions;
     for (let j = 0; j < conds.length; j++) yield conds[j]!;
   }
+}
+
+/**
+ * The work center's rules that block moving a material at a job operation
+ * (an issue, or a return to stock), or null when none does or the operation
+ * has no work center. A warning blocks until `acknowledged`; a block always
+ * does. Shared by the MES's issue and the ERP's `production_issueJobMaterial`.
+ */
+export async function workCenterMaterialBlock(args: {
+  client: EvaluateLinesForSurfaceArgs["client"];
+  companyId: string;
+  userId: string;
+  jobOperationId: string;
+  itemId: string;
+  quantity: number;
+  workCenterId: string | null;
+  surface: "materialIssue" | "materialReceive";
+  acknowledged: boolean;
+}): Promise<EvaluateLinesForSurfaceResult | null> {
+  if (!args.workCenterId) return null;
+  const { jobOperationId, itemId, quantity } = args;
+  const evaluated = await evaluateLinesForSurface({
+    client: args.client,
+    companyId: args.companyId,
+    userId: args.userId,
+    targetType: "workCenter",
+    surface: args.surface,
+    lines: [
+      {
+        lineId: jobOperationId,
+        itemId,
+        workCenterId: args.workCenterId,
+        operation: {
+          id: jobOperationId,
+          itemId,
+          quantity,
+          workInstructionId: null
+        },
+        quantity
+      }
+    ]
+  });
+  if (
+    evaluated.violations.length === 0 ||
+    !isBlocked(evaluated.violations, args.acknowledged)
+  ) {
+    return null;
+  }
+  return evaluated;
 }

@@ -10,7 +10,7 @@
 // quantity and output = the merged entity, and the ledger gets net-zero Batch
 // Merge rows (−q at each parent's bin, +Σq at the merged entity's bin).
 // The merged quantity rounds once, at this persist boundary.
-// See .ai/specs/2026-09-16-batch-materials-and-output-lots.md.
+// See .ai/specs/implemented/2026-09-16-batch-materials-and-output-lots.md.
 
 import { round } from "@carbon/database/precision";
 
@@ -233,38 +233,34 @@ export function buildBatchMergeRecords(input: {
     ledgerInserts: [
       ...parents
         .filter((p) => p.receivedQuantity > 0)
-        .map(
-          (p): MergeLedgerRecord => ({
-            postingDate,
-            itemId: p.itemId ?? p.sourceDocumentId,
-            quantity: -round(p.receivedQuantity),
-            locationId: p.bin.locationId,
-            storageUnitId: p.bin.storageUnitId,
-            entryType: "Negative Adjmt.",
-            documentType: "Batch Merge",
-            documentId: mergeActivityId,
-            trackedEntityId: p.id,
-            createdBy: userId,
-            companyId
-          })
-        ),
-      // One positive row per bin the parents occupied: the merge changes
-      // which lot the stock belongs to, never where it is.
-      ...receivedByBin(parents).map(
-        ({ bin, quantity }): MergeLedgerRecord => ({
+        .map((p): MergeLedgerRecord => ({
           postingDate,
-          itemId: first.itemId ?? first.sourceDocumentId,
-          quantity,
-          locationId: bin.locationId,
-          storageUnitId: bin.storageUnitId,
-          entryType: "Positive Adjmt.",
+          itemId: p.itemId ?? p.sourceDocumentId,
+          quantity: -round(p.receivedQuantity),
+          locationId: p.bin.locationId,
+          storageUnitId: p.bin.storageUnitId,
+          entryType: "Negative Adjmt.",
           documentType: "Batch Merge",
           documentId: mergeActivityId,
-          trackedEntityId: mergedId,
+          trackedEntityId: p.id,
           createdBy: userId,
           companyId
-        })
-      )
+        })),
+      // One positive row per bin the parents occupied: the merge changes
+      // which lot the stock belongs to, never where it is.
+      ...receivedByBin(parents).map(({ bin, quantity }): MergeLedgerRecord => ({
+        postingDate,
+        itemId: first.itemId ?? first.sourceDocumentId,
+        quantity,
+        locationId: bin.locationId,
+        storageUnitId: bin.storageUnitId,
+        entryType: "Positive Adjmt.",
+        documentType: "Batch Merge",
+        documentId: mergeActivityId,
+        trackedEntityId: mergedId,
+        createdBy: userId,
+        companyId
+      }))
     ]
   };
 }

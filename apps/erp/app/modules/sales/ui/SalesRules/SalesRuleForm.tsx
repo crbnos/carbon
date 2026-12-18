@@ -27,7 +27,7 @@ import {
   getFieldsForSalesRuleSurfaces,
   SALES_RULE_SURFACES,
   type SalesRuleSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { LuFileText, LuReceipt, LuShoppingCart } from "react-icons/lu";
@@ -94,8 +94,8 @@ export default function SalesRuleForm({
 
   const isEditing = !!initialValues.id;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.salesRules": "Edit" })
+    : !permissions.has({ "sales.salesRules": "Create" });
 
   const conditionAstInitial: ConditionAst = (initialValues.conditionAst as
     | ConditionAst

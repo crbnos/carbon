@@ -24,7 +24,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { useDroppable } from "@dnd-kit/core";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
@@ -81,6 +81,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
     quote: Quotation;
     lines: QuotationLine[];
     customer: Customer;
+    resolvedTax: { taxCodeId: string | null; taxPercent: number } | null;
   }>(path.to.quote(quoteId));
 
   const permissions = usePermissions();
@@ -95,7 +96,11 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
     status: "Not Started" as const,
     quantity: [1],
     unitOfMeasureCode: "",
-    taxPercent: quoteData?.customer?.taxPercent ?? 0
+    taxPercent:
+      quoteData?.resolvedTax?.taxPercent ??
+      quoteData?.customer?.taxPercent ??
+      0,
+    taxCodeId: quoteData?.resolvedTax?.taxCodeId ?? undefined
   };
 
   const modelPaths = (quoteData?.lines ?? [])
@@ -110,7 +115,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
   const deleteLineDisclosure = useDisclosure();
   const [deleteLine, setDeleteLine] = useState<QuotationLine | null>(null);
   const isDisabled =
-    !permissions.can("delete", "sales") ||
+    !permissions.has({ "sales.quotes": "Full" }) ||
     isQuoteLocked(quoteData?.quote?.status);
 
   const onDeleteLine = (line: QuotationLine) => {
@@ -119,7 +124,6 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
   };
 
   const onDeleteCancel = () => {
-    setDeleteLine(null);
     deleteLineDisclosure.onClose();
   };
 
@@ -146,7 +150,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
   const realQuoteLines = (quoteData?.lines ?? []) as QuotationLine[];
   const canReorder =
     !isDisabled &&
-    permissions.can("update", "sales") &&
+    permissions.has({ "sales.quotes": "Edit" }) &&
     realQuoteLines.length > 1;
 
   const editMode = useLineOrderEditMode<QuotationLine>({
@@ -202,7 +206,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
             )
           ) : (
             <Empty>
-              {permissions.can("update", "sales") && (
+              {permissions.has({ "sales.quotes": "Edit" }) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -228,7 +232,9 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
               <Button
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
-                isDisabled={isDisabled || !permissions.can("update", "sales")}
+                isDisabled={
+                  isDisabled || !permissions.has({ "sales.quotes": "Edit" })
+                }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
                 onClick={newQuoteLineDisclosure.onOpen}
@@ -248,15 +254,21 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
           )}
         </div>
       </VStack>
-      {newQuoteLineDisclosure.isOpen && (
+      {newQuoteLineDisclosure.openCount > 0 && (
         <QuoteLineForm
+          key={newQuoteLineDisclosure.openCount}
+          open={newQuoteLineDisclosure.isOpen}
           initialValues={quoteLineInitialValues}
           type="modal"
           onClose={newQuoteLineDisclosure.onClose}
         />
       )}
-      {deleteLineDisclosure.isOpen && (
-        <DeleteQuoteLine line={deleteLine!} onCancel={onDeleteCancel} />
+      {deleteLine && (
+        <DeleteQuoteLine
+          isOpen={deleteLineDisclosure.isOpen}
+          line={deleteLine}
+          onCancel={onDeleteCancel}
+        />
       )}
     </div>
   );
@@ -277,7 +289,7 @@ function QuoteLineBody({
     <ReorderableRow dragHandle={dragHandle} isOverlay={isOverlay}>
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
-        <VStack spacing={0} className="min-w-0">
+        <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
           <span className="font-semibold line-clamp-1">{title}</span>
           {description && (
             <span className="text-muted-foreground text-xs truncate line-clamp-1">
@@ -475,7 +487,7 @@ function QuoteLineItem({
         <div className="absolute right-2 z-10">
           <HStack spacing={1}>
             {line.methodType === "Make to Order" &&
-              permissions.can("update", "sales") &&
+              permissions.has({ "sales.quotes": "Edit" }) &&
               line.status !== "No Quote" && (
                 <IconButton
                   aria-label={
@@ -638,7 +650,9 @@ function QuoteLineItem({
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   destructive
-                  disabled={isDisabled || !permissions.can("update", "sales")}
+                  disabled={
+                    isDisabled || !permissions.has({ "sales.quotes": "Full" })
+                  }
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(line);
@@ -654,7 +668,7 @@ function QuoteLineItem({
       </HStack>
       {disclosure.isOpen &&
         line.methodType === "Make to Order" &&
-        permissions.can("update", "sales") &&
+        permissions.has({ "sales.quotes": "Edit" }) &&
         line.status !== "No Quote" && (
           <VStack className="border-b border-border p-1">
             <QuoteBoMExplorer

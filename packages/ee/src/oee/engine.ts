@@ -7,7 +7,7 @@ import type { MachineState } from "./types";
 /**
  * The attribution engine: which job operation gets a device's run time.
  * Pure — no database, no env — so it imports nothing but types. The rules are
- * in `.claude/rules/oee-provider.md` → "Attribution rules".
+ * in `packages/ee/src/oee/AGENTS.md` → "Attribution rules".
  *
  * The sensor decides WHETHER the machine ran. The owner of each moment of a
  * run decides WHO gets it:
@@ -15,7 +15,8 @@ import type { MachineState } from "./types";
  * - a moment while maintenance blocks the work center → the queue;
  * - a moment after an operator press in the same run → the queue (the press
  *   stopped the operator's time, not the machine);
- * - else the operation loaded at that moment, if it can still take time;
+ * - else the operation loaded at that moment, if it can still take time and
+ *   its job was not paused then;
  * - else the queue.
  *
  * The facts give the same owners whatever order they arrive in. Time that a
@@ -27,20 +28,23 @@ import type { MachineState } from "./types";
 
 export type StoredStateChange = { changedAt: string; state: MachineState };
 
+/** A period maintenance blocks the work center (`to` null while it does). */
+export type BlockPeriod = { from: string; to: string | null };
+
 /**
  * One load of an operation on the work center (`workCenterLoad`): from
  * `from` until `to` (null while it is still loaded). `assignable` is false
- * once the operation is Done or Canceled or its job is locked.
+ * once the operation is Done or Canceled or its job is locked. `paused` holds
+ * the periods its job was paused (`jobPause`, `to` null while it is): a sync
+ * runs late, so the job's status when it runs cannot decide.
  */
 export type LoadPeriod = {
   jobOperationId: string;
   from: string;
   to: string | null;
   assignable: boolean;
+  paused: BlockPeriod[];
 };
-
-/** A period maintenance blocks the work center (`to` null while it does). */
-export type BlockPeriod = { from: string; to: string | null };
 
 /** Time a Machine event or an unattributed row already holds. */
 export type RecordedInterval = {
@@ -220,11 +224,19 @@ export function planMachineTime(
   const ownerAt = (instant: string, runStart: string) => {
     if (blocked(instant) || pressedInRun(instant, runStart)) return null;
     const load = input.loads.find((period) => contains(period, instant));
-    return load?.assignable ? load.jobOperationId : null;
+    if (!load?.assignable) return null;
+    return load.paused.some((pause) => contains(pause, instant))
+      ? null
+      : load.jobOperationId;
   };
-  // Where an owner can change: a load or a block begins or ends, or a press.
+  // Where an owner can change: a load, a block or a pause of a loaded job
+  // begins or ends, or a press.
   const edges = [
-    ...input.loads.flatMap((load) => [load.from, load.to]),
+    ...input.loads.flatMap((load) => [
+      load.from,
+      load.to,
+      ...load.paused.flatMap((pause) => [pause.from, pause.to])
+    ]),
     ...input.blocks.flatMap((block) => [block.from, block.to]),
     ...presses
   ]

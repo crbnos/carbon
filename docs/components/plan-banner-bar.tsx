@@ -33,8 +33,20 @@ export function PlanBannerBar({ plans }: { plans: Record<string, string> }) {
           aria-hidden="true"
           className="shrink-0"
         >
-          <rect x="2.6" y="6.3" width="8.8" height="5.6" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
-          <path d="M4.5 6.3V4.7a2.5 2.5 0 0 1 5 0v1.6" stroke="currentColor" strokeWidth="1.4" />
+          <rect
+            x="2.6"
+            y="6.3"
+            width="8.8"
+            height="5.6"
+            rx="1.4"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M4.5 6.3V4.7a2.5 2.5 0 0 1 5 0v1.6"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
         </svg>
         Business feature
       </span>
@@ -43,8 +55,12 @@ export function PlanBannerBar({ plans }: { plans: Record<string, string> }) {
         <a href="https://app.carbon.ms" className={link}>
           Carbon Cloud
         </a>
-        . If you'd like to self-host this feature, you need a commercial license.{" "}
-        <a href="/docs/platform/licensing" className={`${link} whitespace-nowrap`}>
+        . If you'd like to self-host this feature, you need a commercial
+        license.{" "}
+        <a
+          href="/docs/platform/licensing"
+          className={`${link} whitespace-nowrap`}
+        >
           Licensing →
         </a>
       </span>

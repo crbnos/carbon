@@ -36,7 +36,7 @@ import {
   Tr,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuLandmark, LuPlus } from "react-icons/lu";
@@ -51,12 +51,14 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
+import Money from "~/components/Money";
 import { UpgradeOverlaySection } from "~/components/UpgradeOverlay";
 import {
   useCompanyToday,
   useCurrencyDecimals,
   useCurrencyFormatter,
   useDateFormatter,
+  useDrawerItem,
   usePercentFormatter,
   usePermissions
 } from "~/hooks";
@@ -111,15 +113,15 @@ function FinancingCards({
   const { id } = useParams();
   if (!id) throw new Error("Could not find id");
   const permissions = usePermissions();
-  const isDisabled = disabled || !permissions.can("update", "sales");
+  const isDisabled =
+    disabled || !permissions.has({ "sales.serviceContracts": "Edit" });
   const formatMoney = useCurrencyFormatter({
     currency: financing.currencyCode
   });
   const formatPercent = usePercentFormatter();
   const { formatDate } = useDateFormatter();
-  const [modal, setModal] = useState<
-    "rate" | "event" | "request" | { complete: string } | null
-  >(null);
+  const [modal, setModal] = useState<"rate" | "event" | "request" | null>(null);
+  const completing = useDrawerItem<string>();
   const terms = financing.terms;
   const isPbp = terms?.financingMethod === "Performance-Based Payments";
   const lineLabel = (lineId: string | null) => {
@@ -256,7 +258,10 @@ function FinancingCards({
                       <Td>{event.eventType}</Td>
                       <Td>{lineLabel(event.customerContractLineId)}</Td>
                       <Td className="text-right tabular-nums">
-                        {formatMoney.format(Number(event.amount))}
+                        <Money
+                          value={Number(event.amount)}
+                          currency={financing.currencyCode}
+                        />
                       </Td>
                       <Td className="tabular-nums">
                         {event.completedDate
@@ -273,7 +278,7 @@ function FinancingCards({
                             variant="secondary"
                             size="sm"
                             isDisabled={isDisabled}
-                            onClick={() => setModal({ complete: event.id })}
+                            onClick={() => completing.open(event.id)}
                           >
                             <Trans>Complete</Trans>
                           </Button>
@@ -370,12 +375,20 @@ function FinancingCards({
                         <FinancingStatus status={request.status} />
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {formatMoney.format(Number(request.requestedAmount))}
+                        <Money
+                          value={Number(request.requestedAmount)}
+                          currency={financing.currencyCode}
+                        />
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {request.approvedAmount === null
-                          ? "—"
-                          : formatMoney.format(Number(request.approvedAmount))}
+                        {request.approvedAmount === null ? (
+                          "—"
+                        ) : (
+                          <Money
+                            value={Number(request.approvedAmount)}
+                            currency={financing.currencyCode}
+                          />
+                        )}
                       </Td>
                     </Tr>
                   ))}
@@ -390,35 +403,33 @@ function FinancingCards({
         </Card>
       )}
 
-      {modal === "rate" && (
-        <RateModal
-          contractId={id}
-          isPbp={isPbp}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal === "event" && (
-        <EventModal
-          contractId={id}
-          lines={lines}
-          nextSequence={financing.events.length + 1}
-          currencyCode={financing.currencyCode}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal === "request" && (
-        <RequestModal
-          contractId={id}
-          isPbp={isPbp}
-          currencyCode={financing.currencyCode}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal !== null && typeof modal === "object" && (
+      <RateModal
+        open={modal === "rate"}
+        contractId={id}
+        isPbp={isPbp}
+        onClose={() => setModal(null)}
+      />
+      <EventModal
+        open={modal === "event"}
+        contractId={id}
+        lines={lines}
+        nextSequence={financing.events.length + 1}
+        currencyCode={financing.currencyCode}
+        onClose={() => setModal(null)}
+      />
+      <RequestModal
+        open={modal === "request"}
+        contractId={id}
+        isPbp={isPbp}
+        currencyCode={financing.currencyCode}
+        onClose={() => setModal(null)}
+      />
+      {completing.item && (
         <CompleteEventModal
+          open={completing.isOpen}
           contractId={id}
-          eventId={modal.complete}
-          onClose={() => setModal(null)}
+          eventId={completing.item}
+          onClose={completing.close}
         />
       )}
     </VStack>
@@ -538,6 +549,7 @@ function TermsCard({
 }
 
 function FormModal({
+  open,
   title,
   action,
   validator,
@@ -545,6 +557,7 @@ function FormModal({
   onClose,
   children
 }: {
+  open: boolean;
   title: string;
   action: string;
   validator: Parameters<typeof ValidatedForm>[0]["validator"];
@@ -553,7 +566,7 @@ function FormModal({
   children: React.ReactNode;
 }) {
   return (
-    <Modal open onOpenChange={(open) => !open && onClose()}>
+    <Modal open={open} onOpenChange={(open) => !open && onClose()}>
       <ModalContent>
         <ValidatedForm
           method="post"
@@ -583,10 +596,12 @@ function FormModal({
 }
 
 function RateModal({
+  open,
   contractId,
   isPbp,
   onClose
 }: {
+  open: boolean;
   contractId: string;
   isPbp: boolean;
   onClose: () => void;
@@ -595,6 +610,7 @@ function RateModal({
   const today = useCompanyToday();
   return (
     <FormModal
+      open={open}
       title={t`Add Rate`}
       action={path.to.contractFinancing(contractId)}
       validator={contractFinancingRateValidator}
@@ -631,12 +647,14 @@ function RateModal({
 }
 
 function EventModal({
+  open,
   contractId,
   lines,
   nextSequence,
   currencyCode,
   onClose
 }: {
+  open: boolean;
   contractId: string;
   lines: ContractLine[];
   nextSequence: number;
@@ -647,6 +665,7 @@ function EventModal({
   const decimals = useCurrencyDecimals(currencyCode);
   return (
     <FormModal
+      open={open}
       title={t`Add Event`}
       action={path.to.contractFinancing(contractId)}
       validator={pbpEventValidator}
@@ -691,10 +710,12 @@ function EventModal({
 }
 
 function CompleteEventModal({
+  open,
   contractId,
   eventId,
   onClose
 }: {
+  open: boolean;
   contractId: string;
   eventId: string;
   onClose: () => void;
@@ -703,6 +724,7 @@ function CompleteEventModal({
   const today = useCompanyToday();
   return (
     <FormModal
+      open={open}
       title={t`Complete Event`}
       action={path.to.contractFinancing(contractId)}
       validator={pbpEventCompleteValidator}
@@ -718,11 +740,13 @@ function CompleteEventModal({
 }
 
 function RequestModal({
+  open,
   contractId,
   isPbp,
   currencyCode,
   onClose
 }: {
+  open: boolean;
   contractId: string;
   isPbp: boolean;
   currencyCode: string;
@@ -733,6 +757,7 @@ function RequestModal({
   const decimals = useCurrencyDecimals(currencyCode);
   return (
     <FormModal
+      open={open}
       title={isPbp ? t`New PBP Request` : t`New Progress Payment Request`}
       action={path.to.contractFinancing(contractId)}
       validator={financingRequestValidator}

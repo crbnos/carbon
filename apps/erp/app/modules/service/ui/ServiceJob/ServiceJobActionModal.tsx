@@ -14,7 +14,7 @@ import {
   ModalOverlay,
   ModalTitle
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Number as NumberField, Submit } from "~/components/Form";
@@ -29,6 +29,7 @@ import {
  * with no price it asks for one; `onConfirm` gets it, and the caller posts.
  */
 export function ServiceJobActionModal({
+  open = true,
   title,
   description,
   submitLabel,
@@ -37,6 +38,7 @@ export function ServiceJobActionModal({
   onConfirm,
   onClose
 }: {
+  open?: boolean;
   title: ReactNode;
   description: ReactNode;
   submitLabel: ReactNode;
@@ -52,7 +54,7 @@ export function ServiceJobActionModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

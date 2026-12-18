@@ -11,9 +11,13 @@
  * Page data is served without a lifetime, so a `<link rel="prefetch">` was
  * never reused: the click made a second request, and the browser held it until
  * the prefetch's response arrived. Only a prefetch gets the lifetime, and only
- * `private`: a navigation, a revalidation after a save and a realtime reload
- * still go to the server. The fix React Router points to for this
+ * `private`. The fix React Router points to for this
  * (remix-run/react-router#13255).
+ *
+ * A save ends that lifetime. Every request of another method changes a cookie,
+ * and a prefetched response is kept for requests with the same cookies
+ * (`Vary: Cookie`), so nothing read after a save is from before it: not its
+ * reload, and not the page opened next.
  */
 export const PREFETCH_MAX_AGE_SECONDS = 5;
 
@@ -33,27 +37,46 @@ export function isPrefetchRequest(request: Request) {
   );
 }
 
+/** Says a save happened, for as long as a prefetch from before it can live. */
+const lastSave = () =>
+  `carbon-last-save=${crypto.randomUUID()}; Path=/; Max-Age=${PREFETCH_MAX_AGE_SECONDS}; HttpOnly; SameSite=Lax`;
+
 export async function prefetchCacheMiddleware<Result>(
   { request }: { request: Request },
   next: () => Promise<Result>
 ): Promise<Result> {
   const response = await next();
+  if (!(response instanceof Response)) return response;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return withHeaders(response, [["Set-Cookie", lastSave()]]);
+  }
   if (
-    !(response instanceof Response) ||
     response.status !== 200 ||
     response.headers.has("Cache-Control") ||
     !isPrefetchRequest(request)
   ) {
     return response;
   }
-  const value = `private, max-age=${PREFETCH_MAX_AGE_SECONDS}`;
+  return withHeaders(response, [
+    ["Cache-Control", `private, max-age=${PREFETCH_MAX_AGE_SECONDS}`],
+    ["Vary", "Cookie"]
+  ]);
+}
+
+function withHeaders<Result>(
+  response: Result & Response,
+  headers: [string, string][]
+): Result {
+  const add = (to: Response) => {
+    for (const [name, value] of headers) to.headers.append(name, value);
+  };
   try {
-    response.headers.set("Cache-Control", value);
+    add(response);
     return response;
   } catch {
-    // Immutable headers (a proxied `fetch` response): copy, then set.
+    // Immutable headers (a proxied `fetch` response): copy, then add.
     const copy = new Response(response.body, response);
-    copy.headers.set("Cache-Control", value);
+    add(copy);
     return copy as Result;
   }
 }

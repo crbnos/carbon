@@ -13,10 +13,12 @@ import type {
   WarehouseTransferSpec
 } from "../../types.ts";
 
-// Opening inventory — realistic quantities for a small defense UAS shop.
-// Parts that are bought (Buy replenishment) get stock; Make parts do not.
+/**
+ * Opening inventory — realistic quantities for a small defense UAS shop.
+ * Parts that are bought (Buy replenishment) get stock; Make parts do not.
+ */
 export const OPENING_STOCK: OpeningStockSpec[] = [
-  { item: "BAT-SMART-11AH", qty: 3, shelf: "A1-L2" },
+  { item: "BAT-SMART-11AH", qty: 4, shelf: "A1-L2" },
   { item: "PCB-BARE-R3", qty: 20, shelf: "A1-L1" },
   { item: "ESC-80A-NDAA", qty: 4, shelf: "A2-L2" },
   { item: "GMB-EOIR-640", qty: 2, shelf: "A2-L3" },
@@ -27,7 +29,7 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "FST-M3-TI", qty: 500, shelf: "A1-L1" },
   { item: "FST-M5-A286", qty: 200, shelf: "A1-L1" },
   { item: "ISO-DAMP-M3", qty: 24, shelf: "A1-L3" },
-  { item: "MAT-AL7075-PLT", qty: 64, shelf: "A2-L1" },
+  { item: "MAT-AL7075-PLT", qty: 66, shelf: "A2-L1" },
   { item: "MAT-CF-PREPREG", qty: 10, shelf: "ESD-Cage" },
   { item: "MAT-EPDM-PAD", qty: 256, shelf: "ESD-Cage" },
   { item: "MAT-KAPTON", qty: 50, shelf: "A1-L3" },
@@ -37,10 +39,19 @@ export const OPENING_STOCK: OpeningStockSpec[] = [
   { item: "CN-THREADLOCK", qty: 3, shelf: "A1-L3" }
 ];
 
-// Backs the tracked slice of the opening stock above.
+/** Backs the tracked slice of the opening stock above. */
 export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   {
+    item: "MAT-CONFCOAT",
+    shelf: "A2-L1",
+    entities: [
+      { readableId: "LOT-CONFCOAT-2607", quantity: 8 },
+      { readableId: "LOT-CONFCOAT-2608", quantity: 4 }
+    ]
+  },
+  {
     item: "BAT-SMART-11AH",
+    shelf: "A1-L2",
     entities: [
       { readableId: "LOT-BAT-2607", quantity: 2 },
       { readableId: "LOT-BAT-2608", quantity: 1, expiresOffset: 30 },
@@ -49,6 +60,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   },
   {
     item: "ESC-80A-NDAA",
+    shelf: "A2-L2",
     entities: [
       { readableId: "ESC80-SN-0051", quantity: 1 },
       { readableId: "ESC80-SN-0052", quantity: 1 },
@@ -58,6 +70,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   },
   {
     item: "MAT-AL7075-PLT",
+    shelf: "A2-L1",
     entities: [
       { readableId: "LOT-AL7075-2608", quantity: 40 },
       { readableId: "LOT-AL7075-2609", quantity: 20 },
@@ -77,7 +90,7 @@ export const ON_HAND_TRACKED: TrackedStockSpec[] = [
   }
 ];
 
-// LOT-BAT-2608 above expires in 30 days so the expiry chips show amber.
+/** LOT-BAT-2608 above expires in 30 days so the expiry chips show amber. */
 export const SHELF_LIVES: ShelfLifeSpec[] = [
   { item: "BAT-SMART-11AH", days: 365 }
 ];
@@ -181,7 +194,9 @@ export const INVENTORY_COUNTS: InventoryCountSpec[] = [
   }
 ];
 
-// Only the Completed move changes stock, so it's dated after the posted count above.
+/**
+ * Only the Completed move changes stock, so it's dated after the posted count above.
+ */
 export const STOCK_TRANSFERS: StockTransferSpec[] = [
   {
     key: "st-completed",
@@ -209,7 +224,7 @@ export const STOCK_TRANSFERS: StockTransferSpec[] = [
   }
 ];
 
-// HQ has no bins, so completed receipts land shelfless.
+/** HQ has no bins, so completed receipts land shelfless. */
 export const WAREHOUSE_TRANSFERS: WarehouseTransferSpec[] = [
   {
     key: "wt-completed",

@@ -31,14 +31,17 @@ import {
   Thead,
   Tr,
   TruncatedTooltipText,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
-import { distinctItemText, pluralize } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
+import { pluralize } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import { LuArrowLeft, LuImage, LuStar } from "react-icons/lu";
 import { Form, useFetcher, useNavigation } from "react-router";
 import type { z } from "zod";
+import Money from "~/components/Money";
 import { useUser } from "~/hooks";
 import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { getPrivateUrl, path } from "~/utils/path";
@@ -70,7 +73,28 @@ const SupplierQuoteCompareDrawer = ({
   isOpen,
   onClose,
   purchasingRfqId
-}: SupplierQuoteCompareDrawerProps) => {
+}: SupplierQuoteCompareDrawerProps) => (
+  <Drawer
+    open={isOpen}
+    onOpenChange={(open) => {
+      if (!open) {
+        onClose();
+      }
+    }}
+  >
+    <DrawerContent size="xl">
+      <SupplierQuoteCompareBody
+        onClose={onClose}
+        purchasingRfqId={purchasingRfqId}
+      />
+    </DrawerContent>
+  </Drawer>
+);
+
+const SupplierQuoteCompareBody = ({
+  onClose,
+  purchasingRfqId
+}: Omit<SupplierQuoteCompareDrawerProps, "isOpen">) => {
   const { t } = useLingui();
   const [step, setStep] = useState<DrawerStep>("compare");
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
@@ -91,25 +115,10 @@ const SupplierQuoteCompareDrawer = ({
 
   // Load comparison data when drawer opens
   useEffect(() => {
-    if (
-      isOpen &&
-      purchasingRfqId &&
-      fetcher.state === "idle" &&
-      !fetcher.data
-    ) {
+    if (purchasingRfqId && fetcher.state === "idle" && !fetcher.data) {
       fetcher.load(path.to.purchasingRfqCompare(purchasingRfqId));
     }
-  }, [isOpen, purchasingRfqId, fetcher]);
-
-  // Reset state when drawer closes
-  useEffect(() => {
-    if (!isOpen) {
-      setStep("compare");
-      setSelectedQuoteId(null);
-      setSelectedQuantityTier(null);
-      setSelectedLines({});
-    }
-  }, [isOpen]);
+  }, [purchasingRfqId, fetcher]);
 
   const quotes = fetcher.data?.quotes ?? [];
   const lines = fetcher.data?.lines ?? [];
@@ -183,154 +192,146 @@ const SupplierQuoteCompareDrawer = ({
   const isLoading = fetcher.state === "loading";
 
   return (
-    <Drawer
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-    >
-      <DrawerContent size="xl">
-        <DrawerHeader>
-          <HStack className="w-full justify-between">
-            <HStack>
-              {step === "select-items" && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  leftIcon={<LuArrowLeft />}
-                  onClick={handleBackToCompare}
-                >
-                  <Trans>Back</Trans>
-                </Button>
-              )}
-              <VStack spacing={0} className="items-start">
-                <DrawerTitle>
-                  {step === "compare"
-                    ? t`Compare Supplier Quotes`
-                    : `Create Order from ${
-                        selectedQuote?.supplier?.name ??
-                        selectedQuote?.supplierQuoteId
-                      }`}
-                </DrawerTitle>
-                {step === "compare" && totalQuotes > 0 && (
-                  <span className="text-sm text-muted-foreground">
-                    {submittedQuotes} out of {totalQuotes} submitted
-                  </span>
-                )}
-              </VStack>
-            </HStack>
-
-            {/* Quantity tier selector in Step 1 */}
-            {step === "compare" && quantityTiers.length > 1 && (
-              <HStack>
-                <span className="text-sm text-muted-foreground">
-                  <Trans>Compare at quantity:</Trans>
-                </span>
-                <Select
-                  value={String(selectedQuantityTier ?? "")}
-                  onValueChange={(value) =>
-                    setSelectedQuantityTier(Number(value))
-                  }
-                >
-                  <SelectTrigger
-                    className="w-[120px]"
-                    aria-label={t`Compare at quantity`}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {quantityTiers.map((qty) => (
-                      <SelectItem key={qty} value={String(qty)}>
-                        {qty}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </HStack>
-            )}
-          </HStack>
-        </DrawerHeader>
-
-        <DrawerBody>
-          {isLoading ? (
-            <div className="flex w-full h-full items-center justify-center">
-              <Spinner className="h-10 w-10" />
-            </div>
-          ) : quotes.length === 0 ? (
-            <div className="flex w-full h-full items-center justify-center">
-              <VStack spacing={2} className="text-center">
-                <Heading size="h4">
-                  <Trans>No Active Quotes</Trans>
-                </Heading>
-                <p className="text-muted-foreground">
-                  <Trans>
-                    There are no active supplier quotes to compare for this RFQ.
-                  </Trans>
-                </p>
-              </VStack>
-            </div>
-          ) : step === "compare" ? (
-            <ComparisonView
-              quotes={quotes}
-              lines={lines}
-              prices={prices}
-              selectedQuoteId={selectedQuoteId}
-              selectedQuantityTier={selectedQuantityTier}
-              onQuoteSelect={handleQuoteSelect}
-              formatter={formatter}
-            />
-          ) : (
-            <LineSelectionView
-              quote={selectedQuote!}
-              lines={selectedQuoteLines}
-              prices={selectedQuotePrices}
-              selectedLines={selectedLines}
-              setSelectedLines={setSelectedLines}
-              formatter={formatter}
-            />
-          )}
-        </DrawerBody>
-
-        <DrawerFooter>
-          <HStack className="w-full justify-between">
-            <Button variant="secondary" onClick={onClose}>
-              <Trans>Cancel</Trans>
-            </Button>
-
-            {step === "compare" ? (
+    <>
+      <DrawerHeader>
+        <HStack className="w-full justify-between">
+          <HStack>
+            {step === "select-items" && (
               <Button
-                onClick={handleProceedToSelectItems}
-                isDisabled={!selectedQuoteId}
+                variant="ghost"
+                size="sm"
+                leftIcon={<LuArrowLeft />}
+                onClick={handleBackToCompare}
               >
-                Select Items →
+                <Trans>Back</Trans>
               </Button>
-            ) : (
-              <Form
-                action={path.to.convertSupplierQuoteToOrder(selectedQuoteId!)}
-                method="post"
-              >
-                <input
-                  type="hidden"
-                  name="selectedLines"
-                  value={JSON.stringify(selectedLines)}
-                />
-                <Button
-                  type="submit"
-                  isDisabled={
-                    isSubmitting || Object.keys(selectedLines).length === 0
-                  }
-                  isLoading={isSubmitting}
-                >
-                  Create Order ({formatter.format(orderTotal)})
-                </Button>
-              </Form>
             )}
+            <VStack spacing={0} className="items-start">
+              <DrawerTitle>
+                {step === "compare"
+                  ? t`Compare Supplier Quotes`
+                  : `Create Order from ${
+                      selectedQuote?.supplier?.name ??
+                      selectedQuote?.supplierQuoteId
+                    }`}
+              </DrawerTitle>
+              {step === "compare" && totalQuotes > 0 && (
+                <span className="text-sm text-muted-foreground">
+                  {submittedQuotes} out of {totalQuotes} submitted
+                </span>
+              )}
+            </VStack>
           </HStack>
-        </DrawerFooter>
-      </DrawerContent>
-    </Drawer>
+
+          {/* Quantity tier selector in Step 1 */}
+          {step === "compare" && quantityTiers.length > 1 && (
+            <HStack>
+              <span className="text-sm text-muted-foreground">
+                <Trans>Compare at quantity:</Trans>
+              </span>
+              <Select
+                value={String(selectedQuantityTier ?? "")}
+                onValueChange={(value) =>
+                  setSelectedQuantityTier(Number(value))
+                }
+              >
+                <SelectTrigger
+                  className="w-[120px]"
+                  aria-label={t`Compare at quantity`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {quantityTiers.map((qty) => (
+                    <SelectItem key={qty} value={String(qty)}>
+                      {qty}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </HStack>
+          )}
+        </HStack>
+      </DrawerHeader>
+
+      <DrawerBody>
+        {isLoading ? (
+          <div className="flex w-full h-full items-center justify-center">
+            <Spinner className="h-10 w-10" />
+          </div>
+        ) : quotes.length === 0 ? (
+          <div className="flex w-full h-full items-center justify-center">
+            <VStack spacing={2} className="text-center">
+              <Heading size="h4">
+                <Trans>No Active Quotes</Trans>
+              </Heading>
+              <p className="text-muted-foreground">
+                <Trans>
+                  There are no active supplier quotes to compare for this RFQ.
+                </Trans>
+              </p>
+            </VStack>
+          </div>
+        ) : step === "compare" ? (
+          <ComparisonView
+            quotes={quotes}
+            lines={lines}
+            prices={prices}
+            selectedQuoteId={selectedQuoteId}
+            selectedQuantityTier={selectedQuantityTier}
+            onQuoteSelect={handleQuoteSelect}
+            formatter={formatter}
+          />
+        ) : (
+          <LineSelectionView
+            quote={selectedQuote!}
+            lines={selectedQuoteLines}
+            prices={selectedQuotePrices}
+            selectedLines={selectedLines}
+            setSelectedLines={setSelectedLines}
+            formatter={formatter}
+          />
+        )}
+      </DrawerBody>
+
+      <DrawerFooter>
+        <HStack className="w-full justify-between">
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+
+          {step === "compare" ? (
+            <Button
+              onClick={handleProceedToSelectItems}
+              isDisabled={!selectedQuoteId}
+            >
+              Select Items →
+            </Button>
+          ) : (
+            <Form
+              action={path.to.convertSupplierQuoteToOrder(selectedQuoteId!)}
+              method="post"
+            >
+              <input
+                type="hidden"
+                name="selectedLines"
+                value={JSON.stringify(selectedLines)}
+              />
+              <Button
+                type="submit"
+                isDisabled={
+                  isSubmitting || Object.keys(selectedLines).length === 0
+                }
+                isLoading={isSubmitting}
+              >
+                Create Order (
+                <Money value={orderTotal} currency={baseCurrency} />)
+              </Button>
+            </Form>
+          )}
+        </HStack>
+      </DrawerFooter>
+    </>
   );
 };
 
@@ -458,7 +459,7 @@ const ComparisonView = ({
                   key={quote.id}
                   htmlFor={`quote-${quote.id}`}
                   className={cn(
-                    "relative flex flex-col p-4 rounded-lg border-2 cursor-pointer transition-all",
+                    "relative flex flex-col p-4 rounded-lg border-2 cursor-pointer transition-[border-color,background-color,opacity]",
                     selectedQuoteId === quote.id
                       ? "border-primary bg-primary/5"
                       : "border-border hover:border-muted-foreground/50",
@@ -501,7 +502,11 @@ const ComparisonView = ({
                                 "text-green-600"
                             )}
                           >
-                            {hasMatchingTier ? formatter.format(total) : "N/A"}
+                            {hasMatchingTier ? (
+                              <MoneyText value={total} formatter={formatter} />
+                            ) : (
+                              "N/A"
+                            )}
                           </span>
                         </HStack>
                       </HStack>
@@ -647,7 +652,10 @@ const ComparisonView = ({
                                       isBest && "text-green-600"
                                     )}
                                   >
-                                    {formatter.format(linePrice.unitPrice ?? 0)}
+                                    <MoneyText
+                                      value={linePrice.unitPrice ?? 0}
+                                      formatter={formatter}
+                                    />
                                     /ea
                                   </span>
                                 </HStack>
@@ -723,7 +731,7 @@ const LineSelectionView = ({
                   on a flex item resolves against the row's full width and
                   ignores the thumbnail beside it, pushing the description past
                   the card edge. min-w-0 is what lets truncate bite. */}
-              <VStack spacing={0} className="flex-1 min-w-0">
+              <VStack spacing={0} className="flex-1 min-w-0 [&>*]:max-w-full">
                 <Heading className="min-w-0">{line.itemReadableId}</Heading>
                 {distinctItemText(line.itemReadableId, line.description) && (
                   <TruncatedTooltipText
@@ -845,19 +853,37 @@ const LinePricingOptions = ({
                     </label>
                   </Td>
                   <Td>{option.quantity}</Td>
-                  <Td>{formatter.format(option.unitPrice ?? 0)}</Td>
-                  <Td>{formatter.format(option.shippingCost ?? 0)}</Td>
+                  <Td>
+                    <MoneyText
+                      value={option.unitPrice ?? 0}
+                      formatter={formatter}
+                    />
+                  </Td>
+                  <Td>
+                    <MoneyText
+                      value={option.shippingCost ?? 0}
+                      formatter={formatter}
+                    />
+                  </Td>
                   <Td>
                     {option.leadTime ?? 0}{" "}
                     {pluralize(option.leadTime ?? 0, "day")}
                   </Td>
-                  <Td>{formatter.format(option.taxAmount ?? 0)}</Td>
                   <Td>
-                    {formatter.format(
-                      (option.unitPrice ?? 0) * option.quantity +
+                    <MoneyText
+                      value={option.taxAmount ?? 0}
+                      formatter={formatter}
+                    />
+                  </Td>
+                  <Td>
+                    <MoneyText
+                      value={
+                        (option.unitPrice ?? 0) * option.quantity +
                         (option.shippingCost ?? 0) +
                         (option.taxAmount ?? 0)
-                    )}
+                      }
+                      formatter={formatter}
+                    />
                   </Td>
                 </Tr>
               ))

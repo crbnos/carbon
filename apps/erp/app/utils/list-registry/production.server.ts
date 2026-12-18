@@ -10,10 +10,12 @@ import {
   getJobOperationBatchMemberStats,
   getJobOperationBatchMembers,
   getJobs,
+  getPauseReasons,
   getProcedures,
   getScrapReasons,
   JOB_OPERATION_BATCHES_PAGING,
   JOBS_PAGING,
+  PAUSE_REASONS_PAGING,
   PROCEDURES_PAGING,
   SCRAP_REASONS_PAGING
 } from "~/modules/production/production.service";
@@ -93,7 +95,7 @@ function readJobMakeMethodId(attributes: unknown): string | null {
 
 export const jobsList = searchList({
   key: "jobs",
-  permission: { view: "production", role: "employee" },
+  gate: { "production.jobs": "View" },
   paging: JOBS_PAGING,
   service: getJobs,
   rows: withJobListExtras,
@@ -102,7 +104,7 @@ export const jobsList = searchList({
 
 export const assemblyInstructionsList = {
   key: "assembly-instructions",
-  permission: { view: "production", role: "employee" },
+  gate: { "production.assemblies": "View" },
   ...ASSEMBLY_INSTRUCTIONS_PAGING,
   query: (
     client,
@@ -117,7 +119,11 @@ export const assemblyInstructionsList = {
       exactCount,
       sorts,
       filters
-    })
+    }),
+  exportNames: {
+    itemId: "item",
+    itemName: { source: "itemName", from: "itemId" }
+  }
 } satisfies ListDefinition;
 
 /**
@@ -149,7 +155,7 @@ async function withBatchListExtras<
 
 export const operationBatchesList = searchList({
   key: "operation-batches",
-  permission: { view: "production", role: "employee" },
+  gate: { "production.batches": "View" },
   paging: JOB_OPERATION_BATCHES_PAGING,
   service: getJobOperationBatches,
   rows: withBatchListExtras,
@@ -158,14 +164,21 @@ export const operationBatchesList = searchList({
 
 export const proceduresList = searchList({
   key: "procedures",
-  permission: { view: "production", role: "employee" },
+  gate: { "production.procedures": "View" },
   paging: PROCEDURES_PAGING,
   service: getProcedures
 });
 
+export const pauseReasonsList = searchList({
+  key: "pause-reasons",
+  gate: { "production.pauseReasons": "View" },
+  paging: PAUSE_REASONS_PAGING,
+  service: getPauseReasons
+});
+
 export const scrapReasonsList = searchList({
   key: "scrap-reasons",
-  permission: { view: "production", role: "employee" },
+  gate: { "production.scrapReasons": "View" },
   paging: SCRAP_REASONS_PAGING,
   service: getScrapReasons
 });
@@ -175,5 +188,6 @@ export const productionLists: Record<string, ListDefinition> = {
   [assemblyInstructionsList.key]: assemblyInstructionsList,
   [operationBatchesList.key]: operationBatchesList,
   [proceduresList.key]: proceduresList,
+  [pauseReasonsList.key]: pauseReasonsList,
   [scrapReasonsList.key]: scrapReasonsList
 };

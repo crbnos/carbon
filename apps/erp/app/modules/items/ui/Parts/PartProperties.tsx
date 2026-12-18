@@ -19,7 +19,7 @@ import {
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { PostgrestResponse } from "@supabase/supabase-js";
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useState } from "react";
 import {
   LuCopy,
   LuExternalLink,
@@ -69,6 +69,8 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
+  TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
 
@@ -138,6 +140,9 @@ const PartProperties = ({
   // When `data` is injected (subassembly context), this hook won't match a
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
+    taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
+    looseKit?: boolean;
     partSummary: PartSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -201,11 +206,23 @@ const PartProperties = ({
       toastServiceError(data);
     }
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
+  // A refused change leaves the tracking type select showing the refused
+  // value; a new key remounts it on the stored value. It has its own fetcher,
+  // so a refusal of another field never resets it.
+  const [trackingRefusals, setTrackingRefusals] = useState(0);
+  const trackingFetcher = useAction<typeof action>({
+    onError: (data) => {
+      toastServiceError(data);
+      setTrackingRefusals((count) => count + 1);
+    }
+  });
   const onUpdate = useCallback(
     (
       field:
         | "active"
+        | "taxable"
+        | "operatorPicksScrapReplacement"
+        | "looseKit"
         | "defaultMethodType"
         | "sourcingType"
         | "itemTrackingType"
@@ -224,16 +241,19 @@ const PartProperties = ({
       formData.append("field", field);
 
       formData.append("value", value?.toString() ?? "");
-      fetcher.submit(formData, {
-        method: "post",
-        action: path.to.bulkUpdateItems
-      });
+      (field === "itemTrackingType" ? trackingFetcher : fetcher).submit(
+        formData,
+        {
+          method: "post",
+          action: path.to.bulkUpdateItems
+        }
+      );
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.partSummary?.id]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateTags = useCallback(
     (value: string[]) => {
       const formData = new FormData();
@@ -250,10 +270,10 @@ const PartProperties = ({
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.partSummary?.readableId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -268,6 +288,7 @@ const PartProperties = ({
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.partSummary?.readableId]
   );
 
@@ -393,6 +414,8 @@ const PartProperties = ({
 
   return (
     <div
+      role="region"
+      aria-label={t`Properties`}
       className={cn(
         "text-sm w-full",
         formLayout
@@ -487,7 +510,7 @@ const PartProperties = ({
           id={itemId}
           table="item"
           value={assignee ?? ""}
-          isReadOnly={!permissions.can("update", "parts")}
+          isReadOnly={!permissions.has({ "parts.parts": "Edit" })}
         />
       </VStack> */}
 
@@ -564,6 +587,7 @@ const PartProperties = ({
       </ValidatedForm>
 
       <ValidatedForm
+        key={`itemTrackingType-${trackingRefusals}`}
         defaultValues={{
           itemTrackingType:
             routeData?.partSummary?.itemTrackingType ?? undefined
@@ -616,6 +640,28 @@ const PartProperties = ({
           }}
         />
       </ValidatedForm>
+
+      {/* Undefined for a sub-part in the BoM explorer: the part route's
+          loader read the top-level part's flag, not this one. */}
+      {!embedded && routeDataFromRoute?.looseKit !== undefined && (
+        <ValidatedForm
+          key={itemId}
+          defaultValues={{ looseKit: routeDataFromRoute.looseKit }}
+          validator={z.object({ looseKit: zfd.checkbox() })}
+          className="w-full"
+          isReadOnly={isReadOnly}
+        >
+          <Boolean
+            label={t`Loose Kit`}
+            name="looseKit"
+            variant="small"
+            description={t`A container of loose parts, scrapped one by one`}
+            onChange={(value) => {
+              onUpdate("looseKit", value ? "on" : "off");
+            }}
+          />
+        </ValidatedForm>
+      )}
 
       <ValidatedForm
         defaultValues={{
@@ -802,6 +848,26 @@ const PartProperties = ({
             />
           </ValidatedForm>
         </ItemChangeNoticeLock>
+      )}
+      {!embedded && (
+        <>
+          <TaxableProperty
+            itemId={itemId}
+            taxable={routeDataFromRoute?.taxable}
+            onChange={(value) => onUpdate("taxable", value)}
+            isReadOnly={isReadOnly}
+          />
+          <ScrapReplacementProperty
+            itemId={itemId}
+            operatorPicksScrapReplacement={
+              routeDataFromRoute?.operatorPicksScrapReplacement
+            }
+            onChange={(value) =>
+              onUpdate("operatorPicksScrapReplacement", value)
+            }
+            isReadOnly={isReadOnly}
+          />
+        </>
       )}
       {/* Manufacturer Part Number is a purchasing attribute — hidden on the CO
           affected-item card; it stays editable on the part page (non-embedded),

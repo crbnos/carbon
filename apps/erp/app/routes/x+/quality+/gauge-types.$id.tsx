@@ -3,32 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { gaugeTypeValidator } from "~/modules/quality/quality.models";
-import {
-  getGaugeType,
-  upsertGaugeType
-} from "~/modules/quality/quality.service";
+import { upsertGaugeType } from "~/modules/quality/quality.service";
 import GaugeTypeForm from "~/modules/quality/ui/GaugeTypes/GaugeTypeForm";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "quality",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "quality.gaugeTypes": "View" });
 
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  const gaugeType = await getGaugeType(client, id);
+  const gaugeType = await api.quality.getGaugeType({ gaugeTypeId: id });
 
   if (gaugeType.error) {
     throw redirect(
@@ -44,8 +38,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await requirePermissions(request, {
-    update: "quality"
+  const { client, userId } = await authorize(request, {
+    "quality.gaugeTypes": "Edit"
   });
 
   const formData = await request.formData();
@@ -83,7 +77,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
 export default function EditGaugeTypeRoute() {
   const { gaugeType } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   const initialValues = {
     id: gaugeType.id ?? undefined,
@@ -95,7 +89,8 @@ export default function EditGaugeTypeRoute() {
     <GaugeTypeForm
       key={initialValues.id}
       initialValues={initialValues}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

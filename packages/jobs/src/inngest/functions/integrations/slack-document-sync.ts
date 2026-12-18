@@ -4,6 +4,7 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import { getSlackWorkspace } from "@carbon/ee/slack.server";
 import {
   type DocumentType,
   formatAssignmentUpdate,
@@ -15,7 +16,6 @@ import {
   type IssueTaskUpdate,
   type NonConformanceData
 } from "@carbon/ee/slack/messages";
-import { getSlackWorkspace } from "@carbon/ee/slack.server";
 import { VERCEL_URL } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
 import { WebClient } from "@slack/web-api";
@@ -25,8 +25,11 @@ import { inngest } from "../../client";
 const log = getLogger("jobs", "slack-document-sync");
 
 export const slackDocumentCreatedFunction = inngest.createFunction(
-  { id: "slack-document-created", retries: 1 },
-  { event: "carbon/slack-document-created" },
+  {
+    id: "slack-document-created",
+    retries: 1,
+    triggers: { event: "carbon/slack-document-created" }
+  },
   async ({ event, step, logger }) => {
     const { documentType, documentId, companyId, channelId, threadTs } =
       event.data as {
@@ -77,8 +80,11 @@ export const slackDocumentCreatedFunction = inngest.createFunction(
 );
 
 export const slackDocumentStatusUpdateFunction = inngest.createFunction(
-  { id: "slack-document-status-update", retries: 1 },
-  { event: "carbon/slack-document-status-update" },
+  {
+    id: "slack-document-status-update",
+    retries: 1,
+    triggers: { event: "carbon/slack-document-status-update" }
+  },
   async ({ event, step, logger }) => {
     const {
       documentType,
@@ -160,8 +166,11 @@ export const slackDocumentStatusUpdateFunction = inngest.createFunction(
 );
 
 export const slackDocumentTaskUpdateFunction = inngest.createFunction(
-  { id: "slack-document-task-update", retries: 1 },
-  { event: "carbon/slack-document-task-update" },
+  {
+    id: "slack-document-task-update",
+    retries: 1,
+    triggers: { event: "carbon/slack-document-task-update" }
+  },
   async ({ event, step, logger }) => {
     const {
       documentType,
@@ -176,7 +185,7 @@ export const slackDocumentTaskUpdateFunction = inngest.createFunction(
       documentType: DocumentType;
       documentId: string;
       companyId: string;
-      taskType: "investigation" | "action" | "approval";
+      taskType: "investigation" | "action" | "approval" | "review";
       taskName: string;
       status: string;
       assignee?: string | null;
@@ -246,8 +255,11 @@ export const slackDocumentTaskUpdateFunction = inngest.createFunction(
 );
 
 export const slackDocumentAssignmentUpdateFunction = inngest.createFunction(
-  { id: "slack-document-assignment-update", retries: 1 },
-  { event: "carbon/slack-document-assignment-update" },
+  {
+    id: "slack-document-assignment-update",
+    retries: 1,
+    triggers: { event: "carbon/slack-document-assignment-update" }
+  },
   async ({ event, step, logger }) => {
     const {
       documentType,
@@ -428,7 +440,7 @@ async function getDocumentData(
     case "receipt":
     case "shipment":
     default:
-      log.warning(`Document type ${documentType} not yet implemented`);
+      log.warning("Document type not yet implemented", { documentType });
       return null;
   }
 }

@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { getErrorMessage, groupBy, indexByMapped } from "@carbon/utils";
+import { indexByMapped } from "@carbon/utils/arrays";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { groupBy } from "@carbon/utils/object";
 import { sql } from "kysely";
 import { z } from "zod";
 import { getJobDatabaseClient, type JobDatabase } from "../../../db";
@@ -21,7 +23,7 @@ const isEmbeddedTable = (table: string): table is EmbeddedTable =>
 /** The `embedding` edge function's batch limit. */
 const MAX_TEXTS_PER_CALL = 100;
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point
+// oxlint-disable-next-line no-control-regex -- stripping control characters is the point
 const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F-\u009F]/g;
 
 /** The edge function's own sanitizing: text it would refuse as empty is
@@ -220,9 +222,9 @@ export const embeddingQueueFunction = inngest.createFunction(
     id: "embedding-queue",
     retries: 2,
     concurrency: 1,
-    singleton: { mode: "skip" }
+    singleton: { mode: "skip" },
+    triggers: { event: "carbon/embedding-queue.process" }
   },
-  { event: "carbon/embedding-queue.process" },
   async ({ step, logger }) => {
     for (let pass = 0; pass < MAX_PASSES; pass++) {
       const { read, failed } = await step.run(`drain-${pass}`, async () => {
@@ -267,7 +269,7 @@ export const embeddingQueueFunction = inngest.createFunction(
         };
       });
       for (const { table, id, error } of failed) {
-        logger.warn(`Embedding ${table} ${id} failed: ${error}`);
+        logger.warn("Embedding failed", { table, id, error });
       }
       if (read < QUEUE_BATCH_SIZE) break;
     }
@@ -302,9 +304,9 @@ export type EmbeddingPayload = z.infer<typeof EmbeddingPayloadSchema>;
 export const embeddingFunction = inngest.createFunction(
   {
     id: "event-handler-embedding",
-    retries: 3
+    retries: 3,
+    triggers: { event: "carbon/event-embedding" }
   },
-  { event: "carbon/event-embedding" },
   async ({ event, step, logger }) => {
     return await step.run("process-embeddings", async () => {
       const payload = EmbeddingPayloadSchema.parse(event.data);
@@ -340,9 +342,9 @@ export const embeddingFunction = inngest.createFunction(
       }
 
       if (jobs.length === 0) {
-        logger.info(
-          `Embedding handler: nothing to process, skipped=${results.skipped}`
-        );
+        logger.info("Embedding handler: nothing to process", {
+          skipped: results.skipped
+        });
         return results;
       }
 
@@ -360,9 +362,11 @@ export const embeddingFunction = inngest.createFunction(
         });
       }
 
-      logger.info(
-        `Embedding handler: processed=${results.processed}, skipped=${results.skipped}, failed=${results.failed}`
-      );
+      logger.info("Embedding handler finished", {
+        processed: results.processed,
+        skipped: results.skipped,
+        failed: results.failed
+      });
 
       return results;
     });

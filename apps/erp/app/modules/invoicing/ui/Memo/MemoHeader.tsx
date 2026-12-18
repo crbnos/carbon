@@ -20,6 +20,7 @@ import { DocumentPageHeader } from "~/components/DocumentPage";
 import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { memoPage } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
 import MemoStatus from "./MemoStatus";
 
@@ -68,8 +69,9 @@ const MemoHeader = () => {
   const status = memo.status;
   const isDraft = status === "Draft";
   const isPosted = status === "Posted";
-  const canMutate = permissions.can("update", "invoicing");
-  const canDelete = permissions.can("delete", "invoicing");
+  const page = memoPage(memo);
+  const canMutate = permissions.has({ [page]: "Edit" });
+  const canDelete = permissions.has({ [page]: "Full" });
   // The party decides which list the memo lives in, and what it is called.
   const typeLabel = memo.supplierId ? t`Supplier Credit` : t`Credit Memo`;
 
@@ -166,27 +168,24 @@ const MemoHeader = () => {
         }
       />
 
-      {voidModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.memoVoid(memo.id)}
-          name={memo.memoId}
-          title={t`Void ${memo.memoId}`}
-          text={t`Are you sure you want to void this memo? This will reverse its accounting entries and applications. This cannot be undone.`}
-          deleteText={t`Void`}
-          onCancel={voidModal.onClose}
-          onSubmit={voidModal.onClose}
-        />
-      )}
-      {deleteModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.memoDelete(memo.id)}
-          isOpen={deleteModal.isOpen}
-          name={memo.memoId}
-          text={t`Are you sure you want to delete ${memo.memoId}? This cannot be undone.`}
-          onCancel={deleteModal.onClose}
-          onSubmit={deleteModal.onClose}
-        />
-      )}
+      <ConfirmDelete
+        isOpen={voidModal.isOpen}
+        action={path.to.memoVoid(memo.id)}
+        name={memo.memoId}
+        title={t`Void ${memo.memoId}`}
+        text={t`Are you sure you want to void this memo? This will reverse its accounting entries and applications. This cannot be undone.`}
+        deleteText={t`Void`}
+        onCancel={voidModal.onClose}
+        onSubmit={voidModal.onClose}
+      />
+      <ConfirmDelete
+        isOpen={deleteModal.isOpen}
+        action={path.to.memoDelete(memo.id)}
+        name={memo.memoId}
+        text={t`Are you sure you want to delete ${memo.memoId}? This cannot be undone.`}
+        onCancel={deleteModal.onClose}
+        onSubmit={deleteModal.onClose}
+      />
     </>
   );
 };

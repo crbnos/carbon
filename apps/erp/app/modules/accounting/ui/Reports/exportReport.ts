@@ -3,20 +3,22 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { downloadCsv } from "@carbon/files/csv";
-import type { ReportPeriodBucket } from "@carbon/utils";
+import type { ReportPeriodBucket } from "@carbon/utils/accounting";
 import {
   getTrialBalanceRows,
   getTrialBalanceTotals,
   hasYearEndClose,
   type TrialBalanceAccount,
   type TrialBalanceRow
-} from "../../trial-balance";
+} from "../../accounting.utils";
 import type { ChartPeriodSeries } from "../../types";
 import { computeExecutivePnl, type ExecutivePnlRowKey } from "./executivePnl";
 import { accountsToFlatTree, filterAccounts } from "./reportTree";
 
-// Export the multi-period statement in flat-tree display order (the FULL tree,
-// honoring the current search filter — never the virtualizer's window).
+/**
+ * Export the multi-period statement in flat-tree display order (the FULL tree,
+ * honoring the current search filter — never the virtualizer's window).
+ */
 export function exportPeriodReport(args: {
   accounts: ChartPeriodSeries[];
   periods: Array<ReportPeriodBucket & { label: string }>;
@@ -42,8 +44,10 @@ export function exportPeriodReport(args: {
   downloadCsv(rows, args.filename);
 }
 
-// Export the executive P&L summary rows (condensed subtotals with margins),
-// one column per period bucket — mirrors what ExecutivePnlSummary renders.
+/**
+ * Export the executive P&L summary rows (condensed subtotals with margins),
+ * one column per period bucket — mirrors what ExecutivePnlSummary renders.
+ */
 export function exportExecutivePnl(args: {
   accounts: ChartPeriodSeries[];
   periods: Array<ReportPeriodBucket & { label: string }>;
@@ -71,10 +75,12 @@ export function exportExecutivePnl(args: {
   downloadCsv(csvRows, args.filename);
 }
 
-// Export the trial balance as it renders: posting accounts only, balances
-// debit-signed (a credit is negative), Year-End Close only when the range
-// crosses a fiscal year end, and a Total row whose Beginning and Ending are
-// zero.
+/**
+ * Export the trial balance as it renders: posting accounts only, balances
+ * debit-signed (a credit is negative), Year-End Close only when the range
+ * crosses a fiscal year end, and a Total row whose Beginning and Ending are
+ * zero.
+ */
 export function exportTrialBalance(args: {
   accounts: TrialBalanceAccount[];
   showTranslated?: boolean;

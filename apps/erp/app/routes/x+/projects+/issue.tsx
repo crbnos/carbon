@@ -2,19 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
+import { useRouteDialog } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import {
   type ActionFunctionArgs,
   data,
-  type LoaderFunctionArgs,
-  useNavigate
+  type LoaderFunctionArgs
 } from "react-router";
-import { projectIssueValidator } from "~/modules/projects/projects.models";
+import {
+  PROJECT_ISSUE_GATE,
+  projectIssueValidator
+} from "~/modules/projects/projects.models";
 import { IssueMaterialModal } from "~/modules/projects/ui/Element/IssueMaterialModal";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -25,7 +27,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await requirePermissions(request, { update: ["inventory", "projects"] });
+  await authorize(request, PROJECT_ISSUE_GATE);
   return null;
 }
 
@@ -41,7 +43,7 @@ export async function action({ request }: ActionFunctionArgs) {
   );
   if (validation.error) return validationError(validation.error);
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const result = await api.projects.postProjectIssue(validation.data);
   if (result.error) {
     return data({ success: false, error: { message: result.error.message } });
@@ -66,6 +68,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
 /** Inventory → Issue to Project: the modal with a charge number picker. */
 export default function IssueToProjectRoute() {
-  const navigate = useNavigate();
-  return <IssueMaterialModal onClose={() => navigate(path.to.inventory)} />;
+  const dialog = useRouteDialog(path.to.inventory);
+  return <IssueMaterialModal open={dialog.open} onClose={dialog.close} />;
 }

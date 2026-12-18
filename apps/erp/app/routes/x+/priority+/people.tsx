@@ -3,9 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { formatDate, redirect } from "@carbon/utils";
+import { useDisclosure } from "@carbon/react";
+import { formatDate } from "@carbon/utils/date";
+import { redirect } from "@carbon/utils/redirect";
 import {
   fromAbsolute,
   getLocalTimeZone,
@@ -17,32 +19,20 @@ import {
 } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { useLocale } from "@react-aria/i18n";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import {
-  getEmployeeDepartments,
   getEmployeeShifts,
-  getShiftsWithTimes,
   getShiftsWithTimesByIds
 } from "~/modules/people/people.service";
 import {
   attendedHoursByDay,
   buildPeopleCapacityBuckets,
-  getActiveEmployeeAbilities,
   getHolidayDates,
-  getLocationEmployees,
   getOperationAttendedShares,
-  getPeopleAbsences,
-  getPeopleAbsencesRange,
-  getPeopleAssignments,
-  getPeopleAssignmentsRange,
-  getPeopleCapacityOperations,
   getShiftWorkingWindows,
   getWorkCenterOutages,
-  getWorkCenterRequiredAbilities,
-  getWorkCenterReservationsRange,
-  getWorkCenterShifts,
   getWorkCenterWorkingWindows,
   withoutOutages,
   workingHoursByDay
@@ -52,8 +42,8 @@ import { PeopleBoard } from "~/modules/production/ui/Schedule/People/PeopleBoard
 import { PeopleCapacity } from "~/modules/production/ui/Schedule/People/PeopleCapacity";
 import { PeopleHeader } from "~/modules/production/ui/Schedule/People/PeopleHeader";
 import { PeopleMatrix } from "~/modules/production/ui/Schedule/People/PeopleMatrix";
-import { PeopleWeekBoard } from "~/modules/production/ui/Schedule/People/PeopleWeekBoard";
 import { assignmentMatchesShift } from "~/modules/production/ui/Schedule/People/peopleShared";
+import { PeopleWeekBoard } from "~/modules/production/ui/Schedule/People/PeopleWeekBoard";
 import { TimeOffDialog } from "~/modules/production/ui/Schedule/People/TimeOffDialog";
 import { getWorkCentersByLocation } from "~/modules/resources/resources.service";
 import {
@@ -104,13 +94,12 @@ function fitsShiftFilter(
 
 export const handle: Handle = {
   breadcrumb: msg`Resource Planning`,
-  to: path.to.priorityPeople,
-  module: "production"
+  to: path.to.priorityPeople
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "production"
+  const { client, companyId, userId, api } = await authorize(request, {
+    "production.resourcePlanning": "View"
   });
 
   const url = new URL(request.url);
@@ -172,14 +161,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     employeeJobs,
     employeeShiftRows
   ] = await Promise.all([
-    getPeopleAssignments(client, companyId, { locationId, date }),
-    getPeopleAbsences(client, companyId, date),
-    getLocationEmployees(client, companyId, locationId),
+    api.production.getPeopleAssignments({ locationId, date }),
+    api.production.getPeopleAbsences({ date }),
+    api.production.getLocationEmployees({ locationId }),
     getWorkCentersByLocation(client, locationId),
-    getWorkCenterRequiredAbilities(client, companyId, locationId),
-    getActiveEmployeeAbilities(client, companyId),
-    getShiftsWithTimes(client, companyId, locationId),
-    getEmployeeDepartments(client, companyId),
+    api.production.getWorkCenterRequiredAbilities({ locationId }),
+    api.production.getActiveEmployeeAbilities({}),
+    api.people.getShiftsWithTimes({ locationId }),
+    api.people.getEmployeeDepartments({}),
     getEmployeeShifts(client, companyId)
   ]);
 
@@ -328,32 +317,34 @@ export async function loader({ request }: LoaderFunctionArgs) {
       reservations,
       workCenterShiftRows
     ] = await Promise.all([
-      getPeopleAssignmentsRange(client, companyId, {
+      api.production.getPeopleAssignmentsRange({
         locationId,
         startDate: weekStartDate,
         endDate: weekEndDate
       }),
-      getPeopleAbsencesRange(client, companyId, {
+      api.production.getPeopleAbsencesRange({
         startDate: weekStartDate,
         endDate: weekEndDate
       }),
       // only Capacity shows due-date demand — skip the heavy operation scan.
       // Null start = no floor: Past due spans back to the earliest open op.
       view === "capacity"
-        ? getPeopleCapacityOperations(client, companyId, {
+        ? api.production.getPeopleCapacityOperations({
             locationId,
             startDate: null,
             endDate: weekEndDate
           })
         : Promise.resolve({ data: [], error: null }),
       needsCalendar
-        ? getWorkCenterReservationsRange(client, companyId, {
+        ? api.production.getWorkCenterReservationsRange({
             startAt: weekWindowStart.toISOString(),
             endAt: weekWindowEnd.toISOString()
           })
         : Promise.resolve({ data: [], error: null }),
       capacityWorkCenterIds.length > 0
-        ? getWorkCenterShifts(client, companyId, capacityWorkCenterIds)
+        ? api.production.getWorkCenterShifts({
+            workCenterIds: capacityWorkCenterIds
+          })
         : Promise.resolve({ data: [], error: null })
     ]);
 
@@ -418,6 +409,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
             : Promise.resolve({ data: [], error: null }),
           getWorkCenterOutages(client, companyId, {
             workCenterIds: capacityWorkCenterIds,
+            now: now(timezone).toDate().getTime(),
             rangeEnd: spanEndMs
           }),
           view === "matrix"
@@ -446,16 +438,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
       }
       const holidayDates = holidays.data;
       capacityHolidayDates = [...holidayDates];
-      const ladderWorkCenters = (workCenters.data ?? []).flatMap(
-        (workCenter) =>
-          workCenter.id
-            ? [
-                {
-                  id: workCenter.id as string,
-                  alwaysOn: (workCenter.alwaysOn ?? false) as boolean
-                }
-              ]
-            : []
+      const ladderWorkCenters = (workCenters.data ?? []).flatMap((workCenter) =>
+        workCenter.id
+          ? [
+              {
+                id: workCenter.id as string,
+                alwaysOn: (workCenter.alwaysOn ?? false) as boolean
+              }
+            ]
+          : []
       );
       const windows = withoutOutages(
         getWorkCenterWorkingWindows({
@@ -536,7 +527,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // the manning board shows where the workload is (who to put where).
   let requiredHoursByWorkCenter: Record<string, number> = {};
   if (view === "board" && range === "day") {
-    const dayOperations = await getPeopleCapacityOperations(client, companyId, {
+    const dayOperations = await api.production.getPeopleCapacityOperations({
       locationId,
       startDate: date,
       endDate: date
@@ -688,8 +679,8 @@ export default function SchedulePeopleRoute() {
     attendedByWorkCenter
   } = useLoaderData<typeof loader>();
   const { locale } = useLocale();
-  const [overtimeOpen, setOvertimeOpen] = useState(false);
-  const [timeOffOpen, setTimeOffOpen] = useState(false);
+  const overtimeDialog = useDisclosure();
+  const timeOffDialog = useDisclosure();
 
   const departments = useMemo(() => {
     const seen = new Map<string, string>();
@@ -867,8 +858,8 @@ export default function SchedulePeopleRoute() {
         shiftId={shiftId}
         departments={departments}
         shifts={shifts}
-        onOpenOvertime={() => setOvertimeOpen(true)}
-        onOpenTimeOff={() => setTimeOffOpen(true)}
+        onOpenOvertime={overtimeDialog.onOpen}
+        onOpenTimeOff={timeOffDialog.onOpen}
       />
       <div className="flex flex-grow h-full items-stretch overflow-hidden relative">
         {view === "board" &&
@@ -891,6 +882,8 @@ export default function SchedulePeopleRoute() {
               absences={weekAbsences}
               employeeShiftId={employeeShiftId}
               employeeAbilityNames={employeeAbilityNames}
+              requiredAbilities={requiredAbilities}
+              employeeAbilities={employeeAbilities}
             />
           ) : (
             <PeopleBoard
@@ -965,30 +958,28 @@ export default function SchedulePeopleRoute() {
         )}
       </div>
 
-      {overtimeOpen && (
-        <OvertimeDialog
-          onClose={() => setOvertimeOpen(false)}
-          range={range}
-          date={date}
-          weekDates={weekDates}
-          weekOptions={weekOptions}
-          locationId={locationId}
-          locationTimeZone={locationTimeZone}
-          departmentId={departmentId}
-          shiftId={shiftId}
-          employeeShiftId={employeeShiftId}
-          dayAssignments={boardAssignments}
-          weekAssignments={matrixAssignments}
-        />
-      )}
-      {timeOffOpen && (
-        <TimeOffDialog
-          onClose={() => setTimeOffOpen(false)}
-          date={date}
-          locationId={locationId}
-          shiftId={shiftId}
-        />
-      )}
+      <OvertimeDialog
+        open={overtimeDialog.isOpen}
+        onClose={overtimeDialog.onClose}
+        range={range}
+        date={date}
+        weekDates={weekDates}
+        weekOptions={weekOptions}
+        locationId={locationId}
+        locationTimeZone={locationTimeZone}
+        departmentId={departmentId}
+        shiftId={shiftId}
+        employeeShiftId={employeeShiftId}
+        dayAssignments={boardAssignments}
+        weekAssignments={matrixAssignments}
+      />
+      <TimeOffDialog
+        open={timeOffDialog.isOpen}
+        onClose={timeOffDialog.onClose}
+        date={date}
+        locationId={locationId}
+        shiftId={shiftId}
+      />
     </div>
   );
 }

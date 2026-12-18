@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { Json } from "@carbon/database";
 import { CURRENT_DEFINITION_FORMAT_VERSION } from "@carbon/ee/workflows";
@@ -23,7 +24,7 @@ export const createWorkflow = defineServiceFn({
     name: z.string().trim().min(1),
     description: z.string().optional()
   }),
-  permission: { create: "workflows" },
+  permission: { "workflows.workflows": "Create" },
 
   async run(ctx, { name, description }) {
     const gated = await service.refuseUnlessWorkflowsEnabled(ctx);
@@ -39,24 +40,28 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to create workflow", created.error);
+      return new InternalFailure({
+        message: "Failed to create workflow",
+        cause: created.error
+      });
     }
 
     const version = await service.insertWorkflowVersion(client, {
       workflowId: created.data.id,
       companyId,
       versionNumber: 1,
-      nodes: [createNode("trigger", TRIGGER_POSITION)] as unknown as Json,
-      edges: [] as unknown as Json,
+      nodes: [
+        createNode("trigger", TRIGGER_POSITION)
+      ] as unknown as NonNullable<Json>,
+      edges: [] as unknown as NonNullable<Json>,
       formatVersion: CURRENT_DEFINITION_FORMAT_VERSION,
       createdBy: userId
     });
     if (version.error) {
-      return ctx.error(
-        "internal",
-        "Failed to create the first workflow version",
-        version.error
-      );
+      return new InternalFailure({
+        message: "Failed to create the first workflow version",
+        cause: version.error
+      });
     }
 
     return { id: created.data.id };
@@ -75,7 +80,7 @@ export const createWorkflow = defineServiceFn({
  */
 export const deleteWorkflow = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { delete: "workflows" },
+  permission: { "workflows.workflows": "Full" },
 
   async run(ctx, { id }) {
     const gated = await service.refuseUnlessWorkflowsEnabled(ctx);
@@ -87,7 +92,10 @@ export const deleteWorkflow = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return ctx.error("internal", "Failed to delete workflow", deleted.error);
+      return new InternalFailure({
+        message: "Failed to delete workflow",
+        cause: deleted.error
+      });
     }
 
     await service.syncAfterWorkflowDelete(ctx.asSystem.pg, ctx.company.id, id);

@@ -13,11 +13,10 @@ import {
   ModalDrawerHeader,
   ModalDrawerProvider,
   ModalDrawerTitle,
-  useCloseRoute,
   VStack
 } from "@carbon/react";
-import type { AccountLabelKey, BankCodeLabelKey } from "@carbon/utils";
-import { getBankFieldConfig } from "@carbon/utils";
+import type { AccountLabelKey, BankCodeLabelKey } from "@carbon/utils/bank";
+import { getBankFieldConfig } from "@carbon/utils/bank";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher, useParams } from "react-router";
@@ -51,7 +50,6 @@ const SupplierBankAccountForm = ({
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher<{}>();
-  const closeRoute = useCloseRoute();
   const { supplierId } = useParams();
   if (!supplierId) throw new Error("supplierId not found");
 
@@ -82,21 +80,15 @@ const SupplierBankAccountForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "accounting")
-    : !permissions.can("create", "accounting");
+    ? !permissions.has({ "accounting.bankAccounts": "Edit" })
+    : !permissions.has({ "accounting.bankAccounts": "Create" });
 
   return (
     <ModalDrawerProvider type={type}>
       <ModalDrawer
         open={open}
         onOpenChange={(isOpen) => {
-          if (!isOpen) {
-            if (type === "modal") {
-              onClose?.();
-            } else {
-              closeRoute();
-            }
-          }
+          if (!isOpen) onClose();
         }}
       >
         <ModalDrawerContent>

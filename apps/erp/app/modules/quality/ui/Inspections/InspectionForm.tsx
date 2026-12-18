@@ -18,7 +18,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useFetcher } from "react-router";
@@ -67,7 +67,7 @@ const InspectionForm = ({
   const showFourEyesWarning =
     enforceFourEyes && !!receiverId && receiverId === currentUserId;
 
-  const canUpdate = permissions.can("update", "quality");
+  const canUpdate = permissions.has({ "quality.inspections": "Edit" });
 
   return (
     <ModalDrawerProvider type="drawer">

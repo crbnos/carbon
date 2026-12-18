@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   Boolean,
@@ -25,11 +24,11 @@ import {
   HStack,
   Label,
   ScrollArea,
-  Switch,
   toast,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, redirect } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useState } from "react";
@@ -39,15 +38,22 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
+  customerPartNumberDisplaySettingsValidator,
+  deliveryDateCheckSettingsValidator,
   digitalQuoteValidator,
   quoteLineCategoryMarkupsSettingsValidator,
   rfqReadyValidator,
   salesRuleNotificationValidator,
   settingsToggle
 } from "~/modules/settings/settings.models";
-import { getCompanySettings } from "~/modules/settings/settings.service";
+import { PartNumbersCard } from "~/modules/settings/ui/PartNumbers/PartNumbersCard";
+import { DeliveryDateCheckCard } from "~/modules/settings/ui/Sales/DeliveryDateCheckCard";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -57,11 +63,9 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
-  });
+  const { api } = await authorize(request, { "settings.sales": "View" });
 
-  const companySettings = await getCompanySettings(client, companyId);
+  const companySettings = await api.settings.getCompanySettings({});
   if (!companySettings.data)
     throw redirect(
       path.to.settings,
@@ -105,17 +109,25 @@ const salesSettingsForm = z.discriminatedUnion("intent", [
     .transform(({ salesRuleNotificationGroup }) => ({
       salesRuleNotificationGroup: salesRuleNotificationGroup ?? []
     })),
+  deliveryDateCheckSettingsValidator
+    .extend({ intent: z.literal("deliveryDateControl") })
+    .transform(({ deliveryDateControl }) => ({ deliveryDateControl })),
   quoteLineCategoryMarkupsSettingsValidator
     .extend({ intent: z.literal("categoryMarkups") })
     .transform(({ intent: _, ...quoteLineCategoryMarkups }) => ({
       quoteLineCategoryMarkups
+    })),
+  customerPartNumberDisplaySettingsValidator
+    .extend({ intent: z.literal("customerPartNumberDisplay") })
+    .transform(({ customerPartNumberDisplay }) => ({
+      customerPartNumberDisplay
     }))
 ]);
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(salesSettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updateSalesSettings(input.data);
 }
 
@@ -229,139 +241,60 @@ export default function SalesSettingsRoute() {
           <Trans>Documents</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require a Customer Contact and Location</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Require a contact and location`}
+            description={
               <Trans>
-                A customer must have at least one contact with an email address
-                and at least one location with a country — plus a state, for US
-                addresses — before its quotes, orders and invoices can be issued
-                or posted. The mirror of the supplier requirement under
-                Purchasing; no integration requires it today.
+                Quotes, orders and invoices can't be sent or posted until the
+                customer has a contact with an email and a location with a
+                country (and a state for US addresses).
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requireCustomerContactAndLocation ? (
-                    <Trans>A customer contact and location are required</Trans>
-                  ) : (
-                    <Trans>A customer contact and location are optional</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {requireCustomerContactAndLocation ? (
-                    <Trans>
-                      Quotes, orders and invoices are blocked until the customer
-                      has a contact with an email address and a location with a
-                      country.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to block issuing or posting for a customer with no
-                      contact or no location.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require a Customer Contact and Location`}
-                checked={requireCustomerContactAndLocation}
-                onCheckedChange={handleRequireCustomerContactToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            checked={requireCustomerContactAndLocation}
+            onCheckedChange={handleRequireCustomerContactToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+          <SettingToggleRow
+            label={t`Require an email on contacts`}
+            description={
+              <Trans>
+                A customer contact can't be saved or imported without an email.
+                Existing contacts change only when they are next edited.
+              </Trans>
+            }
+            checked={requireCustomerContactEmail}
+            onCheckedChange={handleRequireCustomerContactEmailToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Require an Email on Customer Contacts</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>
-                Every customer contact must have an email address. A contact
-                with no email cannot be saved or imported. Existing contacts are
-                not changed until they are next edited.
-              </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {requireCustomerContactEmail ? (
-                    <Trans>An email is required on customer contacts</Trans>
-                  ) : (
-                    <Trans>An email is optional on customer contacts</Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Require an Email on Customer Contacts`}
-                checked={requireCustomerContactEmail}
-                onCheckedChange={handleRequireCustomerContactEmailToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+        <PartNumbersCard
+          party="customer"
+          value={companySettings.customerPartNumberDisplay}
+        />
+
         <SettingsSectionHeader>
           <Trans>Customers</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Show Customer IDs</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Show customer IDs`}
+            description={
               <Trans>
-                Show a readable Customer ID column on the customer list,
-                customer forms, and dropdowns. Customers are still identified
-                internally either way.
+                Shows each customer's readable ID on lists, forms and dropdowns.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {showCustomerReadableIdEnabled ? (
-                    <Trans>Customer IDs are shown</Trans>
-                  ) : (
-                    <Trans>Customer IDs are hidden</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {showCustomerReadableIdEnabled ? (
-                    <Trans>
-                      A readable Customer ID appears on lists, forms and
-                      dropdowns.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to show a readable Customer ID on lists, forms and
-                      dropdowns.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Show Customer IDs`}
-                checked={showCustomerReadableIdEnabled}
-                onCheckedChange={handleShowCustomerReadableIdToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            checked={showCustomerReadableIdEnabled}
+            onCheckedChange={handleShowCustomerReadableIdToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
+
+        <DeliveryDateCheckCard
+          deliveryDateControl={companySettings.deliveryDateControl ?? "None"}
+        />
 
         <SettingsSectionHeader>
           <Trans>Quotes</Trans>

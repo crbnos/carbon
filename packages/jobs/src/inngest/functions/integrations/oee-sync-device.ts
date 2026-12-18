@@ -6,20 +6,26 @@
  * One OEE device's sync: read its state changes from the provider, store them,
  * then — under the device row lock the MES Machine button also takes — let the
  * attribution engine decide the Machine events and unattributed time, and
- * apply its writes. Spec: `.ai/specs/2026-10-12-oee-provider-integration.md`
+ * apply its writes. Spec: `.ai/specs/implemented/2026-10-12-oee-provider-integration.md`
  * → "The sync job".
  */
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { lockWorkCenterDevice } from "@carbon/database/machine-time";
+import {
+  hasJobPauseHistory,
+  lockWorkCenterDevice
+} from "@carbon/database/machine-time";
 import {
   type MachineState,
   machineTimeRefusal,
   type OeeProvider,
   planMachineTime
 } from "@carbon/ee/oee";
-import { datetime } from "@carbon/utils";
+import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import { parseAbsolute } from "@internationalized/date";
 import { sql } from "kysely";
+
+const logger = getLogger("jobs", "oee-sync-device");
 
 const INSERT_CHUNK = 500;
 
@@ -126,8 +132,9 @@ export async function syncOeeDevice({
       (changedAt) => compareInstants(changedAt, previouslyApplied) <= 0
     ).length;
     if (late > 0) {
-      console.warn(
-        `OEE device ${device.id}: ${late} late state change(s) at or before appliedThrough ${previouslyApplied}, not replanned`
+      logger.warning(
+        "Late OEE state changes at or before the applied cursor were not replanned",
+        { deviceId: device.id, count: late, appliedThrough: previouslyApplied }
       );
     }
   }
@@ -329,6 +336,46 @@ export async function syncOeeDevice({
         .execute()
     ]);
 
+    // When each loaded operation's job was paused. The sync runs after the
+    // time it records, so the job's status now cannot say whether it was
+    // paused then.
+    const loadedOperationIds = [
+      ...new Set(loadRows.map((row) => row.jobOperationId))
+    ];
+    const pauseRows =
+      loadedOperationIds.length === 0 || !(await hasJobPauseHistory(trx))
+        ? []
+        : await trx
+            .selectFrom("jobPause")
+            .innerJoin("jobOperation", (join) =>
+              join
+                .onRef("jobOperation.jobId", "=", "jobPause.jobId")
+                .onRef("jobOperation.companyId", "=", "jobPause.companyId")
+            )
+            .select([
+              "jobOperation.id as jobOperationId",
+              "jobPause.pausedAt",
+              "jobPause.resumedAt"
+            ])
+            .where("jobOperation.id", "in", loadedOperationIds)
+            .where("jobPause.companyId", "=", device.companyId)
+            .where((eb) =>
+              eb.or([
+                eb("jobPause.resumedAt", "is", null),
+                eb("jobPause.resumedAt", ">", windowFrom)
+              ])
+            )
+            .execute();
+    const pausesOf = new Map<string, { from: string; to: string | null }[]>();
+    for (const row of pauseRows) {
+      const pauses = pausesOf.get(row.jobOperationId) ?? [];
+      pauses.push({
+        from: toInstant(row.pausedAt),
+        to: toInstant(row.resumedAt)
+      });
+      pausesOf.set(row.jobOperationId, pauses);
+    }
+
     const plan = planMachineTime({
       now,
       minimumStateSeconds,
@@ -337,14 +384,27 @@ export async function syncOeeDevice({
       currentStateAt,
       lastManualChangeAt,
       firstUnplannedPressAt,
-      loads: loadRows.map((row) => ({
-        jobOperationId: row.jobOperationId,
-        from: toInstant(row.loadedAt),
-        to: toInstant(row.unloadedAt),
-        assignable:
-          row.operationStatus !== null &&
-          machineTimeRefusal(row.operationStatus, row.jobStatus) === null
-      })),
+      loads: loadRows.map((row) => {
+        const refusal =
+          row.operationStatus === null
+            ? null
+            : machineTimeRefusal(row.operationStatus, row.jobStatus);
+        const paused = pausesOf.get(row.jobOperationId) ?? [];
+        // `paused` decides a pause, not the job's status now: a resume can
+        // commit between the two reads, leaving the status Paused and its
+        // pause closed. A Paused job with no pause in the window (restored
+        // from a backup older than the pause history, or loaded with
+        // triggers off) falls back to its status.
+        const pauseRecorded = refusal === "Paused" && paused.length > 0;
+        return {
+          jobOperationId: row.jobOperationId,
+          from: toInstant(row.loadedAt),
+          to: toInstant(row.unloadedAt),
+          assignable:
+            row.operationStatus !== null && (refusal === null || pauseRecorded),
+          paused
+        };
+      }),
       blocks: blockRows.map((row) => ({
         from: toInstant(row.blockedFrom),
         to: toInstant(row.blockedTo)

@@ -6,9 +6,10 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import { getProcessPool } from "@carbon/database/client";
 import { applyDataset, getDataset } from "@carbon/database/datasets";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
 import { applyTableRenames } from "../../../backups/renames";
+import { removeBucketPrefix } from "../../../backups/storage";
 import { getJobDatabaseClient } from "../../../db";
 import { planDemoCompany } from "../../../demo-planning";
 import { inngest } from "../../client";
@@ -19,7 +20,6 @@ import {
   getCompanyTableCatalog,
   type JobProgress,
   readBackup,
-  removeStoragePrefix,
   restoreAssetsFromBackup,
   type ScopeViolation,
   throttleProgress,
@@ -181,9 +181,9 @@ export const companyTemplateFunction = inngest.createFunction(
     // The unkeyed limit stops N companies onboarding together from outnumbering
     // the pool below — each run holds one of its two connections for a whole
     // transaction.
-    concurrency: [{ limit: 2 }, PER_COMPANY_CONCURRENCY]
+    concurrency: [{ limit: 2 }, PER_COMPANY_CONCURRENCY],
+    triggers: { event: "carbon/company-template" }
   },
-  { event: "carbon/company-template" },
   async ({ event, step, logger }) => {
     const {
       companyId,
@@ -385,7 +385,7 @@ export const companyTemplateFunction = inngest.createFunction(
         logger.error("Failed to record planning error", {
           companyId,
           templateRunId,
-          error: (err as Error).message
+          error: err
         });
       }
       return planning;
@@ -407,9 +407,9 @@ export const companyTemplateFinalizeFunction = inngest.createFunction(
   {
     id: "company-template-finalize",
     retries: 1,
-    concurrency: PER_COMPANY_CONCURRENCY
+    concurrency: PER_COMPANY_CONCURRENCY,
+    triggers: { event: "carbon/company-template-finalize" }
   },
-  { event: "carbon/company-template-finalize" },
   async ({ event, step, logger }) => {
     const { companyId, templateRunId } = event.data;
 
@@ -431,7 +431,7 @@ export const companyTemplateFinalizeFunction = inngest.createFunction(
 
       const snapshotPath = marker.metadata.snapshotPath;
       if (snapshotPath) {
-        await removeStoragePrefix(client, companyId, backupDir(snapshotPath));
+        await removeBucketPrefix(client, companyId, backupDir(snapshotPath));
       }
       await clearTemplateMarker(client, companyId);
 
@@ -450,9 +450,9 @@ export const companyTemplateRevertFunction = inngest.createFunction(
   {
     id: "company-template-revert",
     retries: 1,
-    concurrency: PER_COMPANY_CONCURRENCY
+    concurrency: PER_COMPANY_CONCURRENCY,
+    triggers: { event: "carbon/company-template-revert" }
   },
-  { event: "carbon/company-template-revert" },
   async ({ event, step, logger }) => {
     const { companyId, userId, templateRunId } = event.data;
 
@@ -532,7 +532,7 @@ export const companyTemplateRevertFunction = inngest.createFunction(
           idRewrite
         });
 
-        await removeStoragePrefix(client, companyId, backupDir(snapshotPath));
+        await removeBucketPrefix(client, companyId, backupDir(snapshotPath));
         await clearTemplateMarker(client, companyId);
 
         logger.info("Demo template reverted", {

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ValidatedForm } from "@carbon/form";
+import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Badge,
   CardAction,
@@ -23,7 +23,6 @@ import {
   ModalCardHeader,
   ModalCardProvider,
   ModalCardTitle,
-  toastError,
   useDisclosure,
   VStack
 } from "@carbon/react";
@@ -52,12 +51,14 @@ import DeleteSalesRFQLine from "./DeleteSalesRFQLine";
 type SalesRFQLineFormProps = {
   initialValues: z.infer<typeof salesRfqLineValidator>;
   type?: "card" | "modal";
+  open?: boolean;
   onClose?: () => void;
 };
 
 const SalesRFQLineForm = ({
   initialValues,
   type,
+  open = true,
   onClose
 }: SalesRFQLineFormProps) => {
   const { t } = useLingui();
@@ -99,95 +100,74 @@ const SalesRFQLineForm = ({
   const isService =
     items.find((i) => i.id === itemData.itemId)?.type === "Service";
 
-  const onCustomerPartChange = async (customerPartId: string) => {
-    if (!carbon || !routeData?.rfqSummary?.customerId) return;
+  const customerId = routeData?.rfqSummary?.customerId;
 
-    const customerPart = await carbon
-      .from("customerPartToItem")
-      .select("itemId")
-      .eq("customerPartId", customerPartId)
-      .eq("customerPartRevision", itemData.customerPartRevision ?? "")
-      .eq("customerId", routeData?.rfqSummary?.customerId!)
-      .maybeSingle();
-
-    if (customerPart.error) {
-      toastError(t`Failed to load customer part details`, customerPart.error);
-      return;
-    }
-
-    if (customerPart.data && customerPart.data.itemId && !itemData.itemId) {
-      onItemChange(customerPart.data.itemId);
-    }
-  };
-
-  const onCustomerPartRevisionChange = async (customerPartRevision: string) => {
-    if (
-      !carbon ||
-      !routeData?.rfqSummary?.customerId ||
-      !itemData.customerPartId
-    )
-      return;
-
-    const customerPart = await carbon
-      .from("customerPartToItem")
-      .select("itemId")
-      .eq("customerPartId", itemData.customerPartId)
-      .eq("customerPartRevision", customerPartRevision ?? "")
-      .eq("customerId", routeData?.rfqSummary?.customerId!)
-      .maybeSingle();
-
-    if (customerPart.error) {
-      toastError("Failed to load customer part details", customerPart.error);
-      return;
-    }
-
-    if (customerPart.data && customerPart.data.itemId && !itemData.itemId) {
-      onItemChange(customerPart.data.itemId);
-    }
-  };
-
-  const onItemChange = async (itemId: string) => {
-    if (!carbon) return;
-
-    const [item, customerPart] = await Promise.all([
-      carbon
-        .from("item")
-        .select("name, type, unitOfMeasureCode, modelUploadId")
-        .eq("id", itemId)
-        .eq("companyId", company.id)
-        .single(),
-      carbon
-        .from("customerPartToItem")
-        .select("customerPartId, customerPartRevision")
-        .eq("itemId", itemId)
-        .eq("customerId", routeData?.rfqSummary?.customerId!)
-        .maybeSingle()
-    ]);
-
-    if (item.error) {
-      toastError(t`Failed to load item details`, item.error);
-      return;
-    }
-
-    const newItemData = {
-      ...itemData,
-      itemId,
-      description: item.data?.name ?? "",
+  // Picking a part fills its description, unit and customer part.
+  const itemAutofill = useAutofillQuery({
+    key: ["sales-rfq-line", itemData.itemId],
+    enabled: Boolean(itemData.itemId),
+    query: async () => {
+      const [item, customerPart] = await Promise.all([
+        carbon
+          .from("item")
+          .select("name, type, unitOfMeasureCode, modelUploadId")
+          .eq("id", itemData.itemId)
+          .eq("companyId", company.id)
+          .single(),
+        carbon
+          .from("customerPartToItem")
+          .select("customerPartId, customerPartRevision")
+          .eq("itemId", itemData.itemId)
+          .eq("customerId", customerId ?? "")
+          .maybeSingle()
+      ]);
+      if (item.error) throw item.error;
+      return { item: item.data, customerPart: customerPart.data };
+    },
+    values: itemData,
+    fields: ({ item, customerPart }) => ({
+      description: item.name ?? "",
       unitOfMeasureCode:
-        item.data?.type === "Service"
-          ? "EA"
-          : (item.data?.unitOfMeasureCode ?? "EA"),
-      modelUploadId: item.data?.modelUploadId ?? null
-    };
+        item.type === "Service" ? "EA" : (item.unitOfMeasureCode ?? "EA"),
+      modelUploadId: item.modelUploadId ?? null,
+      ...(customerPart && !itemData.customerPartId
+        ? {
+            customerPartId: customerPart.customerPartId,
+            customerPartRevision: customerPart.customerPartRevision ?? ""
+          }
+        : {})
+    }),
+    onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
+  });
 
-    if (customerPart.data && !itemData.customerPartId) {
-      newItemData.customerPartId = customerPart.data.customerPartId;
-      newItemData.customerPartRevision =
-        customerPart.data.customerPartRevision ?? "";
-    }
-
-    setItemData(newItemData);
-  };
+  // A customer part number typed while no part is picked picks its part.
+  const [typedCustomerPart, setTypedCustomerPart] = useState({
+    id: "",
+    revision: ""
+  });
+  useAutofillQuery({
+    key: [
+      "sales-rfq-line-customer-part",
+      typedCustomerPart.id,
+      typedCustomerPart.revision
+    ],
+    enabled: Boolean(typedCustomerPart.id && customerId),
+    query: async () => {
+      const customerPart = await carbon
+        .from("customerPartToItem")
+        .select("itemId")
+        .eq("customerPartId", typedCustomerPart.id)
+        .eq("customerPartRevision", typedCustomerPart.revision)
+        .eq("customerId", customerId ?? "")
+        .maybeSingle();
+      if (customerPart.error) throw customerPart.error;
+      return customerPart.data;
+    },
+    values: itemData,
+    fields: (part): Partial<typeof itemData> =>
+      part?.itemId && !itemData.itemId ? { itemId: part.itemId } : {},
+    onFill: (patch) => setItemData((d) => ({ ...d, ...patch }))
+  });
 
   const deleteDisclosure = useDisclosure();
 
@@ -195,6 +175,7 @@ const SalesRFQLineForm = ({
     <>
       <ModalCardProvider type={type}>
         <ModalCard
+          open={open}
           onClose={onClose}
           isCollapsible={isEditing}
           defaultCollapsed={false}
@@ -242,7 +223,7 @@ const SalesRFQLineForm = ({
                   </ModalCardDescription>
                 </ModalCardHeader>
                 {isEditing &&
-                  permissions.can("update", "sales") &&
+                  permissions.has({ "sales.rfqs": "Edit" }) &&
                   !isLocked && (
                     <CardAction className="pr-12">
                       <DropdownMenu>
@@ -288,7 +269,12 @@ const SalesRFQLineForm = ({
                             customerPartId: newValue
                           }));
                         }}
-                        onBlur={(e) => onCustomerPartChange(e.target.value)}
+                        onBlur={(e) =>
+                          setTypedCustomerPart({
+                            id: e.target.value,
+                            revision: itemData.customerPartRevision
+                          })
+                        }
                         autoFocus
                         termId="customer-part-id"
                       />
@@ -303,7 +289,10 @@ const SalesRFQLineForm = ({
                           }));
                         }}
                         onBlur={(e) =>
-                          onCustomerPartRevisionChange(e.target.value)
+                          setTypedCustomerPart({
+                            id: itemData.customerPartId,
+                            revision: e.target.value
+                          })
                         }
                         termId="customer-part-revision"
                       />
@@ -316,14 +305,21 @@ const SalesRFQLineForm = ({
                         locationId={
                           routeData?.rfqSummary?.locationId ?? undefined
                         }
+                        isLoading={itemAutofill.isFetching}
                         onChange={(value) => {
-                          onItemChange(value?.value as string);
+                          setItemData((d) => ({
+                            ...d,
+                            itemId: (value?.value as string) ?? ""
+                          }));
                         }}
                       />
                       <InputControlled
                         name="description"
                         label={t`Description`}
                         value={itemData.description}
+                        onChange={(description) =>
+                          setItemData((d) => ({ ...d, description }))
+                        }
                         isReadOnly={!!itemData.itemId}
                       />
                       {!isService && (
@@ -357,8 +353,8 @@ const SalesRFQLineForm = ({
                   isDisabled={
                     isLocked ||
                     (isEditing
-                      ? !permissions.can("update", "sales")
-                      : !permissions.can("create", "sales"))
+                      ? !permissions.has({ "sales.rfqs": "Edit" })
+                      : !permissions.has({ "sales.rfqs": "Create" }))
                   }
                 >
                   <Trans>Save</Trans>
@@ -368,8 +364,9 @@ const SalesRFQLineForm = ({
           </ModalCardContent>
         </ModalCard>
       </ModalCardProvider>
-      {isEditing && deleteDisclosure.isOpen && (
+      {isEditing && (
         <DeleteSalesRFQLine
+          isOpen={deleteDisclosure.isOpen}
           line={initialValues as SalesRFQLine}
           onCancel={deleteDisclosure.onClose}
         />

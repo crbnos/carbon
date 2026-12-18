@@ -2,11 +2,22 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { rejectInspectionInput } from "@carbon/api/postings";
+import {
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { qualityDocumentStatus } from "@carbon/database/lifecycle";
+import { Result } from "@carbon/database/postgrest";
+import { EPSILON, round } from "@carbon/database/precision";
 import * as engine from "@carbon/database/quality";
-import { lockIssueDispositions } from "@carbon/database/quality";
 import { approvalDecisionValidator } from "@carbon/ee/approvals";
 import {
   cancelPendingApprovals,
@@ -17,39 +28,47 @@ import {
   notifyIssueStatusChanged,
   notifyTaskStatusChanged
 } from "@carbon/ee/notifications";
-import { isUnsafeStoragePath } from "@carbon/files";
+import { isUnsafeStoragePath, storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
-import {
-  async,
-  datetime,
-  pick,
-  pluckUnique,
-  requireAffected,
-  unchecked
-} from "@carbon/utils";
+import { filterEmpty, pluckUnique } from "@carbon/utils/arrays";
+import { async } from "@carbon/utils/async";
+import { datetime } from "@carbon/utils/datetime";
+import { NOT_APPLIED_CODE } from "@carbon/utils/error-reason";
+import { pick } from "@carbon/utils/object";
+import { requireAffected } from "@carbon/utils/require-affected";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { updateChangeNotice } from "~/modules/items/items.service";
+import {
+  isModelUploadPath,
+  updateChangeNotice
+} from "~/modules/items/items.service";
 import {
   deletePurchaseReturnOrder,
   insertPurchaseReturnOrder,
   setPurchaseReturnOrderLineTrackedEntities,
   upsertPurchaseReturnOrderLine
 } from "~/modules/purchasing/purchasing.service";
-import { optionalTiptapDoc } from "~/modules/shared/shared.models";
 import {
-  getLocationTimeZone,
-  invokePosting,
-  refuseUnlessOwned
+  issueNameNote,
+  optionalTiptapDoc,
+  requiredTiptapDoc
+} from "~/modules/shared/shared.models";
+import {
+  isActiveCompanyEmployee,
+  refuseKeyWithout,
+  refuseUnlessOwned,
+  updateSortOrder
 } from "~/modules/shared/shared.service";
-import { updateSortOrder } from "~/modules/shared/sort-order";
-import { getUserDefaults } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
 import {
   disposition,
+  inspectionDocumentParametersValidator,
   inspectionDocumentSamplingValidator,
+  inspectionGaugeValidator,
+  inspectionMeasurementValidator,
+  inspectionSampleValidator,
   inspectionSaveAnchorsPayloadValidator,
   inspectionSaveBalloonsGeometryPayloadValidator,
   inspectionSaveBalloonsPayloadValidator,
@@ -57,9 +76,10 @@ import {
   isIssueLocked,
   issueAssociationValidator,
   issueValidator,
-  nonConformanceStatus,
+  issueWorkflowRequiredActionIdsInput,
+  nonConformanceAssociationType,
+  nonConformanceStatuses,
   nonConformanceTaskStatus,
-  qualityDocumentStatus,
   riskRegisterValidator
 } from "./quality.models";
 import type {
@@ -67,6 +87,7 @@ import type {
   InspectionSaveFeaturesPayload
 } from "./quality.service";
 import * as service from "./quality.service";
+import { gaugeCalibrationStatusFromDates } from "./quality.utils";
 
 const logger = getLogger("erp", "quality");
 
@@ -89,7 +110,9 @@ const customFieldValues = z.record(
  * items, customer, supplier, `trackedEntityIds`) must be the company's, or nothing is
  * created. The issue is inserted, the tracked entities are linked to it, and
  * an issue filed against a job operation links the lot that operation's make
- * method produced onto the item's disposition row. Its action and approval
+ * method produced onto the item's disposition row. Each linked unit still in
+ * stock goes onto its item's disposition row, so Scrap or Use As Is acts on
+ * it. The issue's action and approval
  * tasks are then created; when that fails the issue is deleted again. The
  * company's integrations are told. With `changeOrderId` the new issue is
  * linked onto that change notice; a failed link comes back as `warning`.
@@ -98,11 +121,12 @@ const customFieldValues = z.record(
  */
 export const createIssue = defineServiceFn({
   input: issueValidator.extend({
+    name: issueValidator.shape.name.describe(issueNameNote),
     customFields: customFieldValues.optional(),
     trackedEntityIds: z.array(z.string()).optional(),
     changeOrderId: z.string().optional()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.issues": "Create" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -117,39 +141,31 @@ export const createIssue = defineServiceFn({
     // from the caller — each lands in this company's issue as a reference
     // whose single-column FK accepts another company's row. One scoped read
     // per table; a miss refuses the whole create.
-    const refs: [string, string[]][] = [
-      ["location", [input.locationId]],
-      ["nonConformanceType", [input.nonConformanceTypeId]],
-      [
-        "nonConformanceWorkflow",
-        input.nonConformanceWorkflowId ? [input.nonConformanceWorkflowId] : []
-      ],
-      [
+    const refusals = await Promise.all([
+      service.refuseUnlessAllOwned(ctx, "location", [input.locationId]),
+      service.refuseUnlessAllOwned(ctx, "nonConformanceType", [
+        input.nonConformanceTypeId
+      ]),
+      service.refuseUnlessAllOwned(ctx, "nonConformanceWorkflow", [
+        input.nonConformanceWorkflowId
+      ]),
+      service.refuseUnlessAllOwned(
+        ctx,
         "nonConformanceRequiredAction",
-        [...new Set(input.requiredActionIds ?? [])]
-      ],
-      ["item", [...new Set(input.items ?? [])]],
-      ["customer", input.customerId ? [input.customerId] : []],
-      ["supplier", input.supplierId ? [input.supplierId] : []],
-      ["trackedEntity", trackedEntityIds]
-    ];
-    const owned = await Promise.all(
-      refs.map(async ([table, ids]) => {
-        if (ids.length === 0) return true;
-        const rows = await serviceRole
-          .from(table as "location")
-          .select("id")
-          .in("id", ids)
-          .eq("companyId", companyId);
-        return !rows.error && (rows.data ?? []).length === ids.length;
-      })
-    );
-    if (owned.some((ok) => !ok)) {
+        input.requiredActionIds ?? []
+      ),
+      service.refuseUnlessAllOwned(ctx, "item", input.items ?? []),
+      service.refuseUnlessAllOwned(ctx, "customer", [input.customerId]),
+      service.refuseUnlessAllOwned(ctx, "supplier", [input.supplierId]),
+      service.refuseUnlessAllOwned(ctx, "trackedEntity", trackedEntityIds)
+    ]);
+    const refused = filterEmpty(refusals);
+    if (refused.length > 0) {
       logger.error("Issue references records outside the company", {
         companyId,
-        refs: refs.filter((_, index) => !owned[index])
+        refusals: refused.map((refusal) => refusal.message)
       });
-      return ctx.error("notFound", "Failed to insert issue");
+      return new NotFoundRefusal({ message: "Failed to insert issue" });
     }
 
     const created = await service.insertIssue(serviceRole, {
@@ -178,21 +194,36 @@ export const createIssue = defineServiceFn({
       customFields: input.customFields
     });
     if (created.error || !created.data) {
-      return ctx.error("internal", "Failed to insert issue", created.error);
+      return new InternalFailure({
+        message: "Failed to insert issue",
+        cause: created.error
+      });
     }
     const { id: issueId, nonConformanceId } = created.data;
 
-    // Pre-associate the tracked entities passed in (the "Create Issue from
-    // Inspection" button on inbound inspection lots).
     if (trackedEntityIds.length > 0) {
-      await serviceRole.from("nonConformanceTrackedEntity").insert(
-        trackedEntityIds.map((trackedEntityId) => ({
-          nonConformanceId: issueId,
-          trackedEntityId,
-          companyId,
-          createdBy: userId
-        }))
-      );
+      const linked = await Result.tryPromise({
+        try: () =>
+          service.linkIssueTrackedEntities(ctx, {
+            nonConformanceId: issueId,
+            trackedEntityIds
+          }),
+        catch: (error) => error
+      });
+      if (linked.isErr()) {
+        const removed = await service.deleteIssue(ctx, issueId);
+        if (removed.error) {
+          logger.error("Failed to remove an issue whose units did not link", {
+            companyId,
+            issueId,
+            error: removed.error
+          });
+        }
+        return new InternalFailure({
+          message: "Failed to link the tracked entities to the issue",
+          cause: linked.error
+        });
+      }
     }
 
     // An issue filed against a job operation: surface the tracked entity that
@@ -201,14 +232,18 @@ export const createIssue = defineServiceFn({
     if (input.jobOperationId) {
       await service.linkJobOperationLot(ctx, {
         nonConformanceId: issueId,
-        jobOperationId: input.jobOperationId
+        jobOperationId: input.jobOperationId,
+        trackedEntityIds
       });
     }
 
     const tasks = await service.createIssueTasks(ctx, issueId);
     if (tasks.error) {
-      await service.deleteIssue(serviceRole, issueId);
-      return ctx.error("internal", "Failed to create tasks", tasks.error);
+      await service.deleteIssue(ctx, issueId);
+      return new InternalFailure({
+        message: "Failed to create tasks",
+        cause: tasks.error
+      });
     }
 
     await service.notifyIssue(
@@ -251,7 +286,6 @@ export const createIssue = defineServiceFn({
     return { id: issueId, nonConformanceId, warning };
   }
 });
-const issueArrayFields = ["requiredActionIds", "approvalRequirements"] as const;
 
 /**
  * Set one field on one or more issues.
@@ -268,23 +302,11 @@ const issueArrayFields = ["requiredActionIds", "approvalRequirements"] as const;
 export const updateIssueField = defineServiceFn({
   input: z.object({
     ids: zfd.repeatableOfType(z.string().min(1)),
-    field: z.enum([
-      ...issueArrayFields,
-      "source",
-      "priority",
-      "name",
-      "description",
-      "locationId",
-      "nonConformanceTypeId",
-      "openDate",
-      "dueDate",
-      "closeDate",
-      "quantity"
-    ]),
+    field: z.enum([...service.issueArrayFields, ...service.issueValueFields]),
     // A list field takes a list, or the form's comma-separated text.
     value: z.union([z.string(), z.array(z.string())]).nullish()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -295,34 +317,33 @@ export const updateIssueField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (issues.error) {
-      return ctx.error("internal", "Failed to update issue", issues.error);
+      return new InternalFailure({
+        message: "Failed to update issue",
+        cause: issues.error
+      });
     }
     if (issues.data.some((issue) => isIssueLocked(issue.status))) {
-      return ctx.error("rule", service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
 
-    const isArrayField = (issueArrayFields as readonly string[]).includes(
-      field
-    );
+    const isArrayField =
+      field === "requiredActionIds" || field === "approvalRequirements";
+    const patch = service.issuePatch(field, value);
+    if (patch instanceof ValidationRefusal) return patch;
     const update = await client
       .from("nonConformance")
-      .update(
-        unchecked({
-          [field]: isArrayField
-            ? Array.isArray(value)
-              ? value
-              : value
-                ? value.split(",")
-                : []
-            : (Array.isArray(value) ? value.join(",") : value) || null,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-      )
+      .update({
+        ...patch,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return ctx.error("internal", "Failed to update issue", update.error);
+      return new InternalFailure({
+        message: "Failed to update issue",
+        cause: update.error
+      });
     }
 
     if (isArrayField) {
@@ -337,7 +358,10 @@ export const updateIssueField = defineServiceFn({
       );
       const failed = reconciled.find((r) => r.error)?.error;
       if (failed) {
-        return ctx.error("internal", "Failed to update issue tasks", failed);
+        return new InternalFailure({
+          message: "Failed to update issue tasks",
+          cause: failed
+        });
       }
     }
     return { ids };
@@ -358,9 +382,9 @@ export const updateIssueField = defineServiceFn({
 export const setIssueStatus = defineServiceFn({
   input: z.object({
     id: z.string(),
-    status: z.enum(nonConformanceStatus).exclude(["Closed"])
+    status: z.enum(nonConformanceStatuses).exclude(["Closed"])
   }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { id, status }) {
     const companyId = ctx.company.id;
@@ -377,13 +401,13 @@ export const setIssueStatus = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (current.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update issue status",
-        current.error
-      );
+      return new InternalFailure({
+        message: "Failed to update issue status",
+        cause: current.error
+      });
     }
-    if (!current.data) return ctx.error("notFound", "Issue not found");
+    if (!current.data)
+      return new NotFoundRefusal({ message: "Issue not found" });
     if (current.data.status === "Closed") {
       const posted = await serviceRole
         .from("itemLedger")
@@ -393,17 +417,16 @@ export const setIssueStatus = defineServiceFn({
         .eq("companyId", companyId)
         .limit(1);
       if (posted.error) {
-        return ctx.error(
-          "internal",
-          "Failed to update issue status",
-          posted.error
-        );
+        return new InternalFailure({
+          message: "Failed to update issue status",
+          cause: posted.error
+        });
       }
       if (posted.data.length > 0) {
-        return ctx.error(
-          "rule",
-          "This NCR posted inventory transactions and can't be reopened. Create a correcting entry instead."
-        );
+        return new RuleRefusal({
+          message:
+            "This NCR posted inventory transactions and can't be reopened. Create a correcting entry instead."
+        });
       }
     }
 
@@ -416,14 +439,13 @@ export const setIssueStatus = defineServiceFn({
       updatedBy: userId
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update issue status",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update issue status",
+        cause: update.error
+      });
     }
     if (update.data.length === 0)
-      return ctx.error("notFound", "Issue not found");
+      return new NotFoundRefusal({ message: "Issue not found" });
 
     await service.notifyIssue(
       ctx,
@@ -449,18 +471,19 @@ export const setIssueStatus = defineServiceFn({
  *
  * @remarks
  * Every disposition row must be decided (not Pending), and the issue cannot
- * close while a linked supplier return is open. The inventory value the
- * dispositions move (scrap and return write-offs, the restore of an
- * inspection lot used as is) posts first, through `post-nonconformance`; a
- * failed posting leaves the issue open. Then the issue is Closed, its
- * assignee cleared and its close date stamped. The company's integrations
- * are told.
+ * close while a linked supplier return is open. In one transaction the issue
+ * is Closed with its close date stamped, the inventory value the dispositions
+ * move (scrap and return write-offs, the restore of an inspection lot used as
+ * is) posts through `post-nonconformance`, and the units change status; a
+ * failure leaves the issue open. An NCR with a Partial receipt lot beside
+ * another lot is refused, and so is a Partial untracked lot's NCR with no
+ * disposition row for the lot's item. The company's integrations are told.
  *
  * @mcp
  */
 export const completeIssue = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { id }) {
     const companyId = ctx.company.id;
@@ -475,11 +498,10 @@ export const completeIssue = defineServiceFn({
       }
     );
     if (result.error) {
-      return ctx.error(
-        "rule",
-        result.error.message ?? "Failed to close NCR",
-        result.error
-      );
+      return new RuleRefusal({
+        message: result.error.message ?? "Failed to close NCR",
+        cause: result.error
+      });
     }
 
     await service.notifyIssue(
@@ -497,7 +519,7 @@ export const completeIssue = defineServiceFn({
         ),
       "Failed to send close notifications"
     );
-    return { id };
+    return { id, warning: result.data.warning };
   }
 });
 
@@ -520,7 +542,7 @@ export const setIssueTaskStatus = defineServiceFn({
     type: issueTaskType,
     assignee: z.string().nullish()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { id, status, type, assignee }) {
     const companyId = ctx.company.id;
@@ -533,7 +555,10 @@ export const setIssueTaskStatus = defineServiceFn({
       userId
     });
     if (update.error) {
-      return ctx.error("internal", "Failed to update status", update.error);
+      return new InternalFailure({
+        message: "Failed to update status",
+        cause: update.error
+      });
     }
 
     const issueId = update.data?.nonConformanceId;
@@ -568,7 +593,7 @@ export const setIssueTaskStatus = defineServiceFn({
  */
 export const setIssueTaskSupplier = defineServiceFn({
   input: z.object({ id: z.string(), supplierId: z.string().nullish() }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { id, supplierId }) {
     if (supplierId) {
@@ -585,13 +610,12 @@ export const setIssueTaskSupplier = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (result.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update task supplier",
-        result.error
-      );
+      return new InternalFailure({
+        message: "Failed to update task supplier",
+        cause: result.error
+      });
     }
-    if (!result.data) return ctx.error("notFound", "Task not found");
+    if (!result.data) return new NotFoundRefusal({ message: "Task not found" });
     return { id };
   }
 });
@@ -603,7 +627,7 @@ export const setIssueTaskSupplier = defineServiceFn({
  */
 export const setIssueActionDueDate = defineServiceFn({
   input: z.object({ id: z.string(), dueDate: z.string().nullish() }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { id, dueDate }) {
     const { error } = await requireAffected(
@@ -614,7 +638,8 @@ export const setIssueActionDueDate = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .select("id")
     );
-    if (error) return ctx.error("internal", error.message, error);
+    if (error)
+      return new InternalFailure({ message: error.message, cause: error });
     return { id };
   }
 });
@@ -627,7 +652,7 @@ export const setIssueActionDueDate = defineServiceFn({
  */
 export const reorderIssueActionTasks = defineServiceFn({
   input: z.object({ updates: z.record(z.string(), z.number()) }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { updates }) {
     const ids = Object.keys(updates);
@@ -638,7 +663,10 @@ export const reorderIssueActionTasks = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (tasks.error) {
-      return ctx.error("internal", "Failed to update sort order", tasks.error);
+      return new InternalFailure({
+        message: "Failed to update sort order",
+        cause: tasks.error
+      });
     }
     const [nonConformanceId, ...others] = pluckUnique(
       tasks.data,
@@ -649,7 +677,7 @@ export const reorderIssueActionTasks = defineServiceFn({
       others.length > 0 ||
       tasks.data.length !== ids.length
     ) {
-      return ctx.error("rule", "The tasks must belong to one issue");
+      return new RuleRefusal({ message: "The tasks must belong to one issue" });
     }
 
     await updateSortOrder(ctx.asSystem.pg, {
@@ -693,7 +721,7 @@ export const updateIssueItemField = defineServiceFn({
       expectedQuantity: z.number()
     })
   ]),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -707,10 +735,10 @@ export const updateIssueItemField = defineServiceFn({
     // Without this, an update against a missing row matches nothing and
     // still reports success.
     if (parent.error || !parent.data) {
-      return ctx.error("notFound", "Issue item not found");
+      return new NotFoundRefusal({ message: "Issue item not found" });
     }
     if (isIssueLocked(parent.data.nonConformance?.status)) {
-      return ctx.error("rule", service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
 
     if (input.field === "quantity") {
@@ -721,7 +749,8 @@ export const updateIssueItemField = defineServiceFn({
         quantity: input.value,
         expectedQuantity: input.expectedQuantity
       });
-      if (result.error) return ctx.error("rule", result.error.message);
+      if (result.error)
+        return new RuleRefusal({ message: result.error.message });
       return { id: input.id };
     }
 
@@ -738,7 +767,10 @@ export const updateIssueItemField = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return ctx.error("internal", "Failed to update issue item", update.error);
+      return new InternalFailure({
+        message: "Failed to update issue item",
+        cause: update.error
+      });
     }
     return { id: input.id };
   }
@@ -766,7 +798,7 @@ const associatedRecordTable = {
  */
 export const createIssueAssociation = defineServiceFn({
   input: issueAssociationValidator.safeExtend({ nonConformanceId: z.string() }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
 
   async run(ctx, { nonConformanceId, type, id, lineId, quantity }) {
     const client = ctx.asCaller.supabase;
@@ -774,7 +806,10 @@ export const createIssueAssociation = defineServiceFn({
     const userId = ctx.auditUserId;
     const failed = (noun: string, cause?: unknown) => {
       logger.error("Failed to create association", { error: cause });
-      return ctx.error("internal", `Failed to create issue ${noun}`, cause);
+      return new InternalFailure({
+        message: `Failed to create issue ${noun}`,
+        cause: cause
+      });
     };
 
     const issue = await client
@@ -784,9 +819,9 @@ export const createIssueAssociation = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (issue.error) return failed("association", issue.error);
-    if (!issue.data) return ctx.error("notFound", "Issue not found");
+    if (!issue.data) return new NotFoundRefusal({ message: "Issue not found" });
     if (isIssueLocked(issue.data.status)) {
-      return ctx.error("rule", service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
 
     // These link tables' foreign keys take any company's row.
@@ -833,14 +868,27 @@ export const createIssueAssociation = defineServiceFn({
           nonConformanceId,
           inspectionId: id
         });
-        if (!linked) return failed("inbound inspection");
+        if (!linked.ok) {
+          return linked.refusal
+            ? new RuleRefusal({ message: linked.refusal })
+            : failed("inbound inspection");
+        }
+        break;
+      }
+      case "jobOperations": {
+        const refusal = await service.attachJobOperationToIssue(ctx, {
+          nonConformanceId,
+          jobId: id,
+          jobOperationId: lineId!
+        });
+        if (refusal) return refusal;
         break;
       }
       default: {
         const { table, readable, noun } = service.associationHeaders[type];
         let headerQuery = client
-          .from(table as "job")
-          .select(`id, ${readable}${table === "job" ? ", itemId" : ""}`)
+          .from(table as "purchaseOrder")
+          .select(`id, ${readable}`)
           .eq("id", id);
         // The return orders were the only headers the route scoped; RLS
         // scopes the rest.
@@ -858,14 +906,6 @@ export const createIssueAssociation = defineServiceFn({
           readableId: row[readable] ?? null
         });
         if (insert.error) return failed(noun, insert.error);
-
-        if (type === "jobOperations") {
-          await service.linkJobOperationContext(ctx, {
-            nonConformanceId,
-            jobItemId: row.itemId ?? null,
-            jobOperationId: lineId!
-          });
-        }
       }
     }
 
@@ -895,7 +935,7 @@ export const draftIssueSupplierReturn = defineServiceFn({
     nonConformanceId: z.string(),
     supplierId: z.string().nullish()
   }),
-  permission: { create: "purchasing" },
+  permission: { "purchasing.returns": "Create" },
 
   async run(ctx, { nonConformanceId: id, supplierId: explicitSupplierId }) {
     const client = ctx.asCaller.supabase;
@@ -938,20 +978,22 @@ export const draftIssueSupplierReturn = defineServiceFn({
       ]);
 
     if (issue.error) {
-      return ctx.error("notFound", "Failed to load issue", issue.error);
+      return new NotFoundRefusal({
+        message: "Failed to load issue",
+        cause: issue.error
+      });
     }
     if (issue.data.status === "Closed") {
-      return ctx.error("rule", "Issue is already closed");
+      return new RuleRefusal({ message: "Issue is already closed" });
     }
 
     const returnRows = (itemRows.data ?? []).filter(
       (row) => row.disposition === "Return to Supplier"
     );
     if (returnRows.length === 0) {
-      return ctx.error(
-        "rule",
-        "No disposition rows are set to Return to Supplier"
-      );
+      return new RuleRefusal({
+        message: "No disposition rows are set to Return to Supplier"
+      });
     }
 
     // Supplier: explicit choice → the single associated supplier → the
@@ -963,7 +1005,8 @@ export const draftIssueSupplierReturn = defineServiceFn({
         .eq("id", explicitSupplierId)
         .eq("companyId", companyId)
         .maybeSingle();
-      if (!supplier.data) return ctx.error("notFound", "Supplier not found");
+      if (!supplier.data)
+        return new NotFoundRefusal({ message: "Supplier not found" });
     }
     let supplierId = explicitSupplierId ?? null;
     if (!supplierId) {
@@ -996,10 +1039,9 @@ export const draftIssueSupplierReturn = defineServiceFn({
       }
     }
     if (!supplierId) {
-      return ctx.error(
-        "rule",
-        "Could not resolve a single supplier — select one explicitly"
-      );
+      return new RuleRefusal({
+        message: "Could not resolve a single supplier — select one explicitly"
+      });
     }
 
     // Tracked-entity provenance against the resolved supplier. Provenance is
@@ -1032,10 +1074,10 @@ export const draftIssueSupplierReturn = defineServiceFn({
         (receipt) => receipt.supplierId && receipt.supplierId !== supplierId
       );
       if (foreign) {
-        return ctx.error(
-          "rule",
-          "A tracked entity on this issue was received from a different supplier"
-        );
+        return new RuleRefusal({
+          message:
+            "A tracked entity on this issue was received from a different supplier"
+        });
       }
     }
 
@@ -1199,11 +1241,10 @@ export const draftIssueSupplierReturn = defineServiceFn({
       locationId: issue.data.locationId ?? undefined
     });
     if (returnOrder.error || !returnOrder.data) {
-      return ctx.error(
-        "internal",
-        "Failed to create supplier return",
-        returnOrder.error
-      );
+      return new InternalFailure({
+        message: "Failed to create supplier return",
+        cause: returnOrder.error
+      });
     }
     const purchaseReturnOrderId = returnOrder.data.id;
     const purchaseReturnOrderReadableId =
@@ -1223,7 +1264,10 @@ export const draftIssueSupplierReturn = defineServiceFn({
       const suffix = deleted.error
         ? ` The draft return ${purchaseReturnOrderReadableId} could not be removed — delete it manually before retrying.`
         : "";
-      return ctx.error("internal", `${message}${suffix}`, cause);
+      return new InternalFailure({
+        message: `${message}${suffix}`,
+        cause: cause
+      });
     };
 
     // Every line and its picks FIRST; the coverage rows LAST, in one batch,
@@ -1296,326 +1340,557 @@ export const draftIssueSupplierReturn = defineServiceFn({
 // --- Inspections --------------------------------------------------------------
 
 /**
- * Reject an inspection lot of a receipt, and open an issue for it.
+ * Create an inspection of specific tracked entities.
+ *
+ * @remarks
+ * Every tracked entity must be of one item, Available or On Hold, and in no
+ * other open inspection. The lot's size is the number of serials, or the
+ * quantity the batches hold; its sampling comes from the inspection plan
+ * (`inspectionDocumentId`), else every unit is inspected. Available entities
+ * go On Hold until a sample verdict or the lot's disposition releases them
+ * (Accept → Available) or rejects them (Reject → Rejected). The work center
+ * and assignee say where and by whom it is done; the shop floor lists open
+ * inspections by work center.
+ *
+ * @param trackedEntityIds - The serials or batches to inspect, all of one item.
+ * @param inspectionDocumentId - The inspection plan to measure against.
+ * @param workCenterId - Where the inspection is done.
+ * @param assignee - The user who does it.
+ *
+ * @mcp
+ */
+export const createManualInspection = defineServiceFn({
+  input: z.object({
+    trackedEntityIds: z.array(z.string().min(1)).min(1),
+    inspectionDocumentId: z.string().nullish(),
+    workCenterId: z.string().nullish(),
+    assignee: z.string().nullish(),
+    notes: z.string().trim().max(2000).nullish()
+  }),
+  permission: { "quality.inspections": "Create" },
+
+  async run(ctx, input) {
+    const created = await engine.createManualInspection(ctx.asSystem.pg, {
+      ...input,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+    if (created.error) {
+      return new RuleRefusal({
+        message: created.error.message,
+        cause: created.error
+      });
+    }
+    return { id: created.data.id, inspectionId: created.data.inspectionId };
+  }
+});
+
+/**
+ * Delete a manual inspection that recorded nothing.
+ *
+ * @remarks
+ * Refused once the inspection has a sample verdict, a reading, a gauge, a
+ * disposition or a linked issue: cancel it instead. Its tracked entities
+ * return to the status they had before the inspection.
+ *
+ * @mcp destructive
+ */
+export const deleteManualInspection = defineServiceFn({
+  input: z.object({ inspectionId: z.string().min(1) }),
+  permission: { "quality.inspections": "Full" },
+
+  async run(ctx, { inspectionId }) {
+    const deleted = await engine.deleteManualInspection(ctx.asSystem.pg, {
+      inspectionId,
+      companyId: ctx.company.id
+    });
+    if (deleted.error) {
+      return new RuleRefusal({
+        message: deleted.error.message,
+        cause: deleted.error
+      });
+    }
+    return { id: deleted.data.id };
+  }
+});
+
+/**
+ * Cancel an open manual inspection.
+ *
+ * @remarks
+ * The inspection becomes Cancelled: it leaves the shop floor queue with no
+ * verdict, and what it recorded stays as history. Its held tracked entities
+ * return to the status they had before the inspection. Receipt and Job
+ * Operation lots cannot be cancelled.
+ *
+ * @mcp
+ */
+export const cancelManualInspection = defineServiceFn({
+  input: z.object({ inspectionId: z.string().min(1) }),
+  permission: { "quality.inspections": "Edit" },
+
+  async run(ctx, { inspectionId }) {
+    const cancelled = await engine.cancelManualInspection(ctx.asSystem.pg, {
+      inspectionId,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+    if (cancelled.error) {
+      return new RuleRefusal({
+        message: cancelled.error.message,
+        cause: cancelled.error
+      });
+    }
+    return { id: cancelled.data.id };
+  }
+});
+
+/**
+ * Reject a receipt or manual inspection lot, and open an issue for it.
  *
  * @remarks
  * Every tracked entity of the lot becomes Rejected and the lot Failed (ISO
- * 9001:2015 §8.7). Only a Receipt lot: a Job Operation lot is rejected from
- * the shop floor. A non-tracked Inventory lot's value is written off through
- * `post-nonconformance`; when that fails no issue is opened (closing the
- * issue later restores value on the assumption the write-off posted), and
- * rejecting again retries it. With `createNcr` false that is all
- * (`issueId` null). Otherwise an issue opens, of `nonConformanceTypeId` or the
- * first issue type, at the caller's default location: its item's disposition
- * row takes the lot quantity and Scrap, the lot's entities and receipt line
- * are linked to it, and its tasks are created. The failed features, with
- * their measured values against spec, and the `reason` go in its description.
- * A failure after the issue was inserted deletes it again; the lot stays
- * rejected.
+ * 9001:2015 §8.7). Only a Receipt or Manual lot: a Job Operation lot is
+ * rejected from the shop floor. A non-tracked Inventory lot's value is written off through
+ * `post-nonconformance` in the decision's transaction; when the write-off
+ * fails the lot is not rejected. With `createNcr` false that is all
+ * (`issueId` null). Otherwise an issue opens, of `nonConformanceTypeId`, else a
+ * supplier or receiving issue type, else the first, at the receipt line's location, else the caller's default
+ * location: its item's disposition row takes the lot quantity and Scrap, the
+ * lot's entities and receipt line are linked to it, and its tasks are
+ * created. The failed features, with their measured values against spec, and
+ * the `reason` go in its description. A failure after the issue was inserted
+ * deletes it again; the lot stays rejected. A repeated Reject on a Failed lot
+ * posts nothing new and keeps the lot's NCR; it can still open a missing one.
  *
  * @param reason - Why the lot is rejected. Required when no characteristic
  * reached its rejection number and no sample failed (a suspected counterfeit,
  * the wrong part, transit damage); stored as the lot's notes.
+ * @param requireOpen - Refuse a lot that is already dispositioned. Left off,
+ * rejecting a rejected lot again retries its write-off.
  *
  * @mcp
  */
 export const rejectInspection = defineServiceFn({
+  // Shared with the `reject-inspection` posting MES sends.
+  input: rejectInspectionInput,
+  permission: { "quality.inspections": "Edit" },
+
+  async run(ctx, { id, nonConformanceTypeId, createNcr, reason, requireOpen }) {
+    const companyId = ctx.company.id;
+    const userId = ctx.auditUserId;
+
+    const rejected = await ctx.transaction(async (tx) => {
+      const decided = await engine.dispositionInspection(tx.asSystem.pg, {
+        id,
+        decision: "Reject",
+        reason: reason || undefined,
+        companyId,
+        dispositionedBy: userId,
+        // A Job Operation lot's reject carries its production outcome, which
+        // only the shop floor posts.
+        requireSource: ["Receipt", "Manual"],
+        requireOpen
+      });
+      if (decided.error) {
+        return new RuleRefusal({
+          message: decided.error.message || "Failed to reject lot",
+          cause: decided.error
+        });
+      }
+
+      const writeOff = decided.data?.writeOff;
+      if (writeOff) {
+        const posted = await run(tx, "post-nonconformance", () =>
+          service.postNonconformance(tx, {
+            documentType: "Inbound Inspection",
+            documentId: id,
+            description: "Inbound inspection lot rejected",
+            movements: writeOff.stripes.map((stripe) => ({
+              itemId: writeOff.itemId,
+              locationId: writeOff.locationId,
+              storageUnitId: writeOff.storageUnitId,
+              trackedEntityId: null,
+              projectId: stripe.projectId,
+              quantity: stripe.quantity
+            }))
+          })
+        );
+        if (isServiceError(posted)) {
+          return refusal(posted.category, {
+            message: `The lot was not rejected: its inventory write-off could not post. ${posted.message}`,
+            cause: posted
+          });
+        }
+      }
+      return decided.data;
+    });
+    if (rejected.isErr()) return rejected.error;
+
+    if (!createNcr) return { id, issueId: null };
+
+    const existingNcr = () =>
+      service.getInspectionNcrLink(ctx.asSystem.pg, companyId, id);
+    const linked = await existingNcr();
+    if (linked) return { id, issueId: linked.nonConformanceId };
+
+    const opened = await service.openInspectionNcr(ctx, {
+      id,
+      nonConformanceTypeId,
+      reason,
+      title: "Rejected lot",
+      outcome: "Lot rejected",
+      quantity: null,
+      trackedEntityIds: null
+    });
+    if (isServiceError(opened)) {
+      const raced = opened.category === "conflict" && (await existingNcr());
+      if (raced) return { id, issueId: raced.nonConformanceId };
+      return opened;
+    }
+    return { id, issueId: opened.issueId, ncrOpened: true };
+  }
+});
+/**
+ * Close a receipt inspection lot as Partial: part of it passed, part failed.
+ *
+ * @remarks
+ * Only a Receipt lot. For an untracked (Inventory) part, `acceptedQuantity`
+ * is required (more than 0, less than the lot size) and so is an NCR: the rest
+ * of the lot stays held, in the location's rejected storage unit when one is
+ * set, until that NCR closes. For a serial part every unit that did not fail
+ * is accepted, as on Accept, and the failed units move to the rejected
+ * storage unit. A batch or non-inventory lot is accepted or rejected as a
+ * whole. An NCR opens for the failed part when one is required or `createNcr`
+ * is true, and its prerequisites are checked before the lot closes. The
+ * accepted part can then be put away. A Partial lot refuses a second decision;
+ * a Partial lot whose NCR failed to open gets the NCR when it is marked
+ * partial again, and nothing else changes, unless its receipt was voided.
+ *
+ * @mcp
+ */
+export const partialInspection = defineServiceFn({
   input: z.object({
     id: z.string(),
+    acceptedQuantity: z.number().min(0).nullish(),
     nonConformanceTypeId: z.string().nullish(),
     createNcr: z.boolean().default(true),
     reason: z.string().trim().max(2000).nullish()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.inspections": "Edit" },
 
-  async run(ctx, { id, nonConformanceTypeId, createNcr, reason }) {
-    const client = ctx.asCaller.supabase;
-    const serviceRole = ctx.asSystem.supabase;
+  async run(
+    ctx,
+    { id, acceptedQuantity, nonConformanceTypeId, createNcr, reason }
+  ) {
     const companyId = ctx.company.id;
-    const userId = ctx.auditUserId;
 
-    const rejected = await engine.dispositionInspection(ctx.asSystem.pg, {
-      id,
-      decision: "Reject",
-      reason: reason || undefined,
-      companyId,
-      dispositionedBy: userId,
-      // The ERP reject does receipt-specific NCR / write-off work.
-      requireSource: "Receipt"
-    });
-    if (rejected.error) {
-      return ctx.error("rule", "Failed to reject lot", rejected.error);
+    // Check the NCR can open BEFORE the lot closes: an untracked remainder is
+    // released only by its NCR, so without one it would stay held for good.
+    const lot = await ctx.asSystem.supabase
+      .from("inspection")
+      .select(
+        "lotSize, status, sourceDocument, sourceDocumentId, acceptedQuantity, item(itemTrackingType), nonConformanceInspection(id)"
+      )
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .maybeSingle();
+    if (lot.error) {
+      return new InternalFailure({
+        message: "Failed to read the inspection",
+        cause: lot.error
+      });
     }
+    if (!lot.data) {
+      return new NotFoundRefusal({ message: "Inspection not found" });
+    }
+    const trackingType = lot.data.item?.itemTrackingType;
+    const untracked = trackingType === "Inventory";
+    const tracked = trackingType === "Serial" || trackingType === "Batch";
+    const lotSize = Number(lot.data.lotSize);
+    const partialWithoutNcr =
+      lot.data.sourceDocument === "Receipt" &&
+      lot.data.status === "Partial" &&
+      (lot.data.nonConformanceInspection ?? []).length === 0;
 
-    const writeOff = rejected.data?.writeOff;
-    if (writeOff) {
-      const post = await invokePosting(
-        ctx,
-        "post-nonconformance",
-        {
-          documentType: "Inbound Inspection",
-          documentId: id,
-          description: "Inbound inspection lot rejected",
-          movements: [
-            {
-              itemId: writeOff.itemId,
-              locationId: writeOff.locationId,
-              trackedEntityId: null,
-              quantity: writeOff.quantity
-            }
-          ]
-        },
-        service.postNonconformance
-      );
-      if (post.error) {
-        return ctx.error(
-          "internal",
-          "Lot rejected, but the inventory write-off failed to post — resolve the accounting error and reject again to retry.",
-          post.error
-        );
+    let ncrMissing =
+      partialWithoutNcr &&
+      untracked &&
+      lot.data.acceptedQuantity !== null &&
+      lotSize - Number(lot.data.acceptedQuantity) > EPSILON;
+    if (partialWithoutNcr && tracked && createNcr) {
+      const failed = await ctx.asSystem.supabase
+        .from("inspectionSample")
+        .select("id")
+        .eq("inspectionId", id)
+        .eq("companyId", companyId)
+        .eq("status", "Failed")
+        .not("trackedEntityId", "is", null)
+        .limit(1);
+      if (failed.error) {
+        return new InternalFailure({
+          message: "Failed to read the lot's failed units",
+          cause: failed.error
+        });
+      }
+      ncrMissing = (failed.data ?? []).length > 0;
+    }
+    if (ncrMissing) {
+      const receipt = await ctx.asSystem.supabase
+        .from("receipt")
+        .select("status")
+        .eq("id", lot.data.sourceDocumentId ?? "")
+        .eq("companyId", companyId)
+        .maybeSingle();
+      if (receipt.error) {
+        return new InternalFailure({
+          message: "Failed to read the lot's receipt",
+          cause: receipt.error
+        });
+      }
+      if (receipt.data?.status === "Voided") {
+        return new RuleRefusal({ message: "This lot's receipt was voided." });
       }
     }
 
-    if (!createNcr) return { id, issueId: null };
-
-    const [inspection, userDefaults, issueTypes] = await Promise.all([
-      service.getInspection(client, id),
-      getUserDefaults(client, userId, companyId),
-      service.getIssueTypesList(client, companyId)
-    ]);
-    if (inspection.error || !inspection.data) {
-      return ctx.error(
-        "internal",
-        "Lot rejected, but failed to load it for NCR",
-        inspection.error
-      );
-    }
-    // The inspection view embeds joins its generated type does not carry.
-    const insp = inspection.data as any;
-
-    const issueType =
-      issueTypes.data?.find((t) => t.id === nonConformanceTypeId) ??
-      issueTypes.data?.[0];
-    const locationId = userDefaults.data?.locationId ?? null;
-    if (!issueType || !locationId) {
-      return ctx.error(
-        "rule",
-        "Lot rejected. Configure at least one Issue Type and a default user location to auto-create an NCR."
-      );
-    }
-
-    const supplierName = insp.supplier?.name ?? "supplier";
-    const sourceReadableId = insp.sourceDocumentReadableId ?? "";
-    const itemReadableId =
-      insp.item?.readableId ?? insp.itemReadableId ?? insp.itemId;
-    const inspectionReadableId = insp.inspectionId ?? "";
-    const issueTitle = [
-      "Rejected lot",
-      inspectionReadableId,
-      itemReadableId && `— ${itemReadableId}`,
-      sourceReadableId && `on ${sourceReadableId}`
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    const failedFeatures = await service.failedFeatureLines(ctx, id);
-    const failedFeaturesBlock =
-      failedFeatures.length > 0
-        ? `\n\nFailed features:\n${failedFeatures.join("\n")}`
-        : "";
-
-    const created = await service.insertIssue(serviceRole, {
-      name: issueTitle,
-      description: `Auto-created from inbound inspection ${inspectionReadableId}. Lot size ${insp.lotSize}, sample ${insp.sampleSize}, Ac ${insp.acceptanceNumber} / Re ${insp.rejectionNumber}. Supplier: ${supplierName}.${reason ? `\n\nReason: ${reason}` : ""}${failedFeaturesBlock}`,
-      priority: "Medium",
-      source: "Internal",
-      locationId,
-      nonConformanceTypeId: issueType.id,
-      openDate: datetime
-        .today(await getLocationTimeZone(client, locationId, companyId))
-        .toString(),
-      quantity: Number(insp.lotSize ?? 0),
-      items: insp.itemId ? [insp.itemId] : [],
-      // The lot's supplier, stamped from the PO at receipt: it drives the
-      // SCAR report, the action-task supplier picker and the explorer.
-      supplierId: insp.supplierId ?? undefined,
-      companyId,
-      createdBy: userId
-    });
-    if (created.error || !created.data) {
-      return ctx.error(
-        "internal",
-        "Lot rejected, but failed to create NCR",
-        created.error
-      );
-    }
-    const { id: issueId, nonConformanceId } = created.data;
-    const abandon = async (message: string, cause: unknown) => {
-      await service.deleteIssue(serviceRole, issueId);
-      return ctx.error("internal", message, cause);
-    };
-
-    // Every tracked entity in the lot: the sampled ones plus the un-sampled
-    // ones, which the cascade also Rejected. A failed read would link only
-    // part of the lot, so the issue is rolled back and the reject can retry.
-    const sampledIds = (
-      (insp.inspectionSample ?? []) as {
-        trackedEntityId: string | null;
-      }[]
-    )
-      .map((s) => s.trackedEntityId)
-      .filter((id): id is string => Boolean(id));
-    const receiptLineEntities = await serviceRole
-      .from("trackedEntity")
-      .select("id")
-      .eq("attributes ->> Receipt Line", insp.sourceDocumentLineId ?? "")
-      .eq("companyId", companyId);
-    if (receiptLineEntities.error) {
-      return abandon(
-        "Lot rejected, but failed to read the lot for the NCR",
-        receiptLineEntities.error
-      );
-    }
-    const lotEntityIds = [
-      ...new Set([
-        ...sampledIds,
-        ...(receiptLineEntities.data ?? []).map((r) => r.id)
-      ])
-    ];
-    const entityQuantities =
-      lotEntityIds.length > 0
-        ? await serviceRole
-            .from("trackedEntity")
-            .select("id, quantity")
-            .in("id", lotEntityIds)
-            .eq("companyId", companyId)
-        : { data: [], error: null };
-    if (entityQuantities.error) {
-      return abandon(
-        "Lot rejected, but failed to read the lot for the NCR",
-        entityQuantities.error
-      );
-    }
-
-    // insertIssue inserted the item's disposition row at quantity 0 and
-    // Pending. Now it takes the lot quantity and Scrap (the most conservative
-    // start; the MRB can downgrade or split later), the inspection link, and
-    // a link per entity — under the issue lock every disposition writer
-    // shares, so a quantity edit cannot land between them.
-    try {
-      await ctx.asSystem.pg.transaction().execute(async (trx) => {
-        await lockIssueDispositions(trx, {
-          nonConformanceId: issueId,
-          companyId
-        });
-
-        let scrapRowId: string | null = null;
-        if (insp.itemId) {
-          const scrapRow = await trx
-            .updateTable("nonConformanceItem")
-            .set({
-              quantity: Number(insp.lotSize ?? 0),
-              disposition: "Scrap",
-              updatedBy: userId,
-              updatedAt: datetime.timestamp()
-            })
-            .where("nonConformanceId", "=", issueId)
-            .where("itemId", "=", insp.itemId)
-            .where("companyId", "=", companyId)
-            .returning(["id"])
-            .executeTakeFirst();
-          scrapRowId = scrapRow?.id ?? null;
-        }
-
-        await trx
-          .insertInto("nonConformanceInspection")
-          .values({
-            nonConformanceId: issueId,
-            inspectionId: insp.id,
-            companyId,
-            createdBy: userId
-          })
-          .execute();
-
-        const entityRows = entityQuantities.data ?? [];
-        if (scrapRowId && entityRows.length > 0) {
-          await trx
-            .insertInto("nonConformanceItemTrackedEntity")
-            .values(
-              entityRows.map((e) => ({
-                nonConformanceItemId: scrapRowId!,
-                nonConformanceId: issueId,
-                trackedEntityId: e.id,
-                quantity: Number(e.quantity ?? 1),
-                companyId,
-                createdBy: userId
-              }))
-            )
-            .execute();
-        }
-      });
-    } catch (err) {
-      return abandon(
-        "Lot rejected, but failed to link the NCR to the lot",
-        err
-      );
-    }
-
-    // The receipt line gives the explorer the supplier / receipt context.
+    const lotIsOpen =
+      lot.data.status === "Pending" || lot.data.status === "In Progress";
     if (
-      insp.sourceDocument === "Receipt" &&
-      insp.sourceDocumentLineId &&
-      insp.sourceDocumentId
+      (untracked &&
+        (ncrMissing ||
+          (acceptedQuantity !== null &&
+            acceptedQuantity !== undefined &&
+            acceptedQuantity < lotSize))) ||
+      (tracked && createNcr && (ncrMissing || lotIsOpen))
     ) {
-      await serviceRole.from("nonConformanceReceiptLine").insert({
-        nonConformanceId: issueId,
-        receiptLineId: insp.sourceDocumentLineId,
-        receiptId: insp.sourceDocumentId,
-        receiptReadableId: insp.sourceDocumentReadableId ?? null,
-        companyId,
-        createdBy: userId
+      const missing = await service.inspectionNcrPrerequisite(ctx, {
+        id,
+        nonConformanceTypeId
       });
-    }
-    if (lotEntityIds.length > 0) {
-      await serviceRole.from("nonConformanceTrackedEntity").insert(
-        lotEntityIds.map((trackedEntityId) => ({
-          nonConformanceId: issueId,
-          trackedEntityId,
-          companyId,
-          createdBy: userId
-        }))
-      );
+      if (missing) return new RuleRefusal({ message: missing });
     }
 
-    const tasks = await service.createIssueTasks(ctx, issueId);
-    if (tasks.error) {
-      return abandon(
-        "Lot rejected, but failed to create NCR tasks",
-        tasks.error
-      );
-    }
-
-    await service.notifyIssue(
-      ctx,
-      (integrations) =>
-        notifyIssueCreated({ client, serviceRole }, integrations, {
-          companyId,
-          userId,
-          carbonUrl: `${ERP_URL}${path.to.issue(issueId)}`,
-          issue: {
-            id: issueId,
-            nonConformanceId,
-            title: issueTitle,
-            description: `Auto-created from inbound inspection ${inspectionReadableId || id}`,
-            severity: "Medium"
+    let rejectedQuantity: number | null;
+    if (ncrMissing) {
+      rejectedQuantity = untracked
+        ? round(lotSize - Number(lot.data.acceptedQuantity))
+        : null;
+    } else {
+      const partial = await engine.dispositionInspection(ctx.asSystem.pg, {
+        id,
+        decision: "Partial",
+        reason: reason || undefined,
+        acceptedQuantity: acceptedQuantity ?? undefined,
+        companyId,
+        dispositionedBy: ctx.auditUserId,
+        requireSource: "Receipt"
+      });
+      if (partial.error || !partial.data) {
+        if (lotIsOpen) {
+          const now = await ctx.asSystem.pg
+            .selectFrom("inspection")
+            .select("status")
+            .where("id", "=", id)
+            .where("companyId", "=", companyId)
+            .executeTakeFirst();
+          if (now?.status === "Partial") {
+            const link = await service.getInspectionNcrLink(
+              ctx.asSystem.pg,
+              companyId,
+              id
+            );
+            return { id, issueId: link?.nonConformanceId ?? null };
           }
-        }),
-      "Failed to send NCR notifications"
-    );
+        }
+        return new RuleRefusal({
+          message: partial.error?.message ?? "Failed to mark the lot partial",
+          cause: partial.error
+        });
+      }
+      rejectedQuantity = partial.data.rejectedQuantity;
+    }
 
-    return { id, issueId };
+    // A tracked lot gets an NCR only when asked, for its failed units.
+    const ncrRequired = rejectedQuantity !== null && rejectedQuantity > 0;
+    if (!ncrRequired && !createNcr) return { id, issueId: null };
+
+    let trackedEntityIds: string[] | null = null;
+    let quantity = rejectedQuantity;
+    if (rejectedQuantity === null) {
+      const failed = await ctx.asSystem.supabase
+        .from("inspectionSample")
+        .select("trackedEntityId, trackedEntity(quantity)")
+        .eq("inspectionId", id)
+        .eq("companyId", companyId)
+        .eq("status", "Failed")
+        .not("trackedEntityId", "is", null);
+      if (failed.error) {
+        return new InternalFailure({
+          message: "Lot marked partial, but failed to read its failed units",
+          cause: failed.error
+        });
+      }
+      const failedRows = failed.data ?? [];
+      trackedEntityIds = failedRows
+        .map((row) => row.trackedEntityId)
+        .filter((entityId): entityId is string => !!entityId);
+      if (trackedEntityIds.length === 0) return { id, issueId: null };
+      quantity = failedRows.reduce(
+        (sum, row) => sum + Number(row.trackedEntity?.quantity ?? 1),
+        0
+      );
+    }
+
+    const opened = await service.openInspectionNcr(ctx, {
+      id,
+      nonConformanceTypeId,
+      reason,
+      title: "Partly rejected lot",
+      outcome: "Lot marked partial",
+      quantity,
+      trackedEntityIds
+    });
+    if (isServiceError(opened)) {
+      if (opened.category === "conflict") {
+        const link = await service.getInspectionNcrLink(
+          ctx.asSystem.pg,
+          companyId,
+          id
+        );
+        if (link) return { id, issueId: link.nonConformanceId };
+      }
+      return ncrMissing
+        ? opened
+        : refusal(opened.category, {
+            message:
+              "Lot marked partial, but its NCR did not open. Use Open NCR.",
+            cause: opened
+          });
+    }
+    return { id, issueId: opened.issueId, ncrOpened: true };
   }
 });
+
+/**
+ * Accept a receipt or manual inspection lot: its tracked entities become
+ * Available and the lot Passed. A Job Operation lot is accepted from the shop
+ * floor, with its production outcome.
+ */
+export const acceptInspection = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "quality.inspections": "Edit" },
+
+  async run(ctx, { id }) {
+    const accepted = await engine.dispositionInspection(ctx.asSystem.pg, {
+      id,
+      decision: "Accept",
+      companyId: ctx.company.id,
+      dispositionedBy: ctx.auditUserId,
+      requireSource: ["Receipt", "Manual"]
+    });
+    if (accepted.error) {
+      return new RuleRefusal({
+        message: accepted.error.message,
+        cause: accepted.error
+      });
+    }
+    return { id: accepted.data.id };
+  }
+});
+
+/** Record a sample of an open lot, with its verdict or as Pending. */
+export const recordInspectionSample = defineServiceFn({
+  input: inspectionSampleValidator,
+  permission: { "quality.inspections": "Edit" },
+
+  async run(ctx, input) {
+    const saved = await engine.upsertInspectionSample(ctx.asSystem.pg, {
+      ...input,
+      companyId: ctx.company.id,
+      inspectedBy: ctx.auditUserId
+    });
+    if (saved.error) {
+      return new RuleRefusal({
+        message: saved.error.message,
+        cause: saved.error
+      });
+    }
+    return saved.data;
+  }
+});
+
+/** Record one reading of a feature on a sample of an open lot. */
+export const recordInspectionMeasurement = defineServiceFn({
+  input: inspectionMeasurementValidator,
+  permission: { "quality.inspections": "Edit" },
+
+  async run(ctx, input) {
+    const saved = await engine.upsertInspectionMeasurement(ctx.asSystem.pg, {
+      ...input,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+    if (saved.error) {
+      return new RuleRefusal({
+        message: saved.error.message,
+        cause: saved.error
+      });
+    }
+    return saved.data;
+  }
+});
+
+/** Record the gauge used for one feature of a lot; no `gaugeId` clears it. */
+export const setInspectionGauge = defineServiceFn({
+  input: inspectionGaugeValidator,
+  permission: { "quality.inspections": "Edit" },
+
+  async run(ctx, { inspectionId, inspectionFeatureId, gaugeId }) {
+    const saved = await engine.recordInspectionGauge(ctx.asSystem.pg, {
+      inspectionId,
+      inspectionFeatureId,
+      gaugeId: gaugeId || null,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+    if (saved.error) {
+      return new RuleRefusal({
+        message: saved.error.message,
+        cause: saved.error
+      });
+    }
+    return saved.data;
+  }
+});
+
+/**
+ * Swap the inspection plan an open lot follows, while it has no readings; no
+ * plan returns it to manual Pass/Fail.
+ */
+export const setInspectionDocument = defineServiceFn({
+  input: z.object({
+    inspectionId: z.string().min(1),
+    inspectionDocumentId: z.string().nullish()
+  }),
+  permission: { "quality.inspections": "Edit" },
+
+  async run(ctx, { inspectionId, inspectionDocumentId }) {
+    const changed = await engine.changeInspectionDocument(ctx.asSystem.pg, {
+      inspectionId,
+      inspectionDocumentId: inspectionDocumentId ?? null,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+    if (changed.error) {
+      return new RuleRefusal({
+        message: changed.error.message,
+        cause: changed.error
+      });
+    }
+    return changed.data;
+  }
+});
+
 // --- Inspection documents ---------------------------------------------------------
 
 const emptyInspectionSave = { create: [], update: [], delete: [] };
@@ -1630,8 +1905,9 @@ const emptyInspectionSave = { create: [], update: [], delete: [] };
  * characteristic id belongs are mapped to their characteristic. The default
  * sampling rule (`samplingDefault`) is saved first: a failure after the
  * features were created would leave the editor holding temporary ids, and
- * its retry would create them twice. Returns the saved rows and the maps
- * from temporary to persisted ids.
+ * its retry would create them twice. `parameters`, when sent, is the plan's
+ * whole parameter list in order: rows not in it are deleted. Returns the
+ * saved rows and the maps from temporary to persisted ids.
  *
  * @mcp
  */
@@ -1650,9 +1926,10 @@ export const saveInspectionDocument = defineServiceFn({
       ])
       .optional(),
     anchors: inspectionSaveAnchorsPayloadValidator.optional(),
-    samplingDefault: inspectionDocumentSamplingValidator.optional()
+    samplingDefault: inspectionDocumentSamplingValidator.optional(),
+    parameters: inspectionDocumentParametersValidator.optional()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.inspectionPlans": "Edit" },
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -1670,10 +1947,9 @@ export const saveInspectionDocument = defineServiceFn({
       (!drawingPath.startsWith(`${companyId}/`) ||
         isUnsafeStoragePath(drawingPath))
     ) {
-      return ctx.error(
-        "validation",
-        "The drawing must be a file in this company's storage"
-      );
+      return new ValidationRefusal({
+        message: "The drawing must be a file in this company's storage"
+      });
     }
 
     let features: InspectionSaveFeaturesPayload =
@@ -1686,10 +1962,9 @@ export const saveInspectionDocument = defineServiceFn({
       balloons = geometry.data;
     } else if (input.balloons || input.anchors) {
       if (input.balloons && !input.anchors) {
-        return ctx.error(
-          "validation",
-          "Legacy balloons payload requires anchors"
-        );
+        return new ValidationRefusal({
+          message: "Legacy balloons payload requires anchors"
+        });
       }
       const translated = service.translateLegacyInspectionSavePayload(
         input.anchors!,
@@ -1707,6 +1982,12 @@ export const saveInspectionDocument = defineServiceFn({
       );
     }
 
+    // Checked once the input is known to be valid. The sampling and parameter
+    // writes refuse a locked version themselves, and the RPC refuses one under
+    // the plan's row lock; this read refuses it before anything is written.
+    const locked = await service.inspectionDocumentLockRefusal(ctx, id);
+    if (locked) return locked;
+
     features = await service.resolveInspectionFeaturePayloadIds(
       client,
       id,
@@ -1721,13 +2002,38 @@ export const saveInspectionDocument = defineServiceFn({
         companyId,
         userId: ctx.auditUserId
       });
-      if (sampling.error) {
-        return ctx.error(
-          "internal",
-          "Failed to save default sampling",
-          sampling.error
-        );
+      if (sampling.error?.code === NOT_APPLIED_CODE) {
+        return service.inspectionDocumentWriteRefusal(ctx, id);
       }
+      if (sampling.error) {
+        return new InternalFailure({
+          message: "Failed to save default sampling",
+          cause: sampling.error
+        });
+      }
+    }
+
+    // The whole list, so the editor's retry after a later failure writes it
+    // again unchanged.
+    let parameters: Awaited<
+      ReturnType<typeof service.replaceInspectionDocumentParameters>
+    > | null = null;
+    if (input.parameters) {
+      const submitted = input.parameters;
+      const replaced = await Result.tryPromise({
+        try: () =>
+          service.replaceInspectionDocumentParameters(ctx.asSystem.pg, {
+            inspectionDocumentId: id,
+            companyId,
+            userId: ctx.auditUserId,
+            parameters: submitted
+          }),
+        catch: (cause) =>
+          new InternalFailure({ message: "Failed to save parameters", cause })
+      });
+      if (replaced.isErr()) return replaced.error;
+      parameters = replaced.value;
+      if (!parameters) return service.inspectionDocumentWriteRefusal(ctx, id);
     }
 
     const saved = await service.saveInspectionDocumentAtomic(client, {
@@ -1742,53 +2048,175 @@ export const saveInspectionDocument = defineServiceFn({
       balloons
     });
     if (saved.error || !saved.data) {
-      return ctx.error(
-        "rule",
-        service.rpcErrorMessage(saved.error, "Failed to save inspection plan"),
-        saved.error
-      );
+      return new RuleRefusal({
+        message: service.rpcErrorMessage(
+          saved.error,
+          "Failed to save inspection plan"
+        ),
+        cause: saved.error
+      });
     }
-    return saved.data as {
-      success: boolean;
-      featureIdMap: Record<string, string>;
-      balloonAnchorIdMap: Record<string, string>;
-      features: Array<Record<string, unknown>>;
-      anchors: Array<Record<string, unknown>>;
-      balloons: Array<Record<string, unknown>>;
+    return {
+      ...(saved.data as {
+        success: boolean;
+        featureIdMap: Record<string, string>;
+        balloonAnchorIdMap: Record<string, string>;
+        features: Array<Record<string, unknown>>;
+        anchors: Array<Record<string, unknown>>;
+        balloons: Array<Record<string, unknown>>;
+      }),
+      parameters
     };
   }
 });
 
 /**
- * Set an inspection plan's drawing number; an empty one clears it.
+ * Set an inspection plan's name; an empty one clears it.
  *
  * @mcp
  */
-export const setInspectionDocumentDrawingNumber = defineServiceFn({
-  input: z.object({ id: z.string(), drawingNumber: z.string().nullish() }),
-  permission: { update: "quality" },
+export const setInspectionDocumentName = defineServiceFn({
+  input: z.object({ id: z.string(), name: z.string().nullish() }),
+  permission: { "quality.inspectionPlans": "Edit" },
 
-  async run(ctx, { id, drawingNumber }) {
-    const { error } = await requireAffected(
-      ctx.asCaller.supabase
-        .from("inspectionDocument")
-        .update({
-          drawingNumber: drawingNumber?.trim() || null,
-          updatedBy: ctx.auditUserId,
-          updatedAt: datetime.timestamp()
-        })
-        .eq("id", id)
-        .eq("companyId", ctx.company.id)
-        .select("id")
-    );
-    if (error) {
-      return ctx.error(
-        "internal",
-        "Failed to update the drawing number",
-        error
-      );
+  async run(ctx, { id, name }) {
+    // Only a Draft version is editable.
+    const updated = await ctx.asCaller.supabase
+      .from("inspectionDocument")
+      .update({
+        name: name?.trim() || null,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .eq("status", "Draft")
+      .select("id");
+    if (updated.error) {
+      return new InternalFailure({
+        message: "Failed to update the inspection name",
+        cause: updated.error
+      });
+    }
+    if (updated.data.length === 0) {
+      return service.inspectionDocumentWriteRefusal(ctx, id);
     }
     return { id };
+  }
+});
+
+/**
+ * Set an inspection plan's work instructions: the rich text the inspector
+ * reads on every lot of the plan.
+ *
+ * @param workInstruction - Markdown or a Tiptap document; `{}` or an empty
+ * string clears it.
+ *
+ * @mcp
+ */
+export const setInspectionDocumentWorkInstruction = defineServiceFn({
+  input: z.object({ id: z.string(), workInstruction: optionalTiptapDoc }),
+  permission: { "quality.inspectionPlans": "Edit" },
+
+  async run(ctx, { id, workInstruction }) {
+    // Only a Draft version is editable.
+    const updated = await ctx.asCaller.supabase
+      .from("inspectionDocument")
+      .update({
+        workInstruction: workInstruction ?? null,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .eq("status", "Draft")
+      .select("id");
+    if (updated.error) {
+      return new InternalFailure({
+        message: "Failed to update the work instructions",
+        cause: updated.error
+      });
+    }
+    if (updated.data.length === 0) {
+      return service.inspectionDocumentWriteRefusal(ctx, id);
+    }
+    return { id };
+  }
+});
+
+/**
+ * Attach a CAD model to an inspection plan that has no drawing.
+ *
+ * @remarks
+ * Stage the file first (`items_createModelUploadUrl`), then pass its
+ * `modelId` and `path`. Records the model upload, which starts its
+ * processing, and points the plan at it, so the editor and every lot show the
+ * model where a PDF drawing would be. Refused when the plan already has a PDF
+ * drawing or a model.
+ *
+ * @param modelId - The staged model's id (the file name without extension).
+ * @param path - Where the model was staged in `temp-staging`.
+ *
+ * @mcp
+ */
+export const attachInspectionDocumentModel = defineServiceFn({
+  input: z.object({
+    id: z.string(),
+    modelId: z.string().min(1),
+    path: z.string().min(1),
+    name: z.string().min(1),
+    size: z.number().nonnegative()
+  }),
+  permission: { "quality.inspectionPlans": "Edit" },
+
+  async run(ctx, { id, modelId, path, name, size }) {
+    // The path comes from the caller: it must be the one minted for this
+    // model, inside this tenant's storage prefix.
+    if (!isModelUploadPath(ctx.company.id, modelId, path)) {
+      return new RuleRefusal({
+        message: "Failed to record the model",
+        cause: {
+          message: "Invalid model path"
+        }
+      });
+    }
+
+    // A quality user need not hold parts permissions, and the model belongs to
+    // the plan, not to a part: it is recorded as the system, linked to nothing,
+    // in the transaction that claims the plan.
+    const attaching = await Result.tryPromise({
+      try: () =>
+        service.attachModelToInspectionDocument(ctx.asSystem.pg, {
+          id,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId,
+          modelId,
+          path,
+          name,
+          size
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to attach the model", cause })
+    });
+    if (attaching.isErr()) return attaching.error;
+    const attached = attaching.value;
+    if (!attached.ok) {
+      switch (attached.reason) {
+        case "notFound":
+          return new NotFoundRefusal({
+            message: "The inspection plan could not be found"
+          });
+        case "locked":
+          return new RuleRefusal({
+            message: `This inspection plan version is ${attached.status}. Make a new version to change it.`
+          });
+        case "hasDrawing":
+          return new RuleRefusal({
+            message: "This inspection plan already has a drawing or a model"
+          });
+      }
+    }
+    return { id, modelUploadId: modelId };
   }
 });
 
@@ -1814,7 +2242,7 @@ export const updateQualityDocumentField = defineServiceFn({
     field: z.enum(["name", "content", "status", "tags"]),
     value: z.union([z.string(), z.array(z.string())]).nullish()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.qualityDocuments": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -1825,7 +2253,10 @@ export const updateQualityDocumentField = defineServiceFn({
     };
     const written = (result: { error: unknown }) =>
       result.error
-        ? ctx.error("internal", "Failed to update the document", result.error)
+        ? new InternalFailure({
+            message: "Failed to update the document",
+            cause: result.error
+          })
         : { ids };
 
     if (field === "tags") {
@@ -1840,22 +2271,25 @@ export const updateQualityDocumentField = defineServiceFn({
     }
 
     if (typeof value !== "string") {
-      return ctx.error("validation", "Invalid form data");
+      return new ValidationRefusal({ message: "Invalid form data" });
     }
 
     if (field === "name" || field === "content") {
       return written(
         await client
           .from("qualityDocument")
-          .update(unchecked({ [field]: value, ...audit }))
+          .update({
+            ...(field === "name" ? { name: value } : { content: value }),
+            ...audit
+          })
           .in("id", ids)
           .eq("companyId", companyId)
       );
     }
 
-    const status = value as (typeof qualityDocumentStatus)[number];
-    if (!qualityDocumentStatus.includes(status)) {
-      return ctx.error("validation", "Invalid status");
+    const status = value as (typeof qualityDocumentStatus.states)[number];
+    if (!qualityDocumentStatus.states.includes(status)) {
+      return new ValidationRefusal({ message: "Invalid status" });
     }
     // These documents drive service-role approval writes below — this
     // company's documents only.
@@ -1865,11 +2299,10 @@ export const updateQualityDocumentField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (documents.error) {
-      return ctx.error(
-        "internal",
-        "Failed to load the documents",
-        documents.error
-      );
+      return new InternalFailure({
+        message: "Failed to load the documents",
+        cause: documents.error
+      });
     }
 
     if (status === "Active") {
@@ -1885,7 +2318,10 @@ export const updateQualityDocumentField = defineServiceFn({
         onlyRequesterOrApprover: status === "Draft"
       });
       if (cancelled.error) {
-        return ctx.error("rule", cancelled.error.message, cancelled.error);
+        return new RuleRefusal({
+          message: cancelled.error.message,
+          cause: cancelled.error
+        });
       }
     }
     return written(
@@ -1894,6 +2330,7 @@ export const updateQualityDocumentField = defineServiceFn({
         .update({ status, ...audit })
         .in("id", ids)
         .eq("companyId", companyId)
+        .in("status", qualityDocumentStatus.from(status))
     );
   }
 });
@@ -1909,7 +2346,7 @@ export const updateQualityDocumentField = defineServiceFn({
  */
 export const decideQualityDocumentApproval = defineServiceFn({
   input: approvalDecisionValidator.extend({ qualityDocumentId: z.string() }),
-  permission: { update: "quality" },
+  permission: { "quality.qualityDocuments": "Edit" },
 
   async run(ctx, { qualityDocumentId, approvalRequestId, decision, notes }) {
     const companyId = ctx.company.id;
@@ -1933,34 +2370,39 @@ export const decideQualityDocumentApproval = defineServiceFn({
       }
     );
     if (result.error) {
-      return ctx.error(
+      return refusal(
         result.error.code === "not-found"
           ? "notFound"
           : result.error.code === "forbidden"
             ? "forbidden"
             : "internal",
-        result.error.message
+        { message: result.error.message }
       );
     }
 
     if (result.requestedBy !== userId) {
-      await trigger("notify", {
-        event:
-          decision === "Approved"
-            ? NotificationEvent.ApprovalApproved
-            : NotificationEvent.ApprovalRejected,
-        companyId,
-        documentId: qualityDocumentId,
-        documentType: "qualityDocument",
-        recipient: { type: "user", userId: result.requestedBy },
-        from: userId
-      }).catch((e) =>
+      const notified = await Result.tryPromise({
+        try: () =>
+          trigger("notify", {
+            event:
+              decision === "Approved"
+                ? NotificationEvent.ApprovalApproved
+                : NotificationEvent.ApprovalRejected,
+            companyId,
+            documentId: qualityDocumentId,
+            documentType: "qualityDocument",
+            recipient: { type: "user", userId: result.requestedBy },
+            from: userId
+          }),
+        catch: (error) => error
+      });
+      if (notified.isErr()) {
         logger.error("Failed to trigger approval decision notification", {
           companyId,
           documentId: qualityDocumentId,
-          error: e
-        })
-      );
+          error: notified.error
+        });
+      }
     }
     return { qualityDocumentId, decision };
   }
@@ -1976,7 +2418,7 @@ export const decideQualityDocumentApproval = defineServiceFn({
  */
 export const seedQualityDocuments = defineServiceFn({
   input: z.object({}),
-  permission: { create: "quality" },
+  permission: { "quality.qualityDocuments": "Create" },
 
   async run(ctx) {
     const client = ctx.asCaller.supabase;
@@ -1986,18 +2428,22 @@ export const seedQualityDocuments = defineServiceFn({
       client.from("company").select("name").eq("id", companyId).single()
     ]);
     if (current.error) {
-      return ctx.error("internal", current.error.message, current.error);
+      return new InternalFailure({
+        message: current.error.message,
+        cause: current.error
+      });
     }
     if (current.data.length > 0) {
-      return ctx.error("rule", "Documents already exist");
+      return new RuleRefusal({ message: "Documents already exist" });
     }
     if (company.error || !company.data) {
-      return ctx.error("notFound", "Company not found");
+      return new NotFoundRefusal({ message: "Company not found" });
     }
 
     // Loaded here, not at import: the templates are a large literal that
     // only this operation reads.
-    const { documents } = await import("./quality-document-templates");
+    const { default: documents } =
+      await import("./quality-document-templates.json");
     const inserted = await client.from("qualityDocument").insert(
       documents.map((document) => ({
         ...document,
@@ -2009,7 +2455,10 @@ export const seedQualityDocuments = defineServiceFn({
       }))
     );
     if (inserted.error) {
-      return ctx.error("internal", inserted.error.message, inserted.error);
+      return new InternalFailure({
+        message: inserted.error.message,
+        cause: inserted.error
+      });
     }
     return { count: documents.length };
   }
@@ -2030,7 +2479,7 @@ export const updateIssueWorkflowField = defineServiceFn({
     field: z.enum(["name"]),
     value: z.string()
   }),
-  permission: { update: "production" },
+  permission: { "quality.issueWorkflows": "Edit" },
 
   async run(ctx, { ids, field, value }) {
     const { error } = await ctx.asCaller.supabase
@@ -2043,7 +2492,10 @@ export const updateIssueWorkflowField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (error) {
-      return ctx.error("internal", "Failed to update the workflow", error);
+      return new InternalFailure({
+        message: "Failed to update the workflow",
+        cause: error
+      });
     }
     return { ids };
   }
@@ -2054,24 +2506,50 @@ export const updateIssueWorkflowField = defineServiceFn({
 const riskInput = riskRegisterValidator
   .omit({ id: true, notes: true, severity: true, likelihood: true })
   .extend({
-    // The rich-text body, as the editor's JSON.
-    notes: z.record(z.string(), z.unknown()).optional(),
-    severity: z.number().int(),
-    likelihood: z.number().int()
+    notes: optionalTiptapDoc,
+    // The form's ratings; the table checks the same range.
+    severity: z.number().int().min(1).max(5),
+    likelihood: z.number().int().min(1).max(5)
   });
 /**
  * Record a risk or an opportunity.
  *
  * @remarks
- * Any employee of the company may (the register's row-level security). It is
- * assigned to `assignee`, or to the caller; a named assignee is notified.
- * Not published: its gate is company membership, which the API cannot state.
+ * As the New Risk form does. Any employee of the company may (the register's
+ * row-level security); an API key needs Create on quality.risks. It is assigned to
+ * `assignee`, which must be an active employee of the company, or to the
+ * caller; a named assignee is notified. The item and the record `sourceId`
+ * names must be the company's. Returns the new risk's id.
+ *
+ * @param notes - The notes: Markdown, or a Tiptap document.
+ * @param severity - 1 (lowest) to 5.
+ * @param likelihood - 1 (lowest) to 5.
+ * @param sourceId - The record the risk is about, of the kind `source` names (an item, job, customer, supplier, work center or quote line); none for General.
+ * @param itemId - The item, when `source` is Item or Job.
+ *
+ * @mcp
  */
 export const createRisk = defineServiceFn({
   input: riskInput,
-  permission: {},
+  // Any employee may record a risk, so the gate is company membership.
+  permission: "employee",
 
   async run(ctx, input) {
+    const keyRefused = refuseKeyWithout(ctx, { "quality.risks": "Create" });
+    if (keyRefused) return keyRefused;
+    // The form picks from the company's employees; the column takes any user.
+    if (
+      input.assignee &&
+      !(await isActiveCompanyEmployee(
+        ctx.asCaller.supabase,
+        ctx.company.id,
+        input.assignee
+      ))
+    ) {
+      return new RuleRefusal({ message: "Choose an employee of this company" });
+    }
+    const referenceRefused = await service.riskReferenceRefusal(ctx, input);
+    if (referenceRefused) return referenceRefused;
     const result = await service.upsertRisk(ctx.asCaller.supabase, {
       ...input,
       notes: input.notes ?? {},
@@ -2080,7 +2558,10 @@ export const createRisk = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (result.error) {
-      return ctx.error("internal", "Failed to create risk", result.error);
+      return new InternalFailure({
+        message: "Failed to create risk",
+        cause: result.error
+      });
     }
     if (input.assignee) {
       await service.notifyRiskAssignee(ctx, result.data.id, input.assignee);
@@ -2093,30 +2574,66 @@ export const createRisk = defineServiceFn({
  * Change a risk or an opportunity.
  *
  * @remarks
- * A new assignee is notified.
+ * As the risk's edit form does. A new assignee must be an active employee of
+ * the company, and is notified; an unchanged assignee is kept as it is. A
+ * changed item or source record must be the company's. Notes left out keep
+ * their value.
+ *
+ * @param notes - The notes: Markdown, or a Tiptap document.
  *
  * @mcp
  */
 export const updateRisk = defineServiceFn({
   input: riskInput.extend({ id: z.string() }),
-  permission: { update: "quality" },
+  permission: { "quality.risks": "Edit" },
 
-  async run(ctx, { id, ...input }) {
+  async run(ctx, { id, assignee, notes, ...input }) {
     const client = ctx.asCaller.supabase;
-    const previous = await service.getRisk(client, id);
+    const previous = unwrap(ctx, await service.getRisk(client, id));
+    if (isServiceError(previous)) return previous;
+    if (!previous)
+      return new NotFoundRefusal({ message: "The risk could not be found" });
+    const posted = assignee || null;
+    const assigneeChanged = posted !== (previous.assignee ?? null);
+    const newAssignee = assigneeChanged ? posted : null;
+    // The form posts the saved assignee on every edit, so only a change is
+    // checked and written: a risk whose assignee has left still saves, and
+    // the save never puts back an assignee another save changed since the read.
+    if (
+      newAssignee &&
+      !(await isActiveCompanyEmployee(client, ctx.company.id, newAssignee))
+    ) {
+      return new RuleRefusal({ message: "Choose an employee of this company" });
+    }
+    // Only a changed reference is checked, as the assignee is.
+    const sourceChanged =
+      input.source !== previous.source ||
+      (input.sourceId ?? null) !== previous.sourceId;
+    const referenceRefused = await service.riskReferenceRefusal(ctx, {
+      itemId:
+        (input.itemId ?? null) !== previous.itemId ? input.itemId : undefined,
+      source: input.source,
+      sourceId: sourceChanged ? input.sourceId : undefined
+    });
+    if (referenceRefused) return referenceRefused;
     const result = await service.upsertRisk(client, {
       ...input,
-      notes: input.notes ?? {},
+      // A key left out is not written; `sanitize` would write undefined as
+      // null.
+      ...(notes !== undefined ? { notes } : {}),
+      ...(assigneeChanged ? { assignee: posted } : {}),
       id,
-      assignee: input.assignee || undefined,
       companyId: ctx.company.id,
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return ctx.error("internal", "Failed to update risk", result.error);
+      return new InternalFailure({
+        message: "Failed to update risk",
+        cause: result.error
+      });
     }
-    if (input.assignee && input.assignee !== previous.data?.assignee) {
-      await service.notifyRiskAssignee(ctx, id, input.assignee);
+    if (newAssignee) {
+      await service.notifyRiskAssignee(ctx, id, newAssignee);
     }
     return { id };
   }
@@ -2144,11 +2661,10 @@ export const setScarTaskStatus = defineServiceFn({
       type: "action"
     });
     if (update.error) {
-      return ctx.error(
-        "internal",
-        "Failed to update task status",
-        update.error
-      );
+      return new InternalFailure({
+        message: "Failed to update task status",
+        cause: update.error
+      });
     }
     return { taskId, status };
   }
@@ -2175,267 +2691,307 @@ export const updateScarTaskNotes = defineServiceFn({
       type: "action"
     });
     if (update.error) {
-      return ctx.error("internal", "Failed to update content", update.error);
+      return new InternalFailure({
+        message: "Failed to update content",
+        cause: update.error
+      });
     }
     return { taskId };
   }
 });
 /**
- * Activate gauge
+ * Set a gauge's status to Active.
+ *
+ * @remarks
+ * Fails when no gauge has `gaugeId`.
  *
  * @mcp
  */
 export const activateGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
   // The route gated on delete; the write runs under the update policy.
-  permission: { update: "quality", delete: "quality" },
+  permission: { "quality.gauges": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.activateGauge(ctx.asCaller.supabase, input.gaugeId as never)
+      await service.activateGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
 
 /**
- * Deactivate gauge
+ * Set a gauge's status to Inactive.
+ *
+ * @remarks
+ * Fails when no gauge has `gaugeId`.
  *
  * @mcp
  */
 export const deactivateGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
   // The route gated on delete; the write runs under the update policy.
-  permission: { update: "quality", delete: "quality" },
+  permission: { "quality.gauges": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deactivateGauge(
-        ctx.asCaller.supabase,
-        input.gaugeId as never
-      )
+      await service.deactivateGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
 
 /**
- * Delete gauge
+ * Delete a gauge.
+ *
+ * @remarks
+ * Fails when no gauge has `gaugeId`.
  *
  * @mcp destructive
  */
 export const deleteGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.gauges": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteGauge(ctx.asCaller.supabase, input.gaugeId as never)
+      await service.deleteGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
 
 /**
- * Delete gauge calibration record
+ * Delete one calibration record of a gauge.
+ *
+ * @remarks
+ * Fails when no record has that id.
  *
  * @mcp destructive
  */
 export const deleteGaugeCalibrationRecord = defineServiceFn({
   input: z.looseObject({ gaugeCalibrationRecordId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.records": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.deleteGaugeCalibrationRecord(
         ctx.asCaller.supabase,
-        input.gaugeCalibrationRecordId as never
+        input.gaugeCalibrationRecordId
       )
     );
   }
 });
 
 /**
- * Delete gauge type
+ * Delete a gauge type.
+ *
+ * @remarks
+ * Fails when no gauge type has that id.
  *
  * @mcp destructive
  */
 export const deleteGaugeType = defineServiceFn({
   input: z.looseObject({ gaugeTypeId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.gaugeTypes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteGaugeType(
-        ctx.asCaller.supabase,
-        input.gaugeTypeId as never
-      )
+      await service.deleteGaugeType(ctx.asCaller.supabase, input.gaugeTypeId)
     );
   }
 });
 
 /**
- * Delete issue
+ * Delete an issue that is not closed.
+ *
+ * @remarks
+ * Refused for a Closed issue. The issue's links to tracked units are removed
+ * with it. Serial units that an earlier close accepted but left on hold are
+ * set Available again when no other issue or open inspection lot holds them.
  *
  * @mcp destructive
  */
 export const deleteIssue = defineServiceFn({
   input: z.looseObject({ nonConformanceId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.issues": "Full" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.deleteIssue(
-        ctx.asCaller.supabase,
-        input.nonConformanceId as never
-      )
-    );
+    return unwrap(ctx, await service.deleteIssue(ctx, input.nonConformanceId));
   }
 });
 
 /**
- * Delete issue association
+ * Remove one link between an issue and another record.
+ *
+ * @remarks
+ * `type` is the kind of link (item, customer, supplier, job operation,
+ * order, shipment, receipt or return line, tracked entity or inspection) and
+ * `associationId` is the link's id. Refused for a Closed issue, and for a
+ * supplier-return link whose quantity has already shipped: void the return
+ * shipment first. Removing an item or tracked-entity link also releases
+ * units that an earlier close accepted but left on hold, when nothing else
+ * holds them.
  *
  * @mcp destructive
  */
 export const deleteIssueAssociation = defineServiceFn({
-  input: z.looseObject({ type: z.string(), associationId: z.string() }),
-  permission: { delete: "quality" },
+  input: z.looseObject({
+    type: z.enum(nonConformanceAssociationType),
+    associationId: z.string()
+  }),
+  permission: { "quality.issues": "Full" },
   async run(ctx, input) {
-    return await service.deleteIssueAssociation(
-      ctx.asCaller.supabase,
-      input.type as never,
-      input.associationId as never
+    const result = await service.deleteIssueAssociation(
+      ctx,
+      input.type,
+      input.associationId
     );
+    if (result.error) return new RuleRefusal({ message: result.error.message });
+    return result;
   }
 });
 
 /**
- * Delete issue type
+ * Delete an issue type.
+ *
+ * @remarks
+ * Fails when no issue type has that id.
  *
  * @mcp destructive
  */
 export const deleteIssueType = defineServiceFn({
   input: z.looseObject({ nonConformanceTypeId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.issueTypes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.deleteIssueType(
         ctx.asCaller.supabase,
-        input.nonConformanceTypeId as never
+        input.nonConformanceTypeId
       )
     );
   }
 });
 
 /**
- * Delete issue workflow
+ * Deactivate an issue workflow.
+ *
+ * @remarks
+ * Sets the workflow's `active` flag to false. The workflow is kept, but it
+ * no longer appears in the issue workflow lists.
  *
  * @mcp destructive
  */
 export const deleteIssueWorkflow = defineServiceFn({
   input: z.looseObject({ nonConformanceWorkflowId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.issueWorkflows": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.deleteIssueWorkflow(
         ctx.asCaller.supabase,
-        input.nonConformanceWorkflowId as never
+        input.nonConformanceWorkflowId
       )
     );
   }
 });
 
 /**
- * Delete required action
+ * Delete a required action.
+ *
+ * @remarks
+ * Fails when no required action has that id.
  *
  * @mcp destructive
  */
 export const deleteRequiredAction = defineServiceFn({
   input: z.looseObject({ requiredActionId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.actionTypes": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.deleteRequiredAction(
         ctx.asCaller.supabase,
-        input.requiredActionId as never
+        input.requiredActionId
       )
     );
   }
 });
 
 /**
- * Delete quality document
+ * Delete a quality document.
+ *
+ * @remarks
+ * Fails when no document has that id.
  *
  * @mcp destructive
  */
 export const deleteQualityDocument = defineServiceFn({
   input: z.looseObject({ qualityDocumentId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.qualityDocuments": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.deleteQualityDocument(
         ctx.asCaller.supabase,
-        input.qualityDocumentId as never
+        input.qualityDocumentId
       )
     );
   }
 });
 
 /**
- * Delete risk
+ * Delete a risk or opportunity from the risk register.
+ *
+ * @remarks
+ * Fails when no risk has that id.
  *
  * @mcp destructive
  */
 export const deleteRisk = defineServiceFn({
   input: z.looseObject({ riskId: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.risks": "Full" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.deleteRisk(ctx.asCaller.supabase, input.riskId as never)
+      await service.deleteRisk(ctx.asCaller.supabase, input.riskId)
     );
   }
 });
 
 /**
- * Get issue from external link
+ * Return the supplier link with this external link id, with its issue.
+ *
+ * @param id - The external link id.
  *
  * @mcp read
  */
 export const getIssueFromExternalLink = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getIssueFromExternalLink(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getIssueFromExternalLink(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get gauge
+ * Return one gauge with its status and calibration dates.
  *
  * @mcp read
  */
 export const getGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.gauges": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGauge(ctx.asCaller.supabase, input.gaugeId as never)
+      await service.getGauge(ctx.asCaller.supabase, input.gaugeId)
     );
   }
 });
 
 /**
- * Get gauges
+ * List gauges; search by gauge id or description.
  *
  * @mcp read
  */
@@ -2449,27 +3005,27 @@ export const getGauges = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.gauges": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getGauges(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get gauges list
+ * List every gauge as its id, gauge id (as `name`) and description, unpaged.
  *
  * @mcp read
  */
 export const getGaugesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "quality" },
+  permission: { "quality.gauges": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2479,26 +3035,23 @@ export const getGaugesList = defineServiceFn({
 });
 
 /**
- * Get gauge calibration record
+ * Return one calibration record of a gauge.
  *
  * @mcp read
  */
 export const getGaugeCalibrationRecord = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.records": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGaugeCalibrationRecord(
-        ctx.asCaller.supabase,
-        input.id as never
-      )
+      await service.getGaugeCalibrationRecord(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get gauge calibration records
+ * List the calibration records of all gauges; search by gauge id or description.
  *
  * @mcp read
  */
@@ -2512,46 +3065,46 @@ export const getGaugeCalibrationRecords = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.records": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getGaugeCalibrationRecords(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get gauge calibration records by gauge id
+ * List one gauge's calibration records, newest first.
  *
  * @mcp read
  */
 export const getGaugeCalibrationRecordsByGaugeId = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.records": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getGaugeCalibrationRecordsByGaugeId(
         ctx.asCaller.supabase,
-        input.gaugeId as never
+        input.gaugeId
       )
     );
   }
 });
 
 /**
- * Get gauge types list
+ * List every gauge type as its id and name, sorted by name.
  *
  * @mcp read
  */
 export const getGaugeTypesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "quality" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2561,26 +3114,23 @@ export const getGaugeTypesList = defineServiceFn({
 });
 
 /**
- * Get gauge type
+ * Return one gauge type.
  *
  * @mcp read
  */
 export const getGaugeType = defineServiceFn({
   input: z.looseObject({ gaugeTypeId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.gaugeTypes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getGaugeType(
-        ctx.asCaller.supabase,
-        input.gaugeTypeId as never
-      )
+      await service.getGaugeType(ctx.asCaller.supabase, input.gaugeTypeId)
     );
   }
 });
 
 /**
- * Get gauge types
+ * List gauge types; search by name.
  *
  * @mcp read
  */
@@ -2594,40 +3144,37 @@ export const getGaugeTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.gaugeTypes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getGaugeTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get issue
+ * Return an issue's header, without its tasks or links.
  *
  * @mcp read
  */
 export const getIssue = defineServiceFn({
   input: z.looseObject({ nonConformanceId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getIssue(
-        ctx.asCaller.supabase,
-        input.nonConformanceId as never
-      )
+      await service.getIssue(ctx.asCaller.supabase, input.nonConformanceId)
     );
   }
 });
 
 /**
- * Get issues
+ * List issues; search by issue number or name.
  *
  * @mcp read
  */
@@ -2641,73 +3188,80 @@ export const getIssues = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getIssues(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get issue workflow
+ * Return one issue workflow with its template, priority, source, required actions and approvals.
  *
  * @mcp read
  */
 export const getIssueWorkflow = defineServiceFn({
   input: z.looseObject({ nonConformanceWorkflowId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issueWorkflows": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueWorkflow(
         ctx.asCaller.supabase,
-        input.nonConformanceWorkflowId as never
+        input.nonConformanceWorkflowId
       )
     );
   }
 });
 
 /**
- * Get issue action tasks
+ * List an issue's action tasks with their required action, processes, supplier and Linear and Jira links.
+ *
+ * @remarks
+ * Narrowed to one supplier's tasks when `supplierId` is sent.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
 export const getIssueActionTasks = defineServiceFn({
   input: z.looseObject({ id: z.string(), supplierId: z.string().optional() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueActionTasks(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id,
-        input.supplierId as never
+        input.supplierId
       )
     );
   }
 });
 
 /**
- * Get issue approval tasks
+ * List an issue's approval tasks, ordered by approval type.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
 export const getIssueApprovalTasks = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueApprovalTasks(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2715,19 +3269,21 @@ export const getIssueApprovalTasks = defineServiceFn({
 });
 
 /**
- * Get issue items
+ * List the items on an issue, oldest first.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
 export const getIssueItems = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueItems(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2735,36 +3291,38 @@ export const getIssueItems = defineServiceFn({
 });
 
 /**
- * Get issue associations
+ * Return everything linked to an issue: items with their tracked units, job operations, order, shipment, receipt and return lines, tracked entities, customers, suppliers and inspections.
  *
  * @mcp read
  */
 export const getIssueAssociations = defineServiceFn({
   input: z.looseObject({ nonConformanceId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return await service.getIssueAssociations(
       ctx.asCaller.supabase,
-      input.nonConformanceId as never,
+      input.nonConformanceId,
       ctx.company.id
     );
   }
 });
 
 /**
- * Get issue reviewers
+ * List the reviewers of an issue.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
 export const getIssueReviewers = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueReviewers(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2772,19 +3330,21 @@ export const getIssueReviewers = defineServiceFn({
 });
 
 /**
- * Get issue suppliers
+ * List the suppliers on an issue, each with its external link id.
+ *
+ * @param id - The issue.
  *
  * @mcp read
  */
 export const getIssueSuppliers = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueSuppliers(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -2792,47 +3352,51 @@ export const getIssueSuppliers = defineServiceFn({
 });
 
 /**
- * Get issue type
+ * Return one issue type.
  *
  * @mcp read
  */
 export const getIssueType = defineServiceFn({
   input: z.looseObject({ nonConformanceTypeId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.issueTypes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueType(
         ctx.asCaller.supabase,
-        input.nonConformanceTypeId as never
+        input.nonConformanceTypeId
       )
     );
   }
 });
 
 /**
- * Get issue type by name
+ * Find an issue type by name, ignoring case.
+ *
+ * @remarks
+ * Returns nothing when no type matches. `excludeId` leaves one type out of
+ * the match, for a rename check.
  *
  * @mcp read
  */
 export const getIssueTypeByName = defineServiceFn({
   input: z.looseObject({ name: z.string(), excludeId: z.string().optional() }),
-  permission: { view: "quality" },
+  permission: { "quality.issueTypes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getIssueTypeByName(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.name as never,
-        input.excludeId as never
+        input.name,
+        input.excludeId
       )
     );
   }
 });
 
 /**
- * Get issue types
+ * List issue types; search by name.
  *
  * @mcp read
  */
@@ -2846,21 +3410,21 @@ export const getIssueTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.issueTypes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getIssueTypes(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get issue workflows
+ * List the active issue workflows; search by name.
  *
  * @mcp read
  */
@@ -2874,27 +3438,27 @@ export const getIssueWorkflows = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.issueWorkflows": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getIssueWorkflows(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get issue workflows list
+ * List every active issue workflow, sorted by name.
  *
  * @mcp read
  */
 export const getIssueWorkflowsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "quality" },
+  permission: { "quality.issues": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2904,13 +3468,13 @@ export const getIssueWorkflowsList = defineServiceFn({
 });
 
 /**
- * Get issue types list
+ * List every issue type as its id and name, sorted by name.
  *
  * @mcp read
  */
 export const getIssueTypesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "quality" },
+  permission: "employee",
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2920,7 +3484,7 @@ export const getIssueTypesList = defineServiceFn({
 });
 
 /**
- * Get quality actions
+ * List the actions of all issues; search by issue number or issue name.
  *
  * @mcp read
  */
@@ -2934,49 +3498,52 @@ export const getQualityActions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.actions": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getQualityActions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get quality document
+ * Return one quality document with its steps.
  *
  * @mcp read
  */
 export const getQualityDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.qualityDocuments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getQualityDocument(ctx.asCaller.supabase, input.id as never)
+      await service.getQualityDocument(ctx.asCaller.supabase, input.id)
     );
   }
 });
 
 /**
- * Get quality document versions
+ * List the other versions of a quality document, newest first.
+ *
+ * @remarks
+ * Every document with the same `name` except the one at `version`.
  *
  * @mcp read
  */
 export const getQualityDocumentVersions = defineServiceFn({
   input: z.looseObject({ name: z.string(), version: z.number() }),
-  permission: { view: "quality" },
+  permission: { "quality.qualityDocuments": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getQualityDocumentVersions(
         ctx.asCaller.supabase,
-        payload(ctx, input).build() as never,
+        payload(ctx, input).build(),
         ctx.company.id
       )
     );
@@ -2984,7 +3551,7 @@ export const getQualityDocumentVersions = defineServiceFn({
 });
 
 /**
- * Get quality documents
+ * List quality documents; search by name.
  *
  * @mcp read
  */
@@ -2998,44 +3565,46 @@ export const getQualityDocuments = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { view: "quality" },
+  permission: { "quality.qualityDocuments": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getQualityDocuments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get quality files
+ * List the files stored for a quality record.
+ *
+ * @param id - The record whose files to list: the storage folder `quality/<id>` of the company.
  *
  * @mcp read
  */
 export const getQualityFiles = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.records": "View" },
   async run(ctx, input) {
     return await service.getQualityFiles(
       ctx.asCaller.supabase,
-      input.id as never,
+      input.id,
       ctx.company.id
     );
   }
 });
 
 /**
- * Get required actions list
+ * List the active required actions as id and name, sorted by name.
  *
  * @mcp read
  */
 export const getRequiredActionsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { view: "quality" },
+  permission: { "quality.actionTypes": "View" },
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3048,7 +3617,7 @@ export const getRequiredActionsList = defineServiceFn({
 });
 
 /**
- * Get required actions
+ * List required actions, active or not; search by name.
  *
  * @mcp read
  */
@@ -3062,56 +3631,56 @@ export const getRequiredActions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.actionTypes": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getRequiredActions(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get required action
+ * Return one required action.
  *
  * @mcp read
  */
 export const getRequiredAction = defineServiceFn({
   input: z.looseObject({ requiredActionId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.actionTypes": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getRequiredAction(
         ctx.asCaller.supabase,
-        input.requiredActionId as never
+        input.requiredActionId
       )
     );
   }
 });
 
 /**
- * Get risk
+ * Return one risk or opportunity from the risk register.
  *
  * @mcp read
  */
 export const getRisk = defineServiceFn({
   input: z.looseObject({ riskId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.risks": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.getRisk(ctx.asCaller.supabase, input.riskId as never)
+      await service.getRisk(ctx.asCaller.supabase, input.riskId)
     );
   }
 });
 
 /**
- * Get risks
+ * List risks and opportunities; search by title or description.
  *
  * @mcp read
  */
@@ -3144,21 +3713,24 @@ export const getRisks = defineServiceFn({
       .optional(),
     assignee: z.array(z.string()).optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.risks": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getRisks(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Insert issue reviewer
+ * Add a reviewer to an issue.
+ *
+ * @remarks
+ * Adds a reviewer with `title` to the issue `nonConformanceId`.
  *
  * @mcp
  */
@@ -3167,20 +3739,24 @@ export const insertIssueReviewer = defineServiceFn({
     title: z.string().min(1),
     nonConformanceId: z.string()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.issues": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.insertIssueReviewer(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Update issue action processes
+ * Replace the processes linked to an issue's action task.
+ *
+ * @remarks
+ * Removes every process linked to the action task `actionTaskId` and links
+ * `processIds` in their place. An empty list removes them all.
  *
  * @mcp destructive
  */
@@ -3189,135 +3765,204 @@ export const updateIssueActionProcesses = defineServiceFn({
     actionTaskId: z.string(),
     processIds: z.array(z.string())
   }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.updateIssueActionProcesses(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Insert gauge
+ * Create a gauge.
+ *
+ * @remarks
+ * Creates a gauge as the gauge form does. Its calibration status comes from
+ * its dates, as the form decides it: Pending without a next calibration date,
+ * Out-of-Calibration once that date has passed, else In-Calibration with a
+ * last calibration date, else Pending. The form has no status field, so the
+ * call takes none.
  *
  * @mcp
  */
 export const insertGauge = defineServiceFn({
-  input: z.looseObject({
+  input: z.object({
     gaugeId: z.string().optional(),
-    gaugeTypeId: z.string(),
+    gaugeTypeId: z.string().min(1),
     gaugeRole: z.enum(["Master", "Standard"]),
-    gaugeCalibrationStatus: z.enum([
-      "Pending",
-      "In-Calibration",
-      "Out-of-Calibration"
-    ]),
     manufacturer: z.string().optional(),
     modelNumber: z.string().optional(),
     serialNumber: z.string().optional(),
     description: z.string().optional(),
     dateAcquired: z.string().optional(),
-    lastCalibrationDate: z.string().optional(),
-    nextCalibrationDate: z.string().optional(),
+    lastCalibrationDate: z.iso.date().optional(),
+    nextCalibrationDate: z.iso.date().optional(),
     locationId: z.string().optional(),
     storageUnitId: z.string().optional(),
-    calibrationIntervalInMonths: z.number().optional(),
-    customFields: z.unknown().optional()
+    calibrationIntervalInMonths: z.number().min(1).optional(),
+    customFields: customFieldValues.optional()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.gauges": "Create" },
   async run(ctx, input) {
+    const client = ctx.asCaller.supabase;
+    const today = datetime.today(
+      await getCompanyTimeZone(client, ctx.company.id)
+    );
     return unwrap(
       ctx,
       await service.insertGauge(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        client,
+        payload(ctx, {
+          ...input,
+          gaugeCalibrationStatus: gaugeCalibrationStatusFromDates(input, today)
+        }).forUpsert()
       )
     );
   }
 });
 
 /**
- * Update gauge
+ * Change a gauge.
+ *
+ * @remarks
+ * Saves the fields sent; a field left out keeps its value. A call that sends
+ * a calibration date sets the calibration status from the gauge's dates after
+ * the save, as the gauge form decides it (see quality_insertGauge), a failed
+ * calibration's status included; a call that sends neither date keeps the
+ * stored status. The form has no status field.
  *
  * @mcp
  */
 export const updateGauge = defineServiceFn({
-  input: z.looseObject({
+  input: z.object({
     id: z.string(),
     gaugeId: z.string().optional(),
-    gaugeTypeId: z.string().optional(),
+    gaugeTypeId: z.string().min(1).optional(),
     gaugeRole: z.enum(["Master", "Standard"]).optional(),
-    gaugeCalibrationStatus: z
-      .enum(["Pending", "In-Calibration", "Out-of-Calibration"])
-      .optional(),
     manufacturer: z.string().nullable().optional(),
     modelNumber: z.string().nullable().optional(),
     serialNumber: z.string().nullable().optional(),
     description: z.string().nullable().optional(),
     dateAcquired: z.string().nullable().optional(),
-    lastCalibrationDate: z.string().nullable().optional(),
-    nextCalibrationDate: z.string().nullable().optional(),
+    lastCalibrationDate: z.iso.date().nullable().optional(),
+    nextCalibrationDate: z.iso.date().nullable().optional(),
     locationId: z.string().nullable().optional(),
     storageUnitId: z.string().nullable().optional(),
-    calibrationIntervalInMonths: z.number().optional(),
-    customFields: z.unknown().optional()
+    calibrationIntervalInMonths: z.number().min(1).optional(),
+    customFields: customFieldValues.optional()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.gauges": "Edit" },
   async run(ctx, input) {
+    const client = ctx.asCaller.supabase;
+    // The form sends both dates on every save, so it always re-derives the
+    // status, a failed calibration's included. A save with no date keeps it.
+    const datesSent =
+      input.lastCalibrationDate !== undefined ||
+      input.nextCalibrationDate !== undefined;
+    const [stored, timeZone] = await Promise.all([
+      client
+        .from("gauge")
+        .select("lastCalibrationDate, nextCalibrationDate")
+        .eq("id", input.id)
+        .eq("companyId", ctx.company.id)
+        .maybeSingle(),
+      datesSent ? getCompanyTimeZone(client, ctx.company.id) : null
+    ]);
+    if (stored.error) {
+      return new InternalFailure({
+        message: "Failed to load the gauge",
+        cause: stored.error
+      });
+    }
+    if (!stored.data)
+      return new NotFoundRefusal({ message: "Gauge not found" });
+    const dates = {
+      lastCalibrationDate: service.sentOrStored(
+        input.lastCalibrationDate,
+        stored.data.lastCalibrationDate
+      ),
+      nextCalibrationDate: service.sentOrStored(
+        input.nextCalibrationDate,
+        stored.data.nextCalibrationDate
+      )
+    };
+    const status = timeZone
+      ? {
+          gaugeCalibrationStatus: gaugeCalibrationStatusFromDates(
+            dates,
+            datetime.today(timeZone)
+          )
+        }
+      : {};
     return unwrap(
       ctx,
       await service.updateGauge(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        client,
+        payload(ctx, { ...input, ...status }).forUpdate()
       )
     );
   }
+});
+
+const gaugeCalibrationRecordInput = z.object({
+  gaugeId: z.string().min(1),
+  supplierId: z.string().optional(),
+  dateCalibrated: z.iso.date(),
+  requiresAction: z.boolean().optional(),
+  requiresAdjustment: z.boolean().optional(),
+  requiresRepair: z.boolean().optional(),
+  temperature: z.number().min(-200).max(500).optional(),
+  humidity: z.number().min(0).max(1).optional(),
+  approvedBy: z.string().optional(),
+  measurementStandard: z.string().optional(),
+  calibrationAttempts: z.array(
+    z.object({ reference: z.number(), actual: z.number() })
+  ),
+  notes: optionalTiptapDoc,
+  inspectionStatus: z.enum(["Pass", "Fail"]).optional(),
+  customFields: customFieldValues.optional()
 });
 
 /**
  * Create a gauge calibration record
  *
  * @remarks
- * Upsert gauge calibration record
+ * Records a calibration as the calibration form does. When it is the gauge's
+ * latest, it sets the gauge's last and next calibration dates and its
+ * calibration status: a Fail is Out-of-Calibration, and a Pass is
+ * In-Calibration unless its next calibration date has already passed. A Pass
+ * also resets the gauge's last notified status (`lastCalibrationStatus`) to
+ * In-Calibration, so the nightly check notifies again when it next goes out
+ * of calibration. The gauge (Quality → Gauges) moves as the system, after
+ * the records permission, as the form's save does. A flag left out is false,
+ * as an unticked box on the form.
+ *
+ * @param inspectionStatus - Fail when the calibration requires action, adjustment or repair, else Pass, as the form decides it. Leave it out; a value that contradicts the flags is refused.
+ * @param supplierId - The calibration supplier: one of the company's suppliers.
+ * @param approvedBy - The user id of an active employee of the company.
  *
  * @mcp
  */
 export const createGaugeCalibrationRecord = defineServiceFn({
-  input: z.looseObject({
-    gaugeId: z.string().min(1),
-    supplierId: z.string().optional(),
-    dateCalibrated: z.string().min(1),
-    requiresAction: z.boolean().optional(),
-    requiresAdjustment: z.boolean().optional(),
-    requiresRepair: z.boolean().optional(),
-    temperature: z.number().min(-200).max(500).optional(),
-    humidity: z.number().min(0).max(1).optional(),
-    approvedBy: z.string().optional(),
-    measurementStandard: z.string().optional(),
-    calibrationAttempts: z.array(
-      z.looseObject({ reference: z.number(), actual: z.number() })
-    ),
-    notes: optionalTiptapDoc,
-    inspectionStatus: z.enum(["Pass", "Fail"]),
-    customFields: z.unknown().optional(),
+  input: gaugeCalibrationRecordInput.extend({
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .min(1)
       .optional()
-  }),
-  permission: { create: "quality" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertGaugeCalibrationRecord(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+      .describe(
+        "The new record's id. The form picks it first, so the files it uploads are the record's. Left out, one is made."
       )
-    );
+  }),
+  permission: { "quality.records": "Create" },
+  async run(ctx, { id, ...input }) {
+    return service.saveGaugeCalibrationRecord(ctx, {
+      newId: id,
+      record: input
+    });
   }
 });
 
@@ -3325,82 +3970,67 @@ export const createGaugeCalibrationRecord = defineServiceFn({
  * Update a gauge calibration record
  *
  * @remarks
- * Upsert gauge calibration record
+ * Saves a calibration as the calibration form does, with the gauge updates of
+ * quality_createGaugeCalibrationRecord. Send every field the record keeps, as
+ * the form does: supplierId, approvedBy, temperature, humidity and
+ * measurementStandard left out are cleared. A requires flag, notes and custom
+ * fields left out keep their stored values, and the result is decided from
+ * the flags the record holds when it is saved. When the save moves the
+ * calibration a gauge shows to another gauge or an earlier date, that gauge
+ * then shows its latest remaining calibration, or none.
+ *
+ * @param inspectionStatus - Fail when the calibration requires action, adjustment or repair, else Pass, as the form decides it. Leave it out; a value that contradicts the flags is refused.
+ * @param supplierId - The calibration supplier: one of the company's suppliers. Checked when it changes; left out, it is cleared.
+ * @param approvedBy - The user id of an active employee of the company. Checked when it changes, so a record whose approver has left still saves; left out, it is cleared.
  *
  * @mcp
  */
 export const updateGaugeCalibrationRecord = defineServiceFn({
-  input: z
-    .looseObject({
-      gaugeId: z.string().min(1),
-      supplierId: z.string().optional(),
-      dateCalibrated: z.string().min(1),
-      requiresAction: z.boolean().optional(),
-      requiresAdjustment: z.boolean().optional(),
-      requiresRepair: z.boolean().optional(),
-      temperature: z.number().min(-200).max(500).optional(),
-      humidity: z.number().min(0).max(1).optional(),
-      approvedBy: z.string().optional(),
-      measurementStandard: z.string().optional(),
-      calibrationAttempts: z.array(
-        z.looseObject({ reference: z.number(), actual: z.number() })
-      ),
-      notes: optionalTiptapDoc,
-      inspectionStatus: z.enum(["Pass", "Fail"]),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
-    })
-    .required({ id: true }),
-  // The route gated on create; the write runs under the update policy.
-  permission: { create: "quality", update: "quality" },
-  async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertGaugeCalibrationRecord(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
-    );
+  input: gaugeCalibrationRecordInput.extend({
+    id: z.string().min(1).describe("The calibration record to change.")
+  }),
+  permission: { "quality.records": "Edit" },
+  async run(ctx, { id, ...input }) {
+    return service.saveGaugeCalibrationRecord(ctx, { id, record: input });
   }
 });
 
 /**
- * Create a gauge type
+ * Create a gauge type.
  *
  * @remarks
- * Upsert gauge type
+ * Creates a gauge type with `name`. Returns the new id.
  *
  * @mcp
  */
 export const createGaugeType = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Creates the record with this id when sent; omit to have one generated."
+      )
       .optional()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.gaugeTypes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertGaugeType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a gauge type
+ * Change a gauge type.
  *
  * @remarks
- * Upsert gauge type
+ * Changes the gauge type `id`. Fails when no gauge type has that id.
  *
  * @mcp
  */
@@ -3408,34 +4038,38 @@ export const updateGaugeType = defineServiceFn({
   input: z
     .looseObject({
       name: z.string().min(1),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The gauge type to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "quality" },
+  permission: { "quality.gaugeTypes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertGaugeType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Insert issue
+ * Create an issue (non-conformance) without tasks or notifications.
+ *
+ * @remarks
+ * Takes the next issue number unless `nonConformanceId` is sent. Links the
+ * items, job operation, customer, supplier, sales order line and
+ * outside-processing supplier named. Unlike `createIssue`, it creates no
+ * action or approval tasks and sends no notifications. Returns `id` and
+ * `nonConformanceId`.
  *
  * @mcp
  */
 export const insertIssue = defineServiceFn({
   input: z.looseObject({
     nonConformanceId: z.string().optional(),
-    name: z.string(),
+    name: z.string().describe(issueNameNote),
     priority: z.enum(["Low", "Medium", "High", "Critical"]),
     source: z.enum(["Internal", "External"]),
     locationId: z.string(),
@@ -3453,22 +4087,25 @@ export const insertIssue = defineServiceFn({
     customerId: z.string().optional(),
     salesOrderLineId: z.string().optional(),
     operationSupplierProcessId: z.string().optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.issues": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.insertIssue(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
+        payload(ctx, input).forUpsert()
       )
     );
   }
 });
 
 /**
- * Update issue
+ * Change an issue's header fields.
+ *
+ * @remarks
+ * Changes the issue `id`. Refused when the issue is Closed: reopen it first.
  *
  * @mcp
  */
@@ -3476,7 +4113,7 @@ export const updateIssue = defineServiceFn({
   input: z.looseObject({
     id: z.string(),
     nonConformanceId: z.string().optional(),
-    name: z.string().optional(),
+    name: z.string().optional().describe(issueNameNote),
     priority: z.enum(["Low", "Medium", "High", "Critical"]).optional(),
     source: z.enum(["Internal", "External"]).optional(),
     locationId: z.string().optional(),
@@ -3489,9 +4126,9 @@ export const updateIssue = defineServiceFn({
     quantity: z.number().optional(),
     requiredActionIds: z.array(z.string()).optional(),
     approvalRequirements: z.array(z.literal("MRB")).optional(),
-    customFields: z.unknown().optional()
+    customFields: customFieldValues.optional()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.issues": "Edit" },
   async run(ctx, input) {
     const issue = await ctx.asCaller.supabase
       .from("nonConformance")
@@ -3500,50 +4137,63 @@ export const updateIssue = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (issue.error) {
-      return ctx.error("internal", "Failed to update issue", issue.error);
+      return new InternalFailure({
+        message: "Failed to update issue",
+        cause: issue.error
+      });
     }
-    if (!issue.data) return ctx.error("notFound", "Issue not found");
+    if (!issue.data) return new NotFoundRefusal({ message: "Issue not found" });
     if (isIssueLocked(issue.data.status)) {
-      return ctx.error("rule", service.issueLocked);
+      return new RuleRefusal({ message: service.issueLocked });
     }
     return unwrap(
       ctx,
       await service.updateIssue(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
+});
+
+const issueWorkflowInput = z.object({
+  name: z.string().min(1),
+  content: requiredTiptapDoc,
+  priority: z.enum(["Low", "Medium", "High", "Critical"]),
+  source: z.enum(["Internal", "External"]),
+  requiredActionIds: issueWorkflowRequiredActionIdsInput.optional(),
+  approvalRequirements: z.array(z.literal("MRB")).optional()
 });
 
 /**
  * Create a issue workflow
  *
  * @remarks
- * Upsert issue workflow
+ * Saves a new workflow: its name, template, priority, source, required actions
+ * and approvals. A required action that is not the company's is refused.
+ * Returns the new workflow's id.
+ *
+ * @param content - The issue template: Markdown, or a Tiptap document (as an object or as JSON text).
+ * @param requiredActionIds - The required actions, in order (see quality_getRequiredActionsList). A string is read as a JSON list, `{a,b}` or comma-separated ids.
  *
  * @mcp
  */
 export const createIssueWorkflow = defineServiceFn({
-  input: z.looseObject({
-    name: z.string().min(1),
-    content: z.string().min(1),
-    priority: z.enum(["Low", "Medium", "High", "Critical"]),
-    source: z.enum(["Internal", "External"]),
-    requiredActionIds: z.string().optional(),
-    approvalRequirements: z.array(z.literal("MRB")).optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
-  }),
-  permission: { create: "quality" },
+  input: issueWorkflowInput,
+  permission: { "quality.issueWorkflows": "Create" },
   async run(ctx, input) {
+    const refused = await service.refuseUnlessAllOwned(
+      ctx,
+      "nonConformanceRequiredAction",
+      input.requiredActionIds ?? [],
+      "required action"
+    );
+    if (refused) return refused;
     return unwrap(
       ctx,
-      await service.upsertIssueWorkflow(
+      await service.insertIssueWorkflow(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
@@ -3553,72 +4203,80 @@ export const createIssueWorkflow = defineServiceFn({
  * Update a issue workflow
  *
  * @remarks
- * Upsert issue workflow
+ * Saves the workflow's name, template, priority, source, required actions and
+ * approvals. An `id` that matches no workflow of the company, or a required
+ * action that is not the company's, is refused. Returns the workflow's id, as
+ * quality_createIssueWorkflow does.
+ *
+ * @param id - The workflow to update.
+ * @param content - The issue template: Markdown, or a Tiptap document (as an object or as JSON text).
+ * @param requiredActionIds - The required actions, in order (see quality_getRequiredActionsList). A string is read as a JSON list, `{a,b}` or comma-separated ids.
  *
  * @mcp
  */
 export const updateIssueWorkflow = defineServiceFn({
-  input: z
-    .looseObject({
-      name: z.string().min(1),
-      content: z.string().min(1),
-      priority: z.enum(["Low", "Medium", "High", "Critical"]),
-      source: z.enum(["Internal", "External"]),
-      requiredActionIds: z.string().optional(),
-      approvalRequirements: z.array(z.literal("MRB")).optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
-    })
-    .required({ id: true }),
+  input: issueWorkflowInput.extend({ id: z.string() }),
   // The route gated on create; the write runs under the update policy.
-  permission: { create: "quality", update: "quality" },
+  permission: { "quality.issueWorkflows": "Edit" },
   async run(ctx, input) {
-    return unwrap(
+    const refused = await service.refuseUnlessAllOwned(
       ctx,
-      await service.upsertIssueWorkflow(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
-      )
+      "nonConformanceRequiredAction",
+      input.requiredActionIds ?? [],
+      "required action"
     );
+    if (refused) return refused;
+    const updated = await service.updateIssueWorkflow(
+      ctx.asCaller.supabase,
+      payload(ctx, input).forUpdate()
+    );
+    if (updated.error?.code === NOT_APPLIED_CODE) {
+      return new NotFoundRefusal({
+        message: "The workflow could not be found"
+      });
+    }
+    const saved = unwrap(ctx, updated);
+    if (isServiceError(saved)) return saved;
+    return { id: input.id };
   }
 });
 
 /**
- * Create a issue type
+ * Create an issue type.
  *
  * @remarks
- * Upsert issue type
+ * Creates an issue type with `name`. Returns the new id.
  *
  * @mcp
  */
 export const createIssueType = defineServiceFn({
   input: z.looseObject({
     name: z.string().min(1),
-    customFields: z.unknown().optional(),
+    customFields: customFieldValues.optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Creates the record with this id when sent; omit to have one generated."
+      )
       .optional()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.issueTypes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertIssueType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a issue type
+ * Change an issue type.
  *
  * @remarks
- * Upsert issue type
+ * Changes the issue type `id`. Fails when no issue type has that id.
  *
  * @mcp
  */
@@ -3626,30 +4284,28 @@ export const updateIssueType = defineServiceFn({
   input: z
     .looseObject({
       name: z.string().min(1),
-      customFields: z.unknown().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      customFields: customFieldValues.optional(),
+      id: z.string().describe("The issue type to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "quality" },
+  permission: { "quality.issueTypes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertIssueType(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a required action
+ * Create a required action.
  *
  * @remarks
- * Upsert required action
+ * Creates a required action with `name`; `active` says whether it is
+ * offered. Returns the new id.
  *
  * @mcp
  */
@@ -3659,26 +4315,29 @@ export const createRequiredAction = defineServiceFn({
     active: z.boolean().optional(),
     id: z
       .string()
-      .describe("Send to update that record; omit to create a new one.")
+      .describe(
+        "Creates the record with this id when sent; omit to have one generated."
+      )
       .optional()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.actionTypes": "Create" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertRequiredAction(
         ctx.asCaller.supabase,
-        payload(ctx, input).forCreate() as never
+        payload(ctx, input).forCreate()
       )
     );
   }
 });
 
 /**
- * Update a required action
+ * Change a required action.
  *
  * @remarks
- * Upsert required action
+ * Changes the name and active flag of the required action `id`. Fails when
+ * none has that id.
  *
  * @mcp
  */
@@ -3687,29 +4346,29 @@ export const updateRequiredAction = defineServiceFn({
     .looseObject({
       name: z.string().min(1),
       active: z.boolean().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      id: z.string().describe("The required action to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "quality" },
+  permission: { "quality.actionTypes": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertRequiredAction(
         ctx.asCaller.supabase,
-        payload(ctx, input).forUpdate() as never
+        payload(ctx, input).forUpdate()
       )
     );
   }
 });
 
 /**
- * Create a quality document
+ * Create a quality document.
  *
  * @remarks
- * Upsert quality document
+ * Creates the document `name` at `version` with `content`. With
+ * `copyFromId`, it also takes the content, tags and steps of that document.
+ * An `id` sent is ignored: a new id is always generated. A document's status
+ * moves through approvals, not here.
  *
  * @mcp
  */
@@ -3719,12 +4378,9 @@ export const createQualityDocument = defineServiceFn({
     version: z.number().min(0),
     content: optionalTiptapDoc,
     copyFromId: z.string().optional(),
-    id: z
-      .string()
-      .describe("Send to update that record; omit to create a new one.")
-      .optional()
+    id: z.string().describe("Ignored: a new id is always generated.").optional()
   }),
-  permission: { create: "quality" },
+  permission: { "quality.qualityDocuments": "Create" },
   // Only these fields: a document's status moves through approvals
   // (`updateQualityDocumentField`), and an id would turn the create into an
   // update.
@@ -3744,10 +4400,11 @@ export const createQualityDocument = defineServiceFn({
 });
 
 /**
- * Update a quality document
+ * Change a quality document.
  *
  * @remarks
- * Upsert quality document
+ * Changes the name, version and content of the document `id`. `copyFromId`
+ * is ignored. A document's status moves through approvals, not here.
  *
  * @mcp
  */
@@ -3757,14 +4414,11 @@ export const updateQualityDocument = defineServiceFn({
       name: z.string().min(1),
       version: z.number().min(0),
       content: optionalTiptapDoc,
-      copyFromId: z.string().optional(),
-      id: z
-        .string()
-        .describe("Send to update that record; omit to create a new one.")
-        .optional()
+      copyFromId: z.string().describe("Ignored on update.").optional(),
+      id: z.string().describe("The quality document to change.").optional()
     })
     .required({ id: true }),
-  permission: { update: "quality" },
+  permission: { "quality.qualityDocuments": "Edit" },
   // Only these fields: a document's status moves through approvals
   // (`updateQualityDocumentField`).
   async run(ctx, input) {
@@ -3781,7 +4435,7 @@ export const updateQualityDocument = defineServiceFn({
 });
 
 /**
- * Get inspections
+ * List inspection lots; filter by status or source document, or search by item and source document.
  *
  * @mcp read
  */
@@ -3797,49 +4451,86 @@ export const getInspections = defineServiceFn({
     status: z.string().nullable().optional(),
     source: z.string().nullable().optional()
   }),
-  permission: { view: "quality" },
+  permission: { "quality.inspections": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getInspections(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get inspection
+ * Return one inspection lot with its item, supplier, samples and tracked entities.
  *
  * @mcp read
  */
 export const getInspection = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspections": "View" },
   async run(ctx, input) {
-    return await service.getInspection(
-      ctx.asCaller.supabase,
-      input.id as never
-    );
+    return await service.getInspection(ctx.asCaller.supabase, input.id);
   }
 });
 
 /**
- * Get receipt inspections
+ * Fill in what a lot needs before it is shown. A serial lot whose plan
+ * inspects every unit gets every unit as a sample, so the inspector records
+ * results without scanning. A lot whose inspection document gained features
+ * after receipt gets their plan rows (the lot reads its document live). A
+ * failure only leaves the inspector to add them, so it is logged, not returned.
+ */
+export const prepareInspection = defineServiceFn({
+  input: z.object({ id: z.string().min(1) }),
+  permission: { "quality.inspections": "View" },
+  async run(ctx, { id }) {
+    const companyId = ctx.company.id;
+    const prefill = await engine.prefillInspectionSamples(ctx.asSystem.pg, {
+      inspectionId: id,
+      companyId,
+      userId: ctx.auditUserId
+    });
+    if (prefill.error) {
+      logger.error("Failed to prefill the inspection samples", {
+        companyId,
+        inspectionId: id,
+        error: prefill.error
+      });
+    }
+    const reconciled = await service.reconcileInspectionSamplingPlans(
+      ctx.asSystem.pg,
+      id,
+      companyId
+    );
+    if (reconciled.error) {
+      logger.error("Failed to add the inspection's new plan rows", {
+        companyId,
+        inspectionId: id,
+        error: reconciled.error
+      });
+    }
+    return { id };
+  }
+});
+
+/**
+ * List the inspection lots made for a receipt, oldest first.
  *
  * @mcp read
  */
 export const getReceiptInspections = defineServiceFn({
   input: z.looseObject({ receiptId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspections": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getReceiptInspections(
         ctx.asCaller.supabase,
-        input.receiptId as never,
+        input.receiptId,
         ctx.company.id
       )
     );
@@ -3847,19 +4538,19 @@ export const getReceiptInspections = defineServiceFn({
 });
 
 /**
- * Get inspection tracked entities
+ * List the tracked entities received on a receipt line.
  *
  * @mcp read
  */
 export const getInspectionTrackedEntities = defineServiceFn({
   input: z.looseObject({ receiptLineId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspections": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionTrackedEntities(
         ctx.asCaller.supabase,
-        input.receiptLineId as never,
+        input.receiptLineId,
         ctx.company.id
       )
     );
@@ -3867,19 +4558,19 @@ export const getInspectionTrackedEntities = defineServiceFn({
 });
 
 /**
- * Get inspection sampling plans
+ * List an inspection lot's sampling plan rows, each with its characteristic.
  *
  * @mcp read
  */
 export const getInspectionSamplingPlans = defineServiceFn({
   input: z.looseObject({ inspectionId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionSamplingPlans(
         ctx.asCaller.supabase,
-        input.inspectionId as never,
+        input.inspectionId,
         ctx.company.id
       )
     );
@@ -3887,39 +4578,39 @@ export const getInspectionSamplingPlans = defineServiceFn({
 });
 
 /**
- * Get inspection gauges
+ * List the gauges a lot can record against: the active gauges, plus any already recorded on it.
  *
  * @mcp read
  */
 export const getInspectionGauges = defineServiceFn({
   input: z.looseObject({ inspectionId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspections": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionGauges(
         ctx.asCaller.supabase,
         ctx.company.id,
-        input.inspectionId as never
+        input.inspectionId
       )
     );
   }
 });
 
 /**
- * Get inspection measurements
+ * List the measurements recorded on an inspection lot.
  *
  * @mcp read
  */
 export const getInspectionMeasurements = defineServiceFn({
   input: z.looseObject({ inspectionId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspections": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionMeasurements(
         ctx.asCaller.supabase,
-        input.inspectionId as never,
+        input.inspectionId,
         ctx.company.id
       )
     );
@@ -3927,19 +4618,19 @@ export const getInspectionMeasurements = defineServiceFn({
 });
 
 /**
- * Get item inspection document assignments
+ * List the inspection plans assigned to an item, by usage.
  *
  * @mcp read
  */
 export const getItemInspectionDocumentAssignments = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getItemInspectionDocumentAssignments(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -3947,7 +4638,12 @@ export const getItemInspectionDocumentAssignments = defineServiceFn({
 });
 
 /**
- * Upsert item inspection document assignment
+ * Assign an inspection plan to an item for receipt, or remove the assignment.
+ *
+ * @remarks
+ * Replaces the plan the item is inspected against on receipt (`usage`), or
+ * adds one when it has none. Without `inspectionDocumentId` the item's
+ * assignment is deleted.
  *
  * @mcp destructive
  */
@@ -3957,20 +4653,20 @@ export const upsertItemInspectionDocumentAssignment = defineServiceFn({
     usage: z.literal("Receipt"),
     inspectionDocumentId: z.string().optional()
   }),
-  permission: { create: "quality", update: "quality" },
+  permission: { "quality.inspectionPlans": "Edit" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.upsertItemInspectionDocumentAssignment(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpsert() as never
+        payload(ctx, input).withUser().forUpsert()
       )
     );
   }
 });
 
 /**
- * Get inspection documents
+ * List inspection plans; search by name, file name or part number.
  *
  * @mcp read
  */
@@ -3984,33 +4680,33 @@ export const getInspectionDocuments = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { view: "quality" },
+  permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
     return paged(
       ctx,
       await service.getInspectionDocuments(
         ctx.asCaller.supabase,
         ctx.company.id,
-        payload(ctx, input).build() as never
+        payload(ctx, input).build()
       )
     );
   }
 });
 
 /**
- * Get inspection documents for item
+ * List an item's inspection plan versions with their name, version and status.
  *
  * @mcp read
  */
 export const getInspectionDocumentsForItem = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { view: "quality" },
+  permission: "employee",
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionDocumentsForItem(
         ctx.asCaller.supabase,
-        input.itemId as never,
+        input.itemId,
         ctx.company.id
       )
     );
@@ -4018,19 +4714,19 @@ export const getInspectionDocumentsForItem = defineServiceFn({
 });
 
 /**
- * Get inspection document
+ * Return one inspection plan version with its model.
  *
  * @mcp read
  */
 export const getInspectionDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionDocument(
         ctx.asCaller.supabase,
-        input.id as never,
+        input.id,
         ctx.company.id
       )
     );
@@ -4038,7 +4734,12 @@ export const getInspectionDocument = defineServiceFn({
 });
 
 /**
- * Upsert inspection document
+ * Create an inspection plan, or change a Draft version when `id` is sent.
+ *
+ * @remarks
+ * Without `id`, creates version 0 of a plan for `partId`. With `id`, changes
+ * that version; only a Draft version is changed, and a locked one is
+ * refused.
  *
  * @mcp
  */
@@ -4046,7 +4747,6 @@ export const upsertInspectionDocument = defineServiceFn({
   input: z.looseObject({
     name: z.string().optional(),
     partId: z.string().min(1),
-    drawingNumber: z.string().optional(),
     pdfUrl: z.string().optional(),
     annotations: z.string().optional(),
     features: z.string().optional(),
@@ -4055,32 +4755,104 @@ export const upsertInspectionDocument = defineServiceFn({
     defaultPageWidth: z.number().optional(),
     defaultPageHeight: z.number().optional()
   }),
-  permission: { create: "quality", update: "quality" },
+  permission: { "quality.inspectionPlans": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.upsertInspectionDocument(
-        ctx.asCaller.supabase,
-        payload(ctx, input).forUpsert() as never
-      )
+    const upserted = await service.upsertInspectionDocument(
+      ctx.asCaller.supabase,
+      payload(ctx, input).forUpsert()
     );
+    // The update matches only a Draft version.
+    if (input.id && !upserted.error && !upserted.data) {
+      return service.inspectionDocumentWriteRefusal(ctx, input.id);
+    }
+    return unwrap(ctx, upserted);
   }
 });
 
 /**
- * Delete inspection document
+ * Delete one version of an inspection plan.
+ *
+ * @remarks
+ * Refused when a lot was inspected against the version: publishing a new
+ * version archives it instead.
+ * Deleting the first version makes its lowest remaining version the plan's
+ * first, so the other versions stay one plan. The drawing file is removed
+ * only when no other version holds it.
  *
  * @mcp destructive
  */
 export const deleteInspectionDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { delete: "quality" },
+  permission: { "quality.inspectionPlans": "Full" },
   async run(ctx, input) {
+    const deleting = await Result.tryPromise({
+      try: () =>
+        service.deleteInspectionDocument(
+          ctx.asSystem.pg,
+          input.id,
+          ctx.company.id
+        ),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to delete inspection plan",
+          cause
+        })
+    });
+    if (deleting.isErr()) return deleting.error;
+    const deleted = deleting.value;
+    if (!deleted) {
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
+    }
+    if ("refused" in deleted)
+      return new RuleRefusal({ message: deleted.refused });
+    if (deleted.storagePath) {
+      const removed = await storage(ctx.asSystem.supabase)
+        .company(ctx.company.id)
+        .remove([deleted.storagePath]);
+      if (removed.error) {
+        logger.error("Failed to remove an inspection plan drawing", {
+          companyId: ctx.company.id,
+          storagePath: deleted.storagePath,
+          error: removed.error
+        });
+      }
+    }
+    return { id: input.id };
+  }
+});
+
+/**
+ * Get the versions of an inspection plan
+ *
+ * @remarks
+ * Every version of the plan the id belongs to, newest first, with its status.
+ *
+ * @mcp read
+ */
+export const getInspectionDocumentVersions = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: { "quality.inspectionPlans": "View" },
+  async run(ctx, input) {
+    const plan = await ctx.asCaller.supabase
+      .from("inspectionDocument")
+      .select("id, rootInspectionDocumentId")
+      .eq("id", input.id)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (plan.error) {
+      return new InternalFailure({
+        message: "Failed to load the inspection plan",
+        cause: plan.error
+      });
+    }
+    if (!plan.data) {
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
+    }
     return unwrap(
       ctx,
-      await service.deleteInspectionDocument(
+      await service.getInspectionDocumentVersions(
         ctx.asCaller.supabase,
-        input.id as never,
+        plan.data,
         ctx.company.id
       )
     );
@@ -4088,93 +4860,179 @@ export const deleteInspectionDocument = defineServiceFn({
 });
 
 /**
- * Get inspection features
+ * Create a new version of an inspection plan
+ *
+ * @remarks
+ * Copies the version `copyFromId` (its characteristics, balloons, parameters,
+ * sampling default, drawing and model) into a new Draft numbered one past the
+ * plan's highest version. Only a Draft can be edited, so a change to an Active
+ * plan starts here; publish the Draft to use it.
+ *
+ * @mcp
+ */
+export const createInspectionDocumentVersion = defineServiceFn({
+  input: z.object({ copyFromId: z.string() }),
+  permission: { "quality.inspectionPlans": "Create" },
+  async run(ctx, input) {
+    const copied = await Result.tryPromise({
+      try: () =>
+        service.copyInspectionDocumentAsVersion(ctx.asSystem.pg, {
+          copyFromId: input.copyFromId,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to create a new version",
+          cause
+        })
+    });
+    if (copied.isErr()) return copied.error;
+    const created = copied.value;
+    if (!created) {
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
+    }
+    return created;
+  }
+});
+
+/**
+ * Publish a version of an inspection plan
+ *
+ * @remarks
+ * Makes the version Active and archives the version that was Active. Item
+ * receipt assignments and method operations that name another version of the
+ * plan move to this one, so the next receipt and new jobs inspect against it.
+ * Job operations already made and existing inspections keep their version.
+ *
+ * @mcp
+ */
+export const activateInspectionDocumentVersion = defineServiceFn({
+  input: z.object({ id: z.string() }),
+  permission: { "quality.inspectionPlans": "Edit" },
+  async run(ctx, input) {
+    const activating = await Result.tryPromise({
+      try: () =>
+        service.activateInspectionDocumentVersion(ctx.asSystem.pg, {
+          id: input.id,
+          companyId: ctx.company.id,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({ message: "Failed to publish the version", cause })
+    });
+    if (activating.isErr()) return activating.error;
+    const activated = activating.value;
+    if (!activated) {
+      return new NotFoundRefusal({ message: "Inspection plan not found" });
+    }
+    return activated;
+  }
+});
+
+/**
+ * List an inspection plan version's characteristics, each with its balloon id.
  *
  * @mcp read
  */
 export const getInspectionFeatures = defineServiceFn({
   input: z.looseObject({ inspectionDocumentId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionFeatures(
         ctx.asCaller.supabase,
-        input.inspectionDocumentId as never
+        input.inspectionDocumentId
       )
     );
   }
 });
 
 /**
- * Get balloons
+ * List the balloons placed on an inspection plan version's drawing, oldest first.
  *
  * @mcp read
  */
 export const getBalloons = defineServiceFn({
   input: z.looseObject({ inspectionDocumentId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspectionPlans": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getBalloons(
         ctx.asCaller.supabase,
-        input.inspectionDocumentId as never
+        input.inspectionDocumentId
       )
     );
   }
 });
 
 /**
- * Get inspection plan
+ * Return an inspection plan version's characteristics with their tolerance, unit and balloon position.
  *
  * @mcp read
  */
 export const getInspectionPlan = defineServiceFn({
   input: z.looseObject({ inspectionDocumentId: z.string() }),
-  permission: { view: "quality" },
+  permission: { "quality.inspections": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,
       await service.getInspectionPlan(
         ctx.asCaller.supabase,
-        input.inspectionDocumentId as never
+        input.inspectionDocumentId
       )
     );
   }
 });
 
 /**
- * Update inspection document sampling
+ * Set the default sampling rule of a Draft inspection plan.
+ *
+ * @remarks
+ * Only the values the plan type uses are kept, the others are
+ * cleared. A null plan type clears the rule (every characteristic without its
+ * own rule is inspected in full).
+ *
+ * @param samplingSampleSize - First only: how many parts to inspect; left out, 1.
+ * @param samplingPercentage - Percentage only: the share of the lot to inspect; left out, 100.
+ * @param samplingAql - AQL only; left out, 1.0.
+ * @param samplingInspectionLevel - AQL only; left out, II.
+ * @param samplingSeverity - AQL only; left out, Normal.
  *
  * @mcp
  */
 export const updateInspectionDocumentSampling = defineServiceFn({
   input: z.looseObject({
-    samplingPlanType: z.enum(["All", "First", "Percentage", "AQL"]).nullable(),
-    samplingSampleSize: z.number().int().gt(0).nullable(),
-    samplingPercentage: z.number().max(100).gt(0).nullable(),
-    samplingAql: z.number().gt(0).nullable(),
-    samplingInspectionLevel: z
-      .enum(["I", "II", "III", "S1", "S2", "S3", "S4"])
-      .nullable(),
-    samplingSeverity: z.enum(["Normal", "Tightened", "Reduced"]).nullable(),
+    ...inspectionDocumentSamplingValidator.shape,
     inspectionDocumentId: z.string()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.inspectionPlans": "Edit" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.updateInspectionDocumentSampling(
-        ctx.asCaller.supabase,
-        payload(ctx, input).withUser().forUpdate() as never
-      )
+    const updated = await service.updateInspectionDocumentSampling(
+      ctx.asCaller.supabase,
+      payload(ctx, input).withUser().forUpdate()
     );
+    // The update matches only a Draft version.
+    if (updated.error?.code === NOT_APPLIED_CODE) {
+      return service.inspectionDocumentWriteRefusal(
+        ctx,
+        input.inspectionDocumentId
+      );
+    }
+    return unwrap(ctx, updated);
   }
 });
 
 /**
- * Save inspection document atomic
+ * Save an inspection plan version's characteristics and balloons as create, update and delete sets.
+ *
+ * @remarks
+ * `features` and `balloons` each carry `create`, `update` and `delete`
+ * lists, applied together in one save. Refused unless the version is a
+ * Draft: an Active or Archived version needs a new version first. A
+ * characteristic's gauge type must be the company's.
  *
  * @mcp
  */
@@ -4188,13 +5046,19 @@ export const saveInspectionDocumentAtomic = defineServiceFn({
     features: z.unknown(),
     balloons: z.unknown()
   }),
-  permission: { update: "quality" },
+  permission: { "quality.inspectionPlans": "Edit" },
   async run(ctx, input) {
+    const locked = await service.inspectionDocumentLockRefusal(
+      ctx,
+      input.inspectionDocumentId
+    );
+    if (locked) return locked;
+
     return unwrap(
       ctx,
       await service.saveInspectionDocumentAtomic(
         ctx.asCaller.supabase,
-        payload(ctx, input).withUser().build() as never
+        payload(ctx, input).withUser().build()
       )
     );
   }

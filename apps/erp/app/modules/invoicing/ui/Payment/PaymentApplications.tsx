@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import {
   Card,
   CardContent,
@@ -15,11 +16,11 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { round, SCALE_FORMAT } from "@carbon/utils";
+import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { DateTime, Hyperlink } from "~/components";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
 import { path } from "~/utils/path";
 import {
   aggregateApplications,
@@ -29,6 +30,8 @@ import {
 
 type PaymentApplicationsProps = {
   isRefund?: boolean;
+  isDepositRefund?: boolean;
+  isDeposit?: boolean;
   // An employee payee: every target is a reimbursement.
   isReimbursement?: boolean;
   applications: PaymentApplication[];
@@ -53,6 +56,11 @@ function invoiceLabel(a: PaymentApplication) {
       | null;
     targetSalesInvoiceId?: string | null;
     targetPurchaseInvoiceId?: string | null;
+    targetPaymentId?: string | null;
+    targetPayment?:
+      | { paymentId?: string | null }
+      | { paymentId?: string | null }[]
+      | null;
     targetMemoId?: string | null;
     targetMemo?:
       | { memoId?: string | null }
@@ -75,6 +83,10 @@ function invoiceLabel(a: PaymentApplication) {
     (Array.isArray(rec.targetReimbursement)
       ? rec.targetReimbursement[0]?.reimbursementId
       : rec.targetReimbursement?.reimbursementId) ??
+    (Array.isArray(rec.targetPayment)
+      ? rec.targetPayment[0]?.paymentId
+      : rec.targetPayment?.paymentId) ??
+    rec.targetPaymentId ??
     rec.targetSalesInvoiceId ??
     rec.targetPurchaseInvoiceId ??
     rec.targetMemoId ??
@@ -84,14 +96,14 @@ function invoiceLabel(a: PaymentApplication) {
 
 const PaymentApplications = ({
   isRefund = false,
+  isDepositRefund = false,
+  isDeposit = false,
   isReimbursement = false,
   applications: splits,
   paymentCurrency,
   baseCurrency,
   paymentTotal
 }: PaymentApplicationsProps) => {
-  const currencyFormatter = useCurrencyFormatter({ currency: baseCurrency });
-  const documentFormatter = useCurrencyFormatter({ currency: paymentCurrency });
   const applications = aggregateApplications(splits);
   const rateFormatter = useNumberFormatter(SCALE_FORMAT);
 
@@ -106,13 +118,14 @@ const PaymentApplications = ({
   // currency at rate 1 — the common case — so they appear only when one isn't.
   const isForeign = paymentCurrency !== baseCurrency;
   const hasFx =
-    isForeign ||
-    applications.some(
-      (a) =>
-        Number(a.targetExchangeRate) !== 1 ||
-        a.sourceRates.some((rate) => rate !== 1) ||
-        Number(a.fxGainLossAmount ?? 0) !== 0
-    );
+    !isDepositRefund &&
+    (isForeign ||
+      applications.some(
+        (a) =>
+          Number(a.targetExchangeRate) !== 1 ||
+          a.sourceRates.some((rate) => rate !== 1) ||
+          Number(a.fxGainLossAmount ?? 0) !== 0
+      ));
   const columnCount = 3 + (hasAdjustments ? 2 : 0) + (hasFx ? 3 : 0);
 
   return (
@@ -127,7 +140,9 @@ const PaymentApplications = ({
           <Thead>
             <Tr className="[&>th]:whitespace-nowrap">
               <Th>
-                {isReimbursement ? (
+                {isDepositRefund ? (
+                  <Trans>Payment</Trans>
+                ) : isReimbursement ? (
                   <Trans>Reimbursement</Trans>
                 ) : isRefund ? (
                   <Trans>Memo</Trans>
@@ -173,7 +188,17 @@ const PaymentApplications = ({
                   colSpan={columnCount}
                   className="text-center text-muted-foreground"
                 >
-                  <Trans>No applications. Payment will be on-account.</Trans>
+                  {isDepositRefund ? (
+                    <Trans>
+                      Posting refunds the advances held for this document.
+                    </Trans>
+                  ) : isDeposit ? (
+                    <Trans>
+                      Unapplied cash is held as an advance for this document.
+                    </Trans>
+                  ) : (
+                    <Trans>No applications. Payment will be on-account.</Trans>
+                  )}
                 </Td>
               </Tr>
             ) : (
@@ -196,6 +221,10 @@ const PaymentApplications = ({
                       <Hyperlink to={path.to.memo(a.targetMemoId)}>
                         {invoiceLabel(a)}
                       </Hyperlink>
+                    ) : a.targetPaymentId ? (
+                      <Hyperlink to={path.to.payment(a.targetPaymentId)}>
+                        {invoiceLabel(a)}
+                      </Hyperlink>
                     ) : a.targetReimbursementId ? (
                       <Hyperlink
                         to={path.to.reimbursement(a.targetReimbursementId)}
@@ -210,20 +239,32 @@ const PaymentApplications = ({
                     <DateTime value={a.appliedDate} variant="date" />
                   </Td>
                   <Td className="text-right tabular-nums">
-                    {currencyFormatter.format(Number(a.appliedAmount))}
+                    <Money
+                      value={Number(a.appliedAmount)}
+                      currency={baseCurrency}
+                    />
                     {isForeign && (
                       <div className="text-xs text-muted-foreground">
-                        {documentFormatter.format(Number(a.sourceAmount ?? 0))}
+                        <Money
+                          value={Number(a.sourceAmount ?? 0)}
+                          currency={paymentCurrency}
+                        />
                       </div>
                     )}
                   </Td>
                   {hasAdjustments && (
                     <>
                       <Td className="text-right tabular-nums">
-                        {currencyFormatter.format(Number(a.discountAmount))}
+                        <Money
+                          value={Number(a.discountAmount)}
+                          currency={baseCurrency}
+                        />
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {currencyFormatter.format(Number(a.writeOffAmount))}
+                        <Money
+                          value={Number(a.writeOffAmount)}
+                          currency={baseCurrency}
+                        />
                       </Td>
                     </>
                   )}
@@ -238,9 +279,10 @@ const PaymentApplications = ({
                           .join(" / ")}
                       </Td>
                       <Td className="text-right tabular-nums">
-                        {currencyFormatter.format(
-                          Number(a.fxGainLossAmount ?? 0)
-                        )}
+                        <Money
+                          value={Number(a.fxGainLossAmount ?? 0)}
+                          currency={baseCurrency}
+                        />
                       </Td>
                     </>
                   )}
@@ -256,15 +298,24 @@ const PaymentApplications = ({
                 </Td>
                 <Td />
                 <Td className="text-right tabular-nums font-semibold">
-                  {currencyFormatter.format(total("appliedAmount"))}
+                  <Money
+                    value={total("appliedAmount")}
+                    currency={baseCurrency}
+                  />
                 </Td>
                 {hasAdjustments && (
                   <>
                     <Td className="text-right tabular-nums font-semibold">
-                      {currencyFormatter.format(total("discountAmount"))}
+                      <Money
+                        value={total("discountAmount")}
+                        currency={baseCurrency}
+                      />
                     </Td>
                     <Td className="text-right tabular-nums font-semibold">
-                      {currencyFormatter.format(total("writeOffAmount"))}
+                      <Money
+                        value={total("writeOffAmount")}
+                        currency={baseCurrency}
+                      />
                     </Td>
                   </>
                 )}
@@ -276,7 +327,7 @@ const PaymentApplications = ({
                 </Td>
                 <Td />
                 <Td className="text-right tabular-nums">
-                  {documentFormatter.format(unapplied)}
+                  <Money value={unapplied} currency={paymentCurrency} />
                 </Td>
                 {columnCount > 3 && <Td colSpan={columnCount - 3} />}
               </Tr>

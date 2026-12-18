@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
+import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useSearchParams } from "react-router";
 import { useUser } from "~/hooks";
@@ -15,9 +15,7 @@ import { setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await requirePermissions(request, {
-    create: "inventory"
-  });
+  await authorize(request, { "inventory.storageUnits": "Create" });
 
   return null;
 }
@@ -26,7 +24,7 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(storageUnitValidator).request(args);
   if ("invalid" in input) return input.invalid;
   const { id: _, ...storageUnit } = input.data;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.inventory.createStorageUnit({
     ...storageUnit,
     customFields: input.formData && setCustomFields(input.formData)
@@ -40,7 +38,7 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function NewStorageUnitRoute() {
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
   const [searchParams] = useSearchParams();
   const { defaults } = useUser();
   const locationId =
@@ -52,14 +50,16 @@ export default function NewStorageUnitRoute() {
     locationId,
     parentId,
     storageTypeIds: [],
-    nonNettable: false
+    nonNettable: false,
+    kitRack: false
   };
 
   return (
     <StorageUnitForm
       initialValues={initialValues}
       locationId={locationId}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

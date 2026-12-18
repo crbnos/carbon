@@ -22,12 +22,12 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { round } from "@carbon/database/precision";
 import {
   estimateAtCompletion,
-  round,
   selectRowsToBill,
   sumSubtree
-} from "@carbon/utils";
+} from "@carbon/utils/project-billing";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type RawBuilder, sql } from "kysely";
 import { requireEntitlement } from "../entitlements.server";

@@ -15,11 +15,11 @@
   "sideEffects": false,
   "scripts": {
     "clean": "rimraf .turbo node_modules",
-    "lint": "biome lint --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@carbon/logger": "workspace:*",
     "@carbon/utils": "workspace:*",
     "@openfeature/core": "catalog:",
     "@openfeature/flagd-core": "catalog:",
@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@carbon/config": "workspace:*",
-    "@types/node": "20.19.39",
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

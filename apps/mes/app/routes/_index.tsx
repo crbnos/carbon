@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { requireAuthSession } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { LoaderFunctionArgs } from "react-router";
-import { path } from "~/utils/path";
+import { path } from "#/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireAuthSession(request);

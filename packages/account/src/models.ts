@@ -5,8 +5,10 @@
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
-// The panes of the account settings modal. `?account=<tab>` on any URL of an
-// app that mounts the modal opens it there.
+/**
+ * The panes of the account settings modal. `?account=<tab>` on any URL of an
+ * app that mounts the modal opens it there.
+ */
 export const accountSettingsTabs = [
   "profile",
   "appearance",

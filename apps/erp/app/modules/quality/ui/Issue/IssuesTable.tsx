@@ -43,7 +43,7 @@ import { path } from "~/utils/path";
 import {
   nonConformancePriority,
   nonConformanceSource,
-  nonConformanceStatus
+  nonConformanceStatuses
 } from "../../quality.models";
 import type { Issue } from "../../types";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
@@ -76,11 +76,11 @@ const IssuesTable = memo((props: IssuesTableProps) => {
         header: t`Name`,
         cell: ({ row }) => (
           <Hyperlink to={path.to.issue(row.original.id!)}>
-            <div className="flex flex-col gap-0">
-              <span className="text-sm font-medium">
+            <div className="flex min-w-0 flex-col gap-0">
+              <span className="truncate text-sm font-medium">
                 {row.original.nonConformanceId}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="truncate text-xs text-muted-foreground">
                 {row.original.name}
               </span>
             </div>
@@ -101,7 +101,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
           icon: <LuCircleGauge />,
           filter: {
             type: "static",
-            options: nonConformanceStatus.map((status) => ({
+            options: nonConformanceStatuses.map((status) => ({
               label: status,
               value: status
             }))
@@ -329,7 +329,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.can("update", "quality")}
+            disabled={!permissions.has({ "quality.issues": "Edit" })}
             onClick={() => {
               navigate(`${path.to.issue(row.id!)}`);
             }}
@@ -340,7 +340,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "quality")}
+            disabled={!permissions.has({ "quality.issues": "Full" })}
             onClick={() => {
               flushSync(() => {
                 setSelectedIssue(row);
@@ -365,7 +365,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
         columns={columns}
         count={count}
         primaryAction={
-          permissions.can("create", "quality") && (
+          permissions.has({ "quality.issues": "Create" }) && (
             <New label={t`Issue`} to={path.to.newIssue} />
           )
         }
@@ -374,18 +374,12 @@ const IssuesTable = memo((props: IssuesTableProps) => {
         table="nonConformance"
         withSavedView
       />
-      {deleteDisclosure.isOpen && selectedIssue && (
+      {selectedIssue && (
         <ConfirmDelete
           action={path.to.deleteIssue(selectedIssue.id!)}
-          isOpen
-          onCancel={() => {
-            setSelectedIssue(null);
-            deleteDisclosure.onClose();
-          }}
-          onSubmit={() => {
-            setSelectedIssue(null);
-            deleteDisclosure.onClose();
-          }}
+          isOpen={deleteDisclosure.isOpen}
+          onCancel={deleteDisclosure.onClose}
+          onSubmit={deleteDisclosure.onClose}
           name={selectedIssue.name ?? "issue"}
           text={t`Are you sure you want to delete this issue?`}
         />

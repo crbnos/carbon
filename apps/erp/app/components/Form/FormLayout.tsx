@@ -8,7 +8,8 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  cn
+  cn,
+  Label
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -59,6 +60,25 @@ export function FormGroup({
         {children}
       </div>
     </section>
+  );
+}
+
+/** A boxed group of a form: a label, then its fields in a three-column
+ *  grid. */
+export function FormSection({
+  title,
+  children
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="w-full border border-border rounded-md shadow-sm p-4 flex flex-col gap-4">
+      <Label>{title}</Label>
+      <div className="grid w-full gap-x-8 gap-y-4 grid-cols-1 lg:grid-cols-3">
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -184,12 +204,12 @@ export function FormStepButtons<Id extends string>({
 
   // A refused save names fields: open the first step that holds one. Only a
   // new set of errors moves the form, not a step change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reacts to the errors alone
   useEffect(() => {
     const failing = steps.find((step) =>
       step.fields.some((name) => Boolean(fieldErrors[name]))
     );
     if (failing && failing.id !== current) onStepChange(failing.id);
+    // oxlint-disable-next-line react/exhaustive-deps -- reacts to the errors alone
   }, [fieldErrors]);
 
   const next = async () => {

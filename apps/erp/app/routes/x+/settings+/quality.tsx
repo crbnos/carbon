@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { fetchAllFromTable } from "@carbon/database";
 import {
   Hidden,
   Input,
@@ -22,14 +22,11 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  HStack,
   Label,
   ScrollArea,
-  Switch,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
@@ -39,9 +36,13 @@ import { z } from "zod";
 import { Users } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import { settingsToggle } from "~/modules/settings/settings.models";
-import { getCompanySettings } from "~/modules/settings/settings.service";
+import { GoodsInStorageCard } from "~/modules/settings/ui/Quality";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -66,11 +67,31 @@ const samplingStandardValidator = z.object({
 });
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { api, client, companyId } = await authorize(request, {
+    "settings.quality": "View"
   });
 
-  const companySettings = await getCompanySettings(client, companyId);
+  const [companySettings, locations, storageUnits] = await Promise.all([
+    api.settings.getCompanySettings({}),
+    client
+      .from("location")
+      .select(
+        "id, name, inspectionStorageUnitId, rejectedStorageUnitId, inspectionStorageUnit:storageUnit!location_inspectionStorageUnitId_fkey(name, active), rejectedStorageUnit:storageUnit!location_rejectedStorageUnitId_fkey(name, active)"
+      )
+      .eq("companyId", companyId)
+      .order("name"),
+    fetchAllFromTable<{ id: string; name: string; locationId: string }>(
+      client,
+      "storageUnit",
+      "id, name, locationId",
+      (query) =>
+        query
+          .eq("companyId", companyId)
+          .eq("active", true)
+          .order("name")
+          .order("id")
+    )
+  ]);
 
   if (!companySettings.data)
     throw redirect(
@@ -80,31 +101,73 @@ export async function loader({ request }: LoaderFunctionArgs) {
         error(companySettings.error, "Failed to get company settings")
       )
     );
-  return { companySettings: companySettings.data };
+
+  // A failed list read would render as "no locations / storage units", which
+  // reads as a clean company: refuse the page instead.
+  const failedRead = locations.error ?? storageUnits.error;
+  if (failedRead) {
+    throw redirect(
+      path.to.settings,
+      await flash(
+        request,
+        error(failedRead, "Failed to load goods-in storage settings")
+      )
+    );
+  }
+
+  return {
+    companySettings: companySettings.data,
+    locations: locations.data ?? [],
+    storageUnits: storageUnits.data ?? []
+  };
 }
 
 // One form per card, told apart by its intent: each becomes the fields of
 // `settings.quality.update` it saves (the operation drops `intent`).
 const qualitySettingsForm = z.discriminatedUnion("intent", [
   settingsToggle("enforceInspectionFourEyes", "enforceInspectionFourEyes"),
+  settingsToggle("holdUnitsWithOpenIssues", "holdUnitsWithOpenIssues"),
   samplingStandardValidator,
   dashboardValidator,
   gaugeCalibrationValidator.transform((form) => ({
     gaugeCalibrationExpiredNotificationGroup:
       form.gaugeCalibrationExpiredNotificationGroup ?? []
-  }))
+  })),
+  z
+    .object({
+      intent: z.literal("setLocationGoodsInStorage"),
+      locationId: z.string().min(1, { message: "Location is required" }),
+      inspectionStorageUnitId: z
+        .string()
+        .optional()
+        .transform((id) => (id === undefined ? undefined : id || null)),
+      rejectedStorageUnitId: z
+        .string()
+        .optional()
+        .transform((id) => (id === undefined ? undefined : id || null))
+    })
+    .transform(
+      ({ locationId, inspectionStorageUnitId, rejectedStorageUnitId }) => ({
+        locationGoodsInStorage: {
+          locationId,
+          inspectionStorageUnitId,
+          rejectedStorageUnitId
+        }
+      })
+    )
 ]);
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(qualitySettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updateQualitySettings(input.data);
 }
 
 export default function QualitySettingsRoute() {
   const { t } = useLingui();
-  const { companySettings } = useLoaderData<typeof loader>();
+  const { companySettings, locations, storageUnits } =
+    useLoaderData<typeof loader>();
   const fetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       if (!data) return;
@@ -130,6 +193,31 @@ export default function QualitySettingsRoute() {
     "enforceInspectionFourEyes",
     (companySettings as { enforceInspectionFourEyes?: boolean })
       .enforceInspectionFourEyes ?? false
+  );
+
+  const holdFetcher = useAction<typeof action>({
+    onSuccess: ({ data }) => {
+      if (data?.holdUnitsWithOpenIssues === undefined) return;
+      toast.success(
+        data.holdUnitsWithOpenIssues
+          ? t`Units with an open issue are now on hold`
+          : t`Open issues no longer stop work`
+      );
+    }
+  });
+  const holdEnabled = useSavedToggle(
+    holdFetcher,
+    "holdUnitsWithOpenIssues",
+    companySettings.holdUnitsWithOpenIssues ?? false
+  );
+  const handleHoldToggle = useCallback(
+    (checked: boolean) => {
+      holdFetcher.submit(
+        { intent: "holdUnitsWithOpenIssues", enabled: checked.toString() },
+        { method: "POST" }
+      );
+    },
+    [holdFetcher]
   );
 
   const handleFourEyesToggle = useCallback(
@@ -254,52 +342,44 @@ export default function QualitySettingsRoute() {
         </Card>
 
         <SettingsSectionHeader>
+          <Trans>Issues</Trans>
+        </SettingsSectionHeader>
+
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Hold units with an open issue`}
+            description={
+              <Trans>
+                Shop floor work stops on a serial unit while an issue linked to
+                it is open.
+              </Trans>
+            }
+            help={t`Units marked Scrap or Return to Supplier stay blocked after the issue closes.`}
+            checked={holdEnabled}
+            onCheckedChange={handleHoldToggle}
+            disabled={holdFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
+
+        <SettingsSectionHeader>
           <Trans>Inspections</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Inspections: Require Different Inspector</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Require a different inspector`}
+            description={
               <Trans>
-                Warn when the person inspecting an inbound item is the same
+                Warns when the person inspecting an incoming item is the same
                 person who received it.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {fourEyesEnabled ? (
-                    <Trans>A different inspector is required</Trans>
-                  ) : (
-                    <Trans>The same person may inspect</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {fourEyesEnabled ? (
-                    <Trans>
-                      Inspecting an item you received shows a warning.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to warn when the inspector also received the item.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Inspections: Require Different Inspector`}
-                checked={fourEyesEnabled}
-                onCheckedChange={handleFourEyesToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            checked={fourEyesEnabled}
+            onCheckedChange={handleFourEyesToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
+        <GoodsInStorageCard locations={locations} storageUnits={storageUnits} />
         <Card>
           <ValidatedForm
             method="post"

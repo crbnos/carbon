@@ -105,14 +105,14 @@ const ChangeNoticesTable = memo(
           header: t`Change Notice`,
           cell: ({ row }) => (
             <Hyperlink to={path.to.changeNotice(row.original.id!)}>
-              <div className="flex flex-col gap-0">
-                <span className="text-sm font-medium">
+              <div className="flex min-w-0 flex-col gap-0">
+                <span className="truncate text-sm font-medium">
                   <Highlight
                     text={row.original.changeOrderId}
                     ranges={searchMatches(row.original.changeOrderId, search)}
                   />
                 </span>
-                <span className="text-xs text-muted-foreground">
+                <span className="truncate text-xs text-muted-foreground">
                   <Highlight
                     text={row.original.name}
                     ranges={searchMatches(row.original.name, search)}
@@ -316,7 +316,7 @@ const ChangeNoticesTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.can("update", "parts")}
+              disabled={!permissions.has({ "parts.changeNotices": "Edit" })}
               onClick={() => {
                 navigate(path.to.changeNotice(row.id!));
               }}
@@ -327,7 +327,7 @@ const ChangeNoticesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.can("delete", "parts")}
+              disabled={!permissions.has({ "parts.changeNotices": "Full" })}
               onClick={() => {
                 flushSync(() => {
                   setSelectedChangeNotice(row);
@@ -352,7 +352,7 @@ const ChangeNoticesTable = memo(
           columns={columns}
           count={count}
           primaryAction={
-            permissions.can("create", "parts") && (
+            permissions.has({ "parts.changeNotices": "Create" }) && (
               <New label={t`Change Notice`} to={path.to.newChangeNotice} />
             )
           }
@@ -365,18 +365,12 @@ const ChangeNoticesTable = memo(
           table="changeOrder"
           withSavedView
         />
-        {deleteDisclosure.isOpen && selectedChangeNotice && (
+        {selectedChangeNotice && (
           <ConfirmDelete
             action={path.to.deleteChangeNotice(selectedChangeNotice.id!)}
-            isOpen
-            onCancel={() => {
-              setSelectedChangeNotice(null);
-              deleteDisclosure.onClose();
-            }}
-            onSubmit={() => {
-              setSelectedChangeNotice(null);
-              deleteDisclosure.onClose();
-            }}
+            isOpen={deleteDisclosure.isOpen}
+            onCancel={deleteDisclosure.onClose}
+            onSubmit={deleteDisclosure.onClose}
             name={selectedChangeNotice.name ?? "change notice"}
             text={t`Are you sure you want to delete this change notice?`}
           />

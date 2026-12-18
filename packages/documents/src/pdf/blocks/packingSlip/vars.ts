@@ -2,10 +2,18 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils";
 import type { MergeToken, RowVars } from "../../../template";
-import { addressVars, companyVars, str } from "../textVars";
-import type { PackingSlipData, PackingSlipRentalUnit } from "./types";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../../../utils/formats";
+import { formatLinePartNumber } from "../../../utils/part-number";
+import { addressVars, companyVars, linePartNumberVars, str } from "../textVars";
+import type {
+  PackingSlipData,
+  PackingSlipRentalUnit,
+  PackingSlipTrackedEntity
+} from "./types";
 
 /** Merge-field variable map for a Packing Slip. */
 export function buildPackingSlipVars(
@@ -20,7 +28,7 @@ export function buildPackingSlipVars(
     | "shippingMethod"
     | "paymentTerm"
     | "company"
-    | "locale"
+    | "formats"
   >
 ): Record<MergeToken<"packingSlip">, string> {
   const s = data.shipment;
@@ -31,7 +39,7 @@ export function buildPackingSlipVars(
   return {
     "shipment.number": str(s?.shipmentId),
     "shipment.trackingNumber": str(s?.trackingNumber),
-    "shipment.date": formatDate(s?.postingDate, undefined, data.locale),
+    "shipment.date": formatDocumentDate(s?.postingDate, data.formats),
     "shipment.sourceDocument": hasSource ? str(data.sourceDocument) : "",
     "shipment.sourceDocumentId": hasSource ? str(data.sourceDocumentId) : "",
     "shipment.customerReference": str(data.customerReference),
@@ -52,32 +60,69 @@ export function buildPackingSlipVars(
 }
 
 /**
- * The serial cell prints once per tracked
- * entity, and the table passes each id as `line.serialBatch`; elsewhere in the
- * row `{line.serialBatch}` lists them all.
+ * The serial cell prints once per tracked entity with that entity's variables
+ * (`buildPackingSlipEntityVars`); elsewhere in the row they list every entity.
  */
 export function buildPackingSlipLineVars(
   line: PackingSlipData["shipmentLines"][number],
-  serialBatch: string[]
+  entities: PackingSlipTrackedEntity[],
+  data: Pick<PackingSlipData, "partNumberDisplayDraft" | "formats">
 ): RowVars<"packingSlip", "line"> {
+  const parts = {
+    ours: line.itemReadableId,
+    theirs: line.customerPartId,
+    theirsRevision: line.customerPartRevision
+  };
   return {
-    "line.item": str(line.itemReadableId),
+    // The part numbers per the line's display choice.
+    "line.item": formatLinePartNumber(
+      "packingSlip",
+      parts,
+      line.partNumberDisplay,
+      data.partNumberDisplayDraft
+    ),
+    ...linePartNumberVars(parts),
     "line.description": str(line.description),
-    "line.shippedQuantity": str(line.shippedQuantity),
-    "line.orderQuantity": str(line.orderQuantity),
+    "line.shippedQuantity": formatDocumentQuantity(
+      line.shippedQuantity,
+      data.formats
+    ),
+    "line.orderQuantity": formatDocumentQuantity(
+      line.orderQuantity,
+      data.formats
+    ),
     "line.unit": str(line.unitOfMeasure),
-    "line.serialBatch": serialBatch.join(", ")
+    "line.serialBatch": entities.map((e) => e.serialBatch).join(", "),
+    "line.trackedEntityId": entities.map((e) => e.id).join(", ")
+  };
+}
+
+export function buildPackingSlipEntityVars(
+  entity: PackingSlipTrackedEntity
+): Pick<
+  RowVars<"packingSlip", "line">,
+  "line.serialBatch" | "line.trackedEntityId"
+> {
+  return {
+    "line.serialBatch": entity.serialBatch,
+    "line.trackedEntityId": entity.id
   };
 }
 
 /** One unit per row. */
 export function buildPackingSlipRentalUnitVars(
-  unit: PackingSlipRentalUnit
+  unit: PackingSlipRentalUnit,
+  { formats }: Pick<PackingSlipData, "formats">
 ): RowVars<"packingSlip", "unit"> {
   return {
     "unit.name": str(unit.name),
     "unit.assetId": str(unit.assetReadableId),
-    "unit.quantity": unit.quantity ?? "1",
+    "unit.quantity": [
+      formatDocumentQuantity(unit.quantity ?? 1, formats),
+      unit.unitOfMeasure
+    ]
+      .filter(Boolean)
+      .join(" "),
     "unit.serial": str(unit.serialNumber)
   };
 }

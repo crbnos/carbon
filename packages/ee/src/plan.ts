@@ -2,7 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { Edition, isInternalEmail, Plan } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
+import { Edition, Plan } from "@carbon/utils/types";
 import type { IntegrationID } from "./index";
 
 /**

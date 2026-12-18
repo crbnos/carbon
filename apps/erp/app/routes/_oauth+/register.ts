@@ -6,7 +6,7 @@ import { hashOAuthSecret } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { Ratelimit, redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { getClientIp } from "@carbon/utils";
+import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
 import { isAllowedRedirectUri, supportedScope } from "~/services/oauth.server";
@@ -147,10 +147,9 @@ export async function action({ request }: ActionFunctionArgs) {
   ]);
 
   if (insertResult.error) {
-    logger.error(
-      "[OAuth Register] Failed to create client:",
-      insertResult.error
-    );
+    logger.error("Failed to create the OAuth client", {
+      error: insertResult.error
+    });
     return jsonResponse(
       { error: "server_error", error_description: "Failed to register client" },
       500

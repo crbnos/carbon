@@ -7,10 +7,12 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { getPostgresClient, getProcessPool } from "@carbon/database/client";
+import { classify } from "@carbon/database/database-error";
 import {
   countedProcessorFee,
   processorFeeAccount
 } from "@carbon/database/payment-processor-fee";
+import { Result } from "@carbon/database/postgrest";
 import { getLogger } from "@carbon/logger";
 import type { ConnectInvoice } from "@carbon/stripe/connect.server";
 import {
@@ -18,9 +20,9 @@ import {
   getConnectInvoicePaymentDetails,
   toStripeAmount
 } from "@carbon/stripe/connect.server";
-import { datetime, isUniqueViolation } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { fromAbsolute, toCalendarDate } from "@internationalized/date";
-import { PostgresDriver, sql } from "kysely";
+import { sql } from "kysely";
 import { createMappingService } from "../accounting/index";
 
 const logger = getLogger("ee", "stripe-connect", "payments");
@@ -31,7 +33,7 @@ const SYSTEM_USER = "system";
 // Settlement replacement and the post-payment / void server functions run
 // their transactions on this client, over the process pool.
 const _pool = getProcessPool();
-const _db = getPostgresClient<KyselyDatabase>(_pool, PostgresDriver);
+const _db = getPostgresClient<KyselyDatabase>(_pool);
 
 export type StripeConnectPaymentResult =
   | { status: "recorded"; paymentId: string }
@@ -330,7 +332,7 @@ export async function recordStripeConnectPayment({
       // fixable-by-retry problem, so it warns and leaves it to manual
       // reconciliation rather than throwing.
       if (feeDetails.feeCurrency && feeDetails.feeCurrency !== currencyCode) {
-        logger.warn(
+        logger.warning(
           "Skipping Stripe fee journal line — no exchange rate was available to convert the fee into the invoice currency",
           {
             companyId,
@@ -419,27 +421,30 @@ export async function recordStripeConnectPayment({
     // is the first payment for the invoice), while the payment it created is
     // still an unsettled Draft that can be rolled back. Later top-up
     // payments deliberately allow duplicates — that's the whole point.
-    try {
-      await mappingService.link(
-        "payment",
-        paymentId,
-        INTEGRATION,
-        stripeInvoiceId,
-        {
-          metadata: mappingMetadata,
-          createdBy: SYSTEM_USER,
-          allowDuplicateExternalId: isTopUp
-        }
-      );
-    } catch (err) {
+    const linked = await Result.tryPromise({
+      try: () =>
+        mappingService.link(
+          "payment",
+          paymentId,
+          INTEGRATION,
+          stripeInvoiceId,
+          {
+            metadata: mappingMetadata,
+            createdBy: SYSTEM_USER,
+            allowDuplicateExternalId: isTopUp
+          }
+        ),
+      catch: (error) => error
+    });
+    if (linked.isErr()) {
       await serviceRole.from("payment").delete().eq("id", paymentId);
-      if (isUniqueViolation(err)) {
+      if (classify(linked.error)?.kind === "duplicate") {
         return {
           status: "skipped",
           reason: `Stripe invoice ${stripeInvoiceId} was recorded concurrently by another delivery`
         };
       }
-      throw err;
+      throw linked.error;
     }
   }
 
@@ -524,7 +529,7 @@ export async function recordStripeConnectPayment({
       return { status: "recorded", paymentId };
     }
   } else {
-    logger.warn(
+    logger.warning(
       "Stripe payment has no open invoice balance to settle; recording it as on-account credit",
       { companyId, carbonInvoiceId, paymentId }
     );

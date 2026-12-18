@@ -15,6 +15,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  useDisclosure,
   useShortcutKeyMap
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -27,7 +28,6 @@ import {
   LuLink,
   LuListOrdered,
   LuPackageMinus,
-  LuReceipt,
   LuTimer,
   LuTrash
 } from "react-icons/lu";
@@ -37,6 +37,7 @@ import { LinearIssueDialog } from "~/components/ActionTasks/Linear/IssueDialog";
 import { AuditLogFeed } from "~/components/AuditLog";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { useResolved } from "~/hooks/useResolved";
@@ -45,6 +46,7 @@ import { PROJECT_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
 import {
   isProjectPlanLocked,
+  PROJECT_ISSUE_GATE,
   projectPlanLockedMessage
 } from "../../projects.models";
 import type { ProjectElementPage } from "../../projects.service";
@@ -69,7 +71,10 @@ import { ElementDescription } from "./ElementDescription";
 import { ElementLinks } from "./ElementLinks";
 import { ElementPlanLines } from "./ElementPlanLines";
 import { ElementSidebar } from "./ElementSidebar";
-import { ElementTimeAndMaterials } from "./ElementTimeAndMaterials";
+import {
+  ChargeCostMenuItem,
+  ElementTimeAndMaterials
+} from "./ElementTimeAndMaterials";
 import { ElementTypeBlock, hasTypeBlock } from "./ElementTypeBlock";
 import { IssueMaterialModal } from "./IssueMaterialModal";
 import { LogTimeModal } from "./LogTimeModal";
@@ -128,6 +133,7 @@ export function ElementView({
   requirementStatus,
   qualityDocuments,
   itemFields,
+  chargeCostRefusal,
   states,
   labels,
   milestones,
@@ -153,25 +159,30 @@ export function ElementView({
   const [deleting, setDeleting] = useState(false);
   // Each charge modal opens empty (the ⋯ menu, the Actual tab, a shortcut)
   // or set to a plan line (its card on the Estimated tab).
-  const [loggingTime, setLoggingTime] = useState<{
-    laborCategoryId?: string;
-  } | null>(null);
-  const [issuing, setIssuing] = useState<{
-    itemId?: string;
-    quantity?: number;
-  } | null>(null);
-  const [charging, setCharging] = useState<{
-    description?: string;
-    amount?: number;
-  } | null>(null);
+  const loggingTime = useDrawerItem<{ laborCategoryId?: string }>();
+  const issuing = useDrawerItem<{ itemId?: string; quantity?: number }>();
+  const charging = useDrawerItem<{ description?: string; amount?: number }>();
   const [costView, setCostView] = useState<CostView | null>(null);
-  const [creatingJob, setCreatingJob] = useState(false);
-  const [creatingPurchaseOrder, setCreatingPurchaseOrder] = useState(false);
+  const jobModal = useDisclosure();
+  const purchaseOrderModal = useDisclosure();
 
   const isClosed = project?.status === "Closed";
-  const canUpdate = permissions.can("update", routes.module) && !isClosed;
-  const canCreate = permissions.can("create", routes.module) && !isClosed;
-  const canDelete = permissions.can("delete", routes.module) && !isClosed;
+  // A project's elements are the Projects page's; a service job's, the
+  // Service Jobs page's.
+  const canUpdate =
+    permissions.has(
+      isProject ? { "projects.projects": "Edit" } : { "service.jobs": "Edit" }
+    ) && !isClosed;
+  const canCreate =
+    permissions.has(
+      isProject
+        ? { "projects.projects": "Create" }
+        : { "service.jobs": "Create" }
+    ) && !isClosed;
+  const canDelete =
+    permissions.has(
+      isProject ? { "projects.projects": "Full" } : { "service.jobs": "Full" }
+    ) && !isClosed;
   // Charges need a chargeable element of an open project; the posting
   // functions refuse anything else with the reason.
   const canCharge = element.isChargeable && !isClosed;
@@ -180,12 +191,11 @@ export function ElementView({
   const canLogTime =
     usesProjectCharges && canCharge && permissions.is("employee");
   const canIssue =
+    usesProjectCharges && canCharge && permissions.has(PROJECT_ISSUE_GATE);
+  const canChargeCost =
     usesProjectCharges &&
     canCharge &&
-    permissions.can("update", "inventory") &&
-    permissions.can("update", "projects");
-  const canChargeCost =
-    usesProjectCharges && canCharge && permissions.can("update", "projects");
+    permissions.has({ "projects.projects": "Edit" });
   const canAddChild = canCreate && element.type !== "Parameter";
   // Add Job: the job form in a modal, charged to this element. A project's,
   // not a service order's.
@@ -193,14 +203,14 @@ export function ElementView({
     isProject &&
     element.type !== "Parameter" &&
     canCharge &&
-    permissions.can("create", "production");
+    permissions.has({ "production.jobs": "Create" });
   // Add Purchase Order: a line charged to this element, on a Draft order of
   // the supplier or a new one. A project's, not a service order's.
   const canAddPurchaseOrder =
     isProject &&
     element.type !== "Parameter" &&
     canCharge &&
-    permissions.can("create", "purchasing");
+    permissions.has({ "purchasing.purchaseOrders": "Create" });
   // After the lock milestone completes, the plan changes only through a
   // Draft change request: "Add line" is off, with the Plan page's reason.
   const lockMilestone = milestones.find(
@@ -212,6 +222,10 @@ export function ElementView({
     changeRequest?.status !== "Draft"
       ? projectPlanLockedMessage(lockMilestone.name)
       : null;
+  // An expense entry that no date can post (Capitalize on every date): Charge
+  // cost shows disabled, with the posting's reason as its tooltip.
+  const chargeCostDisabledReason = canChargeCost ? chargeCostRefusal : null;
+  const chargeCostEnabled = canChargeCost && !chargeCostDisabledReason;
 
   // t and i open Log time and Issue material. Never while typing or with a
   // dialog open.
@@ -221,7 +235,7 @@ export function ElementView({
       action: (event) => {
         if (!canLogTime) return;
         event.preventDefault();
-        setLoggingTime({});
+        loggingTime.open({});
       }
     },
     {
@@ -229,7 +243,7 @@ export function ElementView({
       action: (event) => {
         if (!canIssue) return;
         event.preventDefault();
-        setIssuing({});
+        issuing.open({});
       }
     }
   ]);
@@ -391,25 +405,23 @@ export function ElementView({
                 <>
                   <DropdownMenuItem
                     disabled={!canLogTime}
-                    onClick={() => setLoggingTime({})}
+                    onClick={() => loggingTime.open({})}
                   >
                     <DropdownMenuIcon icon={<LuTimer />} />
                     <Trans>Log time</Trans>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     disabled={!canIssue}
-                    onClick={() => setIssuing({})}
+                    onClick={() => issuing.open({})}
                   >
                     <DropdownMenuIcon icon={<LuPackageMinus />} />
                     <Trans>Issue material</Trans>
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!canChargeCost}
-                    onClick={() => setCharging({})}
-                  >
-                    <DropdownMenuIcon icon={<LuReceipt />} />
-                    <Trans>Charge cost</Trans>
-                  </DropdownMenuItem>
+                  <ChargeCostMenuItem
+                    isDisabled={!canChargeCost}
+                    disabledReason={chargeCostDisabledReason}
+                    onClick={() => charging.open({})}
+                  />
                 </>
               ) : (
                 chargeActions
@@ -530,13 +542,11 @@ export function ElementView({
                     onAddingChange={setAddingChild}
                     quickAddRef={childQuickAddRef}
                     jobs={jobs}
-                    onAddJob={
-                      canAddJob ? () => setCreatingJob(true) : undefined
-                    }
+                    onAddJob={canAddJob ? jobModal.onOpen : undefined}
                     purchaseOrderLines={purchaseOrderLines}
                     onAddPurchaseOrder={
                       canAddPurchaseOrder
-                        ? () => setCreatingPurchaseOrder(true)
+                        ? purchaseOrderModal.onOpen
                         : undefined
                     }
                   />
@@ -570,9 +580,12 @@ export function ElementView({
                           isDisabled={!canUpdate}
                           canSupply={isProject}
                           addDisabledReason={planLockMessage}
-                          onIssue={canIssue ? setIssuing : undefined}
-                          onLogTime={canLogTime ? setLoggingTime : undefined}
-                          onCharge={canChargeCost ? setCharging : undefined}
+                          onIssue={canIssue ? issuing.open : undefined}
+                          onLogTime={canLogTime ? loggingTime.open : undefined}
+                          onCharge={
+                            chargeCostEnabled ? charging.open : undefined
+                          }
+                          chargeDisabledReason={chargeCostDisabledReason}
                         />
                       ) : (
                         <EmptyCosts>
@@ -593,13 +606,18 @@ export function ElementView({
                           openTime={openTime}
                           elementReadableId={element.readableId}
                           laborCategories={laborCategories}
-                          onIssue={canIssue ? () => setIssuing({}) : undefined}
+                          onIssue={
+                            canIssue ? () => issuing.open({}) : undefined
+                          }
                           onLogTime={
-                            canLogTime ? () => setLoggingTime({}) : undefined
+                            canLogTime ? () => loggingTime.open({}) : undefined
                           }
                           onCharge={
-                            canChargeCost ? () => setCharging({}) : undefined
+                            chargeCostEnabled
+                              ? () => charging.open({})
+                              : undefined
                           }
+                          chargeDisabledReason={chargeCostDisabledReason}
                         />
                       )}
                     </TabsContent>
@@ -663,39 +681,42 @@ export function ElementView({
         </div>
       </div>
 
-      {loggingTime && (
+      {loggingTime.item && (
         <LogTimeModal
+          open={loggingTime.isOpen}
           projectId={projectId}
           element={element}
           laborCategories={laborCategories}
           defaultLaborCategoryId={
-            loggingTime.laborCategoryId ?? defaultLaborCategoryId
+            loggingTime.item.laborCategoryId ?? defaultLaborCategoryId
           }
-          onClose={() => setLoggingTime(null)}
+          onClose={loggingTime.close}
         />
       )}
-      {issuing && (
+      {issuing.item && (
         <IssueMaterialModal
+          open={issuing.isOpen}
           projectId={projectId}
           element={element}
           defaultLocationId={project?.locationId}
-          defaultItemId={issuing.itemId}
-          defaultQuantity={issuing.quantity}
-          onClose={() => setIssuing(null)}
+          defaultItemId={issuing.item.itemId}
+          defaultQuantity={issuing.item.quantity}
+          onClose={issuing.close}
         />
       )}
-      {creatingPurchaseOrder && (
-        <AddPurchaseOrderModal
-          projectId={projectId}
-          elementId={element.id}
-          defaultRequiredDate={element.targetDate ?? undefined}
-          onClose={() => setCreatingPurchaseOrder(false)}
-        />
-      )}
-      {creatingJob && (
+      <AddPurchaseOrderModal
+        open={purchaseOrderModal.isOpen}
+        projectId={projectId}
+        elementId={element.id}
+        defaultRequiredDate={element.targetDate ?? undefined}
+        onClose={purchaseOrderModal.onClose}
+      />
+      {jobModal.openCount > 0 && (
         <JobForm
+          key={`jobModal-${jobModal.openCount}`}
+          open={jobModal.isOpen}
           type="modal"
-          onClose={() => setCreatingJob(false)}
+          onClose={jobModal.onClose}
           validItemTypes={["Part", "Service", "Tool"]}
           initialValues={{
             customerId: "",
@@ -722,24 +743,24 @@ export function ElementView({
           }}
         />
       )}
-      {charging && (
+      {charging.item && (
         <ChargeCostModal
+          open={charging.isOpen}
           projectId={projectId}
           element={element}
-          defaultDescription={charging.description}
-          defaultAmount={charging.amount || undefined}
-          onClose={() => setCharging(null)}
+          defaultDescription={charging.item.description}
+          defaultAmount={charging.item.amount || undefined}
+          onClose={charging.close}
         />
       )}
-      {deleting && (
-        <ConfirmDelete
-          action={withChangeRequest(routes.remove(element.id), changeRequestId)}
-          name={element.readableId}
-          text={t`Delete ${element.readableId} and every element below it? An element that has costs, time, a job or a purchase order line cannot be deleted.`}
-          onCancel={() => setDeleting(false)}
-          onSubmit={() => setDeleting(false)}
-        />
-      )}
+      <ConfirmDelete
+        action={withChangeRequest(routes.remove(element.id), changeRequestId)}
+        isOpen={deleting}
+        name={element.readableId}
+        text={t`Delete ${element.readableId} and every element below it? An element that has costs, time, a job or a purchase order line cannot be deleted.`}
+        onCancel={() => setDeleting(false)}
+        onSubmit={() => setDeleting(false)}
+      />
     </div>
   );
 }
@@ -827,13 +848,14 @@ function ElementActivity({
   comments
 }: Pick<ProjectElementPage, "element" | "comments"> & { projectId: string }) {
   const { company } = useUser();
-  const { can } = usePermissions();
+  const { has } = usePermissions();
   const { isGated } = usePlanGate({ feature: "AUDIT_LOG" });
   const rootRouteData = useRouteData<{ auditLogEnabled: Promise<boolean> }>(
     path.to.authenticatedRoot
   );
   const auditLogEnabled = useResolved(rootRouteData?.auditLogEnabled, false);
-  const showHistory = auditLogEnabled && !isGated && can("view", "settings");
+  const showHistory =
+    auditLogEnabled && !isGated && has({ "settings.auditLogs": "View" });
   return (
     <div className="flex w-full flex-col gap-4">
       <ElementComments

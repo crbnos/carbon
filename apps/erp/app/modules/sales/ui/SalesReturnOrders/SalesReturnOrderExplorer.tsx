@@ -27,7 +27,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {
@@ -52,7 +52,12 @@ import {
 import { Empty, ItemThumbnail, MethodItemTypeIcon } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import Confirm from "~/components/Modals/Confirm/Confirm";
-import { useOptimisticLocation, usePermissions, useRouteData } from "~/hooks";
+import {
+  useDrawerItem,
+  useOptimisticLocation,
+  usePermissions,
+  useRouteData
+} from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
@@ -111,7 +116,7 @@ export default function SalesReturnOrderExplorer() {
   const isLocked = isSalesReturnOrderLocked(
     routeData?.salesReturnOrder?.status
   );
-  const isDisabled = isLocked || !permissions.can("update", "sales");
+  const isDisabled = isLocked || !permissions.has({ "sales.returns": "Edit" });
 
   const lineInitialValues = {
     salesReturnOrderId: orderId,
@@ -119,7 +124,8 @@ export default function SalesReturnOrderExplorer() {
     quantity: 1,
     unitOfMeasureCode: "",
     unitPrice: 0,
-    restockFeePercent: 0
+    restockFeePercent: 0,
+    returnType: "Return to Stock" as const
   };
 
   const onDeleteLine = (line: SalesReturnOrderLine) => {
@@ -128,7 +134,6 @@ export default function SalesReturnOrderExplorer() {
   };
 
   const onDeleteCancel = () => {
-    setDeleteLine(null);
     deleteLineDisclosure.onClose();
   };
 
@@ -152,7 +157,7 @@ export default function SalesReturnOrderExplorer() {
             ))
           ) : (
             <Empty>
-              {permissions.can("update", "sales") && (
+              {permissions.has({ "sales.returns": "Edit" }) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -178,115 +183,116 @@ export default function SalesReturnOrderExplorer() {
           </Button>
         </div>
       </VStack>
-      {chooseSourceDisclosure.isOpen && (
-        <Modal
-          open
-          onOpenChange={(open) => {
-            if (!open) chooseSourceDisclosure.onClose();
-          }}
-        >
-          <ModalContent size="small">
-            <ModalHeader>
-              <ModalTitle>
-                <Trans>Add Line Item</Trans>
-              </ModalTitle>
-              <ModalDescription>
-                <Trans>Choose how to add lines to this return.</Trans>
-              </ModalDescription>
-            </ModalHeader>
-            <ModalBody>
-              <VStack spacing={2}>
-                <button
-                  type="button"
-                  className="w-full flex items-start gap-3 p-3 border rounded-lg text-left hover:bg-accent/50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  disabled={!canAddFromShipment}
-                  onClick={onChooseFromShipment}
-                >
-                  <LuFileInput className="mt-0.5 size-5 text-muted-foreground shrink-0" />
-                  <VStack spacing={0} className="min-w-0">
-                    <span className="text-sm font-medium">
-                      <Trans>Add from shipment</Trans>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {canAddFromShipment ? (
-                        <Trans>
-                          Select posted shipment lines to this customer to
-                          return.
-                        </Trans>
-                      ) : (
-                        <Trans>
-                          Set a customer on this return to add from a shipment.
-                        </Trans>
-                      )}
-                    </span>
-                  </VStack>
-                </button>
-                <button
-                  type="button"
-                  className="w-full flex items-start gap-3 p-3 border rounded-lg text-left hover:bg-accent/50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  disabled={!canAddFromShipment}
-                  onClick={onChooseFromAssets}
-                >
-                  <LuWrench className="mt-0.5 size-5 text-muted-foreground shrink-0" />
-                  <VStack spacing={0} className="min-w-0">
-                    <span className="text-sm font-medium">
-                      <Trans>Add from assets</Trans>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {canAddFromShipment ? (
-                        <Trans>
-                          Select the customer's units to service or replace
-                          under warranty.
-                        </Trans>
-                      ) : (
-                        <Trans>
-                          Set a customer on this return to add from its assets.
-                        </Trans>
-                      )}
-                    </span>
-                  </VStack>
-                </button>
-                <button
-                  type="button"
-                  className="w-full flex items-start gap-3 p-3 border rounded-lg text-left hover:bg-accent/50"
-                  onClick={onChooseManual}
-                >
-                  <LuCirclePlus className="mt-0.5 size-5 text-muted-foreground shrink-0" />
-                  <VStack spacing={0} className="min-w-0">
-                    <span className="text-sm font-medium">
-                      <Trans>Add manually</Trans>
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      <Trans>Enter an item and quantity yourself.</Trans>
-                    </span>
-                  </VStack>
-                </button>
-              </VStack>
-            </ModalBody>
-          </ModalContent>
-        </Modal>
-      )}
-      {newLineDisclosure.isOpen && (
+      <Modal
+        open={chooseSourceDisclosure.isOpen}
+        onOpenChange={(open) => {
+          if (!open) chooseSourceDisclosure.onClose();
+        }}
+      >
+        <ModalContent size="small">
+          <ModalHeader>
+            <ModalTitle>
+              <Trans>Add Line Item</Trans>
+            </ModalTitle>
+            <ModalDescription>
+              <Trans>Choose how to add lines to this return.</Trans>
+            </ModalDescription>
+          </ModalHeader>
+          <ModalBody>
+            <VStack spacing={2}>
+              <button
+                type="button"
+                className="w-full flex items-start gap-3 p-3 border rounded-lg text-left hover:bg-accent/50 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={!canAddFromShipment}
+                onClick={onChooseFromShipment}
+              >
+                <LuFileInput className="mt-0.5 size-5 text-muted-foreground shrink-0" />
+                <VStack spacing={0} className="min-w-0">
+                  <span className="text-sm font-medium">
+                    <Trans>Add from shipment</Trans>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {canAddFromShipment ? (
+                      <Trans>
+                        Select posted shipment lines to this customer to return.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Set a customer on this return to add from a shipment.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+              </button>
+              <button
+                type="button"
+                className="w-full flex items-start gap-3 p-3 border rounded-lg text-left hover:bg-accent/50 disabled:opacity-50 disabled:cursor-not-allowed"
+                disabled={!canAddFromShipment}
+                onClick={onChooseFromAssets}
+              >
+                <LuWrench className="mt-0.5 size-5 text-muted-foreground shrink-0" />
+                <VStack spacing={0} className="min-w-0">
+                  <span className="text-sm font-medium">
+                    <Trans>Add from assets</Trans>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {canAddFromShipment ? (
+                      <Trans>
+                        Select the customer's units to service or replace under
+                        warranty.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Set a customer on this return to add from its assets.
+                      </Trans>
+                    )}
+                  </span>
+                </VStack>
+              </button>
+              <button
+                type="button"
+                className="w-full flex items-start gap-3 p-3 border rounded-lg text-left hover:bg-accent/50"
+                onClick={onChooseManual}
+              >
+                <LuCirclePlus className="mt-0.5 size-5 text-muted-foreground shrink-0" />
+                <VStack spacing={0} className="min-w-0">
+                  <span className="text-sm font-medium">
+                    <Trans>Add manually</Trans>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    <Trans>Enter an item and quantity yourself.</Trans>
+                  </span>
+                </VStack>
+              </button>
+            </VStack>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+      {newLineDisclosure.openCount > 0 && (
         <SalesReturnOrderLineForm
+          key={`newLineDisclosure-${newLineDisclosure.openCount}`}
+          open={newLineDisclosure.isOpen}
           initialValues={lineInitialValues}
           type="modal"
           onClose={newLineDisclosure.onClose}
         />
       )}
-      {fromDocumentDisclosure.isOpen &&
-        routeData?.salesReturnOrder?.customerId && (
-          <ReturnableLinesModal
-            customerId={routeData.salesReturnOrder.customerId}
-            salesOrderId={routeData.salesReturnOrder.salesOrderId}
-            onClose={fromDocumentDisclosure.onClose}
-          />
-        )}
-      {fromAssetsDisclosure.isOpen && (
-        <AddFromAssetsModal onClose={fromAssetsDisclosure.onClose} />
+      {routeData?.salesReturnOrder?.customerId && (
+        <ReturnableLinesModal
+          open={fromDocumentDisclosure.isOpen}
+          customerId={routeData.salesReturnOrder.customerId}
+          salesOrderId={routeData.salesReturnOrder.salesOrderId}
+          onClose={fromDocumentDisclosure.onClose}
+        />
       )}
-      {deleteLineDisclosure.isOpen && deleteLine && (
+      <AddFromAssetsModal
+        open={fromAssetsDisclosure.isOpen}
+        onClose={fromAssetsDisclosure.onClose}
+      />
+      {deleteLine && (
         <ConfirmDelete
           action={path.to.deleteSalesReturnOrderLine(orderId, deleteLine.id!)}
+          isOpen={deleteLineDisclosure.isOpen}
           name={deleteLine.item?.readableIdWithRevision ?? t`Line`}
           text={t`Are you sure you want to delete this return order line? This cannot be undone.`}
           onCancel={onDeleteCancel}
@@ -319,9 +325,12 @@ function SalesReturnOrderLineItem({
   const submit = useSubmit();
   const navigation = useNavigation();
   const dispositionFetcher = useFetcher<{ success: boolean }>();
-  const [nextStep, setNextStep] = useState<
-    (typeof salesReturnOrderNextStepActions)[number] | null
-  >(null);
+  const {
+    item: nextStep,
+    isOpen: isNextStepOpen,
+    open: openNextStep,
+    close: closeNextStep
+  } = useDrawerItem<(typeof salesReturnOrderNextStepActions)[number]>();
 
   const returnTypeLabels = {
     "Return to Stock": t`Return to Stock`,
@@ -425,7 +434,7 @@ function SalesReturnOrderLineItem({
               thumbnailPath={line.item?.thumbnailPath}
               type="Part"
             />
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="font-semibold line-clamp-1">
                 {line.item?.readableIdWithRevision}
               </span>
@@ -483,7 +492,7 @@ function SalesReturnOrderLineItem({
                     <DropdownMenuSubTrigger
                       disabled={
                         dispositionFetcher.state !== "idle" ||
-                        !permissions.can("update", "sales")
+                        !permissions.has({ "sales.returns": "Edit" })
                       }
                     >
                       <DropdownMenuIcon icon={<LuClipboardCheck />} />
@@ -511,7 +520,7 @@ function SalesReturnOrderLineItem({
                   <DropdownMenuItem
                     disabled={
                       navigation.state !== "idle" ||
-                      !permissions.can("create", "inventory")
+                      !permissions.has({ "inventory.shipments": "Create" })
                     }
                     onClick={(e) => {
                       e.stopPropagation();
@@ -524,10 +533,15 @@ function SalesReturnOrderLineItem({
                 )}
                 {canReplace && (
                   <DropdownMenuItem
-                    disabled={!permissions.can("create", "sales")}
+                    disabled={
+                      !permissions.has({
+                        "sales.returns": "Edit",
+                        "sales.salesOrders": "Create"
+                      })
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
-                      setNextStep("Replace");
+                      openNextStep("Replace");
                     }}
                   >
                     <DropdownMenuIcon icon={<LuGitCompare />} />
@@ -537,10 +551,10 @@ function SalesReturnOrderLineItem({
                 {canShipBack && (
                   <DropdownMenuItem
                     destructive
-                    disabled={!permissions.can("update", "sales")}
+                    disabled={!permissions.has({ "sales.returns": "Edit" })}
                     onClick={(e) => {
                       e.stopPropagation();
-                      setNextStep("Scrap");
+                      openNextStep("Scrap");
                     }}
                   >
                     <DropdownMenuIcon icon={<LuTrash />} />
@@ -550,12 +564,14 @@ function SalesReturnOrderLineItem({
                 {canChangeToService && (
                   <DropdownMenuItem
                     disabled={
-                      !permissions.can("update", "sales") ||
-                      !permissions.can("update", "service")
+                      !permissions.has({
+                        "sales.returns": "Edit",
+                        "service.jobs": "Edit"
+                      })
                     }
                     onClick={(e) => {
                       e.stopPropagation();
-                      setNextStep("Change to Service");
+                      openNextStep("Change to Service");
                     }}
                   >
                     <DropdownMenuIcon icon={<LuReceipt />} />
@@ -569,7 +585,9 @@ function SalesReturnOrderLineItem({
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   destructive
-                  disabled={isDisabled || !permissions.can("delete", "sales")}
+                  disabled={
+                    isDisabled || !permissions.has({ "sales.returns": "Full" })
+                  }
                   onClick={(e) => {
                     e.stopPropagation();
                     onDelete(line);
@@ -609,8 +627,9 @@ function SalesReturnOrderLineItem({
           text={nextStepCopy.text}
           confirmText={nextStepCopy.confirmText}
           confirmVariant={nextStep === "Scrap" ? "destructive" : "primary"}
-          onCancel={() => setNextStep(null)}
-          onSubmit={() => setNextStep(null)}
+          isOpen={isNextStepOpen}
+          onCancel={closeNextStep}
+          onSubmit={closeNextStep}
         >
           <input type="hidden" name="action" value={nextStep} />
         </Confirm>

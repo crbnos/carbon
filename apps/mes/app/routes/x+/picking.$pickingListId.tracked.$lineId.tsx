@@ -3,17 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { userContext } from "~/context";
+import { userContext } from "#/context";
 import {
   getAvailableTrackedEntities,
   getCompanySettings,
   getPickOrder
-} from "~/services/inventory.service";
-import { setPickingListLineTrackedEntity } from "~/services/picking.service";
+} from "#/services/inventory.service";
+import { setPickingListLineTrackedEntity } from "#/services/picking.service";
+import { printTravelersOnStart } from "#/services/printing.server";
 
 const logger = getLogger("mes", "picking-tracked-line");
 
@@ -22,7 +23,7 @@ const logger = getLogger("mes", "picking-tracked-line");
  * smart-ordered for the TrackedEntityPicker. POST: pick/unpick a chosen lot.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {});
+  const { client, companyId } = await authorize(request, {});
   const { lineId } = params;
   if (!lineId) throw new Response("Not found", { status: 404 });
 
@@ -36,7 +37,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     .maybeSingle();
 
   if (lineResult.error || !lineResult.data) {
-    logger.warn("Picking line not found for company", {
+    logger.warning("Picking line not found for company", {
       companyId,
       lineId,
       error: lineResult.error
@@ -90,12 +91,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await requirePermissions(request, {});
+  const { userId, companyId } = await authorize(request, {});
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();
 
-  const { lineId } = params;
+  const { lineId, pickingListId } = params;
   if (!lineId) return { success: false, message: "Missing line" };
+  if (!pickingListId) {
+    return { success: false, message: "Missing pickingListId" };
+  }
 
   const formData = await request.formData();
   const trackedEntityId = formData.get("trackedEntityId") as string;
@@ -133,6 +137,15 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
           : (result.error.message ?? "Failed to pick line")
     };
   }
+
+  // The pick can move the list out of Draft (the status trigger), which
+  // starts it. After the pick, so a print failure never blocks it.
+  await printTravelersOnStart({
+    serviceRole,
+    pickingListId,
+    companyId,
+    userId: effectiveUserId
+  });
 
   return { success: true, data: result.data };
 }

@@ -3,7 +3,9 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { createHash } from "node:crypto";
+import { getLogger } from "@carbon/logger";
 import { z } from "zod";
+import { rampHosts } from "../hosts";
 import { RAMP_SCOPES } from "../scopes";
 import type { RampCredentials } from "./models";
 import {
@@ -16,7 +18,7 @@ import {
   RampVendorSchema
 } from "./models";
 
-export const RAMP_HOST = "https://api.ramp.com";
+const logger = getLogger("ee", "ramp");
 
 // The canonical scope lists live in the browser-safe `../scopes` module so the
 // client-bundled `config.tsx` can share them without importing this file (which
@@ -83,9 +85,9 @@ function toSearchParams(init?: SearchParamsInit): URLSearchParams {
 // \********************************************************/
 
 /**
- * Server-only wiring for the OAuth2 (authorization-code) path. `oauthApp` is
- * Carbon's single registered Ramp OAuth application (client id/secret from env,
- * NOT the customer's) — required to exchange a code and to refresh. Refresh
+ * Server-only wiring for the OAuth2 (authorization-code) path. `oauthApp` is the
+ * Ramp app the connection was made with — the deployment's or the company's own
+ * (`resolveRampOAuthApp`) — required to exchange a code and to refresh. Refresh
  * tokens are NOT rotated by Ramp (a refresh returns a new access token only), so
  * `onTokensRefreshed` persists just the new access token + expiry; the refresh
  * token is unchanged.
@@ -111,7 +113,9 @@ export class RampClient {
     private readonly credentials: RampCredentials,
     private readonly options: RampClientOptions = {}
   ) {
-    this.host = RAMP_HOST;
+    // Tokens work only in the environment that issued them, so every call,
+    // exchange and refresh goes to the stored environment's host.
+    this.host = rampHosts(credentials.environment).apiHost;
     if (credentials.type === "oauth2") {
       this.oauthAccessToken = credentials.accessToken;
       this.oauthExpiresAt = credentials.expiresAt
@@ -122,7 +126,7 @@ export class RampClient {
 
   /**
    * Exchange an OAuth authorization code for tokens (the Connect-flow callback).
-   * Uses Carbon's OAuth app credentials with HTTP Basic auth.
+   * Uses the OAuth app's credentials with HTTP Basic auth.
    */
   async exchangeAuthorizationCode(
     code: string,
@@ -149,7 +153,7 @@ export class RampClient {
     };
   }
 
-  /** POST /token with Carbon's OAuth app credentials (Basic auth). */
+  /** POST /token with the OAuth app's credentials (Basic auth). */
   private async oauthTokenRequest(body: Record<string, string>): Promise<{
     access_token: string;
     refresh_token?: string;
@@ -159,7 +163,7 @@ export class RampClient {
     const app = this.options.oauthApp;
     if (!app?.clientId || !app?.clientSecret) {
       throw new Error(
-        "Ramp OAuth app credentials are not configured (RAMP_CLIENT_ID / RAMP_CLIENT_SECRET)"
+        "No Ramp app for this connection: the deployment's app serves production only, and a company's own app needs its client id and secret — reconnect Ramp"
       );
     }
     const basic = Buffer.from(`${app.clientId}:${app.clientSecret}`).toString(
@@ -343,11 +347,11 @@ export class RampClient {
             row && typeof row === "object" && "id" in row
               ? (row as { id?: unknown }).id
               : undefined;
-          console.warn(
-            `Ramp listPaginated: skipping malformed row from ${path}` +
-              (rowId !== undefined ? ` (id=${String(rowId)})` : ""),
-            parsed.error.issues
-          );
+          logger.warning("Ramp listPaginated skipping a malformed row", {
+            path,
+            rowId: rowId !== undefined ? String(rowId) : undefined,
+            issues: parsed.error.issues
+          });
         }
       }
       yield rows;
@@ -671,6 +675,32 @@ export class RampClient {
       body,
       idempotencyKey
     });
+  }
+
+  /**
+   * The id of the draft bill, or the submitted bill, Carbon created with this
+   * `remote_id`; null when Ramp has neither. Both lists take a `remote_id`
+   * filter (OpenAPI: `GET /bills/drafts`, `GET /bills`). A submitted bill has
+   * left the draft list, so both are read before Carbon creates again.
+   */
+  async findBillIdByRemoteId(remoteId: string): Promise<string | null> {
+    type Page = {
+      data?: Array<{ id?: string; draft_bill_id?: string | null }>;
+    };
+    const searchParams = { remote_id: remoteId, page_size: "2" };
+    const drafts = await this.request<Page>(
+      "GET",
+      "/developer/v1/bills/drafts",
+      { searchParams }
+    );
+    const draft = drafts.data?.find((row) => row.id);
+    if (draft?.id) return draft.id;
+    const bills = await this.request<Page>("GET", "/developer/v1/bills", {
+      searchParams
+    });
+    // A submitted bill keeps the draft it came from; the mapping names the draft.
+    const bill = bills.data?.find((row) => row.id);
+    return bill ? (bill.draft_bill_id ?? bill.id ?? null) : null;
   }
 
   // ---- Webhooks ----

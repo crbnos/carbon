@@ -14,7 +14,7 @@ import {
   MenuIcon,
   MenuItem
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -27,6 +27,7 @@ import {
   useStableEditableComponents
 } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -35,9 +36,9 @@ import {
 import {
   useCompanyToday,
   useCurrencyDecimals,
-  useDateFormatter
+  useDateFormatter,
+  useDrawerItem
 } from "~/hooks";
-import ContractMoney from "./ContractMoney";
 
 export type ContractFundingAction = {
   id: string;
@@ -82,7 +83,12 @@ export default function ContractFundingActions({
   const save = useCellSave();
   const [drafts, setDrafts] = useState<FundingRow[]>([]);
   const draftCount = useRef(0);
-  const [deleting, setDeleting] = useState<FundingRow | null>(null);
+  const {
+    item: deleting,
+    isOpen: isDeleting,
+    open: openDelete,
+    close: closeDelete
+  } = useDrawerItem<FundingRow>();
 
   const rows = useMemo<FundingRow[]>(
     () => [
@@ -231,15 +237,12 @@ export default function ContractFundingActions({
         header: t`Funded Cost`,
         cell: ({ row }) => (
           <span className="block text-right">
-            <ContractMoney
-              value={row.original.fundedCost}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.fundedCost} currency={currencyCode} />
           </span>
         ),
         footer: () => (
           <span className="block text-right font-medium">
-            <ContractMoney value={totalCost} currencyCode={currencyCode} />
+            <Money value={totalCost} currency={currencyCode} />
           </span>
         )
       },
@@ -248,15 +251,12 @@ export default function ContractFundingActions({
         header: t`Funded Fee`,
         cell: ({ row }) => (
           <span className="block text-right">
-            <ContractMoney
-              value={row.original.fundedFee}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.fundedFee} currency={currencyCode} />
           </span>
         ),
         footer: () => (
           <span className="block text-right font-medium">
-            <ContractMoney value={totalFee} currencyCode={currencyCode} />
+            <Money value={totalFee} currency={currencyCode} />
           </span>
         )
       }
@@ -273,14 +273,14 @@ export default function ContractFundingActions({
         onClick={() =>
           row.id === null
             ? setDrafts((previous) => previous.filter((d) => d.key !== row.key))
-            : setDeleting(row)
+            : openDelete(row)
         }
       >
         <MenuIcon icon={<LuTrash />} />
         <Trans>Delete Funding</Trans>
       </MenuItem>
     ),
-    [isDisabled]
+    [isDisabled, openDelete]
   );
   const gridColumns = useMemo(
     () => [...columns, rowMenuColumn(renderMenu, t`Actions`)],
@@ -360,12 +360,12 @@ export default function ContractFundingActions({
       {deleting && deleting.id && (
         <ConfirmDelete
           action={action}
-          isOpen
+          isOpen={isDeleting}
           name={deleting.modificationNumber}
           text={t`Are you sure you want to delete this funding action?`}
           fields={{ intent: "delete", id: deleting.id }}
-          onCancel={() => setDeleting(null)}
-          onSubmit={() => setDeleting(null)}
+          onCancel={closeDelete}
+          onSubmit={closeDelete}
         />
       )}
     </>

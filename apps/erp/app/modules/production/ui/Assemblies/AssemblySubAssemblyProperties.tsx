@@ -133,7 +133,8 @@ export default function AssemblySubAssemblyProperties({
       { preventScrollReset: true }
     );
 
-  const cannotSave = isDisabled || !permissions.can("update", "production");
+  const cannotSave =
+    isDisabled || !permissions.has({ "production.assemblies": "Edit" });
   // The checked motion the player plays (a malformed row reads as "none").
   const hasOwnPath =
     (viewerSteps.find((viewerStep) => viewerStep.id === step.id)?.motion.type ??
@@ -333,7 +334,7 @@ export default function AssemblySubAssemblyProperties({
           <Button
             variant="destructive"
             leftIcon={<LuTrash />}
-            isDisabled={!permissions.can("delete", "production")}
+            isDisabled={!permissions.has({ "production.assemblies": "Full" })}
             onClick={() => setIsDeleting(true)}
           >
             <Trans>Delete Sub-Assembly</Trans>
@@ -341,18 +342,17 @@ export default function AssemblySubAssemblyProperties({
         </div>
       )}
 
-      {isDeleting && (
-        <ConfirmDelete
-          action={path.to.assemblySubAssemblyDelete(instructionId, step.id)}
-          name={name}
-          text={t`Delete this sub-assembly and all of its steps? This cannot be undone.`}
-          onCancel={() => setIsDeleting(false)}
-          onSubmit={() => {
-            closeIfOpen();
-            setIsDeleting(false);
-          }}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.assemblySubAssemblyDelete(instructionId, step.id)}
+        isOpen={isDeleting}
+        name={name}
+        text={t`Delete this sub-assembly and all of its steps? This cannot be undone.`}
+        onCancel={() => setIsDeleting(false)}
+        onSubmit={() => {
+          closeIfOpen();
+          setIsDeleting(false);
+        }}
+      />
     </VStack>
   );
 }

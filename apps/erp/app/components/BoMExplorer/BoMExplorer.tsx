@@ -165,7 +165,7 @@ export function BoMExplorerProvider<T extends BoMExplorerNodeData>({
   } = useTree({
     tree,
     collapsedIds,
-    // biome-ignore lint/suspicious/noEmptyBlockStatements: selection is URL-driven
+    // oxlint-disable-next-line no-empty-function -- selection is URL-driven
     onSelectedIdChanged: () => {},
     estimatedRowHeight: () => (isPhone ? 48 : 32),
     parentRef,
@@ -499,9 +499,13 @@ export function BoMExplorerRow({ node, state, children }: BoMExplorerRowProps) {
       </div>
 
       <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <div className="flex flex-1 min-w-0 items-center gap-2 overflow-hidden">
+        <div className="@container flex flex-1 min-w-0 items-center gap-2 overflow-hidden">
+          {/* Narrow panels drop the position badge so the name keeps the room. */}
           {bomId && (
-            <Badge variant="outline" className="flex-shrink-0 font-mono">
+            <Badge
+              variant="outline"
+              className="hidden flex-shrink-0 font-mono @min-[7rem]:inline-flex"
+            >
               {bomId}
             </Badge>
           )}
@@ -544,7 +548,7 @@ export function BoMExplorerRow({ node, state, children }: BoMExplorerRowProps) {
     return (
       <ContextMenu>
         <ContextMenuTrigger asChild>
-          {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: click surface of the role="treeitem" wrapper (TreeView getNodeProps); keyboard navigation lives on the role="tree" container */}
+          {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- click surface of the role="treeitem" wrapper (TreeView getNodeProps); keyboard navigation lives on the role="tree" container */}
           <div className={rowClassName} onClick={() => onNodeClick(node)}>
             {content}
           </div>
@@ -565,7 +569,7 @@ export function BoMExplorerRow({ node, state, children }: BoMExplorerRowProps) {
         delay={200}
         closeDelay={100}
         render={
-          // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: click surface of the role="treeitem" wrapper (TreeView getNodeProps); keyboard navigation lives on the role="tree" container
+          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- click surface of the role="treeitem" wrapper (TreeView getNodeProps); keyboard navigation lives on the role="tree" container
           <div
             key={node.id}
             className={rowClassName}
@@ -596,7 +600,6 @@ export function BoMExplorerRow({ node, state, children }: BoMExplorerRowProps) {
 function getOnshapeState(node: BoMNode, hasOnshape: boolean) {
   if (!hasOnshape) return null;
   // @ts-expect-error -- externalId is untyped JSON
-  // biome-ignore lint/complexity/useLiteralKeys: untyped JSON access
   return node.data.externalId?.["onshapeData"]?.["State"] ?? null;
 }
 

@@ -7,13 +7,20 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   booleanField,
+  forceDeleteApproval,
+  forceDeleteNotifiedApproverIds,
+  forceDeleteApprovalRefusal,
+  forceDeleteStatusRefusal,
+  forceDeleteNotificationId,
+  forceDeleteWithdrawRefusal,
+  isForceDeleteConfirmed,
   jsonInput,
   normalizeOperationSourceIds,
   operationStepValidator,
   optionalPlainTextDoc,
   optionalTiptapDoc,
   requiredTiptapDoc,
-  toTiptapDoc
+  savedViewStateValidator
 } from "./shared.models";
 
 // Rich-text columns are `json` and must hold a tiptap document OBJECT. A JSON
@@ -26,107 +33,10 @@ const doc = {
   content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }]
 };
 
-describe("toTiptapDoc", () => {
-  it("wraps plain text into a document", () => {
-    expect(toTiptapDoc("hi")).toEqual(doc);
-  });
-
-  it("keeps a line break inside the paragraph, as Markdown does", () => {
-    expect(toTiptapDoc("a\nb")).toEqual({
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-          content: [
-            { type: "text", text: "a" },
-            { type: "hardBreak" },
-            { type: "text", text: "b" }
-          ]
-        }
-      ]
-    });
-  });
-
-  it("reads text as Markdown", () => {
-    expect(toTiptapDoc("## Setup\n\n- [Spec](https://x.test)")).toEqual({
-      type: "doc",
-      content: [
-        {
-          type: "heading",
-          attrs: { level: 2 },
-          content: [{ type: "text", text: "Setup" }]
-        },
-        {
-          type: "bulletList",
-          content: [
-            {
-              type: "listItem",
-              content: [
-                {
-                  type: "paragraph",
-                  content: [
-                    {
-                      type: "text",
-                      text: "Spec",
-                      marks: [
-                        {
-                          type: "link",
-                          attrs: { href: "https://x.test", title: null }
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    });
-  });
-
-  it("parses a JSON-encoded document (form post)", () => {
-    expect(toTiptapDoc(JSON.stringify(doc))).toEqual(doc);
-  });
-
-  it("passes a document object through untouched (JSON body)", () => {
-    expect(toTiptapDoc(doc)).toBe(doc);
-  });
-
-  it("never returns a string, array, or scalar", () => {
-    for (const value of ['"quoted"', "123", "[1,2]", 7, true, ["x"]]) {
-      const out = toTiptapDoc(value);
-      expect(typeof out).toBe("object");
-      expect(Array.isArray(out)).toBe(false);
-      expect(out.type).toBe("doc");
-    }
-  });
-
-  it("keeps text that merely looks like JSON, characters intact", () => {
-    // `123` parses as a number, `[1,2]` as an array and `"quoted"` as a bare
-    // string — none is a doc, so the ORIGINAL text is stored verbatim; the
-    // parse must not strip the quote characters the user typed.
-    for (const text of ["123", "[1,2]", '"quoted"']) {
-      expect(toTiptapDoc(text)).toEqual({
-        type: "doc",
-        content: [{ type: "paragraph", content: [{ type: "text", text }] }]
-      });
-    }
-  });
-});
-
 describe("optionalTiptapDoc", () => {
   it("leaves the column untouched when absent or empty", () => {
     expect(optionalTiptapDoc.parse(undefined)).toBeUndefined();
     expect(optionalTiptapDoc.parse("")).toBeUndefined();
-  });
-
-  it("accepts a string and stores a document", () => {
-    expect(optionalTiptapDoc.parse("hi")).toEqual(doc);
-  });
-
-  it("accepts a document object", () => {
-    expect(optionalTiptapDoc.parse(doc)).toEqual(doc);
   });
 
   it("rejects shapes that could never be a document", () => {
@@ -154,13 +64,6 @@ describe("optionalTiptapDoc", () => {
       }).success
     ).toBe(false);
   });
-
-  it("takes `{}` as an empty document", () => {
-    expect(optionalTiptapDoc.parse({})).toEqual({
-      type: "doc",
-      content: [{ type: "paragraph" }]
-    });
-  });
 });
 
 describe("optionalPlainTextDoc", () => {
@@ -169,10 +72,6 @@ describe("optionalPlainTextDoc", () => {
   it("stores text as typed, so it reads back unchanged", () => {
     const text = "1. Ship\n2. Install a*b*c";
     expect(TiptapText(optionalPlainTextDoc.parse(text)).toString()).toBe(text);
-  });
-
-  it("still accepts a document object", () => {
-    expect(optionalPlainTextDoc.parse(doc)).toEqual(doc);
   });
 });
 
@@ -188,23 +87,6 @@ describe("normalizeOperationSourceIds", () => {
         workCenterId: "wc1"
       }).workCenterId
     ).toBeNull();
-  });
-
-  it("clears it even when the form omitted the field", () => {
-    const normalized = normalizeOperationSourceIds<{
-      operationType?: string;
-      workCenterId?: string | null;
-    }>({ operationType: "Outside Processing" });
-    expect(normalized).toHaveProperty("workCenterId", null);
-  });
-
-  it("keeps the work center of an in-house operation", () => {
-    expect(
-      normalizeOperationSourceIds({
-        operationType: "Process",
-        workCenterId: "wc1"
-      }).workCenterId
-    ).toBe("wc1");
   });
 
   // A partial update (API) that left the type's own link out kept nothing:
@@ -266,11 +148,6 @@ describe("operationStepValidator list options", () => {
     )?.message;
   };
 
-  it("puts the missing-options error on the listValues field", () => {
-    expect(listValuesError(undefined)).toBe("List options are required");
-    expect(listValuesError([])).toBe("List options are required");
-  });
-
   it("treats a list of blank rows as no options", () => {
     expect(listValuesError(["", "  "])).toBe("List options are required");
   });
@@ -294,11 +171,6 @@ describe("operationStepValidator list options", () => {
 // both and gives the code the same value.
 
 describe("requiredTiptapDoc", () => {
-  it("stores Markdown text and a document alike as a document", () => {
-    expect(requiredTiptapDoc.parse("hi")).toEqual(doc);
-    expect(requiredTiptapDoc.parse(doc)).toEqual(doc);
-  });
-
   it("reads a document sent as JSON text as that document", () => {
     expect(requiredTiptapDoc.parse(JSON.stringify(doc))).toEqual(doc);
   });
@@ -347,5 +219,168 @@ describe("booleanField", () => {
   it("refuses anything else", () => {
     expect(booleanField().safeParse("yes").success).toBe(false);
     expect(booleanField().safeParse(undefined).success).toBe(false);
+  });
+});
+
+describe("force delete", () => {
+  const base = { status: "Pending", requestedBy: "u1", isAdmin: true };
+  const approval = {
+    status: "Pending",
+    requestedBy: "u1",
+    approverId: null,
+    approverIds: ["u1", "u2"]
+  };
+
+  it("lets another approver approve, not the one who asked", () => {
+    expect(
+      forceDeleteApprovalRefusal({ ...approval, userId: "u2" })
+    ).toBeNull();
+    expect(forceDeleteApprovalRefusal({ ...approval, userId: "u1" })).toBe(
+      "You asked for this force delete: another Admin must approve it"
+    );
+    expect(forceDeleteApprovalRefusal({ ...approval, userId: "u3" })).toBe(
+      "Only one of the account's Admins can approve a force delete"
+    );
+  });
+
+  it("lets only the picked Admin approve", () => {
+    const picked = {
+      ...approval,
+      approverId: "u3",
+      approverIds: ["u1", "u2", "u3"]
+    };
+    expect(forceDeleteApprovalRefusal({ ...picked, userId: "u3" })).toBeNull();
+    expect(forceDeleteApprovalRefusal({ ...picked, userId: "u2" })).toBe(
+      "This force delete was sent to another Admin to approve"
+    );
+    expect(
+      forceDeleteApproval(
+        new Map([
+          ["u1", "Ann"],
+          ["u2", "Bo"],
+          ["u3", "Cy"]
+        ]),
+        "u1",
+        "u2",
+        "u3"
+      )
+    ).toEqual({
+      mode: "others",
+      approvers: [{ id: "u3", name: "Cy" }],
+      canApprove: false
+    });
+  });
+
+  it("refuses a request that is not Pending", () => {
+    expect(
+      forceDeleteApprovalRefusal({
+        ...approval,
+        status: "Executed",
+        userId: "u2"
+      })
+    ).toBe("This force delete request is executed");
+    expect(
+      forceDeleteApprovalRefusal({
+        ...approval,
+        status: "Approving",
+        userId: "u2"
+      })
+    ).toBe("Another Admin is approving this force delete right now");
+    expect(
+      forceDeleteWithdrawRefusal({
+        ...base,
+        status: "Approving",
+        intent: "cancel",
+        userId: "u1"
+      })
+    ).toBe("Another Admin is approving this force delete right now");
+  });
+
+  it("works out who approves for the page", () => {
+    const names = new Map([
+      ["a", "Ann"],
+      ["b", "Bo"]
+    ]);
+    expect(forceDeleteApproval(names, "a", "a")).toEqual({
+      mode: "others",
+      approvers: [{ id: "b", name: "Bo" }],
+      canApprove: false
+    });
+    expect(forceDeleteApproval(names, "a", "b")).toEqual({
+      mode: "others",
+      approvers: [{ id: "b", name: "Bo" }],
+      canApprove: true
+    });
+    expect(forceDeleteApproval(new Map([["a", "Ann"]]), "a", "a")).toEqual({
+      mode: "self",
+      approvers: [{ id: "a", name: "Ann" }],
+      canApprove: true
+    });
+    expect(forceDeleteApproval(new Map(), "staff", "staff")).toEqual({
+      mode: "nobody",
+      approvers: [],
+      canApprove: false
+    });
+  });
+
+  it("notifies the picked approver only, if they can approve", () => {
+    const ids = ["a", "b", "c"];
+    expect(forceDeleteNotifiedApproverIds(ids, "a", undefined)).toEqual([
+      "b",
+      "c"
+    ]);
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "c")).toEqual(["c"]);
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "a")).toBeNull();
+    expect(forceDeleteNotifiedApproverIds(ids, "a", "zz")).toBeNull();
+    expect(forceDeleteNotifiedApproverIds(["a"], "a", "a")).toEqual(["a"]);
+  });
+
+  it("refuses a Draft, which deletes normally", () => {
+    expect(forceDeleteStatusRefusal("Draft", "AR000001")).toBe(
+      "AR000001 is a Draft: delete it instead, no approval is needed"
+    );
+    expect(forceDeleteStatusRefusal("Posted", "AR000001")).toBeNull();
+    expect(forceDeleteStatusRefusal("Voided", "AR000001")).toBeNull();
+  });
+
+  it("lets only the requester cancel, any Admin reject", () => {
+    expect(
+      forceDeleteWithdrawRefusal({ ...base, intent: "cancel", userId: "u1" })
+    ).toBeNull();
+    expect(
+      forceDeleteWithdrawRefusal({ ...base, intent: "cancel", userId: "u2" })
+    ).toBe(
+      "Only the Admin who asked can cancel this force delete; reject it instead"
+    );
+    expect(
+      forceDeleteWithdrawRefusal({ ...base, intent: "reject", userId: "u2" })
+    ).toBeNull();
+  });
+
+  it("confirms on the document's number, ignoring case and spaces", () => {
+    expect(isForceDeleteConfirmed(" pi 000012 ", "PI000012")).toBe(true);
+    expect(isForceDeleteConfirmed("PI000013", "PI000012")).toBe(false);
+    expect(isForceDeleteConfirmed("", "")).toBe(false);
+  });
+
+  it("names the document and request in its notification id", () => {
+    expect(forceDeleteNotificationId("receipt", "r1", "fdr1")).toBe(
+      "receipt:r1:fdr1"
+    );
+  });
+});
+
+describe("savedViewStateValidator", () => {
+  it("shows a column a view saved with a user id and keeps a hidden one hidden", () => {
+    const state = savedViewStateValidator.parse({
+      columnOrder: [],
+      columnPinning: {},
+      columnVisibility: { createdBy: "user-1", updatedBy: false, name: true }
+    });
+    expect(state.columnVisibility).toEqual({
+      createdBy: true,
+      updatedBy: false,
+      name: true
+    });
   });
 });

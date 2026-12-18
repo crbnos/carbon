@@ -22,6 +22,7 @@ import {
   recalculateInput,
   saveTimesheetEntryInput,
   submitTimesheetWeekInput,
+  triggerCorrectionInput,
   triggerReworkInput
 } from "@carbon/api/postings";
 import type { Postings } from "@carbon/api/postings.server";
@@ -31,6 +32,7 @@ import * as invoicing from "./invoicing/invoicing.service";
 import * as production from "./production/production.service";
 import * as projects from "./projects/projects.service";
 import * as purchasing from "./purchasing/purchasing.service";
+import * as quality from "./quality/quality.server";
 import * as resources from "./resources/resources.service";
 import * as sales from "./sales/sales.service";
 import * as service from "./service/service.service";
@@ -39,7 +41,7 @@ import { invokePosting } from "./shared/shared.service";
 
 /**
  * The permission each posting checks a caller's client against. Checked by
- * `apps/erp/test/posting-permissions.test.ts`.
+ * `apps/erp/app/modules/shared/shared.posting-permissions.test.ts`.
  */
 export const postingPermissions = {
   "post-sales-invoice": invoicing.postSalesInvoicePermission,
@@ -51,6 +53,8 @@ export const postingPermissions = {
   "update-purchased-prices": purchasing.updatePurchasedPricesPermission,
   "kanban-replenish": inventory.replenishKanbanPermission,
   "create-rental-invoices": sales.createRentalInvoicesPermission,
+  "check-sales-order-delivery-dates":
+    sales.checkSalesOrderDeliveryDatesPermission,
   "create-contract-invoices": sales.createContractInvoicesPermission,
   "create-project-billing-invoices":
     sales.createProjectBillingInvoicesPermission,
@@ -68,6 +72,8 @@ export const postingPermissions = {
   "batch-operations": production.batchOperationPermission,
   recalculate: production.recalculateRequirementsPermission,
   "trigger-rework": production.triggerReworkPermission,
+  "trigger-correction": production.triggerCorrectionPermission,
+  "reject-inspection": quality.rejectInspection.permission,
   "save-timesheet-entry": projects.saveTimesheetEntryPermission,
   "submit-timesheet-week": projects.submitTimesheetWeekPermission,
   "post-timesheet": projects.postTimesheetPermission
@@ -82,7 +88,9 @@ export const postings: Postings = {
       invoicing.postSalesInvoice,
       {
         as: postingPermissions["post-sales-invoice"],
-        schema: invoicing.postSalesInvoiceInput
+        schema: invoicing.postSalesInvoiceInput,
+        // A past date needs Edit on Journal Entries, decided by the body.
+        callerGrants: true
       }
     ),
   "post-purchase-invoice": (handles, input) =>
@@ -93,7 +101,9 @@ export const postings: Postings = {
       invoicing.postPurchaseInvoice,
       {
         as: postingPermissions["post-purchase-invoice"],
-        schema: invoicing.postPurchaseInvoiceInput
+        schema: invoicing.postPurchaseInvoiceInput,
+        // A past date needs Edit on Journal Entries, decided by the body.
+        callerGrants: true
       }
     ),
   "post-receipt": (handles, input) =>
@@ -109,7 +119,9 @@ export const postings: Postings = {
   "post-payment": (handles, input) =>
     invokePosting(handles, "post-payment", input, invoicing.postPayment, {
       as: postingPermissions["post-payment"],
-      schema: invoicing.postPaymentInput
+      schema: invoicing.postPaymentInput,
+      // A void's past date needs Edit on Journal Entries, decided by the body.
+      callerGrants: true
     }),
   "post-charge": (handles, input) =>
     invokePosting(handles, "post-charge", input, accounting.postCharge, {
@@ -136,6 +148,17 @@ export const postings: Postings = {
       {
         as: postingPermissions["kanban-replenish"],
         schema: inventory.kanbanReplenishInput
+      }
+    ),
+  "check-sales-order-delivery-dates": (handles, input) =>
+    invokePosting(
+      handles,
+      "check-sales-order-delivery-dates",
+      input,
+      sales.checkSalesOrderDeliveryDates,
+      {
+        as: postingPermissions["check-sales-order-delivery-dates"],
+        schema: sales.checkSalesOrderDeliveryDatesInput
       }
     ),
   "create-rental-invoices": (handles, input) =>
@@ -276,11 +299,39 @@ export const postings: Postings = {
       production.recalculateRequirements,
       { as: postingPermissions.recalculate, schema: recalculateInput }
     ),
+  // The ERP's own Reject Lot operation, so a lot rejected on the shop floor
+  // writes stock off and opens its NCR exactly as one rejected in the ERP.
+  "reject-inspection": (handles, input) =>
+    invokePosting(
+      handles,
+      "reject-inspection",
+      input,
+      async (ctx, raw) => {
+        const result = await quality.rejectInspection(ctx, raw);
+        if (result.isErr()) throw result.error;
+        return result.value;
+      },
+      {
+        as: postingPermissions["reject-inspection"],
+        schema: quality.rejectInspection.input
+      }
+    ),
   "trigger-rework": (handles, input) =>
     invokePosting(handles, "trigger-rework", input, production.triggerRework, {
       as: postingPermissions["trigger-rework"],
       schema: triggerReworkInput
     }),
+  "trigger-correction": (handles, input) =>
+    invokePosting(
+      handles,
+      "trigger-correction",
+      input,
+      production.triggerCorrection,
+      {
+        as: postingPermissions["trigger-correction"],
+        schema: triggerCorrectionInput
+      }
+    ),
   "save-timesheet-entry": (handles, input) =>
     invokePosting(
       handles,

@@ -3,32 +3,29 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { asColor } from "@carbon/utils/color";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { customerStatusValidator } from "~/modules/sales/sales.models";
-import {
-  getCustomerStatus,
-  upsertCustomerStatus
-} from "~/modules/sales/sales.service";
+import { upsertCustomerStatus } from "~/modules/sales/sales.service";
 import CustomerStatusForm from "~/modules/sales/ui/CustomerStatuses/CustomerStatusForm";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "sales",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "sales.statuses": "View" });
 
   const { customerStatusId } = params;
   if (!customerStatusId) throw notFound("customerStatusId not found");
 
-  const customerStatus = await getCustomerStatus(client, customerStatusId);
+  const customerStatus = await api.sales.getCustomerStatus({
+    customerStatusId
+  });
 
   if (customerStatus.error) {
     throw redirect(
@@ -47,8 +44,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId } = await requirePermissions(request, {
-    update: "sales"
+  const { client, userId } = await authorize(request, {
+    "sales.statuses": "Edit"
   });
 
   const formData = await request.formData();
@@ -88,11 +85,12 @@ export async function action({ request }: ActionFunctionArgs) {
 
 export default function EditCustomerStatusesRoute() {
   const { customerStatus } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   const initialValues = {
     id: customerStatus.id ?? undefined,
     name: customerStatus.name ?? "",
+    color: asColor(customerStatus.color),
     ...getCustomFields(customerStatus.customFields)
   };
 
@@ -100,7 +98,8 @@ export default function EditCustomerStatusesRoute() {
     <CustomerStatusForm
       key={initialValues.id}
       initialValues={initialValues}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

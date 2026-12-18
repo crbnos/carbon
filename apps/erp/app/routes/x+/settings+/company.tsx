@@ -2,7 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
+import { asWeekNumbering } from "@carbon/database/sequence-tokens";
+import {
+  documentFormatsSchema,
+  toCompanyFormats
+} from "@carbon/documents/utils";
 import { validator } from "@carbon/form";
 import {
   Button,
@@ -16,18 +22,27 @@ import {
   HStack,
   ScrollArea
 } from "@carbon/react";
+import { isInternalEmail } from "@carbon/utils/const";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuKeySquare, LuRocket } from "react-icons/lu";
-import type { ActionFunctionArgs } from "react-router";
-import { Link } from "react-router";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { Link, useLoaderData } from "react-router";
+import { z } from "zod";
 import { AppBarActions } from "~/components/Layout/Mobile";
 import { SettingsPage } from "~/components/SettingsPage";
-import { useRouteData } from "~/hooks";
+import { useCompanySettings, useRouteData } from "~/hooks";
 import { useImplementationReopenItem } from "~/hooks/useImplementationNavItem";
-import { companyValidator } from "~/modules/settings/settings.models";
+import {
+  companyDetailsValidator,
+  sandboxRecipientsValidator,
+  sequenceWeekNumberingValidator
+} from "~/modules/settings/settings.models";
 import type { Company as CompanyType } from "~/modules/settings/types";
 import { CompanyForm } from "~/modules/settings/ui";
+import { DocumentFormatsCard } from "~/modules/settings/ui/Company/DocumentFormatsCard";
+import { SandboxCards } from "~/modules/settings/ui/Company/SandboxCard";
+import { WeekNumberingCard } from "~/modules/settings/ui/Company/WeekNumberingCard";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -36,11 +51,54 @@ export const handle: Handle = {
   to: path.to.company
 };
 
+export async function loader({ request }: LoaderFunctionArgs) {
+  const { api, email } = await authorize(request, {
+    "settings.company": "View"
+  });
+  const change = await api.settings.getBaseCurrencyChange({});
+  // Unknown blockers keep the base currency read-only.
+  return {
+    baseCurrencyChange: change.error ? null : change.data,
+    // Shows the sandbox switch; `updateCompanySandbox` checks it again.
+    isCarbonStaff: isInternalEmail(email)
+  };
+}
+
+const companySettingsForm = z.discriminatedUnion("intent", [
+  companyDetailsValidator.extend({ intent: z.literal("about") }),
+  documentFormatsSchema.extend({ intent: z.literal("formats") }),
+  sequenceWeekNumberingValidator.extend({ intent: z.literal("weekNumbering") }),
+  z.object({ intent: z.literal("sandbox"), enabled: z.string().optional() }),
+  sandboxRecipientsValidator.extend({
+    intent: z.literal("sandboxRecipients")
+  })
+]);
+
 export async function action(args: ActionFunctionArgs) {
-  const input = await validator(companyValidator).request(args);
+  const input = await validator(companySettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
-  const result = await api.settings.updateCompanyDetails(input.data);
+  const { api } = await authorize(args.request);
+  if (input.data.intent === "formats") {
+    const { intent: _intent, ...formats } = input.data;
+    return api.settings.updateCompanyFormats(formats);
+  }
+  if (input.data.intent === "weekNumbering") {
+    return api.settings.updateSequenceSettings({
+      sequenceWeekNumbering: input.data.sequenceWeekNumbering
+    });
+  }
+  if (input.data.intent === "sandbox") {
+    return api.settings.updateCompanySandbox({
+      isSandbox: input.data.enabled === "true"
+    });
+  }
+  if (input.data.intent === "sandboxRecipients") {
+    return api.settings.updateSandboxRecipients({
+      sandboxRecipients: input.data.sandboxRecipients ?? []
+    });
+  }
+  const { intent: _intent, ...company } = input.data;
+  const result = await api.settings.updateCompanyDetails(company);
   return respond(args.request, result).redirect(path.to.company, {
     message: "Updated company"
   });
@@ -48,11 +106,14 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function Company() {
   const { t } = useLingui();
+  const { baseCurrencyChange, isCarbonStaff } = useLoaderData<typeof loader>();
   const routeData = useRouteData<{ company: CompanyType }>(
     path.to.authenticatedRoot
   );
 
   const company = routeData?.company;
+  const companySettings = useCompanySettings();
+  const weekNumbering = asWeekNumbering(companySettings?.sequenceWeekNumbering);
   if (!company) throw new Error("Company not found");
 
   // Buried reopen entry for a finished implementation hub — only present once the
@@ -72,7 +133,10 @@ export default function Company() {
     postalCode: company.postalCode ?? "",
     countryCode: company.countryCode ?? "",
     timezone: company.timezone ?? "UTC",
-    baseCurrencyCode: company.baseCurrencyCode ?? undefined,
+    // The preview reads the row on every load; the root's company can lag,
+    // and a stale base would save as a change back to it. Without a preview
+    // the field stays empty and the save keeps the stored base.
+    baseCurrencyCode: baseCurrencyChange?.baseCurrencyCode,
     phone: company.phone ?? undefined,
     email: company.email ?? undefined,
     website: company.website ?? undefined
@@ -131,10 +195,22 @@ export default function Company() {
             </div>
           </CardHeader>
           <CardContent>
-            {/* @ts-expect-error */}
-            <CompanyForm company={initialValues} />
+            <CompanyForm
+              // @ts-expect-error
+              company={initialValues}
+              baseCurrencyChange={baseCurrencyChange}
+            />
           </CardContent>
         </Card>
+        <DocumentFormatsCard
+          formats={toCompanyFormats(companySettings ?? null)}
+        />
+        <WeekNumberingCard weekNumbering={weekNumbering} />
+        <SandboxCards
+          isSandbox={company.isSandbox}
+          sandboxRecipients={company.sandboxRecipients}
+          isCarbonStaff={isCarbonStaff}
+        />
       </SettingsPage>
     </ScrollArea>
   );

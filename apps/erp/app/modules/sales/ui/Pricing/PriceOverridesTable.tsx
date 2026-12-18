@@ -24,10 +24,10 @@ import {
   TooltipTrigger,
   VStack
 } from "@carbon/react";
-import { distinctItemText } from "@carbon/utils";
+import { distinctItemText } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo } from "react";
 import {
   LuBookMarked,
   LuCalendar,
@@ -47,8 +47,9 @@ import { useNavigate, useSearchParams } from "react-router";
 import { DateTime, Hyperlink, ItemThumbnail, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { useItemPostingGroups } from "~/components/Form/ItemPostingGroup";
+import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
-import { useCurrencyFormatter, usePermissions, useUser } from "~/hooks";
+import { useDrawerItem, usePermissions, useUser } from "~/hooks";
 import type { PriceListRow } from "~/modules/sales/types";
 import { path } from "~/utils/path";
 import { DuplicatePriceListModal } from "./DuplicatePriceListModal";
@@ -83,19 +84,17 @@ const PriceListTable = memo(
   ({ data, count, infinite, scopeOptions, hasScope }: PriceListTableProps) => {
     const { t } = useLingui();
     const permissions = usePermissions();
-    const currencyFormatter = useCurrencyFormatter();
     const { company } = useUser();
     const baseCurrency = company?.baseCurrencyCode ?? "USD";
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const previewQuantity = searchParams.get("quantity") ?? "1";
     const itemPostingGroups = useItemPostingGroups();
-    const [duplicateState, setDuplicateState] = useState<{
-      overrideIds?: string[];
-    } | null>(null);
+    const duplicate = useDrawerItem<{ overrideIds?: string[] }>();
+    const { open: openDuplicate } = duplicate;
 
-    const canCreate = permissions.can("create", "sales");
-    const canDelete = permissions.can("delete", "sales");
+    const canCreate = permissions.has({ "sales.priceLists": "Create" });
+    const canDelete = permissions.has({ "sales.priceLists": "Full" });
 
     const currentCustomerId = searchParams.get("customerId") ?? undefined;
     const currentCustomerTypeId =
@@ -210,7 +209,7 @@ const PriceListTable = memo(
           enableSorting: false,
           cell: ({ row }) => (
             <span className="text-muted-foreground">
-              {currencyFormatter.format(row.original.basePrice)}
+              <Money value={row.original.basePrice} currency={baseCurrency} />
             </span>
           ),
           meta: {
@@ -229,7 +228,10 @@ const PriceListTable = memo(
             cell: ({ row }) => (
               <HStack spacing={2} className="items-center">
                 <span>
-                  {currencyFormatter.format(row.original.resolvedPrice)}
+                  <Money
+                    value={row.original.resolvedPrice}
+                    currency={baseCurrency}
+                  />
                 </span>
                 {row.original.isOverridden && (
                   <Tooltip>
@@ -294,14 +296,7 @@ const PriceListTable = memo(
       }
 
       return cols;
-    }, [
-      baseCurrency,
-      buildOverrideHref,
-      currencyFormatter,
-      hasScope,
-      itemPostingGroups,
-      t
-    ]);
+    }, [baseCurrency, buildOverrideHref, hasScope, itemPostingGroups, t]);
 
     const handleQuantityCommit = useCallback(
       (raw: string) => {
@@ -319,7 +314,7 @@ const PriceListTable = memo(
 
     const renderContextMenu = useCallback(
       (row: PriceListRow) => {
-        const canUpdate = permissions.can("update", "sales");
+        const canUpdate = permissions.has({ "sales.priceLists": "Edit" });
         return (
           <>
             <MenuItem
@@ -337,7 +332,7 @@ const PriceListTable = memo(
                 shortcut={MENU_ITEM_SHORTCUTS.duplicate}
                 disabled={!canCreate}
                 onClick={() => {
-                  setDuplicateState({ overrideIds: [row.overrideId!] });
+                  openDuplicate({ overrideIds: [row.overrideId!] });
                 }}
               >
                 <MenuIcon icon={<LuCopy />} />
@@ -369,9 +364,10 @@ const PriceListTable = memo(
         canDelete,
         hasScope,
         navigate,
+        openDuplicate,
         searchParams,
         t,
-        permissions.can
+        permissions.has
       ]
     );
 
@@ -439,7 +435,7 @@ const PriceListTable = memo(
                 <Button
                   variant="secondary"
                   leftIcon={<LuCopy />}
-                  onClick={() => setDuplicateState({})}
+                  onClick={() => openDuplicate({})}
                 >
                   <Trans>Duplicate</Trans>
                 </Button>
@@ -455,11 +451,12 @@ const PriceListTable = memo(
           renderContextMenu={renderContextMenu}
           title={t`Price List`}
         />
-        {duplicateState !== null && (
+        {duplicate.item && (
           <DuplicatePriceListModal
+            open={duplicate.isOpen}
             sourceScope={sourceScope}
-            overrideIds={duplicateState.overrideIds}
-            onClose={() => setDuplicateState(null)}
+            overrideIds={duplicate.item.overrideIds}
+            onClose={duplicate.close}
           />
         )}
       </>

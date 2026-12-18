@@ -18,6 +18,7 @@ import { InlineTrigger } from "./InlineTrigger";
 import type { PickerListOption } from "./PickerList";
 import { PickerList } from "./PickerList";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
+import { Spinner } from "./Spinner";
 import { TruncatedTooltipText } from "./TruncatedTooltipText";
 import { cn } from "./utils/cn";
 import { optionLabelText, withDistinctHelpers } from "./utils/react";
@@ -51,7 +52,12 @@ export type CreatableComboboxProps = Omit<
   inlinePlaceholder?: ReactNode;
   onChange?: (selected: string) => void;
   onCreateOption?: (inputValue: string) => void;
+  /** The create row's text for a search, in place of "Create …". The row then
+   * shows only while searching. */
+  createOptionText?: (search: string) => string;
   itemHeight?: number;
+  /** Shows a spinner on the trigger while the options or a lookup load. */
+  isLoading?: boolean;
 };
 
 const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
@@ -72,6 +78,8 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
       inline,
       inlinePlaceholder,
       onCreateOption,
+      createOptionText,
+      isLoading = false,
       ...props
     },
     ref
@@ -160,6 +168,8 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
                   "min-w-[160px]",
                   !value && "text-muted-foreground truncate"
                 )}
+                icon={isLoading ? <Spinner className="size-3" /> : undefined}
+                aria-busy={isLoading || undefined}
                 ref={ref}
                 {...props}
                 disabled={isReadOnly}
@@ -173,7 +183,7 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
                     {selectedOption?.label}
                   </TruncatedTooltipText>
                 ) : (
-                  <span className="!text-muted-foreground">
+                  <span className="block min-w-0 flex-1 truncate text-left !text-muted-foreground">
                     {placeholder ?? t`Select`}
                   </span>
                 )}
@@ -213,7 +223,8 @@ const CreatableCombobox = forwardRef<HTMLButtonElement, CreatableComboboxProps>(
                 onSearchChange={setSearch}
                 creatable
                 createLabel={label}
-                showCreateOptionOnEmpty
+                createText={createOptionText}
+                showCreateOptionOnEmpty={!createOptionText}
                 getItemValue={getCreatableComboboxItemValue}
                 isChecked={(item) =>
                   !!selected?.includes(item.value) || item.value === value

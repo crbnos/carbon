@@ -3,15 +3,17 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import type { CostingLine } from "../../../../core/document-costing";
+import type {
+  BillTaxLedgerRow,
+  CostingLine
+} from "../../../../core/document-costing";
 import { JournalEntrySyncError } from "../../../../core/posting";
+import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Accounting } from "../../../../core/types";
 import type { Qbo } from "../../models";
-import {
-  buildQboBillLines,
-  deriveCarbonBillStatus,
-  QboBillSyncer
-} from "../bill";
+import { buildQboBillHeader, deriveCarbonBillStatus } from "../bill";
+import { buildQboBillLines, buildQboBillPayloadLines } from "../bill-lines";
+import type { QboInvoiceTaxCatalog } from "../invoice-tax";
 import { buildQboExpenseLines, type QboExpenseLineInput } from "../shared";
 
 const ACCOUNT_REFS: ReadonlyMap<string, Qbo.Ref> = new Map([
@@ -133,73 +135,6 @@ const billFixture = (
   }) as unknown as Accounting.Bill;
 
 describe("buildQboBillLines (account-costed journal replay)", () => {
-  it("emits AccountBasedExpenseLineDetail to the journal accounts, item label as Description, no item detail, no tax", () => {
-    const costingLines: CostingLine[] = [
-      {
-        id: "jl-1",
-        accountId: "acc-grir",
-        amount: 300,
-        description: "GR/IR Clearing",
-        sourceItem: { id: "item-1", code: "WIDGET-1", name: "Widget" }
-      },
-      {
-        id: "jl-2",
-        accountId: "acc-ppv",
-        amount: 20,
-        description: "Purchase Price Variance"
-      }
-    ];
-
-    const lines = buildQboBillLines({
-      bill: billFixture(),
-      costingLines,
-      accountRefsById: BILL_ACCOUNT_REFS
-    });
-
-    expect(lines).toEqual([
-      {
-        Amount: 300,
-        Description: "WIDGET-1 Widget",
-        DetailType: "AccountBasedExpenseLineDetail",
-        AccountBasedExpenseLineDetail: {
-          AccountRef: { value: "2125", name: "GR/IR Clearing" }
-        }
-      },
-      {
-        Amount: 20,
-        Description: "Purchase Price Variance",
-        DetailType: "AccountBasedExpenseLineDetail",
-        AccountBasedExpenseLineDetail: {
-          AccountRef: { value: "5210", name: "Purchase Price Variance" }
-        }
-      }
-    ]);
-    // No item-based detail leaks onto a bill line.
-    expect(lines.every((l) => !("ItemBasedExpenseLineDetail" in l))).toBe(true);
-  });
-
-  it("survives a negative (credit PPV) costing line", () => {
-    const lines = buildQboBillLines({
-      bill: billFixture(),
-      costingLines: [
-        {
-          id: "jl-1",
-          accountId: "acc-grir",
-          amount: 300,
-          description: "GR/IR"
-        },
-        {
-          id: "jl-2",
-          accountId: "acc-ppv",
-          amount: -20,
-          description: "PPV credit"
-        }
-      ],
-      accountRefsById: BILL_ACCOUNT_REFS
-    });
-    expect(lines[1]?.Amount).toBe(-20);
-  });
-
   it("warns (UNMAPPED_ACCOUNTS, retryable) on an unmapped account", () => {
     try {
       buildQboBillLines({
@@ -234,134 +169,43 @@ describe("buildQboBillLines (account-costed journal replay)", () => {
   });
 });
 
-// Table-dispatching Kysely fake for the mapToRemote FX drive.
-function makeBillDb(config: {
-  purchaseInvoice: { currencyCode: string; exchangeRate: number };
-  journalLine: Array<{
-    id: string;
-    accountId: string | null;
-    amount: number;
-    description: string | null;
-    documentLineReference: string | null;
-    accountClass: string | null;
-  }>;
-  accountDefault: { payablesAccount: string | null };
-  accountMappings: Array<{
-    id: string;
-    accountId: string;
-    externalId: string | null;
-    metadata: unknown;
-    lastSyncedAt: string | null;
-    accountNumber: string | null;
-    accountName: string | null;
-  }>;
-}) {
-  const makeBuilder = (table: string) => {
-    const builder: any = {
-      select: () => builder,
-      innerJoin: () => builder,
-      leftJoin: () => builder,
-      where: () => builder,
-      orderBy: () => builder,
-      async execute() {
-        if (table === "journalLine") return config.journalLine;
-        if (table === "purchaseInvoiceLine")
-          return [
-            {
-              quantity: 1,
-              supplierUnitPrice: 80,
-              supplierShippingCost: 0,
-              supplierTaxAmount: 0
-            }
-          ];
-        if (table === "journalLineDimension") return [];
-        if (table === "purchaseOrderLine") return [];
-        if (table === "externalIntegrationMapping as m")
-          return config.accountMappings.map((m) => ({
-            id: m.id,
-            accountId: m.accountId,
-            externalId: m.externalId,
-            metadata: m.metadata,
-            lastSyncedAt: m.lastSyncedAt,
-            accountNumber: m.accountNumber,
-            accountName: m.accountName
-          }));
-        return [];
+describe("buildQboBillHeader", () => {
+  const header = (
+    costing: Partial<Parameters<typeof buildQboBillHeader>[0]["costing"]>,
+    bill: Partial<Accounting.Bill> = {}
+  ) =>
+    buildQboBillHeader({
+      local: billFixture(bill),
+      costing: {
+        currencyCode: "USD",
+        exchangeRate: 1,
+        baseCurrencyCode: "USD",
+        ...costing
       },
-      async executeTakeFirst() {
-        if (table === "purchaseInvoice")
-          return { ...config.purchaseInvoice, postingDate: "2026-09-07" };
-        if (table === "company")
-          return { baseCurrencyCode: "USD", companyGroupId: "group-1" };
-        if (table === "currency") return { decimalPlaces: 2 };
-        if (table === "accountDefault") return config.accountDefault;
-        return undefined;
-      }
-    };
-    return builder;
-  };
-  return { selectFrom: (t: string) => makeBuilder(t) } as never;
-}
-
-describe("QboBillSyncer.mapToRemote (FX currency wiring)", () => {
-  it("pins CurrencyRef + ExchangeRate and replays transaction-currency amounts", async () => {
-    const syncer = new QboBillSyncer({
-      database: makeBillDb({
-        purchaseInvoice: { currencyCode: "EUR", exchangeRate: 0.8 },
-        journalLine: [
-          {
-            id: "jl-1",
-            accountId: "acc-grir",
-            amount: 100,
-            description: "GR/IR Clearing",
-            documentLineReference: null,
-            accountClass: "Asset"
-          },
-          {
-            id: "jl-2",
-            accountId: "acc-ap",
-            amount: 100, // Liability natural balance → debit-signed -100
-            description: "Accounts Payable",
-            documentLineReference: null,
-            accountClass: "Liability"
-          }
-        ],
-        accountDefault: { payablesAccount: "acc-ap" },
-        accountMappings: [
-          {
-            id: "m-1",
-            accountId: "acc-grir",
-            externalId: "2125",
-            metadata: null,
-            lastSyncedAt: null,
-            accountNumber: "2125",
-            accountName: "GR/IR Clearing"
-          }
-        ]
-      }),
-      companyId: "company-1",
-      provider: { id: "quickbooks" } as never,
-      config: { enabled: true, direction: "two-way", owner: "accounting" },
-      entityType: "bill"
+      vendorRemoteId: "vendor-99"
     });
 
-    const payload = await (
-      syncer as unknown as {
-        mapToRemote(local: Accounting.Bill): Promise<Qbo.Bill>;
-      }
-    ).mapToRemote(billFixture({ currencyCode: "EUR", exchangeRate: 0.8 }));
+  it("sends no currency on a base-currency bill", () => {
+    expect(header({})).toEqual({
+      DocNumber: "AP000001",
+      PrivateNote: undefined,
+      TxnDate: "2026-08-04",
+      DueDate: "2026-09-03",
+      VendorRef: { value: "vendor-99" }
+    });
+  });
 
-    expect(payload.CurrencyRef).toEqual({ value: "EUR" });
-    expect(payload.ExchangeRate).toBe(1.25);
-    // Base 100 @ rate 0.8 → 80 EUR to the mapped GR/IR account only (AP excluded).
-    expect(payload.Line).toEqual([
-      {
-        Amount: 80,
-        Description: "GR/IR Clearing",
-        DetailType: "AccountBasedExpenseLineDetail",
-        AccountBasedExpenseLineDetail: { AccountRef: { value: "2125" } }
-      }
-    ]);
+  it("pins the currency and the reciprocal rate on a foreign bill", () => {
+    expect(header({ currencyCode: "EUR", exchangeRate: 0.8 })).toMatchObject({
+      CurrencyRef: { value: "EUR" },
+      ExchangeRate: 1.25
+    });
+  });
+
+  it("keeps the bill's own due date and the supplier's reference", () => {
+    expect(
+      header({}, { dateDue: "2026-08-20", supplierReference: "S-7" })
+    ).toMatchObject({ DueDate: "2026-08-20", PrivateNote: "Ref S-7" });
   });
 });
 
@@ -415,153 +259,197 @@ describe("deriveCarbonBillStatus (pull status from Balance/TotalAmt/DueDate)", (
   });
 });
 
-describe("QBO inbound bill stored currency snapshots", () => {
-  it("persists reciprocal rate before populating supplier document fields", async () => {
-    const writes: Array<{ table: string; values: any }> = [];
-    let header: any = {
-      companyId: "company-1",
-      createdBy: "user-1",
-      exchangeRate: 1
-    };
-    const builder = (table: string, writing = false) => {
-      let values: any;
-      const filters: any[] = [];
-      const b: any = {
-        select: () => b,
-        selectAll: () => b,
-        where: (...args: any[]) => {
-          filters.push(args);
-          return b;
-        },
-        set: (v: any) => {
-          values = v;
-          return b;
-        },
-        values: (v: any) => {
-          values = v;
-          return b;
-        },
-        execute: async () => {
-          if (writing) {
-            writes.push({ table, values });
-            if (table === "purchaseInvoice") header = { ...header, ...values };
-          }
-          return [];
-        },
-        executeTakeFirst: async () =>
-          table === "company"
-            ? { baseCurrencyCode: "USD", companyGroupId: "group-1" }
-            : table === "externalIntegrationMapping"
-              ? {
-                  entityId:
-                    filters.find((f) => f[0] === "externalId")?.[2] ===
-                    "vendor-99"
-                      ? "sup-1"
-                      : "acc-grir"
-                }
-              : header,
-        executeTakeFirstOrThrow: async () => header
-      };
-      return b;
-    };
-    const db = {
-      selectFrom: (t: string) => builder(t),
-      updateTable: (t: string) => builder(t, true),
-      insertInto: (t: string) => builder(t, true),
-      deleteFrom: (t: string) => builder(t, true)
-    } as never;
-    const syncer = new QboBillSyncer({
-      database: db,
-      companyId: "company-1",
-      provider: { id: "quickbooks" } as never,
-      config: { enabled: true, direction: "two-way", owner: "accounting" },
-      entityType: "bill"
-    }) as any;
-    syncer.getLocalId = async () => "pi_1";
-    const local = await syncer.mapToLocal({
-      Id: "qb-1",
-      VendorRef: { value: "vendor-99" },
-      CurrencyRef: { value: "EUR" },
-      ExchangeRate: 1.25,
-      TotalAmt: 80,
-      Balance: 80,
-      TxnDate: "2026-09-07",
-      Line: [
-        {
-          Amount: 80,
-          DetailType: "AccountBasedExpenseLineDetail",
-          AccountBasedExpenseLineDetail: { AccountRef: { value: "2125" } }
-        }
-      ]
-    });
-    expect(local).toMatchObject({
-      currencyCode: "EUR",
-      exchangeRate: 0.8,
-      totalAmount: 100
-    });
-    await syncer.upsertLocal(db, local, "qb-1");
-    expect(
-      writes.find((w) => w.table === "purchaseInvoice")?.values
-    ).toMatchObject({ currencyCode: "EUR", exchangeRate: 0.8 });
-    const rows = writes.find(
-      (w) => w.table === "purchaseInvoiceLine" && w.values
-    )?.values;
-    expect(rows).toEqual([
-      expect.objectContaining({
-        supplierUnitPrice: 80,
-        supplierTaxAmount: 0,
-        exchangeRate: 0.8
-      })
-    ]);
-    expect(rows[0]).not.toHaveProperty("unitPrice");
-    expect(rows[0]).not.toHaveProperty("totalAmount");
-    expect(rows[0]).not.toHaveProperty("supplierExtendedPrice");
+describe("buildQboBillPayloadLines (recoverable purchase tax)", () => {
+  const purchaseCode = (
+    Id: string,
+    Name: string,
+    rateId: string
+  ): Qbo.TaxCode => ({
+    Id,
+    Name,
+    Active: true,
+    PurchaseTaxRateList: { TaxRateDetail: [{ TaxRateRef: { value: rateId } }] }
   });
-});
+  const catalog = (country: string): QboInvoiceTaxCatalog => ({
+    country,
+    taxCodes: [
+      purchaseCode("20S", "20.0% S", "r20p"),
+      purchaseCode("5R", "5.0% R", "r5p"),
+      purchaseCode("12P", "GST/PST 12%", "r12p"),
+      purchaseCode("EX", "Exempt", "r0ex"),
+      purchaseCode("NOVAT", "No VAT", "r0n")
+    ],
+    taxRates: [
+      { Id: "r20p", RateValue: 20 },
+      { Id: "r5p", RateValue: 5 },
+      { Id: "r12p", RateValue: 12 },
+      { Id: "r0ex", RateValue: 0 },
+      { Id: "r0n", RateValue: 0 }
+    ]
+  });
+  const mapped = (taxCodeId: string, externalId: string, rate: number) => ({
+    taxCodeId,
+    direction: "purchase" as const,
+    externalId,
+    externalName: externalId,
+    externalRate: rate
+  });
+  const mappings = buildTaxCodeMappingLookup([
+    mapped("tc_std", "20S", 0.2),
+    mapped("tc_red", "5R", 0.05),
+    mapped("tc_bc", "12P", 0.12)
+  ]);
+  const accountRefs = new Map<string, Qbo.Ref>([
+    ...BILL_ACCOUNT_REFS,
+    ["acc-taxpaid", { value: "2201", name: "VAT Paid" }],
+    ["acc-rc", { value: "2202", name: "Reverse Charge VAT" }]
+  ]);
+  type Costing = Parameters<typeof buildQboBillPayloadLines>[0]["costing"];
+  const leg = (
+    id: string,
+    accountId: string,
+    amount: number,
+    tax: CostingLine["tax"]
+  ): CostingLine => ({
+    id,
+    accountId,
+    amount,
+    description: accountId === "acc-grir" ? "GR/IR Clearing" : "Freight",
+    tax
+  });
+  const std = { taxCodeId: "tc_std", taxPercent: 0.2 };
+  const taxPaid = (id: string, amount: number): CostingLine => ({
+    id,
+    accountId: "acc-taxpaid",
+    amount,
+    description: "Tax Paid",
+    taxLeg: true,
+    tax: null
+  });
+  const ledger = (
+    taxCodeId: string,
+    taxPercent: number,
+    taxAmount: number,
+    recoverableAmount: number,
+    taxableAmount = taxPercent === 0 ? 0 : taxAmount / taxPercent
+  ): BillTaxLedgerRow => ({
+    documentLineId: "pil-1",
+    taxCodeId,
+    taxCodeComponentId: null,
+    taxPercent,
+    taxableAmount,
+    taxAmount,
+    recoverableAmount
+  });
+  const costing = (
+    lines: CostingLine[],
+    taxLedger: BillTaxLedgerRow[],
+    documentTotal: number
+  ): Costing => ({
+    exchangeRate: 1,
+    documentTotal,
+    decimalPlaces: 2,
+    lines,
+    taxLedger
+  });
+  const gb = (value: Costing) =>
+    buildQboBillPayloadLines({
+      bill: billFixture({ currencyCode: "GBP" }),
+      costing: value,
+      accountRefsById: accountRefs,
+      tax: { catalog: catalog("GB"), mappings }
+    });
+  const total = (payload: ReturnType<typeof gb>) =>
+    payload.Line.reduce((sum, line) => sum + line.Amount, 0) +
+    (payload.TxnTaxDetail?.TotalTax ?? 0);
 
-it("handles a malformed QBO account detail without AccountRef without losing the remaining bill", async () => {
-  const database = {
-    selectFrom: () => {
-      const q: any = {
-        select: () => q,
-        where: () => q,
-        execute: async () => [],
-        executeTakeFirst: async () => ({ baseCurrencyCode: "USD" })
-      };
-      return q;
-    }
-  };
-  const syncer = new QboBillSyncer({
-    database: database as never,
-    companyId: "company-1",
-    provider: { id: "quickbooks" } as never,
-    config: { enabled: true, direction: "two-way", owner: "accounting" },
-    entityType: "bill"
-  }) as any;
-  await expect(
-    syncer.mapToLocal({
-      Id: "remote",
-      VendorRef: { value: "vendor" },
-      CurrencyRef: { value: "USD" },
-      TotalAmt: 10,
-      Balance: 10,
-      Line: [
+  // £1,000 at 20%, all recoverable, plus £50 of untaxed header freight in the
+  // cost leg: cost 1,050, Tax Paid 200.
+  const freightBill = () =>
+    costing(
+      [leg("jl-1", "acc-grir", 1050, std), taxPaid("jl-2", 200)],
+      [ledger("tc_std", 0.2, 200, 200)],
+      1250
+    );
+
+  it("sends a GB bill with header freight: the net at the mapped code, the freight non-taxable", () => {
+    const payload = gb(freightBill());
+    expect(payload.GlobalTaxCalculation).toBe("TaxExcluded");
+    expect(payload.Line).toEqual([
+      {
+        Amount: 1000,
+        Description: "GR/IR Clearing",
+        DetailType: "AccountBasedExpenseLineDetail",
+        AccountBasedExpenseLineDetail: {
+          AccountRef: { value: "2125", name: "GR/IR Clearing" },
+          TaxCodeRef: { value: "20S" }
+        }
+      },
+      {
+        Amount: 50,
+        Description: "GR/IR Clearing",
+        DetailType: "AccountBasedExpenseLineDetail",
+        AccountBasedExpenseLineDetail: {
+          AccountRef: { value: "2125", name: "GR/IR Clearing" },
+          TaxCodeRef: { value: "NOVAT" }
+        }
+      }
+    ]);
+    expect(payload.TxnTaxDetail).toEqual({
+      TotalTax: 200,
+      TaxLine: [
         {
-          Id: "bad",
-          Amount: 0,
-          DetailType: "AccountBasedExpenseLineDetail",
-          AccountBasedExpenseLineDetail: {}
-        },
-        {
-          Id: "good",
-          Amount: 10,
-          DetailType: "AccountBasedExpenseLineDetail",
-          AccountBasedExpenseLineDetail: { AccountRef: { value: "cost" } }
+          Amount: 200,
+          DetailType: "TaxLineDetail",
+          TaxLineDetail: {
+            TaxRateRef: { value: "r20p" },
+            NetAmountTaxable: 1000,
+            PercentBased: true,
+            TaxPercent: 20
+          }
         }
       ]
-    })
-  ).resolves.toMatchObject({
-    totalAmount: 10,
-    lines: expect.arrayContaining([expect.objectContaining({ id: "good" })])
+    });
+    // The Tax Paid leg is not a line: QuickBooks books it from the codes, and
+    // the bill total is unchanged.
+    expect(total(payload)).toBe(1250);
+  });
+
+  it("sends a reverse-charge bill tax-neutral: every leg an account line, no tax fields", () => {
+    // £1,000 from an EU supplier at a 20% reverse charge, all recoverable:
+    // Dr Tax Paid 200, Cr Reverse Charge Tax 200, AP stays at the net.
+    const reverseCharge = costing(
+      [
+        leg("jl-1", "acc-grir", 1000, std),
+        taxPaid("jl-2", 200),
+        {
+          id: "jl-3",
+          accountId: "acc-rc",
+          amount: -200,
+          description: "Reverse Charge Tax",
+          reverseChargeLeg: true,
+          tax: null
+        }
+      ],
+      [ledger("tc_std", 0.2, 200, 200)],
+      1000
+    );
+    const neutral = {
+      Line: buildQboBillLines({
+        bill: billFixture(),
+        costingLines: reverseCharge.lines,
+        accountRefsById: accountRefs
+      })
+    };
+    expect(gb(reverseCharge)).toEqual(neutral);
+    expect(
+      buildQboBillPayloadLines({
+        bill: billFixture(),
+        costing: reverseCharge,
+        accountRefsById: accountRefs,
+        tax: null
+      })
+    ).toEqual(neutral);
+    expect(neutral.Line.map((line) => line.Amount)).toEqual([1000, 200, -200]);
   });
 });

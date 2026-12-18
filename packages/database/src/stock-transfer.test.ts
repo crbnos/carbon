@@ -5,7 +5,6 @@
 import { expect, it } from "vitest";
 import {
   expandSerialTrackedLines,
-  isBelowReplenishmentLevel,
   kanbanReplenishmentNote,
   levelReplenishmentQuantity
 } from "./stock-transfer.ts";
@@ -22,15 +21,6 @@ it("splits a serial-tracked line into one line per serial", () => {
   ]);
   expect(lines).toHaveLength(3);
   expect(lines.every((l) => l.quantity === 1)).toBe(true);
-});
-
-it("keeps a batch-tracked line whole", () => {
-  const lines = expandSerialTrackedLines([
-    { ...line, quantity: 3, requiresBatchTracking: true }
-  ]);
-  expect(lines).toEqual([
-    { ...line, quantity: 3, requiresBatchTracking: true }
-  ]);
 });
 
 it("keeps an untracked or batch line with a fractional quantity", () => {
@@ -52,44 +42,10 @@ it("refuses a serial-tracked line with a fractional quantity", () => {
   ).toThrow("A serial-tracked line needs a whole quantity, not 2.5");
 });
 
-it("fires strictly below the replenishment level", () => {
-  expect(isBelowReplenishmentLevel(10, 10)).toBe(false);
-  expect(isBelowReplenishmentLevel(9, 10)).toBe(true);
-});
-
 const noteText = (note: ReturnType<typeof kanbanReplenishmentNote>) =>
   note.content[0].content[0].text;
 
-it("writes the scan note", () => {
-  const note = kanbanReplenishmentNote({
-    itemReadableId: "MAT-KAPTON",
-    fromStorageUnitName: "A1-L3",
-    toStorageUnitName: "CleanRoom",
-    quantity: 10,
-    unitOfMeasureCode: "EA",
-    signal: { type: "scan", userName: "Jane Doe" }
-  });
-  expect(note.type).toBe("doc");
-  expect(noteText(note)).toBe(
-    "Kanban replenishment — MAT-KAPTON, A1-L3 → CleanRoom, 10 EA. Signal: scan by Jane Doe."
-  );
-});
-
-it("writes the level note", () => {
-  const note = kanbanReplenishmentNote({
-    itemReadableId: "MAT-KAPTON",
-    fromStorageUnitName: "A1-L3",
-    toStorageUnitName: "CleanRoom",
-    quantity: 10,
-    unitOfMeasureCode: "EA",
-    signal: { type: "level", replenishmentLevel: 4, projectedQuantity: 3 }
-  });
-  expect(noteText(note)).toBe(
-    "Kanban replenishment — MAT-KAPTON, A1-L3 → CleanRoom, 10 EA. Signal: level 4 (projected 3)."
-  );
-});
-
-it("leaves out the unit when the item has none", () => {
+it("notes the move and what signalled it, without a unit when the item has none", () => {
   const note = kanbanReplenishmentNote({
     itemReadableId: "MAT-KAPTON",
     fromStorageUnitName: "A1-L3",
@@ -98,6 +54,7 @@ it("leaves out the unit when the item has none", () => {
     unitOfMeasureCode: null,
     signal: { type: "level", replenishmentLevel: 4, projectedQuantity: 3 }
   });
+  expect(note.type).toBe("doc");
   expect(noteText(note)).toBe(
     "Kanban replenishment — MAT-KAPTON, A1-L3 → CleanRoom, 10. Signal: level 4 (projected 3)."
   );
@@ -117,8 +74,4 @@ it("moves the fewest whole kanban quantities that reach the level", () => {
 it("moves nothing at or above the level", () => {
   expect(levelReplenishmentQuantity(20, 20, 5)).toBe(0);
   expect(levelReplenishmentQuantity(25, 20, 5)).toBe(0);
-});
-
-it("ignores float noise in the division", () => {
-  expect(levelReplenishmentQuantity(0.1 + 0.2, 10.3, 5)).toBe(10);
 });

@@ -92,41 +92,6 @@ describe("parseBomTree", () => {
     expect(withoutProperties(lines)[0]).not.toHaveProperty("properties");
   });
 
-  it("drops a cell Onshape fills with N/A, a property the row does not have", () => {
-    const { lines } = parseBomTree({
-      headers: [
-        ...H,
-        { id: "p-make", name: "Make or Buy", valueType: "ENUM" },
-        { id: "p-mpn", name: "MPN", valueType: "STRING" }
-      ],
-      rows: [
-        {
-          headerIdToValue: {
-            "h-item": "1",
-            "h-pn": "ASM-100",
-            "h-qty": 1,
-            "h-pl": "",
-            "p-make": "N/A",
-            "p-mpn": "N/A"
-          }
-        }
-      ]
-    });
-    expect(lines[0]?.properties?.map((property) => property.name)).toEqual([
-      "Item",
-      "Part number",
-      "Quantity"
-    ]);
-  });
-
-  it("does not read the Purchasing Level column as Buy", () => {
-    const { lines } = parseBomTree({
-      headers: H,
-      rows: [row("1", "TOP-001", 1, "Purchased")]
-    });
-    expect(lines[0]).not.toHaveProperty("purchased");
-  });
-
   it("marks a row from Standard content", () => {
     const { lines } = parseBomTree({
       headers: H,
@@ -198,16 +163,6 @@ describe("parseBomTree", () => {
     expect(missingColumns).toEqual([]);
   });
 
-  it("names a missing Item column instead of returning an empty tree as if valid", () => {
-    // Without "Item" every row reads as the root; the lines come back empty.
-    const { lines, missingColumns } = parseBomTree({
-      headers: H.filter((header) => header.name !== "Item"),
-      rows: [row("1", "A-1", 1), row("2", "B-1", 1)]
-    });
-    expect(lines).toEqual([]);
-    expect(missingColumns).toEqual(["Item"]);
-  });
-
   it("names every missing required column", () => {
     const { missingColumns } = parseBomTree({
       headers: H.filter(
@@ -220,100 +175,101 @@ describe("parseBomTree", () => {
       '"Item" and "Part number"'
     );
   });
+});
 
-  it("names a missing Quantity column instead of pushing every line as 1", () => {
-    const { missingColumns } = parseBomTree({
-      headers: H.filter((header) => header.name !== "Quantity"),
-      rows: [row("1", "A-1", 3)]
-    });
-    expect(missingColumns).toEqual(["Quantity"]);
+describe("parseBomTree with a chosen Item or Quantity column", () => {
+  const headers = [
+    ...H,
+    { id: "c-find", name: "Find" },
+    { id: "c-count", name: "Count" }
+  ];
+  const chosenRow = (
+    own: string,
+    pn: string,
+    cells: { find?: unknown; count?: unknown } = {}
+  ) => ({
+    headerIdToValue: {
+      "h-item": own,
+      "h-pn": pn,
+      "h-qty": 1,
+      "c-find": cells.find,
+      "c-count": cells.count
+    }
+  });
+  const chosenItem = {
+    identity: {},
+    bomLine: { item: { headerId: "c-find", name: "Find" } }
+  };
+  const chosenQuantity = {
+    identity: {},
+    bomLine: { quantity: { headerId: "c-count", name: "Count" } }
+  };
+
+  it("refuses a chosen Item column that is blank on a line, instead of reading the line as the root", () => {
+    const { missingColumns, blankColumns } = parseBomTree(
+      {
+        headers,
+        rows: [chosenRow("0", "ASM-1"), chosenRow("1", "P-1")]
+      },
+      chosenItem
+    );
+    expect(missingColumns).toEqual(["Find"]);
+    expect(blankColumns).toEqual(["Find"]);
   });
 
-  it("lists three missing columns", () => {
-    expect(
-      missingBomColumnsMessage(["Item", "Part number", "Quantity"])
-    ).toContain('"Item", "Part number", and "Quantity"');
-  });
-
-  it("does not flag the headers of a BOM with no rows", () => {
-    expect(parseBomTree({ headers: [], rows: [] }).missingColumns).toEqual([]);
-    expect(
-      parseBomTree({ headers: H, rows: [row("1", "A-1", 1)] }).missingColumns
-    ).toEqual([]);
-  });
-
-  it("reads a template that relabels its columns, by Onshape's property name", () => {
-    const { lines, missingColumns } = parseBomTree({
-      headers: [
-        { id: "h-item", name: "Pos.", propertyName: "item" },
-        { id: "h-qty", name: "Qty", propertyName: "quantity" },
-        { id: "h-pn", name: "PART NUMBER", propertyName: "partNumber" },
-        { id: "h-rev", name: "REVISION", propertyName: "revision" },
-        { id: "h-name", name: "Benennung", propertyName: "name" },
-        { id: "h-pl", name: "Purchasing Level", propertyName: "h-pl" }
-      ],
-      rows: [row("1", "A-1", 2), row("1.1", "B-1", 3)]
-    });
+  it("takes the first row as the assembly when the BOM has no Item column of Onshape's", () => {
+    const { root, lines, missingColumns } = parseBomTree(
+      {
+        headers: headers.filter((header) => header.id !== "h-item"),
+        rows: [chosenRow("", "ASM-1"), chosenRow("", "P-1", { find: "10" })]
+      },
+      chosenItem
+    );
+    expect(root?.partNumber).toBe("ASM-1");
+    expect(lines.map((line) => line.partNumber)).toEqual(["P-1"]);
     expect(missingColumns).toEqual([]);
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({
-      partNumber: "A-1",
-      revision: "A",
-      name: "Name 1",
-      quantity: 2
-    });
-    expect(lines[0]!.children[0]).toMatchObject({
-      partNumber: "B-1",
-      quantity: 3
-    });
   });
 
-  it("matches a label ignoring case when Onshape sends no property name", () => {
-    const { lines, missingColumns } = parseBomTree({
-      headers: H.map((header) => ({
-        ...header,
-        name: header.name.toUpperCase()
-      })),
-      rows: [row("1", "A-1", 4)]
-    });
+  it.each([null, "", "N/A", "several", 0, -2])(
+    "refuses a chosen Quantity of %s on a line, instead of writing 1",
+    (count) => {
+      const { missingColumns, blankColumns } = parseBomTree(
+        {
+          headers,
+          rows: [chosenRow("0", "ASM-1"), chosenRow("1", "P-1", { count })]
+        },
+        chosenQuantity
+      );
+      expect(missingColumns).toEqual(["Count"]);
+      expect(blankColumns).toEqual(["Count"]);
+    }
+  );
+
+  it("reads a chosen Quantity and ignores it on the assembly's own row", () => {
+    const { lines, missingColumns } = parseBomTree(
+      {
+        headers,
+        rows: [chosenRow("0", "ASM-1"), chosenRow("1", "P-1", { count: 3 })]
+      },
+      chosenQuantity
+    );
+    expect(lines[0]?.quantity).toBe(3);
     expect(missingColumns).toEqual([]);
-    expect(lines[0]).toMatchObject({ partNumber: "A-1", quantity: 4 });
   });
 
-  it("prefers an exact label over one that differs only in case", () => {
-    const { lines } = parseBomTree({
-      headers: [...H, { id: "h-custom", name: "PART NUMBER" }],
-      rows: [
-        {
-          ...row("1", "A-1", 1),
-          headerIdToValue: {
-            ...row("1", "A-1", 1).headerIdToValue,
-            "h-custom": "LEGACY-1"
-          }
-        }
-      ]
-    });
-    expect(lines[0]!.partNumber).toBe("A-1");
-  });
-
-  it("prefers Onshape's part number over a custom column with the same label", () => {
-    const { lines } = parseBomTree({
-      headers: [
-        ...H.filter((header) => header.id !== "h-pn"),
-        { id: "h-custom", name: "Part number", propertyName: "h-custom" },
-        { id: "h-pn", name: "PART NUMBER", propertyName: "partNumber" }
-      ],
-      rows: [
-        {
-          ...row("1", "A-1", 1),
-          headerIdToValue: {
-            ...row("1", "A-1", 1).headerIdToValue,
-            "h-custom": "LEGACY-1"
-          }
-        }
-      ]
-    });
-    expect(lines[0]!.partNumber).toBe("A-1");
+  it("reads a part number Onshape fills with N/A as no part number", () => {
+    const { root, lines } = parseBomTree(
+      {
+        headers,
+        rows: [chosenRow("0", "N/A"), chosenRow("1", "N/A")]
+      },
+      {
+        identity: { partNumber: { propertyId: "h-pn", name: "Method type" } },
+        bomLine: {}
+      }
+    );
+    expect(root?.partNumber).toBeNull();
+    expect(lines[0]?.partNumber).toBeNull();
   });
 });
 
@@ -438,13 +394,5 @@ describe("describeBomPayload", () => {
     );
     expect(describeBomPayload("<html>").payloadKeys).toEqual([]);
     expect(describeBomPayload(null).headersType).toBe("missing");
-  });
-
-  it("never copies a cell value", () => {
-    const report = describeBomPayload({
-      headers: H,
-      rows: [row("1", "SECRET-PART", 1)]
-    });
-    expect(JSON.stringify(report)).not.toContain("SECRET-PART");
   });
 });

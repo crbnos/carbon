@@ -92,8 +92,10 @@ export const MAINTENANCE_SCHEDULES: MaintenanceScheduleSpec[] = [
   }
 ];
 
-// Shapes the maintenance KPIs and boards read: a failure on a production day,
-// back-dated completions, today's scheduled task, a machine down now, one at HQ.
+/**
+ * Shapes the maintenance KPIs and boards read: a failure on a production day,
+ * back-dated completions, today's scheduled task, a machine down now, one at HQ.
+ */
 export const MAINTENANCE_DISPATCHES: MaintenanceDispatchSpec[] = [
   {
     key: "potting-needle",
@@ -423,7 +425,9 @@ export const TIMECARDS: TimecardSpec[] = [
   { workdaysBack: 1, clockIn: "12:01:00", clockOut: "15:34:00" }
 ];
 
-// None on today, so the MES schedule opens on every work center, not one station.
+/**
+ * None on today, so the MES schedule opens on every work center, not one station.
+ */
 export const PEOPLE_ASSIGNMENTS: PeopleAssignmentSpec[] = [
   { dayOffset: -2, workCenter: "CNC Mill", shift: "Day Shift" },
   { dayOffset: -1, workCenter: "Bonding & Cure Cell", shift: "Day Shift" },
@@ -504,9 +508,11 @@ export const USER_ATTRIBUTE_CATEGORIES: UserAttributeCategorySpec[] = [
   }
 ];
 
-// The export and sourcing fields a defense part master carries (a Costpoint
-// part's Export Control subtask has the same shape). Every part fills them
-// through items.ts `customFieldValues`.
+/**
+ * The export and sourcing fields a defense part master carries (a Costpoint
+ * part's Export Control subtask has the same shape). Every part fills them
+ * through items.ts `customFieldValues`.
+ */
 export const CUSTOM_FIELDS: CustomFieldSpec[] = [
   {
     table: "part",

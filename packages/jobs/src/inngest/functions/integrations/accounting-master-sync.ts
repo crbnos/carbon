@@ -15,7 +15,7 @@ import {
   type SyncDirection
 } from "@carbon/ee/accounting";
 import { getLogger } from "@carbon/logger";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import z from "zod";
 /**
  * One-shot master-data sync — customers, vendors and items, in either
@@ -130,9 +130,9 @@ export const accountingMasterSyncFunction = inngest.createFunction(
     retries: 3,
     // One per company at a time: two concurrent runs would race on the
     // syncers' name-match ladder and could insert the same record twice.
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/accounting-master-sync" }
   },
-  { event: "carbon/accounting-master-sync" },
   async ({ event, step, runId }) => {
     const payload = MasterSyncPayloadSchema.parse(event.data);
 
@@ -307,8 +307,8 @@ export const accountingMasterSyncFunction = inngest.createFunction(
  *
  * A drain failure lands Failed ledger rows — visible and retryable in Sync
  * Activity — rather than throwing, so one unmappable record cannot abandon the
- * rest of the run. A `RatelimitError` is the exception: it propagates out of
- * the step so Inngest retries with backoff, and the idempotency keys absorb the
+ * rest of the run. A rate limit is the exception: it propagates out of the
+ * step so Inngest retries after the provider's Retry-After, and the idempotency keys absorb the
  * re-enqueue.
  *
  * The job this push path came from wrapped its drain in a `withRateLimitRetry`

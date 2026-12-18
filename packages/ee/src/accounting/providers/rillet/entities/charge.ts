@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { storage } from "@carbon/files";
+import { getLogger } from "@carbon/logger";
 import {
   type CardChargeSource,
   chargeLineDescription,
@@ -34,6 +35,8 @@ import {
   toRilletMoney,
   writeDroppingUnregisteredReferences
 } from "./shared";
+
+const logger = getLogger("ee", "accounting", "rillet");
 
 /**
  * RilletChargeSyncer — Carbon charges (Ramp card spend) → Rillet
@@ -189,11 +192,11 @@ export class RilletChargeSyncer extends RilletTransactionSyncer<
   // 1. LOCAL FETCH (Single + Batch)
   // =================================================================
 
-  protected isVoided(local: CardCharge): boolean {
+  protected override isVoided(local: CardCharge): boolean {
     return local.status === "Voided";
   }
 
-  protected async deleteRemote(remoteId: string): Promise<void> {
+  protected override async deleteRemote(remoteId: string): Promise<void> {
     await this.rilletProvider.deleteCharge(remoteId);
   }
 
@@ -241,7 +244,7 @@ export class RilletChargeSyncer extends RilletTransactionSyncer<
   // 3. SHOULD SYNC — mirrors isDocBackedCharge exactly
   // =================================================================
 
-  protected shouldSync(
+  protected override shouldSync(
     context: ShouldSyncContext<CardCharge, Rillet.Charge>
   ): boolean | string {
     if (context.direction === "pull") {
@@ -351,19 +354,20 @@ export class RilletChargeSyncer extends RilletTransactionSyncer<
         .execute();
       if (documents.length === 0) return;
 
-      const { getCarbonServiceRole } = await import(
-        "@carbon/auth/client.server"
-      );
+      const { getCarbonServiceRole } =
+        await import("@carbon/auth/client.server");
       const bucket = storage(getCarbonServiceRole()).company(this.companyId);
       for (const document of documents) {
         // Falls back to the legacy shared bucket, so a receipt stored before
         // the per-company copy ran still reaches Rillet.
         const downloaded = await bucket.download(document.path);
         if (!downloaded.data) {
-          console.warn(
-            `[rillet] charge ${localId}: could not download receipt ${document.path}`,
-            downloaded.error
-          );
+          logger.warning("Could not download charge receipt for Rillet", {
+            companyId: this.companyId,
+            chargeId: localId,
+            path: document.path,
+            error: downloaded.error
+          });
           continue;
         }
         await this.rilletProvider.uploadChargeDocument(remoteId, {
@@ -373,10 +377,11 @@ export class RilletChargeSyncer extends RilletTransactionSyncer<
         });
       }
     } catch (err) {
-      console.warn(
-        `[rillet] charge ${localId}: receipt attach skipped`,
-        err instanceof Error ? err.message : err
-      );
+      logger.warning("Rillet charge receipt attach skipped", {
+        companyId: this.companyId,
+        chargeId: localId,
+        error: err
+      });
     }
   }
 }

@@ -4,13 +4,14 @@
 
 import { serviceErrorMessage } from "@carbon/query";
 import { cn, Table, Tbody, Td, Th, Thead, Tr, toast } from "@carbon/react";
-import { formatDate, isServiceJobLocked } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import {
   today as calendarToday,
   getLocalTimeZone
 } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFetchers, useSubmit } from "react-router";
 import { DateTime, EmployeeAvatar } from "~/components";
 import {
@@ -21,6 +22,7 @@ import {
   ScheduleMatrixDnd
 } from "~/components/ScheduleMatrix";
 import { usePermissions } from "~/hooks";
+import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { PeopleChip } from "~/modules/production/ui/Schedule/People/PeopleChip";
 import {
   buildAbsentSet,
@@ -141,9 +143,9 @@ export function ServiceSchedule({
   const permissions = usePermissions();
   const submit = useSubmit();
   useScheduleFeedback();
-  const canEdit = permissions.can("update", "service");
-  const canUnassign = permissions.can("delete", "service");
-  const [openAssignmentId, setOpenAssignmentId] = useState<string | null>(null);
+  const canEdit = permissions.has({ "service.schedule": "Edit" });
+  const canUnassign = permissions.has({ "service.schedule": "Full" });
+  const assignmentDialog = useDrawerItem<string>();
 
   const today = calendarToday(
     locationTimeZone ?? getLocalTimeZone()
@@ -288,8 +290,8 @@ export function ServiceSchedule({
     return t`${name} on ${day}`;
   };
 
-  const openAssignment = openAssignmentId
-    ? assignmentById.get(openAssignmentId)
+  const openAssignment = assignmentDialog.item
+    ? assignmentById.get(assignmentDialog.item)
     : undefined;
 
   return (
@@ -393,7 +395,7 @@ export function ServiceSchedule({
                                 assignment={assignment}
                                 isLocked={locked}
                                 onOpen={() =>
-                                  setOpenAssignmentId(assignment.id)
+                                  assignmentDialog.open(assignment.id)
                                 }
                               />
                             </MatrixChip>
@@ -447,11 +449,11 @@ export function ServiceSchedule({
       />
       {openAssignment && (
         <AssignmentModal
-          key={openAssignment.id}
+          open={assignmentDialog.isOpen}
           assignment={openAssignment}
           employeeName={employeeNameById.get(openAssignment.employeeId) ?? null}
           isDisabled={!canEdit || isServiceJobLocked(openAssignment.status)}
-          onClose={() => setOpenAssignmentId(null)}
+          onClose={assignmentDialog.close}
         />
       )}
     </ScheduleMatrixDnd>

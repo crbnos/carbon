@@ -2,6 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { DEFAULT_DOCUMENT_FORMATS } from "../utils/formats";
+
 /** Sample data for previewing the Packing Slip template. Cast `any`. */
 export const SAMPLE_PACKING_SLIP = {
   company: {
@@ -35,6 +37,9 @@ export const SAMPLE_PACKING_SLIP = {
     {
       id: "line-1",
       itemReadableId: "WIDGET-100",
+      customerPartId: "C-100",
+      customerPartRevision: "3",
+      partNumberDisplay: "Ours First",
       description: "Precision Widget, anodized",
       shippedQuantity: 10,
       orderQuantity: 10,
@@ -67,7 +72,10 @@ export const SAMPLE_PACKING_SLIP = {
       }
     ]
   },
-  trackedEntities: [],
+  // One serial on the first line, so the Serial/Batch column prints.
+  trackedEntitiesByLine: {
+    "line-1": [{ id: "te_widget_0001", serialBatch: "SN-WIDGET-0001" }]
+  },
   thumbnails: {},
-  locale: "en-US"
+  formats: DEFAULT_DOCUMENT_FORMATS
 } as any;

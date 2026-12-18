@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -17,17 +17,17 @@ import {
   ModalFooter,
   ModalHeader,
   ModalOverlay,
-  ModalTitle
+  ModalTitle,
+  useRouteDialog
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { ConfirmDelete } from "~/components/Modals";
-import { getStorageUnit } from "~/modules/inventory/inventory.service";
 import { getParams, path } from "~/utils/path";
 
 // The cascade modal sends `cascade=true` to delete the nested units too.
@@ -36,8 +36,8 @@ const deleteForm = z.object({
 });
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "inventory"
+  const { client, api } = await authorize(request, {
+    "inventory.storageUnits": "View"
   });
   const { storageUnitId } = params;
   if (!storageUnitId) throw notFound("storageUnitId not found");
@@ -48,7 +48,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // build, so the cascade modal never triggered. Fetching rows and reading
   // `.data.length` is unambiguous and the direct-child list is tiny.
   const [storageUnit, children] = await Promise.all([
-    getStorageUnit(client, storageUnitId),
+    api.inventory.getStorageUnit({ storageUnitId }),
     client.from("storageUnit").select("id").eq("parentId", storageUnitId)
   ]);
 
@@ -73,7 +73,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { cascade } = input.data;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.inventory.removeStorageUnit({
     storageUnitId: input.params.storageUnitId,
     cascade
@@ -93,11 +93,11 @@ export default function DeleteStorageUnitRoute() {
   if (!storageUnitId) throw notFound("storageUnitId not found");
 
   const { storageUnit, childCount } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.storageUnits);
   const { t } = useLingui();
 
   if (!storageUnit) return null;
-  const onCancel = () => navigate(path.to.storageUnits);
+  const onCancel = () => dialog.close();
 
   // When the unit has no children, reuse the standard ConfirmDelete — it
   // posts nothing special and the server path goes through the non-cascade
@@ -108,6 +108,7 @@ export default function DeleteStorageUnitRoute() {
         action={path.to.deleteStorageUnit(storageUnitId)}
         name={storageUnit.name}
         text={t`Are you sure you want to delete the storage unit: ${storageUnit.name}? This cannot be undone.`}
+        isOpen={dialog.open}
         onCancel={onCancel}
       />
     );
@@ -118,6 +119,7 @@ export default function DeleteStorageUnitRoute() {
       storageUnitId={storageUnitId}
       storageUnitName={storageUnit.name}
       childCount={childCount}
+      open={dialog.open}
       onCancel={onCancel}
     />
   );
@@ -127,11 +129,13 @@ function DeleteWithCascadeModal({
   storageUnitId,
   storageUnitName,
   childCount,
+  open,
   onCancel
 }: {
   storageUnitId: string;
   storageUnitName: string;
   childCount: number;
+  open: boolean;
   onCancel: () => void;
 }) {
   const { t } = useLingui();
@@ -149,7 +153,7 @@ function DeleteWithCascadeModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}

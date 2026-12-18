@@ -11,15 +11,13 @@ file_include_globs = ".env"
 #
 # `crbn init` provisions the git worktree (which Conductor creates) the same way
 # `crbn checkout` does: a deterministic branch-derived slug (`.carbon-worktree`),
-# `.env` synced from main, and `.ai` rules/skills linked into `.claude/`+`.codex/`.
+# `.env` synced from main, and stale `.codex/` copies removed.
 # It replaces the old `echo "$CONDUCTOR_WORKSPACE_NAME" > .carbon-worktree`, which
 # produced non-unique slugs that collided with the main checkout's `carbon`.
 #
-# `install-skills` runs last, explicitly: the `.claude/`+`.codex/` skill symlinks
-# are gitignored (absent in a fresh worktree), and both the `pnpm install` prepare
-# hook and `crbn init`'s link step are best-effort/non-fatal. Running it here as
-# its own step guarantees the skills are linked before the chat starts.
-setup = "pnpm install && ./packages/dev/bin/crbn init && pnpm run install-skills"
+# Skills are tracked in `.claude/skills`. `pnpm install` links the two that
+# other projects maintain (pnpm-workspace.yaml: skills, permissions).
+setup = "pnpm install && ./packages/dev/bin/crbn init"
 # Each worktree gets its own ports/DB/redis-slot (the crbn slot registry), so
 # multiple workspaces can run their stacks at once.
 run_mode = "concurrent"

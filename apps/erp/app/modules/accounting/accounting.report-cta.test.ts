@@ -110,23 +110,6 @@ function withCta(change: Partial<ChartPeriodSeries>) {
 }
 
 describe("applyReportCta", () => {
-  it("posts the CTA to the configured account and rolls it up so the balance sheet closes", () => {
-    const { data, error } = applyReportCta(base());
-    expect(error).toBeNull();
-    expect(translated(data, "custom-cta")).toEqual([40, 20]);
-    expect(translated(data, "other-cta")).toEqual([0, 0]);
-    expect(translated(data, "reserves")).toEqual([40, 20]);
-    expect(translated(data, "equity")).toEqual([160, 80]);
-    expect(translated(data, "balance-sheet")).toEqual([0, 0]);
-  });
-
-  it("adds the report CTA on top of CTA already booked to the account", () => {
-    const { data } = applyReportCta(base({ accounts: chart(10) }));
-    expect(translated(data, "custom-cta")).toEqual([50, 30]);
-    expect(translated(data, "equity")).toEqual([170, 90]);
-    expect(translated(data, "balance-sheet")).toEqual([0, 0]);
-  });
-
   it("fills an untranslated net income from the translated income statement", () => {
     // Sales 150 − expense 30 = 120; the raw 80 stays as it was.
     const accounts = chart().map((row) =>
@@ -159,18 +142,36 @@ describe("applyReportCta", () => {
     expect(second).toEqual(first);
   });
 
+  const misconfigured =
+    "The currency translation account must be an active Balance Sheet Equity posting account in this company group";
+  const missingAugust =
+    "Missing or invalid currency translation values for period 2026-08";
   it.each([
-    ["missing from the chart", base({ ctaAccountId: "missing" })],
-    ["inactive", base({ accounts: withCta({ active: false }) })],
-    ["a group account", base({ accounts: withCta({ isGroup: true }) })],
-    ["not Equity", base({ accounts: withCta({ class: "Revenue" }) })],
+    [
+      "missing from the chart",
+      base({ ctaAccountId: "missing" }),
+      "The configured currency translation account is missing from the report"
+    ],
+    ["inactive", base({ accounts: withCta({ active: false }) }), misconfigured],
+    [
+      "a group account",
+      base({ accounts: withCta({ isGroup: true }) }),
+      misconfigured
+    ],
+    [
+      "not Equity",
+      base({ accounts: withCta({ class: "Revenue" }) }),
+      misconfigured
+    ],
     [
       "on the income statement",
-      base({ accounts: withCta({ incomeBalance: "Income Statement" }) })
+      base({ accounts: withCta({ incomeBalance: "Income Statement" }) }),
+      misconfigured
     ],
     [
       "in another company group",
-      base({ accounts: withCta({ companyGroupId: "other-group" }) })
+      base({ accounts: withCta({ companyGroupId: "other-group" }) }),
+      misconfigured
     ],
     [
       "missing a period cell",
@@ -178,18 +179,25 @@ describe("applyReportCta", () => {
         accounts: withCta({
           periods: { "2026-07": chart()[5]!.periods["2026-07"]! }
         })
-      })
+      }),
+      missingAugust
     ],
-    ["given no CTA for a period", base({ ctaByBucket: { "2026-07": 40 } })],
+    [
+      "given no CTA for a period",
+      base({ ctaByBucket: { "2026-07": 40 } }),
+      missingAugust
+    ],
     [
       "given a non-finite CTA",
-      base({ ctaByBucket: { "2026-07": 40, "2026-08": Number.NaN } })
+      base({ ctaByBucket: { "2026-07": 40, "2026-08": Number.NaN } }),
+      missingAugust
     ]
-  ])("refuses the whole report when the CTA account is %s", (_label, args) => {
-    const result = applyReportCta(args);
-    expect(result.data).toBeNull();
-    expect(result.error).not.toBeNull();
-  });
+  ])(
+    "refuses the whole report when the CTA account is %s",
+    (_label, args, message) => {
+      expect(applyReportCta(args)).toEqual({ data: null, error: { message } });
+    }
+  );
 });
 
 describe("selectReportCompanyIds", () => {

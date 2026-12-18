@@ -2,17 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
+import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { inventoryCountValidator } from "~/modules/inventory/inventory.models";
 import { InventoryCountForm } from "~/modules/inventory/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await requirePermissions(request, { create: "inventory" });
+  await authorize(request, { "inventory.inventoryCount": "Create" });
   return null;
 }
 
@@ -20,7 +20,7 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(inventoryCountValidator).request(args);
   if ("invalid" in input) return input.invalid;
   const { id: _id, ...count } = input.data;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.inventory.createInventoryCount(count);
   // An error is toasted by the form's fetcher.
   if (!result.data) return result;
@@ -31,12 +31,13 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function NewInventoryCountRoute() {
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   return (
     <InventoryCountForm
       initialValues={{ locationId: "", isBlind: false }}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

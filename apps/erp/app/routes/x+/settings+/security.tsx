@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { CONTROLLED_ENVIRONMENT, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   getSamlSpUrls,
@@ -37,9 +36,11 @@ import {
   ScrollArea,
   Switch,
   toast,
+  useDisclosure,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useState } from "react";
@@ -49,6 +50,10 @@ import { Link, useFetcher, useLoaderData } from "react-router";
 import { z } from "zod";
 import { Hidden, Input, Submit, TextArea } from "~/components/Form";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { UpgradeOverlaySection } from "~/components/UpgradeOverlay";
 import { usePermissions } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
@@ -66,9 +71,8 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings",
-    role: "employee"
+  const { client, companyId } = await authorize(request, {
+    "settings.security": "View"
   });
 
   // The SP URLs are un-prefixed on purpose: GoTrue self-declares its SP
@@ -155,7 +159,7 @@ const securitySettingsForm = z
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(securitySettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updateSecuritySettings(input.data);
 }
 
@@ -217,7 +221,7 @@ function SsoDomainRow({
 }) {
   const { t } = useLingui();
   const fetcher = useFetcher<{}>();
-  const [removeModalOpen, setRemoveModalOpen] = useState(false);
+  const removeModal = useDisclosure();
   const isPending = domain.status !== "verified";
   const isBusy = fetcher.state !== "idle";
   const submitting = fetcher.formData?.get("intent");
@@ -250,65 +254,60 @@ function SsoDomainRow({
             variant="ghost"
             isLoading={isBusy && submitting === "removeDomain"}
             isDisabled={!canEdit || isBusy}
-            onClick={() => setRemoveModalOpen(true)}
+            onClick={removeModal.onOpen}
           >
             <Trans>Remove</Trans>
           </Button>
         </HStack>
       </HStack>
-      {removeModalOpen && (
-        <Modal
-          open
-          onOpenChange={(open) => {
-            if (!open) setRemoveModalOpen(false);
-          }}
-        >
-          <ModalOverlay />
-          <ModalContent>
-            <ModalHeader>
-              <ModalTitle>
-                <Trans>Remove {domain.domain}</Trans>
-              </ModalTitle>
-            </ModalHeader>
-            <ModalBody>
-              <p className="text-sm text-muted-foreground">
-                {isPending ? (
-                  <Trans>
-                    Are you sure you want to remove this domain? Its
-                    verification record will no longer be checked.
-                  </Trans>
-                ) : (
-                  <Trans>
-                    Are you sure you want to remove this domain? Users on it
-                    will no longer sign in through your identity provider, and
-                    adding it again needs a new DNS verification.
-                  </Trans>
-                )}
-              </p>
-            </ModalBody>
-            <ModalFooter>
+      <Modal
+        open={removeModal.isOpen}
+        onOpenChange={(open) => {
+          if (!open) removeModal.onClose();
+        }}
+      >
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>
+              <Trans>Remove {domain.domain}</Trans>
+            </ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <p className="text-sm text-muted-foreground">
+              {isPending ? (
+                <Trans>
+                  Are you sure you want to remove this domain? Its verification
+                  record will no longer be checked.
+                </Trans>
+              ) : (
+                <Trans>
+                  Are you sure you want to remove this domain? Users on it will
+                  no longer sign in through your identity provider, and adding
+                  it again needs a new DNS verification.
+                </Trans>
+              )}
+            </p>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={removeModal.onClose}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <fetcher.Form method="post" action={path.to.sso}>
+              <input type="hidden" name="intent" value="removeDomain" />
+              <input type="hidden" name="domainId" value={domain.id} />
               <Button
-                variant="secondary"
-                onClick={() => setRemoveModalOpen(false)}
+                variant="destructive"
+                type="submit"
+                isLoading={isBusy && submitting === "removeDomain"}
+                isDisabled={isBusy}
               >
-                <Trans>Cancel</Trans>
+                <Trans>Remove</Trans>
               </Button>
-              <fetcher.Form method="post" action={path.to.sso}>
-                <input type="hidden" name="intent" value="removeDomain" />
-                <input type="hidden" name="domainId" value={domain.id} />
-                <Button
-                  variant="destructive"
-                  type="submit"
-                  isLoading={isBusy && submitting === "removeDomain"}
-                  isDisabled={isBusy}
-                >
-                  <Trans>Remove</Trans>
-                </Button>
-              </fetcher.Form>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
-      )}
+            </fetcher.Form>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
       {isPending && (
         <VStack spacing={2} className="mt-4">
           <p className="text-sm text-muted-foreground">
@@ -337,7 +336,7 @@ export default function Security() {
     useLoaderData<typeof loader>();
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canEdit = permissions.can("update", "settings");
+  const canEdit = permissions.has({ "settings.security": "Edit" });
   const mfaFetcher = useAction<typeof action>({
     onSuccess: ({ data }) => {
       if (!data) return;
@@ -374,72 +373,38 @@ export default function Security() {
   }, [connection]);
 
   const twoFactorCard = (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <Trans>Two-Factor Authentication Enforcement</Trans>
-        </CardTitle>
-        <CardDescription>
-          {CONTROLLED_ENVIRONMENT ? (
+    <SettingToggleGroup>
+      <SettingToggleRow
+        label={t`Require two-factor authentication`}
+        description={
+          <Trans>
+            Everyone needs an authenticator app to open this company. Their
+            other companies don't change. See each person's status on the{" "}
+            <Link
+              to={path.to.employeeAccounts}
+              className="text-primary underline"
+            >
+              employee accounts page
+            </Link>
+            .
+          </Trans>
+        }
+        note={
+          CONTROLLED_ENVIRONMENT ? (
             <Trans>
-              This is a controlled environment, so two-factor authentication is
-              required for everyone and cannot be turned off.
+              This is a controlled environment, so this is always on.
             </Trans>
-          ) : (
-            <Trans>
-              Require an authenticator app before anyone can open this company.
-              Their other companies are unaffected. Visit the{" "}
-              <Link
-                to={path.to.employeeAccounts}
-                className="text-primary underline"
-              >
-                employee accounts page
-              </Link>{" "}
-              to see each person's status.
-            </Trans>
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <HStack className="justify-between items-center">
-          <VStack className="items-start" spacing={1}>
-            <span className="font-medium">
-              {CONTROLLED_ENVIRONMENT || requireMfa ? (
-                <Trans>Two-factor authentication is required</Trans>
-              ) : (
-                <Trans>Two-factor authentication is optional</Trans>
-              )}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {CONTROLLED_ENVIRONMENT || requireMfa ? (
-                <Trans>
-                  Everyone must set up an authenticator app before opening this
-                  company.
-                </Trans>
-              ) : (
-                <Trans>
-                  Enable to require an authenticator app before anyone can open
-                  this company.
-                </Trans>
-              )}
-            </span>
-          </VStack>
-          <Switch
-            checked={CONTROLLED_ENVIRONMENT || requireMfa}
-            onCheckedChange={(checked) =>
-              mfaFetcher.submit(
-                { enabled: String(checked) },
-                { method: "post" }
-              )
-            }
-            disabled={
-              CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
-            }
-            aria-label={t`Require two-factor authentication`}
-          />
-        </HStack>
-      </CardContent>
-    </Card>
+          ) : undefined
+        }
+        checked={CONTROLLED_ENVIRONMENT || requireMfa}
+        onCheckedChange={(checked) =>
+          mfaFetcher.submit({ enabled: String(checked) }, { method: "post" })
+        }
+        disabled={
+          CONTROLLED_ENVIRONMENT || mfaFetcher.state !== "idle" || !canEdit
+        }
+      />
+    </SettingToggleGroup>
   );
 
   return (
@@ -510,6 +475,7 @@ export default function Security() {
             </Card>
 
             <ValidatedForm
+              data-testid={getTestId("form", "sso.connection")}
               className="w-full"
               validator={ssoConnectionValidator}
               method="post"
@@ -639,6 +605,7 @@ export default function Security() {
                       />
                     ))}
                     <ValidatedForm
+                      data-testid={getTestId("form", "sso.domain")}
                       className="w-full"
                       validator={ssoDomainValidator}
                       method="post"
@@ -666,52 +633,49 @@ export default function Security() {
               </Card>
             )}
 
-            {deactivateModalOpen && (
-              <Modal
-                open
-                onOpenChange={(open) => {
-                  if (!open) setDeactivateModalOpen(false);
-                }}
-              >
-                <ModalOverlay />
-                <ModalContent>
-                  <ModalHeader>
-                    <ModalTitle>
-                      <Trans>Deactivate Single Sign-On</Trans>
-                    </ModalTitle>
-                  </ModalHeader>
-                  <ModalBody>
-                    <p className="text-sm text-muted-foreground">
-                      <Trans>
-                        Are you sure you want to deactivate SAML SSO? Users on
-                        your registered domains will no longer be able to sign
-                        in through your identity provider. This cannot be
-                        undone.
-                      </Trans>
-                    </p>
-                  </ModalBody>
-                  <ModalFooter>
+            <Modal
+              open={deactivateModalOpen}
+              onOpenChange={(open) => {
+                if (!open) setDeactivateModalOpen(false);
+              }}
+            >
+              <ModalOverlay />
+              <ModalContent>
+                <ModalHeader>
+                  <ModalTitle>
+                    <Trans>Deactivate Single Sign-On</Trans>
+                  </ModalTitle>
+                </ModalHeader>
+                <ModalBody>
+                  <p className="text-sm text-muted-foreground">
+                    <Trans>
+                      Are you sure you want to deactivate SAML SSO? Users on
+                      your registered domains will no longer be able to sign in
+                      through your identity provider. This cannot be undone.
+                    </Trans>
+                  </p>
+                </ModalBody>
+                <ModalFooter>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setDeactivateModalOpen(false)}
+                  >
+                    <Trans>Cancel</Trans>
+                  </Button>
+                  <deactivateFetcher.Form method="post" action={path.to.sso}>
+                    <input type="hidden" name="intent" value="deactivate" />
                     <Button
-                      variant="secondary"
-                      onClick={() => setDeactivateModalOpen(false)}
+                      variant="destructive"
+                      type="submit"
+                      isLoading={deactivateFetcher.state !== "idle"}
+                      isDisabled={deactivateFetcher.state !== "idle"}
                     >
-                      <Trans>Cancel</Trans>
+                      <Trans>Deactivate</Trans>
                     </Button>
-                    <deactivateFetcher.Form method="post" action={path.to.sso}>
-                      <input type="hidden" name="intent" value="deactivate" />
-                      <Button
-                        variant="destructive"
-                        type="submit"
-                        isLoading={deactivateFetcher.state !== "idle"}
-                        isDisabled={deactivateFetcher.state !== "idle"}
-                      >
-                        <Trans>Deactivate</Trans>
-                      </Button>
-                    </deactivateFetcher.Form>
-                  </ModalFooter>
-                </ModalContent>
-              </Modal>
-            )}
+                  </deactivateFetcher.Form>
+                </ModalFooter>
+              </ModalContent>
+            </Modal>
           </>
         )}
       </SettingsPage>

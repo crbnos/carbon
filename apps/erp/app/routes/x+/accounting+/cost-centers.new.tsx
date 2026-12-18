@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data, useSearchParams } from "react-router";
 import { costCenterValidator } from "~/modules/accounting/accounting.models";
@@ -18,8 +18,8 @@ import { path } from "~/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "accounting"
+  const { client, companyId, userId } = await authorize(request, {
+    "accounting.costCenters": "Create"
   });
 
   const formData = await request.formData();
@@ -31,7 +31,6 @@ export async function action({ request }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
   const { id, ...d } = validation.data;
 
   const createCostCenter = await upsertCostCenter(client, {
@@ -68,7 +67,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function NewCostCenterRoute() {
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
   const [searchParams] = useSearchParams();
   const parentCostCenterId =
     searchParams.get("parentCostCenterId") ?? undefined;
@@ -81,7 +80,8 @@ export default function NewCostCenterRoute() {
 
   return (
     <CostCenterForm
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
       initialValues={initialValues}
     />
   );

@@ -137,7 +137,7 @@ export function DimensionMapping({
     onSuccess: () => toast.success(t`Updated dimension sync settings`)
   });
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "settings");
+  const canUpdate = permissions.has({ "settings.integrations": "Edit" });
   const [showMatchDrawer, setShowMatchDrawer] = useState(false);
 
   const nextKeyRef = useRef(slots.length);
@@ -410,14 +410,13 @@ export function DimensionMapping({
         </MappingSection>
       </DrawerBody>
 
-      {showMatchDrawer && (
-        <MatchByNameDrawer
-          proposals={proposals}
-          dimensionName={dimensionName}
-          canUpdate={canUpdate}
-          onClose={() => setShowMatchDrawer(false)}
-        />
-      )}
+      <MatchByNameDrawer
+        open={showMatchDrawer}
+        proposals={proposals}
+        dimensionName={dimensionName}
+        canUpdate={canUpdate}
+        onClose={() => setShowMatchDrawer(false)}
+      />
     </>
   );
 }
@@ -704,7 +703,13 @@ function DimensionValueMappingRowForm({
           }}
         />
       </div>
-      <Submit size="sm" variant="secondary" isDisabled={!canUpdate}>
+      <Submit
+        size="sm"
+        variant="secondary"
+        className="shrink-0"
+        isDisabled={!canUpdate}
+        hideShortcutKey
+      >
         <Trans>Save</Trans>
       </Submit>
     </ValidatedForm>
@@ -717,11 +722,13 @@ function DimensionValueMappingRowForm({
  * fields (mirroring the account-mapping MatchByCodeDrawer).
  */
 function MatchByNameDrawer({
+  open = true,
   proposals,
   dimensionName,
   canUpdate,
   onClose
 }: {
+  open?: boolean;
   proposals: DimensionValueMatchProposalRow[];
   dimensionName: (dimensionId: string) => string;
   canUpdate: boolean;
@@ -769,7 +776,7 @@ function MatchByNameDrawer({
 
   return (
     <Drawer
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

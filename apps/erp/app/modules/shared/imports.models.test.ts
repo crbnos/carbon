@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { fieldMappings, importSchemas } from "./imports.models";
+import { fieldMappings, importSchemas } from "./shared.models";
 
 // The import route builds `columnMappings` from `validator(importSchemas[table]
 // .extend({...})).validate(formData)`, and a zod object strips keys it does not
@@ -24,6 +24,23 @@ describe("importSchemas covers every mappable field", () => {
     const dropped = mappable.filter((field) => !declared.has(field));
 
     expect(dropped).toEqual([]);
+  });
+});
+
+// A name that is not a field of its table hides that wizard step for good.
+describe("askWhenMapped names a field of its own table", () => {
+  const tables = Object.keys(fieldMappings) as (keyof typeof fieldMappings)[];
+
+  it.each(tables)("%s", (table) => {
+    const fields = fieldMappings[table] as Record<
+      string,
+      { enumData?: { askWhenMapped?: string } }
+    >;
+    const unknown = Object.values(fields)
+      .map((field) => field.enumData?.askWhenMapped)
+      .filter((name): name is string => !!name && !(name in fields));
+
+    expect(unknown).toEqual([]);
   });
 });
 

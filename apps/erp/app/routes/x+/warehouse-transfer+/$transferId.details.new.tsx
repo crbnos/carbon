@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useRouteData } from "~/hooks";
 import { warehouseTransferLineValidator } from "~/modules/inventory/inventory.models";
 import type {
@@ -30,7 +31,7 @@ export async function action(args: ActionFunctionArgs) {
     toLocationId: _to,
     ...line
   } = input.data;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.inventory.createWarehouseTransferLine({
     transferId,
     ...line
@@ -41,10 +42,11 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function NewWarehouseTransferLineRoute() {
-  const navigate = useNavigate();
   const { transferId } = useParams();
 
   if (!transferId) throw new Error("Could not find transferId");
+
+  const dialog = useRouteDialog(path.to.warehouseTransfer(transferId));
 
   const routeData = useRouteData<{
     warehouseTransfer: WarehouseTransfer;
@@ -72,7 +74,8 @@ export default function NewWarehouseTransferLineRoute() {
     <WarehouseTransferLineForm
       initialValues={initialValues}
       warehouseTransfer={routeData.warehouseTransfer}
-      onClose={() => navigate(path.to.warehouseTransfer(transferId))}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

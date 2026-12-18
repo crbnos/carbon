@@ -21,7 +21,7 @@ import {
   SURFACES_BY_TARGET_TYPE,
   TRANSACTION_SURFACES,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { z } from "zod";
@@ -41,7 +41,9 @@ import RuleBuilder from "./RuleBuilder";
 import SeveritySelect from "./SeveritySelect";
 import SurfacesField from "./SurfacesField";
 
-type StorageRuleFormInitial = Partial<z.infer<typeof storageRuleValidator>> & {
+type StorageRuleFormInitial = Partial<
+  Omit<z.infer<typeof storageRuleValidator>, "conditionAst">
+> & {
   conditionAst?: ConditionAst;
 };
 
@@ -61,12 +63,10 @@ export default function StorageRuleForm({
 
   const isEditing = !!initialValues.id;
   const isDisabled = isEditing
-    ? !permissions.can("update", "inventory")
-    : !permissions.can("create", "inventory");
+    ? !permissions.has({ "inventory.storageRules": "Edit" })
+    : !permissions.has({ "inventory.storageRules": "Create" });
 
-  const conditionAstInitial: ConditionAst = (initialValues.conditionAst as
-    | ConditionAst
-    | undefined) ?? {
+  const conditionAstInitial: ConditionAst = initialValues.conditionAst ?? {
     kind: "all",
     conditions: []
   };
@@ -87,7 +87,7 @@ export default function StorageRuleForm({
   // whatever was saved.
   const defaultSurfaces = (initialValues.surfaces ??
     TRANSACTION_SURFACES.filter((s) =>
-      SURFACES_BY_TARGET_TYPE[targetType].includes(s as never)
+      SURFACES_BY_TARGET_TYPE[targetType].includes(s)
     )) as TransactionSurface[];
 
   // Live mirror of the rule's selected surfaces. RuleBuilder forwards this to

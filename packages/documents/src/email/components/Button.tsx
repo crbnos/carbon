@@ -6,8 +6,10 @@ import type React from "react";
 import { Button as ReactEmailButton } from "react-email";
 import { emailTheme } from "./Theme";
 
-// Every email's call to action: solid ink on light, and `.email-button` in
-// the theme's dark CSS flips it to white on dark.
+/**
+ * Every email's call to action: solid ink on light, and `.email-button` in
+ * the theme's dark CSS flips it to white on dark.
+ */
 export function Button({
   href,
   children,

@@ -43,7 +43,10 @@ import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
 import { path } from "~/utils/path";
-import { isRfqLocked } from "../../purchasing.models";
+import {
+  finalizePurchasingRfqAndNotifyPermission,
+  isRfqLocked
+} from "../../purchasing.models";
 import type { PurchasingRFQ, PurchasingRFQLine } from "../../types";
 import { SupplierQuoteCompareDrawer } from "../SupplierQuote";
 import FinalizeRFQModal from "./FinalizeRFQModal";
@@ -94,7 +97,7 @@ const PurchasingRFQHeader = () => {
         disabled={
           status !== "Closed" ||
           statusFetcher.state !== "idle" ||
-          !permissions.can("update", "purchasing")
+          !permissions.has({ "purchasing.rfqs": "Edit" })
         }
         onClick={() => {
           statusFetcher.submit(
@@ -113,7 +116,7 @@ const PurchasingRFQHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.can("delete", "purchasing") ||
+          !permissions.has({ "purchasing.rfqs": "Full" }) ||
           !permissions.is("employee")
         }
         destructive
@@ -232,7 +235,7 @@ const PurchasingRFQHeader = () => {
                   isDisabled={
                     status !== "Draft" ||
                     routeData?.lines?.length === 0 ||
-                    !permissions.can("create", "purchasing")
+                    !permissions.has(finalizePurchasingRfqAndNotifyPermission)
                   }
                   leftIcon={<LuSend />}
                   variant={status === "Draft" ? "primary" : "secondary"}
@@ -247,7 +250,7 @@ const PurchasingRFQHeader = () => {
                   isDisabled={
                     status !== "Draft" ||
                     routeData?.lines?.length === 0 ||
-                    !permissions.can("create", "purchasing")
+                    !permissions.has(finalizePurchasingRfqAndNotifyPermission)
                   }
                   leftIcon={<LuSend />}
                   variant={status === "Draft" ? "primary" : "secondary"}
@@ -263,7 +266,7 @@ const PurchasingRFQHeader = () => {
                 onClick={cancelReasonModal.onOpen}
                 isDisabled={
                   (status !== "Draft" && status !== "Requested") ||
-                  !permissions.can("update", "purchasing")
+                  !permissions.has({ "purchasing.rfqs": "Edit" })
                 }
                 leftIcon={<LuCircleX />}
                 variant="secondary"
@@ -286,55 +289,51 @@ const PurchasingRFQHeader = () => {
           </>
         }
       />
-      {finalizeModal.isOpen && (
-        <FinalizeRFQModal
-          lines={routeData?.lines ?? []}
-          suppliers={routeData?.suppliers ?? []}
-          rfqId={rfqId}
-          onClose={finalizeModal.onClose}
-        />
-      )}
-      {requiresSuppliersAlert.isOpen && (
-        <RequiresSuppliersAlert onClose={requiresSuppliersAlert.onClose} />
-      )}
-      {cancelReasonModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.cancelPurchasingRfq(rfqId)}
-          isOpen={cancelReasonModal.isOpen}
-          name={routeData?.rfqSummary?.rfqId!}
-          text={t`Are you sure you want to cancel ${routeData?.rfqSummary
-            ?.rfqId!}? This will also cancel all related supplier quotes.`}
-          deleteText="Cancel"
-          onCancel={() => {
-            cancelReasonModal.onClose();
-          }}
-          onSubmit={() => {
-            cancelReasonModal.onClose();
-          }}
-        />
-      )}
-      {deleteRFQModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deletePurchasingRfq(rfqId)}
-          isOpen={deleteRFQModal.isOpen}
-          name={routeData?.rfqSummary?.rfqId!}
-          text={t`Are you sure you want to delete ${routeData?.rfqSummary
-            ?.rfqId!}? This cannot be undone.`}
-          onCancel={() => {
-            deleteRFQModal.onClose();
-          }}
-          onSubmit={() => {
-            deleteRFQModal.onClose();
-          }}
-        />
-      )}
-      {compareQuotesModal.isOpen && (
-        <SupplierQuoteCompareDrawer
-          isOpen={compareQuotesModal.isOpen}
-          onClose={compareQuotesModal.onClose}
-          purchasingRfqId={rfqId}
-        />
-      )}
+      <FinalizeRFQModal
+        lines={routeData?.lines ?? []}
+        suppliers={routeData?.suppliers ?? []}
+        rfqId={rfqId}
+        open={finalizeModal.isOpen}
+        onClose={finalizeModal.onClose}
+      />
+      <RequiresSuppliersAlert
+        open={requiresSuppliersAlert.isOpen}
+        onClose={requiresSuppliersAlert.onClose}
+      />
+      <ConfirmDelete
+        action={path.to.cancelPurchasingRfq(rfqId)}
+        isOpen={cancelReasonModal.isOpen}
+        name={routeData?.rfqSummary?.rfqId!}
+        text={t`Are you sure you want to cancel ${
+          routeData?.rfqSummary?.rfqId!
+        }? This will also cancel all related supplier quotes.`}
+        deleteText="Cancel"
+        onCancel={() => {
+          cancelReasonModal.onClose();
+        }}
+        onSubmit={() => {
+          cancelReasonModal.onClose();
+        }}
+      />
+      <ConfirmDelete
+        action={path.to.deletePurchasingRfq(rfqId)}
+        isOpen={deleteRFQModal.isOpen}
+        name={routeData?.rfqSummary?.rfqId!}
+        text={t`Are you sure you want to delete ${
+          routeData?.rfqSummary?.rfqId!
+        }? This cannot be undone.`}
+        onCancel={() => {
+          deleteRFQModal.onClose();
+        }}
+        onSubmit={() => {
+          deleteRFQModal.onClose();
+        }}
+      />
+      <SupplierQuoteCompareDrawer
+        isOpen={compareQuotesModal.isOpen}
+        onClose={compareQuotesModal.onClose}
+        purchasingRfqId={rfqId}
+      />
       {documentEdit.modal}
     </>
   );
@@ -342,9 +341,15 @@ const PurchasingRFQHeader = () => {
 
 export default PurchasingRFQHeader;
 
-function RequiresSuppliersAlert({ onClose }: { onClose: () => void }) {
+function RequiresSuppliersAlert({
+  open,
+  onClose
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   return (
-    <Modal open onOpenChange={(open) => !open && onClose()}>
+    <Modal open={open} onOpenChange={(open) => !open && onClose()}>
       <ModalContent>
         <ModalHeader>
           <ModalTitle>

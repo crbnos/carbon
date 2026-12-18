@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { getLogger } from "@carbon/logger";
+import { fromDate, parseAbsolute } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type z from "zod";
 import type {
@@ -17,6 +18,7 @@ import type {
   ExternalIdentityKind,
   RemoteCandidate
 } from "./counterpart-types";
+import { type RemoteCreateKey, remoteCreateKey } from "./create-key";
 import {
   createMappingService,
   type ExternalIntegrationMappingService
@@ -48,13 +50,15 @@ import type {
   SyncProviderID
 } from "./models";
 import { JournalEntrySyncError } from "./posting";
-import { AccountingApiError, withTriggersDisabled } from "./utils";
+import {
+  AccountingApiError,
+  AccountingAuthError,
+  RatelimitError,
+  withTriggersDisabled
+} from "./utils";
 
 const logger = getLogger("ee", "accounting");
 
-// /********************************************************\
-// *                  Provider Types Start                  *
-// \********************************************************/
 export type ProviderCredentials = z.output<typeof ProviderCredentialsSchema>;
 export type ProviderIntegrationMetadata = z.infer<
   typeof ProviderIntegrationMetadataSchema
@@ -312,10 +316,6 @@ export abstract class BaseProvider {
 }
 
 // /********************************************************\
-// *                   Provider Types End                   *
-// \********************************************************/
-
-// /********************************************************\
 // *                    Sync Types Start                    *
 // \********************************************************/
 
@@ -339,7 +339,6 @@ export type SystemOfRecord = "carbon" | "accounting";
 // 2. CONFIGURATION INTERFACES
 // ============================================================================
 
-// Core domain types
 export type AccountingEntityType =
   | "customer"
   | "vendor"
@@ -422,7 +421,23 @@ export interface SyncContext {
   provider: SyncProvider;
   config: EntityConfig;
   entityType: AccountingEntityType;
+  /**
+   * The local ids of `entityType` an earlier push attempt may already have
+   * created remotely (`getAttemptedEntityIds`), each to this attempt
+   * (`<operationId>:<attemptCount>`). Only these pay a provider's recovery
+   * read before their create, and their creates can be told apart
+   * (`attemptCreateKey`). A syncer of another entity type (a dependency built
+   * from a spread of this context) ignores it, and so does every create when
+   * it is absent: those read first.
+   */
+  attempted?: {
+    entityType: AccountingEntityType;
+    ids: ReadonlyMap<string, string>;
+  };
 }
+
+/** A batch upsert's outcome for one document: its remote id, or why it failed. */
+export type RemoteUpsertOutcome = string | { error: unknown };
 
 export interface SyncResult {
   status: "success" | "skipped" | "error";
@@ -430,6 +445,33 @@ export interface SyncResult {
   localId?: string;
   remoteId?: string;
   error?: unknown;
+}
+
+/**
+ * The version a push sent: the entity's `updatedAt` as read before the push.
+ * A mapping linked with it, rather than with the link time, stays older than
+ * an edit made while the push was in flight, so the next reconcile pushes that
+ * edit. Returned as a UTC ISO instant. Undefined when the entity has no
+ * readable `updatedAt` (the link then stamps the current time).
+ */
+export function getPushedVersion(localEntity: unknown): string | undefined {
+  const updatedAt = (localEntity as { updatedAt?: unknown } | null | undefined)
+    ?.updatedAt;
+  try {
+    if (updatedAt instanceof Date) {
+      return fromDate(updatedAt, "UTC").toAbsoluteString();
+    }
+    if (typeof updatedAt === "string") {
+      // Postgres text output separates the date and the time with a space.
+      return parseAbsolute(
+        updatedAt.replace(" ", "T"),
+        "UTC"
+      ).toAbsoluteString();
+    }
+  } catch {
+    // An unparseable value has no version.
+  }
+  return undefined;
 }
 
 /**
@@ -443,11 +485,26 @@ export function toSyncResultError(err: unknown): unknown {
   return err instanceof Error ? err.message : String(err);
 }
 
+/**
+ * A rate limit or a dead grant says nothing about the entity being synced, so
+ * it must reach the drain (which retries, or counts the auth failure) instead
+ * of closing the entity Failed.
+ */
+export function stopsBatch(err: unknown): boolean {
+  return err instanceof RatelimitError || err instanceof AccountingAuthError;
+}
+
 export interface BatchSyncResult {
   results: SyncResult[];
   successCount: number;
   errorCount: number;
   skippedCount: number;
+  /**
+   * The rate limit or dead grant (`stopsBatch`) that stopped the batch. The
+   * entities with a result were finished and close as usual; the ones without
+   * one were not, and go back to the drain to retry.
+   */
+  stoppedBy?: unknown;
 }
 
 /**
@@ -485,8 +542,7 @@ export abstract class BaseEntitySyncer<
   TLocal, // Carbon DB Entity Type (e.g. Invoice)
   TRemote, // Accounting API Entity Type (e.g. Xero.Invoice)
   TOmit extends string | symbol | number // Fields to omit from mapping
-> implements IEntitySyncer
-{
+> implements IEntitySyncer {
   protected database: Kysely<KyselyDatabase>;
   protected companyId: string;
   protected provider: SyncProvider;
@@ -538,6 +594,49 @@ export abstract class BaseEntitySyncer<
   }
 
   /**
+   * Whether an earlier attempt may have created `localId` remotely, so its
+   * create must first look for that document. A first attempt skips the read.
+   */
+  protected mayExistRemotely(localId: string): boolean {
+    const attempted = this.context.attempted;
+    return attempted?.entityType === this.entityType
+      ? attempted.ids.has(localId)
+      : true;
+  }
+
+  /**
+   * This attempt's own create key when an earlier attempt may have created
+   * `localId` remotely; undefined on a first attempt or when the attempt is
+   * unknown. A provider that replays a key's first response sends it when
+   * that replay cannot be used (QuickBooks: a replayed validation fault).
+   */
+  protected attemptCreateKey(
+    localId: string,
+    operation: string = this.entityType
+  ): RemoteCreateKey | undefined {
+    const attempt = this.attemptOf(localId);
+    return attempt === undefined
+      ? undefined
+      : this.createKey(`${localId}:attempt:${attempt}`, operation);
+  }
+
+  /** This attempt at `localId` (`<operationId>:<attemptCount>`) when it is a retry. */
+  protected attemptOf(localId: string): string | undefined {
+    const attempted = this.context.attempted;
+    return attempted?.entityType === this.entityType
+      ? attempted.ids.get(localId)
+      : undefined;
+  }
+
+  /** The key every attempt at creating `localId` remotely sends. */
+  protected createKey(
+    localId: string,
+    operation: string = this.entityType
+  ): RemoteCreateKey {
+    return remoteCreateKey({ companyId: this.companyId, operation, localId });
+  }
+
+  /**
    * Save the link between a Carbon ID and a Remote ID.
    * Default implementation uses the external integration mapping table.
    * Can be overridden by subclasses for custom behavior.
@@ -546,7 +645,8 @@ export abstract class BaseEntitySyncer<
     tx: KyselyTx,
     localId: string,
     remoteId: string,
-    remoteUpdatedAt?: Date
+    remoteUpdatedAt?: Date,
+    lastSyncedAt?: string
   ): Promise<void> {
     // Create a mapping service with the transaction
     const txMappingService = createMappingService(tx, this.companyId);
@@ -555,7 +655,7 @@ export abstract class BaseEntitySyncer<
       localId,
       this.provider.id,
       remoteId,
-      { remoteUpdatedAt }
+      { remoteUpdatedAt, lastSyncedAt }
     );
   }
 
@@ -636,11 +736,38 @@ export abstract class BaseEntitySyncer<
 
   /**
    * Upsert multiple remote entities in a single API call.
-   * Returns a Map of localId -> remoteId.
+   * Returns a Map of localId -> remoteId, or -> the error of a document that
+   * failed on its own.
    */
   protected abstract upsertRemoteBatch(
     data: Array<{ localId: string; payload: Omit<TRemote, TOmit> }>
-  ): Promise<Map<string, string>>;
+  ): Promise<Map<string, RemoteUpsertOutcome>>;
+
+  /**
+   * `upsertRemoteBatch` for a provider with no batch endpoint: one request per
+   * document. A document that fails reports its own error, and the ones
+   * already created are still returned, so they are linked. A rate limit or a
+   * dead grant stops the batch, and the documents not tried report it.
+   */
+  protected async upsertRemoteEach(
+    data: Array<{ localId: string; payload: Omit<TRemote, TOmit> }>
+  ): Promise<Map<string, RemoteUpsertOutcome>> {
+    const outcomes = new Map<string, RemoteUpsertOutcome>();
+    let stoppedBy: unknown;
+    for (const { localId, payload } of data) {
+      if (stoppedBy !== undefined) {
+        outcomes.set(localId, { error: stoppedBy });
+        continue;
+      }
+      try {
+        outcomes.set(localId, await this.upsertRemote(payload, localId));
+      } catch (error) {
+        outcomes.set(localId, { error });
+        if (stopsBatch(error)) stoppedBy = error;
+      }
+    }
+    return outcomes;
+  }
 
   /**
    * Optional method to determine if an entity should be synced.
@@ -660,6 +787,10 @@ export abstract class BaseEntitySyncer<
   // 3. PUSH WORKFLOW (Carbon -> Accounting)
   // =================================================================
 
+  /**
+   * @throws A `RatelimitError` or `AccountingAuthError` (`stopsBatch`): neither
+   * is the entity's own failure, so neither comes back as an error result.
+   */
   async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
@@ -731,7 +862,13 @@ export abstract class BaseEntitySyncer<
 
       // 6. Update mapping
       const remoteId = await withTriggersDisabled(this.database, async (tx) => {
-        await this.linkEntities(tx, entityId, id);
+        await this.linkEntities(
+          tx,
+          entityId,
+          id,
+          undefined,
+          getPushedVersion(localEntity)
+        );
         return id;
       });
 
@@ -745,6 +882,7 @@ export abstract class BaseEntitySyncer<
       };
     } catch (err: any) {
       await this.logSyncOperation("push", entityId, undefined, "error", err);
+      if (stopsBatch(err)) throw err;
       return {
         status: "error",
         action: "none",
@@ -758,6 +896,10 @@ export abstract class BaseEntitySyncer<
   // 4. PULL WORKFLOW (Accounting -> Carbon)
   // =================================================================
 
+  /**
+   * @throws A `RatelimitError` or `AccountingAuthError` (`stopsBatch`), as
+   * `pushToAccounting` does.
+   */
   async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
@@ -853,6 +995,7 @@ export abstract class BaseEntitySyncer<
       };
     } catch (err: any) {
       await this.logSyncOperation("pull", undefined, remoteId, "error", err);
+      if (stopsBatch(err)) throw err;
       return {
         status: "error",
         action: "none",
@@ -866,8 +1009,13 @@ export abstract class BaseEntitySyncer<
   // 5. BATCH PUSH WORKFLOW (Carbon -> Accounting)
   // =================================================================
 
+  /**
+   * A rate limit or dead grant does not throw: it comes back as `stoppedBy`,
+   * with the results of the entities already finished.
+   */
   async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
+    let stoppedBy: unknown;
 
     if (!this.config.enabled) {
       for (const id of entityIds) {
@@ -930,6 +1078,7 @@ export abstract class BaseEntitySyncer<
           const payload = await this.mapToRemote(entity);
           batchPayloads.push({ localId, payload });
         } catch (err) {
+          if (stopsBatch(err)) throw err;
           results.push({
             status: "error",
             action: "none",
@@ -952,22 +1101,35 @@ export abstract class BaseEntitySyncer<
         entityId: string;
         integration: string;
         externalId: string;
+        options?: { lastSyncedAt: string };
       }> = [];
 
       for (const { localId } of batchPayloads) {
-        const remoteId = remoteIdMap.get(localId);
+        const outcome = remoteIdMap.get(localId);
+        if (outcome !== undefined && typeof outcome !== "string") {
+          // A rate limit or a dead grant stops the batch: the documents
+          // already created are linked below, and this one has no result.
+          if (stopsBatch(outcome.error)) {
+            stoppedBy ??= outcome.error;
+            continue;
+          }
+          results.push({
+            status: "error",
+            action: "none",
+            localId,
+            error: toSyncResultError(outcome.error)
+          });
+          continue;
+        }
+        const remoteId = outcome;
         if (remoteId) {
+          const lastSyncedAt = getPushedVersion(localEntities.get(localId));
           mappingsToLink.push({
             entityType: this.entityType,
             entityId: localId,
             integration: this.provider.id,
-            externalId: remoteId
-          });
-          results.push({
-            status: "success",
-            action: "updated",
-            localId,
-            remoteId
+            externalId: remoteId,
+            ...(lastSyncedAt ? { options: { lastSyncedAt } } : {})
           });
         } else {
           results.push({
@@ -985,20 +1147,51 @@ export abstract class BaseEntitySyncer<
           await txMappingService.linkBatch(mappingsToLink);
         });
       }
+      // A success only once its mapping is saved: closed Completed without
+      // one, the next attempt would create the document again.
+      for (const { entityId, externalId } of mappingsToLink) {
+        results.push({
+          status: "success",
+          action: "updated",
+          localId: entityId,
+          remoteId: externalId
+        });
+      }
     } catch (err: any) {
-      // If the whole batch fails, mark all as errors
-      for (const id of entityIds) {
-        if (!results.find((r) => r.localId === id)) {
-          results.push({
-            status: "error",
-            action: "none",
-            localId: id,
-            error: toSyncResultError(err)
-          });
+      if (stopsBatch(err)) {
+        stoppedBy ??= err;
+      } else {
+        // If the whole batch fails, mark all as errors
+        for (const id of entityIds) {
+          if (!results.find((r) => r.localId === id)) {
+            results.push({
+              status: "error",
+              action: "none",
+              localId: id,
+              error: toSyncResultError(err)
+            });
+          }
         }
       }
     }
 
+    return this.summarizeBatchResults(results, stoppedBy);
+  }
+
+  /**
+   * `pushBatchToAccounting` for a syncer that pushes one entity at a time. A
+   * rate limit or dead grant stops it with the finished results kept.
+   */
+  protected async pushEach(entityIds: string[]): Promise<BatchSyncResult> {
+    const results: SyncResult[] = [];
+    for (const entityId of entityIds) {
+      try {
+        results.push(await this.pushToAccounting(entityId));
+      } catch (error) {
+        if (!stopsBatch(error)) throw error;
+        return this.summarizeBatchResults(results, error);
+      }
+    }
     return this.summarizeBatchResults(results);
   }
 
@@ -1006,8 +1199,10 @@ export abstract class BaseEntitySyncer<
   // 6. BATCH PULL WORKFLOW (Accounting -> Carbon)
   // =================================================================
 
+  /** A rate limit or dead grant comes back as `stoppedBy`, as in the batch push. */
   async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
     const results: SyncResult[] = [];
+    let stoppedBy: unknown;
 
     if (!this.config.enabled) {
       for (const id of remoteIds) {
@@ -1096,6 +1291,7 @@ export abstract class BaseEntitySyncer<
             remoteId
           });
         } catch (err) {
+          if (stopsBatch(err)) throw err;
           results.push({
             status: "error",
             action: "none",
@@ -1105,28 +1301,36 @@ export abstract class BaseEntitySyncer<
         }
       }
     } catch (err: any) {
-      // If the whole batch fails, mark all as errors
-      for (const id of remoteIds) {
-        if (!results.find((r) => r.remoteId === id)) {
-          results.push({
-            status: "error",
-            action: "none",
-            remoteId: id,
-            error: toSyncResultError(err)
-          });
+      if (stopsBatch(err)) {
+        stoppedBy = err;
+      } else {
+        // If the whole batch fails, mark all as errors
+        for (const id of remoteIds) {
+          if (!results.find((r) => r.remoteId === id)) {
+            results.push({
+              status: "error",
+              action: "none",
+              remoteId: id,
+              error: toSyncResultError(err)
+            });
+          }
         }
       }
     }
 
-    return this.summarizeBatchResults(results);
+    return this.summarizeBatchResults(results, stoppedBy);
   }
 
-  private summarizeBatchResults(results: SyncResult[]): BatchSyncResult {
+  private summarizeBatchResults(
+    results: SyncResult[],
+    stoppedBy?: unknown
+  ): BatchSyncResult {
     return {
       results,
       successCount: results.filter((r) => r.status === "success").length,
       errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
+      skippedCount: results.filter((r) => r.status === "skipped").length,
+      ...(stoppedBy !== undefined ? { stoppedBy } : {})
     };
   }
 
@@ -1224,8 +1428,7 @@ export abstract class BaseEntitySyncer<
     if (status === "success") {
       logger.info("Sync log", logEntry);
     } else {
-      // Enhanced error logging with structured details
-      const errorDetails: Record<string, unknown> = { ...logEntry };
+      const errorDetails: Record<string, unknown> = { ...logEntry, error };
 
       if (error instanceof AccountingApiError) {
         errorDetails.errorType = error.name;
@@ -1240,12 +1443,6 @@ export abstract class BaseEntitySyncer<
           validationErrors: error.details.validationErrors
         };
         errorDetails.userMessage = error.getUserMessage();
-      } else if (error instanceof Error) {
-        errorDetails.errorType = error.name;
-        errorDetails.errorMessage = error.message;
-        errorDetails.stack = error.stack;
-      } else {
-        errorDetails.error = error;
       }
 
       logger.error("Sync log error", errorDetails);

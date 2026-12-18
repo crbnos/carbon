@@ -9,31 +9,28 @@ import {
   notFound,
   success
 } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { supplierLocationValidator } from "~/modules/purchasing/purchasing.models";
-import {
-  getSupplierLocation,
-  updateSupplierLocation
-} from "~/modules/purchasing/purchasing.service";
 import SupplierLocationForm from "~/modules/purchasing/ui/Supplier/SupplierLocationForm";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "purchasing"
-  });
+  const { api } = await authorize(request, { "purchasing.suppliers": "View" });
 
   const { supplierId, supplierLocationId } = params;
   if (!supplierId) throw notFound("supplierId not found");
   if (!supplierLocationId) throw notFound("supplierLocationId not found");
 
-  const location = await getSupplierLocation(client, supplierLocationId);
+  const location = await api.purchasing.getSupplierLocation({
+    supplierContactId: supplierLocationId
+  });
   if (location.error) {
     throw redirect(
       path.to.supplierLocations(supplierId),
@@ -51,8 +48,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client } = await requirePermissions(request, {
-    update: "purchasing"
+  const { api } = await authorize(request, {
+    "purchasing.suppliers": "Edit"
   });
 
   const { supplierId, supplierLocationId } = params;
@@ -68,13 +65,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
   const { id, addressId, name, ...address } = validation.data;
 
   if (addressId === undefined)
     throw badRequest("addressId is undefined in form data");
 
-  const update = await updateSupplierLocation(client, {
+  const update = await api.purchasing.updateSupplierLocation({
     addressId,
     name,
     address,
@@ -98,10 +94,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function EditSupplierLocationRoute() {
   const { location } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
 
   const { supplierId } = useParams();
   if (!supplierId) throw new Error("supplierId not found");
+  const dialog = useRouteDialog(path.to.supplierLocations(supplierId));
 
   const initialValues = {
     id: location?.id ?? undefined,
@@ -122,7 +118,8 @@ export default function EditSupplierLocationRoute() {
       key={initialValues.id}
       supplierId={supplierId}
       initialValues={initialValues}
-      onClose={() => navigate(path.to.supplierLocations(supplierId))}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

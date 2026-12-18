@@ -9,7 +9,6 @@ import {
   CONTROLLED_ENVIRONMENT,
   getCompanies,
   getUser,
-  hasPermission,
   ITAR_RIDER_PDF_PATH,
   isAuthProviderEnabled,
   SESSION_HEARTBEAT_MS,
@@ -19,13 +18,14 @@ import {
   getCarbonForRequest,
   getCarbonServiceRole
 } from "@carbon/auth/client.server";
-import { setConsolePinIn } from "@carbon/auth/console-pin.server";
+import { consolePinIdleMs } from "@carbon/auth/console-pin.server";
 import { userHasVerifiedTotpFactor } from "@carbon/auth/mfa.server";
 import {
   destroyAuthSession,
   requireAuthSession
 } from "@carbon/auth/session.server";
 import { getUserClaims } from "@carbon/auth/users.server";
+import { holdsGate } from "@carbon/database/access";
 import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
 import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
@@ -52,19 +52,18 @@ import {
   VStack
 } from "@carbon/react";
 import { getStripeCustomerByCompanyId } from "@carbon/stripe/stripe.server";
+import { requiresItarEntityCertification } from "@carbon/utils/const";
+import { formatDate } from "@carbon/utils/date";
+import { redirect, redirectExternal } from "@carbon/utils/redirect";
 import {
   deferRootActionPost,
-  Edition,
-  formatDate,
-  redirect,
-  redirectExternal,
-  requiresItarEntityCertification,
   SHELL_MAX_AGE_MS
-} from "@carbon/utils";
+} from "@carbon/utils/revalidate";
+import { Edition } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import posthog from "posthog-js";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Suspense, useEffect, useState } from "react";
 import type {
   LoaderFunctionArgs,
@@ -78,32 +77,45 @@ import {
   Form,
   Outlet,
   useLoaderData,
-  useLocation
+  useLocation,
+  useNavigate
 } from "react-router";
-import { AppSidebar } from "~/components";
-import { ConsolePill } from "~/components/ConsolePill";
-import { isTabBarPath, MesTabBar } from "~/components/MesTabBar";
-import { PinInOverlay } from "~/components/PinInOverlay";
-import RealtimeDataProvider from "~/components/RealtimeDataProvider";
-import { ScanPendingOverlay } from "~/components/ScanPendingOverlay";
-import SessionLockOverlay from "~/components/SessionLockOverlay";
-import ShortcutHelp from "~/components/ShortcutHelp";
-import { TimeCardWarning } from "~/components/TimeCardWarning";
-import { userContext } from "~/context";
-import { useIdle } from "~/hooks";
-import { userMiddleware } from "~/middleware/user";
-import type { loader as systemStatusLoader } from "~/routes/api+/system-status";
-import { getItarCertificationStatus } from "~/services/itar.service";
-import { getActiveMaintenanceEventsCount } from "~/services/maintenance.service";
+import { AppSidebar } from "#/components";
+import { ConsolePill } from "#/components/ConsolePill";
+import { IdleTimerCheck } from "#/components/IdleTimerCheck";
+import { isTabBarPath, MesTabBar } from "#/components/MesTabBar";
+import { PinInOverlay } from "#/components/PinInOverlay";
+import RealtimeDataProvider from "#/components/RealtimeDataProvider";
+import { ScanPendingOverlay } from "#/components/ScanPendingOverlay";
+import SessionLockOverlay from "#/components/SessionLockOverlay";
+import ShortcutHelp from "#/components/ShortcutHelp";
+import { TimeCardWarning } from "#/components/TimeCardWarning";
+import { userContext } from "#/context";
+import { useIdle } from "#/hooks";
+import { userMiddleware } from "#/middleware/user";
+import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
+import { getItarCertificationStatus } from "#/services/itar.service";
+import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
+import { getOpenMaterialRequestCount } from "#/services/material-request.service";
 import {
-  getActiveJobCount,
-  getLocationsByCompany
-} from "~/services/operations.service";
-import { getOpenClockEntry } from "~/services/people.service";
-import { getOpenServiceJobsCount } from "~/services/service.service";
-import { ERP_URL, MES_URL, path } from "~/utils/path";
+  getLocationsByCompany,
+  getOpenEventSummary
+} from "#/services/operations.service";
+import { getOpenClockEntry } from "#/services/people.service";
+import { getOpenServiceJobsCount } from "#/services/service.service";
+import {
+  CONSOLE_PIN_CHANNEL,
+  CONSOLE_PIN_PAUSE_EVENTS,
+  CONSOLE_PIN_SOURCE_ID
+} from "#/utils/console-pin-activity";
+import { parseItemCode } from "#/utils/itemScan";
+import { kanbanScanPath } from "#/utils/kanban";
+import { ERP_URL, MES_URL, path } from "#/utils/path";
+import { parseTravelerCode } from "#/utils/traveler";
+import { postTravelerScan } from "#/utils/travelerScan";
 
 const log = getLogger("mes", "auth");
+const CONSOLE_PIN_PEER_TIMEOUT_MS = 30_000;
 
 // Set from the component when loader data arrives, not in shouldRevalidate:
 // link prefetching calls that too.
@@ -176,21 +188,22 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     openClockEntry,
     locationEmployees,
     printerRoutes,
-    openServiceJobCount
+    openServiceJobCount,
+    openMaterialRequestCount
   ] = await Promise.all([
     getCompanies(client, userId),
     getUser(client, userId),
     getActiveMaintenanceEventsCount(client, locationId),
     getStripeCustomerByCompanyId(companyId, userId),
     getLocationsByCompany(client, companyId),
-    getActiveJobCount(client, {
+    getOpenEventSummary(client, {
       employeeId: effectiveUserId,
       companyId
     }),
     client
       .from("companySettings")
       .select(
-        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa"
+        "timeCardEnabled, consoleEnabled, printing, useMetric, requireMfa, operationIdleTimeoutMinutes, autoStartOperationTimer"
       )
       .eq("id", companyId)
       .single(),
@@ -204,17 +217,20 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
           .eq("companyId", companyId)
       : Promise.resolve({ data: [] as { id: string }[] }),
     getPrinterRoutes(serviceRole, companyId),
-    getOpenServiceJobsCount(client, companyId, locationId)
+    getOpenServiceJobsCount(client, companyId, locationId),
+    locationId
+      ? getOpenMaterialRequestCount(client, { companyId, locationId })
+      : Promise.resolve({ count: 0 })
   ]);
 
   // A failed read is the database or the API being briefly away — a deploy
   // restarts them — so it is an error to retry, not a sign-out. Only a
   // missing user row ends the session.
   if (user.error) {
-    log.warn("App shell read failed", {
+    log.warning("App shell read failed", {
       userId,
       companyId,
-      userError: user.error.message
+      error: user.error
     });
     throw data("Carbon could not load your account. Try again in a moment.", {
       status: 503
@@ -234,6 +250,15 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     throw redirect(path.to.setupRequired);
   }
 
+  // Shown as nothing open, and the idle check skips this screen; the idle
+  // sweep still ends abandoned time on the server.
+  if (activeEvents.error) {
+    log.error("Failed to read the operator's open events", {
+      companyId,
+      error: activeEvents.error
+    });
+  }
+
   const locationEmployeeIds =
     locationEmployees.data?.map((e: { id: string }) => e.id) ?? [];
   const timeCardEnabled = companySettings.data?.timeCardEnabled ?? false;
@@ -246,15 +271,14 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     : (await isConsoleModeEnabledForCompany(client, companyId, {
         consoleEnabled: companySettings.data?.consoleEnabled ?? false
       })) === true;
-  // Entering console mode needs `settings_update` on the SESSION user (the
+  // Entering console mode needs Settings → People at Edit on the SESSION user (the
   // console.toggle action enforces it); the sidebar only offers the switch to
   // them, or to a terminal already in console mode so it can always leave.
   const canEnterConsoleMode =
     consoleEnabled &&
-    hasPermission(
+    holdsGate(
       (await getUserClaims(userId, companyId)).permissions,
-      "settings",
-      "update",
+      { "settings.people": "Edit" },
       companyId
     );
 
@@ -294,68 +318,66 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     throw new Error(`No locations found for ${company.name}`);
   }
 
-  // Sliding window: refresh pin-in cookie on every page load
-  const headers = new Headers();
-  if (pinnedInUser && ctx) {
-    headers.append(
-      "Set-Cookie",
-      await setConsolePinIn(companyId, userId, {
-        userId: pinnedInUser.userId,
-        name: pinnedInUser.name,
-        avatarUrl: pinnedInUser.avatarUrl,
-        pinnedAt: Date.now()
-      })
-    );
-  }
-
-  return data(
-    {
-      session: {
-        accessToken,
-        expiresIn,
-        expiresAt
-      },
-      activeEvents: activeEvents.data ?? 0,
-      activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
-      openServiceJobCount: openServiceJobCount.count ?? 0,
-      company,
-      companies: companies.data ?? [],
-      consoleEnabled,
-      canEnterConsoleMode,
-      consoleMode: consoleEnabled && consoleMode,
-      location: locationId,
-      locationEmployeeIds,
-      locations: locations.data ?? [],
-      openClockEntry: openClockEntry?.data
-        ? getOpenClockEntry(client, userId, companyId)
-        : null,
-      effectiveUserId,
-      pinnedInUser,
-      plan: companyPlan?.planId,
-      printing:
-        (companySettings.data?.printing as PrintingSettings | null) ?? null,
-      printerRoutes: printerRoutes.data ?? [],
-      timeCardEnabled,
-      useMetric: companySettings.data?.useMetric ?? false,
-      user: user.data,
-      itarCertification,
-      // Server-decided, never client-inferred — same reason as the ITAR gate.
-      mfaEnrollmentRequired,
-      // Session lock (NIST 3.1.10) — client idle UX config. Console DEVICE
-      // sessions are exempt (their lock is the operator pin-in; a shared kiosk
-      // must not be force-logged-out mid-shift). Server enforcement lives in
-      // requireAuthSession, which also skips console sessions.
-      sessionTimeout: {
-        enabled: CONTROLLED_ENVIRONMENT && !(consoleEnabled && consoleMode),
-        idleMs: SESSION_IDLE_LOCK_MS,
-        heartbeatMs: SESSION_HEARTBEAT_MS,
-        // Offer passkey re-auth on the lock overlay when the provider is enabled;
-        // the /unlock action gates the actual credential, TOTP stays available.
-        hasPasskeyAuth: isAuthProviderEnabled("passkey")
-      }
+  return data({
+    session: {
+      accessToken,
+      expiresIn,
+      expiresAt
     },
-    headers.has("Set-Cookie") ? { headers } : undefined
-  );
+    activeEvents: activeEvents.data?.activeJobs ?? 0,
+    activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
+    openServiceJobCount: openServiceJobCount.count ?? 0,
+    openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
+    company,
+    companies: companies.data ?? [],
+    consoleEnabled,
+    canEnterConsoleMode,
+    consoleMode: consoleEnabled && consoleMode,
+    // A hint for `useAutoStartTimer`; the auto-start route decides.
+    autoStartOperationTimer:
+      consoleEnabled &&
+      consoleMode &&
+      !!pinnedInUser &&
+      companySettings.data?.autoStartOperationTimer === true,
+    location: locationId,
+    locationEmployeeIds,
+    locations: locations.data ?? [],
+    openClockEntry: openClockEntry?.data
+      ? getOpenClockEntry(client, userId, companyId)
+      : null,
+    effectiveUserId,
+    pinnedInUser,
+    plan: companyPlan?.planId,
+    printing:
+      (companySettings.data?.printing as PrintingSettings | null) ?? null,
+    printerRoutes: printerRoutes.data ?? [],
+    timeCardEnabled,
+    useMetric: companySettings.data?.useMetric ?? false,
+    // The idle check (`IdleTimerCheck`): minutes without input before the
+    // screen asks whether the operator is still working; null when it is off.
+    idleCheck: {
+      timeoutMinutes: companySettings.data?.operationIdleTimeoutMinutes ?? null,
+      running: activeEvents.data?.ownTimerRunning ?? false
+    },
+    user: user.data,
+    itarCertification,
+    // Server-decided, never client-inferred — same reason as the ITAR gate.
+    mfaEnrollmentRequired,
+    // Session lock (NIST 3.1.10) — client idle UX config. Console DEVICE
+    // sessions are exempt (their lock is the operator pin-in; a shared kiosk
+    // must not be force-logged-out mid-shift). Server enforcement lives in
+    // requireAuthSession, which also skips console sessions.
+    sessionTimeout: {
+      enabled: CONTROLLED_ENVIRONMENT && !(consoleEnabled && consoleMode),
+      idleMs: SESSION_IDLE_LOCK_MS,
+      consoleIdleMs: consolePinIdleMs(),
+      serverNow: Date.now(),
+      heartbeatMs: SESSION_HEARTBEAT_MS,
+      // Offer passkey re-auth on the lock overlay when the provider is enabled;
+      // the /unlock action gates the actual credential, TOTP stays available.
+      hasPasskeyAuth: isAuthProviderEnabled("passkey")
+    }
+  });
 }
 
 export default function AuthenticatedRoute() {
@@ -365,6 +387,7 @@ export default function AuthenticatedRoute() {
     activeEvents,
     activeMaintenanceCount,
     openServiceJobCount,
+    openMaterialRequestCount,
     company,
     companies,
     consoleEnabled,
@@ -382,11 +405,11 @@ export default function AuthenticatedRoute() {
     user,
     itarCertification,
     mfaEnrollmentRequired,
-    sessionTimeout
+    sessionTimeout,
+    idleCheck
   } = loaderData;
   // During render, not in an effect: the first child reads it.
   setClientCompanyId(company?.id ?? null, user?.id ?? null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs each time the loader does
   useEffect(() => {
     shellLoadedAt = Date.now();
   }, [loaderData]);
@@ -404,35 +427,104 @@ export default function AuthenticatedRoute() {
     heartbeatUrl: "/api/session/heartbeat"
   });
 
-  // Console (shared-kiosk) idle lock (NIST 3.1.10). A controlled-environment
-  // console session is exempt from the session-wide lock above (sessionTimeout.
-  // enabled is false for it) — its lock is the operator pin-in. On idle, reload:
-  // the server-tightened pin-in (console-pin.server) has by then expired, so the
-  // reload surfaces the PinInOverlay and the operator must re-PIN.
-  const { isIdle: consoleIsIdle } = useIdle({
-    enabled: CONTROLLED_ENVIRONMENT && consoleMode,
-    idleMs: sessionTimeout.idleMs,
+  // Console activity renews the operator pin-in on this screen. Once idle,
+  // reload so the server's expired pin-in surfaces the PinInOverlay.
+  useIdle({
+    enabled: consoleMode && !!pinnedInUser,
+    idleMs: sessionTimeout.consoleIdleMs,
+    startedAt: pinnedInUser?.pinnedAt,
+    serverNow: sessionTimeout.serverNow,
     heartbeatMs: sessionTimeout.heartbeatMs,
-    heartbeatUrl: "/api/session/heartbeat"
+    heartbeatUrl: "/api/session/heartbeat",
+    pauseEvents: CONSOLE_PIN_PAUSE_EVENTS,
+    onIdle: () => window.location.reload()
   });
   useEffect(() => {
-    if (consoleIsIdle && typeof window !== "undefined") {
-      window.location.reload();
-    }
-  }, [consoleIsIdle]);
-
+    if (!consoleMode || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel(CONSOLE_PIN_CHANNEL);
+    let reloadTimer: number | undefined;
+    channel.onmessage = (
+      event: MessageEvent<{ type: "start" | "end"; sourceId: string }>
+    ) => {
+      if (event.data.sourceId === CONSOLE_PIN_SOURCE_ID) return;
+      if (event.data.type === "start") {
+        window.dispatchEvent(new Event(CONSOLE_PIN_PAUSE_EVENTS.start));
+        reloadTimer ??= window.setTimeout(
+          () => window.location.reload(),
+          CONSOLE_PIN_PEER_TIMEOUT_MS
+        );
+      } else if (event.data.type === "end") {
+        window.clearTimeout(reloadTimer);
+        // Another tab changed the operator cookie; load its current identity.
+        window.location.reload();
+      }
+    };
+    return () => {
+      window.clearTimeout(reloadTimer);
+      channel.close();
+    };
+  }, [consoleMode]);
   useNProgress();
   const themeStyle = useThemeStyle();
   const mode = useMode();
 
   const userId = user?.id;
   const { t } = useLingui();
+  const navigate = useNavigate();
+  const onOperationPage =
+    pathname.startsWith("/x/operation/") || pathname.startsWith("/x/assembly/");
+  const onPickingList = /^\/x\/picking\/[^/]+\/?$/.test(pathname);
+  // A traveler label goes to the scan endpoint, from any origin and also from
+  // a focused text field. The operation and assembly pages take it themselves.
+  const sendScan = async (code: string) => {
+    const result = await postTravelerScan({ code });
+    if (result.href) {
+      if (result.message) toast.success(result.message);
+      return navigate(result.href);
+    }
+    toast.error(
+      !parseTravelerCode(code) && result.status === 404
+        ? t`Nothing on this page uses that barcode`
+        : (result.message ?? t`Could not look up this label. Try again.`)
+    );
+  };
+  useKeyboardWedge({
+    test: (input) => !!parseTravelerCode(input),
+    callback: sendScan,
+    inTextFields: true,
+    active: !onOperationPage
+  });
+  // A kanban Create, Start or Link label opens on this deployment's ERP,
+  // whatever origin it was printed from.
+  useKeyboardWedge({
+    test: (input) => !!kanbanScanPath(input),
+    callback: (input) => {
+      window.location.assign(`${ERP_URL}${kanbanScanPath(input)}`);
+      // The page unloads when the ERP answers; until then the scan is pending.
+      return new Promise<void>((resolve) => {
+        window.addEventListener("pageshow", () => resolve(), { once: true });
+      });
+    },
+    inTextFields: true
+  });
   useKeyboardWedge({
     test: (input) =>
       (input.startsWith(MES_URL) || input.startsWith(ERP_URL)) &&
-      !input.includes("/kanban/complete/"), // we handle this more gracefully in JobOperation
+      !kanbanScanPath(input) &&
+      !input.includes("/kanban/complete/") && // we handle this more gracefully in JobOperation
+      !parseTravelerCode(input) &&
+      // Both pages take a scanned item sticker themselves: the operator
+      // stays on the job. An open picking list picks it.
+      !((onOperationPage || onPickingList) && parseItemCode(input)),
     inTextFields: true,
-    onUnrecognized: () => toast.error(t`Nothing on this page uses that barcode`)
+    onUnrecognized: (input) => {
+      const travelerId = parseTravelerCode(input);
+      // An operation page whose own scan is off (a batched operation): show
+      // the label's traveler page, which only reads.
+      if (travelerId) return navigate(path.to.traveler(travelerId));
+      // A raw id from an old label: the server decides.
+      return sendScan(input);
+    }
   });
   const scanPending = useScanPending();
   // Not data a save or a realtime change touches, so it refreshes on its own.
@@ -440,18 +532,6 @@ export default function AuthenticatedRoute() {
     path.to.api.systemStatus,
     { invalidate: false, refetchInterval: RefreshRate.Low }
   );
-  const { locale } = useLocale();
-  const moveDate = systemStatus.data?.accountMoveDate;
-  // The account move outranks the deployment-wide announcement, and cannot
-  // be dismissed: it stays until the date is cleared on the company.
-  const announcement = moveDate
-    ? {
-        id: `account-move:${moveDate}`,
-        severity: "warning" as const,
-        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
-        dismissible: false
-      }
-    : systemStatus.data?.announcement;
   const userEmail = user?.email;
   const userFullName = user ? `${user.firstName} ${user.lastName}` : undefined;
   const companyId = company?.companyId;
@@ -570,11 +650,12 @@ export default function AuthenticatedRoute() {
                   defaultOpen={false}
                   style={themeStyle?.frame[mode]}
                 >
-                  <TooltipProvider delayDuration={0}>
+                  <TooltipProvider>
                     <AppSidebar
                       activeEvents={activeEvents}
                       activeMaintenanceCount={activeMaintenanceCount}
                       openServiceJobCount={openServiceJobCount}
+                      openMaterialRequestCount={openMaterialRequestCount}
                       company={company}
                       companies={companies}
                       consoleEnabled={
@@ -602,13 +683,12 @@ export default function AuthenticatedRoute() {
                       {/* A company switch stays on the same page. Without the key the page
                           keeps its state, so a form still held the previous company's
                           values and saving wrote them to the new one. */}
-                      <AnnouncementBar
-                        announcement={announcement}
+                      <ShellAnnouncement
+                        moveDate={systemStatus.data?.accountMoveDate}
+                        announcement={systemStatus.data?.announcement}
                         // The pinned-in operator on a console, so one
                         // operator's dismissal is not everyone's.
                         userId={loaderData.effectiveUserId ?? user?.id ?? ""}
-                        dismissLabel={t`Dismiss`}
-                        defaultLinkLabel={t`Learn more`}
                       />
                       <Outlet key={companyId} />
                     </main>
@@ -647,6 +727,7 @@ export default function AuthenticatedRoute() {
                       </Suspense>
                     )}
                     {scanPending && <ScanPendingOverlay />}
+                    <IdleTimerCheck {...idleCheck} />
                     {consoleMode && !pinnedInUser && (
                       <PinInOverlay
                         companyId={company.companyId!}
@@ -671,5 +752,41 @@ export default function AuthenticatedRoute() {
         </CarbonProvider>
       )}
     </div>
+  );
+}
+
+// Its own component, not part of the layout: react-aria's useLocale reads
+// useIsSSR, which re-renders synchronously right after hydration. In the layout
+// that re-render reached the deferred <Await> boundaries still hydrating below
+// it and threw "This Suspense boundary received an update before it finished
+// hydrating" (React #421) on every page load.
+function ShellAnnouncement({
+  moveDate,
+  announcement,
+  userId
+}: {
+  moveDate: string | null | undefined;
+  announcement: ComponentProps<typeof AnnouncementBar>["announcement"];
+  userId: string;
+}) {
+  const { t } = useLingui();
+  const { locale } = useLocale();
+  // The account move outranks the deployment-wide announcement, and cannot
+  // be dismissed: it stays until the date is cleared on the company.
+  const shown = moveDate
+    ? {
+        id: `account-move:${moveDate}`,
+        severity: "warning" as const,
+        message: t`🚨 Heads up: on ${formatDate(moveDate, { dateStyle: "long" }, locale)} your account will be moved to erp.try.carbon.ms`,
+        dismissible: false
+      }
+    : announcement;
+  return (
+    <AnnouncementBar
+      announcement={shown}
+      userId={userId}
+      dismissLabel={t`Dismiss`}
+      defaultLinkLabel={t`Learn more`}
+    />
   );
 }

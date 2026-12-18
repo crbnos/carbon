@@ -14,6 +14,7 @@ import {
   ModalHeader,
   ModalTitle
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import type { FetcherWithComponents } from "react-router";
@@ -27,6 +28,7 @@ type ApprovalDecisionProps = {
   /** What this decision does to the document. */
   description: ReactNode;
   fetcher: FetcherWithComponents<unknown>;
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -37,6 +39,7 @@ const ApprovalDecision = ({
   title,
   description,
   fetcher,
+  open = true,
   onClose
 }: ApprovalDecisionProps) => {
   const { t } = useLingui();
@@ -44,12 +47,12 @@ const ApprovalDecision = ({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
-      <ModalContent>
+      <ModalContent data-testid={getTestId("dialog", "approval.decide")}>
         <ValidatedForm
           method="post"
           validator={approvalDecisionValidator}
@@ -76,6 +79,7 @@ const ApprovalDecision = ({
               <Trans>Cancel</Trans>
             </Button>
             <Button
+              data-testid={getTestId("action", "submit")}
               type="submit"
               variant={isApproving ? "primary" : "destructive"}
             >

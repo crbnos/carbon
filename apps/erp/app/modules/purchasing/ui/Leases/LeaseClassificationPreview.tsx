@@ -14,14 +14,13 @@ import {
   Thead,
   Tr
 } from "@carbon/react";
-import { formatPercent } from "@carbon/utils";
+import { formatPercent } from "@carbon/utils/format";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { LuCircleCheck, LuCircleMinus } from "react-icons/lu";
 import Money from "~/components/Money";
-import { usePermissions } from "~/hooks";
+import { useDrawerItem, usePermissions, useBaseCurrency } from "~/hooks";
 import {
   LeaseClassificationOverrideModal,
   RemoveClassificationOverride
@@ -103,12 +102,13 @@ export function LeaseClassificationPreview({
   payments,
   policy
 }: LeaseClassificationPreviewProps) {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const { locale } = useLocale();
   const permissions = usePermissions();
   const label = useLesseeClassificationLabel();
   const description = useLesseeClassificationDescription();
-  const [overriding, setOverriding] = useState<AssetPreview | null>(null);
+  const overriding = useDrawerItem<AssetPreview>();
 
   const { assets, errors } = assetClassificationPreviews(
     lease,
@@ -118,7 +118,8 @@ export function LeaseClassificationPreview({
   );
   const percent = (value: number) => formatPercent(value / 100, locale);
   const canOverride =
-    lease.status === "Draft" && permissions.can("update", "accounting");
+    lease.status === "Draft" &&
+    permissions.has({ "accounting.leases": "Edit" });
   const isSingle = assets.length === 1;
 
   if (!lease.endDate) {
@@ -339,7 +340,7 @@ export function LeaseClassificationPreview({
               <Td className="text-right">
                 <Money
                   value={asset.preview.pvPayments}
-                  currencyCode={lease.currencyCode}
+                  currency={lease.currencyCode ?? baseCurrency}
                 />
               </Td>
               {canOverride && (
@@ -354,7 +355,7 @@ export function LeaseClassificationPreview({
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => setOverriding(asset)}
+                      onClick={() => overriding.open(asset)}
                     >
                       <Trans>Override</Trans>
                     </Button>
@@ -366,12 +367,13 @@ export function LeaseClassificationPreview({
         </Tbody>
       </Table>
 
-      {overriding && lease.id && (
+      {overriding.item && lease.id && (
         <LeaseClassificationOverrideModal
           leaseId={lease.id}
-          line={overriding.line}
-          classification={overriding.preview.applied}
-          onClose={() => setOverriding(null)}
+          line={overriding.item.line}
+          classification={overriding.item.preview.applied}
+          open={overriding.isOpen}
+          onClose={overriding.close}
         />
       )}
     </div>

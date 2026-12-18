@@ -53,7 +53,9 @@ import { Link } from "react-router";
 import { Bar, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { DateTime, SupplierAvatar } from "~/components";
 import { CSVLink } from "~/components/CSVLink";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyFormatter, useBaseCurrency } from "~/hooks";
+import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
 import type { ItemCostHistory } from "~/modules/items/types";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
@@ -66,6 +68,11 @@ export function ItemCostHistoryChart({
   itemCostHistory: ItemCostHistory;
 }) {
   const { t } = useLingui();
+  const [tab, setTab] = usePersistentPageTab(
+    "cost-history",
+    ["chart", "table"],
+    "chart"
+  );
 
   const chartConfig = {
     cost: {
@@ -132,6 +139,7 @@ export function ItemCostHistoryChart({
   }, [itemCostHistory]);
 
   const currencyFormatter = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const shortDateFormatter = useDateFormatter({
     month: "short",
     day: "numeric"
@@ -164,7 +172,7 @@ export function ItemCostHistoryChart({
 
   return (
     <Card>
-      <Tabs defaultValue="chart">
+      <Tabs value={tab} onValueChange={setTab}>
         <HStack className="w-full justify-between">
           <CardHeader>
             <CardTitle>
@@ -348,8 +356,15 @@ export function ItemCostHistoryChart({
                               )}
                           </div>
                         </Td>
-                        <Td>{currencyFormatter.format(nominalUnitCost)}</Td>
-                        <Td>{currencyFormatter.format(unitCost)}</Td>
+                        <Td>
+                          <Money
+                            value={nominalUnitCost}
+                            currency={baseCurrency}
+                          />
+                        </Td>
+                        <Td>
+                          <Money value={unitCost} currency={baseCurrency} />
+                        </Td>
                         <Td>{h.quantity}</Td>
                         <Td>
                           <SupplierAvatar supplierId={h.supplierId} />

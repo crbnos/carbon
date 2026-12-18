@@ -149,8 +149,9 @@ export default function RiskRegisterCard({
         )}
       </CardContent>
 
-      {formDisclosure.isOpen && (
+      {formDisclosure.openCount > 0 && (
         <RiskRegisterForm
+          key={`risk-form-${formDisclosure.openCount}`}
           open={formDisclosure.isOpen}
           onClose={() => {
             formDisclosure.onClose();
@@ -187,22 +188,19 @@ export default function RiskRegisterCard({
         />
       )}
 
-      {selectedRisk && deleteDisclosure.isOpen && (
+      {selectedRisk && (
         <Confirm
           isOpen={deleteDisclosure.isOpen}
           confirmText={t`Delete`}
           onCancel={() => {
             deleteDisclosure.onClose();
-            setSelectedRisk(undefined);
           }}
           onSubmit={() => {
             deleteDisclosure.onClose();
-            setSelectedRisk(undefined);
             fetchRisks();
           }}
           title={t`Delete Risk`}
           text={t`Are you sure you want to delete this risk?`}
-          // @ts-expect-error TS2345 - TODO: fix type
           action={path.to.deleteRisk(selectedRisk.id)}
         />
       )}
@@ -252,7 +250,7 @@ function RiskRegisterCardItem({
             size="sm"
             onClick={() => handleEdit(risk)}
           />
-          {permissions.can("delete", "quality") && (
+          {permissions.has({ "quality.risks": "Full" }) && (
             <IconButton
               aria-label={t`Delete`}
               icon={<LuTrash2 className="h-4 w-4" />}
@@ -267,7 +265,6 @@ function RiskRegisterCardItem({
         <div>
           <Assignee
             table="riskRegister"
-            // @ts-expect-error TS2322 - TODO: fix type
             id={risk.id}
             size="sm"
             value={risk.assignee ?? undefined}

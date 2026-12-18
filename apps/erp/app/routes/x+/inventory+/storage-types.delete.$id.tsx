@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
 import {
@@ -17,9 +17,9 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
-  useCloseRoute
+  useRouteDialog
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -27,20 +27,19 @@ import { useFetcher, useLoaderData, useParams } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  getStorageType,
-  getStorageTypeUsage
-} from "~/modules/inventory/inventory.service";
+import { storageTypesGate } from "~/modules/inventory/inventory.models";
+import { getStorageTypeUsage } from "~/modules/inventory/inventory.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "parts"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    storageTypesGate("View")
+  );
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  const storageType = await getStorageType(client, id);
+  const storageType = await api.inventory.getStorageType({ id });
   if (storageType.error) {
     throw redirect(
       path.to.storageTypes,
@@ -68,7 +67,7 @@ const deleteForm = z.object({
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(deleteForm).request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.inventory.deleteStorageTypeWithCascade({
     id: input.params.id,
     cascade: input.data.cascade
@@ -85,17 +84,18 @@ export default function DeleteStorageTypeRoute() {
 
   const { storageType, usageCount, sampleUnits } =
     useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
   const { t } = useLingui();
 
   if (!storageType) return null;
 
-  const onCancel = () => closeRoute();
+  const onCancel = () => dialog.close();
 
   if (usageCount === 0) {
     return (
       <ConfirmDelete
         action={path.to.deleteStorageType(id)}
+        isOpen={dialog.open}
         name={storageType.name}
         text={t`Are you sure you want to delete the storage type: ${storageType.name}? This cannot be undone.`}
         onCancel={onCancel}
@@ -109,6 +109,7 @@ export default function DeleteStorageTypeRoute() {
       name={storageType.name}
       usageCount={usageCount}
       sampleUnits={sampleUnits}
+      open={dialog.open}
       onCancel={onCancel}
     />
   );
@@ -119,6 +120,7 @@ type CascadeConfirmDeleteProps = {
   name: string;
   usageCount: number;
   sampleUnits: { id: string; name: string }[];
+  open: boolean;
   onCancel: () => void;
 };
 
@@ -127,6 +129,7 @@ function CascadeConfirmDelete({
   name,
   usageCount,
   sampleUnits,
+  open,
   onCancel
 }: CascadeConfirmDeleteProps) {
   const { t } = useLingui();
@@ -136,7 +139,7 @@ function CascadeConfirmDelete({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onCancel();
       }}

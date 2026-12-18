@@ -37,6 +37,7 @@ import {
 } from "../../spend/bill-source";
 import { isPushableInvoiceStatus } from "../../spend/gates";
 import { describeMissingVendorFields } from "../../spend/parties";
+import { rampBillInvoiceNumber } from "../lib/bill-identity";
 import { buildRampIdempotencyKey } from "../lib/client";
 import { buildLineCodingSelections } from "../lib/coding";
 import {
@@ -117,7 +118,7 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
     return loadBillPushSource(this.database, this.companyId, ids);
   }
 
-  protected async shouldSync(context: {
+  protected override async shouldSync(context: {
     entityId: string;
     localEntity?: SpendBillSource;
   }): Promise<boolean | string> {
@@ -149,7 +150,9 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
       return `purchase invoice was already handed off to Ramp as draft bill ${existing} — a draft cannot be re-created or updated`;
     }
 
-    return true;
+    // Every new Ramp bill comes from a payment request
+    // (`lib/payment-requests.ts`); bills mapped before that keep their mapping.
+    return "purchase invoices reach Ramp through their payment requests";
   }
 
   protected async mapToRemote(local: SpendBillSource): Promise<RampBillRemote> {
@@ -212,8 +215,10 @@ export class RampBillSyncer extends RampPushOnlyEntitySyncer<
     // it, alongside the orders the invoice bills (see `buildBillMemo`) — a human
     // trace, not Ramp's own `purchase_order_ids` link, which is writable and
     // simply not wired up yet.
-    const invoiceNumber =
-      (local.supplierReference ?? "").trim() || local.readableId;
+    const invoiceNumber = rampBillInvoiceNumber({
+      supplierReference: local.supplierReference,
+      invoiceNumber: local.readableId
+    });
     const memo = buildBillMemo(local);
 
     return {

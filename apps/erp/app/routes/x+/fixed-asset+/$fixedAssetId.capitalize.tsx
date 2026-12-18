@@ -3,34 +3,32 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { datetime, getErrorMessage, redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate } from "react-router";
+import { useLoaderData } from "react-router";
 import { fixedAssetCapitalizeCipValidator } from "~/modules/accounting/accounting.models";
-import {
-  getFixedAsset,
-  getFixedAssetCipCosts,
-  invokeAssetTransfer
-} from "~/modules/accounting/accounting.service";
+import { invokeAssetTransfer } from "~/modules/accounting/accounting.service";
 import { FixedAssetCapitalizeCipForm } from "~/modules/accounting/ui/FixedAssets";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting"
+  const { client, companyId, api } = await authorize(request, {
+    "accounting.assets": "View"
   });
 
   const { fixedAssetId } = params;
   if (!fixedAssetId) throw notFound("fixedAssetId not found");
 
   const [asset, cipCosts, assetClasses, timeZone] = await Promise.all([
-    getFixedAsset(client, fixedAssetId, companyId),
-    getFixedAssetCipCosts(client, fixedAssetId, companyId),
+    api.accounting.getFixedAsset({ id: fixedAssetId }),
+    api.accounting.getFixedAssetCipCosts({ fixedAssetId }),
     // The in-service classes an asset under construction can move into.
     // `getFixedAssetClassesList` does not select `isConstructionInProgress`,
     // so the filter is applied here (same select as `x+/job+/new.tsx`).
@@ -86,8 +84,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "accounting"
+  const { client, companyId, userId } = await authorize(request, {
+    "accounting.assets": "Create"
   });
 
   const { fixedAssetId } = params;
@@ -115,10 +113,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       path.to.fixedAsset(fixedAssetId),
       await flash(
         request,
-        error(
-          result.error,
-          getErrorMessage(result.error, "Failed to capitalize the asset")
-        )
+        error(result.error, "Failed to capitalize the asset")
       )
     );
   }
@@ -132,7 +127,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function CapitalizeCipFixedAssetRoute() {
   const { initialValues, assetClasses, totalCost, cipClassName } =
     useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog();
 
   return (
     <FixedAssetCapitalizeCipForm
@@ -140,7 +135,8 @@ export default function CapitalizeCipFixedAssetRoute() {
       assetClasses={assetClasses}
       totalCost={totalCost}
       cipClassName={cipClassName}
-      onClose={() => navigate(-1)}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

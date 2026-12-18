@@ -6,7 +6,7 @@
  * The Unattributed Time list's search and filters, read from the URL. The
  * list and the review queue both apply them, so the queue walks the rows the
  * list shows. Pure, so it is tested without a database
- * (`apps/erp/test/machine-time-filters.ee.test.ts`).
+ * (`apps/erp/app/modules/production/ui/MachineTime/machine-time-filters.ee.test.ts`).
  *
  * `startTime` and `endTime` are instants, but their filters pick days. The
  * list shows each row in its location's timezone, so the date ranges filter

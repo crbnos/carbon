@@ -32,7 +32,7 @@ import {
   TooltipContent,
   TooltipTrigger,
   Tr,
-  useCloseRoute,
+  useRouteDialog,
   VStack
 } from "@carbon/react";
 import type { ChartConfig } from "@carbon/react/Chart";
@@ -41,12 +41,12 @@ import {
   ChartTooltip,
   ChartTooltipContent
 } from "@carbon/react/Chart";
+import { formatDate } from "@carbon/utils/date";
 import {
-  formatDate,
   formatExchangeRate,
   INPUT_FORMAT,
   INPUT_STEP
-} from "@carbon/utils";
+} from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useCallback, useMemo } from "react";
@@ -92,8 +92,8 @@ const CurrencyForm = ({
 }: CurrencyFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const closeRoute = useCloseRoute();
-  const onClose = () => closeRoute();
+  const dialog = useRouteDialog();
+  const onClose = dialog.close;
   const { locale } = useLocale();
   const resetFetcher = useFetcher<{}>();
 
@@ -106,8 +106,8 @@ const CurrencyForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "accounting")
-    : !permissions.can("create", "accounting");
+    ? !permissions.has({ "accounting.exchangeRates": "Edit" })
+    : !permissions.has({ "accounting.exchangeRates": "Create" });
 
   const chartConfig = useMemo<ChartConfig>(
     () => ({
@@ -149,7 +149,7 @@ const CurrencyForm = ({
 
   return (
     <Drawer
-      open
+      open={dialog.open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

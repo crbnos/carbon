@@ -14,9 +14,9 @@ const SOCIAL = [
   {
     label: "LinkedIn",
     href: "https://www.linkedin.com/company/carbon-manufacturing-systems",
-    path: LINKEDIN_PATH,
+    path: LINKEDIN_PATH
   },
-  { label: "GitHub", href: "https://github.com/crbnos", path: siGithub.path },
+  { label: "GitHub", href: "https://github.com/crbnos", path: siGithub.path }
 ];
 
 const COLUMNS = [
@@ -27,28 +27,39 @@ const COLUMNS = [
       { label: "Blog", href: "https://carbon.ms/learn" },
       { label: "Contact", href: "https://carbon.ms/contact" },
       { label: "OSS Friends", href: "https://carbon.ms/oss" },
-      { label: "Sales", href: "https://carbon.ms/sales" },
-    ],
+      { label: "Sales", href: "https://carbon.ms/sales" }
+    ]
   },
   {
     heading: "Product",
     links: [
       { label: "Learning", href: "https://learn.carbon.ms" },
-      { label: "License", href: "https://github.com/crbnos/carbon/blob/main/LICENSE" },
+      {
+        label: "License",
+        href: "https://github.com/crbnos/carbon/blob/main/LICENSE"
+      },
       { label: "Pricing", href: "https://carbon.ms/pricing" },
-      { label: "Source Code", href: "https://github.com/crbnos/carbon" },
-    ],
+      { label: "Source Code", href: "https://github.com/crbnos/carbon" }
+    ]
   },
   {
     heading: "Legal",
     links: [
       { label: "Privacy", href: "https://carbon.ms/privacy" },
-      { label: "Terms", href: "https://carbon.ms/terms" },
-    ],
-  },
+      { label: "Terms", href: "https://carbon.ms/terms" }
+    ]
+  }
 ];
 
-function SocialIcon({ label, href, path }: { label: string; href: string; path: string }) {
+function SocialIcon({
+  label,
+  href,
+  path
+}: {
+  label: string;
+  href: string;
+  path: string;
+}) {
   return (
     <a
       href={href}
@@ -57,7 +68,13 @@ function SocialIcon({ label, href, path }: { label: string; href: string; path: 
       aria-label={label}
       className="text-white/55 transition-colors hover:text-white"
     >
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+      >
         <path d={path} />
       </svg>
     </a>
@@ -73,7 +90,13 @@ export function SiteFooter() {
         <div className="flex flex-col justify-between gap-10 lg:flex-row">
           {/* Brand block */}
           <div className="flex flex-col gap-[18px]">
-            <img src="/carbon-word-dark.svg" alt="Carbon" width={116} height={28} className="block" />
+            <img
+              src="/carbon-word-dark.svg"
+              alt="Carbon"
+              width={116}
+              height={28}
+              className="block"
+            />
             <div className="flex items-center gap-4">
               {SOCIAL.map((s) => (
                 <SocialIcon key={s.label} {...s} />
@@ -89,7 +112,9 @@ export function SiteFooter() {
           <div className="flex flex-1 flex-wrap gap-x-14 gap-y-8 lg:justify-center">
             {COLUMNS.map((col) => (
               <nav key={col.heading} className="flex min-w-30 flex-col gap-3">
-                <p className="m-0 text-ed-13 font-medium text-white/60">{col.heading}</p>
+                <p className="m-0 text-ed-13 font-medium text-white/60">
+                  {col.heading}
+                </p>
                 {col.links.map((link) => (
                   <a
                     key={link.label}

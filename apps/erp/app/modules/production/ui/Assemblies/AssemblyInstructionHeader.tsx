@@ -76,7 +76,8 @@ function InstructionNameInput() {
   const nameFetcher = useFetcher<{}>();
   const [name, setName] = useState(instruction?.name ?? "");
   const isEditable =
-    instruction?.status === "Draft" && permissions.can("update", "production");
+    instruction?.status === "Draft" &&
+    permissions.has({ "production.assemblies": "Edit" });
 
   const onUpdateName = (value: string) => {
     if (!instruction || !value.trim() || value === instruction.name) return;
@@ -145,7 +146,7 @@ function InstructionPrimaryAction() {
   if (!instruction) return null;
 
   if (instruction.status === "Published") {
-    if (!permissions.can("create", "production")) return null;
+    if (!permissions.has({ "production.assemblies": "Create" })) return null;
     return (
       <RecordAction slot="primary">
         <Button
@@ -163,23 +164,21 @@ function InstructionPrimaryAction() {
     <>
       <RecordAction slot="primary">
         <Button
-          isDisabled={!permissions.can("update", "production")}
+          isDisabled={!permissions.has({ "production.assemblies": "Edit" })}
           onClick={activateDisclosure.onOpen}
         >
           <Trans>Make Active</Trans>
         </Button>
       </RecordAction>
-      {activateDisclosure.isOpen && (
-        <Confirm
-          isOpen
-          title={t`Make Active`}
-          text={t`Make version ${instruction.version} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it.`}
-          confirmText={t`Make Active`}
-          action={path.to.assemblyInstructionActivate(id)}
-          onCancel={activateDisclosure.onClose}
-          onSubmit={activateDisclosure.onClose}
-        />
-      )}
+      <Confirm
+        isOpen={activateDisclosure.isOpen}
+        title={t`Make Active`}
+        text={t`Make version ${instruction.version} active? This publishes it, archives the currently active version, and repoints in-flight job operations to it.`}
+        confirmText={t`Make Active`}
+        action={path.to.assemblyInstructionActivate(id)}
+        onCancel={activateDisclosure.onClose}
+        onSubmit={activateDisclosure.onClose}
+      />
     </>
   );
 }
@@ -214,7 +213,7 @@ const AssemblyInstructionHeader = () => {
       )
   });
   const { onNewVersion, isCreatingVersion } = useNewVersion();
-  const canCreate = permissions.can("create", "production");
+  const canCreate = permissions.has({ "production.assemblies": "Create" });
 
   const [items] = useItems();
   const item = instruction?.itemId
@@ -233,7 +232,7 @@ const AssemblyInstructionHeader = () => {
       )}
       <DropdownMenuItem
         disabled={
-          !permissions.can("update", "production") ||
+          !permissions.has({ "production.assemblies": "Edit" }) ||
           invalidateFetcher.state !== "idle"
         }
         onClick={() =>
@@ -249,7 +248,7 @@ const AssemblyInstructionHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.can("delete", "production") ||
+          !permissions.has({ "production.assemblies": "Full" }) ||
           !permissions.is("employee")
         }
         destructive
@@ -301,20 +300,18 @@ const AssemblyInstructionHeader = () => {
           </>
         }
       />
-      {deleteDisclosure.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteAssemblyInstruction(id)}
-          isOpen={deleteDisclosure.isOpen}
-          name={instruction?.name ?? t`assembly instruction`}
-          text={t`Are you sure you want to delete ${instruction?.name}? This cannot be undone.`}
-          onCancel={() => {
-            deleteDisclosure.onClose();
-          }}
-          onSubmit={() => {
-            deleteDisclosure.onClose();
-          }}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.deleteAssemblyInstruction(id)}
+        isOpen={deleteDisclosure.isOpen}
+        name={instruction?.name ?? t`assembly instruction`}
+        text={t`Are you sure you want to delete ${instruction?.name}? This cannot be undone.`}
+        onCancel={() => {
+          deleteDisclosure.onClose();
+        }}
+        onSubmit={() => {
+          deleteDisclosure.onClose();
+        }}
+      />
     </>
   );
 };

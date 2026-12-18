@@ -4,18 +4,29 @@
 
 import {
   DEFAULT_CURRENCY_DECIMALS,
-  formatDate,
   formatPercent,
-  moneyFormatOptions,
-  pluralize
-} from "@carbon/utils";
+  moneyFormatOptions
+} from "@carbon/utils/format";
+import { pluralize } from "@carbon/utils/string";
 import type { MergeToken, RowVars } from "../../../template";
+import {
+  type DocumentFormats,
+  formatDocumentDate,
+  formatDocumentQuantity,
+  numberLocale
+} from "../../../utils/formats";
 import {
   getLineDescription,
   getLineDescriptionDetails,
   getQuoteDisplayId
 } from "../../../utils/quote";
-import { addressVars, companyVars, incotermText, str } from "../textVars";
+import {
+  addressVars,
+  companyVars,
+  incotermText,
+  linePartNumberVars,
+  str
+} from "../textVars";
 import type { QuoteData } from "./types";
 
 type QuoteLine = QuoteData["quoteLines"][number];
@@ -36,7 +47,7 @@ export function buildQuoteVars(
     | "quoteCustomerDetails"
     | "company"
     | "currencyCode"
-    | "locale"
+    | "formats"
     | "payment"
     | "paymentTerms"
     | "shipment"
@@ -50,7 +61,7 @@ export function buildQuoteVars(
   const shipment = data.shipment;
   const money = (v: number) => data.numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   return {
     "quote.number": q ? getQuoteDisplayId(q) : "",
@@ -95,12 +106,21 @@ export function buildQuoteVars(
 /** Printed once, on its first quantity's row. */
 export function buildQuoteLineVars(
   line: QuoteLine,
-  rowNumber: number
+  rowNumber: number,
+  data: Pick<QuoteData, "partNumberDisplayDraft">
 ): RowVars<"quote", "line"> {
   return {
     "line.number": String(rowNumber),
-    "line.description": str(getLineDescription(line)),
-    "line.details": str(getLineDescriptionDetails(line))
+    // The part numbers per the line's display choice.
+    "line.description": str(
+      getLineDescription(line, data.partNumberDisplayDraft)
+    ),
+    "line.details": str(getLineDescriptionDetails(line)),
+    ...linePartNumberVars({
+      ours: line.itemReadableId,
+      theirs: line.customerPartId,
+      theirsRevision: line.customerPartRevision
+    })
   };
 }
 
@@ -162,10 +182,11 @@ export function getQuotePriceAmounts(
 // Index the few distinct precisions once instead of constructing one per row.
 const unitPriceFormatters = new Map<string, Intl.NumberFormat>();
 const unitPriceFormatter = (
-  locale: string,
+  formats: DocumentFormats,
   precision: number | null | undefined
 ) => {
   const digits = precision ?? DEFAULT_CURRENCY_DECIMALS;
+  const locale = numberLocale(formats);
   const key = `${locale}:${digits}`;
   let formatter = unitPriceFormatters.get(key);
   if (!formatter) {
@@ -180,16 +201,16 @@ export function buildQuotePriceVars(
   line: QuoteLine,
   quantity: number,
   data: PriceAmountsData &
-    Pick<QuoteData, "hasSinglePricePerLine" | "numberFormatter" | "locale">
+    Pick<QuoteData, "hasSinglePricePerLine" | "numberFormatter" | "formats">
 ): RowVars<"quote", "price"> {
   const money = (v: number) => data.numberFormatter.format(v);
   const positive = (v: number) => (v > 0 ? money(v) : "-");
   const amounts = getQuotePriceAmounts(line, quantity, data);
 
   return {
-    "price.quantity": String(quantity),
+    "price.quantity": formatDocumentQuantity(quantity, data.formats),
     "price.unitPrice": amounts.unitPrice
-      ? unitPriceFormatter(data.locale, line.unitPricePrecision).format(
+      ? unitPriceFormatter(data.formats, line.unitPricePrecision).format(
           amounts.unitPrice
         )
       : "-",
@@ -202,7 +223,7 @@ export function buildQuotePriceVars(
       amounts.shippingCost > 0 ? money(amounts.shippingCost) : "",
     "price.taxPercent":
       amounts.taxPercent > 0
-        ? formatPercent(amounts.taxPercent, data.locale)
+        ? formatPercent(amounts.taxPercent, numberLocale(data.formats))
         : "",
     "price.tax": amounts.taxPercent > 0 ? money(amounts.taxAmount) : ""
   };

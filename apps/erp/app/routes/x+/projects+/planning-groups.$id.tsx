@@ -2,53 +2,42 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { useCloseRoute } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { planningGroupValidator } from "~/modules/projects/projects.models";
-import {
-  getPlanningGroup,
-  getPlanningGroupMembers,
-  getStockOwnerProjects
-} from "~/modules/projects/projects.service";
+import { getStockOwnerProjects } from "~/modules/projects/projects.service";
 import PlanningGroupForm from "~/modules/projects/ui/PlanningGroups/PlanningGroupForm";
 import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "planning-group");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "projects",
-    role: "employee"
+  const { api, client, companyId } = await authorize(request, {
+    "projects.planningGroups": "View"
   });
 
   const { id } = params;
   if (!id) throw notFound("Planning group ID was not found");
 
   const [group, members, stockProjects] = await Promise.all([
-    getPlanningGroup(client, id, companyId),
-    getPlanningGroupMembers(client, id, companyId),
+    api.projects.getPlanningGroup({ planningGroupId: id }),
+    api.projects.getPlanningGroupMembers({ planningGroupId: id }),
     getStockOwnerProjects(client, companyId)
   ]);
 
   if (group.error) {
-    logger.error("Failed to load a planning group", {
-      companyId,
-      id,
-      error: group.error
-    });
     throw redirect(
       path.to.planningGroups,
       await flash(
         request,
-        error(group.error, "Failed to load the planning group")
+        error(group.error, "Failed to load the planning group", { id })
       )
     );
   }
@@ -84,7 +73,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   );
   if (validation.error) return validationError(validation.error);
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const updated = await api.projects.upsertPlanningGroup({
     ...validation.data,
     id
@@ -114,7 +103,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function PlanningGroupRoute() {
   const { group, members, stockProjects } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   return (
     <PlanningGroupForm
@@ -130,7 +119,8 @@ export default function PlanningGroupRoute() {
       }}
       stockProjects={stockProjects}
       members={members}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

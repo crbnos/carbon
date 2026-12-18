@@ -18,7 +18,7 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { distinctItemText, getItemReadableId } from "@carbon/utils";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import {
@@ -75,7 +75,8 @@ export default function SupplierQuoteExplorer() {
   const deleteLineDisclosure = useDisclosure();
   const [deleteLine, setDeleteLine] = useState<SupplierQuoteLine | null>(null);
   const isLocked = isSupplierQuoteLocked(routeData?.quote?.status);
-  const isDisabled = !permissions.can("delete", "purchasing") || isLocked;
+  const isDisabled =
+    !permissions.has({ "purchasing.supplierQuotes": "Full" }) || isLocked;
 
   const onDeleteLine = (line: SupplierQuoteLine) => {
     setDeleteLine(line);
@@ -83,13 +84,14 @@ export default function SupplierQuoteExplorer() {
   };
 
   const onDeleteCancel = () => {
-    setDeleteLine(null);
     deleteLineDisclosure.onClose();
   };
 
   const lines = routeData?.lines ?? [];
   const canReorder =
-    !isDisabled && permissions.can("update", "purchasing") && lines.length > 1;
+    !isDisabled &&
+    permissions.has({ "purchasing.supplierQuotes": "Edit" }) &&
+    lines.length > 1;
 
   const editMode = useLineOrderEditMode<SupplierQuoteLine>({
     actionPath: path.to.supplierQuoteLineOrder(id),
@@ -129,7 +131,7 @@ export default function SupplierQuoteExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.can("update", "sales") && (
+              {permissions.has({ "purchasing.supplierQuotes": "Edit" }) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -155,7 +157,10 @@ export default function SupplierQuoteExplorer() {
               <Button
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
-                isDisabled={isDisabled || !permissions.can("update", "sales")}
+                isDisabled={
+                  isDisabled ||
+                  !permissions.has({ "purchasing.supplierQuotes": "Edit" })
+                }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
                 onClick={newSupplierQuoteLineDisclosure.onOpen}
@@ -175,15 +180,18 @@ export default function SupplierQuoteExplorer() {
           )}
         </div>
       </VStack>
-      {newSupplierQuoteLineDisclosure.isOpen && (
+      {newSupplierQuoteLineDisclosure.openCount > 0 && (
         <SupplierQuoteLineForm
+          key={newSupplierQuoteLineDisclosure.openCount}
+          open={newSupplierQuoteLineDisclosure.isOpen}
           initialValues={supplierQuoteLineInitialValues}
           type="modal"
           onClose={newSupplierQuoteLineDisclosure.onClose}
         />
       )}
-      {deleteLineDisclosure.isOpen && deleteLine?.id && (
+      {deleteLine?.id && (
         <DeleteSupplierQuoteLine
+          isOpen={deleteLineDisclosure.isOpen}
           line={{
             itemId: deleteLine?.itemId ?? "",
             id: deleteLine.id
@@ -216,7 +224,7 @@ function SupplierQuoteLineBody({
     <ReorderableRow dragHandle={dragHandle} isOverlay={isOverlay}>
       <HStack spacing={2} className="flex-grow min-w-0 p-2 pr-10">
         <ItemThumbnail thumbnailPath={line.thumbnailPath} type="Part" />
-        <VStack spacing={0} className="min-w-0">
+        <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
           <span className="font-semibold line-clamp-1">
             {line.supplierQuoteLineType === "G/L Account"
               ? line.description || "Indirect Expense"
@@ -293,7 +301,7 @@ function SupplierQuoteLineItem({
               type="Part" // TODO
             />
 
-            <VStack spacing={0} className="min-w-0">
+            <VStack spacing={0} className="min-w-0 [&>*]:max-w-full">
               <span className="font-semibold line-clamp-1">{lineName}</span>
               {subtitle && (
                 <span className="text-muted-foreground text-xs truncate line-clamp-1">
@@ -318,7 +326,10 @@ function SupplierQuoteLineItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={isDisabled || !permissions.can("update", "sales")}
+                disabled={
+                  isDisabled ||
+                  !permissions.has({ "purchasing.supplierQuotes": "Full" })
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(line);

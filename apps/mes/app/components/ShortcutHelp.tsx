@@ -6,11 +6,11 @@ import type { ShortcutHelpEntry } from "@carbon/react";
 import { ShortcutHelpOverlay } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import { MES_NAV_SHORTCUTS, SHORTCUTS, START_STOP_SHORTCUT } from "~/shortcuts";
+import { MES_NAV_SHORTCUTS, SHORTCUTS, START_STOP_SHORTCUT } from "#/shortcuts";
 
 /**
  * MES `?` help overlay. Every entry is built from the central shortcut
- * definitions in ~/shortcuts — never write a combo literal here.
+ * definitions in #/shortcuts — never write a combo literal here.
  */
 const ShortcutHelp = () => {
   const { t } = useLingui();
@@ -79,6 +79,11 @@ const ShortcutHelp = () => {
       {
         shortcut: MES_NAV_SHORTCUTS.service,
         description: t`Service`,
+        group: navigation
+      },
+      {
+        shortcut: MES_NAV_SHORTCUTS.inspections,
+        description: t`Inspections`,
         group: navigation
       },
       // AssemblyView owns these bindings (apps/mes/app/components/AssemblyView.tsx);

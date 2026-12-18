@@ -8,7 +8,7 @@ import {
   refreshAuthSession,
   setAuthSession
 } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { data, useNavigate } from "react-router";
 import { path } from "~/utils/path";

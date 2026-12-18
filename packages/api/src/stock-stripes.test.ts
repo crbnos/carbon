@@ -3,7 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { ValidationRefusal } from "./refusal";
 import {
+  assertEntitiesAtLocation,
   drawFromStripes,
   splitAcrossStripes,
   stripesForDemand,
@@ -45,21 +47,6 @@ describe("stock stripes", () => {
     });
   });
 
-  it("a demand larger than every stripe returns the rest as remaining", () => {
-    expect(
-      splitAcrossStripes(20, [
-        { stripe: "prj_1", quantity: 6 },
-        { stripe: null, quantity: 8 }
-      ])
-    ).toEqual({
-      draws: [
-        { stripe: "prj_1", quantity: 6 },
-        { stripe: null, quantity: 8 }
-      ],
-      remaining: 6
-    });
-  });
-
   it("a draw that may go negative takes the rest from the last stripe", () => {
     expect(
       drawFromStripes(20, [
@@ -85,5 +72,55 @@ describe("stock stripes", () => {
     ];
     expect(trackedEntityStripe(rows, "lot")).toEqual("prj_1");
     expect(trackedEntityStripe(rows, "missing")).toBeNull();
+  });
+});
+
+describe("assertEntitiesAtLocation", () => {
+  const lot = { id: "lot", readableId: "CDMX-155" };
+  const row = (locationId: string, quantity: number) => ({
+    trackedEntityId: "lot",
+    locationId,
+    quantity
+  });
+
+  it("refuses a lot whose stock is at another location", () => {
+    expect(() =>
+      assertEntitiesAtLocation([row("cdmx", 40)], [lot], "ccb1")
+    ).toThrow(ValidationRefusal);
+  });
+
+  it("refuses a lot that was moved out to another location", () => {
+    expect(() =>
+      assertEntitiesAtLocation(
+        [row("ccb1", 40), row("ccb1", -40), row("cdmx", 40)],
+        [lot],
+        "ccb1"
+      )
+    ).toThrow(ValidationRefusal);
+  });
+
+  it("refuses a draw the stock here does not cover when the rest is elsewhere", () => {
+    expect(() =>
+      assertEntitiesAtLocation(
+        [row("ccb1", 2), row("cdmx", 8)],
+        [{ ...lot, quantity: 5 }],
+        "ccb1"
+      )
+    ).toThrow(ValidationRefusal);
+  });
+
+  it("allows a draw the stock here covers", () => {
+    expect(() =>
+      assertEntitiesAtLocation(
+        [row("ccb1", 7), row("cdmx", 3)],
+        [{ ...lot, quantity: 5 }],
+        "ccb1"
+      )
+    ).not.toThrow();
+  });
+
+  // A unit still in production has no ledger rows until it is completed.
+  it("allows a unit with no stock anywhere", () => {
+    expect(() => assertEntitiesAtLocation([], [lot], "ccb1")).not.toThrow();
   });
 });

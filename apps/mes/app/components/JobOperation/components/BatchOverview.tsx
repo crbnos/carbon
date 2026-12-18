@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { round } from "@carbon/database/precision";
 import { convertKbToString } from "@carbon/files";
 import {
   Badge,
@@ -13,6 +14,7 @@ import {
   cn,
   Heading,
   IconButton,
+  NonNettableBadge,
   Progress,
   Separator,
   Table,
@@ -21,12 +23,15 @@ import {
   Tfoot,
   Th,
   Thead,
-  Tr
+  Tr,
+  useDisclosure
 } from "@carbon/react";
-import { distinctItemText, formatDate, groupBy, round } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
+import { distinctItemText } from "@carbon/utils/items";
+import { groupBy } from "@carbon/utils/object";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import { Fragment, Suspense, useCallback, useState } from "react";
+import { Fragment, Suspense, useState } from "react";
 import { FaCheck, FaTrash } from "react-icons/fa";
 import {
   LuActivity,
@@ -39,23 +44,23 @@ import {
   LuMapPin
 } from "react-icons/lu";
 import { Await, Link } from "react-router";
-import { FileIcon, FilePreview } from "~/components";
-import { ProcedureStepTypeIcon, TrackingTypeIcon } from "~/components/Icons";
-import ItemThumbnail from "~/components/ItemThumbnail";
+import { FileIcon, FilePreview } from "#/components";
+import { ProcedureStepTypeIcon, TrackingTypeIcon } from "#/components/Icons";
+import ItemThumbnail from "#/components/ItemThumbnail";
 import type {
   BatchFile,
   BatchMaterialTotal,
   BatchStep,
   BatchWorkInstructions,
   JobOperationBatch
-} from "~/services/operations.service";
-import { getFileType } from "~/services/operations.service";
+} from "#/services/operations.service";
 import type {
   JobMaterial,
   JobOperationStep,
   StorageItem
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { getFileType } from "#/utils/fileType";
+import { path } from "#/utils/path";
 import { BatchRecordModal } from "./BatchRecordModal";
 import { hasStepDescription, StepMedia } from "./Step";
 import { TableSkeleton } from "./TableSkeleton";
@@ -140,7 +145,8 @@ export function BatchOverview({
     );
   };
   const [recordingKey, setRecordingKey] = useState<string | null>(null);
-  const closeRecord = useCallback(() => setRecordingKey(null), []);
+  const recordModal = useDisclosure();
+  const closeRecord = recordModal.onClose;
   // Descriptions start open, as on the job's own step list.
   const [collapsedSteps, setCollapsedSteps] = useState<Set<string>>(
     () => new Set()
@@ -271,7 +277,10 @@ export function BatchOverview({
                                         allRecorded ? "ghost" : "secondary"
                                       }
                                       rightIcon={<LuCircleCheck />}
-                                      onClick={() => setRecordingKey(step.key)}
+                                      onClick={() => {
+                                        setRecordingKey(step.key);
+                                        recordModal.onOpen();
+                                      }}
                                     >
                                       {allRecorded ? (
                                         <Trans>Update</Trans>
@@ -328,6 +337,7 @@ export function BatchOverview({
                         );
                         return step ? (
                           <BatchRecordModal
+                            open={recordModal.isOpen}
                             batchId={batch.id as string}
                             step={step}
                             members={inJobOrder(step.perMember)}
@@ -751,6 +761,9 @@ export function BatchOverview({
                                   <LuMapPin className="size-3.5" />
                                   {m.storageUnitName}
                                 </span>
+                              )}
+                              {m.storageUnitEffectiveNettable === false && (
+                                <NonNettableBadge className="ml-1.5" />
                               )}
                             </Td>
                             <Td

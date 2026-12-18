@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
@@ -10,7 +10,7 @@ import type { StripeCustomerResolution } from "~/modules/invoicing/invoicing.ser
 import { resolveStripeCustomerForBilling } from "~/modules/invoicing/invoicing.service";
 import { getDatabaseClient } from "~/services/database.server";
 
-const logger = getLogger("stripe-connect");
+const logger = getLogger("erp", "stripe-connect");
 
 /**
  * What linking this billing customer to Stripe would do to the connected
@@ -22,8 +22,8 @@ const logger = getLogger("stripe-connect");
  * acts, so nothing here is load-bearing for correctness.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await requirePermissions(request, {
-    create: "invoicing"
+  const { companyId } = await authorize(request, {
+    "invoicing.salesInvoices": "Create"
   });
 
   const { customerId } = params;

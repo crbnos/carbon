@@ -10,7 +10,7 @@ import {
   MENU_ITEM_SHORTCUTS,
   useDisclosure
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import {
   LuCheckCheck,
@@ -80,7 +80,9 @@ const DepreciationRunHeader = () => {
             <>
               {isPosted && (
                 <DropdownMenuItem
-                  disabled={!permissions.can("create", "accounting")}
+                  disabled={
+                    !permissions.has({ "accounting.depreciation": "Create" })
+                  }
                   onClick={repeatModal.onOpen}
                 >
                   <DropdownMenuIcon icon={<LuRepeat />} />
@@ -89,7 +91,9 @@ const DepreciationRunHeader = () => {
               )}
               {isPosted && (
                 <DropdownMenuItem
-                  disabled={!permissions.can("update", "accounting")}
+                  disabled={
+                    !permissions.has({ "accounting.depreciation": "Edit" })
+                  }
                   destructive
                   onClick={reverseModal.onOpen}
                 >
@@ -100,7 +104,9 @@ const DepreciationRunHeader = () => {
               {isDraft && (
                 <DropdownMenuItem
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
-                  disabled={!permissions.can("delete", "accounting")}
+                  disabled={
+                    !permissions.has({ "accounting.depreciation": "Full" })
+                  }
                   destructive
                   onClick={deleteModal.onOpen}
                 >
@@ -112,7 +118,7 @@ const DepreciationRunHeader = () => {
           ) : undefined
         }
         actions={
-          isDraft && permissions.can("update", "accounting") ? (
+          isDraft && permissions.has({ "accounting.depreciation": "Edit" }) ? (
             <>
               <Button
                 variant="secondary"
@@ -136,56 +142,48 @@ const DepreciationRunHeader = () => {
         }
       />
 
-      {deleteModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteDepreciationRun(depreciationRunId)}
-          isOpen={deleteModal.isOpen}
-          name={run.depreciationRunId}
-          text={t`Are you sure you want to delete ${run.depreciationRunId}? This cannot be undone.`}
-          onCancel={deleteModal.onClose}
-          onSubmit={() => {
-            deleteModal.onClose();
-            navigate(path.to.depreciationRuns);
-          }}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.deleteDepreciationRun(depreciationRunId)}
+        isOpen={deleteModal.isOpen}
+        name={run.depreciationRunId}
+        text={t`Are you sure you want to delete ${run.depreciationRunId}? This cannot be undone.`}
+        onCancel={deleteModal.onClose}
+        onSubmit={() => {
+          deleteModal.onClose();
+          navigate(path.to.depreciationRuns);
+        }}
+      />
 
-      {reverseModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.reverseDepreciationRun(depreciationRunId)}
-          isOpen={reverseModal.isOpen}
-          name={run.depreciationRunId}
-          title={t`Reverse ${run.depreciationRunId}`}
-          deleteText={t`Reverse Run`}
-          text={t`This will reverse the journals of ${run.depreciationRunId}, take its depreciation back off each asset and return it to Draft. You can then recalculate, post or delete it.`}
-          onCancel={reverseModal.onClose}
-          onSubmit={reverseModal.onClose}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.reverseDepreciationRun(depreciationRunId)}
+        isOpen={reverseModal.isOpen}
+        name={run.depreciationRunId}
+        title={t`Reverse ${run.depreciationRunId}`}
+        deleteText={t`Reverse Run`}
+        text={t`This will reverse the journals of ${run.depreciationRunId}, take its depreciation back off each asset and return it to Draft. You can then recalculate, post or delete it.`}
+        onCancel={reverseModal.onClose}
+        onSubmit={reverseModal.onClose}
+      />
 
-      {recalculateModal.isOpen && (
-        <Confirm
-          action={path.to.recalculateDepreciationRun(depreciationRunId)}
-          isOpen={recalculateModal.isOpen}
-          title={t`Recalculate Run`}
-          text={t`This will rebuild ${run.depreciationRunId} from the fixed assets as they are now: every active asset not covered by another run for the period ending ${formatDate(run.periodEnd)}.`}
-          confirmText={t`Recalculate`}
-          onCancel={recalculateModal.onClose}
-          onSubmit={recalculateModal.onClose}
-        />
-      )}
+      <Confirm
+        action={path.to.recalculateDepreciationRun(depreciationRunId)}
+        isOpen={recalculateModal.isOpen}
+        title={t`Recalculate Run`}
+        text={t`This will rebuild ${run.depreciationRunId} from the fixed assets as they are now: every active asset not covered by another run for the period ending ${formatDate(run.periodEnd)}.`}
+        confirmText={t`Recalculate`}
+        onCancel={recalculateModal.onClose}
+        onSubmit={recalculateModal.onClose}
+      />
 
-      {repeatModal.isOpen && (
-        <Confirm
-          action={path.to.repeatDepreciationRun(depreciationRunId)}
-          isOpen={repeatModal.isOpen}
-          title={t`Repeat Run`}
-          text={t`This will create a new draft depreciation run for the same period (${formatDate(run.periodEnd)}), including only active assets not already covered by an existing run.`}
-          confirmText={t`Create Repeat Run`}
-          onCancel={repeatModal.onClose}
-          onSubmit={repeatModal.onClose}
-        />
-      )}
+      <Confirm
+        action={path.to.repeatDepreciationRun(depreciationRunId)}
+        isOpen={repeatModal.isOpen}
+        title={t`Repeat Run`}
+        text={t`This will create a new draft depreciation run for the same period (${formatDate(run.periodEnd)}), including only active assets not already covered by an existing run.`}
+        confirmText={t`Create Repeat Run`}
+        onCancel={repeatModal.onClose}
+        onSubmit={repeatModal.onClose}
+      />
     </>
   );
 };

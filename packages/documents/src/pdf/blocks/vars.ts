@@ -2,8 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate, formatPercent } from "@carbon/utils";
-import type { LineMergeToken, MergeToken } from "../../template";
+import { formatPercent } from "@carbon/utils/format";
+import type { MergeToken, RowVars } from "../../template";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity,
+  numberLocale
+} from "../../utils/formats";
 import {
   getLineDescription,
   getLineDescriptionDetails,
@@ -11,10 +16,36 @@ import {
   getLineGrossMerchandise,
   getLineTaxableSubtotal,
   getLineTotal,
+  getTaxTotal,
   getTotal
 } from "../../utils/sales-invoice";
-import { addressVars, companyVars, incotermText, str } from "./textVars";
+import { getMoneyFormatter } from "../../utils/shared";
+import {
+  addressVars,
+  companyVars,
+  incotermText,
+  linePartNumberVars,
+  str
+} from "./textVars";
 import type { SalesInvoiceData } from "./types";
+
+/** The `SalesInvoicePDF` props a Sales Invoice's merge fields read. */
+export type SalesInvoiceVarsProps = Pick<
+  SalesInvoiceData,
+  | "salesInvoice"
+  | "salesInvoiceLines"
+  | "salesInvoiceLocations"
+  | "salesInvoiceShipment"
+  | "salesOrderIds"
+  | "paymentTerms"
+  | "shippingMethods"
+  | "shippingTerms"
+  | "company"
+  | "formats"
+> & {
+  currencyDecimals?: number | null;
+  sellerRegistration?: string | null;
+};
 
 /**
  * Build the merge-field variable map for a Sales Invoice. Tokens here must stay
@@ -22,29 +53,20 @@ import type { SalesInvoiceData } from "./types";
  * the editor offers). Missing values resolve to "" so a token never prints raw.
  */
 export function buildSalesInvoiceVars(
-  data: Pick<
-    SalesInvoiceData,
-    | "salesInvoice"
-    | "salesInvoiceLines"
-    | "salesInvoiceLocations"
-    | "salesInvoiceShipment"
-    | "salesOrderIds"
-    | "paymentTerms"
-    | "shippingMethods"
-    | "shippingTerms"
-    | "company"
-    | "currencyCode"
-    | "locale"
-    | "numberFormatter"
-  >
+  data: SalesInvoiceVarsProps
 ): Record<MergeToken<"salesInvoice">, string> {
   const inv = data.salesInvoice;
   const lines = data.salesInvoiceLines;
   const loc = data.salesInvoiceLocations;
   const shipment = data.salesInvoiceShipment;
-  const money = (v: number) => data.numberFormatter.format(v);
+  const currencyCode = inv.currencyCode ?? data.company.baseCurrencyCode;
+  const numberFormatter = getMoneyFormatter(
+    data.formats,
+    data.currencyDecimals
+  );
+  const money = (v: number) => numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   const discount = lines.reduce((sum, line) => sum + getLineDiscount(line), 0);
   const hasAddOns = lines.some(
@@ -65,17 +87,22 @@ export function buildSalesInvoiceVars(
   );
   const shipping =
     lineShipping + (shipment?.shippingCost ?? 0) * (inv?.exchangeRate ?? 1);
-  const tax = lines.reduce(
-    (sum, line) => sum + getLineTaxableSubtotal(line) * (line.taxPercent ?? 0),
-    0
-  );
+  // Every tax on the invoice, the header shipping's included, so the tax row
+  // adds up to the total (`getTotal`).
+  const tax = inv
+    ? getTaxTotal(lines, inv)
+    : lines.reduce(
+        (sum, line) =>
+          sum + getLineTaxableSubtotal(line) * (line.taxPercent ?? 0),
+        0
+      );
 
   return {
     "invoice.number": str(inv?.invoiceId),
     "invoice.dateIssued": date(inv?.dateIssued),
     "invoice.dateDue": date(inv?.dateDue),
     "invoice.customerReference": str(inv?.customerReference),
-    "invoice.currency": str(data.currencyCode),
+    "invoice.currency": str(currencyCode),
     "invoice.salesOrders": (data.salesOrderIds ?? []).join(", "),
     "invoice.paymentTerms": str(
       data.paymentTerms?.find((term) => term.id === inv?.paymentTermId)?.name
@@ -93,6 +120,7 @@ export function buildSalesInvoiceVars(
       shipment?.incoterm,
       shipment?.incotermLocation
     ),
+    "invoice.sellerTaxId": str(data.sellerRegistration),
     "invoice.subtotal": money(
       lines.reduce((sum, line) => sum + getLineGrossMerchandise(line), 0)
     ),
@@ -137,12 +165,23 @@ export function buildSalesInvoiceVars(
 export function buildSalesInvoiceLineVars(
   line: SalesInvoiceData["salesInvoiceLines"][number],
   rowNumber: number,
-  data: Pick<SalesInvoiceData, "numberFormatter" | "rateFormatter" | "locale">
-): Record<LineMergeToken<"salesInvoice">, string> {
+  data: Pick<
+    SalesInvoiceData,
+    "numberFormatter" | "rateFormatter" | "formats" | "partNumberDisplayDraft"
+  >
+): RowVars<"salesInvoice", "line"> {
   const money = (v: number) => data.numberFormatter.format(v);
   const common = {
-    "line.description": str(getLineDescription(line)),
-    "line.details": str(getLineDescriptionDetails(line))
+    // The part numbers per the line's display choice.
+    "line.description": str(
+      getLineDescription(line, data.partNumberDisplayDraft)
+    ),
+    "line.details": str(getLineDescriptionDetails(line)),
+    ...linePartNumberVars({
+      ours: line.itemReadableId,
+      theirs: line.customerPartId,
+      theirsRevision: line.customerPartRevision
+    })
   };
 
   if (line.invoiceLineType === "Comment") {
@@ -171,11 +210,13 @@ export function buildSalesInvoiceLineVars(
   return {
     ...common,
     "line.number": String(rowNumber),
-    "line.quantity": str(line.quantity),
+    "line.quantity": formatDocumentQuantity(line.quantity, data.formats),
     "line.unit": line.unitOfMeasureCode ?? "EA",
     "line.unitPrice": data.rateFormatter.format(line.convertedUnitPrice ?? 0),
     "line.discountPercent":
-      discountPercent > 0 ? formatPercent(-discountPercent, data.locale) : "",
+      discountPercent > 0
+        ? formatPercent(-discountPercent, numberLocale(data.formats))
+        : "",
     "line.total": money(getLineTotal(line)),
     "line.shipping": shipping > 0 ? money(shipping) : "",
     "line.addOn": addOn > 0 ? money(addOn) : "",
@@ -183,6 +224,8 @@ export function buildSalesInvoiceLineVars(
     "line.taxAmount":
       taxPercent > 0 ? money(getLineTaxableSubtotal(line) * taxPercent) : "",
     "line.taxPercent":
-      taxPercent > 0 ? formatPercent(taxPercent, data.locale) : ""
+      taxPercent > 0
+        ? formatPercent(taxPercent, numberLocale(data.formats))
+        : ""
   };
 }

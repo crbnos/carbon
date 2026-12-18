@@ -1,115 +1,88 @@
-# Backward Compatibility Contract
+# Backward compatibility
 
-This document defines Carbon's stability surfaces. Every AI agent and human contributor MUST respect these contracts when making changes.
+A contract is a name or shape that something outside this repository holds: a row in a customer's database, an API or MCP caller, a saved workflow, an old backup, a link in an email, a deployment's settings. Changing one breaks that holder, and no typecheck sees it.
 
-## Stability Levels
+Everything else is inside the repository. Every package is private, so all callers are here: change it and fix the callers in the same PR.
 
-| Level | Meaning | What You Can Do |
-|-------|---------|-----------------|
-| **FROZEN** | Never change once shipped | Nothing — add new, don't modify existing |
-| **STABLE** | Additive changes only, deprecation protocol for removals | Add new fields/params. To remove: deprecate → bridge → wait one release |
-| **ADDITIVE-ONLY** | Only add, never rename or remove | Add new columns/tables. Never rename, drop, or narrow types |
+Ask before you break a contract. A break ships with a changelog entry (`.claude/rules/changelog-authoring.md`).
 
-## Contract Surfaces
+## Contracts
 
-### Database Schema — ADDITIVE-ONLY
+Each entry says what is held outside, how to change it, and what checks it. "Not checked" means only review catches a mistake.
 
-- Never rename a column or table in a migration
-- Never drop a column that might contain data
-- Never narrow a column type (e.g., `TEXT` → `VARCHAR(50)`)
-- Adding columns, tables, indexes, and constraints is always safe
-- Use `ALTER TABLE ... ADD COLUMN` with defaults or nullable columns
+### Published operations
 
-### Permission Scope Strings — FROZEN
+- Held outside: the name, input and response of every `defineServiceFn` const tagged `@mcp` in a `<module>.server.ts`. The const is the MCP tool `<module>_<name>` and `POST /api/v1/<module>/<name>`.
+- To change: add an optional input freely. A rename, a removed input or a changed response breaks callers, and a name has no alias. List it in the changelog.
+- Checked: CI regenerates `apps/erp/app/routes/api+/mcp+/lib/tool-manifest.digest.json` and fails when the committed copy is stale (`.github/workflows/check.yml`, Manifest digest). The digest diff shows a reviewer each changed name, input hash, response hash and permission.
+- Not checked: that a break is in the changelog. The digest records a break; it does not refuse one.
 
-Permission strings like `"purchasing"`, `"inventory"`, `"sales"`, `"production"` are stored in the database and referenced across the entire codebase as string literals.
+### Database schema
 
-- Never rename a permission scope
-- Adding new scopes is safe
-- If a scope must change, create a new one and keep the old one working via alias
+- Held outside: every table and column in a customer's database and in old backups.
+- To change:
+  - Add a table, a nullable column, or a `NOT NULL` column with a `DEFAULT`.
+  - A renamed or dropped table needs an entry in `TABLE_RENAMES`; a renamed column one in `COLUMN_RENAMES` (`packages/jobs/src/backups/renames.ts`).
+  - A text column that holds another row's id without a foreign key goes in `ID_REF_COLUMNS` (`packages/jobs/src/backups/id-refs.ts`).
+- Checked:
+  - `no-required-column-without-default` and `migration-replay-safe` in the conformance gate.
+  - `migration-order` in CI.
+  - `pnpm db:check:backups` in the pre-commit hook, when a migration is staged: it fails on a missing table with no `TABLE_RENAMES` entry and on a new required column with no default.
+  - `function-redefinition-keeps-changes`: a redefined function keeps what its last definition added.
+- Not checked: a missing `ID_REF_COLUMNS` entry; a narrowed type, a new constraint, `SET NOT NULL` or a removed enum value, none of which the backup baseline can see. `db:check:backups` does not run in CI.
 
-### RLS Policy Names — STABLE
+### Permissions
 
-Standard policy names follow the pattern `{table}_{SELECT|INSERT|UPDATE|DELETE}`.
+- Held outside: page ids such as `purchasing.rfqs` (`packages/database/src/access/pages/`), stored in `permission.page`, with a level of View, Create, Edit or Full.
+- To change: add a page freely. A renamed page id orphans every stored grant for it, so the rename ships with a migration that rewrites `permission.page`.
+- Checked: `no-module-permission-key` (a gate names a page, never a module); `packages/database/src/access/registry.test.ts` (page ids are unique).
+- Not checked: that a renamed page id has that migration.
 
-- Never rename an existing policy without a migration that drops old + creates new
-- Keep the naming convention consistent across all tables
+### Saved workflows
 
-### Service Function Signatures — STABLE
+- Held outside: a customer's saved workflow stores trigger event ids (`<entity>.created`, `<entity>.<column>.changed`), action ids, and each integration step's piece and action (`packages/ee/src/workflows/definition/schema.ts`).
+- To change: add events and actions freely. Never rename or remove an id a saved workflow may hold. A change to the stored shape raises the format version, with an upgrade in `migrateDefinition`.
+- Checked: `scripts/check-workflow-catalog.ts` in CI (the catalog is generated, every event is raised, every action's tool exists).
+- Not checked in CI: ids that saved workflows already hold. `pnpm --filter @carbon/checks workflow-events` checks them against a live database; run it by hand.
 
-Service functions in `{module}.service.ts` are called from route loaders/actions across the app.
+### Event names
 
-- Add optional parameters (with defaults) freely
-- Never remove a parameter or change its type without updating all callers
-- Never change return shape without updating all consumers
+- Held outside: the Inngest event names in `packages/lib/src/events.ts` (`carbon/…`). Database functions send some of them by a hard-coded string.
+- To change: add events freely. A rename changes the TypeScript name and every SQL sender in the same PR.
+- Not checked: nothing compares the SQL senders with the TypeScript names.
 
-### Route Paths — STABLE
+### Route paths
 
-Route paths are used in redirects, links, and external integrations.
+- Held outside: links in sent emails and shared documents (`apps/erp/app/routes/share+/`), OAuth callbacks registered with other services and the assembler's callback (`apps/erp/app/routes/api+/`), and users' bookmarks.
+- To change: a moved page keeps a redirect at its old path.
+- Checked: `route-maps-to-page` (every page path matches a route; a redirect shim is listed in `UNPAGED_ROUTES`).
+- Not checked: that a moved route left a redirect.
 
-- Never rename a route path without adding a redirect from the old path
-- Adding new routes is always safe
+### Environment variables
 
-### Edge Function Names — FROZEN
+- Held outside: the variable names in every deployment's settings.
+- To change: a rename keeps the old name in the variable's `aliases` (`packages/env/src/schema.ts`).
+- Checked: `deployments-set-required-env` (each deployment sets every variable that startup requires).
+- Not checked: a removed alias.
 
-Edge functions deployed to Supabase are referenced by name in configuration and triggers.
-One remains: `embedding`.
+### Backups
 
-- Never rename an edge function
-- Adding new edge functions is safe
+- Held outside: the backup format, `BACKUP_VERSION` in `packages/jobs/src/backups/schema.ts`. A backup of another version is reported as no longer supported.
+- To change: see `packages/jobs/src/backups/AGENTS.md`.
+- Checked: `pnpm db:check:backups`, with the limits under Database schema.
 
-The business functions (`get-method`, `issue`, `convert`, `create`, the `post-*` family,
-…) are no longer edge functions: they run in the ERP as postings in its module service files and
-are reached through the Carbon API's operations (for example
-`POST /api/v1/sales/upsertQuoteLineMethod`). `functions.invoke("<name>")` for any of
-them no longer works.
+### API keys and the edge function
 
-### Event Types (Inngest) — FROZEN
+- API keys start with `crbn_`. The API also accepts the older `carbon-key` header.
+- One Supabase edge function remains, `embedding`.
+- Not checked: either.
 
-Event type strings like `"purchasing.create"` are used in `trigger()` calls and Inngest function definitions.
+## Not contracts
 
-- Never rename an event type
-- Adding new event types is safe
-- Event payload shapes are STABLE — add fields, don't remove them
+Only code in this repository uses these. The typecheck finds every caller.
 
-### Component Props (packages/react) — STABLE
-
-UI components in `@carbon/react` are consumed across all apps.
-
-- Add new optional props freely
-- Never remove a prop without deprecation
-- Never change a prop's type in a breaking way
-
-### Import Paths — STABLE
-
-Import paths like `@carbon/auth/auth.server` and `@carbon/database` are used everywhere.
-
-- If an internal file moves, re-export from the old path with `@deprecated` JSDoc
-- Keep the re-export for at least one release cycle
-
-### Model Validators (Zod) — STABLE
-
-Zod schemas in `{module}.models.ts` define form validation and API contracts.
-
-- Add new optional fields freely
-- Never remove a required field without making it optional first
-- Never change validation rules in a way that rejects previously valid input
-
-## Deprecation Protocol
-
-When a STABLE surface must change:
-
-1. **Never remove in a single release**
-2. **Add `@deprecated` JSDoc** with migration guidance and target removal date
-3. **Provide a bridge** (re-export, alias, accept old format) for at least one minor version
-4. **Update all internal callers** before deprecating
-5. **Document the change** in the spec and/or PR description
-
-## How This Applies to AI Agents
-
-When an AI agent generates code:
-- Read this contract before renaming, removing, or restructuring anything
-- If a change touches a FROZEN surface, **stop and ask the human**
-- If a change touches a STABLE surface, follow the deprecation protocol
-- If adding new things to an ADDITIVE-ONLY surface, proceed freely
-- When in doubt, add new rather than modify existing
+- Package import paths (`@carbon/*`). Do not leave a re-export at an old path: a module has no barrel (`module-shape`), and `@carbon/utils` has no index.
+- Building blocks in `<module>.service.ts`, and operations with no `@mcp` tag.
+- `@carbon/react` component props.
+- Validators in `<module>.models.ts` that no published operation takes as input.
+- RLS policy names. The authz manifest (`packages/database/src/authz/manifest.ts`) drops and recreates a table's policies; `no-authz-ddl-in-migrations` keeps policies out of migrations.

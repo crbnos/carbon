@@ -3,13 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { upsertCustomerPortal } from "@carbon/ee/customer-portals.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validationError, validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
-import { datetime, redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { customerPortalValidator } from "~/modules/sales/sales.models";
@@ -24,15 +25,14 @@ import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "sales",
-    role: "employee"
+  const { client, companyId, api } = await authorize(request, {
+    "sales.portals": "View"
   });
 
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  const customerPortal = await getCustomerPortal(client, id, companyId);
+  const customerPortal = await api.shared.getCustomerPortal({ id });
 
   if (customerPortal.error) {
     throw redirect(
@@ -54,8 +54,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await requirePermissions(request, {
-    update: "sales"
+  const { client, companyId } = await authorize(request, {
+    "sales.portals": "Edit"
   });
 
   await requireFeature({
@@ -134,7 +134,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
 export default function EditCustomerPortalRoute() {
   const { customerPortal, expiresOn } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   const initialValues = {
     id: customerPortal.id ?? undefined,
@@ -146,7 +146,8 @@ export default function EditCustomerPortalRoute() {
     <CustomerPortalForm
       key={initialValues.id}
       initialValues={initialValues}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

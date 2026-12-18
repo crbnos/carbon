@@ -30,8 +30,10 @@ export type ActionTaskStatus =
   | "Completed"
   | "Skipped";
 
-// The Start/Complete/Reopen transition, shared by every action-task surface
-// (Quality issues + Change Notices).
+/**
+ * The Start/Complete/Reopen transition, shared by every action-task surface
+ * (Quality issues + Change Notices).
+ */
 export const actionTaskStatusActions: Record<
   ActionTaskStatus,
   { action: string; icon: ReactElement; next: ActionTaskStatus }
@@ -46,10 +48,12 @@ export const actionTaskStatusActions: Record<
   Skipped: { action: "Reopen", icon: <LuLoaderCircle />, next: "Pending" }
 };
 
-// The single, shared presentational card for an action task — used by both the
-// Quality issue actions and the Change Notice actions so the two look identical.
-// Purely presentational: persistence (notes save, status route, integrations)
-// lives in the calling wrapper and is threaded in via callbacks + slots.
+/**
+ * The single, shared presentational card for an action task — used by both the
+ * Quality issue actions and the Change Notice actions so the two look identical.
+ * Purely presentational: persistence (notes save, status route, integrations)
+ * lives in the calling wrapper and is threaded in via callbacks + slots.
+ */
 export function ActionTaskCard({
   title,
   status,
@@ -111,7 +115,7 @@ export function ActionTaskCard({
             <button
               type="button"
               aria-label={t`Reorder`}
-              className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground transition-colors p-1"
+              className="cursor-grab touch-none active:cursor-grabbing text-muted-foreground hover:text-foreground transition-colors p-1"
               onPointerDown={(e) => dragControls.start(e)}
             >
               <LuGripVertical size={16} aria-hidden />

@@ -13,7 +13,7 @@ import {
   CardTitle,
   toast
 } from "@carbon/react";
-import { formatTimeOfDay } from "@carbon/utils";
+import { formatTimeOfDay } from "@carbon/utils/date";
 import { parseTime, Time } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";

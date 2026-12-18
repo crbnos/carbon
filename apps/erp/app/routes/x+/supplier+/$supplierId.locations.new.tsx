@@ -3,12 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { data, useNavigate, useParams } from "react-router";
+import { data, useParams } from "react-router";
 import { useUser } from "~/hooks";
 import { supplierLocationValidator } from "~/modules/purchasing/purchasing.models";
 import { insertSupplierLocation } from "~/modules/purchasing/purchasing.service";
@@ -18,8 +19,8 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await requirePermissions(request, {
-    create: "purchasing"
+  const { client, companyId } = await authorize(request, {
+    "purchasing.suppliers": "Create"
   });
 
   const formData = await request.formData();
@@ -36,7 +37,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
   const { id, addressId, name, ...address } = validation.data;
 
   const createSupplierLocation = await insertSupplierLocation(client, {
@@ -70,10 +70,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function SupplierLocationsNewRoute() {
-  const navigate = useNavigate();
   const { company } = useUser();
   const { supplierId } = useParams();
   if (!supplierId) throw new Error("supplierId not found");
+  const dialog = useRouteDialog(path.to.supplierLocations(supplierId));
 
   const initialValues = {
     name: "",
@@ -84,7 +84,8 @@ export default function SupplierLocationsNewRoute() {
     <SupplierLocationForm
       initialValues={initialValues}
       supplierId={supplierId}
-      onClose={() => navigate(path.to.supplierLocations(supplierId))}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

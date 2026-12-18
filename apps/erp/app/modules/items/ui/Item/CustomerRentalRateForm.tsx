@@ -15,7 +15,7 @@ import {
   HStack,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT } from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuSquareUser, LuUsers } from "react-icons/lu";
@@ -62,8 +62,8 @@ const CustomerRentalRateForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.rentalAgreements": "Edit" })
+    : !permissions.has({ "sales.rentalAgreements": "Create" });
 
   const onClose = () => navigate(path.to.partSales(itemId));
 

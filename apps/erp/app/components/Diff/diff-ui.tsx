@@ -5,7 +5,7 @@
 import { Badge, HStack } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
-import type { DiffEntry, DiffStatus } from "~/modules/shared/diff";
+import type { DiffEntry, DiffStatus } from "~/modules/shared/shared.utils";
 
 // -----------------------------------------------------------------------------
 // Shared diff-UI helpers (change notices, project baselines and change requests).
@@ -22,9 +22,11 @@ function idOf(payload: unknown): string | undefined {
   return (payload as { id?: string } | null)?.id;
 }
 
-// Map each staged row id → its diff entry, keyed by `after.id`. A staged row is
-// the diff `after`; a removed line only exists as a `before` (no staged row) and
-// is surfaced separately via `removedEntries`.
+/**
+ * Map each staged row id → its diff entry, keyed by `after.id`. A staged row is
+ * the diff `after`; a removed line only exists as a `before` (no staged row) and
+ * is surfaced separately via `removedEntries`.
+ */
 export function buildDiffMap<Row, T extends DiffEntry<Row>>(
   diff?: T[]
 ): Map<string, T> {
@@ -37,7 +39,7 @@ export function buildDiffMap<Row, T extends DiffEntry<Row>>(
   return map;
 }
 
-// Removed lines have a diff `before` but no matching staged (present) row.
+/** Removed lines have a diff `before` but no matching staged (present) row. */
 export function removedEntries<Row, T extends DiffEntry<Row>>(
   diff: T[] | undefined,
   presentIds: Set<string>
@@ -74,9 +76,11 @@ export function DiffBadge({ status }: { status: DiffStatus }) {
   return null;
 }
 
-// The struck-through "removed" row shell used by the BOP operation editor and
-// the BOP children (steps / parameters / tools). The BOM editor renders a
-// richer removed row (item id + quantity badge) inline and does not use this.
+/**
+ * The struck-through "removed" row shell used by the BOP operation editor and
+ * the BOP children (steps / parameters / tools). The BOM editor renders a
+ * richer removed row (item id + quantity badge) inline and does not use this.
+ */
 export function RemovedEntryRow({
   label,
   className = "p-2"

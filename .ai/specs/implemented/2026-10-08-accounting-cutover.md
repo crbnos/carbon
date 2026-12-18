@@ -4,7 +4,6 @@
 > Author: Claude (with Brad Barbin)
 > Date: 2026-10-08
 > Tracking issue: crbnos/carbon#1057
-> Supersedes: `.ai/specs/archived/2026-07-04-accounting-cutover-activation.md`
 > Research: `.ai/research/accounting-cutover.md`
 > Depends on: `packages/database/supabase/migrations/20261008211304_reset-accounting.sql` (clears the GL of every non-demo company and turns accounting off)
 
@@ -126,7 +125,7 @@ Route `/x/accounting/activation`, linked from Settings → Accounting and from t
    | Costing method | Unit cost at D | Editable on this page |
    |---|---|---|
    | Average | `itemCost.unitCost` | Yes, with the `update: "parts"` permission. The edit writes `itemCost`. |
-   | FIFO, LIFO | The value of the layers dated before D that the stock at D sits in (`unitCostAtCutover`) | No |
+   | FIFO, LIFO | The cost typed on this page (`accountingCutoverItemCost`), else the value of the layers dated before D that the stock at D sits in (`unitCostAtCutover`) | Yes, with Edit on accounting setup. The edit never writes `itemCost`. |
    | Standard | `itemCost.standardCost` | No |
 
    The server computes the value per inventory account and the total (`getCutoverInventoryValuation`). The opening journal uses the same values. A difference from the prior system goes on a non-control row of the trial balance.
@@ -279,7 +278,7 @@ The script's exit code tells the deploy what to do:
 - **Payment against an invoice dated on or after D.** It finds the promoted line. No change.
 - **Void of a payment or memo dated before D.** The void builds the document's posting again with `rebuildPaymentJournal` or `rebuildMemoJournal`. It negates the result and dates it today. Its receivables or payables line nets the opening line to zero for that document. It never posts to Migration Clearing. This follows the NetSuite guidance in the research.
 - **Void of a credit memo dated before D that credits a contract or a rental agreement.** The void fails with "This credit memo is from before your accounting cutover and credits a contract or a rental agreement. Invoice the customer for the amount instead." (`MEMO_CREDIT_VOID_BEFORE_CUTOVER_ERROR`).
-- **Void of an invoice dated before D.** The void fails. A sales invoice gets "This invoice is from before your accounting cutover. Issue a credit memo instead." A purchase invoice gets "This invoice is from before your accounting cutover. Record a debit memo instead." The memo posts in the current period and settles against the opening line. No builder covers a whole invoice posting. The purchase invoice has none. The sales builder leaves out cost of goods sold, asset disposal, rental purchase option and intercompany lines. Most invoices before D also have no journal, because the reset deleted it.
+- **Void of an invoice dated before D.** A sales invoice that booked only revenue, shipping, tax and its receivable voids as a memo does: the void builds its posting again with `rebuildSalesInvoiceJournal` (the enable's legacy builder, with today's accounts and no stand-in), negates it and dates it today. Its receivable must equal, account by account, what the ledger still holds for the invoice (an account that nets to zero holds nothing), or the void fails with "This invoice is from before your accounting cutover, and its receivable no longer matches its lines. Issue a credit memo instead." (`SALES_INVOICE_RECEIVABLE_MISMATCH_VOID_ERROR`). A sales invoice that posted more before D (stock, a rental or service-job line, a revenue schedule, a contract position, a fixed asset, project billing, or an intercompany receivable) fails with "This invoice is from before your accounting cutover and posted more than revenue and tax (stock, a rental, a service job, a schedule, a contract, a fixed asset, project billing or an intercompany receivable). Issue a credit memo instead." A purchase invoice gets "This invoice is from before your accounting cutover. Record a debit memo instead." No builder covers a purchase invoice posting.
 - **Void of a charge or a reimbursement dated before D.** The void fails with "This charge is from before your accounting cutover. Record a journal entry to correct it instead." (`CHARGE_VOID_BEFORE_CUTOVER_ERROR`), or the same text for a reimbursement (`REIMBURSEMENT_VOID_BEFORE_CUTOVER_ERROR`). The enable superseded its journal, so a reversal of its own lines would undo nothing.
 - **Void of a receipt or a shipment dated before D.** The void fails with "This document is from before your accounting cutover. Record a return or an inventory adjustment instead." (`INVENTORY_VOID_BEFORE_CUTOVER_ERROR`). The shipment refusal covers every shipment source, the outbound transfer included. The reset removed the cost layer. The research found no product that voids such a document (pattern 6). The returns flows that exist today (RMA, purchase return) cover the forward path. An inventory adjustment, an inventory count and a stock transfer have no void.
 - **A time entry whose journal is Superseded.** `post-production-event` and `post-maintenance-event` refuse to post or edit it again (`TIME_ENTRY_BEFORE_CUTOVER_ERROR`).
@@ -394,7 +393,7 @@ Update `seed-data.ts` (Migration Clearing account and default), `seed-company` (
 - `@carbon/database/legacy-documents`: the legacy detection (section 5a).
 - Every posting server function: remove the `accountingEnabled` branches. Write the journal with `journalPostingStatus`. Read `companySettings` `FOR SHARE`.
 - `post-payment/journal-input.ts`: the control lookups accept `sourceType 'Opening Balance'`.
-- Void builders: for a payment or memo dated before the cutover, build the posting again and negate it. Refuse the other voids dated before the cutover (section 6).
+- Void builders: for a payment, a memo or a sales invoice of revenue and tax dated before the cutover, build the posting again and negate it. Refuse the other voids dated before the cutover (section 6).
 - New server function `activate-accounting` (`{ cutoverDate, confirmation }`, permission `update: accounting`).
 - New server function `journal-legacy-documents` (`{}`, permission `update: accounting`): the repair after the enable (section 5a).
 - `accounting.service.ts`: remove `createOpeningBalanceJournal`. The wizard replaces it.
@@ -409,7 +408,7 @@ Update `seed-data.ts` (Migration Clearing account and default), `seed-company` (
 - `SalesInvoiceHeader`, `PurchaseInvoiceHeader`: Mark Paid and Mark Unpaid go.
 - Journal list: `getJournalEntries` hides Superseded journals unless a status filter is set. The table's status filter lists Superseded with the label "Before cutover". A document panel that links its one journal (`getSettlementRelatedItems`, the reimbursement and charge panels) shows the journal's status badge. `JournalEntryStatus` and `status-colors.ts` get labels and colors for Provisional and Superseded.
 - `AccountingBetaGate` and the other gates read the cutover instead of the flag.
-- Docs: rewrite `docs/content/docs/reference/accounting.mdx` for the cutover. Update `apps/erp/app/modules/accounting/AGENTS.md` and `.claude/rules/accounting-sync-handlers.md`.
+- Docs: rewrite `docs/content/docs/reference/accounting.mdx` for the cutover. Update `apps/erp/app/modules/accounting/AGENTS.md` and `packages/ee/src/accounting/docs/accounting-sync-handlers.md`.
 
 ## Acceptance Criteria
 
@@ -435,7 +434,7 @@ Each ticked criterion names the test that proves it. Each open criterion says wh
 - [ ] After the enable, a payment against an invoice dated before D (legacy or not) posts. AR for that invoice nets to zero. *Open: `activate-accounting.test.ts` proves it for an invoice with a journal. No test pays a legacy invoice dated before D.*
 - [ ] After the enable, a purchase invoice for a receipt dated before D clears the opening GR/IR line for that PO line. *Open: tests cover only the pure planner (`accounting-cutover.test.ts`) and receipts dated on or after D.*
 - [x] After the enable, voiding a payment dated before D posts its reversal in the current period, and it never touches Migration Clearing. *`activate-accounting/pre-cutover-voids.test.ts`.*
-- [x] After the enable, voiding an invoice dated before D fails with the credit memo or debit memo message. The invoice stays Posted. *`activate-accounting/pre-cutover-voids.test.ts` (sales), `always-post-cutover.test.ts` (purchase).*
+- [x] After the enable, voiding an unpaid sales invoice dated before D that booked only revenue and tax nets its opening receivable in the current period. One that shipped stock, or whose receivable moved since, fails and stays Posted. A purchase invoice dated before D fails with the debit memo message. *`activate-accounting/pre-cutover-voids.test.ts` (sales), `always-post-cutover.test.ts` (purchase).*
 - [ ] After the enable, voiding a receipt dated before D fails with the cutover message. A purchase return for the same PO line posts. *Open: `pre-cutover-voids.test.ts` proves the refusal. No test posts the purchase return after the enable.*
 - [ ] After the enable:
   - A receipt dated before D fails with the period-closed error.
@@ -447,7 +446,7 @@ Each ticked criterion names the test that proves it. Each open criterion says wh
 - [ ] A posting that runs while the enable transaction holds its lock waits, then posts with status Posted. *Open: no test runs 2 concurrent transactions. A posting that read Provisional before its transaction refuses instead (section 1 item 4, `always-post-cutover.test.ts`).*
 - [ ] A new company from `seed-company` posts its first receipt as Posted. *Open: `seed-company` sets the cutover. No test posts the receipt.*
 - [x] `journal-status-filter` flags a reader with `<> 'Draft'` on journal status. *`packages/checks/src/conformance/journal-status-filter.test.ts`.*
-- [ ] `pnpm db:check:datasets` passes for all 4 datasets. Scoped typecheck, tests and `pnpm run lint` pass. *Open: `.ai/plans/2026-10-08-accounting-cutover.md` records a green run on 2026-10-09, before the 4 review-fix commits. No record covers HEAD.*
+- [ ] `pnpm db:check:datasets` passes for all 4 datasets. Scoped typecheck, tests and `pnpm run lint` pass. *Open: the last green run was on 2026-10-09, before the 4 review-fix commits. No record covers HEAD.*
 
 ## Risks
 
@@ -481,14 +480,14 @@ Each ticked criterion names the test that proves it. Each open criterion says wh
 
 > Found while writing the spec (Step 7), and resolved with Brad on 2026-10-08.
 
-- [x] **Q8. After the enable, can a user void a receipt, shipment or inventory adjustment dated before D?** — **Answer:** No. The receipt and shipment voids fail and point the user to a return or an inventory adjustment. An inventory adjustment has no void. None of the 6 products with inventory in the research voids a document from before go-live (research, pattern 6). A user can still void a payment or a memo dated before D. A user cannot void an invoice, a charge, a reimbursement, or a contract or rental credit memo dated before D (section 6).
+- [x] **Q8. After the enable, can a user void a receipt, shipment or inventory adjustment dated before D?** — **Answer:** No. The receipt and shipment voids fail and point the user to a return or an inventory adjustment. An inventory adjustment has no void. None of the 6 products with inventory in the research voids a document from before go-live (research, pattern 6). A user can still void a payment or a memo dated before D. A user can void a sales invoice dated before D that booked only revenue and tax. A user cannot void a purchase invoice, a charge, a reimbursement, or a contract or rental credit memo dated before D (section 6).
 - [x] **Q9. How far in the past can D be?** — **Answer:** Up to 3 periods before the current period. The enable stays one transaction. The limit bounds the re-cost, and a release check measures it on the largest demo dataset.
 
 ## Changelog
 
 - 2026-10-08: Created. Replaces the July cutover spec. Research in `.ai/research/accounting-cutover.md`. Q1–Q7 resolved with Brad before writing.
 - 2026-10-08: Q8 (no void of inventory documents dated before D, after research pattern 6) and Q9 (D at most 3 periods back) resolved. Depreciation start takes the cutover date as a floor. Risks records the purchase receipt void gap.
-- 2026-10-08: Planning corrections from the code, in `.ai/plans/2026-10-08-accounting-cutover.md`:
+- 2026-10-08: Planning corrections from the code:
   - A third status list, `OPEN_ITEM_JOURNAL_STATUSES`, for the readers that filter on `= 'Posted'`.
   - The AR/AP readers accept `sourceType 'Opening Balance'`.
   - The wizard edits accumulated depreciation inline.
@@ -500,11 +499,11 @@ Each ticked criterion names the test that proves it. Each open criterion says wh
 - 2026-10-08: A document partly settled before D gets 2 opening lines (original amount, then the pre-cutover settlements under a description the readers ignore). Found executing Task 25: the readers subtract every settlement from the original control line.
 - 2026-10-08: A Provisional journal has no accounting period. The enable assigns periods before promotion. Found executing Task 10: periods on Provisional journals would lock the fiscal calendar.
 - 2026-10-08: Q7 revised: no back-fill of account defaults; stand-in lines with `journalLine.accountDefaultRole`, required defaults at readiness, re-pointed at the enable.
-- 2026-10-08: Fixed the 2 bugs found while writing. The purchase receipt void now updates `costLedger`. The revenue recognition cron skips companies with `accountingEnabled = false`; this spec replaces that check with the cutover. Run record: `.ai/runs/2026-10-08-receipt-void-cost-layers-and-revrec-cron.md`.
+- 2026-10-08: Fixed the 2 bugs found while writing. The purchase receipt void now updates `costLedger`. The revenue recognition cron skips companies with `accountingEnabled = false`; this spec replaces that check with the cutover.
 - 2026-10-08: The void of an invoice dated before D now fails and points to a credit memo or a debit memo. No builder covers a whole invoice posting (found executing Task 29). The user chose the refusal over a new purchase invoice builder.
 - 2026-10-09: Section 5a. The enable writes the journals of legacy documents dated on or after D. Found in the browser test: a legacy invoice dated after D reached neither the opening journal nor promotion. The user refused both a readiness refusal and a manual reset.
 - 2026-10-09: The inventory step edits the unit cost of an Average item only. A FIFO or LIFO item opens at the value its layers held at the cutover, and a Standard item at its standard cost. A difference from the prior system goes on a non-control row of the trial balance. Chosen over a stored override, which needs a schema change.
-- 2026-10-09: Implemented. Gates and 2 browser runs passed (`.ai/playbooks/accounting-setup-wizard.md`). Status set to implemented.
+- 2026-10-09: Implemented. Gates and 2 browser runs passed. Status set to implemented.
 - 2026-10-09: The one-off legacy repair skips a company whose data refuses it, instead of failing the deploy.
 - 2026-10-09: Review fixes, the schema and the reads (38602af774). The migration finds demo-template companies by the `JE-SEED-%` test, and a dataset apply may move a set cutover (`app.dataset_apply`). `journal_posting_status` reads `companySettings` FOR SHARE. Migration Clearing must be an Equity account, and the opening journal must balance. A legacy payment's unapplied credit opens from the payment and its settlements. RLS keeps users off Provisional and Superseded journals and their lines.
 - 2026-10-09: Review fixes, the posting paths and the enable (b9f897608c). A default with a fallback uses it in both states, and a schedule row never takes a stand-in. `MissingAccountDefaultError` is a 400 with a readable label. `assertPostingStatusUnchanged` replaces the inline status re-reads. One cost-relief engine drives COGS, the backfill and the re-cost. The legacy detection leaves out zero-value documents. The repair skips only refusals below status 500, and a one-off script defers with exit 75.
@@ -512,4 +511,6 @@ Each ticked criterion names the test that proves it. Each open criterion says wh
 - 2026-10-09: Review fixes, the status check and the last gaps (188a710e24). `journal-status-filter` checks one statement at a time and sees qualified, aliased and raw SQL status filters. Every journal that the backfill or the repair writes stays out of provider sync. Settings finds legacy documents with one `EXISTS` query, and readiness returns reason codes. An outbound adjustment writes its journal pair at zero cost too.
 - 2026-10-09: The spec follows HEAD. Section 5 gets step 10a. Sections 3, 4, 5a, 6, 7, the APIs, the UI and the Risks follow the code. Each ticked Acceptance Criterion names the test that proves it.
 - 2026-10-09: The legacy-jobs check blocks only an open job that took cost before L (an item ledger row, production event or production quantity created before L), not every open job created before L. A Draft or Planned job blocked the cutover with nothing missing from its WIP.
-- 2026-10-12: §7 reversed by `.ai/specs/2026-10-12-chart-of-accounts-import.md`. `seed-company` no longer sets a new company's cutover; a new company stays Provisional until the activation wizard, which now starts with a Chart of Accounts step.
+- 2026-10-12: §7 reversed by `.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md`. `seed-company` no longer sets a new company's cutover; a new company stays Provisional until the activation wizard, which now starts with a Chart of Accounts step.
+- 2026-12-01: The inventory step also edits the unit cost of a FIFO or LIFO item, kept in `accountingCutoverItemCost`. This reverses the 2026-10-09 decision against a stored override: a company whose layers carry no cost could not tie its opening inventory.
+- 2026-12-16: A sales invoice dated before D that booked only revenue and tax can be voided: the void rebuilds and negates its posting today, as a memo void does. Before, an unpaid invoice sent with a mistake could not be voided.

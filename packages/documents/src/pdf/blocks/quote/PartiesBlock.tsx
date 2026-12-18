@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { isEoriCountry } from "@carbon/utils";
+import { isEoriCountry } from "@carbon/utils/country";
 import { Text, View } from "@react-pdf/renderer";
 import { type DocumentBlock, makeText, quoteTexts } from "../../../template";
 import { AddressRows, useTextRows } from "../textRows";

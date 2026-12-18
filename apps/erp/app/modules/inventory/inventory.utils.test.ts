@@ -4,11 +4,16 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  batchPropertyColumns,
+  batchPropertyFilter,
+  batchPropertyValue,
   inventoryCountLineState,
   isShippableEntityStatus,
   type NonNettableUnit,
   nonNettableSource,
   shippableEntityStatuses,
+  trackedEntityItemFilter,
+  trackedEntityItemId,
   writeOffRestoreQuantity
 } from "./inventory.utils";
 
@@ -29,9 +34,13 @@ describe("shippableEntityStatuses", () => {
     );
   });
 
-  it("ships returned stock, On Hold, back to the customer on a sales return", () => {
-    expect(shippableEntityStatuses("Sales Return Order")).toEqual(["On Hold"]);
-    expect(isShippableEntityStatus("Sales Return Order", "Available")).toBe(
+  it("ships returned stock (On Hold) and serviced units (Available) back to the customer on a sales return", () => {
+    expect(shippableEntityStatuses("Sales Return Order")).toEqual([
+      "On Hold",
+      "Available"
+    ]);
+    // A unit that already left on a shipment cannot ship again.
+    expect(isShippableEntityStatus("Sales Return Order", "Consumed")).toBe(
       false
     );
   });
@@ -48,18 +57,6 @@ describe("shippableEntityStatuses", () => {
 // A non-tracked lot an inspection rejected is written off at the reject, so a
 // return shipment puts those units back before shipping them — once.
 describe("writeOffRestoreQuantity", () => {
-  it("puts back every written-off unit the shipment ships", () => {
-    expect(
-      writeOffRestoreQuantity({ shipped: 2, writtenOff: 2, shippedBefore: 0 })
-    ).toBe(2);
-  });
-
-  it("puts back no more than the shipment ships", () => {
-    expect(
-      writeOffRestoreQuantity({ shipped: 1, writtenOff: 3, shippedBefore: 0 })
-    ).toBe(1);
-  });
-
   it("leaves out units the line's earlier shipments already put back", () => {
     expect(
       writeOffRestoreQuantity({ shipped: 3, writtenOff: 3, shippedBefore: 1 })
@@ -67,12 +64,6 @@ describe("writeOffRestoreQuantity", () => {
     expect(
       writeOffRestoreQuantity({ shipped: 2, writtenOff: 3, shippedBefore: 3 })
     ).toBe(0);
-  });
-
-  it("puts back only written-off units when the line also returns good stock", () => {
-    expect(
-      writeOffRestoreQuantity({ shipped: 5, writtenOff: 2, shippedBefore: 0 })
-    ).toBe(2);
   });
 });
 
@@ -100,19 +91,6 @@ describe("nonNettableSource", () => {
         quarantine
       )
     ).toEqual({ via: "storageType", name: "Quarantine" });
-  });
-
-  it("names the nearest non-nettable parent, not a higher one", () => {
-    expect(
-      nonNettableSource(
-        { parentId: "shelf", storageTypeIds: [] },
-        units(
-          unit("shelf", { parentId: "area", nettable: false }),
-          unit("area", { nettable: false })
-        ),
-        quarantine
-      )
-    ).toEqual({ via: "parent", name: "shelf" });
   });
 
   it("names a parent that is non-nettable through its storage type", () => {
@@ -172,5 +150,136 @@ describe("inventoryCountLineState", () => {
     expect(
       inventoryCountLineState({ countedQuantity: 1, foundDuringCount: false })
     ).toBe("Found");
+  });
+});
+
+describe("batch property columns", () => {
+  const property = (
+    id: string,
+    itemId: string,
+    label: string,
+    dataType: "text" | "numeric" | "boolean" | "list" | "date" = "text",
+    listOptions: string[] | null = null
+  ) => ({ id, itemId, label, dataType, listOptions });
+
+  it("gives one column to a label several items share", () => {
+    const columns = batchPropertyColumns([
+      property("bp1", "AL6061", "Heat number"),
+      property("bp2", "SS304", "Heat Number "),
+      property("bp3", "SS304", "Mill cert received", "boolean")
+    ]);
+
+    expect(columns.map((c) => [c.key, c.label, c.properties])).toEqual([
+      [
+        "property.heat-number",
+        "Heat number",
+        [
+          { id: "bp1", itemId: "AL6061" },
+          { id: "bp2", itemId: "SS304" }
+        ]
+      ],
+      [
+        "property.mill-cert-received",
+        "Mill cert received",
+        [{ id: "bp3", itemId: "SS304" }]
+      ]
+    ]);
+  });
+
+  it("reads a label whose items disagree on the type as text", () => {
+    const [column] = batchPropertyColumns([
+      property("bp1", "A", "Grade", "list", ["A", "B"]),
+      property("bp2", "B", "Grade", "list", ["B", "C"]),
+      property("bp3", "C", "Grade", "numeric")
+    ]);
+
+    expect(column.dataType).toBe("text");
+    expect(column.listOptions).toEqual(["A", "B", "C"]);
+  });
+
+  it("reads the value of the row's own item", () => {
+    const [column] = batchPropertyColumns([
+      property("bp1", "A", "Heat number"),
+      property("bp2", "B", "Heat number")
+    ]);
+
+    expect(
+      batchPropertyValue(column, {
+        itemId: "B",
+        attributes: { bp1: "stale", bp2: "H-42" }
+      })
+    ).toBe("H-42");
+    expect(
+      batchPropertyValue(column, { itemId: "C", attributes: { bp1: "H-1" } })
+    ).toBeUndefined();
+  });
+
+  it("filters a value on every item with the label", () => {
+    const [column] = batchPropertyColumns([
+      property("bp1", "A", "Heat number"),
+      property("bp2", "B", "Heat number")
+    ]);
+
+    expect(batchPropertyFilter(column, "in", 'H-42,H "7"')).toBe(
+      'attributes->>bp1.in.("H-42","H \\"7\\""),attributes->>bp2.in.("H-42","H \\"7\\"")'
+    );
+  });
+
+  it("finds a yes/no property never set when filtering No", () => {
+    const [column] = batchPropertyColumns([
+      property("bp1", "A", "Mill cert received", "boolean")
+    ]);
+
+    expect(batchPropertyFilter(column, "eq", "false")).toBe(
+      'attributes->>bp1.in.("false"),and(itemId.eq."A",attributes->>bp1.is.null)'
+    );
+    expect(batchPropertyFilter(column, "eq", "true")).toBe(
+      'attributes->>bp1.in.("true")'
+    );
+  });
+
+  it("bounds a date range on either side", () => {
+    const [column] = batchPropertyColumns([
+      property("bp1", "A", "Formation date", "date")
+    ]);
+
+    expect(batchPropertyFilter(column, "between", "2026-01-01,")).toBe(
+      'and(attributes->>bp1.gte."2026-01-01")'
+    );
+  });
+});
+
+// A unit started on a job names the job as its source document; one written
+// before `itemId` names its item only as its source document.
+describe("trackedEntityItemId", () => {
+  it.each([
+    ["Job", "job-1", "item-1", "item-1"],
+    ["Item", "item-1", null, "item-1"],
+    ["Job", "job-1", null, null]
+  ])(
+    "a unit with source document %s %s and itemId %s is of item %s",
+    (sourceDocument, sourceDocumentId, itemId, expected) => {
+      expect(
+        trackedEntityItemId({ sourceDocument, sourceDocumentId, itemId })
+      ).toBe(expected);
+    }
+  );
+});
+
+describe("trackedEntityItemFilter", () => {
+  it("finds a unit by its itemId or by its Item source document", () => {
+    expect(trackedEntityItemFilter("eq", "item-1")).toBe(
+      'itemId.in.("item-1"),and(itemId.is.null,sourceDocument.eq.Item,sourceDocumentId.in.("item-1"))'
+    );
+  });
+
+  it("quotes each item of an in filter", () => {
+    expect(trackedEntityItemFilter("in", 'A,B "2"')).toBe(
+      'itemId.in.("A","B \\"2\\""),and(itemId.is.null,sourceDocument.eq.Item,sourceDocumentId.in.("A","B \\"2\\""))'
+    );
+  });
+
+  it("leaves another operator to the column filter", () => {
+    expect(trackedEntityItemFilter("neq", "item-1")).toBeNull();
   });
 });

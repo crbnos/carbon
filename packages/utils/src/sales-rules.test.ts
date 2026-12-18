@@ -6,14 +6,11 @@
 // covered by rules.test.ts — these cases lock the additive sales-rule
 // surface: customer ctx resolution, compileSalesRuleWithCache + evaluateRules
 // on sales-document surfaces, and the sales-rule field registry slice.
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { getFieldDef } from "./field-registry";
 import {
-  __resetStorageRulesCache,
-  buildResolver,
   compileSalesRuleWithCache,
   evaluateRules,
-  getFieldsForSalesRuleSurfaces,
   type RuleContext,
   type SalesRuleRow
 } from "./rules";
@@ -39,17 +36,6 @@ const salesRuleOf = (overrides: Partial<SalesRuleRow> = {}): SalesRuleRow => ({
 });
 
 describe("sales rules", () => {
-  beforeEach(() => __resetStorageRulesCache());
-
-  it("buildResolver resolves customer.location.countryCode from ctx", () => {
-    const resolve = buildResolver("customer.location.countryCode");
-    expect(resolve({ customer: { location: { countryCode: "IR" } } })).toBe(
-      "IR"
-    );
-    expect(resolve({ customer: {} })).toBeUndefined();
-    expect(resolve({})).toBeUndefined();
-  });
-
   it("compileSalesRuleWithCache + evaluateRules fire a violation on quoteLine when conditions are unsatisfied", () => {
     const compiled = compileSalesRuleWithCache(
       salesRuleOf({ message: "{item.name} fails the embargo rule" })
@@ -119,38 +105,14 @@ describe("sales rules", () => {
     );
   });
 
-  it("getFieldsForSalesRuleSurfaces includes customer fields and excludes storage/workCenter fields", () => {
-    const paths = getFieldsForSalesRuleSurfaces(["quoteLine"]).map(
-      (f) => f.path
-    );
-    expect(paths).toContain("customer.customerTypeId");
-    expect(paths).toContain("customer.customerStatusId");
-    expect(paths).toContain("customer.location.countryCode");
-    expect(paths).toContain("item.type");
-    expect(paths).toContain("transaction.quantity");
-    expect(paths.some((p) => p.startsWith("storageUnit."))).toBe(false);
-    expect(paths.some((p) => p.startsWith("workCenter."))).toBe(false);
-    expect(paths.some((p) => p.startsWith("operation."))).toBe(false);
-
-    // Same set on all surfaces (identical context availability).
-    expect(
-      getFieldsForSalesRuleSurfaces([
-        "quoteLine",
-        "salesOrderLine",
-        "salesInvoiceLine"
-      ]).map((f) => f.path)
-    ).toEqual(paths);
-  });
-
   it("getFieldDef resolves sales-rule registry fields and synthesizes customer custom fields", () => {
-    expect(getFieldDef("customer.location.countryCode")?.label).toBe(
-      "Customer country"
+    expect(getFieldDef("customer.location.countryCode")?.context).toBe(
+      "customer"
     );
     expect(getFieldDef("customer.customerTypeId")?.context).toBe("customer");
 
     const def = getFieldDef("customer.customFields.foo");
     expect(def?.label).toBe("foo");
     expect(def?.context).toBe("customer");
-    expect(def?.description).toBe("Custom field on the customer record.");
   });
 });

@@ -3,29 +3,28 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, useNavigate } from "react-router";
+import { data } from "react-router";
 import { procedureValidator } from "~/modules/production/production.models";
 import { upsertProcedure } from "~/modules/production/production.service";
 import ProcedureForm from "~/modules/production/ui/Procedures/ProcedureForm";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await requirePermissions(request, {
-    create: "production"
-  });
+  await authorize(request, { "production.procedures": "Create" });
 
   return null;
 }
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "production"
+  const { client, companyId, userId } = await authorize(request, {
+    "production.procedures": "Create"
   });
   const formData = await request.formData();
   const validation = await validator(procedureValidator).validate(formData);
@@ -34,13 +33,12 @@ export async function action({ request }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
   const { id, content, ...d } = validation.data;
 
   let contentJSON;
   try {
     contentJSON = content ? JSON.parse(content) : {};
-    // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
+    // oxlint-disable-next-line no-unused-vars -- suppressed due to migration
   } catch (e) {
     return data(
       {},
@@ -78,7 +76,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function NewProcedureRoute() {
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.procedures);
   const initialValues = {
     name: "",
     version: 0,
@@ -89,7 +87,8 @@ export default function NewProcedureRoute() {
     <ProcedureForm
       initialValues={initialValues}
       type="new"
-      onClose={() => navigate(path.to.procedures)}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

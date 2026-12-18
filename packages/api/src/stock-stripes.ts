@@ -18,7 +18,7 @@ import type {
   Kysely,
   KyselyTx
 } from "@carbon/database/client";
-import { InvalidInputError } from "./errors";
+import { ValidationRefusal } from "./refusal";
 
 /** A stock stripe: a project id, or null for common stock. */
 export type StockStripe = string | null;
@@ -106,6 +106,76 @@ export function trackedEntityStripe(
   return best && best.key !== "" ? best.key : null;
 }
 
+/** A tracked entity's ledger rows, as the stripe and location checks read them. */
+export type TrackedEntityLedgerRow = {
+  trackedEntityId: string | null;
+  projectId?: string | null;
+  locationId: string | null;
+  quantity: number | string | null;
+};
+
+/** The ledger rows of the tracked entities. One query for any number of them. */
+export async function loadTrackedEntityLedger(
+  db: Kysely<DB> | KyselyTx,
+  companyId: string,
+  trackedEntityIds: readonly string[]
+): Promise<TrackedEntityLedgerRow[]> {
+  if (trackedEntityIds.length === 0) return [];
+  return db
+    .selectFrom("itemLedger")
+    .select(["trackedEntityId", "projectId", "locationId", "quantity"])
+    .where("trackedEntityId", "in", [...new Set(trackedEntityIds)])
+    .where("companyId", "=", companyId)
+    .execute();
+}
+
+/**
+ * Refuses a draw of tracked entities that their stock at the location does not
+ * cover while the rest is at another location: a demand draws only what is on
+ * hand where it runs, and an operator cannot pick what is not there. `quantity`
+ * is the draw (any positive amount when omitted). An entity with no stock at
+ * another location passes: a unit still in production has none anywhere.
+ */
+export function assertEntitiesAtLocation(
+  rows: readonly TrackedEntityLedgerRow[],
+  entities: readonly {
+    id: string;
+    readableId: string | null;
+    quantity?: number;
+  }[],
+  locationId: string | null | undefined
+): void {
+  if (!locationId) return;
+  const here = new Map<string, number>();
+  const elsewhere = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.trackedEntityId) continue;
+    const net = row.locationId === locationId ? here : elsewhere;
+    net.set(
+      row.trackedEntityId,
+      (net.get(row.trackedEntityId) ?? 0) + Number(row.quantity ?? 0)
+    );
+  }
+  const EPSILON = 1e-9;
+  const refused = entities.find((entity) => {
+    const onHand = here.get(entity.id) ?? 0;
+    return (
+      (elsewhere.get(entity.id) ?? 0) > EPSILON &&
+      (onHand <= EPSILON || onHand < (entity.quantity ?? 0) - EPSILON)
+    );
+  });
+  if (refused) {
+    const lot = refused.readableId ?? "The selected lot";
+    const onHand = here.get(refused.id) ?? 0;
+    throw new ValidationRefusal({
+      message:
+        onHand > EPSILON
+          ? `${lot} has only ${onHand} in stock at this location. Transfer the rest here first.`
+          : `${lot} is in stock at another location. Transfer it to this location first.`
+    });
+  }
+}
+
 /**
  * Refuses tracked entities whose stripe a demand may not draw: another
  * project's stock needs a Transfer or a Borrow first, and common demand
@@ -141,11 +211,11 @@ export async function assertEntitiesInStripes(
   };
   const first = refused[0]!;
   const entity = first.readableId ?? "The selected lot";
-  throw new InvalidInputError(
-    first.stripe
+  throw new ValidationRefusal({
+    message: first.stripe
       ? `${entity} is in the stock of project ${labelOf(first.stripe)}. Transfer it first.`
       : `${entity} is in unassigned stock, which this demand cannot draw.`
-  );
+  });
 }
 
 /** '' for common stock: the key the SQL pickers and itemStockQuantities use. */

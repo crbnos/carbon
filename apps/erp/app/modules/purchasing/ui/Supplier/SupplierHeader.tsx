@@ -39,8 +39,9 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import {
   LuCheckCheck,
   LuClipboardCheck,
@@ -55,6 +56,7 @@ import { DateTime, EmployeeAvatar } from "~/components";
 import { useAuditLog } from "~/components/AuditLog";
 import { Enumerable } from "~/components/Enumerable";
 import { Tags } from "~/components/Form";
+import { useSupplierStages } from "~/components/Form/SupplierStage";
 import { useSupplierTypes } from "~/components/Form/SupplierType";
 import {
   RecordAction,
@@ -66,6 +68,7 @@ import {
   ConfirmDelete
 } from "~/components/Modals";
 import {
+  useDrawerItem,
   usePermissions,
   useRouteData,
   useSupplierApprovalRequired,
@@ -88,14 +91,15 @@ const SupplierHeader = () => {
   const isApprovalRequired = useSupplierApprovalRequired();
   const deleteModal = useDisclosure();
   const makeInactiveModal = useDisclosure();
-  const [approvalDecision, setApprovalDecision] =
-    useState<ApprovalDecision | null>(null);
+  const approval = useDrawerItem<ApprovalDecision>();
+  const approvalDecision = approval.item;
   const routeData = useRouteData<{
     supplier: SupplierDetail;
     tags: { name: string }[];
     approval: DocumentApprovalState;
     supplierTax: { taxExempt: boolean } | null;
   }>(path.to.supplier(supplierId));
+  const supplierStages = useSupplierStages();
 
   const { trigger: auditLogTrigger, drawer: auditLogDrawer } = useAuditLog({
     entityType: "supplier",
@@ -136,7 +140,6 @@ const SupplierHeader = () => {
     });
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateTags = useCallback(
     (value: string[]) => {
       const formData = new FormData();
@@ -154,6 +157,7 @@ const SupplierHeader = () => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [supplierId]
   );
 
@@ -163,7 +167,7 @@ const SupplierHeader = () => {
       <DropdownMenuSeparator />
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
-        disabled={!permissions.can("delete", "purchasing")}
+        disabled={!permissions.has({ "purchasing.suppliers": "Full" })}
         destructive
         onClick={deleteModal.onOpen}
       >
@@ -215,10 +219,14 @@ const SupplierHeader = () => {
                       leftIcon={<LuClipboardCheck />}
                       variant="primary"
                       isDisabled={
-                        !permissions.can("update", "purchasing") ||
+                        !permissions.has({ "purchasing.suppliers": "Edit" }) ||
                         requestApprovalFetcher.state !== "idle"
                       }
                       isLoading={requestApprovalFetcher.state !== "idle"}
+                      data-testid={getTestId(
+                        "action",
+                        "supplier.requestApproval"
+                      )}
                       onClick={submitRequestApproval}
                     >
                       <Trans>Request Approval</Trans>
@@ -248,7 +256,8 @@ const SupplierHeader = () => {
                       isDisabled={
                         !canApprove || requestApprovalFetcher.state !== "idle"
                       }
-                      onClick={() => setApprovalDecision("Approved")}
+                      data-testid={getTestId("action", "supplier.approve")}
+                      onClick={() => approval.open("Approved")}
                     >
                       <Trans>Approve</Trans>
                     </Button>
@@ -261,7 +270,7 @@ const SupplierHeader = () => {
                       isDisabled={
                         !canApprove || requestApprovalFetcher.state !== "idle"
                       }
-                      onClick={() => setApprovalDecision("Rejected")}
+                      onClick={() => approval.open("Rejected")}
                     >
                       <Trans>Reject</Trans>
                     </Button>
@@ -280,6 +289,25 @@ const SupplierHeader = () => {
                   {routeData?.supplier?.status ? (
                     <SupplierStatusIndicator
                       status={routeData.supplier.status as "Active"}
+                    />
+                  ) : (
+                    "-"
+                  )}
+                </CardAttributeValue>
+              </CardAttribute>
+              <CardAttribute>
+                <CardAttributeLabel>
+                  <Trans>Stage</Trans>
+                </CardAttributeLabel>
+                <CardAttributeValue>
+                  {routeData?.supplier?.stage ? (
+                    <Enumerable
+                      value={routeData.supplier.stage}
+                      color={
+                        supplierStages.find(
+                          (s) => s.value === routeData.supplier?.supplierStageId
+                        )?.color
+                      }
                     />
                   ) : (
                     "-"
@@ -384,53 +412,49 @@ const SupplierHeader = () => {
           </CardContent>
         </Card>
       </VStack>
-      {deleteModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteSupplier(supplierId)}
-          isOpen={deleteModal.isOpen}
-          name={routeData?.supplier?.name!}
-          text={t`Are you sure you want to delete ${routeData?.supplier?.name!}? This cannot be undone.`}
-          onCancel={deleteModal.onClose}
-          onSubmit={deleteModal.onClose}
-        />
-      )}
-      {makeInactiveModal.isOpen && (
-        <Modal
-          open
-          onOpenChange={(open) => {
-            if (!open) makeInactiveModal.onClose();
-          }}
-        >
-          <ModalOverlay />
-          <ModalContent>
-            <ModalHeader>
-              <ModalTitle>
-                <Trans>Deactivate Supplier</Trans>
-              </ModalTitle>
-            </ModalHeader>
-            <ModalBody>
-              <Trans>
-                Are you sure you want to deactivate {routeData?.supplier?.name}?
-              </Trans>
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="secondary" onClick={makeInactiveModal.onClose}>
-                <Trans>Cancel</Trans>
-              </Button>
-              <Button
-                isLoading={makeInactiveFetcher.state !== "idle"}
-                isDisabled={makeInactiveFetcher.state !== "idle"}
-                onClick={() => {
-                  submitMakeInactive();
-                  makeInactiveModal.onClose();
-                }}
-              >
-                <Trans>Deactivate</Trans>
-              </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
-      )}
+      <ConfirmDelete
+        action={path.to.deleteSupplier(supplierId)}
+        isOpen={deleteModal.isOpen}
+        name={routeData?.supplier?.name!}
+        text={t`Are you sure you want to delete ${routeData?.supplier?.name!}? This cannot be undone.`}
+        onCancel={deleteModal.onClose}
+        onSubmit={deleteModal.onClose}
+      />
+      <Modal
+        open={makeInactiveModal.isOpen}
+        onOpenChange={(open) => {
+          if (!open) makeInactiveModal.onClose();
+        }}
+      >
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>
+              <Trans>Deactivate Supplier</Trans>
+            </ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <Trans>
+              Are you sure you want to deactivate {routeData?.supplier?.name}?
+            </Trans>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={makeInactiveModal.onClose}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button
+              isLoading={makeInactiveFetcher.state !== "idle"}
+              isDisabled={makeInactiveFetcher.state !== "idle"}
+              onClick={() => {
+                submitMakeInactive();
+                makeInactiveModal.onClose();
+              }}
+            >
+              <Trans>Deactivate</Trans>
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
       {auditLogDrawer}
       {approvalDecision && approvalRequestId && (
         <ApprovalDecisionModal
@@ -448,7 +472,8 @@ const SupplierHeader = () => {
               : t`Are you sure you want to reject this supplier?`
           }
           fetcher={approvalFetcher}
-          onClose={() => setApprovalDecision(null)}
+          open={approval.isOpen}
+          onClose={approval.close}
         />
       )}
     </>

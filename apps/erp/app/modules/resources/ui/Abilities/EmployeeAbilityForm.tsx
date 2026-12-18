@@ -40,6 +40,7 @@ type EmployeeAbilityFormProps = {
    */
   mode: "new-employee" | "new-ability" | "edit";
   initialValues: z.infer<typeof employeeAbilityCellValidator>;
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -48,19 +49,20 @@ const EmployeeAbilityForm = ({
   title,
   mode,
   initialValues,
+  open = true,
   onClose
 }: EmployeeAbilityFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
 
-  const isDisabled = !permissions.can("update", "resources");
+  const isDisabled = !permissions.has({ "resources.abilities": "Edit" });
   // A refusal is toasted here; a save redirects back to the list.
   const fetcher = useAction();
 
   return (
     <ModalDrawerProvider type="drawer">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(isOpen) => {
           if (!isOpen) onClose();
         }}

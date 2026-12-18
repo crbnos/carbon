@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getItemReadableId } from "@carbon/utils";
+import { getItemReadableId } from "@carbon/utils/items";
 import { useLingui } from "@lingui/react/macro";
 import { useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
@@ -10,9 +10,11 @@ import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 
 export default function DeleteSupplierQuoteLine({
+  isOpen,
   line,
   onCancel
 }: {
+  isOpen?: boolean;
   line: { itemId: string; id: string };
   onCancel: () => void;
 }) {
@@ -27,6 +29,7 @@ export default function DeleteSupplierQuoteLine({
   return (
     <ConfirmDelete
       action={path.to.deleteSupplierQuoteLine(id, line.id)}
+      isOpen={isOpen}
       name={itemReadableId ?? "this line"}
       text={t`Are you sure you want to delete the line: ${itemReadableId}? This cannot be undone.`}
       onCancel={onCancel}

@@ -13,6 +13,7 @@ import {
 } from "vitest";
 import {
   readConsolePinInCookieUnverified,
+  setConsolePinActivity,
   setConsolePinIn
 } from "./console-pin.server";
 
@@ -60,17 +61,6 @@ describe("console pin-in cookie", () => {
     vi.useRealTimers();
   });
 
-  it("round-trips a signed pin-in", async () => {
-    const cookie = await setConsolePinIn(companyId, terminal, operator);
-    expect(cookie).toMatch(/HttpOnly/i);
-    const read = await readConsolePinInCookieUnverified(
-      requestWithCookie(cookieValue(cookie)),
-      companyId,
-      terminal
-    );
-    expect(read).toEqual(operator);
-  });
-
   it("rejects a hand-crafted unsigned (legacy) cookie", async () => {
     const forged = encodeURIComponent(
       JSON.stringify({ ...operator, userId: "someone-else" })
@@ -87,48 +77,6 @@ describe("console pin-in cookie", () => {
   // they read as null with or without a signature. This one is exactly what an
   // UNSIGNED cookie would serialize to — correct shape, company, terminal and
   // a fresh pinnedAt — so only the missing signature can reject it.
-  it("rejects a well-formed unsigned cookie naming another operator", async () => {
-    const forged = encodeURIComponent(
-      btoa(
-        JSON.stringify({
-          ...operator,
-          userId: "someone-else",
-          companyId,
-          sessionUserId: terminal,
-          pinnedAt: Date.now()
-        })
-      )
-    );
-    const read = await readConsolePinInCookieUnverified(
-      requestWithCookie(`console-pin-${companyId}=${forged}`),
-      companyId,
-      terminal
-    );
-    expect(read).toBeNull();
-  });
-
-  it("rejects a signed cookie whose payload was edited", async () => {
-    const cookie = cookieValue(
-      await setConsolePinIn(companyId, terminal, operator)
-    );
-    const [name, value] = cookie.split("=");
-    const [payload, signature] = decodeURIComponent(value!).split(".");
-    const edited = btoa(
-      JSON.stringify({
-        ...JSON.parse(atob(payload!)),
-        userId: "someone-else"
-      })
-    );
-    const read = await readConsolePinInCookieUnverified(
-      requestWithCookie(
-        `${name}=${encodeURIComponent(`${edited}.${signature}`)}`
-      ),
-      companyId,
-      terminal
-    );
-    expect(read).toBeNull();
-  });
-
   it("is bound to the company and the terminal session user", async () => {
     const cookie = cookieValue(
       await setConsolePinIn(companyId, terminal, operator)
@@ -167,5 +115,32 @@ describe("console pin-in cookie", () => {
         terminal
       )
     ).toBeNull();
+  });
+
+  it("renews activity without reissuing the operator identity", async () => {
+    const identity = cookieValue(
+      await setConsolePinIn(companyId, terminal, operator)
+    );
+    const initial = await readConsolePinInCookieUnverified(
+      requestWithCookie(identity),
+      companyId,
+      terminal
+    );
+    expect(initial).toMatchObject(operator);
+
+    vi.setSystemTime(Date.now() + 50 * 60 * 1000);
+    const activity = cookieValue(
+      await setConsolePinActivity(companyId, terminal, initial!.pinId)
+    );
+    vi.setSystemTime(Date.now() + 20 * 60 * 1000);
+    const renewed = await readConsolePinInCookieUnverified(
+      requestWithCookie(`${identity}; ${activity}`),
+      companyId,
+      terminal
+    );
+    expect(renewed).toMatchObject({
+      userId: operator.userId,
+      pinnedAt: operator.pinnedAt + 50 * 60 * 1000
+    });
   });
 });

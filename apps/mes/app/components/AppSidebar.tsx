@@ -22,6 +22,7 @@ import {
   NavRailItem,
   NavRailLink,
   NavRailSwitcher,
+  type ShortcutInput,
   useMode,
   useShortcutKeyMap,
   useSidebar
@@ -35,29 +36,46 @@ import {
   LuCalendarDays,
   LuChevronsUpDown,
   LuCirclePlay,
+  LuClipboardCheck,
   LuClipboardList,
   LuHeadphones,
   LuHistory,
+  LuMapPin,
   LuMonitorPlay,
   LuPackageCheck,
+  LuPackageSearch,
+  LuTruck,
   LuWrench
 } from "react-icons/lu";
-import { Await, Link, useLocation, useNavigate } from "react-router";
-import type { Location } from "~/services/types";
-import { MES_NAV_SHORTCUTS } from "~/shortcuts";
-import type { PinnedInUser } from "~/types";
-import { ERP_URL, path } from "~/utils/path";
+import {
+  Await,
+  Link,
+  useLocation,
+  useMatches,
+  useNavigate
+} from "react-router";
+import type { Location } from "#/services/types";
+import { MES_NAV_SHORTCUTS } from "#/shortcuts";
+import type { PinnedInUser } from "#/types";
+import type { Handle } from "#/utils/handle";
+import { ERP_URL, path } from "#/utils/path";
 import { AdjustInventory } from "./AdjustInventory";
 import { EndShift } from "./EndShift";
 import { MoreSheet } from "./MoreSheet";
 import Suggestion from "./Suggestion";
 import { TimeCardButton } from "./TimeCardButton";
-import { UserNav, useSwitchCompany } from "./UserNav";
+import {
+  UserNav,
+  useLocationSwitch,
+  useSwitchCompany,
+  useUserNav
+} from "./UserNav";
 
 export function AppSidebar({
   activeEvents,
   activeMaintenanceCount,
   openServiceJobCount,
+  openMaterialRequestCount,
   company,
   companies,
   consoleEnabled,
@@ -73,6 +91,7 @@ export function AppSidebar({
   activeEvents: number;
   activeMaintenanceCount: number;
   openServiceJobCount: number;
+  openMaterialRequestCount: number;
   company: Company;
   companies: Company[];
   consoleEnabled?: boolean;
@@ -90,13 +109,15 @@ export function AppSidebar({
 }) {
   const { t } = useLingui();
   const { isMobile } = useSidebar();
+  const { optimisticLocation } = useLocationSwitch(location);
 
   const queues = (
     <QueueLinks
       counts={{
         active: activeEvents,
         maintenance: activeMaintenanceCount,
-        service: openServiceJobCount
+        service: openServiceJobCount,
+        materialRequests: openMaterialRequestCount
       }}
     />
   );
@@ -140,7 +161,14 @@ export function AppSidebar({
         <MoreSheet
           open={moreOpen}
           onOpenChange={onMoreOpenChange}
-          header={<CompanyLink company={company} />}
+          header={
+            <CompanyLink
+              company={company}
+              locationName={
+                locations.find((l) => l.id === optimisticLocation)?.name
+              }
+            />
+          }
           company={company}
           companies={companies}
           consoleEnabled={consoleEnabled}
@@ -162,6 +190,10 @@ export function AppSidebar({
         <CompanySwitcher
           company={company}
           companies={companies}
+          consoleMode={consoleMode}
+          pinnedInUser={pinnedInUser}
+          location={location}
+          locations={locations}
           // An operator pinned in at a console station cannot switch company.
           canSwitch={!(consoleMode && pinnedInUser)}
         />
@@ -173,8 +205,6 @@ export function AppSidebar({
           <UserNav
             consoleEnabled={consoleEnabled}
             consoleMode={consoleMode}
-            location={location}
-            locations={locations}
             pinnedInUser={pinnedInUser}
           />
         </>
@@ -193,19 +223,40 @@ export function AppSidebar({
 function CompanySwitcher({
   company,
   companies,
+  consoleMode,
+  pinnedInUser,
+  location,
+  locations,
   canSwitch
 }: {
   company: Company;
   companies: Company[];
+  consoleMode: boolean;
+  pinnedInUser: PinnedInUser | null;
+  location: string;
+  locations: Location[];
   canSwitch: boolean;
 }) {
   const { t } = useLingui();
   const mode = useMode();
   const switchCompany = useSwitchCompany();
+  // Location follows the phone sheet and the account menu: only another
+  // operator pinned in at the station blocks it, not the station user.
+  const { updateLocation, optimisticLocation, isOperatorPinnedIn } = useUserNav(
+    {
+      consoleMode,
+      location,
+      pinnedInUser
+    }
+  );
+  const locationName = locations.find((l) => l.id === optimisticLocation)?.name;
+
+  const canSwitchCompany = canSwitch && companies.length > 1;
+  const canSwitchLocation = !isOperatorPinnedIn && locations.length > 1;
 
   // Nothing to switch to: the row is the link back to the ERP, as it was.
-  if (!canSwitch || companies.length < 2) {
-    return <CompanyLink company={company} />;
+  if (!canSwitchCompany && !canSwitchLocation) {
+    return <CompanyLink company={company} locationName={locationName} />;
   }
 
   return (
@@ -213,40 +264,70 @@ function CompanySwitcher({
       <DropdownMenuTrigger asChild>
         <NavRailSwitcher
           label={company.name ?? ""}
+          sublabel={locationName}
           logoLight={company.logoLightIcon}
           logoDark={company.logoDarkIcon}
           trailing={<LuChevronsUpDown />}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-[240px]">
-        <DropdownMenuLabel>{t`Companies`}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={company.companyId!}>
-          {companies.map((c) => {
-            const companyLogo =
-              mode === "dark" ? c.logoDarkIcon : c.logoLightIcon;
-            return (
-              <DropdownMenuRadioItem
-                key={c.companyId}
-                value={c.companyId!}
-                onSelect={() => {
-                  if (c.companyId !== company.companyId) {
-                    switchCompany(c.companyId!);
-                  }
-                }}
-              >
-                <HStack>
-                  <Avatar
-                    size="xs"
-                    name={c.name ?? undefined}
-                    src={companyLogo ?? undefined}
-                  />
-                  <span>{c.name}</span>
-                </HStack>
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
+      <DropdownMenuContent
+        align="start"
+        className="min-w-[240px] max-w-[360px]"
+      >
+        {canSwitchCompany ? (
+          <>
+            <DropdownMenuLabel>{t`Companies`}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={company.companyId!}>
+              {companies.map((c) => {
+                const companyLogo =
+                  mode === "dark" ? c.logoDarkIcon : c.logoLightIcon;
+                return (
+                  <DropdownMenuRadioItem
+                    key={c.companyId}
+                    value={c.companyId!}
+                    onSelect={() => {
+                      if (c.companyId !== company.companyId) {
+                        switchCompany(c.companyId!);
+                      }
+                    }}
+                  >
+                    <HStack className="min-w-0">
+                      <Avatar
+                        size="xs"
+                        name={c.name ?? undefined}
+                        src={companyLogo ?? undefined}
+                      />
+                      <span className="truncate">{c.name}</span>
+                    </HStack>
+                  </DropdownMenuRadioItem>
+                );
+              })}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        {canSwitchLocation ? (
+          <>
+            <DropdownMenuLabel>{t`Locations`}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={optimisticLocation}>
+              {locations.map((loc) => (
+                <DropdownMenuRadioItem
+                  key={loc.id}
+                  value={loc.id}
+                  onSelect={() => {
+                    if (loc.id !== optimisticLocation) updateLocation(loc.id);
+                  }}
+                >
+                  <HStack className="min-w-0">
+                    <LuMapPin className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{loc.name}</span>
+                  </HStack>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <DropdownMenuItem asChild>
           <Link to={ERP_URL}>
             <DropdownMenuIcon icon={<LuArrowUpRight />} />
@@ -258,17 +339,38 @@ function CompanySwitcher({
   );
 }
 
+/** The ERP page of the record on screen, else the ERP home. */
+function useErpLink() {
+  const matches = useMatches();
+  for (const match of [...matches].reverse()) {
+    const link = (match.handle as Handle | undefined)?.erpLink?.({
+      params: match.params,
+      data: match.data
+    });
+    if (link) return link;
+  }
+  return ERP_URL;
+}
+
 /** Leads back to the ERP; on phones, the More sheet's first row. */
-function CompanyLink({ company }: { company: Company }) {
+function CompanyLink({
+  company,
+  locationName
+}: {
+  company: Company;
+  locationName?: string;
+}) {
+  const erpLink = useErpLink();
   return (
     <NavRailSwitcher
       asChild
       label={company.name ?? ""}
+      sublabel={locationName}
       logoLight={company.logoLightIcon}
       logoDark={company.logoDarkIcon}
       trailing={<LuArrowUpRight className="md:hidden" />}
     >
-      <Link to={ERP_URL} />
+      <Link to={erpLink} />
     </NavRailSwitcher>
   );
 }
@@ -279,10 +381,11 @@ function CompanyLink({ company }: { company: Company }) {
  */
 function BackToErpLink() {
   const { t } = useLingui();
+  const erpLink = useErpLink();
 
   return (
     <NavRailLink
-      to={ERP_URL}
+      to={erpLink}
       icon={<LuArrowLeft />}
       label={t`Back to ERP`}
       external
@@ -290,7 +393,11 @@ function BackToErpLink() {
   );
 }
 
-export type QueueKey = keyof typeof MES_NAV_SHORTCUTS;
+export type QueueKey = keyof typeof MES_NAV_SHORTCUTS | "materialRequests";
+
+/** Every digit has its queue, so a later queue has no shortcut. */
+const QUEUE_SHORTCUTS: Partial<Record<QueueKey, ShortcutInput>> =
+  MES_NAV_SHORTCUTS;
 
 /** The task queues, in rail order; each one's ⌥-digit comes from its key. */
 export const QUEUES: { key: QueueKey; icon: typeof LuActivity; to: string }[] =
@@ -302,7 +409,14 @@ export const QUEUES: { key: QueueKey; icon: typeof LuActivity; to: string }[] =
     { key: "jobs", icon: LuCirclePlay, to: path.to.jobs },
     { key: "maintenance", icon: LuWrench, to: path.to.maintenance },
     { key: "picking", icon: LuPackageCheck, to: path.to.picking },
-    { key: "service", icon: LuHeadphones, to: path.to.service }
+    { key: "service", icon: LuHeadphones, to: path.to.service },
+    { key: "inspections", icon: LuClipboardCheck, to: path.to.inspections },
+    { key: "lineFeed", icon: LuTruck, to: path.to.lineFeed },
+    {
+      key: "materialRequests",
+      icon: LuPackageSearch,
+      to: path.to.materialRequests
+    }
   ];
 
 /** `path.to.operations` carries a `?saved=1` query; activity matches on paths. */
@@ -320,7 +434,10 @@ export function useQueueTitles(): Record<QueueKey, string> {
       jobs: t`Jobs`,
       maintenance: t`Maintenance`,
       picking: t`Picking`,
-      service: t`Service`
+      service: t`Service`,
+      inspections: t`Inspections`,
+      lineFeed: t`Line feed`,
+      materialRequests: t`Material requests`
     }),
     [t]
   );
@@ -342,10 +459,12 @@ function QueueLinks({ counts }: { counts: Partial<Record<QueueKey, number>> }) {
   useShortcutKeyMap(
     useMemo(
       () =>
-        QUEUES.map((queue) => ({
-          shortcut: MES_NAV_SHORTCUTS[queue.key],
-          action: () => navigate(queue.to)
-        })),
+        QUEUES.flatMap((queue) => {
+          const shortcut = QUEUE_SHORTCUTS[queue.key];
+          return shortcut
+            ? [{ shortcut, action: () => navigate(queue.to) }]
+            : [];
+        }),
       [navigate]
     )
   );

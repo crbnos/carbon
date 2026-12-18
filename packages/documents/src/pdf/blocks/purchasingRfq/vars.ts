@@ -2,13 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  distinctItemText,
-  formatCityStatePostalCode,
-  formatDate,
-  formatQuantity
-} from "@carbon/utils";
+import { formatCityStatePostalCode } from "@carbon/utils/address";
+import { formatQuantity } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
 import type { LineMergeToken, MergeToken } from "../../../template";
+import {
+  type DocumentFormats,
+  formatDocumentDate,
+  numberLocale
+} from "../../../utils/formats";
 import { getCountryName } from "../../../utils/shared";
 import { companyVars, str } from "../textVars";
 import type { PurchasingRfqData, PurchasingRfqPdfLine } from "./types";
@@ -20,13 +22,13 @@ import type { PurchasingRfqData, PurchasingRfqPdfLine } from "./types";
 export function buildPurchasingRfqVars(
   data: Pick<
     PurchasingRfqData,
-    "purchasingRfq" | "shipToAddress" | "contact" | "company" | "locale"
+    "purchasingRfq" | "shipToAddress" | "contact" | "company" | "formats"
   >
 ): Record<MergeToken<"purchasingRfq">, string> {
   const rfq = data.purchasingRfq;
   const shipTo = data.shipToAddress;
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   return {
     "rfq.number": str(rfq?.rfqId),
@@ -56,13 +58,15 @@ export function buildPurchasingRfqVars(
 /** The quantity breaks a supplier prices, printed; a line with none asks for one. */
 export function formatQuantityBreaks(
   line: PurchasingRfqPdfLine,
-  locale: string
+  formats: DocumentFormats
 ): string[] {
   const quantities =
     Array.isArray(line.quantity) && line.quantity.length > 0
       ? line.quantity
       : [1];
-  return quantities.map((quantity) => formatQuantity(quantity, locale));
+  return quantities.map((quantity) =>
+    formatQuantity(quantity, numberLocale(formats))
+  );
 }
 
 /**
@@ -73,7 +77,7 @@ export function formatQuantityBreaks(
 export function buildPurchasingRfqLineVars(
   line: PurchasingRfqPdfLine,
   rowNumber: number,
-  data: Pick<PurchasingRfqData, "locale">
+  data: Pick<PurchasingRfqData, "formats">
 ): Record<LineMergeToken<"purchasingRfq">, string> {
   return {
     "line.number": String(rowNumber),
@@ -81,7 +85,7 @@ export function buildPurchasingRfqLineVars(
     "line.description": str(
       distinctItemText(line.itemReadableId, line.description)
     ),
-    "line.quantity": formatQuantityBreaks(line, data.locale).join(", "),
+    "line.quantity": formatQuantityBreaks(line, data.formats).join(", "),
     "line.unit": str(
       line.purchaseUnitOfMeasureCode ?? line.inventoryUnitOfMeasureCode
     )

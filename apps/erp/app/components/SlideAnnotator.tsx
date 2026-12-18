@@ -54,16 +54,22 @@ export function SlideAnnotator({
   const wrapperRef = useRef<HTMLDivElement>(null);
   // The pin currently being dragged, and a flag that suppresses the click fired right after
   // a drag so releasing a pin over the image doesn't also drop a new pin.
-  const drag = useRef<{ id: string; moved: boolean } | null>(null);
+  const drag = useRef<{
+    id: string;
+    moved: boolean;
+    button: HTMLButtonElement;
+    origin: { x: number; y: number };
+    point?: { x: number; y: number };
+  } | null>(null);
   const justDragged = useRef(false);
 
   // Reseed from the source every time the annotator opens for a slide.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on open only
   useEffect(() => {
     if (open) {
       setPins(initial);
       setSelectedId(null);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- reset on open only
   }, [open]);
 
   const selected = pins.find((p) => p.id === selectedId) ?? null;
@@ -100,15 +106,31 @@ export function SlideAnnotator({
     const point = toFraction(e.clientX, e.clientY);
     if (!point) return;
     drag.current.moved = true;
-    const id = drag.current.id;
-    setPins((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, x: point.x, y: point.y } : p))
-    );
+    drag.current.point = point;
+    drag.current.button.style.left = `${point.x * 100}%`;
+    drag.current.button.style.top = `${point.y * 100}%`;
   };
 
   const endDrag = () => {
-    if (drag.current?.moved) justDragged.current = true;
+    const ended = drag.current;
     drag.current = null;
+    if (!ended?.moved) return;
+    justDragged.current = true;
+    const point = ended.point;
+    if (!point) return;
+    setPins((prev) =>
+      prev.map((p) =>
+        p.id === ended.id ? { ...p, x: point.x, y: point.y } : p
+      )
+    );
+  };
+
+  const cancelDrag = () => {
+    const cancelled = drag.current;
+    drag.current = null;
+    if (!cancelled?.moved) return;
+    cancelled.button.style.left = `${cancelled.origin.x * 100}%`;
+    cancelled.button.style.top = `${cancelled.origin.y * 100}%`;
   };
 
   const updateSelected = (patch: Partial<SlideAnnotation>) => {
@@ -138,14 +160,14 @@ export function SlideAnnotator({
         <ModalBody>
           <div className="flex flex-col gap-4 lg:flex-row">
             <div className="flex flex-1 items-center justify-center">
-              {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: drops a pin at the pointer's x/y on the image — inherently positional; placed pins are labelled buttons */}
+              {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- drops a pin at the pointer's x/y on the image — inherently positional; placed pins are labelled buttons */}
               <div
                 ref={wrapperRef}
                 className="relative inline-block cursor-crosshair select-none"
                 onClick={addPin}
                 onPointerMove={onPointerMove}
                 onPointerUp={endDrag}
-                onPointerCancel={endDrag}
+                onPointerCancel={cancelDrag}
               >
                 <img
                   src={imageUrl}
@@ -161,13 +183,22 @@ export function SlideAnnotator({
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       (e.target as Element).setPointerCapture?.(e.pointerId);
-                      drag.current = { id: pin.id, moved: false };
+                      drag.current = {
+                        id: pin.id,
+                        moved: false,
+                        button: e.currentTarget,
+                        origin: { x: pin.x, y: pin.y }
+                      };
                       setSelectedId(pin.id);
                     }}
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      // A captured drag releases its click here, not on the image.
+                      justDragged.current = false;
+                    }}
                     className={cn(
                       "absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 text-xs font-semibold text-white shadow-md",
-                      "cursor-grab active:cursor-grabbing",
+                      "cursor-grab touch-none active:cursor-grabbing",
                       selectedId === pin.id
                         ? "border-white ring-2 ring-white/60"
                         : "border-white/70"
@@ -221,7 +252,7 @@ export function SlideAnnotator({
                         aria-label={`Color ${color}`}
                         onClick={() => updateSelected({ color })}
                         className={cn(
-                          "size-6 rounded-full border-2 transition-transform active:scale-[0.9]",
+                          "size-6 rounded-full border-2 transition-transform active:scale-[0.96]",
                           (selected.color ?? PIN_COLORS[0]) === color
                             ? "border-foreground"
                             : "border-transparent"

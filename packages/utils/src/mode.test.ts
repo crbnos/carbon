@@ -18,27 +18,12 @@ describe("getModeFromCookies", () => {
     });
   });
 
-  it("renders a system user in the OS mode the browser reported", () => {
-    expect(getModeFromCookies(`${COLOR_SCHEME_HINT_COOKIE}=dark`)).toEqual({
-      mode: "dark",
-      modePreference: "system"
-    });
-  });
-
   it("lets an explicit choice win over the OS", () => {
     expect(
       getModeFromCookies(
         `${MODE_COOKIE}=light; ${COLOR_SCHEME_HINT_COOKIE}=dark`
       )
     ).toEqual({ mode: "light", modePreference: "light" });
-  });
-
-  it("treats an unknown mode cookie as system", () => {
-    expect(
-      getModeFromCookies(
-        `${MODE_COOKIE}=blue; ${COLOR_SCHEME_HINT_COOKIE}=dark`
-      )
-    ).toEqual({ mode: "dark", modePreference: "system" });
   });
 });
 

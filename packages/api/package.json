@@ -10,6 +10,8 @@
     "./service-fn.server": "./src/service-fn.server.ts",
     "./service-tools.server": "./src/service-tools.server.ts",
     "./errors": "./src/errors.ts",
+    "./error-status": "./src/error-status.ts",
+    "./refusal": "./src/refusal.ts",
     "./permissions": "./src/permissions.ts",
     "./postings.server": "./src/postings.server.ts",
     "./postings": "./src/postings.ts",
@@ -18,7 +20,6 @@
   },
   "scripts": {
     "clean": "rimraf .turbo node_modules dist",
-    "lint": "biome lint --write ",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -37,7 +38,6 @@
     "@orpc/openapi": "catalog:",
     "@orpc/openapi-client": "catalog:",
     "@supabase/supabase-js": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

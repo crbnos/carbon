@@ -12,9 +12,10 @@ import {
   DrawerHeader,
   DrawerTitle,
   HStack,
-  useCloseRoute,
+  useRouteDialog,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import { Hidden, Input, Submit, Users } from "~/components/Form";
@@ -29,24 +30,25 @@ type GroupFormProps = {
 const GroupForm = ({ initialValues }: GroupFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const closeRoute = useCloseRoute();
-  const onClose = () => closeRoute();
+  const dialog = useRouteDialog();
+  const onClose = dialog.close;
 
   const isEditing = !!initialValues.id;
 
   const isDisabled = isEditing
-    ? !permissions.can("update", "users")
-    : !permissions.can("create", "users");
+    ? !permissions.has({ "users.groups": "Edit" })
+    : !permissions.has({ "users.groups": "Create" });
 
   return (
     <Drawer
-      open
+      open={dialog.open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
       <DrawerContent>
         <ValidatedForm
+          data-testid={getTestId("form", "group")}
           validator={groupValidator}
           method="post"
           action={

@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { equals } from "@carbon/database/precision";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
@@ -25,21 +26,23 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  toast
+  toast,
+  useDisclosure
 } from "@carbon/react";
 import { WeekHoursChart, weekHoursTones } from "@carbon/react/WeekHours";
+import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import type {
+  ServiceTimeRow,
+  ServiceTimeRowJob
+} from "@carbon/utils/service-job";
+import { TIMESHEET_ENTRY_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import {
   certificationTextFor,
-  equals,
-  formatDate,
-  INPUT_FORMAT,
-  type ServiceTimeRow,
-  type ServiceTimeRowJob,
-  TIMESHEET_ENTRY_STATUS_COLOR_MAP,
   timesheetCellReasons,
   timesheetWeek,
   weekStartOf
-} from "@carbon/utils";
+} from "@carbon/utils/timekeeping";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -57,19 +60,19 @@ import { Link, useLoaderData } from "react-router";
 import {
   TimesheetReasonModal,
   type TimesheetReasons
-} from "~/components/Timesheet/TimesheetReasonModal";
-import { WeekCertificationModal } from "~/components/Timesheet/WeekCertificationModal";
-import { getDatabaseClient } from "~/services/database.server";
+} from "#/components/Timesheet/TimesheetReasonModal";
+import { WeekCertificationModal } from "#/components/Timesheet/WeekCertificationModal";
+import { getDatabaseClient } from "#/services/database.server";
 import {
   serviceDayHoursValidator,
   timesheetCellValidator
-} from "~/services/models";
-import { timesheetBudgetWarning } from "~/services/project-budget.server";
+} from "#/services/models";
+import { timesheetBudgetWarning } from "#/services/project-budget.server";
 import type {
   ChargeNumber,
   RdActivityRole,
   TimesheetRow
-} from "~/services/projects.service";
+} from "#/services/projects.service";
 import {
   getChargeNumbers,
   getLaborCategoriesList,
@@ -80,20 +83,20 @@ import {
   saveTimesheetEntry,
   submitTimesheetWeek,
   timesheetRowKey
-} from "~/services/projects.service";
+} from "#/services/projects.service";
 import {
   getServiceTimeWeek,
   postServiceJobTime,
   saveServiceDayHours
-} from "~/services/service.service";
-import { path } from "~/utils/path";
+} from "#/services/service.service";
+import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "timesheet");
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
 
   const url = new URL(request.url);
   const parsed = Number.parseInt(url.searchParams.get("week") ?? "0", 10);
@@ -201,7 +204,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {});
+  const { client, companyId, userId } = await authorize(request, {});
 
   const formData = await request.formData();
   const intent = formData.get("intent");
@@ -461,10 +464,11 @@ export default function MESTimesheetPage() {
   const { t } = useLingui();
   const { locale } = useLocale();
   const formatQuantity = (hours: number) => formatHours(hours, locale);
-  const [certifying, setCertifying] = useState(false);
+  const certifyModal = useDisclosure();
+  const [reasonKey, setReasonKey] = useState(0);
   const submitFetcher = useAction<typeof action>({
     // The certification modal closes whatever the outcome, as in the ERP.
-    onSettled: () => setCertifying(false),
+    onSettled: () => certifyModal.onClose(),
     onSuccess: (data) => {
       if (data.message) toast.success(data.message);
     },
@@ -473,11 +477,12 @@ export default function MESTimesheetPage() {
   const [pendingChange, setPendingChange] = useState<PendingChange | null>(
     null
   );
+  const [isReasonOpen, setIsReasonOpen] = useState(false);
   const reasonFetcher = useAction<typeof action>({
     onSuccess: (data) => {
       // A budget overrun never refuses the hours; it only warns.
       if (data.message) toast.warning(data.message);
-      setPendingChange(null);
+      setIsReasonOpen(false);
     },
     // A refusal keeps the modal open, so the reason can be fixed.
     onError: (data) => toast.error(data.message ?? t`Failed to save the hours`)
@@ -685,6 +690,8 @@ export default function MESTimesheetPage() {
           ...reasons,
           settle: () => forgetOverride(key)
         });
+        setReasonKey((current) => current + 1);
+        setIsReasonOpen(true);
         return;
       }
     }
@@ -753,7 +760,7 @@ export default function MESTimesheetPage() {
               leftIcon={<LuSend />}
               isDisabled={!hasDraft || isSubmitting}
               isLoading={isSubmitting}
-              onClick={() => setCertifying(true)}
+              onClick={certifyModal.onOpen}
             >
               <Trans>Submit week</Trans>
             </Button>
@@ -829,7 +836,7 @@ export default function MESTimesheetPage() {
                     }
                   }}
                   className={cn(
-                    "flex min-h-16 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-16 shrink-0 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
                     isSelected && "border-primary bg-accent/50"
                   )}
                 >
@@ -999,6 +1006,8 @@ export default function MESTimesheetPage() {
 
       {pendingChange && (
         <TimesheetReasonModal
+          key={reasonKey}
+          open={isReasonOpen}
           label={pendingChange.label}
           before={
             pendingChange.previousHours === null
@@ -1025,13 +1034,14 @@ export default function MESTimesheetPage() {
           onCancel={() => {
             // The bar goes back to its stored hours.
             pendingChange.settle();
-            setPendingChange(null);
+            setIsReasonOpen(false);
           }}
         />
       )}
 
-      {certifying && controls && (
+      {controls && (
         <WeekCertificationModal
+          open={certifyModal.isOpen}
           certificationText={controls.certificationText}
           weekLabel={weekLabel}
           isSubmitting={isSubmitting}
@@ -1046,7 +1056,7 @@ export default function MESTimesheetPage() {
               { method: "post" }
             )
           }
-          onClose={() => setCertifying(false)}
+          onClose={certifyModal.onClose}
         />
       )}
 
@@ -1115,7 +1125,7 @@ function ServiceRowCard({
         }
       }}
       className={cn(
-        "flex min-h-16 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
+        "flex min-h-16 shrink-0 cursor-pointer flex-col gap-2 rounded-lg border border-border bg-card p-3 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring",
         isSelected && "border-primary bg-accent/50"
       )}
     >

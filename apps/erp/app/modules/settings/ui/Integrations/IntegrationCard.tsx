@@ -17,15 +17,20 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  toast
+  toast,
+  useDisclosure
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { LuLock } from "react-icons/lu";
 import { Link, useFetcher } from "react-router";
 import { usePlanGate } from "~/hooks/usePlanGate";
-import { getIntegrationError } from "~/modules/settings/integration-errors";
-import { isOAuthPopupResult } from "~/modules/settings/oauth-popup";
+import {
+  connectEnvironmentBadge,
+  connectEnvironmentLabel,
+  getIntegrationError,
+  isOAuthPopupResult
+} from "~/modules/settings/settings.utils";
 import { path } from "~/utils/path";
 import { InstallButton } from "./InstallButton";
 import { InstallModeDialog } from "./InstallModeDialog";
@@ -52,6 +57,8 @@ export type IntegrationHealth = {
    * not to see credentials.
    */
   installMode?: string;
+  /** The provider environment it is connected to, for one with a connect step. */
+  environment?: string;
 };
 
 export function IntegrationCard({
@@ -78,7 +85,7 @@ export function IntegrationCard({
         }
       ).modes?.find((m) => m.id === installed.installMode)
     : undefined;
-  const [showModeDialog, setShowModeDialog] = useState(false);
+  const modeDialog = useDisclosure();
   const { isGated } = usePlanGate({ feature: "INTEGRATIONS" });
   const isWhitelisted = isIntegrationWhitelisted(integration.id);
   const isStarterPlan = isGated && !isWhitelisted;
@@ -86,9 +93,11 @@ export function IntegrationCard({
   // working card. The role conflict is surfaced here so a customer never meets
   // the database's one-per-role refusal as a failed install, and it names the
   // incumbent, so the next step is obvious.
-  const { comingSoon, conflictsWith, modes, needsModeChoice } = useInstallGate(
-    integration,
-    !!installed
+  const { comingSoon, conflictsWith, modes, needsInstallDialog, connectStep } =
+    useInstallGate(integration, !!installed);
+  const connectedEnvironment = connectEnvironmentBadge(
+    connectStep?.step,
+    installed?.environment
   );
 
   // An OAuth callback that ran inside the popup `onClientInstall` opened posts
@@ -130,9 +139,16 @@ export function IntegrationCard({
         <integration.logo className="h-10 w-auto" />
         {integration.active ? (
           installed ? (
-            <Badge className="flex-shrink-0" variant="green">
-              <Trans>Installed</Trans>
-            </Badge>
+            <div className="flex flex-shrink-0 items-center gap-2">
+              {connectedEnvironment && (
+                <Badge variant="orange">
+                  {connectEnvironmentLabel(i18n, connectedEnvironment)}
+                </Badge>
+              )}
+              <Badge variant="green">
+                <Trans>Installed</Trans>
+              </Badge>
+            </div>
           ) : comingSoon ? (
             <Badge className="flex-shrink-0" variant="secondary">
               <Trans>Coming soon</Trans>
@@ -202,9 +218,7 @@ export function IntegrationCard({
               <InstallButton
                 integration={integration}
                 isDisabled={comingSoon || !!conflictsWith}
-                onInstall={
-                  needsModeChoice ? () => setShowModeDialog(true) : undefined
-                }
+                onInstall={needsInstallDialog ? modeDialog.onOpen : undefined}
               />
             )}
           </>
@@ -221,14 +235,15 @@ export function IntegrationCard({
           />
         )}
       </CardFooter>
-      {showModeDialog && (
-        <InstallModeDialog
-          integrationName={integration.name}
-          modes={modes}
-          onClose={() => setShowModeDialog(false)}
-          onChoose={(mode) => startOAuthConnect(integration.id, mode)}
-        />
-      )}
+      <InstallModeDialog
+        open={modeDialog.isOpen}
+        integrationId={integration.id}
+        integrationName={integration.name}
+        modes={modes}
+        connectStep={connectStep}
+        onClose={modeDialog.onClose}
+        onChoose={(mode) => startOAuthConnect(integration.id, mode)}
+      />
     </Card>
   );
 }
@@ -276,7 +291,7 @@ const StatusBadge = ({
         {status !== "sync-off" && (
           <span
             className={cn(
-              "absolute inline-flex h-full w-full animate-ping rounded-full opacity-75",
+              "absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full opacity-75",
               ping
             )}
           />

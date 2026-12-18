@@ -12,17 +12,19 @@ import {
   type ValueCollector
 } from "../template";
 import type { AccountsReceivableBillingAddress, PDF } from "../types";
+import type { PartNumberDisplay } from "../utils/part-number";
 import {
   getMoneyFormatter,
   getRateFormatter,
   resolveRegistrationLine
 } from "../utils/shared";
+import type { TaxSummaryEntry } from "../utils/tax-summary";
 import type { SalesInvoiceData, SalesInvoiceLocations } from "./blocks";
 import { buildSalesInvoiceVars, salesInvoiceBlockRegistry } from "./blocks";
-import { DocumentPage } from "./blocks/DocumentPage";
 import { documentChrome } from "./blocks/documentChrome";
+import { DocumentPage } from "./blocks/DocumentPage";
 
-interface SalesInvoicePDFProps extends PDF {
+export interface SalesInvoicePDFProps extends PDF {
   valueCollector?: ValueCollector;
   salesInvoice: Database["public"]["Views"]["salesInvoices"]["Row"];
   salesInvoiceLines: Database["public"]["Views"]["salesInvoiceLines"]["Row"][];
@@ -44,6 +46,14 @@ interface SalesInvoicePDFProps extends PDF {
   sections?: Record<string, ResolvedSection>;
   /** Settlement decimals from the document currency's row; null/omitted falls back to 2. */
   currencyDecimals?: number | null;
+  /** The Edit document modal's unsaved display choice for every line. */
+  partNumberDisplayDraft?: PartNumberDisplay;
+  /** Tax per component and rate (`buildTaxSummary`); omitted prints the single tax row. */
+  taxSummary?: TaxSummaryEntry[];
+  /** The VAT clauses of the lines' tax codes. */
+  invoiceMessages?: string[];
+  /** The seller's tax number (`resolveSellerRegistration`). */
+  sellerRegistration?: string | null;
 }
 
 const SalesInvoicePDF = ({
@@ -62,16 +72,20 @@ const SalesInvoicePDF = ({
   shippingMethods,
   shippingTerms,
   thumbnails,
-  locale,
+  formats,
   currencyDecimals,
   template,
-  sections = {}
+  sections = {},
+  taxSummary = [],
+  invoiceMessages = [],
+  sellerRegistration = null,
+  partNumberDisplayDraft
 }: SalesInvoicePDFProps) => {
   const currencyCode = salesInvoice.currencyCode ?? company.baseCurrencyCode;
-  const numberFormatter = getMoneyFormatter(locale, currencyDecimals);
+  const numberFormatter = getMoneyFormatter(formats, currencyDecimals);
   // The unit-price COLUMN is a rate, not a settlement amount — see
   // getRateFormatter. Totals/tax/shipping stay on numberFormatter.
-  const rateFormatter = getRateFormatter(locale, currencyDecimals);
+  const rateFormatter = getRateFormatter(formats, currencyDecimals);
 
   const resolved = resolveTemplate("salesInvoice", template);
   const { theme, settings, footerSectionId } = resolved;
@@ -88,9 +102,9 @@ const SalesInvoicePDF = ({
       shippingMethods,
       shippingTerms,
       company,
-      currencyCode,
-      locale,
-      numberFormatter
+      formats,
+      currencyDecimals,
+      sellerRegistration
     })
   );
   const chrome = documentChrome({
@@ -115,7 +129,7 @@ const SalesInvoicePDF = ({
   const data: SalesInvoiceData = {
     company,
     companySettings,
-    locale,
+    formats,
     salesInvoice,
     salesInvoiceLines,
     salesInvoiceLocations,
@@ -135,8 +149,12 @@ const SalesInvoicePDF = ({
     values,
     vars,
     headerOptions,
+    taxSummary,
+    invoiceMessages,
+    sellerRegistration,
     documentTitle,
-    documentNumber
+    documentNumber,
+    partNumberDisplayDraft
   };
 
   return (

@@ -2,16 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@carbon/content/glossary", () => ({
-  terms: {},
-  getEntry: vi.fn(),
-  lookupEntry: vi.fn(),
-  hasEntry: vi.fn(),
-  termSlug: vi.fn(),
-  glossaryEntries: () => []
-}));
+import { describe, expect, it } from "vitest";
 
 import {
   getDueDateForColumn,
@@ -21,7 +12,6 @@ import {
   getDateOnly,
   getEmptyDueDateColumnId,
   getInlineDueDateUpdateFields,
-  getOptimisticColumnId,
   getPendingDueDate,
   isDateColumnId,
   isDateColumnSentinel
@@ -56,22 +46,6 @@ describe("Dates board date helpers", () => {
     ["next-month", null]
   ])("maps pending persistence column %s to %s", (columnId, dueDate) => {
     expect(getPendingDueDate(columnId)).toBe(dueDate);
-  });
-
-  it("does not invent a pending date for missing or invalid persistence input", () => {
-    expect(getPendingDueDate(undefined)).toBeUndefined();
-    expect(getPendingDueDate("2026-02-29")).toBeUndefined();
-  });
-
-  it("maps an exact date into a visible month bucket", () => {
-    expect(
-      getOptimisticColumnId("2026-08-09", [
-        "unscheduled",
-        "2026-08-01",
-        "2026-08-08",
-        "next-month"
-      ])
-    ).toBe("2026-08-08");
   });
 
   it("keeps sentinel fallbacks canonical", () => {

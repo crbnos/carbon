@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   enableAuditLog,
@@ -13,8 +13,9 @@ import {
   syncAuditSubscriptions
 } from "@carbon/ee/audit.server";
 import { validator } from "@carbon/form";
+import { getLogger } from "@carbon/logger";
 import { Button, RecordOutlet, ScrollArea } from "@carbon/react";
-import { redirectExternal } from "@carbon/utils";
+import { redirectExternal } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { LuHistory } from "react-icons/lu";
@@ -30,22 +31,26 @@ import {
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
+const logger = getLogger("erp", "settings", "audit-logs");
+
 export const handle: Handle = {
   breadcrumb: msg`Audit Log`,
   to: path.to.auditLog
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { client, companyId } = await authorize(request, {
+    "settings.auditLogs": "View"
   });
 
-  // Check if audit log is enabled for this company
   let enabled = false;
   try {
     enabled = await isAuditLogEnabled(client, companyId);
-  } catch {
+  } catch (error) {
     // Table might not exist yet, that's ok
+    logger.warning("Failed to read whether the audit log is enabled", {
+      error
+    });
   }
 
   const serviceRole = getCarbonServiceRole();
@@ -54,13 +59,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // by default and cannot be turned off. Enable it on demand for any controlled
   // company that isn't already capturing. This is mandatory, not the viewer's
   // choice, so it runs as the service role: create_audit_log_table requires
-  // settings_update, and this loader only requires settings_view.
+  // Edit on Audit Logs, and this loader only requires View.
   if (CONTROLLED_ENVIRONMENT && !enabled) {
     try {
       await enableAuditLog(serviceRole, companyId);
       enabled = true;
-    } catch {
+    } catch (error) {
       // Best-effort; the write path degrades gracefully if it can't enable here.
+      logger.warning("Failed to enable the audit log", { companyId, error });
     }
   }
 
@@ -68,8 +74,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (enabled) {
     try {
       await syncAuditSubscriptions(client, companyId);
-    } catch {
+    } catch (error) {
       // Subscription sync failure is non-critical
+      logger.warning("Failed to sync audit log subscriptions", { error });
     }
   }
 
@@ -78,8 +85,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (enabled) {
     try {
       archives = await getAuditLogArchives(serviceRole, companyId);
-    } catch {
+    } catch (error) {
       // Archives table might not exist
+      logger.warning("Failed to load audit log archives", { error });
     }
   }
 
@@ -103,7 +111,7 @@ const auditLogForm = z.discriminatedUnion("action", [
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(auditLogForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   switch (input.data.action) {
     case "enable":
       return respond(

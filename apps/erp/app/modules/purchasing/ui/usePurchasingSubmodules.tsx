@@ -4,8 +4,10 @@
 
 import { useLingui } from "@lingui/react/macro";
 import {
+  LuClipboardList,
   LuContainer,
   LuFileText,
+  LuInbox,
   LuKeyRound,
   LuLayoutList,
   LuListTodo,
@@ -16,6 +18,7 @@ import {
 import { usePermissions } from "~/hooks";
 import { useSavedViews } from "~/hooks/useSavedViews";
 import type { AuthenticatedRouteGroup } from "~/types";
+import { visibleGroups } from "~/utils/nav";
 import { path } from "~/utils/path";
 
 export default function usePurchasingSubmodules() {
@@ -49,6 +52,21 @@ export default function usePurchasingSubmodules() {
           to: path.to.purchaseReturnOrders,
           icon: <LuUndo2 />,
           table: "purchaseReturnOrder"
+        }
+      ]
+    },
+    {
+      name: t`Requisitions`,
+      routes: [
+        {
+          name: t`Requisitions`,
+          to: path.to.purchaseRequisitions,
+          icon: <LuClipboardList />
+        },
+        {
+          name: t`My Requisitions`,
+          to: path.to.myPurchaseRequisitions,
+          icon: <LuInbox />
         }
       ]
     },
@@ -95,9 +113,13 @@ export default function usePurchasingSubmodules() {
       name: t`Configure`,
       routes: [
         {
+          name: t`Stages`,
+          to: path.to.supplierStages,
+          icon: <LuListTodo />
+        },
+        {
           name: t`Types`,
           to: path.to.supplierTypes,
-          role: "employee",
           icon: <LuStar />
         }
       ]
@@ -105,33 +127,9 @@ export default function usePurchasingSubmodules() {
   ];
 
   return {
-    groups: purchasingRoutes
-      .filter((group) => {
-        const filteredRoutes = group.routes.filter((route) => {
-          if (route.role) {
-            return permissions.is(route.role);
-          } else if (route.permission) {
-            return permissions.can("view", route.permission);
-          } else {
-            return true;
-          }
-        });
-
-        return filteredRoutes.length > 0;
-      })
-      .map((group) => ({
-        ...group,
-        routes: group.routes
-          .filter((route) => {
-            if (route.role) {
-              return permissions.is(route.role);
-            } else if (route.permission) {
-              return permissions.can("view", route.permission);
-            } else {
-              return true;
-            }
-          })
-          .map(addSavedViewsToRoutes)
-      }))
+    groups: visibleGroups(purchasingRoutes, permissions).map((group) => ({
+      ...group,
+      routes: group.routes.map(addSavedViewsToRoutes)
+    }))
   };
 }

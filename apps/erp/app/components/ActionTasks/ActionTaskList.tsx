@@ -29,10 +29,12 @@ type ActionTaskRow = {
   status: ActionTaskStatus;
 };
 
-// The shared action-task list shell used by Quality issues and Change Notices:
-// a collapsible card with a progress header, a drag-to-reorder list, and the
-// "Add Actions" template picker. Entity specifics — how a row renders and where
-// reorder/add post — are injected, so both surfaces share one implementation.
+/**
+ * The shared action-task list shell used by Quality issues and Change Notices:
+ * a collapsible card with a progress header, a drag-to-reorder list, and the
+ * "Add Actions" template picker. Entity specifics — how a row renders and where
+ * reorder/add post — are injected, so both surfaces share one implementation.
+ */
 export function ActionTaskList<T extends ActionTaskRow>({
   tasks,
   renderItem,

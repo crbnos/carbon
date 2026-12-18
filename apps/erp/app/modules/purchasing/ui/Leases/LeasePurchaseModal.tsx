@@ -15,7 +15,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher } from "react-router";
@@ -60,6 +60,7 @@ type LeasePurchaseModalProps = {
   offer: LeasePurchaseOffer;
   payments: LeasePayment[];
   schedule: LeaseScheduleLine[];
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -75,6 +76,7 @@ const LeasePurchaseModal = ({
   offer,
   payments,
   schedule,
+  open = true,
   onClose
 }: LeasePurchaseModalProps) => {
   const { t } = useLingui();
@@ -127,7 +129,7 @@ const LeasePurchaseModal = ({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -193,7 +195,7 @@ const LeasePurchaseModal = ({
                     <span className="text-xs font-medium text-muted-foreground">
                       <Trans>Purchase Price</Trans>
                     </span>
-                    <Money value={0} currencyCode={currencyCode} />
+                    <Money value={0} currency={currencyCode} />
                   </VStack>
                 </>
               ) : (
@@ -244,7 +246,7 @@ const LeasePurchaseModal = ({
             </Button>
             <Submit
               isDisabled={
-                !permissions.can("update", "purchasing") ||
+                !permissions.has({ "purchasing.leases": "Edit" }) ||
                 !exerciseDate ||
                 refusal !== null
               }

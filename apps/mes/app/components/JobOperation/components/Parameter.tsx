@@ -4,7 +4,7 @@
 
 import { cn, HStack } from "@carbon/react";
 import { LuActivity } from "react-icons/lu";
-import type { JobOperationParameter } from "~/services/types";
+import type { JobOperationParameter } from "#/services/types";
 
 export function ParametersListItem({
   parameter,

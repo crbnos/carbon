@@ -17,7 +17,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { LuCopy, LuKeySquare, LuLink } from "react-icons/lu";
 import { Await, Link, useParams } from "react-router";
 import { z } from "zod";
@@ -51,6 +51,8 @@ import {
   FileBadge,
   ItemDescription,
   SourcingTypeProperty,
+  ScrapReplacementProperty,
+  TaxableProperty,
   useIsComponentOfBuyAndMake
 } from "../Item";
 
@@ -96,6 +98,8 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
   // When `data` is injected (subassembly context), this hook won't match a
   // route and returns undefined — harmless, hooks must be called unconditionally.
   const routeDataFromRoute = useRouteData<{
+    taxable?: boolean;
+    operatorPicksScrapReplacement?: boolean;
     consumableSummary: ConsumableSummary;
     files: Promise<ItemFile[]>;
     supplierParts: SupplierPart[];
@@ -156,7 +160,16 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       toastServiceError(data);
     }
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
+  // A refused change leaves the tracking type select showing the refused
+  // value; a new key remounts it on the stored value. It has its own fetcher,
+  // so a refusal of another field never resets it.
+  const [trackingRefusals, setTrackingRefusals] = useState(0);
+  const trackingFetcher = useAction<typeof action>({
+    onError: (data) => {
+      toastServiceError(data);
+      setTrackingRefusals((count) => count + 1);
+    }
+  });
   const onUpdate = useCallback(
     (
       field:
@@ -169,6 +182,8 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
         | "itemPostingGroupId"
         | "consumableId"
         | "active"
+        | "taxable"
+        | "operatorPicksScrapReplacement"
         | "mpn"
         | "unitOfMeasureCode",
       value: string | null
@@ -178,16 +193,19 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       formData.append("items", itemId);
       formData.append("field", field);
       formData.append("value", value?.toString() ?? "");
-      fetcher.submit(formData, {
-        method: "post",
-        action: path.to.bulkUpdateItems
-      });
+      (field === "itemTrackingType" ? trackingFetcher : fetcher).submit(
+        formData,
+        {
+          method: "post",
+          action: path.to.bulkUpdateItems
+        }
+      );
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [itemId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateTags = useCallback(
     (value: string[]) => {
       const formData = new FormData();
@@ -205,10 +223,10 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.consumableSummary?.readableId]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateCustomFields = useCallback(
     (value: string) => {
       const formData = new FormData();
@@ -223,6 +241,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     [routeData?.consumableSummary?.readableId]
   );
 
@@ -356,7 +375,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
           id={itemId}
           table="item"
           value={assignee ?? ""}
-          isReadOnly={!permissions.can("update", "parts")}
+          isReadOnly={!permissions.has({ "parts.consumables": "Edit" })}
         />
       </VStack> */}
 
@@ -382,6 +401,7 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
       </ValidatedForm>
 
       <ValidatedForm
+        key={`itemTrackingType-${trackingRefusals}`}
         defaultValues={{
           itemTrackingType:
             routeData?.consumableSummary?.itemTrackingType ?? undefined
@@ -532,6 +552,18 @@ const ConsumableProperties = ({ data }: ConsumablePropertiesProps) => {
           }}
         />
       </ValidatedForm>
+      <TaxableProperty
+        itemId={itemId}
+        taxable={routeDataFromRoute?.taxable}
+        onChange={(value) => onUpdate("taxable", value)}
+      />
+      <ScrapReplacementProperty
+        itemId={itemId}
+        operatorPicksScrapReplacement={
+          routeDataFromRoute?.operatorPicksScrapReplacement
+        }
+        onChange={(value) => onUpdate("operatorPicksScrapReplacement", value)}
+      />
       {routeData?.consumableSummary?.replenishmentSystem?.includes("Buy") && (
         <ValidatedForm
           defaultValues={{

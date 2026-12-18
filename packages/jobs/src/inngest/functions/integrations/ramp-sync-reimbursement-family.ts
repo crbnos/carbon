@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  confirmSyncs,
   type RampClient,
   type RampReimbursement
 } from "@carbon/ee/ramp.server";
+import { getLogger } from "@carbon/logger";
 import { recordRampFamilyError } from "./ramp-sync-observability";
 import {
   isRampEntityInScope,
@@ -14,24 +14,29 @@ import {
 } from "./ramp-sync-policy";
 import { syncRampReimbursement } from "./ramp-sync-reimbursement";
 import {
+  confirmRampSyncs,
   type FailItem,
   type FamilyResult,
   getRampCurrencyDecimals,
   getRampExchangeRate,
   normalizeVerifiedMinorAmount,
   type RampSyncContext,
+  recordRampFamilyFailure,
   recordRampSyncFailures,
   reimbursementDeepLinkUrl,
+  resolveRampFamilyFailure,
   resolveRampSyncOperations,
   type SyncItem
 } from "./ramp-sync-shared";
+
+const logger = getLogger("jobs", "ramp-sync");
 
 export async function syncRampReimbursements(
   ctx: RampSyncContext,
   ramp: RampClient,
   entityId: string | undefined
 ): Promise<FamilyResult> {
-  const { client, companyId, metadata } = ctx;
+  const { companyId, metadata } = ctx;
   const result: FamilyResult = { created: 0, reconfirmed: 0, failed: 0 };
   if (!isRampInboundFamilyEnabled("reimbursements", metadata)) {
     return result;
@@ -67,7 +72,7 @@ export async function syncRampReimbursements(
             // There is deliberately no posting seam here. An imported spend
             // document lands Draft and is posted by a human once its coding has
             // been reviewed — see
-            // `.ai/specs/2026-09-23-editable-imported-spend-documents.md`.
+            // `.ai/specs/implemented/2026-09-23-editable-imported-spend-documents.md`.
             reimbursementDeepLinkUrl
           },
           reimbursement
@@ -76,30 +81,21 @@ export async function syncRampReimbursements(
         else failed.push(outcome.fail);
       }
     }
+    await resolveRampFamilyFailure(ctx, "reimbursements");
   } catch (familyError) {
-    console.error(
-      `[RAMP SYNC] ${companyId}: reimbursements drain failed`,
-      familyError
-    );
+    logger.error("Ramp reimbursements drain failed", {
+      companyId,
+      error: familyError
+    });
     recordRampFamilyError(result, familyError);
+    await recordRampFamilyFailure(ctx, "reimbursements", familyError);
   }
 
-  try {
-    await confirmSyncs(client, companyId, {
-      syncType: "REIMBURSEMENT_SYNC",
-      successful,
-      failed
-    });
-  } catch (confirmError) {
-    console.error(
-      `[RAMP SYNC] ${companyId}: REIMBURSEMENT_SYNC confirm failed`,
-      confirmError
-    );
-    result.confirmError =
-      confirmError instanceof Error
-        ? confirmError.message
-        : String(confirmError);
-  }
+  await confirmRampSyncs(ctx, result, {
+    syncType: "REIMBURSEMENT_SYNC",
+    successful,
+    failed
+  });
 
   result.created = successful.length;
   result.failed += failed.length;

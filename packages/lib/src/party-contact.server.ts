@@ -4,7 +4,6 @@
 
 import type { Database } from "@carbon/database";
 import { getLogger } from "@carbon/logger";
-import { unchecked } from "@carbon/utils";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   missingPartyFacts,
@@ -13,7 +12,7 @@ import {
   partyContactRequiredMessage
 } from "./party-contact";
 
-const logger = getLogger("erp", "party-contact");
+const logger = getLogger("lib", "party-contact");
 
 /**
  * Enforce the "party must have a reachable contact AND an identifiable
@@ -47,7 +46,7 @@ export async function checkPartyContactRequirement(
     .maybeSingle();
 
   if (settings.error || !settings.data) {
-    logger.warn("Party contact requirement skipped: settings unreadable", {
+    logger.warning("Party contact requirement skipped: settings unreadable", {
       companyId,
       kind: party.kind,
       partyId: party.id,
@@ -58,32 +57,41 @@ export async function checkPartyContactRequirement(
   const required = (settings.data as Record<string, unknown>)[settingColumn];
   if (required !== true) return null;
 
-  const isSupplier = party.kind === "supplier";
   // `supplierContact` / `customerContact` are the join rows; the email lives on
   // `contact`. Same shape for locations: the join row carries the address.
-  const contactTable = isSupplier ? "supplierContact" : "customerContact";
-  const locationTable = isSupplier ? "supplierLocation" : "customerLocation";
-  const partyColumn = isSupplier ? "supplierId" : "customerId";
-
-  const [contacts, locations] = await Promise.all([
-    client
-      .from(contactTable)
-      .select("contact(email)")
-      .eq(unchecked(partyColumn), party.id)
-      .eq("companyId", companyId),
-    client
-      .from(locationTable)
-      .select("address(countryCode, stateProvince)")
-      .eq(unchecked(partyColumn), party.id)
-      .eq("companyId", companyId)
-  ]);
+  const [contacts, locations] =
+    party.kind === "supplier"
+      ? await Promise.all([
+          client
+            .from("supplierContact")
+            .select("contact(email)")
+            .eq("supplierId", party.id)
+            .eq("companyId", companyId),
+          client
+            .from("supplierLocation")
+            .select("address(countryCode, stateProvince)")
+            .eq("supplierId", party.id)
+            .eq("companyId", companyId)
+        ])
+      : await Promise.all([
+          client
+            .from("customerContact")
+            .select("contact(email)")
+            .eq("customerId", party.id)
+            .eq("companyId", companyId),
+          client
+            .from("customerLocation")
+            .select("address(countryCode, stateProvince)")
+            .eq("customerId", party.id)
+            .eq("companyId", companyId)
+        ]);
 
   // Fail open PER READ, independently: a locations query that errored must not
   // be reported as "no location", but it must not suppress a genuinely missing
   // contact either. Skipping both halves on either error made one flaky query
   // hide the other half's real finding.
   if (contacts.error || locations.error) {
-    logger.warn("Party contact requirement partially skipped: read failed", {
+    logger.warning("Party contact requirement partially skipped: read failed", {
       companyId,
       kind: party.kind,
       partyId: party.id,
@@ -101,16 +109,15 @@ export async function checkPartyContactRequirement(
 
   if (!missing.contact && !missing.location) return null;
 
-  const table = isSupplier ? "supplier" : "customer";
   const named = await client
-    .from(table)
+    .from(party.kind)
     .select("name")
     .eq("id", party.id)
     .eq("companyId", companyId)
     .maybeSingle();
 
   if (named.error) {
-    logger.warn("Party contact requirement: party name unreadable", {
+    logger.warning("Party contact requirement: party name unreadable", {
       companyId,
       kind: party.kind,
       partyId: party.id,

@@ -17,14 +17,6 @@ import {
   waitForTranslations
 } from "./onshape-sync-element";
 
-// Import stubs: both packages open Redis or Supabase clients at import.
-vi.mock("@carbon/auth/client.server", () => ({}));
-vi.mock("@carbon/ee/onshape", () => ({
-  getOnshapeClient: vi.fn(),
-  OnshapeApiError: class extends Error {},
-  OnshapeAssetTooLargeError: class extends Error {}
-}));
-
 function base(
   overrides: Partial<SyncOnshapeElementInput> = {}
 ): SyncOnshapeElementInput {
@@ -255,7 +247,8 @@ describe("waitForTranslations", () => {
   }
 
   // Inngest, as far as the wait sees it: step ids are durable (a retry resumes
-  // by them), and every wait moves the clock on.
+  // by them), and every wait moves the clock on. Not `InngestTestEngine`: a
+  // mocked waitForEvent fails there under inngest 4 (inngest/inngest-js#1652).
   function inngest() {
     const log: string[] = [];
     const step: Pick<ElementSyncStep, "run" | "sleep" | "waitForEvent"> = {

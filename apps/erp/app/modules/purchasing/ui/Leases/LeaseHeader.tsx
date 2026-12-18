@@ -91,9 +91,10 @@ const LeaseHeader = ({
   const status = lease.status;
   const isDraft = status === "Draft";
   const isActive = status === "Active";
-  const canUpdate = permissions.can("update", "purchasing");
+  const canUpdate = permissions.has({ "purchasing.leases": "Edit" });
   // Invoicing drafts purchase invoices, so it needs the invoicing permission.
-  const canInvoice = canUpdate && permissions.can("create", "invoicing");
+  const canInvoice =
+    canUpdate && permissions.has({ "invoicing.purchaseInvoices": "Create" });
   // `create-lease-invoices` bills an Active lease and an ended one (its last
   // rows can come due after it ends); never a Draft or a Cancelled one.
   const isBillable = !isDraft && status !== "Cancelled";
@@ -186,7 +187,8 @@ const LeaseHeader = ({
                 <DropdownMenuItem
                   destructive
                   disabled={
-                    !isDraft || !permissions.can("delete", "purchasing")
+                    !isDraft ||
+                    !permissions.has({ "purchasing.leases": "Full" })
                   }
                   onClick={deleteDisclosure.onOpen}
                 >
@@ -195,7 +197,9 @@ const LeaseHeader = ({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <LeaseStatus status={status} />
+            <HStack role="group" aria-label={t`Status`}>
+              <LeaseStatus status={status} />
+            </HStack>
             {lease.classification && lease.classification !== "Mixed" && (
               <LesseeClassificationBadge value={lease.classification} />
             )}
@@ -294,8 +298,9 @@ const LeaseHeader = ({
         </HStack>
       </div>
 
-      {current && confirm.isOpen && (
+      {current && (
         <Confirm
+          isOpen={confirm.isOpen}
           action={current.action}
           title={current.title}
           text={current.text}
@@ -310,26 +315,23 @@ const LeaseHeader = ({
         </Confirm>
       )}
 
-      {modify.isOpen && (
-        <LeaseModifyModal
-          lease={lease}
-          lines={lines}
-          payments={payments}
-          schedule={schedule}
-          onClose={modify.onClose}
-        />
-      )}
+      <LeaseModifyModal
+        lease={lease}
+        lines={lines}
+        payments={payments}
+        schedule={schedule}
+        open={modify.isOpen}
+        onClose={modify.onClose}
+      />
 
-      {deleteDisclosure.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteLease(id)}
-          isOpen={deleteDisclosure.isOpen}
-          name={readableId}
-          text={t`Are you sure you want to delete ${readableId}? This cannot be undone.`}
-          onCancel={deleteDisclosure.onClose}
-          onSubmit={deleteDisclosure.onClose}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.deleteLease(id)}
+        isOpen={deleteDisclosure.isOpen}
+        name={readableId}
+        text={t`Are you sure you want to delete ${readableId}? This cannot be undone.`}
+        onCancel={deleteDisclosure.onClose}
+        onSubmit={deleteDisclosure.onClose}
+      />
     </>
   );
 };

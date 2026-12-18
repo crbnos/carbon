@@ -2,10 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate } from "@carbon/utils";
 import type { LineMergeToken, MergeToken } from "../../../template";
 import {
+  formatDocumentDate,
+  formatDocumentQuantity
+} from "../../../utils/formats";
+import {
   getLineDescriptionDetails,
+  getLinePartNumber,
   getLineSupplierPartId,
   getLineTotal,
   getPurchaseOrderDisplayId,
@@ -25,7 +29,7 @@ export function buildPurchaseOrderVars(
     | "company"
     | "currencyCode"
     | "approval"
-    | "locale"
+    | "formats"
     | "paymentTerms"
     | "accountsPayableBillingAddress"
     | "numberFormatter"
@@ -36,7 +40,7 @@ export function buildPurchaseOrderVars(
   const loc = data.purchaseOrderLocations;
   const money = (v: number) => data.numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   const shippingCost = po?.supplierShippingCost ?? 0;
   const subtotal = lines.reduce(
@@ -145,25 +149,43 @@ export function buildPurchaseOrderLineVars(
   rowNumber: number,
   data: Pick<
     PurchaseOrderData,
-    "purchaseOrder" | "numberFormatter" | "rateFormatter" | "locale"
+    | "purchaseOrder"
+    | "numberFormatter"
+    | "rateFormatter"
+    | "formats"
+    | "partNumberDisplayDraft"
   >
 ): Record<LineMergeToken<"purchaseOrder">, string> {
   const money = (v: number) => data.numberFormatter.format(v);
   const indirect = INDIRECT_TYPES.has(line.purchaseOrderLineType ?? "");
+  const isService = line.purchaseOrderLineType === "Service";
   const shipping = line.supplierShippingCost ?? 0;
+  // Null: a legacy line, which prints as before the display choice existed.
+  const display = data.partNumberDisplayDraft ?? line.partNumberDisplay;
   const common = {
-    "line.description": str(indirect ? line.description : line.itemReadableId),
+    "line.description": str(
+      indirect
+        ? line.description
+        : display
+          ? getLinePartNumber(line, display)
+          : line.itemReadableId
+    ),
     "line.details": indirect ? "" : str(getLineDescriptionDetails(line)),
-    // A Service line prints its description, so the number repeats only that.
+    // Our part number with its revision, whatever the title prints.
+    "line.itemId": str(line.itemReadableId),
+    // The supplier's number only where the title leaves it out: under a
+    // legacy line's item ID, and under a Service line's description unless
+    // the choice is our number only. A template that prints this row never
+    // prints the number twice.
     "line.supplierPartId":
-      !indirect || line.purchaseOrderLineType === "Service"
-        ? str(
-            getLineSupplierPartId(
-              line,
-              indirect ? line.description : line.itemReadableId
-            )
-          )
-        : "",
+      isService && display !== "Ours Only"
+        ? str(getLineSupplierPartId(line, line.description))
+        : !indirect && !display
+          ? str(getLineSupplierPartId(line, line.itemReadableId))
+          : "",
+    // The supplier's number, whatever the display choice.
+    "line.supplierPartNumber":
+      indirect && !isService ? "" : str(getLineSupplierPartId(line, null)),
     "line.operation":
       data.purchaseOrder.purchaseOrderType === "Outside Processing"
         ? str(line.jobOperationDescription)
@@ -189,15 +211,18 @@ export function buildPurchaseOrderLineVars(
   return {
     ...common,
     "line.number": String(rowNumber),
-    "line.quantity": str(line.purchaseQuantity),
+    "line.quantity": formatDocumentQuantity(
+      line.purchaseQuantity,
+      data.formats
+    ),
     "line.unit": str(line.purchaseUnitOfMeasureCode),
-    "line.requiredDate": formatDate(line.requiredDate, undefined, data.locale),
+    "line.requiredDate": formatDocumentDate(line.requiredDate, data.formats),
     "line.unitPrice": data.rateFormatter.format(line.supplierUnitPrice ?? 0),
     "line.netValue": money(
       (line.purchaseQuantity ?? 0) * (line.supplierUnitPrice ?? 0)
     ),
     "line.taxAmount": money(line.supplierTaxAmount ?? 0),
-    "line.taxPercent": str(formatTaxPercent(line.taxPercent, data.locale)),
+    "line.taxPercent": str(formatTaxPercent(line.taxPercent, data.formats)),
     "line.total": money(getLineTotal(line))
   };
 }

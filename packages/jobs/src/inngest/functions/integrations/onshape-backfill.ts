@@ -4,7 +4,13 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
-import { getOnshapeClient, getOnshapeIntegration } from "@carbon/ee/onshape";
+import {
+  getOnshapeClient,
+  getOnshapeIntegration,
+  isOnshapeAssetSyncOn,
+  type OnshapeRevision
+} from "@carbon/ee/onshape";
+import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { inngest } from "../../client";
@@ -22,6 +28,8 @@ import type {
   SyncOnshapeDrawingInput,
   SyncOnshapeElementInput
 } from "./onshape-sync-element";
+
+const logger = getLogger("jobs", "onshape-backfill");
 
 // Backfill / reconcile: pull released Onshape assets onto existing Carbon items.
 // Onshape-DRIVEN and LINK-ONLY, and call-light: enumerate the company's released
@@ -54,8 +62,10 @@ export interface OnshapeBackfillInput {
   pageLimit?: number; // revisions per page (default 50)
 }
 
-// One matched export+attach, produced by the page-match step and executed as
-// its own Inngest step.
+/**
+ * One matched export+attach, produced by the page-match step and executed as
+ * its own Inngest step.
+ */
 export interface OnshapeBackfillWorkItem {
   kind: "model" | "drawing";
   label: string; // for logs, e.g. "model PRT-002033 rev A"
@@ -81,22 +91,18 @@ export interface OnshapeBackfillPageResult {
 
 const MAX_CONSECUTIVE_FAILURES = 5;
 
-// Shared gate for the Onshape asset-sync jobs: run only when the integration is
-// active AND asset sync is enabled. One definition so the backfill and go-forward
-// gates can't silently drift apart.
+/**
+ * Shared gate for the Onshape asset-sync jobs: run only when the integration is
+ * active AND asset sync is enabled. One definition so the backfill and go-forward
+ * gates can't silently drift apart.
+ */
 export async function isOnshapeAssetSyncEnabled(
   carbon: CarbonClient,
   companyId: string
 ): Promise<boolean> {
   // Either Onshape connection — the public app or a Government private app.
   const integration = await getOnshapeIntegration(carbon, companyId);
-  const metadata = (integration.data?.metadata ?? {}) as Record<
-    string,
-    unknown
-  >;
-  return (
-    Boolean(integration.data?.active) && metadata.assetSyncEnabled === true
-  );
+  return isOnshapeAssetSyncOn(integration.data);
 }
 
 export async function resolveOnshapeCompanyId(
@@ -148,9 +154,11 @@ async function itemHasPdfDocument(
   return (docs.data?.length ?? 0) > 0;
 }
 
-// One page of the backfill: fetch a page of released revisions and match them to
-// Carbon items locally (no exports here — those run as per-item steps). Exported
-// so the Inngest function can run each page match as its own memoized step.
+/**
+ * One page of the backfill: fetch a page of released revisions and match them to
+ * Carbon items locally (no exports here — those run as per-item steps). Exported
+ * so the Inngest function can run each page match as its own memoized step.
+ */
 export async function matchOnshapeBackfillPage(
   carbon: CarbonClient,
   input: OnshapeBackfillInput & { onshapeCompanyId: string },
@@ -201,7 +209,16 @@ export async function matchOnshapeBackfillPage(
   if (revisions.length === 0) {
     return result;
   }
+  return matchBackfillRevisions(carbon, input, revisions, result);
+}
 
+/** A page's released revisions, each counted into `result` or added to its work. */
+export async function matchBackfillRevisions(
+  carbon: CarbonClient,
+  input: Pick<OnshapeBackfillInput, "companyId">,
+  revisions: OnshapeRevision[],
+  result: OnshapeBackfillPageResult
+): Promise<OnshapeBackfillPageResult> {
   // Match this page's MODEL revisions (part studios/assemblies) to Carbon items
   // in one query (local join). modelUploadId lets us skip already-synced models
   // without an Onshape call. Drawings are matched separately by shared number.
@@ -329,7 +346,7 @@ export async function matchOnshapeBackfillPage(
   return result;
 }
 
-// What a matched drawing exports: the `onshape-drawing-sync` run's input.
+/** What a matched drawing exports: the `onshape-drawing-sync` run's input. */
 export function backfillDrawingInput(
   input: Pick<OnshapeBackfillInput, "companyId" | "userId">,
   workItem: OnshapeBackfillWorkItem
@@ -346,7 +363,7 @@ export function backfillDrawingInput(
   };
 }
 
-// What a matched model exports: the `onshape-element-sync` run's input.
+/** What a matched model exports: the `onshape-element-sync` run's input. */
 export function backfillElementInput(
   input: Pick<OnshapeBackfillInput, "companyId" | "userId">,
   workItem: OnshapeBackfillWorkItem
@@ -393,9 +410,9 @@ export const onshapeBackfillFunction = inngest.createFunction(
     // One backfill per company at a time — stops a double-click (or a full run
     // overlapping an incremental reconcile) from racing on the "already synced"
     // check and double-exporting.
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/onshape-backfill" }
   },
-  { event: "carbon/onshape-backfill" },
   async ({ event, step }) => {
     const payload = OnshapeBackfillPayloadSchema.parse(event.data);
     const carbon = getCarbonServiceRole();
@@ -403,7 +420,7 @@ export const onshapeBackfillFunction = inngest.createFunction(
     // Gate check runs on every execution (not inside a step) so flipping the
     // toggle off also kills an in-flight retry.
     if (!(await isOnshapeAssetSyncEnabled(carbon, payload.companyId))) {
-      console.log("onshape-backfill: skipped (disabled or inactive)", {
+      logger.info("Onshape backfill skipped: sync disabled or inactive", {
         companyId: payload.companyId
       });
       return { skipped: true as const };
@@ -483,10 +500,11 @@ export const onshapeBackfillFunction = inngest.createFunction(
           // Every attached model is a RAW export. Its new row starts the
           // optimise that builds the viewer GLB and the thumbnail.
         } catch (syncError) {
-          console.error(
-            `onshape-backfill: ${workItem.label} failed`,
-            syncError
-          );
+          logger.error("Onshape backfill item failed", {
+            companyId: payload.companyId,
+            label: workItem.label,
+            error: syncError
+          });
           totals.failed++;
           consecutiveFailures++;
           if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {

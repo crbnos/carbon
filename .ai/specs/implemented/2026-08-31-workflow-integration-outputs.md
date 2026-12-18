@@ -11,14 +11,12 @@ An integration step can call a vendor but nobody can use the answer: its output 
 (Carbon's missing object type), makes the catalog generator derive real output types from a
 piece's own `outputSchema`, widens the **filter node** into a data node that can count /
 pick / project over those values, and gives the integration form **three tiers of field
-control** so a person sees a form worth filling in. Research:
-`.ai/research/activepieces-decisions.md` (decisions) and
-`.ai/research/activepieces-integration-findings.md` (evidence, incl. a four-platform survey).
+control** so a person sees a form worth filling in.
 
 ## Problem Statement
 
 v1 shipped integrations as their own node kind with a documented non-goal — mapping a piece's
-output schema (`.claude/rules/workflow-integrations.md`). Three consequences, all now blocking:
+output schema (`packages/jobs/src/workflows/docs/workflow-integrations.md`). Three consequences, all now blocking:
 
 1. **The answer is unusable.** "Get all Events" returns
    `{"body":{"items":[…]}}` as a single string. `walkPath` descends only through `entity`
@@ -488,6 +486,5 @@ in-memory types. `integrationConnection` and the vault RPCs are untouched.
 
 ## Changelog
 
-- 2026-08-31: Created. Design decisions carried from `.ai/research/activepieces-decisions.md`;
-  evidence from `.ai/research/activepieces-integration-findings.md` (four-platform survey plus
-  measurements across 12 pieces / 496 actions).
+- 2026-08-31: Created. Design decisions and evidence come from a four-platform survey plus
+  measurements across 12 pieces / 496 actions.

@@ -52,11 +52,13 @@ export type TrackedEntityBin = {
   quantity: number;
 };
 
-// The bin each tracked entity holds stock in, with its on-hand there. Unlike
-// `resolveTrackedEntityBin`, the unassigned bin (`null`) counts: a unit moved
-// into "no storage unit" must not resolve back to the named bin it left. An
-// entity with no positive bin is absent, so the caller decides what "no stock
-// anywhere" means.
+/**
+ * The bin each tracked entity holds stock in, with its on-hand there. Unlike
+ * `resolveTrackedEntityBin`, the unassigned bin (`null`) counts: a unit moved
+ * into "no storage unit" must not resolve back to the named bin it left. An
+ * entity with no positive bin is absent, so the caller decides what "no stock
+ * anywhere" means.
+ */
 export function resolveTrackedEntityBins(
   ledgers: BinLedgerRow[]
 ): Map<string, TrackedEntityBin> {

@@ -12,6 +12,9 @@ import type {
   ResolvedSection
 } from "../../../template";
 import type { Company, CompanySettings } from "../../../types";
+import type { DocumentFormats } from "../../../utils/formats";
+import type { PartNumberDisplay } from "../../../utils/part-number";
+import type { TaxSummaryEntry } from "../../../utils/tax-summary";
 
 export type QuoteCustomerDetails =
   Database["public"]["Views"]["quoteCustomerDetails"]["Row"] & {
@@ -33,7 +36,7 @@ export interface QuoteTotals {
 export interface QuoteData {
   company: Company;
   companySettings?: CompanySettings | null;
-  locale: string;
+  formats: DocumentFormats;
   quote: Database["public"]["Views"]["quotes"]["Row"];
   quoteLines: Database["public"]["Views"]["quoteLines"]["Row"][];
   quoteLinePrices: QuoteLinePrice[];
@@ -60,10 +63,17 @@ export interface QuoteData {
   vars: Record<string, string>;
   values: DocumentValues;
   headerOptions: HeaderOptions;
+  /** Tax per component and rate; printed in place of the tax row when two or more. */
+  taxSummary: TaxSummaryEntry[];
   /** The printed document title, from the template's document texts. */
   documentTitle: string;
   /** The printed document number, from the template's document texts. */
   documentNumber?: string;
+  /**
+   * The Edit document modal's unsaved display choice for every line, on a
+   * preview or download. Absent: each line prints its own choice.
+   */
+  partNumberDisplayDraft?: PartNumberDisplay;
 }
 
 export type BlockRenderer = (args: {

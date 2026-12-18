@@ -63,8 +63,8 @@ export default async function ApiIntroPage() {
       </P>
 
       <Warn title="You are outside the service layer">
-        Nothing here validates, recalculates, or posts. A write goes straight
-        to the table, so the values that depend on it — order totals, statuses,
+        Nothing here validates, recalculates, or posts. A write goes straight to
+        the table, so the values that depend on it — order totals, statuses,
         ledger entries — are not maintained for you. Use the{" "}
         <DocLink href="/api">Carbon API</DocLink> unless you know exactly what
         the table touches.
@@ -92,14 +92,18 @@ export default async function ApiIntroPage() {
           cols="1fr 1fr"
           cells={[
             "List / retrieve",
-            <>The <strong>view</strong> (plural, e.g. salesInvoices)</>,
+            <>
+              The <strong>view</strong> (plural, e.g. salesInvoices)
+            </>
           ]}
         />
         <Row
           cols="1fr 1fr"
           cells={[
             "Create / update / delete",
-            <>The <strong>table</strong> (singular, e.g. salesInvoice)</>,
+            <>
+              The <strong>table</strong> (singular, e.g. salesInvoice)
+            </>
           ]}
         />
       </Table>

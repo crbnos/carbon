@@ -11,8 +11,10 @@ import {
   type Signals
 } from "./overlay";
 
-// The single next thing to do — drives the guided "Next step" surface so the hub
-// points at one action instead of listing everything.
+/**
+ * The single next thing to do — drives the guided "Next step" surface so the hub
+ * points at one action instead of listing everything.
+ */
 export interface NextAction {
   gateKey: string;
   gateTitle: MessageDescriptor;

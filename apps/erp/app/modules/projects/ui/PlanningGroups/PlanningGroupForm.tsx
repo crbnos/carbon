@@ -52,6 +52,7 @@ type PlanningGroupFormProps = {
   stockProjects: { id: string; identifier: string | null; name: string }[];
   /** An existing group only: its member projects. */
   members?: PlanningGroupMember[];
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -63,6 +64,7 @@ const PlanningGroupForm = ({
   initialValues,
   stockProjects,
   members,
+  open = true,
   onClose
 }: PlanningGroupFormProps) => {
   const { t } = useLingui();
@@ -75,13 +77,13 @@ const PlanningGroupForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const canSave = isEditing
-    ? permissions.can("update", "projects")
-    : permissions.can("create", "projects");
+    ? permissions.has({ "projects.planningGroups": "Edit" })
+    : permissions.has({ "projects.planningGroups": "Create" });
 
   return (
     <ModalDrawerProvider type="drawer">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose();
         }}

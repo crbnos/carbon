@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Readable } from "node:stream";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { internalSupabaseUrl } from "@carbon/env";
 import { TEMP_STAGING_BUCKET } from "@carbon/files";
 import { getLogger } from "@carbon/logger";
 import { nanoid } from "nanoid";
@@ -27,8 +28,8 @@ const logger = getLogger("erp", "settings-backup-upload");
  *    staged object. Returns the folder name.
  */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, email } = await requirePermissions(request, {
-    update: "settings"
+  const { client, companyId, email } = await authorize(request, {
+    "settings.backups": "Edit"
   });
   if (!(await canManageBackups(client, companyId, email)))
     throw new Response("Not found", { status: 404 });
@@ -77,7 +78,7 @@ export async function action({ request }: ActionFunctionArgs) {
       // whole archive in memory.
       const signed = await staging.createSignedUrl(path, 60 * 60);
       if (signed.error) throw new Error(signed.error.message);
-      const res = await fetch(signed.data.signedUrl);
+      const res = await fetch(internalSupabaseUrl(signed.data.signedUrl));
       if (!res.ok || !res.body) {
         throw new Error(`Failed to read the uploaded archive (${res.status})`);
       }

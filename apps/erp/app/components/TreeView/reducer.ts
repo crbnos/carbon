@@ -583,10 +583,7 @@ export function reducer(state: TreeState, action: Action): TreeState {
       });
       return newState;
     }
-    default: {
-      assertNever(action);
-    }
+    default:
+      return assertNever(action);
   }
-
-  throw new Error(`Unhandled action type: ${(action as any).type}`);
 }

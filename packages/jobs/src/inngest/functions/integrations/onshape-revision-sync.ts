@@ -4,7 +4,8 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
-import { getOnshapeClient } from "@carbon/ee/onshape";
+import { getOnshapeClient, type OnshapeRevision } from "@carbon/ee/onshape";
+import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { inngest } from "../../client";
@@ -25,6 +26,8 @@ import {
   type SyncOnshapeDrawingInput,
   type SyncOnshapeElementInput
 } from "./onshape-sync-element";
+
+const logger = getLogger("jobs", "onshape-revision-sync");
 
 // Go-forward sync: one released Onshape revision ->
 // attach its CAD model to the matching Carbon item. LINK-ONLY (never creates
@@ -119,8 +122,19 @@ export async function resolveOnshapeRevision(
     input.partNumber,
     input.elementType
   );
-  const revisionList = revisions.items ?? [];
-  const matchingRevisions = revisionList.filter(
+  const picked = pickReleasedRevision(revisions.items ?? [], input);
+  if ("skippedReason" in picked) return { synced: false, ...picked };
+  return matchReleasedRevision(carbon, input, picked.revision);
+}
+
+/** The one released source the webhook named, or why there is none. */
+export function pickReleasedRevision(
+  revisions: OnshapeRevision[],
+  input: OnshapeRevisionSyncInput
+):
+  | { revision: OnshapeRevision }
+  | { skippedReason: "ambiguous-revision" | "revision-not-found" } {
+  const matchingRevisions = revisions.filter(
     (revision) =>
       !revision.isObsolete &&
       revision.documentId === input.documentId &&
@@ -131,13 +145,21 @@ export async function resolveOnshapeRevision(
       (!input.revisionId || revision.id === input.revisionId)
   );
   if (matchingRevisions.length > 1) {
-    return { synced: false, skippedReason: "ambiguous-revision" };
+    return { skippedReason: "ambiguous-revision" };
   }
-  const releasedRevision = matchingRevisions[0];
+  const [revision] = matchingRevisions;
+  return revision ? { revision } : { skippedReason: "revision-not-found" };
+}
 
-  if (!releasedRevision) {
-    return { synced: false, skippedReason: "revision-not-found" };
-  }
+/** What to do with a released revision: the Carbon item it goes onto, or why
+ *  it goes onto none. */
+export async function matchReleasedRevision(
+  carbon: CarbonClient,
+  input: OnshapeRevisionSyncInput,
+  releasedRevision: OnshapeRevision
+): Promise<
+  OnshapeRevisionSyncResult | OnshapeRevisionModel | OnshapeRevisionDrawing
+> {
   const revision = releasedRevision.revision;
 
   // DRAWING (elementType 2): released as its own DRW-xxxx element. Export it as a
@@ -271,9 +293,9 @@ export const onshapeRevisionSyncFunction = inngest.createFunction(
     retries: 3,
     idempotency: "event.data.messageId",
     // One in-flight sync per released element; different elements run in parallel.
-    concurrency: { key: "event.data.elementId", limit: 1 }
+    concurrency: { key: "event.data.elementId", limit: 1 },
+    triggers: { event: "carbon/onshape-revision-sync" }
   },
-  { event: "carbon/onshape-revision-sync" },
   async ({ event, step }) => {
     const payload = OnshapeRevisionSyncPayloadSchema.parse(event.data);
     const carbon = getCarbonServiceRole();
@@ -282,7 +304,7 @@ export const onshapeRevisionSyncFunction = inngest.createFunction(
     // asset sync on and the integration is active. Runs every execution so
     // flipping the toggle off also kills an in-flight retry.
     if (!(await isOnshapeAssetSyncEnabled(carbon, payload.companyId))) {
-      console.log("onshape-revision-sync: skipped (disabled or inactive)", {
+      logger.info("Onshape revision sync skipped: sync disabled or inactive", {
         companyId: payload.companyId,
         partNumber: payload.partNumber
       });

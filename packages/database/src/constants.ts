@@ -7,7 +7,7 @@
 // whole, with its sourcemap).
 export const Constants = {
   graphql_public: {
-    Enums: {},
+    Enums: {}
   },
   public: {
     Enums: {
@@ -15,7 +15,7 @@ export const Constants = {
         "Allowable",
         "Expressly Unallowable",
         "Mutually Agreed Unallowable",
-        "Directly Associated Unallowable",
+        "Directly Associated Unallowable"
       ],
       accountingPeriodStatus: ["Inactive", "Active"],
       accountType: [
@@ -29,6 +29,7 @@ export const Constants = {
         "Other Current Asset",
         "Other Asset",
         "Other Current Liability",
+        "Credit Card",
         "Long Term Liability",
         "Equity - No Close",
         "Equity - Close",
@@ -39,7 +40,7 @@ export const Constants = {
         "Other Income",
         "Other Expense",
         "Tax",
-        "Investments",
+        "Investments"
       ],
       approvalDocumentType: [
         "purchaseOrder",
@@ -47,6 +48,8 @@ export const Constants = {
         "supplier",
         "changeOrder",
         "projectChangeRequest",
+        "purchaseOrderForceDelete",
+        "documentForceDelete"
       ],
       approvalStatus: ["Pending", "Approved", "Rejected", "Cancelled"],
       assemblyInstructionStatus: ["Draft", "Published", "Archived"],
@@ -58,7 +61,7 @@ export const Constants = {
         "Version",
         "Revision",
         "Replacement Part",
-        "New Part",
+        "New Part"
       ],
       changeOrderStatus: [
         "Draft",
@@ -66,7 +69,7 @@ export const Constants = {
         "Engineering Complete",
         "Implementation",
         "Done",
-        "Cancelled",
+        "Cancelled"
       ],
       changeOrderTaskStatus: ["Pending", "In Progress", "Completed", "Skipped"],
       changeOrderTypeEnum: ["Engineering", "Manufacturing", "Documentation"],
@@ -78,7 +81,7 @@ export const Constants = {
         "boolean",
         "list",
         "date",
-        "material",
+        "material"
       ],
       contractAmendmentEffect: ["Change Date", "Next Period"],
       contractBillingAlignment: ["Anniversary", "Calendar"],
@@ -88,14 +91,14 @@ export const Constants = {
       contractBillingTiming: ["Advance", "Arrears"],
       contractFinancingMethod: [
         "Progress Payments",
-        "Performance-Based Payments",
+        "Performance-Based Payments"
       ],
       contractFinancingRequestStatus: [
         "Draft",
         "Submitted",
         "Approved",
         "Paid",
-        "Withdrawn",
+        "Withdrawn"
       ],
       contractInvoiceStatus: ["Planned", "Invoiced", "Billed Externally"],
       contractLedgerEntryType: [
@@ -103,7 +106,7 @@ export const Constants = {
         "Invoice",
         "Recognition",
         "Credit Memo",
-        "Void",
+        "Void"
       ],
       contractRateUnit: ["Day", "Week", "Month", "Quarter", "Year"],
       contractRenewal: ["Renew", "End"],
@@ -111,17 +114,19 @@ export const Constants = {
         "Daily",
         "Even Period",
         "Right to Invoice",
-        "Percent Complete",
+        "Percent Complete"
       ],
       contractRevenueStatus: ["Planned", "Recognized", "Recognized Externally"],
       contractRevenueType: ["One-time", "Recurring"],
+      correctionMeasurementCondition: ["Below Minimum", "Above Maximum"],
+      correctionReturnTo: ["Re-inspect", "Continue"],
       costLedgerType: [
         "Direct Cost",
         "Revaluation",
         "Rounding",
         "Indirect Cost",
         "Variance",
-        "Total",
+        "Total"
       ],
       customerAssetStatus: ["In Service", "At Depot", "Returned"],
       customerContractStatus: ["Draft", "Active", "Ended"],
@@ -130,25 +135,28 @@ export const Constants = {
         "Existing",
         "Expansion",
         "Reactivation",
-        "Contraction",
+        "Contraction"
       ],
       deadlineType: ["No Deadline", "ASAP", "Soft Deadline", "Hard Deadline"],
+      deliveryDateConstraint: ["Lead Time", "Stock", "Capacity"],
+      deliveryDateControl: ["None", "Lead Time", "Stock", "Capacity"],
+      deliveryDateStatus: ["Met", "Missed", "Pending"],
       demandForecastSourceType: [
         "Job Material",
         "Sales Order",
         "Demand Projection",
-        "Project Material",
+        "Project Material"
       ],
       demandSourceType: [
         "Sales Order",
         "Job Material",
         "Project Material",
-        "Project Borrow",
+        "Project Borrow"
       ],
       depreciationMethod: [
         "Straight Line",
         "Declining Balance",
-        "Units of Production",
+        "Units of Production"
       ],
       dimensionEntityType: [
         "Custom",
@@ -167,7 +175,7 @@ export const Constants = {
         "Item",
         "ScrapReason",
         "Project",
-        "ProjectElement",
+        "ProjectElement"
       ],
       disposalMethod: ["Sale", "Scrapping", "Transfer to Inventory"],
       disposition: [
@@ -182,13 +190,13 @@ export const Constants = {
         "Rework",
         "Scrap",
         "Use As Is",
-        "Return to Customer",
+        "Return to Customer"
       ],
       documentExtractionStatus: [
         "pending",
         "processing",
         "completed",
-        "failed",
+        "failed"
       ],
       documentExtractionType: ["purchaseInvoice", "salesRfq"],
       documentSourceType: [
@@ -214,7 +222,7 @@ export const Constants = {
         "Purchasing Request for Quote",
         "Supplier Quote",
         "Supplier",
-        "Customer",
+        "Customer"
       ],
       documentthreadtype: [
         "nonConformance",
@@ -224,7 +232,7 @@ export const Constants = {
         "purchaseOrder",
         "invoice",
         "receipt",
-        "shipment",
+        "shipment"
       ],
       documentTransactionType: [
         "Download",
@@ -232,7 +240,7 @@ export const Constants = {
         "Favorite",
         "Label",
         "Unfavorite",
-        "Upload",
+        "Upload"
       ],
       documentType: [
         "Archive",
@@ -245,7 +253,7 @@ export const Constants = {
         "Video",
         "Audio",
         "Other",
-        "Model",
+        "Model"
       ],
       earnedValueTechnique: [
         "0/100",
@@ -253,14 +261,14 @@ export const Constants = {
         "Percent Complete",
         "Milestone",
         "Level of Effort",
-        "Apportioned",
+        "Apportioned"
       ],
       elementOfCost: [
         "Labor",
         "Material",
         "Subcontract",
         "Other Direct",
-        "Travel",
+        "Travel"
       ],
       eliminationKind: ["IC Balance", "IC Revenue"],
       employeeTypeSystemType: ["Admin", "Console Operator"],
@@ -279,14 +287,14 @@ export const Constants = {
         "materialReceive",
         "quoteLine",
         "salesOrderLine",
-        "salesInvoiceLine",
+        "salesInvoiceLine"
       ],
       enforcementRuleTargetType: ["item", "workCenter"],
       externalLinkDocumentType: [
         "Quote",
         "SupplierQuote",
         "Customer",
-        "Non-Conformance Supplier",
+        "Non-Conformance Supplier"
       ],
       factor: [
         "Hours/Piece",
@@ -299,32 +307,38 @@ export const Constants = {
         "Pieces/Minute",
         "Seconds/Piece",
         "Total Hours",
-        "Total Minutes",
+        "Total Minutes"
       ],
       fixedAssetStatus: [
         "Draft",
         "Active",
         "Fully Depreciated",
         "Disposed",
-        "Under Construction",
+        "Under Construction"
       ],
       fixedAssetTransferSourceType: [
         "Inventory",
         "Job",
         "Construction in Progress",
-        "Manual",
+        "Manual"
       ],
       fixedAssetTransferType: [
         "Capitalization",
         "Return to Inventory",
-        "Cost Adjustment",
+        "Cost Adjustment"
       ],
       flsaStatus: ["Exempt", "Non-Exempt"],
+      forceDeleteDocumentType: [
+        "purchaseInvoice",
+        "salesInvoice",
+        "receipt",
+        "payment"
+      ],
       fulfillmentType: ["Inventory", "Job"],
       gaugeCalibrationStatus: [
         "Pending",
         "In-Calibration",
-        "Out-of-Calibration",
+        "Out-of-Calibration"
       ],
       gaugeRole: ["Master", "Standard"],
       gaugeStatus: ["Active", "Inactive"],
@@ -337,14 +351,14 @@ export const Constants = {
         "check",
         "scopeFlag",
         "productStep",
-        "fmt",
+        "fmt"
       ],
       implementationStatus: [
         "tailoring",
         "shared",
         "active",
         "complete",
-        "archived",
+        "archived"
       ],
       implementationTier: ["self_serve", "guided", "enterprise"],
       incoterm: [
@@ -358,7 +372,7 @@ export const Constants = {
         "CIF",
         "DAP",
         "DPU",
-        "DDP",
+        "DDP"
       ],
       indirectBaseType: [
         "Total Labor Dollars",
@@ -366,7 +380,7 @@ export const Constants = {
         "Direct Labor Hours",
         "Direct Material Dollars",
         "Total Cost Input",
-        "Value Added",
+        "Value Added"
       ],
       indirectPoolAccountRole: ["Cost", "Base"],
       indirectPoolType: [
@@ -374,14 +388,16 @@ export const Constants = {
         "Overhead",
         "Material Handling",
         "G&A",
-        "Service Center",
+        "Service Center"
       ],
       indirectRateType: ["Provisional", "Target", "Actual", "Final"],
+      inspectionDocumentStatus: ["Draft", "Active", "Archived"],
       inspectionDocumentUsage: ["Receipt"],
       inspectionLevel: ["I", "II", "III", "S1", "S2", "S3", "S4"],
+      inspectionResultVerdictSource: ["Caller", "Limits"],
       inspectionSampleStatusType: ["Pending", "Passed", "Failed"],
       inspectionSeverity: ["Normal", "Tightened", "Reduced"],
-      inspectionSourceDocument: ["Receipt", "Job Operation"],
+      inspectionSourceDocument: ["Receipt", "Job Operation", "Manual"],
       inspectionStatus: ["Pass", "Fail"],
       inspectionStatusType: [
         "Pending",
@@ -389,20 +405,23 @@ export const Constants = {
         "Passed",
         "Failed",
         "Partial",
+        "Cancelled"
       ],
       intercompanyEliminationRole: [
         "Control",
         "Revenue",
         "COGS",
-        "Capitalization",
+        "Capitalization"
       ],
       inventoryCountStatus: ["Draft", "Pending", "Posted"],
       invoiceAutomation: [
+        "Manual",
         "Draft Only",
         "Post",
         "Post and Email",
-        "Post and Send via Stripe",
+        "Post and Send via Stripe"
       ],
+      itemAutoCreateJobs: ["Off", "Create", "Create and release"],
       itemCostingMethod: ["Standard", "Average", "LIFO", "FIFO"],
       itemLedgerDocumentType: [
         "Sales Shipment",
@@ -437,7 +456,7 @@ export const Constants = {
         "Rental Agreement",
         "Project Issue",
         "Project Transfer",
-        "Service Job Consumption",
+        "Service Job Consumption"
       ],
       itemLedgerType: [
         "Purchase",
@@ -448,13 +467,13 @@ export const Constants = {
         "Consumption",
         "Output",
         "Assembly Consumption",
-        "Assembly Output",
+        "Assembly Output"
       ],
       itemReorderingPolicy: [
         "Manual Reorder",
         "Demand-Based Reorder",
         "Fixed Reorder Quantity",
-        "Maximum Quantity",
+        "Maximum Quantity"
       ],
       itemReplenishmentSystem: ["Buy", "Make", "Buy and Make"],
       itemRevisionStatus: ["Design", "Prototype", "Production", "Obsolete"],
@@ -462,7 +481,7 @@ export const Constants = {
         "Receipt",
         "Job Production",
         "Job Material",
-        "Shipment",
+        "Shipment"
       ],
       itemTrackingType: ["Inventory", "Non-Inventory", "Serial", "Batch"],
       itemType: [
@@ -471,8 +490,9 @@ export const Constants = {
         "Tool",
         "Service",
         "Consumable",
-        "Fixture",
+        "Fixture"
       ],
+      jobMaterialScrapReplacement: ["Shelf", "Water Spider"],
       jobOperationBatchStatus: ["Planned", "Active", "Completing", "Completed"],
       jobOperationStatus: [
         "Canceled",
@@ -481,7 +501,7 @@ export const Constants = {
         "Paused",
         "Ready",
         "Todo",
-        "Waiting",
+        "Waiting"
       ],
       jobStatus: [
         "Draft",
@@ -493,7 +513,7 @@ export const Constants = {
         "Overdue",
         "Due Today",
         "Planned",
-        "Closed",
+        "Closed"
       ],
       journalEntrySourceType: [
         "Manual",
@@ -535,14 +555,14 @@ export const Constants = {
         "Project Transfer",
         "Burden",
         "Project Close",
-        "Service Job",
+        "Service Job"
       ],
       journalEntryStatus: [
         "Draft",
         "Posted",
         "Reversed",
         "Provisional",
-        "Superseded",
+        "Superseded"
       ],
       journalLineDocumentType: [
         "Receipt",
@@ -583,7 +603,7 @@ export const Constants = {
         "Burden",
         "Project Close",
         "Service Job Consumption",
-        "Service Job",
+        "Service Job"
       ],
       kanbanLabelSize: ["letter", "label4x2", "label3x2"],
       kanbanOutput: ["label", "qrcode", "url"],
@@ -599,7 +619,7 @@ export const Constants = {
         "Expired",
         "Terminated",
         "Purchased",
-        "Cancelled",
+        "Cancelled"
       ],
       lesseeClassification: ["Operating", "Finance", "Short-Term"],
       lessorClassification: ["Rental", "Sale", "Financing"],
@@ -612,29 +632,30 @@ export const Constants = {
         "Assigned",
         "In Progress",
         "Completed",
-        "Cancelled",
+        "Cancelled"
       ],
       maintenanceFailureModeType: [
         "Maintenance",
         "Quality",
         "Operations",
-        "Other",
+        "Other"
       ],
       maintenanceFrequency: [
         "Daily",
         "Weekly",
         "Monthly",
         "Quarterly",
-        "Annual",
+        "Annual"
       ],
       maintenanceSeverity: [
         "Preventive",
         "Operator Performed",
         "Support Required",
-        "OEM Required",
+        "OEM Required"
       ],
       maintenanceSource: ["Scheduled", "Reactive", "Non-Conformance"],
       makeMethodStatus: ["Draft", "Active", "Archived"],
+      materialRequestStatus: ["Open", "Resolved", "Dismissed", "Cancelled"],
       memoDirection: ["Credit", "Debit"],
       memoStatus: ["Draft", "Posted", "Voided"],
       methodOperationOrder: ["After Previous", "With Previous"],
@@ -644,7 +665,7 @@ export const Constants = {
         "Queued",
         "Processing",
         "Success",
-        "Failed",
+        "Failed"
       ],
       module: [
         "Accounting",
@@ -665,7 +686,7 @@ export const Constants = {
         "Printing",
         "Workflows",
         "Projects",
-        "Service",
+        "Service"
       ],
       month: [
         "January",
@@ -679,7 +700,7 @@ export const Constants = {
         "September",
         "October",
         "November",
-        "December",
+        "December"
       ],
       nonConformanceApproval: ["MRB"],
       nonConformancePriority: ["Low", "Medium", "High", "Critical"],
@@ -690,22 +711,28 @@ export const Constants = {
         "Corrective",
         "Preventive",
         "Verification",
-        "Communication",
+        "Communication"
       ],
       nonConformanceTaskStatus: [
         "Pending",
         "In Progress",
         "Completed",
-        "Skipped",
+        "Skipped"
       ],
       oeeImpact: ["Down", "Planned", "Impact", "No Impact"],
       operationType: [
         "Process",
         "Assembly",
         "Inspection",
-        "Outside Processing",
+        "Outside Processing"
       ],
       parameterSource: ["Manual", "Sum", "Min", "Max", "Formula", "Item"],
+      partNumberDisplay: [
+        "Ours First",
+        "Theirs First",
+        "Theirs Only",
+        "Ours Only"
+      ],
       payableLineType: [
         "Comment",
         "G/L Account",
@@ -716,23 +743,27 @@ export const Constants = {
         "Service",
         "Consumable",
         "Fixture",
-        "Lease",
+        "Lease"
       ],
+      paymentRequestStatus: ["Planned", "Ready", "Sent", "Paid", "Cancelled"],
       paymentStatus: ["Draft", "Posted", "Voided"],
       paymentTermCalculationMethod: ["Net", "End of Month", "Day of Month"],
       paymentType: ["Receipt", "Disbursement"],
       performanceBasedPaymentEventType: ["Severable", "Cumulative"],
       periodCloseStatus: ["Open", "Locked", "Closed"],
       periodType: ["Week", "Day", "Month"],
+      permissionLevel: ["None", "View", "Create", "Edit", "Full"],
       pickingListLineStatus: ["Pending", "Picked", "Short", "Cancelled"],
       pickingListStatus: [
         "Draft",
         "In Progress",
         "Completed",
         "Cancelled",
-        "Partial",
+        "Partial"
       ],
       pickMethodSortMethod: ["Default", "FEFO", "FIFO", "LIFO"],
+      plannedOrderStatus: ["Planned", "Firm", "Converted"],
+      plannedOrderType: ["Make", "Buy", "Transfer"],
       planningActionStatus: ["Open", "Dismissed", "Actioned"],
       planningActionType: [
         "Order",
@@ -745,6 +776,7 @@ export const Constants = {
         "Release",
         "Transfer",
         "Borrow",
+        "Overdue"
       ],
       planningGroupExcessRule: ["Common Stock", "Exception Project"],
       planningGroupPriorityRule: ["Earliest Need", "Project Priority"],
@@ -760,17 +792,18 @@ export const Constants = {
         "List",
         "File",
         "Task",
-        "Inspection",
+        "Inspection"
       ],
       processAbilityPolicy: ["Warn", "Block"],
       productionEventType: ["Setup", "Labor", "Machine"],
       productionQuantityType: ["Rework", "Scrap", "Production"],
+      productionRecordStatus: ["Reviewed", "Confirmed", "Superseded"],
       projectBaselineSource: ["Manual", "Milestone", "Change Request"],
       projectBillableItemStatus: [
         "Unbilled",
         "On Hold",
         "Billed",
-        "Written Off",
+        "Written Off"
       ],
       projectBorrowStatus: ["Open", "Paid Back"],
       projectChangeOperation: ["Add", "Update", "Delete"],
@@ -780,14 +813,14 @@ export const Constants = {
         "Approved",
         "Rejected",
         "Applied",
-        "Cancelled",
+        "Cancelled"
       ],
       projectCostObjective: ["Direct", "IR&D", "B&P", "Indirect", "Commercial"],
       projectCostTreatment: [
         "Statistical",
         "Expense",
         "Capitalize",
-        "Contract",
+        "Contract"
       ],
       projectCostType: [
         "Material",
@@ -799,7 +832,7 @@ export const Constants = {
         "Other Direct",
         "Material Variance",
         "Payback Variance",
-        "Burden",
+        "Burden"
       ],
       projectElementLinkType: [
         "satisfies",
@@ -809,7 +842,7 @@ export const Constants = {
         "blocks",
         "precedes",
         "relates to",
-        "feeds",
+        "feeds"
       ],
       projectElementPriority: ["Urgent", "High", "Medium", "Low", "None"],
       projectElementType: [
@@ -818,7 +851,7 @@ export const Constants = {
         "Function",
         "Task",
         "Test Case",
-        "Parameter",
+        "Parameter"
       ],
       projectLayout: ["list", "board", "table", "tree", "timeline", "reader"],
       projectPegState: ["Soft", "Hard", "Manual"],
@@ -828,21 +861,21 @@ export const Constants = {
         "projectElementLink",
         "projectElementMaterial",
         "projectElementLabor",
-        "projectElementCost",
+        "projectElementCost"
       ],
       projectStateGroup: [
         "Backlog",
         "Unstarted",
         "Started",
         "Completed",
-        "Cancelled",
+        "Cancelled"
       ],
       projectStatus: [
         "Draft",
         "Released",
         "On Hold",
         "Technically Complete",
-        "Closed",
+        "Closed"
       ],
       projectStockTransferStatus: ["Draft", "Approved", "Posted", "Cancelled"],
       projectStockTransferType: ["Transfer", "Borrow", "Payback"],
@@ -855,7 +888,14 @@ export const Constants = {
         "Paid",
         "Partially Paid",
         "Overdue",
-        "Voided",
+        "Voided"
+      ],
+      purchaseOrderForceDeleteStatus: [
+        "Pending",
+        "Approving",
+        "Executed",
+        "Rejected",
+        "Cancelled"
       ],
       purchaseOrderLineType: [
         "Comment",
@@ -866,7 +906,7 @@ export const Constants = {
         "Tool",
         "Service",
         "Consumable",
-        "Fixture",
+        "Fixture"
       ],
       purchaseOrderStatus: [
         "Draft",
@@ -878,7 +918,7 @@ export const Constants = {
         "Completed",
         "Closed",
         "Planned",
-        "Needs Approval",
+        "Needs Approval"
       ],
       purchaseOrderTransactionType: [
         "Edit",
@@ -886,13 +926,14 @@ export const Constants = {
         "Unfavorite",
         "Approved",
         "Reject",
-        "Request Approval",
+        "Request Approval"
       ],
       purchaseOrderType: ["Purchase", "Return", "Outside Processing"],
       purchasePriceUpdateTiming: [
         "Purchase Invoice Post",
-        "Purchase Order Finalize",
+        "Purchase Order Finalize"
       ],
+      purchaseRequisitionStatus: ["Open", "Dismissed", "Cancelled"],
       purchaseReturnOrderStatus: ["Draft", "To Ship", "Completed", "Cancelled"],
       purchasingRfqStatus: ["Draft", "Requested", "Closed"],
       qualityDocumentStatus: ["Draft", "Active", "Archived"],
@@ -904,13 +945,22 @@ export const Constants = {
         "Partial",
         "Lost",
         "Cancelled",
-        "Expired",
+        "Expired"
       ],
       rdActivityRole: [
         "Direct Research",
         "Direct Supervision",
         "Direct Support",
-        "Not Qualified",
+        "Not Qualified"
+      ],
+      receiptInspectionStatus: [
+        "Not Required",
+        "Pending Inspection",
+        "Inspection In Progress",
+        "Inspection Passed",
+        "Inspection Failed",
+        "Partially Passed",
+        "Put Away"
       ],
       receiptSourceDocument: [
         "Sales Order",
@@ -923,7 +973,7 @@ export const Constants = {
         "Outbound Transfer",
         "Manufacturing Consumption",
         "Manufacturing Output",
-        "Rental Agreement",
+        "Rental Agreement"
       ],
       receiptStatus: ["Draft", "Pending", "Posted", "Voided"],
       reimbursementStatus: ["Draft", "Posted", "Voided"],
@@ -940,19 +990,19 @@ export const Constants = {
         "Performance",
         "Interface",
         "Environmental",
-        "Design Constraint",
+        "Design Constraint"
       ],
       requirementTargetOperator: ["≤", "≥", "=", "Range"],
       requirementVerificationMethod: [
         "Test",
         "Analysis",
         "Inspection",
-        "Demonstration",
+        "Demonstration"
       ],
       returnType: [
         "Return to Stock",
         "Return for Service",
-        "Return for Warranty",
+        "Return for Warranty"
       ],
       revenueScheduleStatus: ["Planned", "Posted"],
       revenueScheduleType: [
@@ -961,7 +1011,7 @@ export const Constants = {
         "Interest",
         "Amortization",
         "Cost Relief",
-        "Loss Provision",
+        "Loss Provision"
       ],
       riskRegisterType: ["Risk", "Opportunity"],
       riskSource: [
@@ -971,7 +1021,7 @@ export const Constants = {
         "Job",
         "Quote Line",
         "Supplier",
-        "Work Center",
+        "Work Center"
       ],
       riskStatus: ["Open", "In Review", "Mitigating", "Closed", "Accepted"],
       role: ["customer", "employee", "supplier"],
@@ -986,7 +1036,7 @@ export const Constants = {
         "Fixture",
         "Fixed Asset",
         "Rental",
-        "Labor",
+        "Labor"
       ],
       salesInvoiceStatus: [
         "Draft",
@@ -997,7 +1047,7 @@ export const Constants = {
         "Paid",
         "Partially Paid",
         "Overdue",
-        "Voided",
+        "Voided"
       ],
       salesOrderLineStatus: ["Ordered", "In Progress", "Completed"],
       salesOrderLineType: [
@@ -1008,7 +1058,7 @@ export const Constants = {
         "Service",
         "Consumable",
         "Fixture",
-        "Fixed Asset",
+        "Fixed Asset"
       ],
       salesOrderStatus: [
         "Draft",
@@ -1021,7 +1071,7 @@ export const Constants = {
         "Closed",
         "To Ship and Invoice",
         "To Ship",
-        "To Invoice",
+        "To Invoice"
       ],
       salesOrderTransactionType: [
         "Edit",
@@ -1029,14 +1079,14 @@ export const Constants = {
         "Unfavorite",
         "Approved",
         "Reject",
-        "Request Approval",
+        "Request Approval"
       ],
       salesReturnOrderStatus: [
         "Draft",
         "To Receive",
         "In Progress",
         "Completed",
-        "Cancelled",
+        "Cancelled"
       ],
       salesRfqStatus: ["Draft", "Ready for Quote", "Closed", "Quoted"],
       samplingPlanType: ["All", "First", "Percentage", "AQL"],
@@ -1053,7 +1103,7 @@ export const Constants = {
         "On Hold",
         "Completed",
         "Invoiced",
-        "Cancelled",
+        "Cancelled"
       ],
       serviceType: ["Internal", "External"],
       serviceWorkSite: ["Depot", "Customer Site"],
@@ -1069,7 +1119,7 @@ export const Constants = {
         "Inbound Transfer",
         "Outbound Transfer",
         "Rental Agreement",
-        "Customer Contract",
+        "Customer Contract"
       ],
       shipmentStatus: ["Draft", "Pending", "Posted", "Voided"],
       shippingCarrier: ["UPS", "FedEx", "USPS", "DHL", "Other"],
@@ -1080,7 +1130,7 @@ export const Constants = {
         "Consume First",
         "Prefer New",
         "Stock Only",
-        "No Stock",
+        "No Stock"
       ],
       supplierLedgerDocumentType: [
         "Payment",
@@ -1088,7 +1138,7 @@ export const Constants = {
         "Credit Memo",
         "Finance Charge Memo",
         "Reminder",
-        "Refund",
+        "Refund"
       ],
       supplierPartPriceSourceType: ["Quote", "Purchase Order", "Manual Entry"],
       supplierQuoteStatus: [
@@ -1096,13 +1146,13 @@ export const Constants = {
         "Expired",
         "Draft",
         "Declined",
-        "Cancelled",
+        "Cancelled"
       ],
       supplierStatusType: ["Active", "Inactive", "Pending", "Rejected"],
       supplySourceType: [
         "Purchase Order",
         "Production Order",
-        "Project Borrow",
+        "Project Borrow"
       ],
       syncOperationStatus: [
         "Pending",
@@ -1111,9 +1161,10 @@ export const Constants = {
         "Failed",
         "Warning",
         "Skipped",
-        "Excluded",
+        "Excluded"
       ],
       tableViewType: ["Public", "Private"],
+      taxCalculationType: ["Normal", "Reverse Charge"],
       taxDepreciationMethod: ["Straight Line", "Declining Balance", "MACRS"],
       taxExemptionReason: [
         "Resale",
@@ -1125,7 +1176,17 @@ export const Constants = {
         "Medical",
         "Educational",
         "Religious",
-        "Other",
+        "Other"
+      ],
+      taxLedgerSource: ["Sales", "Purchase"],
+      taxReportingCategory: [
+        "Standard",
+        "Reduced",
+        "Zero-Rated",
+        "Exempt",
+        "Reverse Charge",
+        "Export",
+        "Out of Scope"
       ],
       testCaseVerdict: ["Not Run", "Pass", "Fail", "Inconclusive"],
       timekeepingControls: ["Standard", "DCAA"],
@@ -1135,7 +1196,7 @@ export const Constants = {
         "Approved",
         "Posted",
         "Rejected",
-        "Pending Employee Review",
+        "Pending Employee Review"
       ],
       trackedEntityStatus: [
         "Available",
@@ -1143,7 +1204,7 @@ export const Constants = {
         "On Hold",
         "Consumed",
         "Rejected",
-        "Scrapped",
+        "Scrapped"
       ],
       trackingSource: ["Purchased", "Manufactured"],
       trainingFrequency: ["Once", "Quarterly", "Annual"],
@@ -1152,7 +1213,7 @@ export const Constants = {
         "TrueFalse",
         "MultipleAnswers",
         "MatchingPairs",
-        "Numerical",
+        "Numerical"
       ],
       trainingStatus: ["Draft", "Active", "Archived"],
       trainingType: ["Mandatory", "Optional"],
@@ -1162,13 +1223,14 @@ export const Constants = {
         "To Ship",
         "To Receive",
         "Completed",
-        "Cancelled",
+        "Cancelled"
       ],
-    },
+      weekStartDay: ["Sunday", "Monday"]
+    }
   },
   storage: {
     Enums: {
-      buckettype: ["STANDARD", "ANALYTICS", "VECTOR"],
-    },
-  },
-} as const
+      buckettype: ["STANDARD", "ANALYTICS", "VECTOR"]
+    }
+  }
+} as const;

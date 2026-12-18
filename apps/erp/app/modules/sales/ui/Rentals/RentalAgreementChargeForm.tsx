@@ -15,8 +15,9 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useState } from "react";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
 import {
@@ -24,9 +25,12 @@ import {
   DatePicker,
   Input,
   Number,
+  NumberControlled,
   Select,
-  Submit
+  Submit,
+  TaxCode
 } from "~/components/Form";
+import { useTaxCodeRateOn } from "~/components/Form/RecoverableTax";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
 import { rentalAgreementChargeValidator } from "../../sales.models";
 
@@ -38,6 +42,7 @@ type RentalAgreementChargeFormProps = {
   /** Where the form posts when it is opened from a page rather than as its
    *  own route; it then also closes on submit. */
   action?: string;
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -46,17 +51,22 @@ const RentalAgreementChargeForm = ({
   currencyCode,
   lineOptions,
   action,
+  open = true,
   onClose
 }: RentalAgreementChargeFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher<{}>();
   const currencyDecimals = useCurrencyDecimals(currencyCode);
+  const [taxPercent, setTaxPercent] = useState(initialValues.taxPercent ?? 0);
+  // A picked code's rate on the charge's date, not today's.
+  const [chargeDate, setChargeDate] = useState(initialValues.chargeDate);
+  const taxCodeRateOn = useTaxCodeRateOn(chargeDate);
 
   return (
     <ModalDrawerProvider type="modal">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
@@ -89,7 +99,13 @@ const RentalAgreementChargeForm = ({
                   label={t`Unit`}
                   options={lineOptions}
                 />
-                <DatePicker name="chargeDate" label={t`Charge Date`} />
+                <DatePicker
+                  name="chargeDate"
+                  label={t`Charge Date`}
+                  onChange={(date) => {
+                    if (date) setChargeDate(date);
+                  }}
+                />
                 <Input name="description" label={t`Description`} />
                 <Number
                   name="amount"
@@ -100,9 +116,19 @@ const RentalAgreementChargeForm = ({
                     currencyDecimals
                   )}
                 />
-                <Number
+                <TaxCode
+                  name="taxCodeId"
+                  label={t`Tax Code`}
+                  onChange={(option) => {
+                    if (option)
+                      setTaxPercent(taxCodeRateOn(option.value) ?? option.rate);
+                  }}
+                />
+                <NumberControlled
                   name="taxPercent"
                   label={t`Tax Percent`}
+                  value={taxPercent}
+                  onChange={setTaxPercent}
                   minValue={0}
                   maxValue={1}
                   step={INPUT_STEP.percent}
@@ -117,7 +143,11 @@ const RentalAgreementChargeForm = ({
             </ModalDrawerBody>
             <ModalDrawerFooter>
               <HStack>
-                <Submit isDisabled={!permissions.can("create", "sales")}>
+                <Submit
+                  isDisabled={
+                    !permissions.has({ "sales.rentalAgreements": "Create" })
+                  }
+                >
                   <Trans>Save</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={onClose}>

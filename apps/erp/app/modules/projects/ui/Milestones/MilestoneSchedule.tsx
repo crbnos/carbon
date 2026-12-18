@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { RoundingMode, round } from "@carbon/database/precision";
 import {
   Button,
   cn,
@@ -26,7 +27,7 @@ import {
   TabsTrigger,
   useDisclosure
 } from "@carbon/react";
-import { formatDate, RoundingMode, round } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
@@ -49,12 +50,14 @@ import { useFetcher, useSearchParams } from "react-router";
 import { ReadOnlyField, ReadOnlyFields } from "~/components";
 import Empty from "~/components/Empty";
 import Confirm from "~/components/Modals/Confirm/Confirm";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
-  useQuantityFormatter
+  useQuantityFormatter,
+  useBaseCurrency
 } from "~/hooks";
+import { useDrawerItem } from "~/hooks/useDrawerItem";
 import type {
   BurnPoint,
   MilestoneGroup,
@@ -171,10 +174,11 @@ export default function MilestoneSchedule({
   const { t } = useLingui();
   const { locale } = useLocale();
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "projects") && !isDisabled;
+  const canUpdate =
+    permissions.has({ "projects.projects": "Edit" }) && !isDisabled;
   const fetcher = useFetcher();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [editing, setEditing] = useState<EditingMilestone | null>(null);
+  const editing = useDrawerItem<EditingMilestone>();
   const [deleting, setDeleting] = useState<Milestone | null>(null);
   const deleteDisclosure = useDisclosure();
   const [descending, setDescending] = useState(false);
@@ -293,7 +297,7 @@ export default function MilestoneSchedule({
       { method: "post", action }
     );
   const edit = (milestone: Milestone) =>
-    setEditing({
+    editing.open({
       id: milestone.id,
       name: milestone.name,
       startDate: milestone.startDate ?? undefined,
@@ -305,6 +309,13 @@ export default function MilestoneSchedule({
   };
 
   const open = milestones.find((m) => m.id === selected?.milestoneId) ?? null;
+  const [drawer, setDrawer] = useState<{
+    milestone: Milestone;
+    burn: typeof selected;
+  } | null>(null);
+  if (open && (drawer?.milestone !== open || drawer.burn !== selected)) {
+    setDrawer({ milestone: open, burn: selected });
+  }
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
@@ -340,7 +351,7 @@ export default function MilestoneSchedule({
         <Button
           leftIcon={<LuPlus />}
           isDisabled={!canUpdate}
-          onClick={() => setEditing({ name: "" })}
+          onClick={() => editing.open({ name: "" })}
         >
           <Trans>New Milestone</Trans>
         </Button>
@@ -567,49 +578,48 @@ export default function MilestoneSchedule({
         </div>
       )}
 
-      {open && (
+      {drawer && (
         <MilestoneDrawer
-          milestone={open}
-          statusLabel={groupLabels[open.group]}
+          open={open !== null}
+          milestone={drawer.milestone}
+          statusLabel={groupLabels[drawer.milestone.group]}
           burn={
-            selected ? (
+            drawer.burn ? (
               <MilestoneBurnChart
-                series={selected.series}
-                plannedHours={selected.plannedHours}
+                series={drawer.burn.series}
+                plannedHours={drawer.burn.plannedHours}
                 today={today}
               />
             ) : null
           }
           canUpdate={canUpdate}
           onClose={() => onSelect(null)}
-          onEdit={() => edit(open)}
-          onComplete={(completed) => setCompleted(open, completed)}
-          onDelete={() => askDelete(open)}
+          onEdit={() => edit(drawer.milestone)}
+          onComplete={(completed) => setCompleted(drawer.milestone, completed)}
+          onDelete={() => askDelete(drawer.milestone)}
         />
       )}
 
-      {editing && (
+      {editing.item && (
         <MilestoneForm
+          open={editing.isOpen}
           action={action}
-          initialValues={editing}
-          onClose={() => setEditing(null)}
+          initialValues={editing.item}
+          onClose={editing.close}
         />
       )}
 
-      {deleteDisclosure.isOpen && deleting && (
+      {deleting && (
         <Confirm
           action={action}
+          isOpen={deleteDisclosure.isOpen}
           title={t`Delete ${deleting.name}`}
           text={t`Delete the milestone ${deleting.name}? Its elements stay, without a milestone.`}
           confirmText={t`Delete`}
           confirmVariant="destructive"
-          onCancel={() => {
-            deleteDisclosure.onClose();
-            setDeleting(null);
-          }}
+          onCancel={deleteDisclosure.onClose}
           onSubmit={() => {
             deleteDisclosure.onClose();
-            setDeleting(null);
             if (deleting.id === open?.id) onSelect(null);
           }}
         >
@@ -623,6 +633,7 @@ export default function MilestoneSchedule({
 
 /** One milestone's details: status, dates, progress, hours, cost, burn and actions. */
 function MilestoneDrawer({
+  open,
   milestone,
   statusLabel,
   burn,
@@ -632,6 +643,7 @@ function MilestoneDrawer({
   onComplete,
   onDelete
 }: {
+  open: boolean;
   milestone: Milestone;
   statusLabel: string;
   burn: ReactNode;
@@ -642,14 +654,14 @@ function MilestoneDrawer({
   onDelete: () => void;
 }) {
   const { t } = useLingui();
-  const formatMoney = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
   const { formatDate } = useDateFormatter();
   const isCompleted = milestone.group === "Completed";
 
   return (
     <Drawer
-      open
+      open={open}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
@@ -707,10 +719,13 @@ function MilestoneDrawer({
                       "text-red-500"
                   )}
                 >
-                  {formatMoney.format(milestone.actualCost)} /{" "}
-                  {milestone.budget > 0
-                    ? formatMoney.format(milestone.budget)
-                    : "—"}
+                  <Money value={milestone.actualCost} currency={baseCurrency} />{" "}
+                  /{" "}
+                  {milestone.budget > 0 ? (
+                    <Money value={milestone.budget} currency={baseCurrency} />
+                  ) : (
+                    "—"
+                  )}
                 </span>
               </ReadOnlyField>
             </ReadOnlyFields>

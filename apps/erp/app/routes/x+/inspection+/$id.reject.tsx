@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -20,20 +21,26 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(reject).request(args, { params: ["id"] });
   if ("invalid" in input) return input.invalid;
   const { id } = input.params;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.quality.rejectInspection({
     id,
     nonConformanceTypeId: input.data.nonConformanceTypeId,
     createNcr: input.data.createNcr !== "false",
     reason: input.data.reason
   });
-  if (result.error || !result.data.issueId) {
+  if (result.error) return result;
+  if (!result.data.issueId) {
     return respond(args.request, result).redirect(path.to.inspection(id), {
       message: "Lot rejected"
     });
   }
   return respond(args.request, result).redirect(
     path.to.issue(result.data.issueId),
-    { message: "Lot rejected — NCR opened" }
+    {
+      message:
+        "ncrOpened" in result.data
+          ? "Lot rejected — NCR opened"
+          : "Lot rejected"
+    }
   );
 }

@@ -83,7 +83,6 @@ export default function SalesRFQExplorer() {
   };
 
   const onDeleteCancel = () => {
-    setDeleteLine(null);
     deleteLineDisclosure.onClose();
   };
 
@@ -122,7 +121,9 @@ export default function SalesRFQExplorer() {
   const lines = Array.from(linesByCustomerPartId.values());
 
   const canReorder =
-    !isDisabled && permissions.can("update", "sales") && realLines.length > 1;
+    !isDisabled &&
+    permissions.has({ "sales.rfqs": "Edit" }) &&
+    realLines.length > 1;
 
   const editMode = useLineOrderEditMode<SalesRFQLine>({
     actionPath: path.to.salesRfqLineOrder(rfqId),
@@ -202,7 +203,7 @@ export default function SalesRFQExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.can("update", "sales") && (
+              {permissions.has({ "sales.rfqs": "Edit" }) && (
                 <Button
                   leftIcon={<LuCirclePlus />}
                   isDisabled={isDisabled}
@@ -228,7 +229,9 @@ export default function SalesRFQExplorer() {
               <Button
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
-                isDisabled={isDisabled || !permissions.can("update", "sales")}
+                isDisabled={
+                  isDisabled || !permissions.has({ "sales.rfqs": "Edit" })
+                }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
                 onClick={newSalesRFQLineDisclosure.onOpen}
@@ -248,23 +251,28 @@ export default function SalesRFQExplorer() {
           )}
         </div>
       </VStack>
-      {newSalesRFQLineDisclosure.isOpen && (
+      {newSalesRFQLineDisclosure.openCount > 0 && (
         <SalesRFQLineForm
+          key={newSalesRFQLineDisclosure.openCount}
+          open={newSalesRFQLineDisclosure.isOpen}
           initialValues={salesRfqLineInitialValues}
           type="modal"
           onClose={newSalesRFQLineDisclosure.onClose}
         />
       )}
-      {deleteLineDisclosure.isOpen && (
-        <DeleteSalesRFQLine line={deleteLine!} onCancel={onDeleteCancel} />
-      )}
-      {mapLinesDisclosure.isOpen && (
-        <MapExtractedLinesModal
-          rfqId={rfqId}
-          customerId={salesRfqData?.rfqSummary?.customerId ?? undefined}
-          onClose={mapLinesDisclosure.onClose}
+      {deleteLine && (
+        <DeleteSalesRFQLine
+          isOpen={deleteLineDisclosure.isOpen}
+          line={deleteLine}
+          onCancel={onDeleteCancel}
         />
       )}
+      <MapExtractedLinesModal
+        rfqId={rfqId}
+        customerId={salesRfqData?.rfqSummary?.customerId ?? undefined}
+        open={mapLinesDisclosure.isOpen}
+        onClose={mapLinesDisclosure.onClose}
+      />
     </div>
   );
 }
@@ -428,7 +436,9 @@ function SalesRFQLineItem({
               <DropdownMenuItem
                 shortcut={MENU_ITEM_SHORTCUTS.delete}
                 destructive
-                disabled={isDisabled || !permissions.can("update", "sales")}
+                disabled={
+                  isDisabled || !permissions.has({ "sales.rfqs": "Full" })
+                }
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(line);

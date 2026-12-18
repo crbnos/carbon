@@ -51,7 +51,7 @@ export const attachments = {
   contact: { before: ["sync_contact_to_parent"], events: true },
   customField: { statement: ["broadcast_table_changes"] },
   customer: {
-    before: ["sync_update_customer_type_group"],
+    before: ["check_row_identity_change", "sync_update_customer_type_group"],
     after: [
       "sync_create_customer_entries",
       "sync_create_customer_org_group",
@@ -77,7 +77,10 @@ export const attachments = {
   customerShipping: { events: true },
   customerTax: { events: true },
   customerType: {
-    before: ["sync_update_customer_type_group_name"],
+    before: [
+      "check_row_identity_change",
+      "sync_update_customer_type_group_name"
+    ],
     after: ["sync_create_customer_type_group"],
     events: true,
     statement: ["broadcast_reference_changes"]
@@ -92,25 +95,36 @@ export const attachments = {
   documentExtraction: { statement: ["broadcast_table_changes"] },
   documentTemplate: { statement: ["broadcast_table_changes"] },
   employee: {
-    before: ["sync_update_employee_type_membership"],
+    before: [
+      "check_employee_type_change",
+      "sync_update_employee_type_membership"
+    ],
     after: ["sync_add_employee_to_type_group"],
     events: true,
     statement: ["broadcast_table_changes", "log_table_changes"]
   },
   employeeJob: { events: true },
   employeeType: {
-    before: ["sync_update_employee_type_group"],
+    before: [
+      "check_employee_type_system_type",
+      "sync_update_employee_type_group"
+    ],
     after: ["sync_create_employee_type_group"],
     events: true
   },
   fixedAsset: { after: ["sync_advance_document_sequence"], events: true },
   gauge: { after: ["sync_advance_document_sequence"], events: true },
   gaugeCalibrationRecord: { events: true },
+  group: { before: ["check_group_system_flags"] },
   implementationCheckState: { statement: ["broadcast_table_changes"] },
   implementationFieldValue: { statement: ["broadcast_table_changes"] },
   implementationHub: { statement: ["broadcast_table_changes"] },
   implementationRow: { statement: ["broadcast_table_changes"] },
-  inspection: { statement: ["broadcast_table_changes"] },
+  inspection: {
+    before: ["check_inspection_lot_release"],
+    after: ["sync_receipt_inspection_status"],
+    statement: ["broadcast_table_changes"]
+  },
   inspectionSample: { statement: ["broadcast_table_changes"] },
   inventoryCount: {
     after: ["sync_advance_document_sequence"],
@@ -119,9 +133,14 @@ export const attachments = {
   },
   inventoryCountLine: { events: true, statement: ["broadcast_table_changes"] },
   invite: { events: true },
-  invoiceSettlement: { events: true, statement: ["broadcast_table_changes"] },
+  invoiceSettlement: {
+    before: ["prevent_invalid_deposit_refund"],
+    events: true,
+    statement: ["broadcast_table_changes"]
+  },
   itarCertification: { events: true },
   item: {
+    before: ["check_item_inspection_hold"],
     after: [
       "sync_create_item_related_records",
       "sync_create_make_method_related_records",
@@ -131,7 +150,8 @@ export const attachments = {
     statement: [
       "broadcast_table_changes",
       "log_table_changes",
-      "queue_pmi_inspection_plans"
+      "queue_pmi_inspection_plans",
+      "sync_item_tracking_type_change"
     ]
   },
   itemCost: { events: true },
@@ -139,6 +159,7 @@ export const attachments = {
     statement: [
       "apply_item_stock_quantities",
       "broadcast_table_changes",
+      "check_inspection_hold",
       "queue_kanban_level_checks"
     ]
   },
@@ -159,7 +180,8 @@ export const attachments = {
     after: [
       "sync_insert_job_make_method",
       "sync_job_recompute_service_line",
-      "sync_advance_document_sequence"
+      "sync_advance_document_sequence",
+      "sync_job_pause_history"
     ],
     events: true,
     statement: ["broadcast_table_changes"]
@@ -191,6 +213,8 @@ export const attachments = {
     events: true,
     statement: ["broadcast_table_changes"]
   },
+  // The shop floor's next-job gate: un-releasing a batch moves the queue on.
+  jobOperationBatch: { statement: ["broadcast_table_changes"] },
   jobOperationDependency: {
     after: ["sync_set_initial_dependency_status"],
     events: true
@@ -209,6 +233,7 @@ export const attachments = {
   journalLine: { events: true },
   lease: { after: ["sync_advance_document_sequence"], events: true },
   location: {
+    before: ["check_location_goods_in_storage_units"],
     after: ["sync_create_location_related_records"],
     events: true,
     statement: ["broadcast_reference_changes"]
@@ -228,8 +253,10 @@ export const attachments = {
   makeMethod: { events: true },
   material: { statement: ["broadcast_table_changes"] },
   materialForm: { statement: ["broadcast_table_changes"] },
+  materialRequest: { events: true, statement: ["broadcast_table_changes"] },
   materialSubstance: { statement: ["broadcast_table_changes"] },
   materialType: { statement: ["broadcast_reference_changes"] },
+  membership: { before: ["check_membership_system_group"] },
   memo: { after: ["sync_advance_document_sequence"], events: true },
   methodMaterial: {
     before: ["sync_check_method_material_self_reference"],
@@ -245,7 +272,8 @@ export const attachments = {
     ]
   },
   nonConformance: {
-    after: ["sync_advance_document_sequence"],
+    before: ["check_nonconformance_inspection_release"],
+    after: ["sync_advance_document_sequence", "sync_receipt_inspection_status"],
     events: true,
     statement: ["broadcast_table_changes"]
   },
@@ -255,6 +283,10 @@ export const attachments = {
   },
   nonConformanceApprovalTask: { events: true },
   nonConformanceItem: { events: true, statement: ["broadcast_table_changes"] },
+  nonConformanceInspection: {
+    before: ["check_nonconformance_inspection_link"],
+    after: ["sync_receipt_inspection_status"]
+  },
   nonConformanceRequiredAction: {
     before: ["sync_protect_system_required_actions"],
     events: true
@@ -267,6 +299,7 @@ export const attachments = {
   notification: { statement: ["broadcast_user_changes"] },
   part: { statement: ["broadcast_table_changes"] },
   payment: {
+    before: ["prevent_invalid_deposit_refund"],
     after: ["sync_advance_document_sequence"],
     events: true,
     statement: ["broadcast_table_changes"]
@@ -296,6 +329,7 @@ export const attachments = {
     events: true,
     statement: ["broadcast_table_changes"]
   },
+  productionRecord: { before: ["check_production_record_lock"] },
   // The audit log's "Billable Item" entity: billing review (hold, release,
   // write off, edit price) reaches it only through these event triggers.
   projectBillableItem: { events: true },
@@ -313,6 +347,7 @@ export const attachments = {
     statement: ["broadcast_table_changes"]
   },
   purchaseOrder: {
+    before: ["prevent_prepaid_purchase_order_deletion"],
     after: ["sync_advance_document_sequence"],
     events: true,
     statement: ["broadcast_table_changes"]
@@ -374,7 +409,10 @@ export const attachments = {
     statement: ["broadcast_table_changes"]
   },
   salesInvoiceLine: { events: true, statement: ["broadcast_table_changes"] },
-  salesInvoiceShipment: { events: true },
+  salesInvoiceShipment: {
+    events: true,
+    statement: ["broadcast_table_changes"]
+  },
   salesOrder: {
     before: ["sync_update_sales_order_exchange_rate"],
     after: ["sync_advance_document_sequence"],
@@ -412,7 +450,7 @@ export const attachments = {
   shipmentLine: { events: true, statement: ["broadcast_table_changes"] },
   shippingMethod: { statement: ["broadcast_reference_changes"] },
   stockTransfer: {
-    after: ["sync_advance_document_sequence"],
+    after: ["sync_advance_document_sequence", "sync_receipt_inspection_status"],
     events: true,
     statement: ["broadcast_table_changes"]
   },
@@ -427,14 +465,15 @@ export const attachments = {
       "storage_unit_enforce_same_location",
       "storage_unit_block_location_change_with_children",
       "storage_unit_enforce_no_cycle",
-      "storage_unit_release_non_nettable_stock"
+      "storage_unit_release_non_nettable_stock",
+      "check_goods_in_storage_unit"
     ],
     after: ["sync_storage_unit_nettable"],
     events: true,
     statement: ["broadcast_reference_changes"]
   },
   supplier: {
-    before: ["sync_update_supplier_type_group"],
+    before: ["check_row_identity_change", "sync_update_supplier_type_group"],
     after: [
       "sync_create_supplier_entries",
       "sync_create_supplier_org_group",
@@ -464,15 +503,36 @@ export const attachments = {
   supplierShipping: { events: true },
   supplierTax: { events: true },
   supplierType: {
-    before: ["sync_update_supplier_type_group_name"],
+    before: [
+      "check_row_identity_change",
+      "sync_update_supplier_type_group_name"
+    ],
     after: ["sync_create_supplier_type_group"],
     events: true,
     statement: ["broadcast_reference_changes"]
   },
+  // Audited (audit.config.ts): the audit log reaches them only through
+  // these event triggers.
+  taxAuthority: { events: true, statement: ["broadcast_reference_changes"] },
+  taxCode: { events: true, statement: ["broadcast_reference_changes"] },
+  taxCodeComponent: {
+    events: true,
+    statement: ["broadcast_reference_changes"]
+  },
+  taxRegistration: {
+    events: true,
+    statement: ["broadcast_reference_changes"]
+  },
   trackedActivity: { statement: ["broadcast_table_changes"] },
-  trackedEntity: { statement: ["broadcast_table_changes"] },
+  trackedEntity: {
+    before: ["check_tracked_entity_inspection_hold"],
+    statement: ["broadcast_table_changes"]
+  },
   unattributedMachineTime: { statement: ["broadcast_table_changes"] },
-  unitOfMeasure: { statement: ["broadcast_reference_changes"] },
+  unitOfMeasure: {
+    before: ["unit_of_measure_enforce_unique_code"],
+    statement: ["broadcast_reference_changes"]
+  },
   user: {
     after: [
       "sync_create_user_identity_group",
@@ -481,6 +541,7 @@ export const attachments = {
     ],
     statement: ["log_user_changes"]
   },
+  userToCompany: { before: ["check_user_to_company_admin"] },
   warehouseTransfer: {
     after: ["sync_advance_document_sequence"],
     events: true,
@@ -494,8 +555,10 @@ export const attachments = {
   workCenter: { events: true, statement: ["broadcast_reference_changes"] },
   workCenterDevice: { statement: ["broadcast_table_changes"] },
   workCenterProcess: { events: true },
+  workflow: { before: ["check_workflow_owner_change"] },
   workflowRun: { statement: ["broadcast_table_changes"] },
-  workflowStepRun: { statement: ["broadcast_table_changes"] }
+  workflowStepRun: { statement: ["broadcast_table_changes"] },
+  workflowVersion: { before: ["check_workflow_version_lock"] }
 } as const satisfies Attachments;
 
 export type AttachedTable = keyof typeof attachments;

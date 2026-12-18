@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { integrations as availableIntegrations } from "@carbon/ee";
 import {
   getSyncOperations,
@@ -25,8 +25,8 @@ const logger = getLogger("erp", "integrations-sync-activity");
  * re-reads the loaded pages after a revalidation. Gated like the tab itself.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    update: "settings"
+  const { client, companyId } = await authorize(request, {
+    "settings.integrations": "Edit"
   });
 
   const integration = availableIntegrations.find(
@@ -45,7 +45,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   if (!cursor || typeof createdAt !== "string") {
     // A failed page, not a thrown response: the tab shows its own retry
     // row, where a thrown response would replace the page.
-    logger.warn("Sync activity page cursor is not valid", { companyId });
+    logger.warning("Sync activity page cursor is not valid", { companyId });
     return listErrorPage("operations");
   }
 

@@ -3,21 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { ValidatedForm } from "@carbon/form";
-import { Badge, Button, Copy, cn, VStack } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { Badge, Button, Copy, cn, useDisclosure, VStack } from "@carbon/react";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo } from "react";
 import { LuBuilding2 } from "react-icons/lu";
 import { Link } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { CreatableMultiSelect, Employee, MultiSelect } from "~/components/Form";
-import {
-  useCurrencyDecimals,
-  useCurrencyFormatter,
-  usePermissions,
-  useUser
-} from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import FixedAssetStatus from "~/modules/accounting/ui/FixedAssets/FixedAssetStatus";
 import { path } from "~/utils/path";
 import {
@@ -115,7 +111,6 @@ export function ElementSidebar({
   const { t } = useLingui();
   const typeLabels = useElementTypeLabels();
   const priorityLabels = usePriorityLabels();
-  const formatMoney = useCurrencyFormatter();
   const { company } = useUser();
   const currency = company.baseCurrencyCode;
   const decimals = useCurrencyDecimals(currency);
@@ -181,7 +176,7 @@ export function ElementSidebar({
     costs.plan !== 0 || costs.committed !== 0 || costs.actual !== 0;
   const money = (value: number) => (
     <span className={cn("tabular-nums", value < 0 && "text-red-500")}>
-      {formatMoney.format(value)}
+      <Money value={value} currency={currency} />
     </span>
   );
 
@@ -610,7 +605,7 @@ function CapitalAssetLink({
   asset: CapitalAsset;
 }) {
   const permissions = usePermissions();
-  const [placing, setPlacing] = useState(false);
+  const placeModal = useDisclosure();
   if (!asset) {
     return (
       <span className="text-sm text-muted-foreground">
@@ -633,21 +628,22 @@ function CapitalAssetLink({
           size="sm"
           leftIcon={<LuBuilding2 />}
           isDisabled={
-            !permissions.can("create", "accounting") ||
-            !permissions.can("update", "projects")
+            !permissions.has({
+              "accounting.assets": "Create",
+              "projects.projects": "Edit"
+            })
           }
-          onClick={() => setPlacing(true)}
+          onClick={placeModal.onOpen}
         >
           <Trans>Place in service</Trans>
         </Button>
       )}
-      {placing && (
-        <PlaceInServiceModal
-          projectId={projectId}
-          fixedAssetId={asset.id}
-          onClose={() => setPlacing(false)}
-        />
-      )}
+      <PlaceInServiceModal
+        open={placeModal.isOpen}
+        projectId={projectId}
+        fixedAssetId={asset.id}
+        onClose={placeModal.onClose}
+      />
     </div>
   );
 }

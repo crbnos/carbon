@@ -24,6 +24,7 @@ import MemoStatus from "../Memo/MemoStatus";
 import PurchaseInvoicingStatus from "../PurchaseInvoice/PurchaseInvoicingStatus";
 import ReimbursementStatus from "../Reimbursement/ReimbursementStatus";
 import SalesInvoiceStatus from "../SalesInvoice/SalesInvoiceStatus";
+import PaymentStatus from "./PaymentStatus";
 
 export type SettlementRelatedItems = Awaited<
   ReturnType<typeof getSettlementRelatedItems>
@@ -54,7 +55,8 @@ export function useCounterparty(party?: {
 
   if (party.customerId) {
     const customer = customers.find((c) => c.id === party.customerId);
-    if (!customer || !permissions.can("view", "sales")) return null;
+    if (!customer || !permissions.has({ "sales.customers": "View" }))
+      return null;
     return {
       to: path.to.customer(customer.id),
       icon: <LuSquareUser />,
@@ -65,7 +67,8 @@ export function useCounterparty(party?: {
 
   if (party.supplierId) {
     const supplier = suppliers.find((s) => s.id === party.supplierId);
-    if (!supplier || !permissions.can("view", "purchasing")) return null;
+    if (!supplier || !permissions.has({ "purchasing.suppliers": "View" }))
+      return null;
     return {
       to: path.to.supplier(supplier.id),
       icon: <LuContainer />,
@@ -76,7 +79,8 @@ export function useCounterparty(party?: {
 
   if (party.employeeId) {
     const person = people.find((p) => p.id === party.employeeId);
-    if (!person || !permissions.can("view", "people")) return null;
+    if (!person || !permissions.has({ "people.employees": "View" }))
+      return null;
     return {
       to: path.to.person(person.id),
       icon: <LuUser />,
@@ -161,6 +165,19 @@ export function useSettlementRows(
     );
   }
 
+  for (const payment of related.payments) {
+    rows.push(
+      <RelatedDocument
+        key={`payment:${payment.id}`}
+        to={path.to.payment(payment.id)}
+        icon={<LuWallet />}
+        title={payment.paymentId}
+        description={t`Payment`}
+        status={<PaymentStatus status={payment.status} />}
+      />
+    );
+  }
+
   for (const credit of related.credits) {
     rows.push(
       <RelatedDocument
@@ -174,7 +191,10 @@ export function useSettlementRows(
     );
   }
 
-  if (related.journal && permissions.can("view", "accounting")) {
+  if (
+    related.journal &&
+    permissions.has({ "accounting.journalEntries": "View" })
+  ) {
     rows.push(
       <RelatedDocument
         key={`journal:${related.journal.id}`}

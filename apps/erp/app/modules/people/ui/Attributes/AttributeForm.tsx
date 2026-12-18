@@ -42,12 +42,14 @@ type AttributeFormProps = {
     isText: boolean;
     isFile: boolean;
   }[];
+  open?: boolean;
   onClose: () => void;
 };
 
 const AttributeForm = ({
   initialValues,
   dataTypes,
+  open = true,
   onClose
 }: AttributeFormProps) => {
   const { t } = useLingui();
@@ -65,8 +67,8 @@ const AttributeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "people")
-    : !permissions.can("create", "people");
+    ? !permissions.has({ "people.attributes": "Edit" })
+    : !permissions.has({ "people.attributes": "Create" });
 
   const [isList, setIsList] = useState(
     initialValues.attributeDataTypeId === DataType.List
@@ -85,7 +87,7 @@ const AttributeForm = ({
 
   return (
     <Drawer
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

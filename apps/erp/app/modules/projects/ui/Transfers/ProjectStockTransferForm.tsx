@@ -42,6 +42,7 @@ type ProjectStockTransferFormProps = {
   owners: StockOwnerProject[];
   /** The open borrows a Payback can settle. */
   openBorrows: ProjectBorrow[];
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -54,6 +55,7 @@ const ProjectStockTransferForm = ({
   initialValues,
   owners,
   openBorrows,
+  open = true,
   onClose
 }: ProjectStockTransferFormProps) => {
   const { t } = useLingui();
@@ -97,7 +99,7 @@ const ProjectStockTransferForm = ({
   return (
     <ModalDrawerProvider type="drawer">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
@@ -171,7 +173,9 @@ const ProjectStockTransferForm = ({
             </ModalDrawerBody>
             <ModalDrawerFooter>
               <HStack>
-                <Submit isDisabled={!permissions.can("update", "projects")}>
+                <Submit
+                  isDisabled={!permissions.has({ "projects.projects": "Edit" })}
+                >
                   <Trans>Create</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={onClose}>

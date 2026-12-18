@@ -17,7 +17,7 @@ import {
   Subheading,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import {
@@ -57,10 +57,15 @@ type ItemScopeType = "all" | "item" | "group";
 
 type PricingRuleFormProps = {
   initialValues: z.infer<typeof pricingRuleValidator>;
+  open?: boolean;
   onClose: () => void;
 };
 
-const PricingRuleForm = ({ initialValues, onClose }: PricingRuleFormProps) => {
+const PricingRuleForm = ({
+  initialValues,
+  open = true,
+  onClose
+}: PricingRuleFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const { company } = useUser();
@@ -97,13 +102,13 @@ const PricingRuleForm = ({ initialValues, onClose }: PricingRuleFormProps) => {
   });
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "sales")
-    : !permissions.can("create", "sales");
+    ? !permissions.has({ "sales.pricingRules": "Edit" })
+    : !permissions.has({ "sales.pricingRules": "Create" });
 
   return (
     <ModalDrawerProvider type="drawer">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose();
         }}

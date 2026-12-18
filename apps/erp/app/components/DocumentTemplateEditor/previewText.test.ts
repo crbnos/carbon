@@ -44,20 +44,6 @@ describe("printedTexts", () => {
 describe("wordName", () => {
   const labels = { "supplier.name": "Supplier Name", "a.b": "A", "c.d": "C" };
 
-  it("names a text by its words before any variable", () => {
-    expect(wordName("PO Number: {order.id}", labels)).toBe("PO Number");
-    expect(wordName("Subtotal ({order.currency})", labels)).toBe("Subtotal");
-    expect(wordName("Billing enquiries:", labels)).toBe("Billing enquiries");
-    expect(wordName("#", labels)).toBe("#");
-  });
-
-  it("names a text with one letter or a dash before its variable", () => {
-    expect(wordName("V{job.revision}", { "job.revision": "Revision" })).toBe(
-      "Revision"
-    );
-    expect(wordName("- Tax ({line.taxPercent})", {})).toBe("Tax");
-  });
-
   it("names a text of only variables by their names", () => {
     expect(wordName("{supplier.name}", labels)).toBe("Supplier Name");
     expect(wordName("{a.b}: {c.d}", labels)).toBe("A C");

@@ -32,6 +32,8 @@ export type ApprovalRequestForApproveCheck = {
   amount: number | null;
   documentType: ApprovalDocumentType;
   companyId: string;
+  requestedBy?: string;
+  approverId?: string | null;
 };
 
 export type ApprovalRequestForCancelCheck = {
@@ -41,6 +43,7 @@ export type ApprovalRequestForCancelCheck = {
 
 export type ApprovalRequestForViewCheck = {
   requestedBy: string;
+  approverId?: string | null;
   amount: number | null;
   documentType: ApprovalDocumentType;
   companyId: string;

@@ -2,11 +2,15 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { HStack, IconButton, useViewport } from "@carbon/react";
-import { useLingui } from "@lingui/react/macro";
+import { Badge, HStack, IconButton, useViewport } from "@carbon/react";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { LuSquarePen } from "react-icons/lu";
 import { useUser } from "~/hooks";
 import AvatarMenu from "../../AvatarMenu";
+import {
+  BoardSidebarToggle,
+  CollapsibleSidebarTrigger
+} from "../Navigation/CollapsibleSidebar";
 import AskDocs from "./AskDocs";
 import Breadcrumbs from "./Breadcrumbs";
 import CreateMenu, { useCreateShortcuts } from "./CreateMenu";
@@ -25,8 +29,17 @@ const Topbar = () => {
 
   return (
     <header className="h-[var(--topbar-height)] grid grid-cols-[1fr_auto] bg-card border-b border-border text-foreground px-4 top-0 sticky z-10 items-center">
-      <div className="flex-1 hidden md:block">
+      <div className="flex-1 hidden md:flex items-center gap-3 h-full">
+        <BoardSidebarToggle />
+        {/* A page without a table has no other way to reopen the sidebar.
+            `ml-0` lines it up with the board button in this slot. */}
+        <CollapsibleSidebarTrigger className="ml-0" />
         <Breadcrumbs />
+        {user.company.isSandbox ? (
+          <Badge variant="yellow" title={t`Emails go only to your team`}>
+            <Trans>Sandbox</Trans>
+          </Badge>
+        ) : null}
       </div>
       <HStack spacing={1} className="flex-1 justify-end py-2">
         <div className="hidden sm:block">

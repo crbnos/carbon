@@ -4,52 +4,16 @@
 
 // Document-number allocation lives in one place: duplicate implementations
 // silently diverge and mint duplicate sequence IDs.
-import { CalendarDate, getDayOfWeek, now } from "@internationalized/date";
 import { type Kysely, sql, type Transaction } from "kysely";
 import type { KyselyDatabase } from "./client.ts";
+import {
+  asWeekNumbering,
+  interpolateSequenceFormat
+} from "./sequence-tokens.ts";
 import {
   asSerialNumberTiming,
   type SerialNumberTiming
 } from "./serial-number-timing.ts";
-import { getCompanyTimeZone } from "./timezone.ts";
-
-// ISO 8601 week number (1-53). Week 1 is the week containing the year's first
-// Thursday. en-GB is Monday-first, so getDayOfWeek gives Mon=0…Sun=6 and
-// `3 - dow` lands on the week's Thursday; CalendarDate.compare returns whole days.
-const isoWeekFromYmd = (year: number, month: number, day: number): number => {
-  const date = new CalendarDate(year, month, day);
-  const thursday = date.add({ days: 3 - getDayOfWeek(date, "en-GB") });
-  return (
-    Math.floor(thursday.compare(new CalendarDate(thursday.year, 1, 1)) / 7) + 1
-  );
-};
-
-// Date tokens derive in the company's business timezone so document prefixes
-// roll over at the company's midnight, not the process's. The ERP's live
-// preview (`interpolateSequenceDate` in apps/erp/app/utils/string.ts) mirrors
-// this — keep the two in sync, along with get_next_sequence (SQL),
-// interpolate_serial_segment (SQL, the serial numbers' tokens) and
-// util.document_sequence_pattern (src/event-system/functions), which reads a
-// saved number back to keep the counter ahead of it.
-const interpolateSequenceDate = (value?: string | null, timezone = "UTC") => {
-  if (!value) return "";
-  let result = value;
-
-  if (result.includes("%{")) {
-    const { year, month, day, hour: hours, second: seconds } = now(timezone);
-    const week = isoWeekFromYmd(year, month, day);
-
-    result = result.replace(/%{yyyy}/g, year.toString());
-    result = result.replace(/%{yy}/g, year.toString().slice(-2));
-    result = result.replace(/%{mm}/g, month.toString().padStart(2, "0"));
-    result = result.replace(/%{ww}/g, week.toString().padStart(2, "0"));
-    result = result.replace(/%{dd}/g, day.toString().padStart(2, "0"));
-    result = result.replace(/%{hh}/g, hours.toString().padStart(2, "0"));
-    result = result.replace(/%{ss}/g, seconds.toString().padStart(2, "0"));
-  }
-
-  return result;
-};
 
 export async function getNextSequence(
   trx: Transaction<KyselyDatabase>,
@@ -84,7 +48,26 @@ export async function getNextSequences(
     })
     .where("table", "=", tableName)
     .where("companyId", "=", companyId)
-    .returning(["next", "step", "prefix", "suffix", "size"])
+    // The date tokens' calendar, in the same round trip. Subqueries, not a
+    // join: a company with no settings row still gets its number. The same
+    // reads get_next_sequence and get_next_serial_numbers make in SQL.
+    .returning((eb) => [
+      "next",
+      "step",
+      "prefix",
+      "suffix",
+      "size",
+      eb
+        .selectFrom("company")
+        .select("timezone")
+        .where("id", "=", companyId)
+        .as("timezone"),
+      eb
+        .selectFrom("companySettings")
+        .select("sequenceWeekNumbering")
+        .where("id", "=", companyId)
+        .as("weekNumbering")
+    ])
     .executeTakeFirstOrThrow();
 
   const { prefix, suffix, next, step, size } = sequence;
@@ -92,9 +75,11 @@ export async function getNextSequences(
   if (!Number.isInteger(step)) throw new Error("Step is not an integer");
   if (!Number.isInteger(size)) throw new Error("Size is not an integer");
 
-  const timezone = await getCompanyTimeZone(trx, companyId);
-  const derivedPrefix = interpolateSequenceDate(prefix, timezone);
-  const derivedSuffix = interpolateSequenceDate(suffix, timezone);
+  const { prefix: derivedPrefix, suffix: derivedSuffix } =
+    interpolateSequenceFormat(prefix, suffix, {
+      timezone: sequence.timezone ?? "UTC",
+      weekNumbering: asWeekNumbering(sequence.weekNumbering)
+    });
   const first = next! - step! * (count - 1);
   return Array.from(
     { length: count },
@@ -145,8 +130,8 @@ export async function getNextRevisionSequence(
  * reservation commits — or rolls back — together with the write that consumes
  * the numbers.
  *
- * Each number interpolates the date/week tokens (%{yyyy} %{yy} %{mm} %{ww} %{dd}
- * %{hh} %{ss}) in the company's timezone, plus %{location} (location.code,
+ * Each number interpolates the date tokens of `./sequence-tokens` in the
+ * company's timezone and week numbering, plus %{location} (location.code,
  * falling back to the location name).
  *
  * Used by `assign-serial-numbers` (the N units that exist at job creation),
@@ -188,11 +173,13 @@ export {
 
 /**
  * When a produced unit draws its serial number: `jobCreation` (the default)
- * numbers every unit when the job is created; `jobRelease` when the job is
- * released to the shop floor; `production` leaves the job's units unnumbered
- * and numbers each one the first time it is touched (its first production
- * event, its first operation completion, its scrap, or the receipt that
- * completes the job).
+ * numbers the job's own units when the job is created; `jobRelease` when the
+ * job is released to the shop floor; `production` leaves the job's units
+ * unnumbered and numbers each one the first time it is touched (its first
+ * production event, its first operation completion, its scrap, or the receipt
+ * that completes the job). Neither creation nor release numbers a Make to
+ * Order sub-assembly's units: each is numbered at its first touch, or at its
+ * spawn unless the timing is `production`.
  *
  * With an item, its serial sequence's own timing wins and the company's is the
  * default. Anything unreadable falls back to `jobCreation`, which is what every
@@ -201,9 +188,8 @@ export {
 export async function getSerialNumberTiming(
   db: Transaction<KyselyDatabase> | Kysely<KyselyDatabase>,
   companyId: string,
-  itemId?: string | null
+  itemId: string
 ): Promise<SerialNumberTiming> {
-  if (!itemId) return resolveSerialNumberTiming(db, companyId, null);
   const sequence = await db
     .selectFrom("itemSerialSequence")
     .select(["serialNumberTiming"])
@@ -239,9 +225,10 @@ export async function resolveSerialNumberTiming(
  *
  * Every call site is a "first touch" hook. It does not read the serial number
  * timing: under `production` it is how a unit gets its number, and under the
- * other timings it numbers only a unit left unnumbered (a job created under
- * `production` before its timing changed). Every call site must be safe to
- * fire repeatedly on the same unit:
+ * other timings it numbers only a unit left unnumbered (a Make to Order
+ * sub-assembly's unit, which job creation and release never number, or a job
+ * created under `production` before its timing changed). Every call site must
+ * be safe to fire repeatedly on the same unit:
  * hence the `readableId IS NULL` guard and the row lock. Two operators touching
  * the same unit at once serialize on the entity row, and the second sees the
  * first one's number instead of reserving and burning another. Runs inside the

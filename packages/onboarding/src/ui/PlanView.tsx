@@ -53,8 +53,8 @@ import {
   toISODate
 } from "../logic";
 import type { BoardTask, GateValue, StateKind, StepDef, Tier } from "../types";
-import { ProgressPill } from "./ProgressPill";
 import { DerivedStatus, LearnLink, PageHeader } from "./primitives";
+import { ProgressPill } from "./ProgressPill";
 import {
   useCheckMap,
   useExclusions,
@@ -65,9 +65,11 @@ import {
   useTier
 } from "./state";
 
-// The phases as cards. Each card's checklist is the phase's Project Board tasks;
-// ticking one here writes the same task state the board reads (no drift).
-// Read-only re: dates — the timeline is configured in Setup & Controls.
+/**
+ * The phases as cards. Each card's checklist is the phase's Project Board tasks;
+ * ticking one here writes the same task state the board reads (no drift).
+ * Read-only re: dates — the timeline is configured in Setup & Controls.
+ */
 export function PlanView({
   onOpenSetupMap
 }: {

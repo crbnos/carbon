@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
 import { Button, Loading, useHydrated, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -17,7 +17,7 @@ import type { LinksFunction, LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData, useNavigation } from "react-router";
 import { Empty } from "~/components";
 import {
-  enrichActivityBinNames,
+  enrichLineagePayload,
   fetchContainmentsForEntities,
   fetchJobScopedLineage,
   fetchLineageSubgraph,
@@ -44,15 +44,15 @@ export const links: LinksFunction = () => [
 
 export const handle: Handle = {
   breadcrumb: msg`Traceability`,
-  to: path.to.traceability,
-  module: "inventory"
+  to: path.to.traceability
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "inventory",
-    bypassRls: true
-  });
+  const { client, companyId } = await authorize(
+    request,
+    { "inventory.traceability": "View" },
+    { bypassRls: true }
+  );
 
   const url = new URL(request.url);
   const trackedEntityId = url.searchParams.get("trackedEntityId");
@@ -119,7 +119,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       companyId
     );
     return {
-      ...(await enrichActivityBinNames(client, payload, companyId)),
+      ...(await enrichLineagePayload(client, payload, companyId)),
       containments,
       rootId: trackedEntityId,
       rootType: "entity" as const,
@@ -135,7 +135,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       jobReadableId
     );
     return {
-      ...(await enrichActivityBinNames(client, payload, companyId)),
+      ...(await enrichLineagePayload(client, payload, companyId)),
       rootId: jobId,
       rootType: "job" as const,
       depth
@@ -217,7 +217,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   );
 
   return {
-    ...(await enrichActivityBinNames(
+    ...(await enrichLineagePayload(
       client,
       {
         entities: allEntities,

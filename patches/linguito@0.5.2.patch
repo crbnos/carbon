@@ -1,0 +1,14 @@
+diff --git a/dist/lib/llm/services/lmstudio.js b/dist/lib/llm/services/lmstudio.js
+index e4d175931d96265df9dadbfd0eb6dab649b63ca5..8c0cb46ade66b06bbfd38208fb5ba1bb6dfea103 100644
+--- a/dist/lib/llm/services/lmstudio.js
++++ b/dist/lib/llm/services/lmstudio.js
+@@ -19,8 +19,7 @@ export class LmStudio extends LlmService {
+         invariant(llmSettings?.provider === 'lmstudio', 'internal_error');
+         const models = await this.getAvailableModelIds();
+         invariant(models.length > 0, 'llm:no_models_found');
+-        return new OpenAICompatibleChatLanguageModel(models[0], {}, {
+-            defaultObjectGenerationMode: 'json',
++        return new OpenAICompatibleChatLanguageModel(models[0], {
+             headers: () => ({}),
+             provider: `lmstudio.chat`,
+             supportsStructuredOutputs: true,

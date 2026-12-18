@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { useLoaderQuery } from "@carbon/query";
 import {
   BarProgress,
   Checkbox,
@@ -23,6 +24,8 @@ import { memo, useCallback, useMemo, useState } from "react";
 import {
   LuBookMarked,
   LuCalendar,
+  LuCheck,
+  LuCheckCheck,
   LuContainer,
   LuCopy,
   LuCreditCard,
@@ -36,6 +39,7 @@ import {
   LuTruck,
   LuUser
 } from "react-icons/lu";
+import { useFetcher } from "react-router";
 import {
   DateTime,
   EmployeeAvatar,
@@ -51,8 +55,14 @@ import { usePaymentTerm } from "~/components/Form/PaymentTerm";
 import { useShippingMethod } from "~/components/Form/ShippingMethod";
 import { useLineItemRows } from "~/components/LineItemRows";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import type { BulkActionScope, InfiniteOptions } from "~/components/Table";
-import { useCurrencyFormatter, usePermissions, useRealtime } from "~/hooks";
+import {
+  useCurrencyFormatter,
+  usePermissions,
+  useRealtime,
+  useBaseCurrency
+} from "~/hooks";
 import { useBulkFormAction } from "~/hooks/useBulkAction";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import {
@@ -60,9 +70,13 @@ import {
   purchaseOrderStatusType
 } from "~/modules/purchasing/purchasing.models";
 import type { PurchaseOrderListItem } from "~/modules/purchasing/types";
+import type { loader as finalizeDefaultsLoader } from "~/routes/api+/purchasing.purchase-order.$id.finalize";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
+import { ApprovePurchaseOrdersDialog } from "./ApprovePurchaseOrdersButton";
+import PurchaseOrderFinalizeModal from "./PurchaseOrderFinalizeModal";
 import PurchasingStatus from "./PurchasingStatus";
+import { useApprovePurchaseOrders } from "./useApprovePurchaseOrders";
 import { usePurchaseOrder } from "./usePurchaseOrder";
 
 type PurchaseOrdersTableProps = {
@@ -78,11 +92,15 @@ const PurchaseOrdersTable = memo(
     const { t } = useLingui();
     const permissions = usePermissions();
     const currencyFormatter = useCurrencyFormatter();
+    const baseCurrency = useBaseCurrency();
 
     const [selectedPurchaseOrder, setSelectedPurchaseOrder] =
       useState<PurchaseOrderListItem | null>(null);
+    const [finalizeOrderId, setFinalizeOrderId] = useState<string | null>(null);
+    const finalizeFetcher = useFetcher();
 
     const deletePurchaseOrderModal = useDisclosure();
+    const finalizePurchaseOrderModal = useDisclosure();
 
     const [people] = usePeople();
     const [suppliers] = useSuppliers();
@@ -208,7 +226,7 @@ const PurchaseOrdersTable = memo(
         },
         {
           accessorKey: "receiptRequestedDate",
-          header: t`Requested Date`,
+          header: t`Receipt Requested Date`,
           cell: (item) => (
             <DateTime value={item.getValue<string>()} variant="date" />
           ),
@@ -221,7 +239,7 @@ const PurchaseOrdersTable = memo(
         },
         {
           accessorKey: "receiptPromisedDate",
-          header: t`Promised Date`,
+          header: t`Receipt Promised Date`,
           cell: ({ row }) => {
             const isReceivedOnTime =
               row.original.deliveryDate &&
@@ -259,12 +277,44 @@ const PurchaseOrdersTable = memo(
           }
         },
         {
+          accessorKey: "shippedDate",
+          header: t`Shipped Date`,
+          cell: (item) => (
+            <DateTime value={item.getValue<string>()} variant="date" />
+          ),
+          meta: {
+            filter: {
+              type: "dateRange"
+            },
+            icon: <LuCalendar />
+          }
+        },
+        {
+          accessorKey: "expectedReceiptDate",
+          header: t`Expected Receipt Date`,
+          cell: (item) => (
+            <DateTime value={item.getValue<string>()} variant="date" />
+          ),
+          meta: {
+            filter: {
+              type: "dateRange"
+            },
+            icon: <LuCalendar />
+          }
+        },
+        {
           accessorKey: "orderTotal",
           header: t`Order Total`,
-          cell: (item) => currencyFormatter.format(item.getValue<number>()),
+          cell: (item) => (
+            <Money
+              value={item.getValue<number | null>() ?? 0}
+              currency={baseCurrency}
+            />
+          ),
           meta: {
             mobile: "P2",
             icon: <LuDollarSign />,
+            totalCurrency: baseCurrency,
             formatter: currencyFormatter.format,
             renderTotal: true
           }
@@ -414,7 +464,8 @@ const PurchaseOrdersTable = memo(
       currencyFormatter,
       shippingMethods,
       paymentTerms,
-      t
+      t,
+      baseCurrency
     ]);
 
     const { submit: submitBulk, fetcher } = useBulkFormAction();
@@ -434,6 +485,17 @@ const PurchaseOrdersTable = memo(
       [submitBulk]
     );
 
+    const { approve } = useApprovePurchaseOrders();
+    // The bulk approval waiting for its confirmation. Kept after the dialog
+    // closes, so it does not change while it animates out.
+    const approvalDialog = useDisclosure();
+    const openApprovalDialog = approvalDialog.onOpen;
+    const [pendingApproval, setPendingApproval] = useState<{
+      ids: string[];
+      readableIds: string[];
+      scope?: BulkActionScope;
+    } | null>(null);
+
     const renderActions = useCallback(
       (selectedRows: typeof data, scope?: BulkActionScope) => {
         return (
@@ -443,7 +505,31 @@ const PurchaseOrdersTable = memo(
             <DropdownMenuGroup>
               <DropdownMenuItem
                 disabled={
-                  !permissions.can("delete", "purchasing") ||
+                  !permissions.has({ "purchasing.purchaseOrders": "Edit" }) ||
+                  // Every matching row: the server approves the orders the
+                  // user may and skips the rest.
+                  (!scope?.allMatching &&
+                    selectedRows.some((row) => row.status !== "Needs Approval"))
+                }
+                onClick={() => {
+                  setPendingApproval({
+                    ids: selectedRows.flatMap((row) =>
+                      row.id ? [row.id] : []
+                    ),
+                    readableIds: selectedRows.flatMap((row) =>
+                      row.purchaseOrderId ? [row.purchaseOrderId] : []
+                    ),
+                    scope
+                  });
+                  openApprovalDialog();
+                }}
+              >
+                <MenuIcon icon={<LuCheck />} />
+                <Trans>Approve Purchase Orders</Trans>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={
+                  !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
                   // Every matching row: the server deletes the Draft and
                   // Planned orders and skips the rest.
                   (!scope?.allMatching &&
@@ -463,7 +549,7 @@ const PurchaseOrdersTable = memo(
           </DropdownMenuContent>
         );
       },
-      [onBulkUpdate, permissions]
+      [onBulkUpdate, openApprovalDialog, permissions]
     );
 
     const renderContextMenu = useCallback(
@@ -471,7 +557,7 @@ const PurchaseOrdersTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.can("view", "purchasing")}
+            disabled={!permissions.has({ "purchasing.purchaseOrders": "View" })}
             onClick={() => edit(row)}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -480,7 +566,10 @@ const PurchaseOrdersTable = memo(
 
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.duplicate}
-            disabled={!permissions.can("create", "purchasing") || !row.id}
+            disabled={
+              !permissions.has({ "purchasing.purchaseOrders": "Create" }) ||
+              !row.id
+            }
             onClick={() => {
               if (!row.id) return;
               fetcher.submit(null, {
@@ -495,9 +584,25 @@ const PurchaseOrdersTable = memo(
 
           <MenuItem
             disabled={
+              !row.id ||
+              !["Draft", "Planned"].includes(row.status ?? "") ||
+              !permissions.has({ "purchasing.purchaseOrders": "Edit" })
+            }
+            onClick={() => {
+              if (!row.id) return;
+              setFinalizeOrderId(row.id);
+              finalizePurchaseOrderModal.onOpen();
+            }}
+          >
+            <MenuIcon icon={<LuCheckCheck />} />
+            <Trans>Finalize</Trans>
+          </MenuItem>
+
+          <MenuItem
+            disabled={
               !["To Receive", "To Receive and Invoice"].includes(
                 row.status ?? ""
-              ) || !permissions.can("update", "inventory")
+              ) || !permissions.has({ "inventory.receipts": "Edit" })
             }
             onClick={() => {
               receive(row);
@@ -509,7 +614,7 @@ const PurchaseOrdersTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.can("delete", "purchasing") ||
+              !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
               !["Draft", "Planned"].includes(row.status ?? "")
             }
             destructive
@@ -523,7 +628,14 @@ const PurchaseOrdersTable = memo(
           </MenuItem>
         </>
       ),
-      [deletePurchaseOrderModal, edit, fetcher, permissions, receive]
+      [
+        deletePurchaseOrderModal,
+        edit,
+        fetcher,
+        finalizePurchaseOrderModal,
+        permissions,
+        receive
+      ]
     );
 
     const lineItemRows =
@@ -549,7 +661,7 @@ const PurchaseOrdersTable = memo(
             updatedAt: false
           }}
           primaryAction={
-            permissions.can("create", "purchasing") && (
+            permissions.has({ "purchasing.purchaseOrders": "Create" }) && (
               <New label={t`Purchase Order`} to={path.to.newPurchaseOrder} />
             )
           }
@@ -561,6 +673,35 @@ const PurchaseOrdersTable = memo(
           withSelectableRows
         />
 
+        <ApprovePurchaseOrdersDialog
+          open={approvalDialog.isOpen && pendingApproval !== null}
+          count={
+            pendingApproval?.scope?.allMatching
+              ? null
+              : (pendingApproval?.ids.length ?? 0)
+          }
+          readableIds={
+            pendingApproval?.scope?.allMatching
+              ? undefined
+              : pendingApproval?.readableIds
+          }
+          onClose={approvalDialog.onClose}
+          onConfirm={() => {
+            if (pendingApproval) {
+              approve(pendingApproval.ids, { scope: pendingApproval.scope });
+            }
+          }}
+        />
+
+        {finalizeOrderId && (
+          <ListFinalizeModal
+            purchaseOrderId={finalizeOrderId}
+            fetcher={finalizeFetcher}
+            open={finalizePurchaseOrderModal.isOpen}
+            onClose={finalizePurchaseOrderModal.onClose}
+          />
+        )}
+
         {selectedPurchaseOrder && selectedPurchaseOrder.id && (
           <ConfirmDelete
             action={path.to.deletePurchaseOrder(selectedPurchaseOrder.id)}
@@ -569,11 +710,9 @@ const PurchaseOrdersTable = memo(
             text={`Are you sure you want to delete ${selectedPurchaseOrder.purchaseOrderId!}? This cannot be undone.`}
             onCancel={() => {
               deletePurchaseOrderModal.onClose();
-              setSelectedPurchaseOrder(null);
             }}
             onSubmit={() => {
               deletePurchaseOrderModal.onClose();
-              setSelectedPurchaseOrder(null);
             }}
           />
         )}
@@ -582,5 +721,33 @@ const PurchaseOrdersTable = memo(
   }
 );
 PurchaseOrdersTable.displayName = "PurchaseOrdersTable";
+
+function ListFinalizeModal({
+  purchaseOrderId,
+  fetcher,
+  open,
+  onClose
+}: {
+  purchaseOrderId: string;
+  fetcher: ReturnType<typeof useFetcher>;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const defaults = useLoaderQuery<typeof finalizeDefaultsLoader>(
+    path.to.api.purchaseOrderFinalize(purchaseOrderId)
+  );
+  if (!defaults.data?.purchaseOrder) return null;
+
+  return (
+    <PurchaseOrderFinalizeModal
+      purchaseOrderId={purchaseOrderId}
+      purchaseOrder={defaults.data.purchaseOrder}
+      defaultCc={defaults.data.defaultCc}
+      fetcher={fetcher}
+      open={open}
+      onClose={onClose}
+    />
+  );
+}
 
 export default PurchaseOrdersTable;

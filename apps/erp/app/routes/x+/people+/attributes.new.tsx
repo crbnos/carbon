@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { useNavigate } from "react-router";
 import { attributeCategoryValidator } from "~/modules/people/people.models";
 import { insertAttributeCategory } from "~/modules/people/people.service";
 import { AttributeCategoryForm } from "~/modules/people/ui/Attributes";
@@ -16,8 +16,8 @@ import { path } from "~/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "people"
+  const { client, companyId, userId } = await authorize(request, {
+    "people.attributes": "Edit"
   });
 
   const validation = await validator(attributeCategoryValidator).validate(
@@ -54,8 +54,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function NewAttributeCategoryRoute() {
-  const navigate = useNavigate();
-  const onClose = () => navigate(path.to.attributes);
+  const dialog = useRouteDialog(path.to.attributes);
 
   const initialValues = {
     name: "",
@@ -64,6 +63,10 @@ export default function NewAttributeCategoryRoute() {
   };
 
   return (
-    <AttributeCategoryForm onClose={onClose} initialValues={initialValues} />
+    <AttributeCategoryForm
+      open={dialog.open}
+      onClose={dialog.close}
+      initialValues={initialValues}
+    />
   );
 }

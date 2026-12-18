@@ -39,9 +39,10 @@ import {
   Th,
   Thead,
   Tr,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -53,10 +54,12 @@ import {
   Submit,
   TextArea
 } from "~/components/Form";
+import Money from "~/components/Money";
 import {
   useCurrencyDecimals,
   useCurrencyFormatter,
   useDateFormatter,
+  useDrawerItem,
   usePermissions,
   useUser
 } from "~/hooks";
@@ -75,10 +78,12 @@ const PBP_VALUES = ["1a", "1b", "1c", "2"] as const;
 export default function ContractFinancingRequest({
   contractId,
   request,
+  open = true,
   onClose
 }: {
   contractId: string;
   request: FinancingRequestDetail;
+  open?: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -91,9 +96,10 @@ export default function ContractFinancingRequest({
   const personName = (id: string) =>
     people.find((person) => person.id === id)?.name ?? id;
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "sales");
+  const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
   const fetcher = useFetcher();
-  const [editing, setEditing] = useState<Sf1443OverridableLine | null>(null);
+  const editor = useDrawerItem<Sf1443OverridableLine>();
+  const editing = editor.item;
   const [approving, setApproving] = useState(false);
   const action = path.to.contractFinancingRequest(contractId, request.id);
   const isPbp = request.financingMethod === "Performance-Based Payments";
@@ -116,7 +122,11 @@ export default function ContractFinancingRequest({
     fetcher.submit({ intent }, { method: "post", action });
 
   const amount = (value: number | boolean | undefined) =>
-    typeof value === "number" ? formatMoney.format(value) : "—";
+    typeof value === "number" ? (
+      <MoneyText value={value} formatter={formatMoney} />
+    ) : (
+      "—"
+    );
 
   const visibleLines = SF1443_LINES.filter(
     (line) =>
@@ -129,7 +139,7 @@ export default function ContractFinancingRequest({
   );
 
   return (
-    <Drawer open onOpenChange={(open) => !open && onClose()}>
+    <Drawer open={open} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent size="lg">
         <DrawerHeader>
           <DrawerTitle>
@@ -198,7 +208,7 @@ export default function ContractFinancingRequest({
                         <Td>{event.description}</Td>
                         <Td>{event.lineItemNumber ?? t`Whole contract`}</Td>
                         <Td className="text-right tabular-nums">
-                          {formatMoney.format(event.amount)}
+                          <Money value={event.amount} currency={currency} />
                         </Td>
                       </Tr>
                     ))}
@@ -268,7 +278,11 @@ export default function ContractFinancingRequest({
                           {amount(lines[line])}
                         </Td>
                         <Td className="text-right tabular-nums font-medium">
-                          {override ? formatMoney.format(override.value) : ""}
+                          {override ? (
+                            <Money value={override.value} currency={currency} />
+                          ) : (
+                            ""
+                          )}
                         </Td>
                         <Td>
                           {canOverride && (
@@ -278,7 +292,7 @@ export default function ContractFinancingRequest({
                               variant="ghost"
                               size="sm"
                               onClick={() =>
-                                setEditing(line as Sf1443OverridableLine)
+                                editor.open(line as Sf1443OverridableLine)
                               }
                             />
                           )}
@@ -294,7 +308,10 @@ export default function ContractFinancingRequest({
                 <Trans>Amount of this request</Trans>
               </span>
               <span className="tabular-nums">
-                {formatMoney.format(Number(request.requestedAmount))}
+                <Money
+                  value={Number(request.requestedAmount)}
+                  currency={currency}
+                />
               </span>
             </div>
             {request.approvedAmount !== null && (
@@ -303,7 +320,10 @@ export default function ContractFinancingRequest({
                   <Trans>Approved</Trans>
                 </span>
                 <span className="tabular-nums">
-                  {formatMoney.format(Number(request.approvedAmount))}
+                  <Money
+                    value={Number(request.approvedAmount)}
+                    currency={currency}
+                  />
                 </span>
               </div>
             )}
@@ -349,7 +369,9 @@ export default function ContractFinancingRequest({
             {request.status === "Approved" && !request.paymentId && (
               <Button
                 isDisabled={
-                  !canUpdate || !permissions.can("create", "invoicing") || busy
+                  !canUpdate ||
+                  !permissions.has({ "invoicing.payments": "Create" }) ||
+                  busy
                 }
                 isLoading={busy}
                 onClick={() => submit("record-payment")}
@@ -362,7 +384,10 @@ export default function ContractFinancingRequest({
       </DrawerContent>
 
       {editing && (
-        <Modal open onOpenChange={(open) => !open && setEditing(null)}>
+        <Modal
+          open={editor.isOpen}
+          onOpenChange={(open) => !open && editor.close()}
+        >
           <ModalContent>
             <ValidatedForm
               method="post"
@@ -373,7 +398,7 @@ export default function ContractFinancingRequest({
                 value: overrides[editing]?.value,
                 reason: overrides[editing]?.reason ?? ""
               }}
-              onSubmit={() => setEditing(null)}
+              onSubmit={() => editor.close()}
             >
               <ModalHeader>
                 <ModalTitle>
@@ -396,7 +421,7 @@ export default function ContractFinancingRequest({
                 </VStack>
               </ModalBody>
               <ModalFooter>
-                <Button variant="secondary" onClick={() => setEditing(null)}>
+                <Button variant="secondary" onClick={() => editor.close()}>
                   <Trans>Cancel</Trans>
                 </Button>
                 <Submit>
@@ -408,45 +433,46 @@ export default function ContractFinancingRequest({
         </Modal>
       )}
 
-      {approving && (
-        <Modal open onOpenChange={(open) => !open && setApproving(false)}>
-          <ModalContent>
-            <ValidatedForm
-              method="post"
-              action={action}
-              validator={financingApproveValidator}
-              defaultValues={{
-                approvedAmount: Number(request.requestedAmount)
-              }}
-              onSubmit={() => setApproving(false)}
-            >
-              <ModalHeader>
-                <ModalTitle>
-                  <Trans>Approve Request</Trans>
-                </ModalTitle>
-              </ModalHeader>
-              <ModalBody>
-                <Hidden name="intent" value="approve" />
-                <NumberField
-                  name="approvedAmount"
-                  label={t`Amount the contracting officer approved`}
-                  formatOptions={INPUT_FORMAT.money(currency, decimals)}
-                  step={INPUT_STEP.money(decimals)}
-                  minValue={0}
-                />
-              </ModalBody>
-              <ModalFooter>
-                <Button variant="secondary" onClick={() => setApproving(false)}>
-                  <Trans>Cancel</Trans>
-                </Button>
-                <Submit>
-                  <Trans>Approve</Trans>
-                </Submit>
-              </ModalFooter>
-            </ValidatedForm>
-          </ModalContent>
-        </Modal>
-      )}
+      <Modal
+        open={approving}
+        onOpenChange={(open) => !open && setApproving(false)}
+      >
+        <ModalContent>
+          <ValidatedForm
+            method="post"
+            action={action}
+            validator={financingApproveValidator}
+            defaultValues={{
+              approvedAmount: Number(request.requestedAmount)
+            }}
+            onSubmit={() => setApproving(false)}
+          >
+            <ModalHeader>
+              <ModalTitle>
+                <Trans>Approve Request</Trans>
+              </ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Hidden name="intent" value="approve" />
+              <NumberField
+                name="approvedAmount"
+                label={t`Amount the contracting officer approved`}
+                formatOptions={INPUT_FORMAT.money(currency, decimals)}
+                step={INPUT_STEP.money(decimals)}
+                minValue={0}
+              />
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="secondary" onClick={() => setApproving(false)}>
+                <Trans>Cancel</Trans>
+              </Button>
+              <Submit>
+                <Trans>Approve</Trans>
+              </Submit>
+            </ModalFooter>
+          </ValidatedForm>
+        </ModalContent>
+      </Modal>
     </Drawer>
   );
 }

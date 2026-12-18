@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { useCloseRoute } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useParams } from "react-router";
@@ -21,9 +21,7 @@ import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path, requestReferrer } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "sales"
-  });
+  const { client } = await authorize(request, { "sales.salesOrders": "Full" });
   const { lineId, orderId } = params;
   if (!lineId) throw notFound("lineId not found");
   if (!orderId) throw notFound("orderId not found");
@@ -47,8 +45,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!lineId) throw notFound("Could not find lineId");
   if (!orderId) throw notFound("Could not find orderId");
 
-  const { client: viewClient } = await requirePermissions(request, {
-    view: "sales"
+  const { client: viewClient } = await authorize(request, {
+    "sales.salesOrders": "View"
   });
 
   const salesOrder = await getSalesOrder(viewClient, orderId);
@@ -59,9 +57,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     message: "Cannot delete lines on a locked sales order. Reopen it first."
   });
 
-  const { client } = await requirePermissions(request, {
-    delete: "sales"
-  });
+  const { client } = await authorize(request, { "sales.salesOrders": "Full" });
 
   const { error: deleteTypeError } = await deleteSalesOrderLine(client, lineId);
   if (deleteTypeError) {
@@ -84,22 +80,21 @@ export default function DeleteSalesOrderLineRoute() {
   const { t } = useLingui();
   const { lineId, orderId } = useParams();
   const { salesOrderLine } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   if (!salesOrderLine) return null;
   if (!lineId) throw notFound("Could not find lineId");
   if (!orderId) throw notFound("Could not find orderId");
 
-  const onCancel = () => closeRoute();
-
   return (
     <ConfirmDelete
       action={path.to.deleteSalesOrderLine(orderId, lineId)}
+      isOpen={dialog.open}
       name={t`Sales Order Line`}
       text={t`Are you sure you want to delete the sales order line for ${
         salesOrderLine.saleQuantity ?? 0
       } ${salesOrderLine.description ?? ""}? This cannot be undone.`}
-      onCancel={onCancel}
+      onCancel={dialog.close}
     />
   );
 }

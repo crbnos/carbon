@@ -110,8 +110,10 @@ export const WORK_CENTERS = [
   }
 ];
 
-// Link work centers to processes. Most cells run several — the integration bay
-// in particular is where layup, assembly and potting all have to happen.
+/**
+ * Link work centers to processes. Most cells run several — the integration bay
+ * in particular is where layup, assembly and potting all have to happen.
+ */
 export const WORK_CENTER_PROCESS_LINKS: Array<[string, string]> = [
   ["CNC Mill", "Machining"],
   ["CNC Mill", "Composite Layup"],
@@ -196,8 +198,10 @@ export const WAREHOUSES: WarehouseSpec[] = [
 
 export const STORAGE_TYPES = ["Shelf", "Bin", "Rack", "Quarantine"];
 
-// Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
-// error, so the racking rows are listed rather than generated.
+/**
+ * Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
+ * error, so the racking rows are listed rather than generated.
+ */
 export const SHELVES: ShelfSpec[] = [
   { name: "Aisle-A", warehouse: "Main", storageType: "Rack" },
   { name: "A1-L1", warehouse: "Main", storageType: "Bin", parent: "Aisle-A" },
@@ -212,7 +216,9 @@ export const SHELVES: ShelfSpec[] = [
   { name: "ESD-Cage", warehouse: "Main", storageType: "Shelf" },
   // Non-nettable (its storage type is): stock held here pending a quality
   // decision is not planned against or picked.
-  { name: "MRB-Hold", warehouse: "Main", storageType: "Quarantine" }
+  { name: "MRB-Hold", warehouse: "Main", storageType: "Quarantine" },
+  // Non-nettable: inspected goods-in receipts wait here for their lot's decision.
+  { name: "QC-Inspection", warehouse: "QC", storageType: "Quarantine" }
 ];
 
 export const PRINTER_ROUTE: PrinterRouteSpec = {
@@ -221,8 +227,10 @@ export const PRINTER_ROUTE: PrinterRouteSpec = {
   printerUrl: "http://192.168.1.50:9100"
 };
 
-// Contractors are individuals who reference a supplierContact for their
-// identity, so they need an agency supplier to hang off.
+/**
+ * Contractors are individuals who reference a supplierContact for their
+ * identity, so they need an agency supplier to hang off.
+ */
 export const CONTRACTOR_AGENCY: ContractorAgencySpec = {
   name: "Tennessee Valley Technical Staffing",
   type: "Services",
@@ -253,21 +261,25 @@ export const CUSTOMERS = [
     type: "DoD Program Office",
     status: "Active",
     phone: "+1-256-555-0100",
-    website: "https://army-suas-po.example.gov"
+    website: "https://army-suas-po.example.gov",
+    taxCode: "Out of State – Exempt",
+    partNumberDisplay: "Theirs First" as const
   },
   {
     name: "Northgate Defense Systems",
     type: "Prime Contractor",
     status: "Active",
     phone: "+1-703-555-0200",
-    website: "https://northgate-defense.example.com"
+    website: "https://northgate-defense.example.com",
+    taxCode: "AL – Huntsville"
   },
   {
     name: "Special Operations Aviation Command",
     type: "Special Operations",
     status: "Active",
     phone: "+1-813-555-0300",
-    website: "https://soac-aviation.example.gov"
+    website: "https://soac-aviation.example.gov",
+    taxCode: "Out of State – Exempt"
   },
   {
     name: "State Emergency Response Agency",
@@ -291,6 +303,7 @@ export const CUSTOMERS = [
     status: "Active",
     phone: "+47-23-55-0600",
     website: "https://ndma.example.no",
+    taxCode: "Out of State – Exempt",
     address: {
       addressLine1: "Kongsgata 14",
       city: "Oslo",
@@ -343,6 +356,14 @@ export const CUSTOMER_CONTACTS = [
     lastName: "Haugland",
     email: "erik.haugland@ndma.example.no",
     title: "Procurement Officer"
+  },
+  {
+    customer: "State Emergency Response Agency",
+    firstName: "Dana",
+    lastName: "Ortiz",
+    email: "d.ortiz@sera.example.gov",
+    title: "Field Operations Lead",
+    sharesLocation: true as const
   }
 ];
 
@@ -351,18 +372,22 @@ export const SUPPLIERS = [
   // through an authorized channel is the counterfeit-prevention control.
   {
     name: "Vanguard Electronics Supply",
+    stage: "Production" as const,
     type: "Electronics",
     phone: "+1-408-555-0500",
     website: "https://vanguard-elec.example.com"
   },
   {
     name: "MilSpec Fastener Supply",
+    stage: "Production" as const,
     type: "Hardware",
     phone: "+1-206-555-0600",
-    website: "https://milspec-fasteners.example.com"
+    website: "https://milspec-fasteners.example.com",
+    partNumberDisplay: "Ours First" as const
   },
   {
     name: "Ridgeline Composites",
+    stage: "Qualified" as const,
     type: "Materials",
     phone: "+1-714-555-0700",
     website: "https://ridgeline-composites.example.com"
@@ -370,6 +395,7 @@ export const SUPPLIERS = [
   // NDAA-compliant motors, propellers and folding arms.
   {
     name: "Sentry Propulsion Systems",
+    stage: "Production" as const,
     type: "UAS Components",
     phone: "+1-801-555-0800",
     website: "https://sentry-propulsion.example.com"
@@ -377,12 +403,14 @@ export const SUPPLIERS = [
   // Motor controllers and EO/IR gimbals.
   {
     name: "Meshline Tactical Systems",
+    stage: "Production" as const,
     type: "Electronics",
     phone: "+1-303-555-0900",
     website: "https://meshline-tactical.example.com"
   },
   {
     name: "Redstone Precision Machining",
+    stage: "Qualified" as const,
     type: "Contract Manufacturer",
     phone: "+1-256-555-1000",
     website: "https://redstone-precision.example.com"
@@ -399,6 +427,7 @@ export const SUPPLIERS = [
   // A second motor source, under qualification (first article + NDAA audit).
   {
     name: "Ironclad Motor Co",
+    stage: "Sampling" as const,
     type: "UAS Components",
     phone: "+1-425-555-1300",
     website: "https://ironclad-motor.example.com",
@@ -407,6 +436,7 @@ export const SUPPLIERS = [
   // Rejected: its supplier audit traced motor magnets to a covered country.
   {
     name: "LowBid UAV Components",
+    stage: "Prospect" as const,
     type: "Electronics",
     phone: "+1-702-555-1400",
     website: "https://lowbid-uav.example.com",
@@ -414,6 +444,7 @@ export const SUPPLIERS = [
   },
   {
     name: "Rheinland Precision Bearings GmbH",
+    stage: "Production" as const,
     type: "Hardware",
     phone: "+49-711-555-1500",
     website: "https://rheinland-bearings.example.de",
@@ -502,7 +533,7 @@ export const SUPPLIER_CONTACTS = [
   }
 ];
 
-// Supplier processes for the contract manufacturer
+/** Supplier processes for the contract manufacturer */
 export const SUPPLIER_PROCESSES = [
   { supplier: "Redstone Precision Machining", process: "Machining" },
   { supplier: "Redstone Precision Machining", process: "Adhesive Bonding" },
@@ -867,7 +898,7 @@ export const NO_QUOTE_REASONS = [
   "Strategic Hold"
 ];
 
-// Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date).
+/** Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date). */
 export const HOLIDAYS: HolidaySpec[] = [
   { name: "Company Founding Day", dateOffset: 40 },
   { name: "Veterans Day (observed)", dateOffset: 100 },
@@ -882,8 +913,10 @@ export const TAGS: TagSpec[] = [
   { name: "Calibrated", table: "tool" }
 ];
 
-// Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
-// Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+/**
+ * Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
+ * Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+ */
 export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
   substances: [
     { name: "Carbon Fiber Composite", code: "CFRP" },
@@ -926,6 +959,15 @@ export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
 
 export const defenseFoundation: FoundationData = {
   departments: DEPT_NAMES,
+  roles: [
+    {
+      name: "Buyer",
+      grants: [
+        { module: "Purchasing", level: "Edit" },
+        { module: "Inventory", level: "View" }
+      ]
+    }
+  ],
   abilities: ABILITIES,
   processes: PROCESSES,
   workCenters: WORK_CENTERS,
@@ -942,6 +984,74 @@ export const defenseFoundation: FoundationData = {
   workCenterProcessLinks: WORK_CENTER_PROCESS_LINKS,
   customerTypes: CUSTOMER_TYPES,
   supplierTypes: SUPPLIER_TYPES,
+  // Huntsville's 9% is Alabama's 4%, Madison County's 0.5% and the city's 4.5%.
+  // Sales to the federal government and exports are exempt.
+  taxAuthorities: [
+    { name: "Alabama Department of Revenue" },
+    { name: "Madison County" },
+    { name: "City of Huntsville" }
+  ],
+  taxCodes: [
+    {
+      name: "AL – Huntsville",
+      countryCode: "US",
+      state: "AL",
+      components: [
+        {
+          name: "Alabama State",
+          authority: "Alabama Department of Revenue",
+          taxPercent: 4
+        },
+        {
+          name: "Madison County",
+          authority: "Madison County",
+          taxPercent: 0.5
+        },
+        {
+          name: "City of Huntsville",
+          authority: "City of Huntsville",
+          taxPercent: 4.5
+        }
+      ]
+    },
+    {
+      name: "Out of State – Exempt",
+      reportingCategory: "Exempt",
+      invoiceMessage: "Exempt from Alabama sales tax",
+      countryCode: "US",
+      components: [
+        {
+          name: "Exempt",
+          authority: "Alabama Department of Revenue",
+          taxPercent: 0
+        }
+      ]
+    },
+    {
+      name: "Use Tax 9%",
+      calculationType: "Reverse Charge",
+      reportingCategory: "Reverse Charge",
+      countryCode: "US",
+      state: "AL",
+      components: [
+        {
+          name: "Alabama Use Tax",
+          authority: "Alabama Department of Revenue",
+          taxPercent: 4
+        },
+        {
+          name: "Madison County Use Tax",
+          authority: "Madison County",
+          taxPercent: 0.5
+        },
+        {
+          name: "City of Huntsville Use Tax",
+          authority: "City of Huntsville",
+          taxPercent: 4.5
+        }
+      ]
+    }
+  ],
   costCenters: COST_CENTERS,
   noQuoteReasons: NO_QUOTE_REASONS,
   contractors: CONTRACTORS,
@@ -954,6 +1064,8 @@ export const defenseFoundation: FoundationData = {
   storageTypes: STORAGE_TYPES,
   nonNettableStorageTypes: ["Quarantine"],
   shelves: SHELVES,
+  inspectionShelf: "QC-Inspection",
+  rejectedShelf: "MRB-Hold",
   printerRoute: PRINTER_ROUTE,
   holidays: HOLIDAYS,
   tags: TAGS,

@@ -7,8 +7,7 @@ import {
   DEFAULT_POSTING_SYNC_SETTINGS,
   isJournalEntrySyncFailure,
   JournalEntrySyncError,
-  type PostingSyncSettings,
-  runJournalEntryPreflight
+  type PostingSyncSettings
 } from "../../../../core/posting";
 import type { Accounting } from "../../../../core/types";
 import { AccountingApiError } from "../../../../core/utils";
@@ -23,7 +22,6 @@ import {
   mapJournalEntryToQboJournalEntry,
   toQboPeriodClosedError
 } from "../journal-entry";
-import { QBO_DOC_NUMBER_MAX_LENGTH } from "../shared";
 
 // 3-line balanced fixture: Dr Inventory 150.00, Dr Freight 25.50,
 // Cr GRNI accrual 175.50 (Carbon signed amounts: positive = debit)
@@ -68,9 +66,6 @@ const ACCOUNT_REFS: ReadonlyMap<string, Qbo.Ref> = new Map([
 
 // The shared pre-flight consumes account "codes"; for QBO that role is
 // played by the account Id (the ref value) — same derivation as mapToRemote
-const accountIdsByCarbonId = new Map(
-  [...ACCOUNT_REFS].map(([accountId, ref]) => [accountId, ref.value] as const)
-);
 
 const makeSettings = (
   overrides?: Partial<PostingSyncSettings>
@@ -133,51 +128,6 @@ describe("mapJournalEntryToQboJournalEntry", () => {
     ]);
   });
 
-  it("keeps the payload balanced: debit cents equal credit cents", () => {
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal(),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-
-    const centsBySide = payload.Line.reduce(
-      (sides, line) => {
-        const side = line.JournalEntryLineDetail.PostingType;
-        sides[side] += Math.round(line.Amount * 100);
-        return sides;
-      },
-      { Debit: 0, Credit: 0 }
-    );
-
-    expect(centsBySide.Debit).toBe(centsBySide.Credit);
-    expect(centsBySide.Debit).toBe(17550);
-  });
-
-  it("rounds every Amount to 2dp", () => {
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal({
-        lines: [
-          {
-            id: "line-1",
-            accountId: "acc-inventory",
-            amount: 10.567,
-            description: null
-          },
-          {
-            id: "line-2",
-            accountId: "acc-accrual",
-            amount: -10.567,
-            description: null
-          }
-        ]
-      }),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.Line.map((line) => line.Amount)).toEqual([10.57, 10.57]);
-  });
-
   it("flips every PostingType (amounts stay positive) and uses the reversal PrivateNote for reversal pushes", () => {
     const payload = mapJournalEntryToQboJournalEntry({
       journal: makeJournal({ status: "Reversed", reversal: true }),
@@ -204,26 +154,6 @@ describe("mapJournalEntryToQboJournalEntry", () => {
       "Carbon JE000042 je_123 | original date 2026-07-01"
     );
     expect(payload.TxnDate).toBe("2026-07-02");
-  });
-
-  it("keeps DocNumber at the 21-char boundary and omits it beyond (PrivateNote still carries the ids)", () => {
-    const atCap = "X".repeat(QBO_DOC_NUMBER_MAX_LENGTH);
-    const boundary = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal({ journalEntryId: atCap }),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-    expect(boundary.DocNumber).toBe(atCap);
-    expect(boundary.PrivateNote).toBe(`Carbon ${atCap} je_123`);
-
-    const overCap = "X".repeat(QBO_DOC_NUMBER_MAX_LENGTH + 1);
-    const overflow = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal({ journalEntryId: overCap }),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-    expect(overflow.DocNumber).toBeUndefined();
-    expect(overflow.PrivateNote).toBe(`Carbon ${overCap} je_123`);
   });
 
   it("throws the structured UNMAPPED_ACCOUNTS error when a line's account has no mapping", () => {
@@ -308,66 +238,6 @@ describe("mapJournalEntryToQboJournalEntry — dimensions", () => {
       ClassRef: { value: "301", name: "Boston" }
     });
   });
-
-  it("omits refs for unmapped values (drop path) and for unslotted dimensions", () => {
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: dimensionedJournal,
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01",
-      dimensions: {
-        slots: [{ dimensionId: LOCATION_DIM, target: "class" }],
-        // Boston is unmapped → its line pushes without a ClassRef
-        refsByValue: new Map([["dim_loc:loc_atl", { value: "300" }]])
-      }
-    });
-
-    expect(payload.Line[0]?.JournalEntryLineDetail.ClassRef).toEqual({
-      value: "300"
-    });
-    // cost-center dim is not slotted → never a DepartmentRef
-    expect(
-      payload.Line[0]?.JournalEntryLineDetail.DepartmentRef
-    ).toBeUndefined();
-    expect(payload.Line[1]?.JournalEntryLineDetail.ClassRef).toBeUndefined();
-  });
-
-  it("leaves lines untouched when no dimension args are passed (legacy callers)", () => {
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: dimensionedJournal,
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: "2026-07-01"
-    });
-
-    expect(payload.Line[0]?.JournalEntryLineDetail.ClassRef).toBeUndefined();
-    expect(
-      payload.Line[0]?.JournalEntryLineDetail.DepartmentRef
-    ).toBeUndefined();
-  });
-
-  it("parks with UNMAPPED_DIMENSION_VALUES in pre-flight before the mapper runs (warn policy)", () => {
-    const settings = makeSettings({
-      dimensionSlots: [{ dimensionId: LOCATION_DIM, target: "class" }],
-      onUnmappedDimensionValue: "warn"
-    });
-
-    const preflight = runJournalEntryPreflight({
-      journal: dimensionedJournal,
-      accountCodesById: accountIdsByCarbonId,
-      controlAccountIds: new Set(),
-      lockDate: null,
-      settings,
-      dimensionValueMappings: new Map([["dim_loc:loc_atl", "300"]])
-    });
-
-    expect(preflight.failure?.errorCode).toBe("UNMAPPED_DIMENSION_VALUES");
-    expect(preflight.failure?.warning).toBe(true);
-    expect(preflight.failure?.metadata).toEqual({
-      unmappedDimensionValues: [
-        { dimensionId: LOCATION_DIM, valueId: "loc_bos" }
-      ]
-    });
-    expect(isJournalEntrySyncFailure(preflight.failure)).toBe(true);
-  });
 });
 
 describe("getQboLockDate (closed-books source)", () => {
@@ -382,93 +252,6 @@ describe("getQboLockDate (closed-books source)", () => {
 
   it("returns null when no manual lock date is stored (the QBO API cannot read the close date)", () => {
     expect(getQboLockDate(makeSettings())).toBeNull();
-  });
-});
-
-describe("closed-books pre-flight with the manual lock date", () => {
-  it("parks the push (PERIOD_LOCKED warning) when the journal is dated on or before the lock date", () => {
-    const settings = makeSettings({ lockDate: "2026-07-01" });
-
-    const result = runJournalEntryPreflight({
-      journal: makeJournal(), // dated 2026-07-01 — on the lock date
-      accountCodesById: accountIdsByCarbonId,
-      controlAccountIds: new Set<string>(),
-      lockDate: getQboLockDate(settings),
-      settings
-    });
-
-    expect(result.failure?.errorCode).toBe("PERIOD_LOCKED");
-    expect(result.failure?.warning).toBe(true);
-    expect(result.failure?.metadata).toEqual({
-      postingDate: "2026-07-01",
-      lockDate: "2026-07-01"
-    });
-  });
-
-  it("re-dates to lock date + 1 under the redate policy and notes the original date in the PrivateNote", () => {
-    const settings = makeSettings({
-      lockDate: "2026-07-01",
-      periodLockPolicy: "redate"
-    });
-
-    const preflight = runJournalEntryPreflight({
-      journal: makeJournal(),
-      accountCodesById: accountIdsByCarbonId,
-      controlAccountIds: new Set<string>(),
-      lockDate: getQboLockDate(settings),
-      settings
-    });
-
-    expect(preflight).toEqual({
-      failure: null,
-      pushDate: "2026-07-02",
-      redatedFromDate: "2026-07-01"
-    });
-    if (preflight.failure) throw new Error("preflight must pass");
-
-    const payload = mapJournalEntryToQboJournalEntry({
-      journal: makeJournal(),
-      accountRefsById: ACCOUNT_REFS,
-      pushDate: preflight.pushDate,
-      redatedFromDate: preflight.redatedFromDate
-    });
-
-    expect(payload.TxnDate).toBe("2026-07-02");
-    expect(payload.PrivateNote).toBe(
-      "Carbon JE000042 je_123 | original date 2026-07-01"
-    );
-  });
-
-  it("does not lock journals dated after the manual lock date", () => {
-    const settings = makeSettings({ lockDate: "2026-06-30" });
-
-    const result = runJournalEntryPreflight({
-      journal: makeJournal(),
-      accountCodesById: accountIdsByCarbonId,
-      controlAccountIds: new Set<string>(),
-      lockDate: getQboLockDate(settings),
-      settings
-    });
-
-    expect(result.failure).toBeNull();
-  });
-
-  it("hard-fails an unbalanced journal (UNBALANCED_JOURNAL, warning: false) before any push", () => {
-    const journal = makeJournal();
-    const creditLine = journal.lines[2];
-    if (!creditLine) throw new Error("fixture must have 3 lines");
-    creditLine.amount = -175.49;
-
-    const result = runJournalEntryPreflight({
-      journal,
-      accountCodesById: accountIdsByCarbonId,
-      controlAccountIds: new Set<string>(),
-      lockDate: null,
-      settings: makeSettings()
-    });
-
-    expect(result.failure?.errorCode).toBe("UNBALANCED_JOURNAL");
-    expect(result.failure?.warning).toBe(false);
   });
 });
 

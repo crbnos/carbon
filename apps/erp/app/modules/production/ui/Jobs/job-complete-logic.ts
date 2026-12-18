@@ -3,44 +3,96 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // Pure logic for the job Complete dialog. No JSX or lingui, so it can be unit
-// tested directly (apps/erp/test/job-complete-logic.test.ts).
+// tested directly (apps/erp/app/modules/production/ui/Jobs/job-complete-logic.test.ts).
 //
 // The completed quantity is CUMULATIVE: complete_job_to_inventory receives the
 // difference between it and what the job has already received. Everything here
 // works on the units the job has not received yet, so the dialog and the
 // database always agree on which units a completion takes.
 
-export type JobSerialUnit = {
-  id: string;
-  status: string;
-  quantity: number;
-  readableId: string | null;
-  createdAt: string;
-};
+import type { JobReceiptTracking, JobSerialUnit } from "../../types";
+
+export type { JobSerialUnit } from "../../types";
 
 /** What a job has received to inventory, from api+/production.job.$jobId.receipts. */
 export type JobReceiptSnapshot = {
+  qualityHoldsEnabled: boolean;
+  receiptPreview: string;
+  tracking: JobReceiptTracking;
   quantityReceivedToInventory: number;
   trackedEntityIds: string[];
+  holds: Awaited<
+    ReturnType<typeof import("../../production.service").getJobReceiptHolds>
+  >;
+  /** The job's Consumed units that were booked out of stock (issued or shipped). */
+  issuedTrackedEntityIds: string[];
 };
+
+export function receiptHasTrackedOutput(tracking?: JobReceiptTracking) {
+  return (
+    !!tracking &&
+    !tracking.consumeToProject &&
+    tracking.itemTrackingType !== "Non-Inventory"
+  );
+}
+
+/** A serial completion is refused when quality holds keep out units and
+ * nothing else can be received. The database computes both numbers with the
+ * receipt's own function (util.job_serial_receipt_capacity), so the dialog
+ * never re-derives which units count. */
+export function isSerialReceiptBlockedByHolds(
+  tracking: Pick<JobReceiptTracking, "serialReceiptCapacity">
+) {
+  const capacity = tracking.serialReceiptCapacity;
+  return !!capacity && capacity.held > 0 && capacity.receivable === 0;
+}
+
+/** Values submitted by the serial receipt dialog. Deferred units have a
+ * confirmation too, even when the receipt itself will assign their numbers. */
+export function getReceiptConfirmation(
+  preview: Pick<JobReceiptSnapshot, "receiptPreview" | "tracking"> | null,
+  namedUnits?: Pick<JobSerialUnit, "id">[]
+) {
+  if (!preview?.tracking.requiresSerialTracking) return null;
+  return {
+    expectedReceiptPreview: preview.receiptPreview,
+    expectedUnitIds: receiptHasTrackedOutput(preview.tracking)
+      ? namedUnits?.map((unit) => unit.id)
+      : undefined
+  };
+}
 
 const NON_RECEIVABLE_SERIAL_STATUSES = ["Consumed", "Rejected", "Scrapped"];
 
+// complete_job_to_inventory also receives a unit issued into another job (or
+// shipped) before its own job was received: Consumed, and booked out of stock
+// (`issuedEntityIds`). A Consumed unit that never left stock is not received.
 function isUnreceived(
   entity: JobSerialUnit,
-  receivedEntityIds: ReadonlySet<string>
+  receivedEntityIds: ReadonlySet<string>,
+  issuedEntityIds: ReadonlySet<string>
+) {
+  if (receivedEntityIds.has(entity.id)) return false;
+  if (entity.status === "Consumed") return issuedEntityIds.has(entity.id);
+  return !NON_RECEIVABLE_SERIAL_STATUSES.includes(entity.status);
+}
+
+// A finished unit: on the shop floor (Available), or issued since.
+function isFinished(
+  entity: JobSerialUnit,
+  issuedEntityIds: ReadonlySet<string>
 ) {
   return (
-    !NON_RECEIVABLE_SERIAL_STATUSES.includes(entity.status) &&
-    !receivedEntityIds.has(entity.id)
+    entity.status === "Available" ||
+    (entity.status === "Consumed" && issuedEntityIds.has(entity.id))
   );
 }
 
 /**
  * The serial numbers a job completion can still receive, in the order
- * complete_job_to_inventory receives them: units finished on the shop floor
- * (Available) first, then reserved units, each by serial number. Units the job
- * already received are excluded.
+ * complete_job_to_inventory receives them: finished units (Available on the
+ * shop floor, or issued since) first, then reserved units, each by serial
+ * number. Units the job already received are excluded.
  *
  * Returns null unless every unit left to receive is a numbered, single-unit
  * serial. A job still holding an unsplit seed entity has no serial numbers to
@@ -48,10 +100,11 @@ function isUnreceived(
  */
 export function getReceivableSerialUnits(
   trackedEntities: JobSerialUnit[],
-  receivedEntityIds: ReadonlySet<string> = new Set()
-): string[] | null {
+  receivedEntityIds: ReadonlySet<string> = new Set(),
+  issuedEntityIds: ReadonlySet<string> = new Set()
+): JobSerialUnit[] | null {
   const receivable = trackedEntities.filter((entity) =>
-    isUnreceived(entity, receivedEntityIds)
+    isUnreceived(entity, receivedEntityIds, issuedEntityIds)
   );
 
   // Stricter than complete_job_to_inventory on purpose: the database also
@@ -66,16 +119,16 @@ export function getReceivableSerialUnits(
     return null;
   }
 
-  const statusRank = (status: string) =>
-    status === "Available" ? 0 : status === "Reserved" ? 1 : 2;
+  const statusRank = (entity: JobSerialUnit) =>
+    isFinished(entity, issuedEntityIds)
+      ? 0
+      : entity.status === "Reserved"
+        ? 1
+        : 2;
 
-  return [...receivable]
-    .sort(
-      (a, b) =>
-        statusRank(a.status) - statusRank(b.status) ||
-        a.readableId!.localeCompare(b.readableId!)
-    )
-    .map((entity) => entity.readableId as string);
+  // Preserve the database's serial-number, creation-time and ID order for
+  // ties. Browser locale collation can disagree with the receipt SQL.
+  return receivable.sort((a, b) => statusRank(a) - statusRank(b));
 }
 
 /**
@@ -95,19 +148,23 @@ export function getReceivableSerialUnits(
  *   read.
  */
 export type SerialCompleteChoice =
-  | { mode: "serials"; serials: string[] }
+  | { mode: "serials"; serials: JobSerialUnit[] }
   | { mode: "numberOnReceipt"; receivableCount: number }
   | { mode: "locked" };
 
 export function getSerialCompleteChoice({
   trackedEntities,
+  heldUnitIds,
   receivedEntityIds,
+  issuedEntityIds,
   hasSerialSequence,
   jobQuantity
 }: {
   trackedEntities: JobSerialUnit[];
+  heldUnitIds?: ReadonlySet<string>;
   /** Null when the job's receipts could not be read. */
   receivedEntityIds: ReadonlySet<string> | null;
+  issuedEntityIds: ReadonlySet<string>;
   /** Whether the item has a serial sequence the completion can draw from. */
   hasSerialSequence: boolean;
   jobQuantity: number;
@@ -131,14 +188,22 @@ export function getSerialCompleteChoice({
       )
     : 0;
 
-  const serials = getReceivableSerialUnits(trackedEntities, receivedEntityIds);
+  // A held seed still accounts for every unit on it when computing missing rows.
+  const eligible = trackedEntities.filter((unit) => !heldUnitIds?.has(unit.id));
+  const serials = getReceivableSerialUnits(
+    eligible,
+    receivedEntityIds,
+    issuedEntityIds
+  );
   if (serials && unitsWithoutRow === 0) return { mode: "serials", serials };
   // With a sequence the completion numbers whatever it receives unnumbered.
   if (!hasSerialSequence) return { mode: "locked" };
 
   const receivableCount =
-    trackedEntities
-      .filter((entity) => isUnreceived(entity, receivedEntityIds))
+    eligible
+      .filter((entity) =>
+        isUnreceived(entity, receivedEntityIds, issuedEntityIds)
+      )
       .reduce((total, entity) => total + Number(entity.quantity), 0) +
     unitsWithoutRow;
   return receivableCount > 0
@@ -146,15 +211,33 @@ export function getSerialCompleteChoice({
     : { mode: "locked" };
 }
 
-/** Units finished on the shop floor that the job has not received yet. */
+/** Finished units (issued since or not) that the job has not received yet. */
 export function getFinishedUnreceivedQuantity(
   trackedEntities: JobSerialUnit[],
-  receivedEntityIds: ReadonlySet<string> = new Set()
+  receivedEntityIds: ReadonlySet<string> = new Set(),
+  issuedEntityIds: ReadonlySet<string> = new Set()
 ): number {
   return trackedEntities.filter(
     (entity) =>
-      entity.status === "Available" && !receivedEntityIds.has(entity.id)
+      isFinished(entity, issuedEntityIds) && !receivedEntityIds.has(entity.id)
   ).length;
+}
+
+/**
+ * The cumulative quantity a locked dialog completes at: every finished unit,
+ * received or not, issued since or not.
+ */
+export function getFinishedQuantity(
+  trackedEntities: JobSerialUnit[],
+  issuedEntityIds: ReadonlySet<string> = new Set()
+): number {
+  return trackedEntities.reduce(
+    (total, entity) =>
+      isFinished(entity, issuedEntityIds)
+        ? total + Number(entity.quantity)
+        : total,
+    0
+  );
 }
 
 /**
@@ -178,4 +261,62 @@ export function getDefaultSerialCompleteQuantity({
       ? finishedUnreceivedQuantity
       : Math.max(jobQuantity - priorReceivedQuantity, 0);
   return priorReceivedQuantity + Math.min(newUnits, receivableSerialCount);
+}
+
+/** Quantity and serial selection when the operator opens Complete. */
+export function getTrackedReceiptQuantity(
+  receipts: Pick<
+    JobReceiptSnapshot,
+    | "tracking"
+    | "trackedEntityIds"
+    | "issuedTrackedEntityIds"
+    | "quantityReceivedToInventory"
+  >
+): { choice: SerialCompleteChoice; quantity: number } | null {
+  const { tracking } = receipts;
+  const { trackedEntities } = tracking;
+  if (!tracking.requiresSerialTracking) {
+    if (!tracking.requiresBatchTracking || !trackedEntities.length) return null;
+    return {
+      choice: { mode: "locked" },
+      quantity: getFinishedQuantity(trackedEntities)
+    };
+  }
+  const heldUnitIds = new Set(
+    trackedEntities.filter((unit) => unit.held).map((unit) => unit.id)
+  );
+  const eligible = trackedEntities.filter((unit) => !heldUnitIds.has(unit.id));
+  const receivedEntityIds = new Set(receipts.trackedEntityIds);
+  const issuedEntityIds = new Set(
+    tracking.fixedAssetClassId || tracking.fixedAssetId
+      ? []
+      : receipts.issuedTrackedEntityIds
+  );
+  const choice = getSerialCompleteChoice({
+    trackedEntities,
+    heldUnitIds,
+    receivedEntityIds,
+    issuedEntityIds,
+    hasSerialSequence: !!tracking.sequenceId,
+    jobQuantity: tracking.quantity
+  });
+  return {
+    choice,
+    quantity:
+      choice.mode === "locked"
+        ? getFinishedQuantity(eligible, issuedEntityIds)
+        : getDefaultSerialCompleteQuantity({
+            finishedUnreceivedQuantity: getFinishedUnreceivedQuantity(
+              eligible,
+              receivedEntityIds,
+              issuedEntityIds
+            ),
+            jobQuantity: tracking.quantity,
+            priorReceivedQuantity: receipts.quantityReceivedToInventory,
+            receivableSerialCount:
+              choice.mode === "serials"
+                ? choice.serials.length
+                : choice.receivableCount
+          })
+  };
 }

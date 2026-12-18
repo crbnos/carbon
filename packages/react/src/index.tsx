@@ -174,7 +174,7 @@ import {
   EnumerableAsText,
   useEnumerableAsText
 } from "./Enumerable";
-import { ErrorReason, errorDescription, toastError } from "./ErrorReason";
+import { errorDescription, toastError } from "./ErrorReason";
 import { File } from "./File";
 import {
   FormControl,
@@ -184,9 +184,6 @@ import {
 } from "./Form";
 import { useFormControl, useInlineTriggerLabel } from "./Form/useFormControl";
 import { Heading } from "./Heading";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "./HoverCard";
-import { HStack } from "./HStack";
-import { generateHTML, HTML, isRichTextEmpty, RichTextView } from "./HTML";
 import type {
   Modifier,
   Shortcut,
@@ -195,6 +192,9 @@ import type {
   ShortcutKeyMapEntry
 } from "./hooks/useShortcutKeys";
 import { KeyboardKeys, useShortcutKeyMap } from "./hooks/useShortcutKeys";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "./HoverCard";
+import { HStack } from "./HStack";
+import { generateHTML, HTML, isRichTextEmpty, RichTextView } from "./HTML";
 import { IconButton } from "./IconButton";
 import type { InputProps } from "./Input";
 import {
@@ -211,6 +211,16 @@ import {
   InputOTPSeparator,
   InputOTPSlot
 } from "./InputOTP";
+import type {
+  InspectionParameter,
+  InspectionPlanTab
+} from "./InspectionPlanPanes";
+import {
+  hasWorkInstruction,
+  InspectionPlanInstructions,
+  InspectionPlanParameters,
+  InspectionPlanTabs
+} from "./InspectionPlanPanes";
 import { Kbd } from "./Kbd";
 import { Label } from "./Label";
 import { LabelWithHelp } from "./LabelWithHelp";
@@ -270,6 +280,7 @@ import {
   ModalDrawerTypeProvider,
   useModalDrawerType
 } from "./ModalDrawer";
+import MoneyText from "./MoneyText";
 import type { MultiSelectProps } from "./MultiSelect";
 import { MultiSelect } from "./MultiSelect";
 import {
@@ -283,6 +294,7 @@ import {
   pulseNavIcon
 } from "./NavRail";
 import { NavSheet } from "./NavSheet";
+import { NonNettableBadge } from "./NonNettableBadge";
 import type { NumberFieldProps } from "./Number";
 import {
   NumberDecrementStepper,
@@ -316,6 +328,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup
 } from "./Resizable";
+import { type MentionAttrs, RichText } from "./RichText";
 import { ScrollArea, ScrollBar } from "./ScrollArea";
 import {
   Select,
@@ -333,6 +346,8 @@ import { Separator } from "./Separator";
 import type { ShortcutHelpEntry } from "./ShortcutHelpOverlay";
 import { ShortcutHelpKeys, ShortcutHelpOverlay } from "./ShortcutHelpOverlay";
 import { ShortcutKey, shortcutKeyVariants } from "./ShortcutKey";
+import type { MenuItemShortcut } from "./shortcuts";
+import { MENU_ITEM_SHORTCUTS, SHORTCUTS } from "./shortcuts";
 import {
   Sidebar,
   SidebarContent,
@@ -359,12 +374,8 @@ import {
   SidebarTrigger,
   useSidebar
 } from "./Sidebar";
-import type {
-  SignatureContext,
-  SignaturePadHandle,
-  SignaturePadProps
-} from "./SignaturePad";
-import { createSignatureDrawing, SignaturePad } from "./SignaturePad";
+import type { SignaturePadHandle, SignaturePadProps } from "./SignaturePad";
+import { SignaturePad } from "./SignaturePad";
 import { Skeleton } from "./Skeleton";
 import { Slider } from "./Slider";
 import { Spinner } from "./Spinner";
@@ -373,8 +384,6 @@ import { Status } from "./Status";
 import type { SubheadingProps } from "./Subheading";
 import { Subheading } from "./Subheading";
 import { Switch } from "./Switch";
-import type { MenuItemShortcut } from "./shortcuts";
-import { MENU_ITEM_SHORTCUTS, SHORTCUTS } from "./shortcuts";
 import { TabBar, TabBarItem } from "./TabBar";
 import { Table, TableCaption, Tbody, Td, Tfoot, Th, Thead, Tr } from "./Table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs";
@@ -404,7 +413,11 @@ import {
 import { TruncatedTooltipText } from "./TruncatedTooltipText";
 import { TVColorBars } from "./TVColorBars";
 import { cn } from "./utils/cn";
-import { hasOpenDialog, isInsideTopmostDialog } from "./utils/dialog";
+import {
+  afterDialogCloses,
+  hasOpenDialog,
+  isInsideTopmostDialog
+} from "./utils/dialog";
 import { copyToClipboard } from "./utils/dom";
 import { isBareKeyForAnotherControl, isEditableTarget } from "./utils/keyboard";
 import {
@@ -412,6 +425,7 @@ import {
   optionLabelText,
   reactNodeToString
 } from "./utils/react";
+import { openedByShortcut } from "./utils/shortcutOpen";
 import { useViewport, ViewportProvider } from "./Viewport";
 import { VStack } from "./VStack";
 
@@ -421,6 +435,7 @@ export * from "./hooks";
 export * from "./ImageZoomViewer";
 export * from "./InlineTrigger";
 export * from "./RecordOutlet";
+export { useReportUnsavedChanges } from "./RouteDialogScope";
 export type {
   ActionPresentation,
   AvatarProps,
@@ -436,6 +451,8 @@ export type {
   DateTimeProps,
   ExpiredEntityPolicy,
   InputProps,
+  InspectionParameter,
+  InspectionPlanTab,
   JSONContent,
   MenuItemShortcut,
   Modifier,
@@ -447,7 +464,6 @@ export type {
   ShortcutHelpEntry,
   ShortcutInput,
   ShortcutKeyMapEntry,
-  SignatureContext,
   SignaturePadHandle,
   SignaturePadProps,
   SubheadingProps,
@@ -476,6 +492,7 @@ export {
   AvatarGroup,
   AvatarGroupList,
   AvatarOverflowIndicator,
+  afterDialogCloses,
   Badge,
   BadgeCloseButton,
   BarProgress,
@@ -546,7 +563,6 @@ export {
   CreatableMultiSelect,
   cn,
   copyToClipboard,
-  createSignatureDrawing,
   DatePicker,
   DateRangePicker,
   DateTime,
@@ -589,7 +605,6 @@ export {
   dockMenuRowClassName,
   Enumerable,
   EnumerableAsText,
-  ErrorReason,
   errorDescription,
   File,
   FormControl,
@@ -606,7 +621,10 @@ export {
   HoverCardTrigger,
   HStack,
   HTML,
+  type MentionAttrs,
+  RichText,
   hasOpenDialog,
+  hasWorkInstruction,
   IconButton,
   Input,
   InputGroup,
@@ -618,6 +636,9 @@ export {
   InputOTPSlot,
   InputRightAddon,
   InputRightElement,
+  InspectionPlanInstructions,
+  InspectionPlanParameters,
+  InspectionPlanTabs,
   isBareKeyForAnotherControl,
   isEditableTarget,
   isInsideTopmostDialog,
@@ -674,6 +695,7 @@ export {
   ModalPortal,
   ModalTitle,
   ModalTrigger,
+  MoneyText,
   MultiSelect,
   multiSelectTriggerVariants,
   NavRail,
@@ -683,6 +705,7 @@ export {
   NavRailLink,
   NavRailSwitcher,
   NavSheet,
+  NonNettableBadge,
   NumberDecrementStepper,
   NumberField,
   NumberIncrementStepper,
@@ -691,6 +714,7 @@ export {
   NumberInputStepper,
   navRailItemClasses,
   OperatingSystemContextProvider,
+  openedByShortcut,
   optionLabelText,
   Paragraph,
   Popover,

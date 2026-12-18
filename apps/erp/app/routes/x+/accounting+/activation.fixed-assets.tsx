@@ -3,21 +3,23 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   getCutoverFixedAssets,
   updateCutoverAccumulatedDepreciation
 } from "@carbon/database/accounting-cutover-reads";
 import { validator } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
-import { getErrorMessage, redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { SetupBody, SetupSection } from "~/components/Setup";
-import { cutoverAccumulatedDepreciationValidator } from "~/modules/accounting/accounting.models";
+import {
+  accountingActivationGate,
+  cutoverAccumulatedDepreciationValidator
+} from "~/modules/accounting/accounting.models";
 import { getActivationCutover } from "~/modules/accounting/accounting.service";
 import {
   ActivationFooter,
@@ -27,17 +29,16 @@ import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "accounting/activation/fixed-assets");
-
 export const handle: Handle = {
   breadcrumb: msg`Fixed Assets`,
   to: path.to.accountingActivationStep("fixed-assets")
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    accountingActivationGate("View")
+  );
   const { cutoverDate } = await getActivationCutover(
     client,
     companyId,
@@ -53,9 +54,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 /** `save-asset`: one asset's accumulated depreciation at the cutover. */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "accounting"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    accountingActivationGate("Edit")
+  );
 
   const formData = await request.formData();
   const intent = formData.get("intent");
@@ -97,19 +99,13 @@ export async function action({ request }: ActionFunctionArgs) {
       accumulatedDepreciation: validation.data.accumulatedDepreciation
     });
   } catch (err) {
-    logger.error("Failed to save the accumulated depreciation", {
-      companyId,
-      fixedAssetId: validation.data.fixedAssetId,
-      error: err
-    });
     return data(
       {},
       await flash(
         request,
-        error(
-          err,
-          getErrorMessage(err, "Failed to save the accumulated depreciation")
-        )
+        error(err, "Failed to save the accumulated depreciation", {
+          fixedAssetId: validation.data.fixedAssetId
+        })
       )
     );
   }

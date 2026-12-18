@@ -3,10 +3,21 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { describe, expect, it } from "vitest";
-import type { Accounting } from "../../../../core/types";
+import { buildTaxCodeMappingLookup } from "../../../../core/tax-mapping";
 import type { Xero } from "../../models";
+import { toXeroTaxRateOptions } from "../../provider";
+import {
+  resolveXeroTaxType,
+  verifiedXeroAccountCode,
+  type XeroTaxContext
+} from "../../tax";
 import { xeroItemCode } from "../item";
-import { PurchaseOrderSyncer } from "../purchase-order";
+import {
+  type XeroPurchaseOrder,
+  type XeroPurchaseOrderLine,
+  xeroPurchaseOrderLineItems,
+  xeroPurchaseOrderLineParts
+} from "../purchase-order";
 
 /**
  * A PO line names its item by `ItemCode`, which Xero resolves against the
@@ -15,51 +26,54 @@ import { PurchaseOrderSyncer } from "../purchase-order";
  * `readableId` is refused with "Item code 'PRT-001374' is not valid".
  */
 
-describe("xeroItemCode", () => {
-  it("uses the revisioned id when the item has one", () => {
-    expect(
-      xeroItemCode({
-        readableId: "PRT-001374",
-        readableIdWithRevision: "PRT-001374.A"
-      })
-    ).toBe("PRT-001374.A");
-  });
+/** The organisation's tax rates, as GET /TaxRates returns them. */
+const XERO_TAX_RATES: Xero.TaxRate[] = [
+  {
+    TaxType: "OUTPUT2",
+    Name: "20% (VAT on Income)",
+    EffectiveRate: 20,
+    CanApplyToRevenue: true,
+    CanApplyToExpenses: false
+  },
+  {
+    TaxType: "INPUT2",
+    Name: "20% (VAT on Expenses)",
+    EffectiveRate: 20,
+    CanApplyToRevenue: false,
+    CanApplyToExpenses: true,
+    CanApplyToLiabilities: false
+  },
+  {
+    TaxType: "ZERORATEDINPUT",
+    Name: "Zero Rated Expenses",
+    EffectiveRate: 0,
+    CanApplyToRevenue: false,
+    CanApplyToExpenses: true
+  },
+  { TaxType: "NONE", Name: "No VAT", EffectiveRate: 0 }
+];
 
-  it("falls back to the readable id", () => {
-    expect(
-      xeroItemCode({ readableId: "PRT-001374", readableIdWithRevision: null })
-    ).toBe("PRT-001374");
-  });
-});
-
-function makePurchaseOrderSyncer(itemRow: {
-  readableId: string;
-  readableIdWithRevision: string | null;
-}) {
-  const query = {
-    selectFrom: () => query,
-    select: () => query,
-    where: () => query,
-    executeTakeFirst: async () => itemRow
-  };
-  const syncer = new PurchaseOrderSyncer({
-    database: query as never,
-    companyId: "company-1",
-    provider: { id: "xero" } as never,
-    config: { enabled: true, direction: "push-to-accounting", owner: "carbon" },
-    entityType: "purchaseOrder"
-  });
-  const internals = syncer as unknown as Record<string, unknown>;
-  internals.getRemoteId = async () => null;
-  internals.ensureDependencySynced = async () => "xero-item-1";
-  return syncer as unknown as {
-    mapToRemote(local: Accounting.PurchaseOrder): Promise<Xero.PurchaseOrder>;
-  };
-}
+/** "UK Standard 20%" mapped to INPUT2 for purchases. */
+const TAX_CONTEXT: XeroTaxContext = {
+  mappings: buildTaxCodeMappingLookup([
+    {
+      taxCodeId: "tc_uk20",
+      direction: "purchase",
+      externalId: "INPUT2",
+      externalName: "INPUT2",
+      externalRate: 0.2
+    }
+  ]),
+  options: toXeroTaxRateOptions(XERO_TAX_RATES),
+  catalogLoaded: true,
+  reverseChargeCodeIds: new Set(),
+  noTaxCodeFallback: new Set(),
+  accountClassByCode: new Map()
+};
 
 const purchaseOrder = (
-  line: Partial<Accounting.PurchaseOrder["lines"][number]>
-): Accounting.PurchaseOrder =>
+  line: Partial<XeroPurchaseOrderLine>
+): XeroPurchaseOrder =>
   ({
     id: "po-1",
     companyId: "company-1",
@@ -74,6 +88,7 @@ const purchaseOrder = (
     totalTax: 0,
     totalAmount: 10,
     supplierReference: null,
+    currencyDecimalPlaces: 2,
     lines: [
       {
         id: "line-1",
@@ -85,30 +100,106 @@ const purchaseOrder = (
         accountNumber: null,
         taxPercent: null,
         taxAmount: null,
+        taxCodeId: null,
+        shippingCost: 0,
         totalAmount: 10,
         quantityReceived: null,
         quantityInvoiced: null,
         ...line
       }
     ]
-  }) as unknown as Accounting.PurchaseOrder;
+  }) as unknown as XeroPurchaseOrder;
 
-describe("Xero PurchaseOrderSyncer.mapToRemote (line ItemCode)", () => {
-  it("sends the code the item was pushed under, revision included", async () => {
-    const payload = await makePurchaseOrderSyncer({
-      readableId: "PRT-001374",
-      readableIdWithRevision: "PRT-001374.A"
-    }).mapToRemote(purchaseOrder({}));
+// Xero refuses a line naming the item by a code it was not pushed under.
+it("names an item by the code it was pushed under, revision included", () => {
+  expect(
+    xeroItemCode({ readableId: "PRT-1", readableIdWithRevision: "PRT-1.A" })
+  ).toBe("PRT-1.A");
+  expect(
+    xeroItemCode({ readableId: "PRT-1", readableIdWithRevision: null })
+  ).toBe("PRT-1");
+});
 
-    expect(payload.LineItems?.[0]?.ItemCode).toBe("PRT-001374.A");
+// A PO line sends Carbon's own account number, which may only share its
+// number with a Xero account of another class.
+it("class-checks a line only against the Xero code its account mapping names", () => {
+  const line = { accountId: "acct_cogs", accountNumber: "2100" };
+  expect(verifiedXeroAccountCode(line, new Map([["acct_cogs", "2100"]]))).toBe(
+    "2100"
+  );
+  expect(
+    verifiedXeroAccountCode(line, new Map([["acct_cogs", "5000"]]))
+  ).toBeNull();
+  expect(verifiedXeroAccountCode(line, new Map())).toBeNull();
+});
+
+it("sends shipping as its own line, each line's tax on its own LineAmount", () => {
+  // 10 + 2 shipping at 20%: 2.40 on the line.
+  const line = purchaseOrder({
+    taxCodeId: "tc_uk20",
+    taxPercent: 0.2,
+    taxAmount: 2.4,
+    shippingCost: 2
+  }).lines[0]!;
+  const parts = xeroPurchaseOrderLineParts(line, 2);
+  const taxTypes = parts.map((part) =>
+    resolveXeroTaxType({
+      context: TAX_CONTEXT,
+      documentId: "po-1",
+      direction: "purchase",
+      ...part,
+      decimalPlaces: 2,
+      accountCode: null
+    })
+  );
+  expect(
+    xeroPurchaseOrderLineItems(line, parts, taxTypes, "PRT-1.A").map((item) => [
+      item.Description,
+      item.Quantity,
+      item.UnitAmount,
+      item.LineAmount,
+      item.TaxType,
+      item.TaxAmount,
+      item.ItemCode
+    ])
+  ).toEqual([
+    ["Bracket", 1, 10, 10, "INPUT2", 2, "PRT-1.A"],
+    ["Shipping: Bracket", 1, 2, 2, "INPUT2", 0.4, undefined]
+  ]);
+});
+
+describe("xeroPurchaseOrderLineParts", () => {
+  const line = (
+    overrides: Partial<XeroPurchaseOrderLine>
+  ): XeroPurchaseOrderLine =>
+    purchaseOrder(overrides).lines[0] as XeroPurchaseOrderLine;
+
+  it("keeps a line with no shipping as one part", () => {
+    expect(
+      xeroPurchaseOrderLineParts(
+        line({ taxCodeId: "tc_uk20", taxPercent: 0.2, taxAmount: 2 }),
+        2
+      )
+    ).toEqual([
+      {
+        shipping: false,
+        taxCodeId: "tc_uk20",
+        taxPercent: 0.2,
+        netAmount: 10,
+        taxAmount: 2
+      }
+    ]);
   });
 
-  it("sends no ItemCode on a line without an item", async () => {
-    const payload = await makePurchaseOrderSyncer({
-      readableId: "unused",
-      readableIdWithRevision: null
-    }).mapToRemote(purchaseOrder({ itemId: null }));
-
-    expect(payload.LineItems?.[0]?.ItemCode).toBeUndefined();
+  it("sends an untaxed line's shipping untaxed", () => {
+    expect(
+      xeroPurchaseOrderLineParts(line({ shippingCost: 5 }), 2).map((part) => [
+        part.netAmount,
+        part.taxAmount
+      ])
+    ).toEqual([
+      [10, 0],
+      [5, 0]
+    ]);
   });
 });

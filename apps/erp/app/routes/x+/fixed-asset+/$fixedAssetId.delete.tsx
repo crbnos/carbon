@@ -3,28 +3,23 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  deleteFixedAsset,
-  getFixedAsset
-} from "~/modules/accounting/accounting.service";
+import { deleteFixedAsset } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "accounting.assets": "View" });
 
   const { fixedAssetId } = params;
   if (!fixedAssetId) throw notFound("fixedAssetId not found");
 
-  const asset = await getFixedAsset(client, fixedAssetId, companyId);
+  const asset = await api.accounting.getFixedAsset({ id: fixedAssetId });
   if (asset.error) {
     throw redirect(
       path.to.fixedAssets,
@@ -36,9 +31,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "accounting"
-  });
+  const { client } = await authorize(request, { "accounting.assets": "Full" });
 
   const { fixedAssetId } = params;
   if (!fixedAssetId) {
@@ -65,19 +58,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function DeleteFixedAssetRoute() {
   const { fixedAssetId } = useParams();
   const { asset } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.fixedAsset(fixedAssetId!));
 
   if (!asset) return null;
   if (!fixedAssetId) throw new Error("fixedAssetId is not found");
-
-  const onCancel = () => navigate(path.to.fixedAsset(fixedAssetId));
 
   return (
     <ConfirmDelete
       action={path.to.deleteFixedAsset(fixedAssetId)}
       name={asset.fixedAssetId}
       text={`Are you sure you want to delete ${asset.fixedAssetId}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

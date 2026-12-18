@@ -20,14 +20,15 @@ import { useState } from "react";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { DatePicker, Location, StorageUnit, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { fixedAssetReturnToInventoryValidator } from "../../accounting.models";
 
 type FixedAssetReturnToInventoryFormProps = {
   initialValues: z.infer<typeof fixedAssetReturnToInventoryValidator>;
   currentNBV: number;
   itemId: string;
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -35,21 +36,19 @@ const FixedAssetReturnToInventoryForm = ({
   initialValues,
   currentNBV,
   itemId,
+  open = true,
   onClose
 }: FixedAssetReturnToInventoryFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
   const [locationId, setLocationId] = useState(initialValues.locationId ?? "");
 
   return (
     <ModalDrawerProvider type="modal">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose?.();
         }}
@@ -72,7 +71,10 @@ const FixedAssetReturnToInventoryForm = ({
                 <div className="text-sm text-muted-foreground">
                   <Trans>Current Net Book Value:</Trans>{" "}
                   <span className="font-medium text-foreground tabular-nums">
-                    {currencyFormatter.format(currentNBV)}
+                    <Money
+                      value={currentNBV}
+                      currency={company.baseCurrencyCode}
+                    />
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
@@ -98,7 +100,11 @@ const FixedAssetReturnToInventoryForm = ({
             </ModalDrawerBody>
             <ModalDrawerFooter>
               <HStack>
-                <Submit isDisabled={!permissions.can("create", "accounting")}>
+                <Submit
+                  isDisabled={
+                    !permissions.has({ "accounting.assets": "Create" })
+                  }
+                >
                   <Trans>Return to Inventory</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={() => onClose?.()}>

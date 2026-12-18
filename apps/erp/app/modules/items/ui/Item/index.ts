@@ -22,8 +22,10 @@ import ItemSupersessionForm, {
   getItemLifecycleStatus
 } from "./ItemSupersessionForm";
 import MakeMethodTools from "./MakeMethodTools";
+import MethodCorrections from "./MethodCorrections";
 import PickMethodForm from "./PickMethodForm";
 import ReleaseLockAlert from "./ReleaseLockAlert";
+import { ScrapReplacementProperty } from "./ScrapReplacementProperty";
 import { SelectedItemProperties } from "./SelectedItemProperties";
 import {
   SourcingTypeProperty,
@@ -31,6 +33,7 @@ import {
 } from "./SourcingTypeProperty";
 import SupplierPartForm from "./SupplierPartForm";
 import SupplierParts from "./SupplierParts";
+import { TaxableProperty } from "./TaxableProperty";
 
 export {
   BillOfMaterial,
@@ -53,11 +56,14 @@ export {
   ItemSalePriceForm,
   ItemSupersessionForm,
   MakeMethodTools,
+  MethodCorrections,
   PickMethodForm,
   ReleaseLockAlert,
   SelectedItemProperties,
   SourcingTypeProperty,
   SupplierPartForm,
   SupplierParts,
+  ScrapReplacementProperty,
+  TaxableProperty,
   useIsComponentOfBuyAndMake
 };

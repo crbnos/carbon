@@ -16,9 +16,6 @@ import {
   Td,
   Th,
   Thead,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Tr,
   VStack
 } from "@carbon/react";
@@ -26,10 +23,11 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, useState } from "react";
 import { LuChevronDown, LuChevronRight } from "react-icons/lu";
 import { DateTime, Hyperlink } from "~/components";
+import Money from "~/components/Money";
 import { useRouteData } from "~/hooks";
+import SalesInvoiceLink from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceLink";
 import { path } from "~/utils/path";
 import ContractInvoiceGrid from "./ContractInvoiceGrid";
-import ContractMoney from "./ContractMoney";
 import type {
   ContractInvoiceStatusType,
   ContractLine,
@@ -207,39 +205,16 @@ const ContractInvoices = ({
                           )}
                         </Td>
                         <Td className="text-right">
-                          <ContractMoney
+                          <Money
                             value={invoice.total}
-                            currencyCode={currencyCode}
+                            currency={currencyCode}
                           />
                         </Td>
                         <Td>
                           <ContractInvoiceStatus status={invoice.status} />
                         </Td>
                         <Td>
-                          {link ? (
-                            <HStack spacing={2}>
-                              <Hyperlink
-                                to={path.to.salesInvoiceDetails(link.id)}
-                              >
-                                {link.invoiceId}
-                              </Hyperlink>
-                              {link.status === "Draft" &&
-                                link.automationHoldReason && (
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Badge variant="orange">
-                                        <Trans>Needs Review</Trans>
-                                      </Badge>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      {link.automationHoldReason}
-                                    </TooltipContent>
-                                  </Tooltip>
-                                )}
-                            </HStack>
-                          ) : (
-                            "—"
-                          )}
+                          {link ? <SalesInvoiceLink invoice={link} /> : "—"}
                         </Td>
                       </Tr>
                       {isOpen &&
@@ -272,9 +247,9 @@ const ContractInvoices = ({
                               </HStack>
                             </Td>
                             <Td className="text-right">
-                              <ContractMoney
+                              <Money
                                 value={row.amount}
-                                currencyCode={currencyCode}
+                                currency={currencyCode}
                               />
                             </Td>
                             <Td />
@@ -319,9 +294,9 @@ const ContractInvoices = ({
                           <DateTime value={row.periodEnd} variant="date" />
                         </span>
                         <span className="shrink-0 w-28 text-right">
-                          <ContractMoney
+                          <Money
                             value={Number(row.amount)}
-                            currencyCode={currencyCode}
+                            currency={currencyCode}
                           />
                         </span>
                       </HStack>

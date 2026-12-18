@@ -6,11 +6,10 @@
 // and types, so MES can type its calls without importing the ERP; the ERP
 // validates with the same schemas.
 
-import {
-  type RdActivityRole,
-  round,
-  type TimesheetEntryStatus
-} from "@carbon/utils";
+import type { PageGate } from "@carbon/database/access";
+import { round } from "@carbon/database/precision";
+import type { RdActivityRole } from "@carbon/utils/rd-tax";
+import type { TimesheetEntryStatus } from "@carbon/utils/timekeeping";
 import { z } from "zod";
 
 /** Each `type` adds its own fields (`newTrackedEntityId`, `readableId`, …). */
@@ -101,7 +100,36 @@ export const issueInput = z.discriminatedUnion("type", [
     materialId: z.string().optional(),
     // Assembly view: when issuing an unplanned part (no materialId), scope the new
     // jobMaterial to this step so it surfaces on that step in the operator view.
-    jobOperationStepId: z.string().optional()
+    jobOperationStepId: z.string().optional(),
+    // An item scan: refuse an issue that takes the material above what the
+    // job requires. The check runs under the material's lock.
+    refuseOverIssue: z.boolean().optional(),
+    // A step backflush: the material's quantityIssued once this unit is
+    // issued. A consuming issue takes only what still reaches it, read under
+    // the material's lock, so an issue that committed since the caller
+    // planned `quantity` is not issued again.
+    maxQuantityIssued: z.number().optional()
+  }),
+  // A line feeder delivers a material request, and the request resolves, in
+  // one transaction: an untracked part is issued from `storageUnitId`; the
+  // serials or batches in `trackedEntities` are consumed into the unit the
+  // request names, as a station scan consumes them. A request already
+  // resolved posts nothing, so a retry is safe; one dismissed or cancelled is
+  // refused. With neither, the request closes and no stock moves.
+  z.object({
+    type: z.literal("resolveMaterialRequest"),
+    materialRequestId: z.string(),
+    storageUnitId: z.string().optional(),
+    quantity: z.number().positive().optional(),
+    trackedEntities: z
+      .array(
+        z.object({
+          trackedEntityId: z.string(),
+          quantity: z.number().positive()
+        })
+      )
+      .min(1)
+      .optional()
   }),
   z.object({
     type: z.literal("scrapTrackedEntity"),
@@ -110,6 +138,39 @@ export const issueInput = z.discriminatedUnion("type", [
     parentTrackedEntityId: z.string(),
     scrapReasonId: z.string(),
     makeReplacement: z.boolean().optional()
+  }),
+  // Scrap parts at an operation (a material's own part, parts inside a kit,
+  // or the serials and batches used) and have them replaced. Retried with the
+  // same key, it books once.
+  z.object({
+    type: z.literal("scrapJobPart"),
+    jobOperationId: z.string(),
+    // A tracked part names the serial or batch that was used; an untracked
+    // one, the item.
+    lines: z
+      .array(
+        z.union([
+          z.object({
+            materialId: z.string(),
+            trackedEntityId: z.string(),
+            quantity: z.number().positive()
+          }),
+          z.object({
+            materialId: z.string(),
+            itemId: z.string(),
+            quantity: z.number().positive()
+          })
+        ])
+      )
+      .min(1),
+    scrapReasonId: z.string(),
+    replacement: z
+      .enum(["Shelf", "Water Spider"])
+      .describe(
+        "Who gets the replacement. Water Spider: a material request is made and the requirement reopens. Shelf: the operator takes it from the shelf; refused unless every part is untracked and its item has operatorPicksScrapReplacement on."
+      ),
+    notes: z.string().optional(),
+    idempotencyKey: z.string().min(1)
   }),
   z.object({
     type: z.literal("mergeTrackedEntities"),
@@ -147,7 +208,22 @@ export const issueInput = z.discriminatedUnion("type", [
     jobOperationStepId: z.string().optional(),
     unitNumber: z.number().int().positive().optional(),
     overrideExpired: z.boolean().optional(),
-    overrideReason: z.string().optional()
+    overrideReason: z.string().optional(),
+    // Sent by the MES traveler scan. The posting then locks the job material
+    // and refuses the issue when the requirement is already filled, so two
+    // scans at once cannot both fill the same requirement.
+    travelerScan: z.boolean().optional(),
+    // Sent by the Issue dialog after the operator confirms an issue past the
+    // requirement. Without it the posting refuses that issue with
+    // `overIssue: true` in the error body.
+    allowOverIssue: z.boolean().optional()
+  }),
+  // Starts a unit of the job for a free serial unit, and issues the unit into it, in one posting.
+  z.object({
+    type: z.literal("trackedEntityToNewUnit"),
+    jobOperationId: z.string(),
+    materialId: z.string(),
+    trackedEntityId: z.string()
   }),
   z.object({
     type: z.literal("unconsumeTrackedEntities"),
@@ -242,6 +318,24 @@ export const postPickingInput = z.discriminatedUnion("type", [
     quantity: z.number().positive(),
     locationId: z.string()
   }),
+  // One scan's split across the kits that need the item, posted together.
+  // `expectedPicked` is what each line had picked when the split was planned:
+  // a line that moved since refuses the whole split.
+  z.object({
+    type: z.literal("inventoryLines"),
+    pickingListId: z.string(),
+    locationId: z.string(),
+    picks: z
+      .array(
+        z.object({
+          pickingListLineId: z.string(),
+          quantity: z.number().positive(),
+          expectedPicked: z.number().nonnegative()
+        })
+      )
+      .min(1)
+      .max(100)
+  }),
   z.object({
     type: z.literal("unpickInventory"),
     pickingListId: z.string(),
@@ -311,6 +405,9 @@ export const postPickingInput = z.discriminatedUnion("type", [
     jobId: z.string()
   })
 ]);
+
+/** Optional posting date for an invoice or memo loaded before accounting setup. */
+export const backdatedPostingDateInput = z.iso.date().optional();
 
 export const postInventoryAdjustmentInput = z
   .object({
@@ -471,6 +568,52 @@ export const triggerReworkInput = z.object({
   inspectionId: z.string().optional()
 });
 
+/**
+ * Who may trigger rework. Here beside the input, so MES checks the same rule
+ * the ERP posting declares.
+ */
+export const triggerReworkPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+/**
+ * Sends units through one of the job's corrections: the correction's
+ * operations (and materials) are added after the triggering operation, scoped
+ * to the units, then the unit re-inspects there or continues.
+ */
+export const triggerCorrectionInput = z.object({
+  jobId: z.string().min(1),
+  triggeredAtJobOperationId: z.string().min(1),
+  jobCorrectionId: z.string().min(1),
+  reason: z.string().min(1),
+  quantity: z.number().positive(),
+  trackedEntityIds: z.array(z.string()).optional(),
+  inspectionId: z.string().optional()
+});
+
+/**
+ * Who may trigger a correction. Here beside the input, so MES checks the same
+ * rule the ERP posting declares.
+ */
+export const triggerCorrectionPermission = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
+
+/**
+ * Reject a receipt or manual inspection lot as the ERP's Reject Lot does: the
+ * verdict, the inventory write-off of an untracked Inventory item, and an
+ * optional NCR. MES sends it, since the write-off and NCR are ERP code.
+ * `requireOpen` refuses a lot that is already dispositioned (MES rejects
+ * once); the ERP leaves it off so a failed write-off can be retried.
+ */
+export const rejectInspectionInput = z.object({
+  id: z.string(),
+  nonConformanceTypeId: z.string().nullish(),
+  createNcr: z.boolean().default(true),
+  reason: z.string().trim().max(2000).nullish(),
+  requireOpen: z.boolean().optional()
+});
+
 export const rescheduleInput = z.object({ jobId: z.string() });
 
 export const postMaintenanceEventInput = z.object({
@@ -629,6 +772,9 @@ export type CreateResults = {
     success: true;
     purchaseOrderIdsBySupplierId: Record<string, string>;
   };
+  // Why a serial job line was left off: none of its units are in stock there.
+  shipmentFromSalesOrder: { id: string; warnings: string[] };
+  shipmentFromSalesOrderLine: { id: string; warnings: string[] };
 };
 
 export type CreateResultFor<T extends CreateInput["type"]> =
@@ -735,16 +881,20 @@ export const MES_POSTINGS = {
     "maintenanceDispatchUnissue",
     "mergeTrackedEntities",
     "partToOperation",
+    "resolveMaterialRequest",
+    "scrapJobPart",
     "scrapTrackedEntity",
     "serviceJobInventory",
     "serviceJobTrackedEntities",
     "serviceJobUnconsume",
     "trackedEntitiesToBatch",
     "trackedEntitiesToOperation",
+    "trackedEntityToNewUnit",
     "unconsumeTrackedEntities"
   ],
   "post-picking": [
     "inventory",
+    "inventoryLines",
     "unpickInventory",
     "serial",
     "batch",
@@ -760,12 +910,43 @@ export const MES_POSTINGS = {
   "batch-operations": ["complete"],
   recalculate: ["jobRequirements"],
   "trigger-rework": null,
+  "trigger-correction": null,
+  "reject-inspection": null,
   "save-timesheet-entry": null,
   "submit-timesheet-week": null,
   "post-timesheet": null
 } as const satisfies Record<string, readonly string[] | null>;
 
 export type MesPostingName = keyof typeof MES_POSTINGS;
+
+const MES_POSTING_INPUTS = {
+  issue: issueInput,
+  "post-picking": postPickingInput,
+  "post-production-event": postProductionEventInput,
+  "post-maintenance-event": postMaintenanceEventInput,
+  "post-service-job": postServiceJobInput,
+  "post-inventory-adjustment": postInventoryAdjustmentInput,
+  create: createInput,
+  "batch-operations": batchOperationsInput,
+  recalculate: recalculateInput,
+  "trigger-rework": triggerReworkInput,
+  "trigger-correction": triggerCorrectionInput,
+  "reject-inspection": rejectInspectionInput,
+  "save-timesheet-entry": saveTimesheetEntryInput,
+  "submit-timesheet-week": submitTimesheetWeekInput,
+  "post-timesheet": postTimesheetInput
+} satisfies Record<MesPostingName, z.ZodType>;
+
+/**
+ * Whether `input` is what the posting `name` takes, by its schema. The posting
+ * gets `input` itself, not the parse: it parses again only for a caller.
+ */
+export function isMesPostingInput<K extends MesPostingName>(
+  name: K,
+  input: unknown
+): input is z.input<(typeof MES_POSTING_INPUTS)[K]> {
+  return MES_POSTING_INPUTS[name].safeParse(input).success;
+}
 
 /** Whether MES may call `name` with this input. */
 export function isMesPosting(

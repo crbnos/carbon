@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
@@ -13,16 +13,16 @@ import {
 import { upsertApprovalRule } from "@carbon/ee/approvals.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate } from "react-router";
+import { useLoaderData } from "react-router";
 import { ApprovalRuleForm } from "~/modules/settings/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings",
-    role: "employee"
+  const { client, companyId } = await authorize(request, {
+    "settings.approvalRules": "View"
   });
 
   await requireFeature({
@@ -52,9 +52,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { client, companyId, userId } = await requirePermissions(request, {
-    update: "settings",
-    role: "employee"
+  const { client, companyId, userId } = await authorize(request, {
+    "settings.approvalRules": "Edit"
   });
 
   await requireFeature({
@@ -84,15 +83,23 @@ export async function action({ request }: ActionFunctionArgs) {
     lowerBoundAmount: validation.data.lowerBoundAmount ?? 0
   });
 
+  if (
+    result.error &&
+    "fieldErrors" in result.error &&
+    Object.keys(result.error.fieldErrors).length > 0
+  ) {
+    return validationError(
+      { fieldErrors: result.error.fieldErrors },
+      validation.submittedData
+    );
+  }
+
   if (result.error) {
     throw redirect(
       path.to.approvalRules,
       await flash(
         request,
-        error(
-          result.error,
-          result.error?.message ?? "Failed to create approval rule."
-        )
+        error(result.error, "Failed to create approval rule.")
       )
     );
   }
@@ -105,14 +112,14 @@ export async function action({ request }: ActionFunctionArgs) {
 
 export default function NewApprovalRuleRoute() {
   const { rule, documentType } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
-  const onClose = () => navigate(path.to.approvalRules);
+  const dialog = useRouteDialog(path.to.approvalRules);
 
   return (
     <ApprovalRuleForm
       rule={rule}
       documentType={documentType}
-      onClose={onClose}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

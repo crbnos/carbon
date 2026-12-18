@@ -3,12 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { getIndirectPools } from "@carbon/ee/indirect-rates.server";
-import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -20,27 +19,22 @@ import {
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "indirect-pools");
-
 export const handle: Handle = {
   breadcrumb: msg`Indirect Pools`,
   to: path.to.indirectPools
 };
 
-// The list loads without a plan check: a gated company sees the upgrade
-// overlay. The write routes and the ee authoring functions enforce the plan.
+/**
+ * The list loads without a plan check: a gated company sees the upgrade
+ * overlay. The write routes and the ee authoring functions enforce the plan.
+ */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { client, companyId } = await authorize(request, {
+    "accounting.indirectPools": "View"
   });
 
   const pools = await getIndirectPools(client, companyId);
   if (pools.error) {
-    logger.error("Failed to load the indirect pools", {
-      companyId,
-      error: pools.error
-    });
     throw redirect(
       path.to.accounting,
       await flash(request, error(pools.error, "Failed to load indirect pools"))

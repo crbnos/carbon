@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { equals, round } from "@carbon/database/precision";
 import {
   Badge,
   Button,
@@ -11,17 +12,11 @@ import {
   MenuItem,
   useDisclosure
 } from "@carbon/react";
-import {
-  equals,
-  INPUT_FORMAT,
-  INPUT_STEP,
-  lineRevenueDates,
-  nextMonth,
-  round
-} from "@carbon/utils";
+import { lineRevenueDates, nextMonth } from "@carbon/utils/contract-revenue";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { LuPlus, LuRotateCcw, LuTrash } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Table } from "~/components";
@@ -31,6 +26,7 @@ import {
   EditableNumber
 } from "~/components/Editable";
 import { ConfirmDelete } from "~/components/Modals";
+import Money from "~/components/Money";
 import {
   rowMenuColumn,
   setupGridHeight,
@@ -40,14 +36,14 @@ import {
   useCompanyToday,
   useCurrencyDecimals,
   useDateFormatter,
+  useDrawerItem,
   usePermissions
 } from "~/hooks";
 import { path } from "~/utils/path";
 import { contractScheduleRevenueMethods } from "../../sales.models";
 import ContractAmountsModal from "./ContractAmountsModal";
-import { Remaining } from "./ContractInvoiceGrid";
-import ContractMoney from "./ContractMoney";
 import { contractLineName, lineColumnKey } from "./contractGrid";
+import { Remaining } from "./ContractInvoiceGrid";
 import type { ContractLine, ContractRouteData } from "./types";
 
 type ContractRevenueGridProps = Pick<
@@ -96,12 +92,17 @@ const ContractRevenueGrid = ({
   const today = useCompanyToday();
   const resetFetcher = useFetcher<{}>();
   const addMonth = useDisclosure();
-  const [deleting, setDeleting] = useState<MonthRow | null>(null);
+  const {
+    item: deleting,
+    isOpen: isDeleting,
+    open: openDelete,
+    close: closeDelete
+  } = useDrawerItem<MonthRow>();
 
   const contractId = contract.id!;
   const { currencyCode } = contract;
   const decimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.can("update", "sales");
+  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
   const action = path.to.contractRevenue(contractId);
   const monthLabel = useCallback(
     (date: string) => formatDate(date, { month: "short", year: "numeric" }),
@@ -185,7 +186,7 @@ const ContractRevenueGrid = ({
         cell: ({ row }) => {
           const value = row.original[lineColumnKey(index)];
           return typeof value === "number" ? (
-            <ContractMoney value={value} currencyCode={currencyCode} />
+            <Money value={value} currency={currencyCode} />
           ) : (
             <span className="text-muted-foreground">—</span>
           );
@@ -202,10 +203,7 @@ const ContractRevenueGrid = ({
         header: t`Total`,
         cell: ({ row }) => (
           <span className="font-medium">
-            <ContractMoney
-              value={row.original.total}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.total} currency={currencyCode} />
           </span>
         ),
         footer: () => (
@@ -243,13 +241,13 @@ const ContractRevenueGrid = ({
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         destructive
         disabled={!canEdit}
-        onClick={() => setDeleting(row)}
+        onClick={() => openDelete(row)}
       >
         <MenuIcon icon={<LuTrash />} />
         <Trans>Delete Month</Trans>
       </MenuItem>
     ),
-    [canEdit]
+    [canEdit, openDelete]
   );
 
   const gridColumns = useMemo(
@@ -348,35 +346,35 @@ const ContractRevenueGrid = ({
         </p>
       </div>
 
-      {addMonth.isOpen && (
-        <ContractAmountsModal
-          intent="addMonth"
-          action={action}
-          title={<Trans>Add Month</Trans>}
-          description={
-            <Trans>
-              Each amount starts at what the line has left to recognize.
-            </Trans>
-          }
-          lines={lines}
-          defaults={revenueResiduals}
-          defaultDate={
-            lastMonth ? nextMonth(lastMonth) : (contract.startDate ?? today)
-          }
-          currencyCode={currencyCode}
-          onClose={addMonth.onClose}
-        />
-      )}
+      <ContractAmountsModal
+        open={addMonth.isOpen}
+        intent="addMonth"
+        action={action}
+        title={<Trans>Add Month</Trans>}
+        description={
+          <Trans>
+            Each amount starts at what the line has left to recognize.
+          </Trans>
+        }
+        lines={lines}
+        defaults={revenueResiduals}
+        defaultDate={
+          lastMonth ? nextMonth(lastMonth) : (contract.startDate ?? today)
+        }
+        currencyCode={currencyCode}
+        onClose={addMonth.onClose}
+      />
 
       {deleting && (
         <ConfirmDelete
           action={action}
+          isOpen={isDeleting}
           fields={{ intent: "deleteMonth", periodStart: deleting.periodStart }}
           name={monthLabel(deleting.periodStart)}
           title={t`Delete ${monthLabel(deleting.periodStart)}`}
           text={t`Its revenue goes back to what each line has left to recognize.`}
-          onCancel={() => setDeleting(null)}
-          onSubmit={() => setDeleting(null)}
+          onCancel={closeDelete}
+          onSubmit={closeDelete}
         />
       )}
     </div>
@@ -396,7 +394,7 @@ export const ContractRecognitionGrid = ({
   const { formatDate } = useDateFormatter();
 
   const contractId = contract.id!;
-  const canEdit = permissions.can("update", "sales");
+  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
   const methodLabels = useMemo<Record<ContractLine["revenueMethod"], string>>(
     () => ({
       Daily: t`Daily`,

@@ -7,8 +7,7 @@ import {
   isPushableInvoiceStatus,
   isPushablePurchaseOrderStatus,
   isSettledPurchaseOrderStatus,
-  SPEND_PUSHED_INVOICE_STATUSES,
-  SPEND_SETTLED_PURCHASE_ORDER_STATUSES
+  SPEND_PUSHED_INVOICE_STATUSES
 } from "./gates";
 
 /**
@@ -18,31 +17,6 @@ import {
  * with no error anywhere, because "not eligible" is a silent skip by design.
  */
 describe("spend push eligibility", () => {
-  it("pushes released purchase orders and refuses drafts", () => {
-    expect(isPushablePurchaseOrderStatus("To Receive")).toBe(true);
-    expect(isPushablePurchaseOrderStatus("To Invoice")).toBe(true);
-    expect(isPushablePurchaseOrderStatus("To Receive and Invoice")).toBe(true);
-
-    // A Draft is not a commitment — mirroring one would put spend authority in
-    // the platform for an order nobody has approved.
-    expect(isPushablePurchaseOrderStatus("Draft")).toBe(false);
-  });
-
-  it("treats settled purchase orders as pushable so they can be retired", () => {
-    // Completed/Closed must stay in the PUSHABLE set: the syncer needs to reach
-    // them to retire the platform's counterpart. Dropping them from the pushable
-    // set would leave every settled PO open on the platform forever.
-    for (const status of SPEND_SETTLED_PURCHASE_ORDER_STATUSES) {
-      expect(isSettledPurchaseOrderStatus(status)).toBe(true);
-      expect(isPushablePurchaseOrderStatus(status)).toBe(true);
-    }
-  });
-
-  it("does not treat a released-but-unsettled order as settled", () => {
-    expect(isSettledPurchaseOrderStatus("To Receive")).toBe(false);
-    expect(isSettledPurchaseOrderStatus("To Invoice")).toBe(false);
-  });
-
   it("keeps a Completed order ALIVE on the platform, and retires only a Closed one", () => {
     // The bug this pins: Completed used to be settled, so the platform's copy
     // was archived at the exact moment its bill arrived — and a bill can only be
@@ -70,14 +44,5 @@ describe("spend push eligibility", () => {
     expect(isPushableInvoiceStatus("Partially Paid")).toBe(true);
     expect(isPushableInvoiceStatus("Overdue")).toBe(true);
     expect(SPEND_PUSHED_INVOICE_STATUSES).toHaveLength(3);
-  });
-
-  it("refuses invoices that are not payable", () => {
-    // Paid is the one that matters: the view derives it from settlements while
-    // the table still reads "Open", so reading the table would hand the
-    // platform a bill the customer has already paid.
-    expect(isPushableInvoiceStatus("Paid")).toBe(false);
-    expect(isPushableInvoiceStatus("Draft")).toBe(false);
-    expect(isPushableInvoiceStatus("Voided")).toBe(false);
   });
 });

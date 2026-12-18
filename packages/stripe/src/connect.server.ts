@@ -7,17 +7,17 @@ import { STRIPE_CONNECT_WEBHOOK_SECRET, STRIPE_SECRET_KEY } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Stripe } from "stripe";
-import { STRIPE_CONNECT_ACCOUNT_CONFIG } from "./connect.constants";
 import {
   type ConnectInvoiceLineInput,
   expectedConnectInvoiceTotal
 } from "./connect-invoice";
+import { STRIPE_CONNECT_ACCOUNT_CONFIG } from "./connect.constants";
 import { stripe } from "./stripe.server";
 
 export type { ConnectInvoiceLineInput } from "./connect-invoice";
 export { expectedConnectInvoiceTotal } from "./connect-invoice";
 
-const log = getLogger("stripe-connect");
+const log = getLogger("stripe", "connect");
 
 const stripeConnect = STRIPE_SECRET_KEY
   ? new Stripe(STRIPE_SECRET_KEY, {
@@ -66,6 +66,17 @@ export function isStaleConnectAccountError(err: unknown): boolean {
   if (err.statusCode === 403 || err.statusCode === 404) return true;
   return /does not have access to account|application access may have been revoked/i.test(
     err.message ?? ""
+  );
+}
+
+/**
+ * Whether Stripe refused because the platform's own account is not a Connect
+ * platform: an administrator has to fix the platform, so a retry never helps.
+ */
+export function isPlatformAccountRequiredError(err: unknown): boolean {
+  return (
+    err instanceof Stripe.errors.StripeError &&
+    err.code === "platform_account_required"
   );
 }
 
@@ -130,7 +141,7 @@ export async function getOrCreateConnectAccount(
       return stripeAccountId;
     }
 
-    log.warn(
+    log.warning(
       "Stripe Connect account is no longer linked (disconnected or deleted directly in Stripe); creating a new account",
       { companyId, stripeAccountId }
     );
@@ -829,11 +840,14 @@ export async function createAndSendConnectInvoice(
   }
   // TODO: Accounting journal entry for this?
   if (drift > 0) {
-    log.warn("Stripe Connect invoice total differs from Carbon by rounding", {
-      stripeAccountId,
-      invoiceId: invoice.id,
-      driftMinorUnits: drift
-    });
+    log.warning(
+      "Stripe Connect invoice total differs from Carbon by rounding",
+      {
+        stripeAccountId,
+        invoiceId: invoice.id,
+        driftMinorUnits: drift
+      }
+    );
   }
 
   const finalized = await stripe.invoices.finalizeInvoice(
@@ -860,8 +874,10 @@ export async function createAndSendConnectInvoice(
 // Deliberately kept out of `processStripeEvent` (@carbon/stripe/AGENTS.md fences
 // that to platform subscription state).
 
-// Re-exported so consumers (the ERP app) can type webhook payloads without
-// taking a direct dependency on the `stripe` package themselves.
+/**
+ * Re-exported so consumers (the ERP app) can type webhook payloads without
+ * taking a direct dependency on the `stripe` package themselves.
+ */
 export type ConnectWebhookEvent = Stripe.Event;
 export type ConnectInvoice = Stripe.Invoice;
 export type ConnectCharge = Stripe.Charge;
@@ -1056,7 +1072,7 @@ export async function getConnectInvoicePaymentDetails(
       exchangeRate
     };
   } catch (err) {
-    log.warn("Failed to resolve Stripe Connect invoice payment details", {
+    log.warning("Failed to resolve Stripe Connect invoice payment details", {
       error: err,
       invoiceId,
       stripeAccountId

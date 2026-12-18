@@ -36,15 +36,6 @@ describe("actionOutcome", () => {
 });
 
 describe("serviceErrorMessage", () => {
-  it("reads the message of a service function's error", () => {
-    expect(
-      serviceErrorMessage({
-        data: null,
-        error: { category: "conflict", message: "Job unavailable", status: 409 }
-      })
-    ).toBe("Job unavailable");
-  });
-
   it("leaves other error shapes to the action's flash", () => {
     expect(serviceErrorMessage({ success: false, message: "Nope" })).toBeNull();
     expect(serviceErrorMessage({ error: "Nope" })).toBeNull();

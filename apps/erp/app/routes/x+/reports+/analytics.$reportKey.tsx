@@ -2,27 +2,25 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { error } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import type { Json } from "@carbon/database";
 import { downloadText } from "@carbon/files";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
-import { validationError, validator } from "@carbon/form";
 import { VStack } from "@carbon/react";
 import {
   computeReportPeriodBuckets,
-  datetime,
-  defaultReportRange,
-  redirect
-} from "@carbon/utils";
+  defaultReportRange
+} from "@carbon/utils/accounting";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { useUrlParams } from "~/hooks";
 import type {
   AnalyticsReportKey,
@@ -32,19 +30,9 @@ import {
   analyticsReportKeys,
   analyticsReports,
   applyPivotDisplayParams,
-  pivotStateValidator,
-  reportViewValidator
+  pivotStateValidator
 } from "~/modules/accounting/accounting.models";
-import {
-  deleteReportView,
-  getAccountsInScope,
-  getActiveDimensionsWithValues,
-  getDimensionPivot,
-  getFiscalYearSettings,
-  getReportViews,
-  getScrapAccountIds,
-  upsertReportView
-} from "~/modules/accounting/accounting.service";
+import { getDimensionPivot } from "~/modules/accounting/accounting.service";
 import type { DimensionPivotLine } from "~/modules/accounting/types";
 import type { PivotCellCoordinates } from "~/modules/accounting/ui/Reports";
 import {
@@ -63,6 +51,7 @@ import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import type { BreadcrumbSegment, Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 import { revalidateIgnoringPivotDisplay } from "~/utils/revalidate";
+import { reportViewAction } from "./report-views.server";
 
 const breadcrumbByReportKey: Record<AnalyticsReportKey, MessageDescriptor> = {
   revenue: msg`Revenue`,
@@ -170,17 +159,18 @@ function parsePivotUrlParams(
   return partial;
 }
 
-// measure / % of total / sort are applied client-side by buildPivotTree, so a
-// change to only those skips the (expensive) pivot refetch; the component
-// re-derives them from the URL via applyPivotDisplayParams.
+/**
+ * measure / % of total / sort are applied client-side by buildPivotTree, so a
+ * change to only those skips the (expensive) pivot refetch; the component
+ * re-derives them from the URL via applyPivotDisplayParams.
+ */
 export const shouldRevalidate = revalidateIgnoringPivotDisplay;
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, userId } =
-    await requirePermissions(request, {
-      view: "accounting",
-      role: "employee"
-    });
+  const { client, companyId, companyGroupId, userId, api } = await authorize(
+    request,
+    { "accounting.reporting": "View" }
+  );
 
   const reportKey = analyticsReportKeys.find((key) => key === params.reportKey);
   if (!reportKey) {
@@ -206,11 +196,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     fiscalYearSettings,
     scrapAccounts
   ] = await Promise.all([
-    getActiveDimensionsWithValues(client, companyGroupId, companyId),
-    getReportViews(client, { companyId, reportKey }),
-    getFiscalYearSettings(client, companyId),
+    api.accounting.getActiveDimensionsWithValues({}),
+    api.accounting.getReportViews({ companyId, reportKey }),
+    api.accounting.getFiscalYearSettings({}),
     isScrap
-      ? getScrapAccountIds(client, companyId)
+      ? api.accounting.getScrapAccountIds({})
       : Promise.resolve({ data: [] as string[], error: null })
   ]);
 
@@ -221,12 +211,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // resolves through the ids just fetched; class/type scopes query directly.
   const scopeAccounts =
     (
-      await getAccountsInScope(
-        client,
-        companyGroupId,
-        report.accountScope,
-        scrapAccounts.data ?? undefined
-      )
+      await api.accounting.getAccountsInScope({
+        scope: report.accountScope,
+        scrapAccountIds: scrapAccounts.data ?? undefined
+      })
     ).data ?? [];
 
   // -- Resolve the pivot state --
@@ -284,11 +272,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const state: PivotState = { ...rawState, rows: resolvedRows, columnAxis };
 
-  // January is the fallback only for genuinely-unset settings (PGRST116 = no
+  // January is the fallback only for genuinely-unset settings (notFound = no
   // row); a failed query must not silently mis-bucket a non-January fiscal year.
   if (
     fiscalYearSettings.error &&
-    fiscalYearSettings.error.code !== "PGRST116"
+    fiscalYearSettings.error.category !== "notFound"
   ) {
     throw new Error("Failed to load fiscal year settings");
   }
@@ -309,7 +297,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     companyId,
     companyGroupId,
     report,
-    ...(isScrap ? { scrapAccountIds: scrapAccounts.data } : {}),
+    ...(isScrap ? { scrapAccountIds: scrapAccounts.data ?? undefined } : {}),
     startDate,
     endDate,
     ...(state.columnAxis.type === "period"
@@ -343,91 +331,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 }
 
-export async function action({ request }: ActionFunctionArgs) {
-  assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
-  });
-
-  const formData = await request.formData();
-  const intent = formData.get("intent");
-
-  if (intent === "save-view") {
-    const validation = await validator(reportViewValidator).validate(formData);
-    if (validation.error) {
-      return validationError(validation.error);
-    }
-
-    const { id, config, ...reportView } = validation.data;
-
-    let parsedConfig: PivotState;
-    try {
-      const result = pivotStateValidator.safeParse(JSON.parse(config));
-      if (!result.success) throw result.error;
-      parsedConfig = result.data;
-    } catch (err) {
-      return data(
-        {},
-        await flash(request, error(err, "Invalid view configuration"))
-      );
-    }
-
-    const upsert = await upsertReportView(
-      client,
-      id
-        ? {
-            id,
-            ...reportView,
-            config: parsedConfig as unknown as Json,
-            companyId,
-            updatedBy: userId
-          }
-        : {
-            ...reportView,
-            config: parsedConfig as unknown as Json,
-            companyId,
-            createdBy: userId
-          }
-    );
-
-    if (upsert.error) {
-      return data(
-        {},
-        await flash(request, error(upsert.error, "Failed to save view"))
-      );
-    }
-
-    return data(
-      { id: upsert.data.id },
-      await flash(request, success("View saved"))
-    );
-  }
-
-  if (intent === "delete-view") {
-    const id = formData.get("id");
-    if (typeof id !== "string" || id.length === 0) {
-      return data(
-        {},
-        await flash(request, error("Missing view id", "Failed to delete view"))
-      );
-    }
-
-    const deletion = await deleteReportView(client, id, companyId);
-    if (deletion.error) {
-      return data(
-        {},
-        await flash(request, error(deletion.error, "Failed to delete view"))
-      );
-    }
-
-    return data({}, await flash(request, success("View deleted")));
-  }
-
-  return data(
-    {},
-    await flash(request, error("Unknown intent", "Invalid request"))
-  );
+export async function action({ request, params }: ActionFunctionArgs) {
+  return reportViewAction(request, params.reportKey, pivotStateValidator);
 }
 
 export default function AnalyticsReportRoute() {
@@ -451,9 +356,9 @@ export default function AnalyticsReportRoute() {
   // measure / % of total / sort are applied client-side; when only those change
   // the loader is skipped (revalidateIgnoringPivotDisplay), so overlay them from
   // the URL to keep the pivot in sync without a refetch.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by the URL string, not the unstable URLSearchParams identity
   const state = useMemo(
     () => applyPivotDisplayParams(loaderState, searchParams),
+    // oxlint-disable-next-line react/exhaustive-deps -- keyed by the URL string, not the unstable URLSearchParams identity
     [loaderState, searchParams.toString()]
   );
 

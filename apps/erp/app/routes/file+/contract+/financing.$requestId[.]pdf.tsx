@@ -2,12 +2,13 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import type {
   ContractFinancingEventRow,
   ContractFinancingRow
 } from "@carbon/documents/pdf";
 import { ContractFinancingRequestPDF, ensureFont } from "@carbon/documents/pdf";
+import { formatDocumentDate, numberLocale } from "@carbon/documents/utils";
 import type { FinancingOverride } from "@carbon/ee/contract-financing";
 import {
   SF1443_LINE_LABELS,
@@ -15,15 +16,11 @@ import {
   type Sf1443Line
 } from "@carbon/ee/contract-financing";
 import { getFinancingRequest } from "@carbon/ee/contract-financing.server";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
-import {
-  formatMoney,
-  formatPercent,
-  getPreferenceHeaders
-} from "@carbon/utils";
+import { formatMoney, formatPercent } from "@carbon/utils/format";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
-import { getCompany } from "~/modules/settings/settings.service";
 import { getDatabaseClient } from "~/services/database.server";
 
 const logger = getLogger("erp", "contract-financing", "pdf");
@@ -68,8 +65,8 @@ const SECTION_3: Sf1443Line[] = [
  * request, or the events and values of a performance-based payment request.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "sales"
+  const { api, client, companyId } = await authorize(request, {
+    "sales.serviceContracts": "View"
   });
   const { requestId } = params;
   if (!requestId) throw new Error("Could not find the request");
@@ -92,8 +89,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const db = getDatabaseClient();
-  const [company, detail, terms] = await Promise.all([
-    getCompany(client, companyId),
+  const [company, formats, detail, terms] = await Promise.all([
+    api.settings.getCompany({}),
+    getCompanyFormats(client, companyId),
     getFinancingRequest(db, {
       companyId,
       customerContractId: row.data.customerContractId,
@@ -115,7 +113,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw new Response("The request could not be found", { status: 404 });
   }
 
-  const { locale } = getPreferenceHeaders(request);
+  const locale = numberLocale(formats);
+  const date = (value: string | null | undefined) =>
+    formatDocumentDate(value, formats);
   const contract = row.data.contract as unknown as {
     customerContractId: string;
     name: string | null;
@@ -142,8 +142,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     { label: "Customer", value: contract?.customer?.name ?? "" },
     { label: "Contract", value: `${contractLabel} ${contract?.name ?? ""}` },
     { label: "Request number", value: number },
-    { label: "Request date", value: detail.requestDate },
-    { label: "Costs through", value: detail.costsThroughDate },
+    { label: "Request date", value: date(detail.requestDate) },
+    { label: "Costs through", value: date(detail.costsThroughDate) },
     ...(isPbp
       ? []
       : [
@@ -171,7 +171,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           },
           {
             label: "7. Initial award",
-            value: terms.data?.initialAwardDate ?? ""
+            value: date(terms.data?.initialAwardDate)
           }
         ])
   ];

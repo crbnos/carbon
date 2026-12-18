@@ -4,49 +4,38 @@
 
 // Resolve an incoming Carbon API request to an AuthedContext.
 //
-// v1 accepts API keys only, sent as `Authorization: Bearer crbn_…` (the convention the
-// rest.carbon.ms proxy uses) or the raw `carbon-key` header. Client + rate limit + plan
-// gate + expiry are handled by reusing the carbon-key branch of requirePermissions; the
-// per-operation check is the service function's gate, which reads the scopes we attach here.
-// The MCP endpoint also accepts an OAuth connector token (`authenticateOAuthToken`).
-
-import {
-  getCompanyIdFromAPIKey,
-  hashOAuthSecret,
-  requirePermissions
-} from "@carbon/auth/auth.server";
+// v1 and the MCP endpoint accept an API key, sent as `Authorization: Bearer crbn_…`
+// (the convention the rest.carbon.ms proxy uses) or the raw `carbon-key` header, and
+// a user's OAuth access token as `Authorization: Bearer …`. A key acts as its
+// creator; a token acts as its user, which is what the shop-floor operations need
+// (a key can't say which operator did the work). The per-operation check is the
+// service function's gate, which reads the permissions the key or user holds.
+import { originOf } from "@carbon/api/service-fn.server";
+import { authorizeApiKey, hashOAuthSecret } from "@carbon/auth/auth.server";
 import {
   getCarbonServiceRole,
   getUserScopedClient
 } from "@carbon/auth/client.server";
 import { getUserClaims } from "@carbon/auth/users.server";
+import { admits, userActor } from "@carbon/database/access";
+import { Ratelimit, redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
-import { type AuthedContext, scopesFromPermissions } from "./base.server";
+import type { AuthedContext } from "./base.server";
+import { requestCredential } from "./credential";
 
 const logger = getLogger("erp", "api", "authenticate");
 
 /**
- * Authenticate a raw API key into an AuthedContext. Shared by the v1 HTTP
- * transport and the MCP endpoint's carbon-key branch, so the
- * requirePermissions-then-read-scopes dance exists once.
- *
- * requirePermissions' carbon-key branch reads the `carbon-key` header, so the key
- * is presented that way regardless of how the caller sent it. Empty
- * required-permissions: each operation's service function checks the key's
- * scopes in its own gate.
- * The scope read hits the same 30s cache requirePermissions just warmed — a Redis
- * hit, not a second apiKey select.
+ * A raw API key as an AuthedContext. Shared by the v1 HTTP transport and the
+ * MCP endpoint's carbon-key branch. No gate: each operation's service
+ * function checks the key's grants in its own gate.
  */
-export async function authenticateApiKey(
-  url: string,
+export async function apiKeyContext(
+  request: Request,
   rawKey: string
 ): Promise<AuthedContext> {
-  const authHeaders = new Headers();
-  authHeaders.set("carbon-key", rawKey);
-  const { client, companyId, companyGroupId, userId } =
-    await requirePermissions(new Request(url, { headers: authHeaders }), {});
-
-  const { data: keyRow } = await getCompanyIdFromAPIKey(rawKey);
+  const { client, companyId, companyGroupId, userId, permissions, origin } =
+    await authorizeApiKey(rawKey, {}, request);
 
   return {
     client,
@@ -54,33 +43,81 @@ export async function authenticateApiKey(
     companyGroupId,
     userId,
     authKind: "api-key",
-    scopes: keyRow?.scopes ?? {}
+    permissions,
+    role: null,
+    origin
   };
 }
 
-export async function resolveApiKeyContext(
+/**
+ * OAuth requests a user may make in a minute, on each surface (v1, MCP).
+ * Keyed by user, not by token, so minting extra tokens does not multiply it;
+ * an API key's own limit is checked in `authorizeApiKey`. Redis, not the
+ * Postgres limiter: `apiKeyRateLimit` has a foreign key to `apiKey`, so it
+ * cannot count a user.
+ */
+const OAUTH_RATE_LIMIT = 60;
+
+/**
+ * The OAuth limiter. Each surface counts under its own key prefix
+ * (`v1-oauth:`, `mcp-oauth:`), so one does not spend the other's budget.
+ */
+export const oauthRatelimit = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(OAUTH_RATE_LIMIT, "1 m")
+});
+
+/** The 429 an OAuth caller over its limit gets, with when to retry. */
+export function oauthRateLimitResponse(
+  { reset, remaining }: { reset: number; remaining: number },
+  headers: Record<string, string> = {}
+): Response {
+  const retryAfterSeconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+  return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+    status: 429,
+    headers: {
+      "X-RateLimit-Limit": OAUTH_RATE_LIMIT.toString(),
+      "X-RateLimit-Remaining": remaining.toString(),
+      "X-RateLimit-Reset": reset.toString(),
+      "Retry-After": retryAfterSeconds.toString(),
+      ...headers
+    }
+  });
+}
+
+/** The v1 caller: an API key, or a user's OAuth access token. */
+export async function resolveApiContext(
   request: Request
 ): Promise<AuthedContext> {
-  const authorization = request.headers.get("authorization") ?? "";
-  const bearer = /^bearer\s+/i.test(authorization)
-    ? authorization.replace(/^bearer\s+/i, "").trim()
-    : "";
-  const rawKey = request.headers.get("carbon-key")?.trim() || bearer;
-
-  if (!rawKey) {
+  const credential = requestCredential(request.headers);
+  if (!credential) {
     throw new Response(
-      "Unauthorized: send your API key as `Authorization: Bearer crbn_…`.",
+      "Unauthorized: send your API key or OAuth access token as `Authorization: Bearer …`.",
       { status: 401 }
     );
   }
-  if (!rawKey.startsWith("crbn_")) {
+  if (credential.scheme === "apiKey") {
+    return apiKeyContext(request, credential.key);
+  }
+
+  const identity = await findOAuthToken(credential.token);
+  if (!identity) {
     throw new Response(
-      "The Carbon API v1 accepts API keys only. Use the MCP endpoint for OAuth connectors.",
+      "Unauthorized: the API key or OAuth access token is not valid.",
       { status: 401 }
     );
   }
+  const limited = await oauthRatelimit.limit(`v1-oauth:${identity.userId}`);
+  if (!limited.success) throw oauthRateLimitResponse(limited);
 
-  return authenticateApiKey(request.url, rawKey);
+  const context = await oauthContext(identity, request);
+  if (!context) {
+    throw new Response(
+      "Unauthorized: this OAuth access token's user is no longer an employee of its company.",
+      { status: 401 }
+    );
+  }
+  return context;
 }
 
 /** Who an OAuth access token was issued to, and for which company. */
@@ -114,19 +151,12 @@ export async function findOAuthToken(
  * turned into a customer/supplier portal account, loses the connector with it),
  * gated per operation on that user's live permissions.
  */
-export async function oauthContext({
-  userId,
-  companyId
-}: OAuthIdentity): Promise<AuthedContext | null> {
-  const serviceRole = getCarbonServiceRole();
-  const [membership, company, claims, client] = await Promise.all([
-    serviceRole
-      .from("userToCompany")
-      .select("role")
-      .eq("userId", userId)
-      .eq("companyId", companyId)
-      .maybeSingle(),
-    serviceRole
+export async function oauthContext(
+  { userId, companyId }: OAuthIdentity,
+  request: Request
+): Promise<AuthedContext | null> {
+  const [company, claims, client] = await Promise.all([
+    getCarbonServiceRole()
       .from("company")
       .select("companyGroupId")
       .eq("id", companyId)
@@ -135,7 +165,9 @@ export async function oauthContext({
     getUserScopedClient(userId)
   ]);
 
-  if (membership.data?.role !== "employee") return null;
+  if (!admits(userActor(claims), companyId, "employee")) {
+    return null;
+  }
   if (!company.data) {
     logger.error("Failed to read the OAuth token's company", {
       companyId,
@@ -152,6 +184,9 @@ export async function oauthContext({
     companyGroupId: company.data.companyGroupId ?? "",
     userId,
     authKind: "oauth",
-    scopes: scopesFromPermissions(claims.permissions, companyId)
+    permissions: claims.permissions,
+    // `admits(…, "employee")` passed only for the employee role.
+    role: "employee",
+    origin: originOf(request)
   };
 }

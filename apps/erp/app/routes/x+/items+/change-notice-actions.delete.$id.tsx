@@ -3,32 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  deleteChangeNoticeRequiredAction,
-  getChangeNoticeRequiredAction
-} from "~/modules/items/items.service";
+import { deleteChangeNoticeRequiredAction } from "~/modules/items/items.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "parts",
-    role: "employee"
+  const { api } = await authorize(request, {
+    "parts.changeNoticeActions": "View"
   });
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  const requiredAction = await getChangeNoticeRequiredAction(
-    client,
-    id,
-    companyId
-  );
+  const requiredAction = await api.items.getChangeNoticeRequiredAction({ id });
   if (requiredAction.error) {
     throw redirect(
       `${path.to.changeNoticeRequiredActions}?${getParams(request)}`,
@@ -43,8 +36,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    delete: "parts"
+  const { client, companyId } = await authorize(request, {
+    "parts.changeNoticeActions": "Full"
   });
 
   const { id } = params;
@@ -82,19 +75,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function DeleteChangeNoticeRequiredActionRoute() {
   const { id } = useParams();
   const { requiredAction } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.changeNoticeRequiredActions);
   const { t } = useLingui();
 
   if (!requiredAction) return null;
   if (!id) throw notFound("id not found");
 
-  const onCancel = () => navigate(path.to.changeNoticeRequiredActions);
   return (
     <ConfirmDelete
       action={path.to.deleteChangeNoticeRequiredAction(id)}
       name={requiredAction.name}
       text={t`Are you sure you want to delete the change notice action: ${requiredAction.name}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

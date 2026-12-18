@@ -13,9 +13,11 @@ export async function GET() {
   try {
     const res = await fetch(STATUS_URL, {
       next: { revalidate: 60 },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(5000)
     });
-    const json = (await res.json()) as { data?: { monitors?: { status: string }[] } };
+    const json = (await res.json()) as {
+      data?: { monitors?: { status: string }[] };
+    };
     const monitors = json.data?.monitors;
     if (!res.ok || !monitors) return Response.json({ up: false });
     return Response.json({ up: monitors.every((m) => m.status !== "down") });

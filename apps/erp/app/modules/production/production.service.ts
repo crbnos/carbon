@@ -2,43 +2,55 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import {
-  InvalidInputError,
-  NotFoundError,
-  ServerFnError
-} from "@carbon/api/errors";
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   batchOperationsInput,
-  type PostProductionEventResult,
   postProductionEventInput,
+  type PostProductionEventResult,
   recalculateInput,
   rescheduleInput,
+  triggerCorrectionInput,
   triggerReworkInput
 } from "@carbon/api/postings";
-import type {
-  CarbonError,
-  ServiceContext
-} from "@carbon/api/service-fn.server";
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  Refusal,
+  RuleRefusal,
+  refusal,
+  type ServiceError,
+  UnavailableRefusal,
+  ValidationRefusal
+} from "@carbon/api/refusal";
+import type { ServiceContext } from "@carbon/api/service-fn.server";
 import {
   type Database,
   fetchAllByIds,
   fetchAllFromTable,
   fetchAllRecords,
   getCompanyTimeZone,
-  type Json,
-  journalReference
+  getPlanningWeekStartDay,
+  journalReference,
+  otherPlanningWeekIsoDay,
+  type Json
 } from "@carbon/database";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import {
   type Kysely,
   type KyselyDatabase,
+  type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
 import {
   runConfigurationRule,
   transpileRule
 } from "@carbon/database/configuration-rule";
+import { classify } from "@carbon/database/database-error";
+import { fetchAll } from "@carbon/database/fetch-all";
 import {
   type ComputedJobQuantityNode,
   computeJobQuantities,
@@ -48,9 +60,24 @@ import {
   assertPostingStatusUnchanged,
   journalPostingStatus,
   MissingAccountDefaultError,
+  readPostingContext,
   resolveDefaultAccount
 } from "@carbon/database/journal-posting-status";
 import { toJson, toJsonColumns } from "@carbon/database/json";
+import {
+  assemblyInstructionStatus,
+  assemblyInstructionStepStatus,
+  jobOperationBatchStatus,
+  jobOperationStatus,
+  jobStatus,
+  plannedOrderStatus,
+  planningActionStatus,
+  productionRecordStatus,
+  purchaseOrderStatus,
+  timesheetEntryStatus,
+  trackedEntityStatus
+} from "@carbon/database/lifecycle";
+import { lockMachinePress } from "@carbon/database/machine-time";
 import {
   calculateQuoteLinePrices,
   getJobMethodTree,
@@ -64,15 +91,30 @@ import {
   traverseQuoteMethod
 } from "@carbon/database/methods";
 import { effectiveReplenishment } from "@carbon/database/mrp-engine";
+import { lockCompanyPlanning } from "@carbon/database/planning-lock";
+import { Result } from "@carbon/database/postgrest";
+import { equals, round, scrapAllowance } from "@carbon/database/precision";
+import {
+  PRODUCTION_RECORD_FORMAT_VERSION,
+  type ProductionRecordStatus,
+  type ProductionRecordV1,
+  toInstant
+} from "@carbon/database/production-record";
+import {
+  insertProductionRecordVersion,
+  loadProductionRecord,
+  productionRecordChanged,
+  productionRecordSnapshotColumns
+} from "@carbon/database/production-record-reads";
 import type * as rows from "@carbon/database/rows";
 import {
   inOrder,
   isNull,
   many,
   maybeSingle,
-  neq,
   newIds,
   notNull,
+  rpcValue,
   selectRow,
   selectRows,
   single,
@@ -95,16 +137,44 @@ import {
   pullBackQuantities,
   reserveConsumeFirstStock,
   resolveMadeLinePull,
+  settleConsumeFirstLine,
   type SupersessionContext,
   type SupersessionRow,
-  settleConsumeFirstLine,
   withoutStockedConsumeFirst
 } from "@carbon/database/supersession-pick";
+import { rewriteValueEditRowKeys } from "@carbon/documents/template";
+import { EntitlementError } from "@carbon/ee/entitlements.server";
+import {
+  deleteDemandProjections,
+  upsertDemandProjections
+} from "@carbon/ee/forecast.server";
 import { planningGroupMrpDeps } from "@carbon/ee/pegging.server";
+import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { TiptapText } from "@carbon/files/markdown";
 import { trigger } from "@carbon/jobs";
+import { inngest } from "@carbon/lib/inngest";
+import * as completion from "@carbon/lib/production/completion";
+import {
+  lockOperationJobs,
+  readMachineOccupancy
+} from "@carbon/lib/production/event-writes";
+import {
+  blockingOccupant,
+  machineBusyMessage
+} from "@carbon/lib/production/occupancy";
+import {
+  type OperationLabelDeps,
+  printOperationLabel
+} from "@carbon/lib/production/operation-label";
+import {
+  type FloorRefusal,
+  type FloorRefusalCode,
+  type PostIssue
+} from "@carbon/lib/production/refusal";
+import { numberUnitOnFirstTouch } from "@carbon/lib/production/serial-numbering";
+import type { TimerDeps } from "@carbon/lib/production/timer";
 import {
   asJobSource,
   type JobSource,
@@ -113,6 +183,7 @@ import {
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import {
+  DEFAULT_LEAD_TIME_DAYS,
   type CalendarWindow,
   closeHolidays,
   downtimeOutages,
@@ -124,35 +195,44 @@ import {
   subtractDates,
   subtractIntervals
 } from "@carbon/planning";
+import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
 import type { JSONContent } from "@carbon/react";
+import { credit, debit } from "@carbon/utils/accounting";
+import { chunkArray } from "@carbon/utils/arrays";
+import { nameSimilarity } from "@carbon/utils/assembly-units";
+import { async } from "@carbon/utils/async";
+import {
+  BATCH_RULE_DIMENSIONS,
+  type BatchRules,
+  type MemberValueSets,
+  mustViolations,
+  resolveBatchRules
+} from "@carbon/utils/batch-compatibility";
 import {
   assertAllOperationsClaimed,
   assertBatchCompletionMembership,
   assertBatchWorkCenterMutable,
-  async,
-  BATCH_RULE_DIMENSIONS,
-  type BatchRules,
   buildBatchCompletionPlan,
-  chunkArray,
-  credit,
-  datetime,
-  debit,
-  equals,
-  getErrorMessage,
-  groupBy,
-  HOUR_MS,
-  isUniqueViolation,
-  type MemberValueSets,
-  mustViolations,
-  nameSimilarity,
-  planBatchCompletion,
-  requireAffected,
-  resolveBatchRules,
-  round,
-  scrapAllowance,
-  searchFilter,
-  unchecked
-} from "@carbon/utils";
+  planBatchCompletion
+} from "@carbon/utils/batch-time-split";
+import { HOUR_MS } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { getErrorMessage } from "@carbon/utils/errors";
+import {
+  type InspectionSpec,
+  inspectionSpecColumn,
+  stepInspectionSpec,
+  stepKeyColumn
+} from "@carbon/utils/inspection-spec";
+import { groupBy, pick } from "@carbon/utils/object";
+import {
+  type PhotoCaptures,
+  photoCapturesColumn,
+  stepPhotoCaptures
+} from "@carbon/utils/photo-captures";
+import { plannedOrderWeekIndex } from "@carbon/utils/planning-time-fence";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { searchFilter } from "@carbon/utils/supabase";
 import {
   type AssemblyGraph,
   type AssemblyGraphIndex,
@@ -163,8 +243,9 @@ import {
   groupComponentNodeIds,
   indexAssemblyGraph,
   validateSubAssemblies
-} from "@carbon/viewer";
+} from "@carbon/viewer/assembly";
 import {
+  getDayOfWeek,
   parseDate,
   parseDateTime,
   toCalendarDateTime
@@ -172,7 +253,9 @@ import {
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import {
   type ExpressionBuilder,
+  type Insertable,
   type QueryCreator,
+  type RawBuilder,
   sql,
   type Transaction
 } from "kysely";
@@ -180,14 +263,19 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
 import {
-  buildProjectLedgerRow,
-  insertProjectLedgerRows,
-  loadJobProjectCharge
-} from "~/modules/projects/project-posting";
+  getUnreleasedChangeOrderItems,
+  unreleasedChangeOrderItemsMessage
+} from "~/modules/items/items.service";
 import {
   chargeNumberError,
   checkProjectBudget,
-  insertTimesheetDraft
+  insertTimesheetDraft,
+  buildProjectLedgerRow,
+  getPlanningSegmentOwners,
+  insertProjectLedgerRows,
+  loadJobProjectCharge,
+  moveActionPegsToSupply,
+  pegMovesForSettledActions
 } from "~/modules/projects/projects.service";
 import { copyDocumentEdit } from "~/modules/settings/settings.service";
 import {
@@ -195,12 +283,18 @@ import {
   attributesContain,
   chunked,
   getCurrentAccountingPeriod,
-  getDefaultPostingGroup,
+  getLocationTimeZone,
+  getOrCreatePeriods,
   getStorageUnitId,
-  TIME_ENTRY_BEFORE_CUTOVER_ERROR
+  PLANNING_WEEKS,
+  refuseUnlessOwned,
+  TIME_ENTRY_BEFORE_CUTOVER_ERROR,
+  invokePosting,
+  updateSortOrder
 } from "~/modules/shared/shared.service";
 import type { StorageItem } from "~/types";
-import type { Cursor } from "~/utils/cursor";
+import { type Cursor, encodeCursor } from "~/utils/cursor";
+import { PAGE_SIZE } from "~/utils/pagination";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import {
   getGenericFilter,
@@ -208,7 +302,7 @@ import {
   listCount,
   setGenericQueryFilters
 } from "~/utils/query";
-import { sanitize } from "~/utils/supabase";
+import { ruleError, sanitize } from "~/utils/supabase";
 import * as inventoryPostings from "../inventory/inventory.service";
 import { getDefaultStorageUnitForJob } from "../inventory/inventory.utils";
 import { getEmployeeJob } from "../people/people.service";
@@ -220,59 +314,75 @@ import {
   type operationStepValidator,
   type operationToolValidator
 } from "../shared/shared.models";
-import { invokePosting } from "../shared/shared.service";
-import { updateSortOrder } from "../shared/sort-order";
 import type { MethodType } from "../shared/types";
 import {
-  claimPlanningActions,
-  releasePlanningActionClaims
-} from "./planning-action-claims";
-import {
+  isBatchDissolvable,
   ACTIVE_JOB_STATUSES,
   type assemblyInstructionStatuses,
   type assemblyStepStatuses,
   type cameraSchema,
   type deadlineTypes,
-  type failureModeValidator,
+  type DemandProjectionRow,
+  demandProjectionFormSpan,
+  demandProjectionRows,
   type fastenerSchema,
   getAssemblyModelState,
   isJobLocked,
   isJobOrderStatusHidden,
+  isPlannedOrderEditable,
+  isProductionRecordReviewable,
   JOB_LOCKED_MESSAGE,
   JOB_LOCKED_STATUSES,
   JOB_SUPPLY_STATUS_PRIORITY,
   type jobMaterialValidator,
   type jobOperationValidator,
-  type jobStatus,
+  type jobStatus as jobStatuses,
   type jobValidator,
-  type maintenanceDispatchCommentValidator,
-  type maintenanceDispatchEventValidator,
-  type maintenanceDispatchItemValidator,
-  type maintenanceDispatchValidator,
-  type maintenanceDispatchWorkCenterValidator,
-  type maintenanceScheduleItemValidator,
-  type maintenanceScheduleValidator,
   makeToAssetReleaseError,
   motionSchema,
   type orientationSchema,
+  PLANNED_ORDER_EDITABLE_STATUSES,
   PLANNING_EDITABLE_JOB_STATUSES,
   PO_STATUS_PRIORITY,
+  type pauseReasonValidator,
   type procedureParameterValidator,
   type procedureStepValidator,
   type procedureValidator,
   type productionEventValidator,
   type productionQuantityValidator,
+  SCHEDULED_JOB_STATUSES,
   type scrapReasonValidator,
-  WEEKDAYS_MONDAY_FIRST
+  WEEKDAYS_MONDAY_FIRST,
+  type timeTypes,
+  timeAnalysisRunLimit
 } from "./production.models";
+import type {
+  ProductionOrder,
+  RefusedPlanningOrder
+} from "./production.models";
+import {
+  classifyPlanningOrders,
+  invalidOrderDateMessage,
+  nothingOrderedMessage,
+  pastStartRefusalMessages,
+  planningOrderStart
+} from "./production.models";
+import {
+  type DrawerPlannedOrder,
+  getRowPlannedOrders,
+  isInDrawScope,
+  plannedOrderChangePages,
+  plannedOrderDrawScope
+} from "./production.utils";
 import type {
   ItemOrderStatus,
   ItemShortfall,
-  Job,
   JobMaterialPurchaseOrderLine,
-  JobMaterialSupplyJobLine
+  JobMaterialSupplyJobLine,
+  JobReceiptTracking
 } from "./types";
 import {
+  jobReleaseProblems,
   makeMethodsMissingOperations,
   materialsWithoutStorageUnit,
   outsideOperationsNeedingPurchaseOrders,
@@ -282,6 +392,10 @@ import {
   type MachineTimeListFilters,
   machineTimeQueueKeyset
 } from "./ui/MachineTime/machine-time-filters.ee";
+import {
+  openNewSupplyActions,
+  productionOrdersFromActions
+} from "./ui/Planning/planned-orders-from-actions";
 import { planningSegmentFilter } from "./ui/Planning/planning-action-scope";
 
 const logger = getLogger("erp", "production");
@@ -461,7 +575,9 @@ export async function convertSalesOrderLinesToJobs(
           dueDate,
           startDate: dueDate
             ? parseDate(dueDate)
-                .subtract({ days: manufacturing.data?.leadTime ?? 7 })
+                .subtract({
+                  days: manufacturing.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS
+                })
                 .toString()
             : undefined,
           itemId: line.itemId,
@@ -913,17 +1029,192 @@ export async function deleteProductionEvent(
   );
 }
 
+/**
+ * Undoes a recorded quantity. Runs inside the caller's transaction; the job
+ * row lock comes first, as in the serial completion posting.
+ *
+ * The quantity-sync interceptor only lowers the counts, so this also reopens
+ * an operation that drops below its target, puts back to Waiting the
+ * operations its Done had released, and clears a serial unit's completion at
+ * the operation: MES reads "done here" from the unit, not the counts.
+ */
 export async function deleteProductionQuantity(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   productionQuantityId: string
-) {
-  return requireAffected(
-    client
-      .from("productionQuantity")
-      .delete()
-      .eq("id", productionQuantityId)
-      .select("id")
-  );
+): Promise<{ id: string }[] | ServiceError> {
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const quantity = await db
+    .selectFrom("productionQuantity as pq")
+    .innerJoin("jobOperation as op", "op.id", "pq.jobOperationId")
+    .innerJoin("jobMakeMethod as method", "method.id", "op.jobMakeMethodId")
+    .select([
+      "pq.type",
+      "op.id as jobOperationId",
+      "op.jobId",
+      "method.requiresSerialTracking"
+    ])
+    .where("pq.id", "=", productionQuantityId)
+    .where("pq.companyId", "=", companyId)
+    .where("op.companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!quantity) {
+    return new NotFoundRefusal({
+      message: "The production quantity could not be found."
+    });
+  }
+
+  const job = await db
+    .selectFrom("job")
+    .select("status")
+    .where("id", "=", quantity.jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!job)
+    return new NotFoundRefusal({ message: "The job could not be found." });
+  if (isJobLocked(job.status))
+    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
+
+  // The serial completion posting writes the quantity and the unit's
+  // "Complete" activity in one transaction, so both rows carry the same
+  // NOW(): that, the operation and the author name the unit it completed.
+  // The timestamps are compared in SQL: read into JS they lose their
+  // microseconds and no longer match.
+  const completions =
+    quantity.type === "Production" && quantity.requiresSerialTracking
+      ? await db
+          .selectFrom("trackedActivity as activity")
+          .innerJoin(
+            "trackedActivityOutput as output",
+            "output.trackedActivityId",
+            "activity.id"
+          )
+          .innerJoin("productionQuantity as pq", (join) =>
+            join
+              .onRef("pq.jobOperationId", "=", "activity.sourceDocumentId")
+              .onRef("pq.createdBy", "=", "activity.createdBy")
+              .onRef("pq.createdAt", "=", "activity.createdAt")
+          )
+          .select(["activity.id", "output.trackedEntityId"])
+          .where("pq.id", "=", productionQuantityId)
+          .where("pq.companyId", "=", companyId)
+          .where("activity.companyId", "=", companyId)
+          .where("output.companyId", "=", companyId)
+          .where("activity.type", "=", "Complete")
+          .where("activity.sourceDocument", "=", "Job Operation")
+          .execute()
+      : [];
+  if (completions.length > 1) {
+    return new RuleRefusal({
+      message:
+        "This quantity matches more than one unit's completion. Correct it at the unit."
+    });
+  }
+  const completion = completions[0];
+
+  if (completion) {
+    const received = await db
+      .selectFrom("jobReceivedSerial")
+      .select("trackedEntityId")
+      .where("jobId", "=", quantity.jobId)
+      .where("companyId", "=", companyId)
+      .where("trackedEntityId", "=", completion.trackedEntityId)
+      .executeTakeFirst();
+    if (received) {
+      return new RuleRefusal({
+        message:
+          "The unit this quantity completed is already received to inventory."
+      });
+    }
+  }
+
+  const deleted = await db
+    .deleteFrom("productionQuantity")
+    .where("id", "=", productionQuantityId)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .execute();
+  if (deleted.length === 0) {
+    return new ConflictRefusal({
+      message: "The production quantity changed. Reload the page."
+    });
+  }
+
+  if (completion) {
+    const unit = await db
+      .selectFrom("trackedEntity")
+      .select("attributes")
+      .where("id", "=", completion.trackedEntityId)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (unit) {
+      const {
+        [`Operation ${quantity.jobOperationId}`]: _completed,
+        ...attributes
+      } = (unit.attributes ?? {}) as Record<string, Json>;
+      await db
+        .updateTable("trackedEntity")
+        .set({ attributes, updatedBy: userId })
+        .where("id", "=", completion.trackedEntityId)
+        .where("companyId", "=", companyId)
+        .execute();
+    }
+    // The activity's output row goes with it (ON DELETE CASCADE).
+    await db
+      .deleteFrom("trackedActivity")
+      .where("id", "=", completion.id)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
+
+  const reopened = await db
+    .updateTable("jobOperation")
+    .set({
+      status: "In Progress",
+      updatedBy: userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("id", "=", quantity.jobOperationId)
+    .where("companyId", "=", companyId)
+    .where("status", "in", jobOperationStatus.from("In Progress", ["Done"]))
+    .where("targetQuantity", ">", 0)
+    .where((eb) =>
+      eb(
+        eb("quantityComplete", "+", eb.ref("quantityReworked")),
+        "<",
+        eb.ref("targetQuantity")
+      )
+    )
+    .returning("id")
+    .execute();
+
+  if (reopened.length > 0) {
+    // Inverse of sync_finish_job_operation's unlock: an operation its Done
+    // made Ready, and that has not started, waits for it again.
+    await db
+      .updateTable("jobOperation")
+      .set({
+        status: "Waiting",
+        updatedBy: userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("companyId", "=", companyId)
+      .where("status", "in", jobOperationStatus.from("Waiting", ["Ready"]))
+      .where("id", "in", (eb) =>
+        eb
+          .selectFrom("jobOperationDependency")
+          .select("operationId")
+          .where("dependsOnId", "=", quantity.jobOperationId)
+          .where("companyId", "=", companyId)
+      )
+      .execute();
+  }
+
+  return deleted;
 }
 
 export async function getActiveJobOperationByJobId(
@@ -1067,116 +1358,27 @@ export async function getActiveProductionEvents(
     .is("endTime", null);
 }
 
+export async function deletePauseReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  pauseReasonId: string
+) {
+  return requireAffected(
+    client
+      .from("pauseReason")
+      .delete()
+      .eq("id", pauseReasonId)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+}
+
 export async function deleteScrapReason(
   client: SupabaseClient<Database>,
   scrapReasonId: string
 ) {
   return requireAffected(
     client.from("scrapReason").delete().eq("id", scrapReasonId).select("id")
-  );
-}
-
-export async function deleteFailureMode(
-  client: SupabaseClient<Database>,
-  failureModeId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceFailureMode")
-      .delete()
-      .eq("id", failureModeId)
-      .select("id")
-  );
-}
-
-export async function deleteMaintenanceDispatch(
-  client: SupabaseClient<Database>,
-  dispatchId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceDispatch")
-      .delete()
-      .eq("id", dispatchId)
-      .select("id")
-  );
-}
-
-export async function deleteMaintenanceDispatchComment(
-  client: SupabaseClient<Database>,
-  commentId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceDispatchComment")
-      .delete()
-      .eq("id", commentId)
-      .select("id")
-  );
-}
-
-export async function deleteMaintenanceDispatchEvent(
-  client: SupabaseClient<Database>,
-  eventId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceDispatchEvent")
-      .delete()
-      .eq("id", eventId)
-      .select("id")
-  );
-}
-
-export async function deleteMaintenanceDispatchItem(
-  client: SupabaseClient<Database>,
-  itemId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceDispatchItem")
-      .delete()
-      .eq("id", itemId)
-      .select("id")
-  );
-}
-
-export async function deleteMaintenanceDispatchWorkCenter(
-  client: SupabaseClient<Database>,
-  workCenterId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceDispatchWorkCenter")
-      .delete()
-      .eq("id", workCenterId)
-      .select("id")
-  );
-}
-
-export async function deleteMaintenanceSchedule(
-  client: SupabaseClient<Database>,
-  scheduleId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceSchedule")
-      .delete()
-      .eq("id", scheduleId)
-      .select("id")
-  );
-}
-
-export async function deleteMaintenanceScheduleItem(
-  client: SupabaseClient<Database>,
-  itemId: string
-) {
-  return requireAffected(
-    client
-      .from("maintenanceScheduleItem")
-      .delete()
-      .eq("id", itemId)
-      .select("id")
   );
 }
 
@@ -1214,6 +1416,102 @@ export async function getDemandProjections(
     .eq("locationId", params.locationId)
     .eq("companyId", params.companyId)
     .in("periodId", params.periodIds);
+}
+
+/** Dated, location-scoped forecast rows for external reporting. */
+export async function getDemandForecastReport(
+  db: Kysely<KyselyDatabase>,
+  params: {
+    companyId: string;
+    locationId: string;
+    itemId?: string;
+    startDate?: string;
+    endDate?: string;
+    after?: { startDate: string; itemId: string; id: string };
+    cursorKeys: string[];
+  }
+) {
+  let query = db
+    .selectFrom("demandProjection as projection")
+    .innerJoin("item as item", (join) =>
+      join
+        .onRef("item.id", "=", "projection.itemId")
+        .on("item.companyId", "=", params.companyId)
+    )
+    .innerJoin("period as period", "period.id", "projection.periodId")
+    .select([
+      "projection.id",
+      "projection.itemId",
+      "projection.forecastQuantity",
+      "projection.consumedQuantity",
+      "item.readableIdWithRevision as item",
+      "item.name as itemName",
+      "item.unitOfMeasureCode",
+      sql<string>`${sql.ref("period.startDate")}::text`.as("startDate"),
+      sql<string>`${sql.ref("period.endDate")}::text`.as("endDate")
+    ])
+    .where("projection.companyId", "=", params.companyId)
+    .where("projection.locationId", "=", params.locationId);
+
+  if (params.itemId)
+    query = query.where("projection.itemId", "=", params.itemId);
+  if (params.startDate) {
+    query = query.where("period.startDate", ">=", params.startDate);
+  }
+  if (params.endDate) {
+    query = query.where("period.startDate", "<=", params.endDate);
+  }
+  if (params.after) {
+    const after = params.after;
+    query = query.where((eb) =>
+      eb.or([
+        eb("period.startDate", ">", after.startDate),
+        eb.and([
+          eb("period.startDate", "=", after.startDate),
+          eb("projection.itemId", ">", after.itemId)
+        ]),
+        eb.and([
+          eb("period.startDate", "=", after.startDate),
+          eb("projection.itemId", "=", after.itemId),
+          eb("projection.id", ">", after.id)
+        ])
+      ])
+    );
+  }
+
+  const rows = await query
+    .orderBy("period.startDate", "asc")
+    .orderBy("projection.itemId", "asc")
+    .orderBy("projection.id", "asc")
+    .limit(PAGE_SIZE + 1)
+    .execute();
+  const hasMore = rows.length > PAGE_SIZE;
+  const page = rows.slice(0, PAGE_SIZE);
+  const last = page.at(-1);
+  return {
+    results: page.map((row) => ({
+      itemId: row.itemId,
+      item: row.item,
+      itemName: row.itemName,
+      unitOfMeasureCode: row.unitOfMeasureCode,
+      startDate: row.startDate,
+      endDate: row.endDate,
+      forecastQuantity: row.forecastQuantity,
+      consumedQuantity: row.consumedQuantity,
+      remainingQuantity: Math.max(
+        0,
+        row.forecastQuantity - row.consumedQuantity
+      )
+    })),
+    nextCursor:
+      hasMore && last
+        ? encodeCursor({
+            values: [last.startDate, last.itemId],
+            id: last.id,
+            keys: params.cursorKeys
+          })
+        : null
+  };
 }
 
 export async function getJobDocuments(
@@ -1291,7 +1589,11 @@ export const getPartDocuments = async (
 export async function getJobDocumentsWithItemId(
   client: SupabaseClient<Database>,
   companyId: string,
-  job: Pick<Job, "id" | "salesOrderLineId" | "quoteLineId">,
+  job: {
+    id: string | null;
+    salesOrderLineId: string | null;
+    quoteLineId: string | null;
+  },
   itemId: string
 ): Promise<StorageItem[]> {
   const itemFiles = await getPartDocuments(client, companyId, { itemId });
@@ -1332,6 +1634,23 @@ export async function getJob(client: SupabaseClient<Database>, id: string) {
 }
 
 /**
+ * Whether MRP made the job from its suggestion. The `jobs` view predates the
+ * column, so it is read from `job`, as the charge number is.
+ */
+export async function getJobCreatedByMrp(
+  client: SupabaseClient<Database>,
+  id: string,
+  companyId: string
+) {
+  return client
+    .from("job")
+    .select("createdByMrp")
+    .eq("id", id)
+    .eq("companyId", companyId)
+    .single();
+}
+
+/**
  * The charge number of a job: its project and element, and whether the job
  * consumes to the project. The `jobs` view predates these columns, so they
  * are read from `job`.
@@ -1361,10 +1680,12 @@ export type JobProjectCharge = NonNullable<
 // browser (imported by client components via the module barrel), so it must not
 // pull in `pg`/`kysely`. Enforced by the no-db-client-in-service conformance check.
 
-// Read-only "best case" what-if: runs the job first in its location's schedule
-// IN-PROCESS (persists nothing) and returns the projected completion +
-// bottleneck cause. Returns null when the job isn't in the schedulable set
-// (e.g. not Ready/In Progress/Paused).
+/**
+ * Read-only "best case" what-if: runs the job first in its location's schedule
+ * IN-PROCESS (persists nothing) and returns the projected completion +
+ * bottleneck cause. Returns null when the job isn't in the schedulable set
+ * (e.g. not Ready/In Progress/Paused).
+ */
 export async function getJobExpediteForecast(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -1422,8 +1743,10 @@ export async function getJobByOperationId(
     .single();
 }
 
-// The file an operator recorded on a File step of the operation: the only
-// files the customer portal links to, and so the only ones it serves.
+/**
+ * The file an operator recorded on a File step of the operation: the only
+ * files the customer portal links to, and so the only ones it serves.
+ */
 export async function getJobOperationFileRecord(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1558,6 +1881,108 @@ export async function getCapacityReservationsForResources(
   return query.order("startAt");
 }
 
+/** The most operations one Forecast load lists as unreserved. */
+const UNRESERVED_OPERATIONS_LIMIT = 200;
+
+/**
+ * The most candidate operations one Forecast load reads: PostgREST's row cap.
+ * A late operation that was placed is a candidate too and is dropped, so the
+ * candidates must reach past the listed cap.
+ */
+const UNRESERVED_OPERATION_CANDIDATE_LIMIT = 1000;
+
+/**
+ * Drops the operations a live reservation already draws on the Forecast: one
+ * booked on the operation itself (a placeholder included), or the coalesced
+ * booking of the Released batch it is a member of, which names only the
+ * batch's anchor operation.
+ */
+export function withoutLiveReservation<
+  T extends { id: string; jobOperationBatchId: string | null }
+>(
+  operations: T[],
+  reservations: { operationId: string; jobOperationBatchId: string | null }[]
+): T[] {
+  const reservedOperationIds = new Set(reservations.map((r) => r.operationId));
+  const reservedBatchIds = new Set(
+    reservations.flatMap((r) =>
+      r.jobOperationBatchId ? [r.jobOperationBatchId] : []
+    )
+  );
+  return operations.filter(
+    (op) =>
+      !reservedOperationIds.has(op.id) &&
+      !(op.jobOperationBatchId && reservedBatchIds.has(op.jobOperationBatchId))
+  );
+}
+
+/**
+ * Open operations of the jobs the scheduler places at a location that have no
+ * live capacity reservation, so the Forecast draws them nowhere else: no work
+ * center, or a work center or process the scheduler could not use there (it
+ * flags those with a conflict and keeps the stored work center). Outside
+ * Processing has no work center by design and is left out.
+ */
+export async function getUnreservedOperations(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  locationId: string
+) {
+  const candidates = await client
+    .from("jobOperation")
+    .select(
+      `id, jobId, description, conflictReason, jobOperationBatchId,
+       job!inner(jobId, status, locationId),
+       jobMakeMethod(item(readableIdWithRevision, name, thumbnailPath, type))`
+    )
+    .eq("companyId", companyId)
+    .or("workCenterId.is.null,hasConflict.eq.true")
+    .neq("operationType", "Outside Processing")
+    .not("status", "in", '("Done","Canceled")')
+    .eq("job.locationId", locationId)
+    .in("job.status", SCHEDULED_JOB_STATUSES)
+    // Operations with no work center first: they never have a reservation.
+    .order("workCenterId", { ascending: true, nullsFirst: true })
+    .order("id")
+    .limit(UNRESERVED_OPERATION_CANDIDATE_LIMIT);
+  if (candidates.error) return { data: null, error: candidates.error };
+  if (candidates.data.length === 0) return { data: [], error: null };
+
+  const batchIds = [
+    ...new Set(
+      candidates.data.flatMap((op) =>
+        op.jobOperationBatchId ? [op.jobOperationBatchId] : []
+      )
+    )
+  ];
+  const reservationsFor =
+    (column: "operationId" | "jobOperationBatchId") => (ids: string[]) =>
+      client
+        .from("capacityReservation")
+        .select("id, operationId, jobOperationBatchId")
+        .eq("companyId", companyId)
+        .is("scenarioId", null)
+        .in(column, ids)
+        .order("id");
+  const [byOperation, byBatch] = await Promise.all([
+    fetchAllByIds(
+      candidates.data.map((op) => op.id),
+      reservationsFor("operationId")
+    ),
+    fetchAllByIds(batchIds, reservationsFor("jobOperationBatchId"))
+  ]);
+  if (byOperation.error) return { data: null, error: byOperation.error };
+  if (byBatch.error) return { data: null, error: byBatch.error };
+
+  return {
+    data: withoutLiveReservation(candidates.data, [
+      ...byOperation.data,
+      ...byBatch.data
+    ]).slice(0, UNRESERVED_OPERATIONS_LIMIT),
+    error: null
+  };
+}
+
 export async function getMaintenanceDowntimeForResources(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -1603,7 +2028,7 @@ export const JOBS_PAGING: Paging = {
 export async function getJobs(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("jobs")
@@ -1659,7 +2084,9 @@ export async function getJobMakeMethodById(
 ) {
   return client
     .from("jobMakeMethod")
-    .select("*, ...item(itemType:type, methodRevision:revision)")
+    .select(
+      "*, ...item(itemType:type, methodRevision:revision, thumbnailPath, modelUpload(id, thumbnailPath))"
+    )
     .eq("id", jobMakeMethodId)
     .eq("companyId", companyId)
     .single();
@@ -1684,7 +2111,7 @@ export async function getJobMaterialsWithQuantityOnHand(
   jobId: string,
   companyId: string,
   locationId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client.rpc(
     "get_job_quantity_on_hand",
@@ -1720,7 +2147,7 @@ export async function getJobMaterialsWithQuantityOnHand(
   return query;
 }
 
-// Distinct item ids on a job — scopes the Materials-page Item filter.
+/** Distinct item ids on a job — scopes the Materials-page Item filter. */
 export async function getJobMaterialItemIds(
   client: SupabaseClient<Database>,
   jobId: string,
@@ -1747,15 +2174,17 @@ function methodAllocationRank(methodType: MethodType | null): number {
   return methodType === "Pull from Inventory" ? 0 : 1;
 }
 
-// Per-LINE shortfall for one job. Two-level allocation of each item's available
-// pool (on hand + incoming):
-//   1. Across all active jobs by priority (job.priority ascending) — higher
-//      priority jobs take their full need first.
-//   2. Within THIS job, split its share across its own BoM lines for the item
-//      (Pull-from-Inventory first), so an item on multiple lines can read
-//      "in stock" on one line and "needs order" on another.
-// Stock is shared with no per-job reservation, so order matters. Result is keyed
-// by jobMaterial id (the line), not item id.
+/**
+ * Per-LINE shortfall for one job. Two-level allocation of each item's available
+ * pool (on hand + incoming):
+ *   1. Across all active jobs by priority (job.priority ascending) — higher
+ *      priority jobs take their full need first.
+ *   2. Within THIS job, split its share across its own BoM lines for the item
+ *      (Pull-from-Inventory first), so an item on multiple lines can read
+ *      "in stock" on one line and "needs order" on another.
+ * Stock is shared with no per-job reservation, so order matters. Result is keyed
+ * by jobMaterial id (the line), not item id.
+ */
 export async function getJobMaterialShortfallByItem(
   client: SupabaseClient<Database>,
   jobId: string,
@@ -1833,7 +2262,7 @@ export async function getJobMaterialShortfallByItem(
   if (successorStock.error) {
     // Read as no stock, every successor would show a shortage it may not
     // have: show the predecessor's own shortfall only.
-    logger.warn("Failed to read successor stock for the job materials", {
+    logger.warning("Failed to read successor stock for the job materials", {
       companyId,
       jobId,
       error: successorStock.error
@@ -2123,17 +2552,17 @@ function getJobOrderStatusByMaterial(
   return byMaterialId;
 }
 
-// One status per material id for a job — the single source the table and tree
-// both consume. Empty for jobs that show no indicators.
+/**
+ * One status per material id for a job — the single source the table and tree
+ * both consume. Empty for jobs that show no indicators.
+ */
 export async function getJobOrderStatusMap(
   client: SupabaseClient<Database>,
   jobId: string,
   companyId: string,
   locationId: string,
   jobStatus: string | null | undefined,
-  materials: NonNullable<
-    Awaited<ReturnType<typeof getJobMaterialsWithQuantityOnHand>>["data"]
-  >,
+  materials: (OrderStatusBuildMaterial & JobItemAvailability)[],
   asOfDate?: string
 ): Promise<Record<string, ItemOrderStatus>> {
   // Completed/Draft/Cancelled/Closed jobs show no procurement indicators.
@@ -2209,7 +2638,8 @@ export async function getJobMaterial(
 function isMissingQuantityColumn(
   error: { code?: string; message?: string } | null
 ) {
-  return error?.code === "42703" || error?.code === "PGRST204";
+  const failure = classify(error);
+  return failure?.kind === "schemaMismatch" && failure.column === "quantity";
 }
 
 export async function getJobMaterialsByMethodId(
@@ -2257,7 +2687,7 @@ export const JOB_OPERATIONS_PAGING: Paging = {
 export async function getJobOperations(
   client: SupabaseClient<Database>,
   jobId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("jobOperation")
@@ -2362,7 +2792,7 @@ export async function getJobOperationsList(
 }
 
 const JOB_OPERATION_DETAIL_COLUMNS =
-  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*), jobOperationStepSlide(*))" as const;
+  "*, jobOperationBatch(id, readableId, status, notes), jobOperationTool(*, jobOperationToolStep(jobOperationStepId)), jobOperationParameter(*), jobOperationStep(*, jobOperationStepRecord(*, jobOperationStepRecordFile(id, path, label, sortOrder)), jobOperationStepSlide(*))" as const;
 
 /**
  * A make method's operations in order, each with its batch, tools,
@@ -2402,7 +2832,7 @@ export async function getJobOperationStepRecords(
   jobId: string,
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client.rpc("get_job_operation_step_records", {
@@ -2423,6 +2853,83 @@ export async function getJobOperationStepRecords(
   );
 
   return query;
+}
+
+/** The photos of a page of step records, for the views that list records. */
+export async function getStepRecordFiles(
+  client: SupabaseClient<Database>,
+  stepRecordIds: string[],
+  companyId: string
+) {
+  if (stepRecordIds.length === 0) return { data: [], error: null };
+  return fetchAllByIds(stepRecordIds, (batch) =>
+    client
+      .from("jobOperationStepRecordFile")
+      .select("id, stepRecordId, path, label, sortOrder")
+      .in("stepRecordId", batch)
+      .eq("companyId", companyId)
+      .order("sortOrder")
+      .order("id")
+  );
+}
+
+/**
+ * The serial number of each step record's unit, by record id. A record names
+ * its unit only by its position among every unit of the make method, in the
+ * order of `getTrackedEntitiesByMakeMethodId`, so all of them are read. A part
+ * without serial tracking has no entry: its index counts record sets.
+ */
+export async function getStepRecordSerialNumbers(
+  client: SupabaseClient<Database>,
+  records: { id: string; operationId: string; index: number }[],
+  companyId: string
+) {
+  const operations = await fetchAllByIds(
+    [...new Set(records.map((record) => record.operationId))],
+    (batch) =>
+      client
+        .from("jobOperation")
+        .select("id, jobMakeMethodId, jobMakeMethod!inner(id)")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .eq("jobMakeMethod.requiresSerialTracking", true)
+        .order("id")
+  );
+  if (operations.error) return { data: null, error: operations.error };
+  const makeMethodByOperation = new Map(
+    operations.data.map(({ id, jobMakeMethodId }) => [id, jobMakeMethodId])
+  );
+
+  const units = await fetchAllByIds(
+    [...new Set(makeMethodByOperation.values())].filter((id) => id !== null),
+    (batch) =>
+      client
+        .from("trackedEntity")
+        .select("id, readableId, attributes")
+        .in("attributes->>Job Make Method", batch)
+        .eq("companyId", companyId)
+        .order("createdAt", { ascending: true })
+        .order("readableId", { ascending: true })
+        .order("id", { ascending: true })
+  );
+  if (units.error) return { data: null, error: units.error };
+  const unitsByMakeMethod = Map.groupBy(
+    units.data,
+    (unit) =>
+      (unit.attributes as Record<string, unknown> | null)?.["Job Make Method"]
+  );
+
+  return {
+    data: new Map(
+      records.flatMap(({ id, operationId, index }) => {
+        const unit = unitsByMakeMethod.get(
+          makeMethodByOperation.get(operationId)
+        )?.[index];
+        return unit ? [[id, unit.readableId ?? unit.id] as const] : [];
+      })
+    ),
+    error: null
+  };
 }
 
 type StepTimingStep = {
@@ -2671,7 +3178,7 @@ export const PROCEDURES_PAGING: Paging = {
 export async function getProcedures(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("procedures")
@@ -2721,8 +3228,10 @@ export async function getProductionEvent(
     .single();
 }
 
-// The start time was a fixed order ahead of every sort. The cursor must follow
-// each column the list orders by, so it is the first default sort instead.
+/**
+ * The start time was a fixed order ahead of every sort. The cursor must follow
+ * each column the list orders by, so it is the first default sort instead.
+ */
 export const PRODUCTION_EVENTS_PAGING: Paging = {
   defaultSorts: [
     { column: "startTime", ascending: true },
@@ -2733,12 +3242,12 @@ export const PRODUCTION_EVENTS_PAGING: Paging = {
 export async function getProductionEvents(
   client: SupabaseClient<Database>,
   jobOperationIds: string[],
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("productionEvent")
     .select(
-      "*, jobOperation(description, jobMakeMethod(parentMaterialId, item(readableIdWithRevision)))",
+      "*, pauseReason(name), jobOperation(description, jobMakeMethod(parentMaterialId, item(readableIdWithRevision)))",
       {
         // Later pages (`cursor`) skip the count: the first page already has it.
         count: listCount(args)
@@ -2768,11 +3277,13 @@ export async function getProductionEventsByOperations(
     .order("startTime", { ascending: true });
 }
 
-// What the row's Order / Make button offers (the grid RPC's orderQuantity,
-// from MRP's open new-supply actions), then the part number so a page is
-// stable when many rows have nothing to order. An item has one row per
-// netting segment ('' is common, then each project with project stock), so
-// the segment breaks the tie between its rows before the id does.
+/**
+ * What the row's Order / Make button offers (the grid RPC's orderQuantity,
+ * from MRP's open new-supply actions), then the part number so a page is
+ * stable when many rows have nothing to order. An item has one row per
+ * netting segment ('' is common, then each project with project stock), so
+ * the segment breaks the tie between its rows before the id does.
+ */
 export const PRODUCTION_PLANNING_PAGING: Paging = {
   defaultSorts: [
     { column: "orderQuantity", ascending: false },
@@ -2787,7 +3298,7 @@ export async function getProductionPlanning(
   companyId: string,
   periods: string[],
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
     /** Today on the location's calendar (ISO date): the day each item's
      *  planning horizon is counted from. */
     asOf: string;
@@ -2848,7 +3359,7 @@ export async function getProductionProjections(
   periods: string[],
   companyId: string,
   args: GenericQueryFilters & {
-    search: string | null;
+    search?: string | null;
   }
 ) {
   let query = client.rpc(
@@ -2893,7 +3404,7 @@ export const PRODUCTION_QUANTITIES_PAGING: Paging = {
 export async function getProductionQuantities(
   client: SupabaseClient<Database>,
   jobOperationIds: string[],
-  args?: { search: string | null } & GenericQueryFilters
+  args?: { search?: string | null } & GenericQueryFilters
 ) {
   let query = client
     .from("productionQuantity")
@@ -2947,6 +3458,58 @@ export async function getProductionDataByOperations(
   };
 }
 
+export async function getPauseReasonsList(
+  client: SupabaseClient<Database>,
+  companyId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("id, name")
+    .eq("companyId", companyId)
+    .order("name");
+}
+
+export async function getPauseReason(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  pauseReasonId: string
+) {
+  return client
+    .from("pauseReason")
+    .select("*")
+    .eq("id", pauseReasonId)
+    .eq("companyId", companyId)
+    .single();
+}
+
+export const PAUSE_REASONS_PAGING: Paging = {
+  defaultSorts: [{ column: "name", ascending: true }]
+};
+
+export async function getPauseReasons(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  args?: GenericQueryFilters & { search?: string | null }
+) {
+  let query = client
+    .from("pauseReason")
+    // Later pages (`cursor`) skip the count: the first page already has it.
+    .select("id, name, customFields", {
+      count: listCount(args)
+    })
+    .eq("companyId", companyId);
+
+  if (args?.search) {
+    query = query.ilike("name", `%${args.search}%`);
+  }
+
+  if (args) {
+    query = setGenericQueryFilters(query, args, PAUSE_REASONS_PAGING);
+  }
+
+  return query;
+}
+
 export async function getScrapReasonsList(
   client: SupabaseClient<Database>,
   companyId: string
@@ -2976,7 +3539,7 @@ export const SCRAP_REASONS_PAGING: Paging = {
 export async function getScrapReasons(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("scrapReason")
@@ -3011,7 +3574,7 @@ export async function getFailureMode(
 export async function getFailureModes(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("maintenanceFailureMode")
@@ -3062,7 +3625,7 @@ export async function getMaintenanceDispatch(
 export async function getMaintenanceDispatches(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; status?: string }
+  args?: GenericQueryFilters & { search?: string | null; status?: string }
 ) {
   let query = client
     .from("maintenanceDispatch")
@@ -3154,7 +3717,7 @@ export async function getMaintenanceSchedule(
 export async function getMaintenanceSchedules(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null; active?: boolean }
+  args?: GenericQueryFilters & { search?: string | null; active?: boolean }
 ) {
   let query = client
     .from("maintenanceSchedules")
@@ -3252,12 +3815,188 @@ export async function getTrackedEntitiesByJobId(
     .is("attributes ->> Split From Entity ID", null);
 }
 
+/** How many of a job's tracking numbers the job page shows as editable fields. */
+export const JOB_TRACKED_ENTITY_PREVIEW_LIMIT = 10;
+
+/**
+ * The first tracking numbers of a job, with how many it has and the last one,
+ * for the job page. A serial job holds one row per unit, and a page that drew
+ * every one of a 2,000-unit job's serials as an input froze the browser.
+ */
+export async function getJobTrackedEntitiesPreview(
+  client: SupabaseClient<Database>,
+  jobId: string
+) {
+  const jobMakeMethod = await client
+    .from("jobMakeMethod")
+    .select("id, companyId")
+    .eq("jobId", jobId)
+    .is("parentMaterialId", null)
+    .single();
+  if (jobMakeMethod.error) {
+    return {
+      data: null,
+      count: 0,
+      lastReadableId: null,
+      error: jobMakeMethod.error
+    };
+  }
+
+  const { id: makeMethodId, companyId } = jobMakeMethod.data;
+
+  // Unit-axis order, as getTrackedEntitiesByMakeMethodId. An exact count is
+  // cheap here: it counts one job's rows, never the company's.
+  const [first, last] = await Promise.all([
+    client
+      .from("trackedEntity")
+      .select("*", { count: "exact" })
+      .eq("attributes ->> Job Make Method", makeMethodId)
+      .eq("companyId", companyId)
+      .is("attributes ->> Split Entity ID", null)
+      .is("attributes ->> Split From Entity ID", null)
+      .order("createdAt", { ascending: true })
+      .order("readableId", { ascending: true })
+      .order("id", { ascending: true })
+      .limit(JOB_TRACKED_ENTITY_PREVIEW_LIMIT),
+    client
+      .from("trackedEntity")
+      .select("readableId")
+      .eq("attributes ->> Job Make Method", makeMethodId)
+      .eq("companyId", companyId)
+      .is("attributes ->> Split Entity ID", null)
+      .is("attributes ->> Split From Entity ID", null)
+      .order("createdAt", { ascending: false })
+      .order("readableId", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1)
+  ]);
+
+  return {
+    data: first.data,
+    count: first.count ?? first.data?.length ?? 0,
+    lastReadableId: last.data?.[0]?.readableId ?? null,
+    error: first.error ?? last.error
+  };
+}
+
+/** Materialize the state once so the candidate rows and confirmation identify
+ * the same receipt. The route reads the ledger and hold explanations alongside
+ * it in a repeatable-read transaction. */
+export async function getJobReceiptPreview(
+  db: Kysely<KyselyDatabase>,
+  jobId: string,
+  companyId: string
+) {
+  const result = await sql<{
+    tracking: JobReceiptTracking;
+    receiptPreview: string;
+  }>`
+    WITH preview AS MATERIALIZED (
+      SELECT util.job_receipt_preview_state(${jobId}, ${companyId}) AS state
+    )
+    SELECT state AS tracking, md5(state::text) AS "receiptPreview"
+    FROM preview WHERE state IS NOT NULL
+  `.execute(db);
+  const preview = result.rows[0];
+  if (!preview) return undefined;
+  const { trackedEntities, quantityReceived } = preview.tracking;
+  return {
+    ...preview,
+    quantityReceivedToInventory: quantityReceived,
+    trackedEntityIds: trackedEntities
+      .filter((unit) => unit.received !== null || unit.fixedAsset)
+      .map((unit) => unit.id),
+    issuedTrackedEntityIds: trackedEntities
+      .filter((unit) => unit.issued && unit.quantity === 1)
+      .map((unit) => unit.id)
+  };
+}
+
+/** Outstanding serials a job receipt must leave with Quality. */
+export async function getJobReceiptHolds(
+  db: Kysely<KyselyDatabase>,
+  jobId: string,
+  companyId: string
+) {
+  return db
+    .selectFrom("jobMakeMethod as method")
+    .innerJoin("trackedEntity as unit", (join) =>
+      join
+        .onRef("unit.companyId", "=", "method.companyId")
+        .on((eb) =>
+          eb(
+            sql<string>`"unit".attributes->>'Job Make Method'`,
+            "=",
+            eb.ref("method.id")
+          )
+        )
+    )
+    .innerJoin("unitQualityHold as hold", (join) =>
+      join
+        .onRef("hold.trackedEntityId", "=", "unit.id")
+        .onRef("hold.companyId", "=", "unit.companyId")
+    )
+    .select(["unit.id", "unit.readableId as serial"])
+    .select([
+      sql<
+        string[]
+      >`array_agg(DISTINCT concat_ws(' · ', hold."issueNumber", hold.disposition) ORDER BY concat_ws(' · ', hold."issueNumber", hold.disposition))`.as(
+        "issues"
+      ),
+      sql<boolean>`bool_or(hold.disposition IS NOT NULL)`.as("rejected")
+    ])
+    .where("method.jobId", "=", jobId)
+    .where("method.companyId", "=", companyId)
+    .where("method.parentMaterialId", "is", null)
+    .where("method.requiresSerialTracking", "=", true)
+    .where("unit.quantity", ">", 0)
+    .where(sql<boolean>`NOT ("unit".attributes ? 'Fixed Asset')`)
+    .where("unit.status", "!=", "Scrapped")
+    .where((eb) =>
+      eb.or([
+        eb("unit.status", "!=", "Consumed"),
+        eb.exists(
+          eb
+            .selectFrom("itemLedger as issued")
+            .select("issued.id")
+            .whereRef("issued.trackedEntityId", "=", "unit.id")
+            .whereRef("issued.companyId", "=", "unit.companyId")
+            .where("issued.quantity", "<", 0)
+        )
+      ])
+    )
+    .where((eb) =>
+      eb(
+        "unit.quantity",
+        ">",
+        eb
+          .selectFrom("itemLedger as receipt")
+          .select((qb) =>
+            qb.fn
+              .coalesce(qb.fn.sum<number>("receipt.quantity"), qb.lit(0))
+              .as("received")
+          )
+          .whereRef("receipt.trackedEntityId", "=", "unit.id")
+          .whereRef("receipt.companyId", "=", "method.companyId")
+          .whereRef("receipt.documentId", "=", "method.jobId")
+          .where("receipt.documentType", "=", "Job Receipt")
+      )
+    )
+    .groupBy(["unit.id", "unit.readableId"])
+    .orderBy("unit.readableId")
+    .orderBy("unit.id")
+    .execute();
+}
+
 /**
  * What a job has already received to inventory: its received quantity and the
  * tracked entities its receipts posted. One statement, so both come from the
  * same snapshot and a receipt committing mid-read cannot pair a new quantity
  * with old units. Kysely because itemLedger is readable only with inventory or
  * accounting view, and production users need the answer; the route authorizes.
+ *
+ * `issuedTrackedEntityIds` are the job's Consumed units booked out of stock
+ * (issued or shipped), which complete_job_to_inventory still receives.
  */
 export async function getJobReceiptSnapshot(
   db: Kysely<KyselyDatabase>,
@@ -3278,7 +4017,48 @@ export async function getJobReceiptSnapshot(
         string[]
       >`COALESCE(array_agg("itemLedger"."trackedEntityId") FILTER (WHERE "itemLedger"."trackedEntityId" IS NOT NULL), '{}')`.as(
         "trackedEntityIds"
-      )
+      ),
+      // complete_job_to_inventory's rule for a Consumed unit it receives.
+      (eb) =>
+        eb.fn
+          .coalesce(
+            eb
+              .selectFrom("jobMakeMethod as jmm")
+              .innerJoin("trackedEntity as te", (join) =>
+                join
+                  .on((eb) =>
+                    eb(
+                      sql<string>`"te"."attributes"->>'Job Make Method'`,
+                      "=",
+                      eb.ref("jmm.id")
+                    )
+                  )
+                  .onRef("te.companyId", "=", "jmm.companyId")
+              )
+              .select((eb) =>
+                eb.fn
+                  .agg<string[]>("array_agg", ["te.id"])
+                  .orderBy("te.id")
+                  .as("ids")
+              )
+              .whereRef("jmm.jobId", "=", "job.id")
+              .whereRef("jmm.companyId", "=", "job.companyId")
+              .where("jmm.parentMaterialId", "is", null)
+              .where("te.status", "=", "Consumed")
+              .where("te.quantity", "=", 1)
+              .where((eb) =>
+                eb.exists(
+                  eb
+                    .selectFrom("itemLedger as il")
+                    .select(eb.lit(1).as("one"))
+                    .whereRef("il.trackedEntityId", "=", "te.id")
+                    .whereRef("il.companyId", "=", "te.companyId")
+                    .where("il.quantity", "<", 0)
+                )
+              ),
+            sql<string[]>`'{}'`
+          )
+          .as("issuedTrackedEntityIds")
     ])
     .where("job.id", "=", jobId)
     .where("job.companyId", "=", companyId)
@@ -3372,6 +4152,26 @@ export async function recalculateJobMakeMethodRequirements(
   );
 }
 
+/**
+ * Tells the auto-create function a run committed, so the jobs of the items
+ * set to create their own follow it (`mrp-auto-create.server.ts`). Sent once
+ * the run's writes are saved: it is queued work, so it is retried there, and
+ * a failure to send never fails the run.
+ */
+async function announceMrpCompleted(companyId: string, userId: string) {
+  try {
+    await inngest.send({
+      name: "carbon/mrp.completed",
+      data: { companyId, userId }
+    });
+  } catch (error) {
+    logger.error("Failed to announce a committed MRP run", {
+      companyId,
+      error
+    });
+  }
+}
+
 export async function runMRP(
   client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
@@ -3398,6 +4198,11 @@ export async function runMRP(
   try {
     const { runMrp } = await import("@carbon/planning");
     const data = await runMrp(client, db, params, planningGroupMrpDeps);
+    // A job's own re-plan runs inside its release, which can itself create
+    // jobs: announcing it would let that loop back into job creation.
+    if (params.type !== "job") {
+      await announceMrpCompleted(params.companyId, params.userId);
+    }
     return { data, error: null };
   } catch (err) {
     return {
@@ -3407,29 +4212,129 @@ export async function runMRP(
   }
 }
 
+/**
+ * Queue a company MRP run (`mrpRequestedFunction`) instead of running it in
+ * the request. For a change whose re-plan the caller need not wait for.
+ * Sent after the change commits, so a failed send is logged, never thrown:
+ * the next scheduled run still plans it.
+ */
+export async function requestMrpRun(ctx: ServiceContext, reason: string) {
+  try {
+    const { trigger } = await import("@carbon/jobs");
+    await trigger("mrp-requested", {
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+  } catch (error) {
+    logger.error("Failed to queue an MRP run", {
+      companyId: ctx.company.id,
+      reason,
+      error
+    });
+  }
+}
+
+/**
+ * Re-plan after a person changes what MRP plans from: an item's planning
+ * settings, or a planned order (firm, unfirm, edit, an applied action). The
+ * planning pages list MRP's stored suggestions, so without a run they kept
+ * the old ones until the next scheduled run. Every run is company-wide.
+ * `reason` (what changed) is only logged. A failed run is logged and never
+ * fails the change; false tells the caller it did not run.
+ */
+export async function replanAfterChange(
+  ctx: ServiceContext,
+  reason?: string
+): Promise<boolean> {
+  const mrp = await runMRP(ctx.asSystem.supabase, ctx.asSystem.pg, {
+    type: "company",
+    id: ctx.company.id,
+    companyId: ctx.company.id,
+    userId: ctx.auditUserId
+  });
+  if (mrp.error) {
+    logger.error("MRP failed after a planning input changed", {
+      companyId: ctx.company.id,
+      reason,
+      error: mrp.error
+    });
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Run an Apply and re-plan once afterwards when it changed a planned order.
+ * `apply` adds the ids of the planned orders it changed (edited or deleted)
+ * to `changed`. The run follows whatever `apply` returns or throws, so no
+ * early return in it can skip the re-plan, and it comes before the answer so
+ * the page reads the new actions.
+ */
+export async function replanAfterPlannedOrderChanges<T>(
+  ctx: ServiceContext,
+  apply: (changed: Set<string>) => Promise<T>
+): Promise<T> {
+  const changed = new Set<string>();
+  try {
+    return await apply(changed);
+  } finally {
+    if (changed.size > 0) {
+      await replanAfterChange(
+        ctx,
+        `planning actions applied to ${changed.size} planned order(s)`
+      );
+    }
+  }
+}
+
+/**
+ * Set the serial or batch number of a unit of a job: one of its own units or a
+ * sub-assembly's (`attributes ->> Job Make Method` names one of the job's make
+ * methods). The caller passes the service role, so the job and the company are
+ * the write's only scope. `locked` when the job is Completed, Closed or
+ * Cancelled; `notUnit` when the job is not the company's or the unit is not
+ * the job's.
+ */
 export async function updateJobBatchNumber(
   client: SupabaseClient<Database>,
   companyId: string,
-  trackedEntityId: string,
-  value: string | null
-) {
-  return requireAffected(
-    client
-      .from("trackedEntity")
-      .update({
-        readableId: value
-      })
-      .eq("id", trackedEntityId)
-      .eq("companyId", companyId)
-      .select("id, readableId")
-  );
+  unit: { jobId: string; trackedEntityId: string; value: string | null }
+): Promise<
+  | { status: "locked" }
+  | { status: "notUnit" }
+  | { status: "renamed"; unit: { id: string; readableId: string | null } }
+  | { error: PostgrestError }
+> {
+  const job = await client
+    .from("job")
+    .select("status, jobMakeMethod(id)")
+    .eq("id", unit.jobId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (job.error) return { error: job.error };
+  if (!job.data) return { status: "notUnit" };
+  if (isJobLocked(job.data.status)) return { status: "locked" };
+  const renamed = await client
+    .from("trackedEntity")
+    .update({ readableId: unit.value })
+    .eq("id", unit.trackedEntityId)
+    .eq("companyId", companyId)
+    .in(
+      "attributes->>Job Make Method",
+      job.data.jobMakeMethod.map((makeMethod) => makeMethod.id)
+    )
+    .select("id, readableId");
+  if (renamed.error) return { error: renamed.error };
+  const [renamedUnit] = renamed.data;
+  if (!renamedUnit) return { status: "notUnit" };
+  return { status: "renamed", unit: renamedUnit };
 }
 
 export type JobReleaseReadiness = {
   jobs: {
     id: string;
     jobId: string;
-    status: (typeof jobStatus)[number] | null;
+    status: (typeof jobStatuses)[number] | null;
     manufacturingBlocked: boolean;
     // Quantity and scrap are both 0: the job page disables Release for it.
     nothingToMake: boolean;
@@ -3448,7 +4353,8 @@ export type JobReleaseReadiness = {
     materialsWithoutStorageUnit: { id: string; description: string }[];
   }[];
   // Suppliers whose outside operations release will put on a purchase order,
-  // with the Draft POs the planner may add them to instead of a new one.
+  // with the Draft or Planned Outside Processing POs in the supplier's
+  // currency the planner may add them to instead of a new one.
   suppliers: {
     supplierId: string;
     draftPurchaseOrders: { id: string; purchaseOrderId: string }[];
@@ -3496,7 +4402,12 @@ async function getMaterialsWithoutStorageUnit(
       ? { data: [], error: null }
       : await client
           .from("location")
-          .select("id, workCenter!inner(id), storageUnit!inner(id)")
+          // Named: a location also points at its inspection and rejected
+          // storage units, so a bare `storageUnit` embed is ambiguous
+          // (PGRST201) and every release failed with strict backflush on.
+          .select(
+            "id, workCenter!inner(id), storageUnit!storageUnit_locationId_fkey!inner(id)"
+          )
           .in("id", jobLocationIds)
           .eq("companyId", companyId)
           .eq("workCenter.active", true)
@@ -3525,13 +4436,21 @@ async function getMaterialsWithoutStorageUnit(
   return { data: byJob, error: null };
 }
 
-// What stands between these jobs and release, read in one query per table for
-// any number of jobs. The job Release dialog and batch release both read it, so
-// a job released through a batch is held to the job page's rules.
+/**
+ * What stands between these jobs and release, read in one query per table for
+ * any number of jobs. The job Release dialog and batch release both read it, so
+ * a job released through a batch is held to the job page's rules.
+ *
+ * @param systemClient - Reads the currency of the jobs' suppliers. Viewing a
+ * supplier takes Purchasing. A planner without it may still see the orders,
+ * through Receipts or Purchase Invoices, and the caller's view of the
+ * suppliers would then hide every one.
+ */
 export async function getJobReleaseReadiness(
   client: SupabaseClient<Database>,
   jobIds: string[],
-  companyId: string
+  companyId: string,
+  systemClient: SupabaseClient<Database>
 ): Promise<{ data: JobReleaseReadiness | null; error: PostgrestError | null }> {
   if (jobIds.length === 0)
     return { data: { jobs: [], suppliers: [] }, error: null };
@@ -3680,16 +4599,44 @@ export async function getJobReleaseReadiness(
     ({ op }) => op.jobId
   );
   const resolvedByJob = groupBy(resolved, ({ op }) => op.jobId);
-  const drafts = await fetchAllByIds(supplierIds, (batch) =>
+  // Only an order release can add to (`outsideProcessingTargetRefusal`): a
+  // Draft or Planned Outside Processing order in the supplier's currency.
+  const [drafts, supplierCurrencies, company] = await Promise.all([
+    fetchAllByIds(supplierIds, (batch) =>
+      client
+        .from("purchaseOrder")
+        .select("id, purchaseOrderId, supplierId, currencyCode")
+        .eq("purchaseOrderType", "Outside Processing")
+        .in("status", [...purchaseOrderStatus.sets.staging])
+        .in("supplierId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierIds, (batch) =>
+      systemClient
+        .from("supplier")
+        .select("id, currencyCode")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
     client
-      .from("purchaseOrder")
-      .select("id, purchaseOrderId, supplierId")
-      .eq("status", "Draft")
-      .in("supplierId", batch)
-      .eq("companyId", companyId)
-      .order("id")
-  );
+      .from("company")
+      .select("baseCurrencyCode")
+      .eq("id", companyId)
+      .single()
+  ]);
   if (drafts.error) return { data: null, error: drafts.error };
+  if (supplierCurrencies.error) {
+    return { data: null, error: supplierCurrencies.error };
+  }
+  if (company.error) return { data: null, error: company.error };
+  const supplierCurrency = new Map(
+    (supplierCurrencies.data ?? []).map((supplier) => [
+      supplier.id,
+      supplier.currencyCode ?? company.data.baseCurrencyCode
+    ])
+  );
 
   const materialsByJob = groupBy(materials.data ?? [], (m) => m.jobId ?? "");
   const operationsByJob = groupBy(operations.data ?? [], (op) => op.jobId);
@@ -3748,12 +4695,89 @@ export async function getJobReleaseReadiness(
       suppliers: supplierIds.map((supplierId) => ({
         supplierId,
         draftPurchaseOrders: (drafts.data ?? [])
-          .filter((po) => po.supplierId === supplierId)
+          .filter(
+            (po) =>
+              po.supplierId === supplierId &&
+              (po.currencyCode ?? company.data.baseCurrencyCode) ===
+                supplierCurrency.get(supplierId)
+          )
           .map((po) => ({ id: po.id, purchaseOrderId: po.purchaseOrderId }))
       }))
     },
     error: null
   };
+}
+
+/**
+ * The currency of each supplier a job's outside operations can go to: every
+ * supplier of their processes, and the supplier process an operation names.
+ * The job Release dialog offers a supplier only its orders in that currency.
+ *
+ * @param systemClient - Reads the suppliers, which the job names, never the
+ * request. Viewing a supplier takes Purchasing. A planner without it may
+ * still see the supplier's orders, through Receipts or Purchase Invoices.
+ */
+export async function getJobSupplierCurrencies(
+  client: SupabaseClient<Database>,
+  systemClient: SupabaseClient<Database>,
+  jobId: string,
+  companyId: string
+): Promise<{
+  data: { id: string; currencyCode: string | null }[] | null;
+  error: PostgrestError | null;
+}> {
+  const operations = await client
+    .from("jobOperation")
+    .select("processId, operationSupplierProcessId")
+    .eq("jobId", jobId)
+    .eq("operationType", "Outside Processing")
+    .eq("companyId", companyId);
+  if (operations.error) return { data: null, error: operations.error };
+
+  const processIds = [
+    ...new Set(operations.data.flatMap((op) => op.processId ?? []))
+  ];
+  const supplierProcessIds = [
+    ...new Set(
+      operations.data.flatMap((op) => op.operationSupplierProcessId ?? [])
+    )
+  ];
+  const [byProcess, byId] = await Promise.all([
+    fetchAllByIds(processIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("processId", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    ),
+    fetchAllByIds(supplierProcessIds, (batch) =>
+      client
+        .from("supplierProcess")
+        .select("id, supplierId")
+        .in("id", batch)
+        .eq("companyId", companyId)
+        .order("id")
+    )
+  ]);
+  if (byProcess.error) return { data: null, error: byProcess.error };
+  if (byId.error) return { data: null, error: byId.error };
+
+  const supplierIds = [
+    ...new Set(
+      [...byProcess.data, ...byId.data].map((process) => process.supplierId)
+    )
+  ];
+  const suppliers = await fetchAllByIds(supplierIds, (batch) =>
+    systemClient
+      .from("supplier")
+      .select("id, currencyCode")
+      .in("id", batch)
+      .eq("companyId", companyId)
+      .order("id")
+  );
+  if (suppliers.error) return { data: null, error: suppliers.error };
+  return { data: suppliers.data, error: null };
 }
 
 /**
@@ -3766,14 +4790,14 @@ export async function updateJobStatus(
   params: {
     id: string;
     companyId: string;
-    status: (typeof jobStatus)[number];
+    status: (typeof jobStatuses)[number];
     assignee?: string | null;
     updatedBy: string;
     // Flip only from one of these statuses. A release reads the status, then
     // runs for a while (recalculate, MRP) before it writes; a job someone
     // cancelled in between must not come back as Ready. `updated` is false
     // when the row no longer matched.
-    fromStatuses?: (typeof jobStatus)[number][];
+    fromStatuses?: (typeof jobStatuses)[number][];
   },
   { source = "erp" }: { source?: JobSource } = {}
 ) {
@@ -3794,7 +4818,8 @@ export async function updateJobStatus(
     .eq("companyId", companyId)
     .maybeSingle();
 
-  const update = client
+  const allowed = jobStatus.from(status);
+  const result = await client
     .from("job")
     .update({
       status,
@@ -3804,38 +4829,84 @@ export async function updateJobStatus(
       ...(clearsCompletion ? { completedDate: null } : {})
     })
     .eq("id", id)
-    .eq("companyId", companyId);
-  const result = fromStatuses
-    ? await update.in("status", fromStatuses).select("id")
-    : await update;
-  const updated =
-    !result.error && (!fromStatuses || (result.data?.length ?? 0) > 0);
+    .eq("companyId", companyId)
+    .in(
+      "status",
+      fromStatuses
+        ? allowed.filter((from) => fromStatuses.includes(from))
+        : allowed
+    )
+    .select("id");
+  const updated = !result.error && result.data.length > 0;
 
-  if (updated && prior.data && prior.data.status !== status) {
-    if (status === "Ready") {
-      await raiseMoment("production.jobReleased", {
-        outputs: { job: { id }, releasedBy: { id: updatedBy } },
-        companyId,
-        actorId: updatedBy
-      });
-      // Same guard as the moment above: a real transition, never a re-save.
-      trackWorkEvent("job_released", {
-        companyId,
-        userId: updatedBy,
-        jobId: id,
-        priorStatus: prior.data.status,
-        source
-      });
-    } else if (status === "Paused") {
-      await raiseMoment("production.jobHeld", {
-        outputs: { job: { id }, heldBy: { id: updatedBy } },
-        companyId,
-        actorId: updatedBy
-      });
-    }
+  if (prior.data) {
+    await raiseJobStatusMoment({
+      id,
+      companyId,
+      updatedBy,
+      source,
+      updated,
+      priorStatus: prior.data.status,
+      status
+    });
   }
 
   return { ...result, updated };
+}
+
+/**
+ * Announces a job's status move once it is written: a release or a hold
+ * raises its workflow moment, and a release is tracked. A re-save or a
+ * refused move announces nothing (`jobStatusMoment`).
+ */
+export async function raiseJobStatusMoment(change: {
+  id: string;
+  companyId: string;
+  updatedBy: string;
+  source: JobSource;
+  updated: boolean;
+  priorStatus: (typeof jobStatuses)[number];
+  status: (typeof jobStatuses)[number];
+}) {
+  const { id, companyId, updatedBy, source, priorStatus } = change;
+  const moment = jobStatusMoment(change);
+  if (moment === "production.jobReleased") {
+    await raiseMoment("production.jobReleased", {
+      outputs: { job: { id }, releasedBy: { id: updatedBy } },
+      companyId,
+      actorId: updatedBy
+    });
+    // Same guard as the moment above: a real transition, never a re-save.
+    trackWorkEvent("job_released", {
+      companyId,
+      userId: updatedBy,
+      jobId: id,
+      priorStatus,
+      source
+    });
+  } else if (moment === "production.jobHeld") {
+    await raiseMoment("production.jobHeld", {
+      outputs: { job: { id }, heldBy: { id: updatedBy } },
+      companyId,
+      actorId: updatedBy
+    });
+  }
+}
+
+/**
+ * `updated: false` (a guarded write that found the job moved on) announces
+ * nothing.
+ */
+export function jobStatusMoment(change: {
+  updated: boolean;
+  priorStatus: (typeof jobStatuses)[number];
+  status: (typeof jobStatuses)[number];
+}): "production.jobReleased" | "production.jobHeld" | null {
+  const { updated, priorStatus, status } = change;
+  if (!updated || priorStatus === status) return null;
+  if (status === "Ready") return "production.jobReleased";
+  if (status === "Paused") return "production.jobHeld";
+  return null;
 }
 
 export async function updateJobMaterialOrder(
@@ -3964,6 +5035,218 @@ export async function returnPickedRemaindersForOperation(
   );
 }
 
+/** The ids of the job's operations, as a subquery. */
+const jobOperationIdsOf = (
+  trx: KyselyTx,
+  args: { jobId: string; companyId: string }
+) =>
+  trx
+    .selectFrom("jobOperation")
+    .select("jobOperation.id")
+    .where("jobOperation.jobId", "=", args.jobId)
+    .where("jobOperation.companyId", "=", args.companyId);
+
+/**
+ * Takes the press locks a writer that ends a job's machine time takes first,
+ * one at a time in id order, so two such writers cannot deadlock: on each
+ * work center running the job's unbatched Machine time, or with one of its
+ * operations loaded, where a sensor sync holds them while it records.
+ */
+async function lockJobMachinePresses(
+  trx: KyselyTx,
+  args: { jobId: string; companyId: string }
+) {
+  const jobOperationIds = jobOperationIdsOf(trx, args);
+  const workCenters = await trx
+    .selectFrom("productionEvent")
+    .select("workCenterId")
+    .where("companyId", "=", args.companyId)
+    .where("endTime", "is", null)
+    .where("jobOperationBatchId", "is", null)
+    .where("type", "=", "Machine")
+    .where("workCenterId", "is not", null)
+    .where("jobOperationId", "in", jobOperationIds)
+    .union(
+      trx
+        .selectFrom("workCenterLoad")
+        .select("workCenterId")
+        .where("companyId", "=", args.companyId)
+        .where("unloadedAt", "is", null)
+        .where("jobOperationId", "in", jobOperationIds)
+    )
+    .execute();
+  const workCenterIds = [
+    ...new Set(
+      workCenters
+        .map((row) => row.workCenterId)
+        .filter((id): id is string => id !== null)
+    )
+  ].toSorted();
+  for (const workCenterId of workCenterIds) {
+    await lockMachinePress(trx, { workCenterId, companyId: args.companyId });
+  }
+}
+
+/**
+ * Ends the job's running timers at `endAt`, or at a timer's own start when it
+ * started later. A batch timer is left running: it is shared with the batch's
+ * other jobs. Returns the ended ids, and whether each holds time to post (its
+ * `duration`, in whole seconds, is above zero).
+ */
+function endJobTimers(
+  trx: KyselyTx,
+  args: {
+    jobId: string;
+    companyId: string;
+    userId: string;
+    endAt: RawBuilder<unknown>;
+  }
+) {
+  return trx
+    .updateTable("productionEvent")
+    .set({
+      endTime: sql<string>`GREATEST(${sql.ref("startTime")}, ${args.endAt})`,
+      updatedBy: args.userId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("companyId", "=", args.companyId)
+    .where("endTime", "is", null)
+    .where("jobOperationBatchId", "is", null)
+    .where("jobOperationId", "in", jobOperationIdsOf(trx, args))
+    .returning(["id", sql<boolean>`${sql.ref("duration")} > 0`.as("hasTime")])
+    .execute();
+}
+
+/**
+ * Ends a cancelled job's running timers now, as End shift ends an
+ * operator's: a cancelled job must not keep a machine busy.
+ */
+export async function endOpenProductionEventsForJob(
+  db: Kysely<KyselyDatabase>,
+  args: { jobId: string; companyId: string; userId: string }
+) {
+  return withTransaction(db, async (trx) => {
+    await lockJobMachinePresses(trx, args);
+    return endJobTimers(trx, {
+      ...args,
+      endAt: sql`${datetime.timestamp()}::timestamptz`
+    });
+  });
+}
+
+/**
+ * Pauses a job and stops its running timers in one transaction, so nothing
+ * records time on it between the two. The press locks come first, then the
+ * job's row: a pause waits for a sensor sync still recording, and changes
+ * nothing until it can stop the timers, the sensor's among them. They end at
+ * the instant the status write's interceptor stamps the pause with
+ * (`jobPause`). Never reads the pause history: deploys are not ordered, so
+ * this can run before that table exists.
+ *
+ * @param from - The statuses a pause may move the job from.
+ * @param confirmed - The caller agreed to stop the running timers. Without
+ * it, a job with any is not paused, and the timers are returned, read under
+ * the job's lock.
+ */
+export async function pauseJobAndStopTimers(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    jobId: string;
+    companyId: string;
+    userId: string;
+    from: readonly JobStatus[];
+    confirmed: boolean;
+  }
+): Promise<
+  | { notFound: true }
+  | { refused: true }
+  | {
+      unconfirmed: {
+        type: string | null;
+        jobOperation: { description: string | null };
+        workCenter: { name: string | null };
+      }[];
+    }
+  | { priorStatus: JobStatus; ended: { id: string; hasTime: boolean }[] }
+> {
+  return withTransaction(db, async (trx) => {
+    await lockJobMachinePresses(trx, args);
+    const job = await trx
+      .selectFrom("job")
+      .select("status")
+      .where("id", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!job) return { notFound: true as const };
+    // Read under the row lock, so it holds through the write.
+    if (!args.from.includes(job.status)) return { refused: true as const };
+
+    if (!args.confirmed) {
+      const running = await trx
+        .selectFrom("productionEvent")
+        .innerJoin("jobOperation", (join) =>
+          join
+            .onRef("jobOperation.id", "=", "productionEvent.jobOperationId")
+            .onRef("jobOperation.companyId", "=", "productionEvent.companyId")
+        )
+        .leftJoin("workCenter", (join) =>
+          join
+            .onRef("workCenter.id", "=", "productionEvent.workCenterId")
+            .onRef("workCenter.companyId", "=", "productionEvent.companyId")
+        )
+        .select([
+          "productionEvent.type",
+          "jobOperation.description",
+          "workCenter.name as workCenterName"
+        ])
+        .where("productionEvent.companyId", "=", args.companyId)
+        .where("productionEvent.endTime", "is", null)
+        .where("productionEvent.jobOperationBatchId", "is", null)
+        .where("jobOperation.jobId", "=", args.jobId)
+        .execute();
+      if (running.length > 0) {
+        return {
+          unconfirmed: running.map((timer) => ({
+            type: timer.type,
+            jobOperation: { description: timer.description },
+            workCenter: { name: timer.workCenterName }
+          }))
+        };
+      }
+    }
+
+    // One instant for the stop and the pause: the interceptor stamps the
+    // pause with it (`app.paused_at`), so each timer ends exactly where the
+    // pause begins and the sensor sync finds no time between the two.
+    const { rows } = await sql<{ at: string }>`
+      SELECT set_config('app.paused_at', clock_timestamp()::text, true) AS at
+    `.execute(trx);
+    const at = rows[0]?.at;
+    if (!at) throw new Error("Could not read the time");
+    const ended = await endJobTimers(trx, {
+      ...args,
+      endAt: sql`${at}::timestamptz`
+    });
+    const paused = await trx
+      .updateTable("job")
+      .set({
+        status: "Paused",
+        completedDate: null,
+        updatedBy: args.userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", args.jobId)
+      .where("companyId", "=", args.companyId)
+      .where("status", "in", jobStatus.from("Paused"))
+      .returning("id")
+      .executeTakeFirst();
+    await sql`SELECT set_config('app.paused_at', '', true)`.execute(trx);
+    if (!paused) return { refused: true as const };
+    return { priorStatus: job.status, ended };
+  });
+}
+
 /**
  * Job-scope sweep after a job is completed or cancelled. post-picking sweeps
  * only a Completed or Cancelled job, and is idempotent.
@@ -4004,47 +5287,304 @@ export const SECOND_OPEN_TIMER_MESSAGE =
 
 /** One open Setup or Labor event per employee per operation (productionEvent_one_open_per_operator_idx). */
 export function isSecondOpenTimer(error: { code?: string; message?: string }) {
+  const failure = classify(error);
   return (
-    error.code === "23505" &&
-    (error.message ?? "").includes("productionEvent_one_open_per_operator_idx")
+    failure?.kind === "duplicate" &&
+    failure.constraint === "productionEvent_one_open_per_operator_idx"
   );
 }
 
-/** The row write only; `createProductionEvent` / `updateProductionEvent` also post the time to the GL. */
-export async function upsertProductionEvent(
-  client: SupabaseClient<Database>,
-  productionEvent:
-    | (Omit<z.infer<typeof productionEventValidator>, "id"> & {
-        createdBy: string;
-        companyId: string;
-      })
-    | (Omit<z.infer<typeof productionEventValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        companyId: string;
-      })
-) {
-  if ("createdBy" in productionEvent) {
-    return client
-      .from("productionEvent")
-      .insert([productionEvent])
-      .select("id")
-      .single();
-  } else {
-    const { id, updatedBy, companyId, ...updateData } = productionEvent;
-
-    return client
-      .from("productionEvent")
-      .update({
-        ...sanitize(updateData),
-        updatedBy,
-        updatedAt: new Date().toISOString()
-      })
-      .eq("id", id)
-      .eq("companyId", companyId)
-      .select()
-      .single();
+/**
+ * A manual event that leaves Machine time open on a work center, written
+ * under the press lock: a work center set to one job at a time refuses it
+ * while another occupant's machine time runs there. Refused (`paused`) when
+ * the job of the operation it is on or moves to is Paused, read under the
+ * job's row lock (`lockOperationJobs`). Closed entries never come here
+ * (history is always allowed). Skips RLS: the operation's permission is the
+ * gate, and every id is checked against the company.
+ */
+export async function writeOpenMachineEvent(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    /** Set for an update. */
+    id?: string;
+    event: {
+      jobOperationId: string;
+      employeeId?: string;
+      workCenterId: string;
+      startTime: string;
+      notes?: string;
+      pauseReasonId?: string;
+    };
   }
+): Promise<
+  { id: string } | { busy: string } | { notFound: string } | { paused: true }
+> {
+  const { companyId, event } = args;
+  return withTransaction(db, async (trx) => {
+    await lockMachinePress(trx, {
+      workCenterId: event.workCenterId,
+      companyId
+    });
+    const occupancy = await readMachineOccupancy(trx, {
+      workCenterId: event.workCenterId,
+      companyId
+    });
+    if (!occupancy) return { notFound: "Work center not found" };
+
+    const operation = await trx
+      .selectFrom("jobOperation")
+      .select("id")
+      .where("id", "=", event.jobOperationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!operation) return { notFound: "Operation not found" };
+
+    // Open Machine time on a paused job, or moved from one, is new time; the
+    // jobs stay locked through the write, so a pause cannot land in between.
+    const locked = await lockJobsThenEvent(trx, {
+      companyId,
+      jobOperationId: event.jobOperationId,
+      id: args.id
+    });
+    if (!("jobs" in locked)) return locked;
+    if (locked.jobs.some((job) => job.jobStatus === "Paused")) {
+      return { paused: true };
+    }
+
+    // No batch: a batch's run already records its members' machine time, so
+    // an office entry beside it would be costed twice. It is its own occupant.
+    const blocker = blockingOccupant(occupancy, {
+      jobOperationId: event.jobOperationId,
+      productionEventId: args.id
+    });
+    if (blocker) return { busy: machineBusyMessage(blocker) };
+
+    // As `sanitize` does for the client write: a field sent empty is cleared,
+    // a field left out keeps its value.
+    const row = {
+      jobOperationId: event.jobOperationId,
+      type: "Machine" as const,
+      workCenterId: event.workCenterId,
+      startTime: event.startTime,
+      endTime: null,
+      ...("employeeId" in event
+        ? { employeeId: event.employeeId ?? null }
+        : {}),
+      ...("notes" in event ? { notes: event.notes ?? null } : {}),
+      ...("pauseReasonId" in event
+        ? { pauseReasonId: event.pauseReasonId ?? null }
+        : {})
+    };
+    const written = args.id
+      ? await trx
+          .updateTable("productionEvent")
+          .set({
+            ...row,
+            updatedBy: args.userId,
+            updatedAt: datetime.timestamp()
+          })
+          .where("id", "=", args.id)
+          .where("companyId", "=", companyId)
+          .returning("id")
+          .executeTakeFirstOrThrow()
+      : await trx
+          .insertInto("productionEvent")
+          .values({ ...row, companyId, createdBy: args.userId })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+    return { id: written.id };
+  });
+}
+
+/** What an edit checks of the event it changes: its operation, and whether its time still runs. */
+async function readEditedEvent(
+  trx: KyselyTx,
+  args: { companyId: string; id: string; lock: boolean }
+) {
+  const read = trx
+    .selectFrom("productionEvent")
+    .select(["jobOperationId", "endTime"])
+    .where("id", "=", args.id)
+    .where("companyId", "=", args.companyId);
+  const row = await (args.lock ? read.forUpdate() : read).executeTakeFirst();
+  return row
+    ? { jobOperationId: row.jobOperationId, open: row.endTime === null }
+    : null;
+}
+
+/**
+ * The locks an office edit of a time entry takes, in this order: the jobs of
+ * the operations it is on and moves to (`lockOperationJobs`), then the event.
+ * MES Finish locks the job, then its Done closes the operation's running
+ * timers, so an edit that held the timer while it waited for the job would
+ * deadlock with it. The event is read before the jobs, to know them, and again
+ * under its lock: moved to another operation since, or stopped or started
+ * since (a Finish that closed the timer), it was checked against what no
+ * longer is, and the edit would overwrite it. A new entry (no `id`) locks the
+ * job only.
+ */
+async function lockJobsThenEvent(
+  trx: KyselyTx,
+  args: { companyId: string; jobOperationId: string; id?: string }
+): Promise<
+  | { jobs: Awaited<ReturnType<typeof lockOperationJobs>> }
+  | { notFound: string }
+  | { busy: string }
+> {
+  const { companyId, id } = args;
+  if (!id) {
+    return {
+      jobs: await lockOperationJobs(trx, {
+        companyId,
+        jobOperationIds: [args.jobOperationId]
+      })
+    };
+  }
+  const read = await readEditedEvent(trx, { companyId, id, lock: false });
+  if (!read) return { notFound: "Production event not found" };
+  const jobs = await lockOperationJobs(trx, {
+    companyId,
+    jobOperationIds: [args.jobOperationId, read.jobOperationId]
+  });
+  const locked = await readEditedEvent(trx, { companyId, id, lock: true });
+  if (!locked) return { notFound: "Production event not found" };
+  if (
+    locked.jobOperationId !== read.jobOperationId ||
+    locked.open !== read.open
+  ) {
+    return { busy: "This time entry changed while it was saved. Try again." };
+  }
+  return { jobs };
+}
+
+type ProductionEventInput = Omit<
+  z.infer<typeof productionEventValidator>,
+  "id"
+>;
+
+/** The optional fields a time entry sends: left out keeps the stored value, sent empty clears it (as `sanitize`). */
+const PRODUCTION_EVENT_OPTIONAL_FIELDS = [
+  "employeeId",
+  "workCenterId",
+  "endTime",
+  "notes",
+  "pauseReasonId"
+] as const;
+
+function sentOptionalFields(event: ProductionEventInput) {
+  return Object.fromEntries(
+    PRODUCTION_EVENT_OPTIONAL_FIELDS.filter((field) => field in event).map(
+      (field) => [field, event[field] ?? null]
+    )
+  ) as Partial<
+    Record<(typeof PRODUCTION_EVENT_OPTIONAL_FIELDS)[number], string | null>
+  >;
+}
+
+/**
+ * A time entry added or changed in the office, written with the job of each
+ * operation it is on or moves to locked through the write
+ * (`lockOperationJobs`): a pause waits for it, or it reads the pause. On a
+ * Paused job it is refused (`paused`), except an update that closes a timer
+ * that still runs: that sets only `endTime`, and only while the event is open
+ * with every other field as sent. Skips RLS: the operation's permission is the
+ * gate, and the event and its operation are read in the company.
+ */
+export async function writeProductionEvent(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    /** Set for an update. */
+    id?: string;
+    event: ProductionEventInput;
+  }
+): Promise<
+  { id: string } | { notFound: string } | { busy: string } | { paused: true }
+> {
+  const { companyId, userId, event } = args;
+  return withTransaction(db, async (trx) => {
+    const locked = await lockJobsThenEvent(trx, {
+      companyId,
+      jobOperationId: event.jobOperationId,
+      id: args.id
+    });
+    if (!("jobs" in locked)) return locked;
+    const { jobs } = locked;
+    if (!jobs.some((job) => job.jobOperationId === event.jobOperationId)) {
+      return { notFound: "Operation not found" };
+    }
+    const paused = jobs.some((job) => job.jobStatus === "Paused");
+    const sent = sentOptionalFields(event);
+    const now = datetime.timestamp();
+
+    if (!args.id) {
+      if (paused) return { paused: true };
+      const inserted = await trx
+        .insertInto("productionEvent")
+        .values({
+          jobOperationId: event.jobOperationId,
+          type: event.type,
+          startTime: event.startTime,
+          ...sent,
+          companyId,
+          createdBy: userId
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return { id: inserted.id };
+    }
+
+    if (paused) {
+      // Stopping time is never blocked: the one change a hold allows closes a
+      // timer that still runs. Every field it checks is in the UPDATE, so an
+      // event ended or changed since is refused, not overwritten.
+      const { endTime, ...unchanged } = sent;
+      if (!endTime) return { paused: true };
+      let close = trx
+        .updateTable("productionEvent")
+        .set({ endTime, updatedBy: userId, updatedAt: now })
+        .where("id", "=", args.id)
+        .where("companyId", "=", companyId)
+        .where("endTime", "is", null)
+        .where("jobOperationId", "=", event.jobOperationId)
+        .where("type", "=", event.type)
+        // The form posts the start it read, to the millisecond.
+        .where(
+          sql`date_trunc('milliseconds', "startTime")`,
+          "=",
+          sql`date_trunc('milliseconds', ${event.startTime}::timestamptz)`
+        );
+      for (const [field, value] of Object.entries(unchanged)) {
+        close = close.where(
+          field as keyof typeof unchanged,
+          "is not distinct from",
+          value
+        );
+      }
+      const closed = await close.returning("id").executeTakeFirst();
+      return closed ? { id: closed.id } : { paused: true };
+    }
+
+    const updated = await trx
+      .updateTable("productionEvent")
+      .set({
+        jobOperationId: event.jobOperationId,
+        type: event.type,
+        startTime: event.startTime,
+        ...sent,
+        updatedBy: userId,
+        updatedAt: now
+      })
+      .where("id", "=", args.id)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    return { id: updated.id };
+  });
 }
 
 /** The row write only; `createProductionQuantity` also refuses a locked job. */
@@ -4087,7 +5627,9 @@ export async function upsertProductionQuantity(
 }
 
 /**
- * `options.source` is telemetry-only: which surface raised the job. Five
+ * `options.createdByMrp` marks a job MRP made from its suggestion, which the
+ * job page shows. `options.source` is telemetry-only: which surface raised
+ * the job. Five
  * routes, MRP, the MCP tools and the workflow engine all funnel through here
  * and the `job` row cannot tell them apart, so the caller has to say.
  *
@@ -4113,7 +5655,7 @@ export async function insertJob(
     dueDate?: string;
     startDate?: string;
     priority?: number;
-    status?: (typeof jobStatus)[number];
+    status?: (typeof jobStatuses)[number];
     deadlineType?: (typeof deadlineTypes)[number];
     storageUnitId?: string;
     unitOfMeasureCode?: string;
@@ -4124,7 +5666,7 @@ export async function insertJob(
     quoteLineId?: string;
     modelUploadId?: string;
     notes?: string;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     configuration?: Record<string, unknown>;
     fixedAssetClassId?: string | null;
     fixedAssetId?: string | null;
@@ -4140,8 +5682,9 @@ export async function insertJob(
   options?: {
     skipMethod?: boolean;
     skipRecalculate?: boolean;
+    createdByMrp?: boolean;
     methodSource?: "item" | "quoteLine";
-    source?: JobSource;
+    source?: JobSource | null;
   }
 ): Promise<{
   data: { id: string; jobId: string } | null;
@@ -4200,7 +5743,7 @@ export async function insertJob(
     .eq("companyId", input.companyId)
     .maybeSingle();
 
-  const leadTime = replenishment.data?.leadTime ?? 7;
+  const leadTime = replenishment.data?.leadTime ?? DEFAULT_LEAD_TIME_DAYS;
   const scrapPercentage = replenishment.data?.scrapPercentage ?? 0;
 
   const dueDate = input.dueDate ?? null;
@@ -4266,6 +5809,7 @@ export async function insertJob(
       planningGroupId: input.planningGroupId ?? null,
       customerContractLineId: input.customerContractLineId ?? null,
       configuration: (input.configuration as Json | undefined) ?? null,
+      createdByMrp: options?.createdByMrp ?? false,
       companyId: input.companyId,
       createdBy: input.createdBy,
       updatedBy: input.createdBy
@@ -4361,8 +5905,9 @@ export async function insertJob(
 /**
  * Assign configured serial numbers to a job's tracked entities, when the job is
  * created (`at: "jobCreation"`, the default) or released (`at: "jobRelease"`).
- * Best-effort and cheap: it skips the operation entirely unless the item has an
- * `itemSerialSequence` configured. Shared by every job-creation path
+ * Best-effort and cheap: it runs the posting only when the item has an
+ * `itemSerialSequence`, or is Batch-tracked (the company Batch Number
+ * sequence, at creation only). Shared by every job-creation path
  * (insertJob, sales-order conversion, ...) and by `releaseCheckedJobs`, so
  * serial numbering is applied consistently. The `assign-serial-numbers`
  * posting decides whether the item's serial number timing names this moment.
@@ -4380,12 +5925,20 @@ export async function assignJobSerialNumbers(
     at?: "jobCreation" | "jobRelease";
   }
 ): Promise<boolean> {
-  const serialSequence = await client
-    .from("itemSerialSequence")
-    .select("id")
-    .eq("itemId", args.itemId)
-    .eq("companyId", args.companyId)
-    .maybeSingle();
+  const [serialSequence, item] = await Promise.all([
+    client
+      .from("itemSerialSequence")
+      .select("id")
+      .eq("itemId", args.itemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle(),
+    client
+      .from("item")
+      .select("itemTrackingType")
+      .eq("id", args.itemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle()
+  ]);
   // A query error (DB/RLS) also returns null data — distinguish it from "no
   // sequence configured" so a failure can't silently create an unnumbered job.
   if (serialSequence.error) {
@@ -4396,7 +5949,21 @@ export async function assignJobSerialNumbers(
     });
     return false;
   }
-  if (!serialSequence.data) return true;
+  if (item.error) {
+    logger.error("Failed to check item tracking type", {
+      error: item.error,
+      itemId: args.itemId,
+      companyId: args.companyId
+    });
+    return false;
+  }
+  // A Batch item with no sequence of its own takes the company's Batch Number
+  // sequence, at job creation only, as an item-sequenced Batch lot does.
+  const companyBatchNumber =
+    !serialSequence.data &&
+    item.data?.itemTrackingType === "Batch" &&
+    (args.at ?? "jobCreation") === "jobCreation";
+  if (!serialSequence.data && !companyBatchNumber) return true;
   const { error } = await invokePosting(
     { client, db, companyId: args.companyId, userId: args.userId },
     "assign-serial-numbers",
@@ -4447,6 +6014,145 @@ export async function assignJobSerialNumbersAtRelease(
   }
 }
 
+/**
+ * Appends one paragraph to a job's notes in one UPDATE, so a note saved at the
+ * same time is never overwritten. Notes that are a Tiptap document get the
+ * paragraph at the end of their `content`; any other value is replaced by a
+ * new document that holds only the paragraph. Returns false when no row of
+ * the company matched.
+ */
+export async function appendJobNoteParagraph(
+  db: Kysely<KyselyDatabase>,
+  args: { jobId: string; companyId: string; text: string }
+): Promise<boolean> {
+  const paragraph = JSON.stringify({
+    type: "paragraph",
+    content: [{ type: "text", text: args.text }]
+  });
+  const result = await db
+    .updateTable("job")
+    .set({
+      notes: sql<Json>`CASE
+        WHEN jsonb_typeof("notes") = 'object' AND "notes"->>'type' = 'doc'
+          THEN jsonb_set(
+            "notes",
+            '{content}',
+            COALESCE(
+              CASE WHEN jsonb_typeof("notes"->'content') = 'array'
+                THEN "notes"->'content' END,
+              '[]'::jsonb
+            ) || jsonb_build_array(${paragraph}::jsonb)
+          )
+        ELSE jsonb_build_object(
+          'type', 'doc',
+          'content', jsonb_build_array(${paragraph}::jsonb)
+        )
+      END`
+    })
+    .where("id", "=", args.jobId)
+    .where("companyId", "=", args.companyId)
+    .executeTakeFirst();
+  return Number(result.numUpdatedRows ?? 0) > 0;
+}
+
+/**
+ * Create the picking list of a job `releaseCheckedJobs` just released, when
+ * `companySettings.autoPickingListOnRelease` is on. Made parts (replenishment
+ * Make) are left out unless `companySettings.pickMadePartsOnRelease` is on. It
+ * does nothing when the job already has an open (Draft or In Progress) list,
+ * or nothing to pick. An error is returned, never thrown: the job is already
+ * Ready, so the caller warns and the release goes on.
+ */
+export async function createReleasePickingList(
+  client: SupabaseClient<Database>,
+  db: Kysely<KyselyDatabase>,
+  args: { jobId: string; companyId: string; userId: string }
+): Promise<{ created: boolean; error: string | null }> {
+  const { jobId, companyId, userId } = args;
+
+  const settings = await client
+    .from("companySettings")
+    .select("autoPickingListOnRelease, pickMadePartsOnRelease")
+    .eq("id", companyId)
+    .maybeSingle();
+  if (settings.error) {
+    return {
+      created: false,
+      error: getErrorMessage(settings.error, "unknown error")
+    };
+  }
+  if (settings.data?.autoPickingListOnRelease !== true) {
+    return { created: false, error: null };
+  }
+
+  const job = await client
+    .from("job")
+    .select("locationId")
+    .eq("id", jobId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (job.error) {
+    return {
+      created: false,
+      error: getErrorMessage(job.error, "unknown error")
+    };
+  }
+  if (!job.data?.locationId) {
+    return { created: false, error: "The job has no location" };
+  }
+
+  const open = await client
+    .from("pickingListLine")
+    .select("id, pickingList!inner(status)")
+    .eq("jobId", jobId)
+    .eq("companyId", companyId)
+    .in("pickingList.status", ["Draft", "In Progress"])
+    .limit(1);
+  if (open.error) {
+    return {
+      created: false,
+      error: getErrorMessage(open.error, "unknown error")
+    };
+  }
+  if ((open.data ?? []).length > 0) return { created: false, error: null };
+
+  const operations = await fetchAllRecords(() =>
+    client
+      .from("jobOperation")
+      .select("id")
+      .eq("jobId", jobId)
+      .eq("companyId", companyId)
+      .not("status", "in", "(Done,Canceled)")
+      .order("id")
+  );
+  if (operations.error) {
+    return {
+      created: false,
+      error: getErrorMessage(operations.error, "unknown error")
+    };
+  }
+  const jobOperationIds = (operations.data ?? []).map((row) => row.id);
+  if (jobOperationIds.length === 0) return { created: false, error: null };
+
+  const generated = await inventoryPostings.generatePickingList(client, db, {
+    jobOperationIds,
+    locationId: job.data.locationId,
+    companyId,
+    createdBy: userId,
+    excludeMadeParts: settings.data.pickMadePartsOnRelease !== true
+  });
+  if (generated.error === inventoryPostings.NO_MATERIALS_TO_PICK) {
+    return { created: false, error: null };
+  }
+  if (generated.error) {
+    return {
+      created: false,
+      error: getErrorMessage(generated.error, "unknown error")
+    };
+  }
+  return { created: true, error: null };
+}
+
 /** The row write only; `updateJobDetails` also checks the job and recalculates it. */
 export async function updateJob(
   client: SupabaseClient<Database>,
@@ -4457,7 +6163,7 @@ export async function updateJob(
     quantity?: number;
     dueDate?: string | null;
     startDate?: string | null;
-    status?: (typeof jobStatus)[number];
+    status?: (typeof jobStatuses)[number];
     priority?: number;
     deadlineType?: (typeof deadlineTypes)[number];
     locationId?: string;
@@ -4470,7 +6176,7 @@ export async function updateJob(
     quoteLineId?: string | null;
     modelUploadId?: string | null;
     notes?: string | null;
-    customFields?: Json;
+    customFields?: NonNullable<Json>;
     scrapQuantity?: number;
     itemId?: string;
     fixedAssetClassId?: string | null;
@@ -4487,14 +6193,12 @@ export async function updateJob(
 
   return client
     .from("job")
-    .update(
-      unchecked({
-        ...sanitize(updates),
-        ...(priority !== undefined && { priority }),
-        updatedBy,
-        updatedAt: new Date().toISOString()
-      })
-    )
+    .update({
+      ...sanitize(updates),
+      ...(priority !== undefined && { priority }),
+      updatedBy,
+      updatedAt: new Date().toISOString()
+    })
     .eq("id", id)
     .eq("companyId", companyId)
     .select("id")
@@ -4611,8 +6315,10 @@ export async function updatePlanningJob(
       .eq("companyId", companyId)
       .single();
     if (existing.error) return { updated: false, error: existing.error };
-    const deadlineType = deadlineTypeForPlanningDate(
-      existing.data.deadlineType
+    // as on the job's own panel: a dated ASAP job becomes Soft Deadline
+    const deadlineType = deadlineTypeForDueDate(
+      existing.data.deadlineType,
+      updates.dueDate
     );
     if (deadlineType !== existing.data.deadlineType) {
       updates.deadlineType = deadlineType;
@@ -4663,15 +6369,15 @@ export async function upsertJob(
         startDate?: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof jobValidator>, "id" | "jobId"> & {
         id: string;
         jobId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       }),
-  status?: (typeof jobStatus)[number]
+  status?: (typeof jobStatuses)[number]
 ) {
   if ("updatedBy" in job) {
     return client
@@ -4706,14 +6412,14 @@ export async function upsertJobMaterial(
         jobOperationId?: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof jobMaterialValidator> & {
         jobId: string;
         jobOperationId?: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("updatedBy" in jobMaterial) {
@@ -4752,13 +6458,13 @@ export async function upsertJobOperation(
         jobId: string;
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (z.infer<typeof jobOperationValidator> & {
         jobId: string;
         companyId: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   const normalized = normalizeOperationSourceIds(jobOperation);
@@ -4822,7 +6528,12 @@ export async function upsertJobOperation(
 export async function upsertJobOperationStep(
   client: SupabaseClient<Database>,
   jobOperationStep:
-    | (Omit<z.infer<typeof operationStepValidator>, "id"> & {
+    | (Omit<
+        z.infer<typeof operationStepValidator>,
+        "id" | "minValue" | "maxValue"
+      > & {
+        minValue?: number | null;
+        maxValue?: number | null;
         companyId: string;
         createdBy: string;
       })
@@ -4831,34 +6542,50 @@ export async function upsertJobOperationStep(
         "id" | "minValue" | "maxValue"
       > & {
         id: string;
-        minValue: number | null;
-        maxValue: number | null;
+        minValue?: number | null;
+        maxValue?: number | null;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in jobOperationStep) {
+    const { photoCaptures, inspectionSpec, key, ...step } = jobOperationStep;
     return client
       .from("jobOperationStep")
-      .insert(jobOperationStep)
+      .insert({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
       .select("id")
       .single();
   }
 
+  const { photoCaptures, inspectionSpec, key, ...step } = jobOperationStep;
   return client
     .from("jobOperationStep")
-    .update(sanitize(jobOperationStep))
-    .eq("id", jobOperationStep.id)
+    .update(
+      sanitize({
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      })
+    )
+    .eq("id", step.id)
     .select("id")
     .single();
 }
 
-// Job-tier twin of duplicateMethodOperationStep (items.service.ts). Deep-copies a job
-// step's DEFINITION — the step row, its slides (incl. size/annotations), and its
-// step-scoped tool + part/material links — but NOT its jobOperationStepRecord rows: those
-// are captured operator results, not part of the template, and must start empty on a copy.
-// NCR linkage (nonConformance*Id) is intentionally dropped so a clone isn't a second step
-// claiming the same containment action.
+/**
+ * Job-tier twin of duplicateMethodOperationStep (items.service.ts). Deep-copies a job
+ * step's DEFINITION — the step row, its slides (incl. size/annotations), and its
+ * step-scoped tool + part/material links — but NOT its jobOperationStepRecord rows: those
+ * are captured operator results, not part of the template, and must start empty on a copy.
+ * NCR linkage (nonConformance*Id) is intentionally dropped so a clone isn't a second step
+ * claiming the same containment action.
+ */
 export async function duplicateJobOperationStep(
   client: SupabaseClient<Database>,
   args: { id: string; companyId: string; createdBy: string }
@@ -4895,6 +6622,9 @@ export async function duplicateJobOperationStep(
       minValue: src.minValue,
       maxValue: src.maxValue,
       listValues: src.listValues,
+      photoCaptures: src.photoCaptures,
+
+      inspectionSpec: src.inspectionSpec,
       sortOrder: nextSortOrder,
       companyId: args.companyId,
       createdBy: args.createdBy
@@ -4985,9 +6715,11 @@ export async function duplicateJobOperationStep(
   return { data: { id: newStepId }, error: null };
 }
 
-// Job-tier twin of upsertMethodOperationStepSlide (items.service.ts). Same generic
-// validator; `stepId` here is a jobOperationStep id. On update we sanitize() so an
-// omitted optional field (caption-only save) never wipes size/annotations.
+/**
+ * Job-tier twin of upsertMethodOperationStepSlide (items.service.ts). Same generic
+ * validator; `stepId` here is a jobOperationStep id. On update we sanitize() so an
+ * omitted optional field (caption-only save) never wipes size/annotations.
+ */
 export async function upsertJobOperationStepSlide(
   client: SupabaseClient<Database>,
   slide:
@@ -5010,7 +6742,7 @@ export async function upsertJobOperationStepSlide(
         >["annotations"];
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in slide) {
@@ -5039,7 +6771,7 @@ export async function upsertJobOperationParameter(
     | (Omit<z.infer<typeof operationParameterValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in jobOperationParameter) {
@@ -5115,7 +6847,7 @@ export async function upsertJobOperationTool(
     | (Omit<z.infer<typeof operationToolValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in jobOperationTool) {
@@ -5134,9 +6866,10 @@ export async function upsertJobOperationTool(
     .single();
 }
 
-// Replace a job tool's step links (part/tool ↔ step is many-to-many). No ids = the tool
-// applies to the whole operation (shown on every step in the MES). Delete-then-insert.
-// Replace a job material's step links (part ↔ step, many-to-many). See above.
+/**
+ * Replaces a job material's step links (part ↔ step is many-to-many) by
+ * delete-then-insert.
+ */
 export async function replaceJobMaterialSteps(
   client: SupabaseClient<Database>,
   jobMaterialId: string,
@@ -5176,10 +6909,12 @@ export async function replaceJobMaterialSteps(
   );
 }
 
-// Toggle a single part↔step link from the STEP side (the step editor's Parts picker).
-// `linked` true = link the material to the step, false = unlink. Idempotent on link.
-// `quantity` is the per-step share of the BOM line (NULL = the full line quantity);
-// re-linking an existing link updates the quantity, so the same call edits a split.
+/**
+ * Toggle a single part↔step link from the STEP side (the step editor's Parts picker).
+ * `linked` true = link the material to the step, false = unlink. Idempotent on link.
+ * `quantity` is the per-step share of the BOM line (NULL = the full line quantity);
+ * re-linking an existing link updates the quantity, so the same call edits a split.
+ */
 export async function setJobMaterialStepLink(
   client: SupabaseClient<Database>,
   args: {
@@ -5212,12 +6947,14 @@ export async function setJobMaterialStepLink(
     .eq("jobOperationStepId", args.jobOperationStepId);
 }
 
-// Toggle a single tool↔step link from the STEP side (the step editor's Tools picker).
-// Takes the tool ITEM id: the picker offers the whole tool library, and choosing a
-// tool implicitly ensures the operation-level tool row exists (quantity 1 — the same
-// row the operation's Tools tab would create) before linking it to the step. Unlink
-// removes only the step link; the operation tool row stays (the Tools tab owns it).
-// Twin of setJobMaterialStepLink.
+/**
+ * Toggle a single tool↔step link from the STEP side (the step editor's Tools picker).
+ * Takes the tool ITEM id: the picker offers the whole tool library, and choosing a
+ * tool implicitly ensures the operation-level tool row exists (quantity 1 — the same
+ * row the operation's Tools tab would create) before linking it to the step. Unlink
+ * removes only the step link; the operation tool row stays (the Tools tab owns it).
+ * Twin of setJobMaterialStepLink.
+ */
 export async function setJobOperationToolStepLink(
   client: SupabaseClient<Database>,
   args: {
@@ -5346,14 +7083,16 @@ export async function upsertJobMethod(
     { as: getMethodPermission }
   );
   if (getMethodResult.error) {
+    // `cause` keeps the database error, so the caller can say why it failed.
     return {
       data: null,
       error: {
         message: getErrorMessage(
           getMethodResult.error,
           "Failed to get job method"
-        )
-      } as PostgrestError
+        ),
+        cause: getMethodResult.error.cause ?? getMethodResult.error
+      } as PostgrestError & { cause?: unknown }
     };
   }
   return recalculateJobRequirements(client, db, {
@@ -5628,7 +7367,6 @@ export async function upsertProcedure(
         attributes.length > 0
           ? client.from("procedureStep").insert(
               attributes.map((attribute) => {
-                // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
                 const { id, procedureId, ...rest } = attribute;
                 return {
                   ...rest,
@@ -5641,7 +7379,6 @@ export async function upsertProcedure(
         parameters.length > 0
           ? client.from("procedureParameter").insert(
               parameters.map((parameter) => {
-                // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
                 const { id, procedureId, ...rest } = parameter;
                 return {
                   ...rest,
@@ -5679,16 +7416,32 @@ export async function upsertProcedureStep(
       })
 ) {
   if ("id" in procedureStep) {
+    const { photoCaptures, inspectionSpec, key, ...step } = procedureStep;
     return client
       .from("procedureStep")
-      .update(sanitize(procedureStep))
-      .eq("id", procedureStep.id)
+      .update(
+        sanitize({
+          ...step,
+          ...photoCapturesColumn(step.type, photoCaptures),
+          ...inspectionSpecColumn(step.type, inspectionSpec),
+          ...stepKeyColumn(key)
+        })
+      )
+      .eq("id", step.id)
       .select("id")
       .single();
   }
+  const { photoCaptures, inspectionSpec, key, ...step } = procedureStep;
   return client
     .from("procedureStep")
-    .insert([procedureStep])
+    .insert([
+      {
+        ...step,
+        ...photoCapturesColumn(step.type, photoCaptures),
+        ...inspectionSpecColumn(step.type, inspectionSpec),
+        ...stepKeyColumn(key)
+      }
+    ])
     .select("id")
     .single();
 }
@@ -5720,18 +7473,47 @@ export async function upsertProcedureParameter(
     .single();
 }
 
+export async function upsertPauseReason(
+  client: SupabaseClient<Database>,
+  pauseReason:
+    | (Omit<z.infer<typeof pauseReasonValidator>, "id"> & {
+        companyId: string;
+        createdBy: string;
+        customFields?: NonNullable<Json>;
+      })
+    | (Omit<z.infer<typeof pauseReasonValidator>, "id"> & {
+        id: string;
+        companyId: string;
+        updatedBy: string;
+        customFields?: NonNullable<Json>;
+      })
+) {
+  if ("createdBy" in pauseReason) {
+    return client.from("pauseReason").insert([pauseReason]).select("id");
+  } else {
+    return requireAffected(
+      client
+        .from("pauseReason")
+        .update(sanitize(pauseReason))
+        .eq("id", pauseReason.id)
+        .eq("companyId", pauseReason.companyId)
+        .select("id")
+    );
+  }
+}
+
 export async function upsertScrapReason(
   client: SupabaseClient<Database>,
   scrapReason:
     | (Omit<z.infer<typeof scrapReasonValidator>, "id"> & {
         companyId: string;
         createdBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
     | (Omit<z.infer<typeof scrapReasonValidator>, "id"> & {
         id: string;
         updatedBy: string;
-        customFields?: Json;
+        customFields?: NonNullable<Json>;
       })
 ) {
   if ("createdBy" in scrapReason) {
@@ -5744,221 +7526,6 @@ export async function upsertScrapReason(
         .eq("id", scrapReason.id)
         .select("id")
     );
-  }
-}
-
-export async function upsertFailureMode(
-  client: SupabaseClient<Database>,
-  failureMode:
-    | (Omit<z.infer<typeof failureModeValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: Json;
-      })
-    | (Omit<z.infer<typeof failureModeValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: Json;
-      })
-) {
-  // maintenanceFailureMode has no customFields column.
-  const { customFields: _customFields, ...mode } = failureMode;
-  if ("createdBy" in mode) {
-    return client.from("maintenanceFailureMode").insert([mode]).select("id");
-  }
-  return requireAffected(
-    client
-      .from("maintenanceFailureMode")
-      .update(sanitize(mode))
-      .eq("id", mode.id)
-      .select("id")
-  );
-}
-
-export async function upsertMaintenanceDispatch(
-  client: SupabaseClient<Database>,
-  dispatch:
-    | (Omit<z.infer<typeof maintenanceDispatchValidator>, "id"> & {
-        maintenanceDispatchId: string;
-        companyId: string;
-        createdBy: string;
-        content?: Json;
-      })
-    | (Omit<z.infer<typeof maintenanceDispatchValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        content?: Json;
-      })
-) {
-  if ("createdBy" in dispatch) {
-    return client
-      .from("maintenanceDispatch")
-      .insert([
-        { ...dispatch, severity: dispatch.severity ?? "Support Required" }
-      ])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceDispatch")
-      .update(sanitize(dispatch))
-      .eq("id", dispatch.id);
-  }
-}
-
-export async function upsertMaintenanceDispatchComment(
-  client: SupabaseClient<Database>,
-  comment:
-    | (Omit<z.infer<typeof maintenanceDispatchCommentValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceDispatchCommentValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in comment) {
-    return client
-      .from("maintenanceDispatchComment")
-      .insert([comment])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceDispatchComment")
-      .update(sanitize(comment))
-      .eq("id", comment.id);
-  }
-}
-
-export async function upsertMaintenanceDispatchEvent(
-  client: SupabaseClient<Database>,
-  event:
-    | (Omit<z.infer<typeof maintenanceDispatchEventValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceDispatchEventValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in event) {
-    return client
-      .from("maintenanceDispatchEvent")
-      .insert([event])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceDispatchEvent")
-      .update(sanitize(event))
-      .eq("id", event.id);
-  }
-}
-
-export async function upsertMaintenanceDispatchItem(
-  client: SupabaseClient<Database>,
-  item:
-    | (Omit<z.infer<typeof maintenanceDispatchItemValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceDispatchItemValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in item) {
-    return client
-      .from("maintenanceDispatchItem")
-      .insert([item])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceDispatchItem")
-      .update(sanitize(item))
-      .eq("id", item.id);
-  }
-}
-
-export async function upsertMaintenanceDispatchWorkCenter(
-  client: SupabaseClient<Database>,
-  workCenter:
-    | (Omit<z.infer<typeof maintenanceDispatchWorkCenterValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceDispatchWorkCenterValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in workCenter) {
-    return client
-      .from("maintenanceDispatchWorkCenter")
-      .insert([workCenter])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceDispatchWorkCenter")
-      .update(sanitize(workCenter))
-      .eq("id", workCenter.id);
-  }
-}
-
-export async function upsertMaintenanceSchedule(
-  client: SupabaseClient<Database>,
-  schedule:
-    | (Omit<z.infer<typeof maintenanceScheduleValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceScheduleValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in schedule) {
-    return client
-      .from("maintenanceSchedule")
-      .insert([schedule])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceSchedule")
-      .update(sanitize(schedule))
-      .eq("id", schedule.id);
-  }
-}
-
-export async function upsertMaintenanceScheduleItem(
-  client: SupabaseClient<Database>,
-  item:
-    | (Omit<z.infer<typeof maintenanceScheduleItemValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-      })
-    | (Omit<z.infer<typeof maintenanceScheduleItemValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-      })
-) {
-  if ("createdBy" in item) {
-    return client
-      .from("maintenanceScheduleItem")
-      .insert([item])
-      .select("id")
-      .single();
-  } else {
-    return client
-      .from("maintenanceScheduleItem")
-      .update(sanitize(item))
-      .eq("id", item.id);
   }
 }
 
@@ -6512,6 +8079,141 @@ async function requirePeopleBoardRefs(
   }
 }
 
+/** What an unassign answers with, so the same rows can be restored. */
+export const PEOPLE_ASSIGNMENT_SNAPSHOT = [
+  "id",
+  "workCenterId",
+  "employeeId",
+  "locationId",
+  "date",
+  "shiftId",
+  "hours",
+  "note",
+  "overtimeHours"
+] as const;
+
+/**
+ * Serialize writers of one person's day. A day's rules (a whole-shift row
+ * stands alone; part rows share the shift) are read-then-written, which two
+ * concurrent writers could both pass; the lock is transaction-scoped.
+ */
+async function lockPersonDay(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  employeeId: string,
+  date: string
+) {
+  await sql`select pg_advisory_xact_lock(hashtextextended(${`peopleDay:${companyId}:${employeeId}:${date}`}, 0))`.execute(
+    trx
+  );
+}
+
+/**
+ * Put back rows an unassign removed, all or nothing. A row whose day has
+ * since been filled (a whole shift booked, or any booking when the row was a
+ * whole shift) is refused rather than double-booking the person; a row whose
+ * id is already back counts as restored, so the undo is safe to retry.
+ */
+export async function restorePeopleAssignments(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  createdBy: string,
+  rows: {
+    id: string;
+    workCenterId: string;
+    employeeId: string;
+    locationId: string;
+    date: string;
+    shiftId: string | null;
+    hours: number | null;
+    note: string | null;
+    overtimeHours: number;
+  }[]
+): Promise<{ restored: number } | { conflict: string }> {
+  return db
+    .transaction()
+    .execute(async (trx) => {
+      // lock in a stable order so two restores can't deadlock
+      const days = [
+        ...new Set(rows.map((row) => `${row.employeeId}\u0000${row.date}`))
+      ].sort();
+      for (const day of days) {
+        const [employeeId, date] = day.split("\u0000");
+        await lockPersonDay(trx, companyId, employeeId, date);
+      }
+
+      // a shift-less row counts as the person's own shift, as the week
+      // assign and the boards read it
+      const ownShift = new Map(
+        (
+          await trx
+            .selectFrom("employeeShift")
+            .select(["employeeId", "shiftId"])
+            .where("companyId", "=", companyId)
+            .where("employeeId", "in", [
+              ...new Set(rows.map((row) => row.employeeId))
+            ])
+            .execute()
+        ).map((own) => [own.employeeId, own.shiftId])
+      );
+
+      let restored = 0;
+      for (const row of rows) {
+        const effectiveShiftId =
+          row.shiftId ?? ownShift.get(row.employeeId) ?? null;
+        let sameShift = trx
+          .selectFrom("peopleAssignment")
+          .select(["id", "hours"])
+          .where("companyId", "=", companyId)
+          .where("locationId", "=", row.locationId)
+          .where("employeeId", "=", row.employeeId)
+          .where("date", "=", row.date)
+          .where("id", "!=", row.id);
+        sameShift = effectiveShiftId
+          ? sameShift.where(whereEffectiveShift(effectiveShiftId, companyId))
+          : sameShift.where("shiftId", "is", null);
+        const taken = await sameShift.execute();
+        if (
+          taken.some((other) => other.hours === null) ||
+          (row.hours === null && taken.length > 0)
+        ) {
+          throw new RestoreConflict(row.date);
+        }
+
+        const inserted = await trx
+          .insertInto("peopleAssignment")
+          .values({ ...row, companyId, createdBy })
+          .onConflict((oc) => oc.doNothing())
+          .returning("id")
+          .executeTakeFirst();
+        if (inserted) {
+          restored += 1;
+          continue;
+        }
+        // nothing written: either this undo already ran, or the station is
+        // booked for that day by a newer row
+        const already = await trx
+          .selectFrom("peopleAssignment")
+          .select("id")
+          .where("id", "=", row.id)
+          .where("companyId", "=", companyId)
+          .executeTakeFirst();
+        if (!already) throw new RestoreConflict(row.date);
+      }
+      return { restored };
+    })
+    .catch((err: unknown) => {
+      if (err instanceof RestoreConflict) return { conflict: err.date };
+      throw err;
+    });
+}
+
+class RestoreConflict extends Error {
+  constructor(readonly date: string) {
+    super(`People assignment day changed: ${date}`);
+  }
+}
+
 /**
  * Move-semantics upsert: one magnet per person per date/shift — any existing
  * assignment for the person on that date/shift is replaced.
@@ -6542,6 +8244,12 @@ export async function upsertPeopleAssignment(
     // remainder assignment: ADD hours at this station without touching the
     // person's other stations; same-station rows merge their hours
     return db.transaction().execute(async (trx) => {
+      await lockPersonDay(
+        trx,
+        assignment.companyId,
+        assignment.employeeId,
+        assignment.date
+      );
       let existing = trx
         .selectFrom("peopleAssignment")
         .select(["id", "hours"])
@@ -6587,6 +8295,12 @@ export async function upsertPeopleAssignment(
     });
   }
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(
+      trx,
+      assignment.companyId,
+      assignment.employeeId,
+      assignment.date
+    );
     // Every read AND write here is location-scoped: the board is per-location,
     // so a person assigned at another site must never be read from or deleted by
     // an action taken on this one.
@@ -6639,13 +8353,18 @@ export async function deletePeopleAssignment(
   id: string,
   companyId: string
 ) {
-  return client
-    .from("peopleAssignment")
-    .delete()
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id, workCenterId, employeeId")
-    .single();
+  return (
+    client
+      .from("peopleAssignment")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      // the same columns as PEOPLE_ASSIGNMENT_SNAPSHOT, literal for the types
+      .select(
+        "id, workCenterId, employeeId, locationId, date, shiftId, hours, note, overtimeHours"
+      )
+      .single()
+  );
 }
 
 /** The write only; `production.people.*` also checks the board's ids and reschedules. */
@@ -6763,20 +8482,38 @@ export async function movePeopleAssignment(
 }
 
 /**
+ * The values two rows of one person, day, shift and station merge into: hours
+ * add (a whole-shift row absorbs the other) and the larger overtime is kept,
+ * since the scheduler reads a day's overtime as the maximum across its rows.
+ */
+function mergedPeopleAssignment(
+  a: { hours: number | null; overtimeHours: number },
+  b: { hours: number | null; overtimeHours: number }
+) {
+  return {
+    hours:
+      a.hours === null || b.hours === null
+        ? null
+        : Number(a.hours) + Number(b.hours),
+    overtimeHours: Math.max(Number(a.overtimeHours), Number(b.overtimeHours))
+  };
+}
+
+/**
  * Move one assignment row to another person and/or date at the SAME station
  * (the matrix's drag). If the person already has a row at that station for
  * the same effective shift on that date, the rows merge (hours add; a
- * whole-shift row absorbs the other). Refused, with nothing written, when the
- * person is absent that day (`"absent"`) or already holds that day's shift at
- * another station (`"taken"` — one row per person, day and shift).
+ * whole-shift row absorbs the other; the larger overtime is kept). Refused,
+ * with nothing written, when the person is absent that day (`"absent"`). A
+ * person who already works another station that day keeps it, and the moved
+ * row splits their day.
  * Not published: `production.people.*` also checks the board's ids and reschedules.
  */
 export async function movePeopleAssignmentCell(
   db: Kysely<KyselyDatabase>,
   args: { id: string; companyId: string; employeeId: string; date: string }
 ): Promise<
-  | { id: string; workCenterId: string; merged: boolean }
-  | { refused: "absent" | "taken" }
+  { id: string; workCenterId: string; merged: boolean } | { refused: "absent" }
 > {
   await requirePeopleBoardRefs(db, args.companyId, {
     employeeId: args.employeeId
@@ -6823,7 +8560,7 @@ export async function movePeopleAssignmentCell(
       null;
     let targetQuery = trx
       .selectFrom("peopleAssignment")
-      .select(["id", "hours"])
+      .select(["id", "hours", "overtimeHours"])
       .where("companyId", "=", args.companyId)
       .where("employeeId", "=", args.employeeId)
       .where("date", "=", args.date)
@@ -6831,16 +8568,13 @@ export async function movePeopleAssignmentCell(
     targetQuery = effectiveShiftId
       ? targetQuery.where(whereEffectiveShift(effectiveShiftId, args.companyId))
       : targetQuery.where("shiftId", "is", null);
-    const target = await targetQuery.executeTakeFirst();
+    // locked, so a concurrent merge into the same row reads this one's sum
+    const target = await targetQuery.forUpdate().executeTakeFirst();
 
     if (target) {
-      const mergedHours =
-        source.hours === null || target.hours === null
-          ? null
-          : Number(source.hours) + Number(target.hours);
       await trx
         .updateTable("peopleAssignment")
-        .set({ hours: mergedHours })
+        .set(mergedPeopleAssignment(source, target))
         .where("id", "=", target.id)
         .where("companyId", "=", args.companyId)
         .execute();
@@ -6851,20 +8585,6 @@ export async function movePeopleAssignmentCell(
         .execute();
       return { id: target.id, workCenterId: source.workCenterId, merged: true };
     }
-
-    // peopleAssignment_person_day_key: one row per person, date and stored
-    // shift — a row at another station holds the slot this one would take
-    let takenQuery = trx
-      .selectFrom("peopleAssignment")
-      .select("id")
-      .where("companyId", "=", args.companyId)
-      .where("employeeId", "=", args.employeeId)
-      .where("date", "=", args.date)
-      .where("id", "!=", source.id);
-    takenQuery = source.shiftId
-      ? takenQuery.where("shiftId", "=", source.shiftId)
-      : takenQuery.where("shiftId", "is", null);
-    if (await takenQuery.executeTakeFirst()) return { refused: "taken" };
 
     const moved = await trx
       .updateTable("peopleAssignment")
@@ -6915,6 +8635,7 @@ export async function setPeopleDay(
     workCenterIds: args.rows.map((row) => row.workCenterId)
   });
   return db.transaction().execute(async (trx) => {
+    await lockPersonDay(trx, args.companyId, args.employeeId, args.date);
     // location-scoped: the rows this reconciliation may DELETE must be limited
     // to the board the edit was made on
     let existingQuery = trx
@@ -7191,6 +8912,15 @@ export async function assignPeopleWeek(
     workCenterIds: [args.workCenterId]
   });
   return db.transaction().execute(async (trx) => {
+    // the week's person-days, in date order (the order restore locks them)
+    for (let offset = 0; offset < 7; offset++) {
+      await lockPersonDay(
+        trx,
+        args.companyId,
+        args.employeeId,
+        addIsoDays(args.weekStart, offset)
+      );
+    }
     // working days: the chosen shift's weekdays → the person's own shift's
     // weekdays → Mon–Fri
     let activeWeekdays: readonly string[] = WEEKDAYS_MONDAY_FIRST.slice(0, 5);
@@ -7233,11 +8963,9 @@ export async function assignPeopleWeek(
     }
     const weekEnd = addIsoDays(args.weekStart, 6);
     const [existing, absences, ownShift] = await Promise.all([
-      // Company-wide (NOT location-scoped): the unique index is
-      // peopleAssignment_person_day_key (companyId, employeeId, date,
-      // COALESCE(shiftId,'')) — a person already booked for this day+shift at
-      // ANY location/station collides, so a location-scoped skip let the bulk
-      // insert violate the constraint and fail the whole week assignment.
+      // Company-wide (NOT location-scoped): a person already booked for this
+      // day and shift at ANY location or station is not booked a second
+      // whole shift by a week assignment.
       trx
         .selectFrom("peopleAssignment")
         .select(["date", "shiftId"])
@@ -7261,9 +8989,9 @@ export async function assignPeopleWeek(
         .where("companyId", "=", args.companyId)
         .executeTakeFirst()
     ]);
-    // A day is taken by a row in the same slot of the unique index, or by a
-    // row in the same EFFECTIVE shift (a shift-less row counts as the
-    // person's own), which the boards would show as a double booking.
+    // A day is taken by a row with the same stored shift, or by a row in the
+    // same EFFECTIVE shift (a shift-less row counts as the person's own),
+    // which the boards would show as a double booking.
     const slotKey = (date: string, shiftId: string | null) =>
       `${date}:${shiftId ?? ""}`;
     const personShiftId = ownShift?.shiftId ?? null;
@@ -7337,13 +9065,16 @@ export async function unassignPeopleWeek(
   if (args.shiftId) {
     query = query.where(whereEffectiveShift(args.shiftId, args.companyId));
   }
-  return query.execute();
+  return query.returning(PEOPLE_ASSIGNMENT_SNAPSHOT).execute();
 }
 
 /**
  * Move a person's whole week from one station to another. Days where they
- * already have a row at the target station keep the target row (the source
- * row is dropped); other days simply change station.
+ * already have a row at the target station for the same shift merge into it
+ * (hours add; a whole-shift row absorbs the other; the larger overtime is
+ * kept); other days simply change station. The source rows, then the target
+ * rows, are locked before the merge, so two moves into one station add both
+ * and a repeated request merges nothing twice.
  * Not published: `production.people.*` also checks the board's ids and reschedules.
  */
 export async function movePeopleWeek(
@@ -7364,7 +9095,7 @@ export async function movePeopleWeek(
   return db.transaction().execute(async (trx) => {
     let sourceQuery = trx
       .selectFrom("peopleAssignment")
-      .select(["id", "date", "shiftId"])
+      .select(["id", "date", "shiftId", "hours", "overtimeHours"])
       .where("companyId", "=", args.companyId)
       .where("employeeId", "=", args.employeeId)
       .where("workCenterId", "=", args.fromWorkCenterId)
@@ -7375,24 +9106,34 @@ export async function movePeopleWeek(
         whereEffectiveShift(args.shiftId, args.companyId)
       );
     }
-    const source = await sourceQuery.execute();
+    const source = await sourceQuery.forUpdate().execute();
 
     const target = await trx
       .selectFrom("peopleAssignment")
-      .select(["date", "shiftId"])
+      .select(["id", "date", "shiftId", "hours", "overtimeHours"])
       .where("companyId", "=", args.companyId)
       .where("employeeId", "=", args.employeeId)
       .where("workCenterId", "=", args.workCenterId)
       .where("date", ">=", args.weekStart)
       .where("date", "<=", weekEnd)
+      .forUpdate()
       .execute();
-    const occupied = new Set(
-      target.map((row) => `${toIsoDate(row.date)}:${row.shiftId ?? ""}`)
+    const occupied = new Map(
+      target.map((row) => [`${toIsoDate(row.date)}:${row.shiftId ?? ""}`, row])
     );
 
     let moved = 0;
     for (const row of source) {
-      if (occupied.has(`${toIsoDate(row.date)}:${row.shiftId ?? ""}`)) {
+      const existing = occupied.get(
+        `${toIsoDate(row.date)}:${row.shiftId ?? ""}`
+      );
+      if (existing) {
+        await trx
+          .updateTable("peopleAssignment")
+          .set(mergedPeopleAssignment(row, existing))
+          .where("id", "=", existing.id)
+          .where("companyId", "=", args.companyId)
+          .execute();
         await trx
           .deleteFrom("peopleAssignment")
           .where("id", "=", row.id)
@@ -7560,17 +9301,19 @@ export async function notifyScheduleInputsChanged(
   }
 }
 
-// --- Job operation batching (spec: .ai/specs/2026-08-21-job-operation-batching.md) ---
+// --- Job operation batching (spec: .ai/specs/implemented/2026-08-21-job-operation-batching.md) ---
 // Execution lives in MES (the operation view's batch mode); ERP composes
 // batches on the schedule board, mutates them via the batch-operations server fn,
 // and lists past/active batches at /x/production/batches.
 
-// Count of operations that COULD be batched but aren't yet — unbatched ops on a
-// batchable process, still open (Todo/Ready/Waiting), on a live (non-terminal)
-// job. Mirrors the unbatched-candidate branch of get_batchable_operations (the
-// batch builder's candidate query) so the dashboard number matches what the
-// builder surfaces. Head count only — no rows. !inner turns the nested filters
-// on process/job into real join predicates that constrain the count.
+/**
+ * Count of operations that COULD be batched but aren't yet — unbatched ops on a
+ * batchable process, still open (Todo/Ready/Waiting), on a live (non-terminal)
+ * job. Mirrors the unbatched-candidate branch of get_batchable_operations (the
+ * batch builder's candidate query) so the dashboard number matches what the
+ * builder surfaces. Head count only — no rows. !inner turns the nested filters
+ * on process/job into real join predicates that constrain the count.
+ */
 export async function getUnbatchedBatchableOperationCount(
   client: SupabaseClient<Database>,
   companyId: string
@@ -7595,7 +9338,7 @@ export const JOB_OPERATION_BATCHES_PAGING: Paging = {
 export async function getJobOperationBatches(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("jobOperationBatch")
@@ -7663,8 +9406,10 @@ export const UNATTRIBUTED_MACHINE_TIMES_PAGING: Paging = {
   ]
 };
 
-// Machine run time the OEE sync could not attribute to a loaded operation,
-// newest start first, then `id`: the review queue walks the same order.
+/**
+ * Machine run time the OEE sync could not attribute to a loaded operation,
+ * newest start first, then `id`: the review queue walks the same order.
+ */
 export async function getUnattributedMachineTimes(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -7716,12 +9461,14 @@ export async function getUnattributedMachineTime(
     .maybeSingle();
 }
 
-// Where a row sits in the queue, in the list's order (newest start first,
-// then `id`) and under the list's search and filters: its position, the
-// total, and its neighbours above and below. The queue holds stopped rows
-// only, whatever the State filter says: a running row cannot be answered. So a
-// running row has no position, but its neighbours are still the stopped rows
-// around it.
+/**
+ * Where a row sits in the queue, in the list's order (newest start first,
+ * then `id`) and under the list's search and filters: its position, the
+ * total, and its neighbours above and below. The queue holds stopped rows
+ * only, whatever the State filter says: a running row cannot be answered. So a
+ * running row has no position, but its neighbours are still the stopped rows
+ * around it.
+ */
 export async function getUnattributedMachineTimeNeighbors(
   client: SupabaseClient<Database>,
   args: {
@@ -7772,8 +9519,10 @@ export async function getUnattributedMachineTimeNeighbors(
   };
 }
 
-// The operation a supervisor assigns machine time to, with its job. The id
-// comes from the form, so the read is scoped to the company.
+/**
+ * The operation a supervisor assigns machine time to, with its job. The id
+ * comes from the form, so the read is scoped to the company.
+ */
 export async function getMachineTimeAssignTarget(
   client: SupabaseClient<Database>,
   args: { jobOperationId: string; companyId: string }
@@ -7786,9 +9535,11 @@ export async function getMachineTimeAssignTarget(
     .maybeSingle();
 }
 
-// Every production event on the work center that overlaps the window (the
-// days of the unattributed time), with its operation and job: what ran there,
-// for the suggestion cards.
+/**
+ * Every production event on the work center that overlaps the window (the
+ * days of the unattributed time), with its operation and job: what ran there,
+ * for the suggestion cards.
+ */
 export async function getWorkCenterDayEvents(
   client: SupabaseClient<Database>,
   args: {
@@ -7801,7 +9552,7 @@ export async function getWorkCenterDayEvents(
   return client
     .from("productionEvent")
     .select(
-      "jobOperationId, startTime, endTime, jobOperation(id, description, status, job(id, jobId, status, item(readableIdWithRevision)))"
+      "jobOperationId, startTime, endTime, jobOperation!productionEvent_jobOperationId_fkey(id, description, status, job!jobOperation_jobId_fkey(id, jobId, status, item!job_itemId_fkey(readableIdWithRevision)))"
     )
     .eq("companyId", args.companyId)
     .eq("workCenterId", args.workCenterId)
@@ -7811,10 +9562,12 @@ export async function getWorkCenterDayEvents(
     .limit(1000);
 }
 
-// The operations a supervisor can search to assign machine time to: open
-// operations on open jobs at the work center's location (or on the work
-// center itself when it has no location), this work center's first, In
-// Progress next, then the most recent production event there.
+/**
+ * The operations a supervisor can search to assign machine time to: open
+ * operations on open jobs at the work center's location (or on the work
+ * center itself when it has no location), this work center's first, In
+ * Progress next, then the most recent production event there.
+ */
 export async function getMachineTimeOperationCandidates(
   client: SupabaseClient<Database>,
   args: { workCenterId: string; locationId: string | null; companyId: string }
@@ -7917,12 +9670,14 @@ function deriveSharedWorkCenterName(
   return distinct.size === 1 ? ([...distinct][0] as string) : null;
 }
 
-// Member count + summed quantity per batch, for the batches list. One query for
-// the page's batch ids, tallied in TS (the storage-rules count pattern — no
-// PostgREST aggregate embeds in this repo). Also derives the members' shared
-// work-center name: a batch created from the board carries no header work
-// center until it is dragged, but when every member sits on one work center
-// that IS the batch's work center — the board itself falls back the same way.
+/**
+ * Member count + summed quantity per batch, for the batches list. One query for
+ * the page's batch ids, tallied in TS (the storage-rules count pattern — no
+ * PostgREST aggregate embeds in this repo). Also derives the members' shared
+ * work-center name: a batch created from the board carries no header work
+ * center until it is dragged, but when every member sits on one work center
+ * that IS the batch's work center — the board itself falls back the same way.
+ */
 export async function getJobOperationBatchMemberStats(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -7977,9 +9732,11 @@ export async function getJobOperationBatchMemberStats(
   return { data: stats, error: null };
 }
 
-// One flattened member row per batch member, for the batches list's expandable
-// sub-rows (mirrors the ECO change-notices table). Fields match what the sub-row
-// and the detail drawer's member table show: job link, item, and quantity.
+/**
+ * One flattened member row per batch member, for the batches list's expandable
+ * sub-rows (mirrors the ECO change-notices table). Fields match what the sub-row
+ * and the detail drawer's member table show: job link, item, and quantity.
+ */
 export type JobOperationBatchListMember = {
   id: string;
   jobId: string | null;
@@ -7992,10 +9749,12 @@ export type JobOperationBatchListMember = {
   quantityScrapped: number;
 };
 
-// Members for every batch on the page in ONE query, grouped by batch id in TS
-// (same no-N+1 pattern as getJobOperationBatchMemberStats — collect ids, one
-// .in(), tally). getJobOperationBatchWithMembers is single-batch and would be
-// N+1 across the list, so the list uses this leaner grouped read instead.
+/**
+ * Members for every batch on the page in ONE query, grouped by batch id in TS
+ * (same no-N+1 pattern as getJobOperationBatchMemberStats — collect ids, one
+ * .in(), tally). getJobOperationBatchWithMembers is single-batch and would be
+ * N+1 across the list, so the list uses this leaner grouped read instead.
+ */
 export async function getJobOperationBatchMembers(
   client: SupabaseClient<Database>,
   companyId: string,
@@ -8045,10 +9804,12 @@ export async function getJobOperationBatchMembers(
   return { data: members, error: null };
 }
 
-// The MERGEABLE output lots a completed batch's members produced: each member's
-// WIP tracked entity (tagged with its jobMakeMethod), narrowed to lots still
-// Available with stock. Drives the drawer's "Merge output lots" action — >=2 of
-// one item are mergeable, and a merged batch returns none (parents Consumed).
+/**
+ * The MERGEABLE output lots a completed batch's members produced: each member's
+ * WIP tracked entity (tagged with its jobMakeMethod), narrowed to lots still
+ * Available with stock. Drives the drawer's "Merge output lots" action — >=2 of
+ * one item are mergeable, and a merged batch returns none (parents Consumed).
+ */
 export async function getBatchOutputLots(
   client: SupabaseClient<Database>,
   batchId: string,
@@ -8120,8 +9881,10 @@ export async function getJobOperationBatchWithMembers(
   };
 }
 
-// The batch's production events: the live aggregate run while Active, and the
-// per-member slices after completion (slices keep the jobOperationBatchId tag).
+/**
+ * The batch's production events: the live aggregate run while Active, and the
+ * per-member slices after completion (slices keep the jobOperationBatchId tag).
+ */
 export async function getJobOperationBatchEvents(
   client: SupabaseClient<Database>,
   batchId: string,
@@ -8284,8 +10047,10 @@ export async function getAssemblyInstruction(
     .single();
 }
 
-// Newest first. Not `updatedAt`: it is null until the first edit, and the
-// cursor follows Postgres' order, which puts those nulls first.
+/**
+ * Newest first. Not `updatedAt`: it is null until the first edit, and the
+ * cursor follows Postgres' order, which puts those nulls first.
+ */
 export const ASSEMBLY_INSTRUCTIONS_PAGING: Paging = {
   defaultSorts: [{ column: "createdAt", ascending: false }]
 };
@@ -8475,7 +10240,7 @@ export async function updateAssemblyInstructionStatus(
   // copyAssemblyInstructionAsVersion), not bumped on publish. Activating a
   // version goes through activateAssemblyInstructionVersion; this remains for
   // any direct status write.
-  return client
+  const updated = await client
     .from("assemblyInstruction")
     .update({
       status: data.status,
@@ -8485,8 +10250,14 @@ export async function updateAssemblyInstructionStatus(
       updatedAt: new Date().toISOString()
     })
     .eq("id", id)
+    .in("status", assemblyInstructionStatus.from(data.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (updated.error || updated.data) return updated;
+  return {
+    data: null,
+    error: ruleError(assemblyInstructionStatus.refusal(null, data.status))
+  };
 }
 
 /**
@@ -8583,7 +10354,6 @@ export async function copyAssemblyInstructionAsVersion(
   if ((sourceSteps.data?.length ?? 0) > 0) {
     const stepRows = sourceSteps.data.map((step) => {
       // Strip identity/audit columns; keep every authored field verbatim.
-      // biome-ignore lint/correctness/noUnusedVariables: destructure omits identity/audit columns before re-insert
       const { id, createdAt, updatedAt, updatedBy, ...rest } = step;
       return {
         ...rest,
@@ -8625,7 +10395,6 @@ export async function copyAssemblyInstructionAsVersion(
       if (rows.error) return rows;
       if (!rows.data?.length) return rows;
       const inserts = rows.data.map((row: any) => {
-        // biome-ignore lint/correctness/noUnusedVariables: destructure omits identity/audit columns before re-insert
         const { id, createdAt, updatedAt, updatedBy, ...rest } = row;
         return {
           ...rest,
@@ -8701,7 +10470,8 @@ export async function activateAssemblyInstructionVersion(
       .in(
         "id",
         previouslyActive.map((v) => v.id)
-      );
+      )
+      .in("status", assemblyInstructionStatus.from("Archived", ["Published"]));
     if (archive.error) return archive;
   }
 
@@ -8715,6 +10485,7 @@ export async function activateAssemblyInstructionVersion(
       updatedAt: now
     })
     .eq("id", id)
+    .in("status", assemblyInstructionStatus.from("Published"))
     .select("id")
     .single();
   if (publish.error) return publish;
@@ -8741,11 +10512,30 @@ export async function activateAssemblyInstructionVersion(
 
     const staleOpIds = (staleOps.data ?? []).map((o) => o.id);
     if (staleOpIds.length > 0) {
-      const repoint = await client
-        .from("jobOperation")
-        .update({ assemblyInstructionId: id })
-        .in("id", staleOpIds);
-      if (repoint.error) return repoint;
+      // Production → Jobs owns the operations: repointed on the system
+      // handle (the caller's assembly permission is the gate), this company's only.
+      try {
+        await db
+          .updateTable("jobOperation")
+          .set({ assemblyInstructionId: id })
+          .where("companyId", "=", companyId)
+          .where("id", "in", staleOpIds)
+          .execute();
+      } catch (error) {
+        return {
+          data: null,
+          error: {
+            name: "PostgrestError",
+            code: "",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Failed to repoint job operations",
+            details: "",
+            hint: ""
+          } as PostgrestError
+        };
+      }
 
       // Migrate step markers v(old) -> v(new) by lineage group before syncing.
       // Without this the job's steps still point at the old version's step ids,
@@ -8874,8 +10664,11 @@ async function notifyAssemblerInvalidate(modelUploadId: string) {
       body: JSON.stringify({ modelUploadId }),
       signal: AbortSignal.timeout(5000)
     });
-  } catch {
-    // swallow — best-effort
+  } catch (error) {
+    logger.warning("Failed to tell the assembler to invalidate its cache", {
+      modelUploadId,
+      error
+    });
   }
 }
 
@@ -9026,6 +10819,9 @@ type AssemblyStepFields = {
   minValue?: number | null;
   maxValue?: number | null;
   listValues?: string[] | null;
+  photoCaptures?: PhotoCaptures | null;
+  inspectionSpec?: InspectionSpec | null;
+  key?: string | null;
   componentNodeIds?: string[];
   motion?: z.infer<typeof motionSchema>;
   camera?: z.infer<typeof cameraSchema> | null;
@@ -9049,8 +10845,13 @@ function newAssemblyStepColumns(data: AssemblyStepFields) {
     minValue: data.type === "Measurement" ? (data.minValue ?? null) : null,
     maxValue: data.type === "Measurement" ? (data.maxValue ?? null) : null,
     listValues: data.type === "List" ? (data.listValues ?? null) : null,
+    photoCaptures:
+      stepPhotoCaptures(data.type ?? "Task", data.photoCaptures) ?? null,
+    inspectionSpec:
+      stepInspectionSpec(data.type ?? "Task", data.inspectionSpec) ?? null,
+    key: stepKeyColumn(data.key).key ?? null,
     componentNodeIds: data.componentNodeIds ?? [],
-    motion: (data.motion ?? { type: "none" }) as Json,
+    motion: (data.motion ?? { type: "none" }) as NonNullable<Json>,
     camera: (data.camera ?? null) as Json | null,
     fastener: (data.fastener ?? null) as Json | null,
     durationSeconds: data.durationSeconds ?? null
@@ -9096,6 +10897,9 @@ export async function upsertAssemblyInstructionStep(
       .update({
         title: data.title ?? null,
         ...typedFields,
+        ...photoCapturesColumn(data.type, data.photoCaptures),
+        ...inspectionSpecColumn(data.type, data.inspectionSpec),
+        ...stepKeyColumn(data.key),
         ...(data.description !== undefined
           ? { description: data.description }
           : {}),
@@ -9104,7 +10908,7 @@ export async function upsertAssemblyInstructionStep(
         ...(data.componentNodeIds
           ? { componentNodeIds: data.componentNodeIds }
           : {}),
-        ...(data.motion ? { motion: data.motion as Json } : {}),
+        ...(data.motion ? { motion: data.motion as NonNullable<Json> } : {}),
         ...(data.camera !== undefined
           ? { camera: data.camera as Json | null }
           : {}),
@@ -9167,12 +10971,14 @@ export async function updateAssemblyStepMotion(
   const flags = sql<Json>`CASE WHEN jsonb_typeof("warnings") = 'object' THEN "warnings" ELSE '{}'::jsonb END`;
   const motionPatch = data.reset
     ? {
-        motion: sql<Json>`COALESCE(NULLIF(${flags} -> 'plannedMotion', 'null'::jsonb), '{"type":"none"}'::jsonb)`,
+        motion: sql<
+          NonNullable<Json>
+        >`COALESCE(NULLIF(${flags} -> 'plannedMotion', 'null'::jsonb), '{"type":"none"}'::jsonb)`,
         warnings: sql<Json | null>`NULLIF(${flags} - 'plannedMotion', '{}'::jsonb)`
       }
     : data.motion !== undefined
       ? {
-          motion: sql<Json>`${JSON.stringify(data.motion)}::jsonb`,
+          motion: sql<NonNullable<Json>>`${JSON.stringify(data.motion)}::jsonb`,
           // `"motion"` is the pre-UPDATE value: the motion the drawn path replaces.
           warnings: sql<Json | null>`CASE WHEN ${flags} ? 'plannedMotion' THEN "warnings" ELSE ${flags} || jsonb_build_object('plannedMotion', "motion") END`
         }
@@ -9187,7 +10993,9 @@ export async function updateAssemblyStepMotion(
               camera:
                 data.camera === null
                   ? null
-                  : sql<Json>`${JSON.stringify(data.camera)}::jsonb`
+                  : sql<
+                      NonNullable<Json>
+                    >`${JSON.stringify(data.camera)}::jsonb`
             }
           : {}),
         ...(data.orientation !== undefined
@@ -9195,7 +11003,9 @@ export async function updateAssemblyStepMotion(
               orientation:
                 data.orientation === null
                   ? null
-                  : sql<Json>`${JSON.stringify(data.orientation)}::jsonb`
+                  : sql<
+                      NonNullable<Json>
+                    >`${JSON.stringify(data.orientation)}::jsonb`
             }
           : {}),
         updatedBy: data.updatedBy,
@@ -9242,8 +11052,10 @@ export async function updateAssemblyStepComponents(
     .single();
 }
 
-// Replaces a step's hidden list. The step's own components are stripped (and the
-// list deduped) by the assembly_step_strip_own_hidden_components trigger.
+/**
+ * Replaces a step's hidden list. The step's own components are stripped (and the
+ * list deduped) by the assembly_step_strip_own_hidden_components trigger.
+ */
 export async function updateAssemblyStepHiddenComponents(
   client: SupabaseClient<Database>,
   data: {
@@ -9822,7 +11634,7 @@ export async function updateAssemblyInstructionStepStatus(
     updatedBy: string;
   }
 ) {
-  return client
+  const updated = await client
     .from("assemblyInstructionStep")
     .update({
       status: data.status,
@@ -9830,8 +11642,14 @@ export async function updateAssemblyInstructionStepStatus(
       updatedAt: new Date().toISOString()
     })
     .eq("id", id)
+    .in("status", assemblyInstructionStepStatus.from(data.status))
     .select("id")
-    .single();
+    .maybeSingle();
+  if (updated.error || updated.data) return updated;
+  return {
+    data: null,
+    error: ruleError(assemblyInstructionStepStatus.refusal(null, data.status))
+  };
 }
 
 /**
@@ -9930,7 +11748,7 @@ export async function upsertAssemblyInstructionStepSlide(
         >["annotations"];
         id: string;
         updatedBy: string;
-        updatedAt: string;
+        updatedAt?: string;
       })
 ) {
   if ("createdBy" in slide) {
@@ -10588,6 +12406,7 @@ export async function getFlattenedBomMaterials(
         "id, itemId, quantity, methodType, materialMakeMethodId, item(id, name, readableIdWithRevision)"
       )
       .eq("makeMethodId", makeMethodId)
+      .is("methodCorrectionId", null)
       .order("order", { ascending: true });
 
     for (const material of materials.data ?? []) {
@@ -11063,6 +12882,9 @@ export async function syncAssemblyInstructionToOperation(
         "minValue",
         "maxValue",
         "listValues",
+        "photoCaptures",
+        "key",
+        "inspectionSpec",
         "fileTypes",
         "sortOrder"
       ])
@@ -11252,6 +13074,11 @@ export async function syncAssemblyInstructionToOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
+
+        key: source.key,
+
+        inspectionSpec: source.inspectionSpec,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index
       };
@@ -11585,9 +13412,9 @@ export async function generateAssemblyStepsFromPlan(
   //
   // This is a SYSTEM/derived-data write (reflecting the plan), not a user
   // creating a unit — so the generate route passes a bypassRls (service-role)
-  // `client`. The assemblyUnit INSERT/DELETE RLS policies require
-  // `production_create`/`production_delete`, but generate only authorizes
-  // `production_update`; through a plain RLS client the write silently no-ops
+  // `client`. The assemblyUnit INSERT/DELETE RLS policies require Create and
+  // Full on Assemblies, but generate only authorizes Edit there; through a
+  // plain RLS client the write silently no-ops
   // (steps get built, units never do). Scoped to companyId, so it's tenant-safe.
   const detectedUnits = Object.entries(plan.groups ?? {})
     .filter(([groupId]) => groupId.startsWith("swarm:"))
@@ -11670,7 +13497,9 @@ export async function generateAssemblyStepsFromPlan(
         ) ??
         null,
       componentNodeIds: group.componentNodeIds,
-      motion: (motion.success ? motion.data : { type: "none" }) as Json,
+      motion: (motion.success
+        ? motion.data
+        : { type: "none" }) as NonNullable<Json>,
       // Planner-baked view direction (mesh-precise sight lines); the viewer
       // applies it with live framing — target, distance, frustum fit at the
       // real viewport aspect. Manual "Set view" poses replace this wholesale.
@@ -11753,9 +13582,11 @@ export async function generateAssemblyStepsFromPlan(
   return { ok: true, created: rows.length, unmappedComponentCount };
 }
 
-// Purchase order lines for a job's materials, scoped by item + location (not
-// jobId, since planning-generated POs aren't linked to the job). Flattened to
-// the procurement-status shape used by the BoM tree and the Materials table.
+/**
+ * Purchase order lines for a job's materials, scoped by item + location (not
+ * jobId, since planning-generated POs aren't linked to the job). Flattened to
+ * the procurement-status shape used by the BoM tree and the Materials table.
+ */
 export async function getJobMaterialPurchaseOrderLines(
   client: SupabaseClient<Database>,
   materials: Array<{ jobMaterialItemId: string | null }>,
@@ -11791,9 +13622,11 @@ export async function getJobMaterialPurchaseOrderLines(
   }));
 }
 
-// Active jobs that produce these material items — the supply-side counterpart to
-// getJobMaterialPurchaseOrderLines. A manufactured material is "covered" when an
-// active job (its own itemId) is planned/in-flight at the same location.
+/**
+ * Active jobs that produce these material items — the supply-side counterpart to
+ * getJobMaterialPurchaseOrderLines. A manufactured material is "covered" when an
+ * active job (its own itemId) is planned/in-flight at the same location.
+ */
 export async function getJobMaterialSupplyJobLines(
   client: SupabaseClient<Database>,
   materials: Array<{ jobMaterialItemId: string | null }>,
@@ -11824,8 +13657,8 @@ export async function getJobMaterialSupplyJobLines(
 }
 
 // ── Planning actions (spec §P1) ────────────────────────────────────────────
-// Persisted MRP action messages (Order/Make/Expedite/Defer/Cancel/Increase/
-// Decrease). Written diff-write by generatePlanningActions (@carbon/planning);
+// Persisted MRP action messages (`planningActionType`). Written diff-write by
+// generatePlanningActions (@carbon/planning);
 // these are the app-side reads and worklist mutations.
 
 // Item ids per request. `.in()` writes every id into the URL, and the gateway
@@ -11869,7 +13702,7 @@ export async function getPlanningActions(
         const query = client
           .from("planningAction")
           .select(
-            "*, item!planningAction_itemId_fkey(readableIdWithRevision, name), purchaseOrderLine!planningAction_purchaseOrderLineId_fkey(purchaseOrderId, promisedDate, purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(purchaseOrderId, status, orderDate, purchaseOrderDelivery(receiptPromisedDate))), job!planningAction_jobId_fkey(jobId, status)"
+            "*, item!planningAction_itemId_fkey(readableIdWithRevision, name), purchaseOrderLine!planningAction_purchaseOrderLineId_fkey(purchaseOrderId, promisedDate, purchaseOrder!purchaseOrderLine_purchaseOrderId_fkey(purchaseOrderId, status, orderDate, purchaseOrderDelivery(receiptPromisedDate))), job!planningAction_jobId_fkey(jobId, status), plannedOrder!planningAction_plannedOrderId_fkey(orderType, status)"
           )
           .eq("companyId", companyId)
           .eq("locationId", locationId)
@@ -11880,12 +13713,16 @@ export async function getPlanningActions(
         // Make worklist = new job suggestions + change actions on jobs.
         // Transfer and Borrow move stock between owners; each page lists
         // only its own kind's items, so they show on the item's own page.
+        // A change on a planned order is read here and kept below only when
+        // the planned order is of this kind (`orderType`).
         return (
           kind === "Buy"
             ? query.or(
-                "type.in.(Order,Transfer,Borrow),purchaseOrderLineId.not.is.null"
+                "type.in.(Order,Transfer,Borrow),purchaseOrderLineId.not.is.null,plannedOrderId.not.is.null"
               )
-            : query.or("type.in.(Make,Transfer,Borrow),jobId.not.is.null")
+            : query.or(
+                "type.in.(Make,Transfer,Borrow),jobId.not.is.null,plannedOrderId.not.is.null"
+              )
         )
           .order("suggestedDate", { ascending: true })
           .order("id", { ascending: true });
@@ -11902,7 +13739,11 @@ export async function getPlanningActions(
 
   const enriched = chunks
     .flatMap((chunk) => chunk.data ?? [])
-    .map(({ item, purchaseOrderLine, job, ...row }) => ({
+    // a change on the other worklist's planned order
+    .filter(
+      (row) => !row.plannedOrderId || row.plannedOrder?.orderType === kind
+    )
+    .map(({ item, purchaseOrderLine, job, plannedOrder, ...row }) => ({
       ...row,
       itemReadableId: item?.readableIdWithRevision ?? null,
       itemName: item?.name ?? null,
@@ -11926,7 +13767,8 @@ export async function getPlanningActions(
           ?.receiptPromisedDate ??
         null,
       jobReadableId: job?.jobId ?? null,
-      jobStatus: job?.status ?? null
+      jobStatus: job?.status ?? null,
+      plannedOrderStatus: plannedOrder?.status ?? null
     }))
     // the chunks are each in order; the page as a whole is not
     .sort(
@@ -11971,21 +13813,36 @@ async function planningActionIdList<Row>(
 /**
  * The worklist a page may write, the same split `getPlanningActions` reads:
  * Buy = new purchase suggestions and changes on PO lines, Make = new job
- * suggestions and changes on jobs. The writes below go through Kysely, past
+ * suggestions and changes on jobs. A change on a planned order belongs to the
+ * worklist of its `orderType`. The writes below go through Kysely, past
  * row-level security, so without it a user with purchasing rights could
  * dismiss or reassign production's actions by posting their ids.
  */
 function inPlanningWorklist(kind: PlanningActionKind) {
-  return (eb: ExpressionBuilder<KyselyDatabase, "planningAction">) =>
-    kind === "Buy"
+  return (eb: ExpressionBuilder<KyselyDatabase, "planningAction">) => {
+    const onPlannedOrderOfKind = eb.and([
+      eb("planningAction.plannedOrderId", "is not", null),
+      eb.exists(
+        eb
+          .selectFrom("plannedOrder")
+          .select("plannedOrder.id")
+          .whereRef("plannedOrder.id", "=", "planningAction.plannedOrderId")
+          .whereRef("plannedOrder.companyId", "=", "planningAction.companyId")
+          .where("plannedOrder.orderType", "=", kind)
+      )
+    ]);
+    return kind === "Buy"
       ? eb.or([
           eb("type", "in", ["Order", "Transfer", "Borrow"]),
-          eb("purchaseOrderLineId", "is not", null)
+          eb("purchaseOrderLineId", "is not", null),
+          onPlannedOrderOfKind
         ])
       : eb.or([
           eb("type", "in", ["Make", "Transfer", "Borrow"]),
-          eb("jobId", "is not", null)
+          eb("jobId", "is not", null),
+          onPlannedOrderOfKind
         ]);
+  };
 }
 
 export async function dismissPlanningActions(
@@ -12010,7 +13867,7 @@ export async function dismissPlanningActions(
       })
       .where("id", "in", args.ids)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Open")
+      .where("status", "in", planningActionStatus.from("Dismissed", ["Open"]))
       .where(inPlanningWorklist(args.kind))
       .returning("id")
       .execute()
@@ -12037,7 +13894,7 @@ export async function markPlanningActionsActioned(
       })
       .where("id", "in", args.ids)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Open")
+      .where("status", "in", planningActionStatus.from("Actioned", ["Open"]))
       // The suggestion as it is at the claim — see claimPlanningActions.
       .returning(["id", "suggestedQuantity", "suggestedDate"])
       .execute()
@@ -12045,15 +13902,26 @@ export async function markPlanningActionsActioned(
 }
 
 /**
- * Settle the new-supply suggestions a planning Order just raised. The page's
- * Order button creates PO lines (Buy) or jobs (Make) from the suggested
- * orders, which carry no action id; each one is the week of an Order / Make
- * action (both come from `computePlanningOrders`, and the natural key holds
- * one such action per item, location, segment and week). Without this, the action
- * stayed Open beside the order that answered it until the next MRP run.
- * Dismissed is settled too: the need it suppressed has now been ordered.
- * Pairs are matched as pairs, so a bulk order never settles one item's week
- * because another item was ordered in it.
+ * Settle the Order / Make actions that a planning Order / Make just answered,
+ * by the QUANTITY ordered against each: Actioned when it covers
+ * `suggestedQuantity` (compared at 5 places), otherwise the action keeps its
+ * status (Open or Dismissed) and drops to the remainder. MRP sums a week's
+ * orders into one action, so ordering part of a week (a row removed, lowered,
+ * or refused for starting in the past) must leave the rest of the need open.
+ *
+ * An order settles the action named by its `planningActionId` (kept through
+ * drawer edits, so a row moved to another week settles the week it came
+ * from), and nothing else: an id that no longer matches means that need was
+ * settled or is gone. An order with no id (a row the planner added) settles
+ * its (item, week, segment) action. Only actions of the same item, segment,
+ * type, location and company match. Runs under MRP's advisory lock
+ * (`planning-actions:<companyId>`) and returns the rows it changed, each with
+ * the indexes (in `ordered`) of the orders that answered it.
+ *
+ * In the same transaction, under the same lock, it converts the planned
+ * orders the new jobs (Make) or PO lines (Order) stand for
+ * (`convertPlannedOrdersForActions`): an order's own `plannedOrderId`, else a
+ * planned order of the week of the action it settled.
  */
 export async function settleNewSupplyPlanningActions(
   db: Kysely<KyselyDatabase>,
@@ -12062,45 +13930,1458 @@ export async function settleNewSupplyPlanningActions(
     locationId: string;
     userId: string;
     type: "Order" | "Make";
-    /** One per order placed; the segment defaults to common (''). */
-    ordered: { itemId: string; periodId: string; planningSegmentId?: string }[];
+    /** Today on the location's calendar: the current week's action also
+     *  converts the overdue planned orders, as MRP sizes them there
+     *  (`plannedOrderWeekIndex`). */
+    asOf?: string;
+    /** One per order placed, in the action's units (inventory units for an
+     *  Order); the segment defaults to common (''). `jobId` (Make) or
+     *  `purchaseOrderLineId` (Order) is the document the order created. */
+    ordered: {
+      itemId: string;
+      periodId: string;
+      planningSegmentId?: string;
+      quantity: number;
+      planningActionId?: string | null;
+      /** The planned order this order was suggested from, which it converts. */
+      plannedOrderId?: string | null;
+      jobId?: string | null;
+      purchaseOrderLineId?: string | null;
+    }[];
   }
 ) {
-  const byKey = new Map(
-    args.ordered.map((pair) => [
-      `${pair.itemId}\u0000${pair.periodId}\u0000${pair.planningSegmentId ?? ""}`,
-      pair
-    ])
+  // the index is the order's place in `ordered`, which the caller maps back
+  const ordered = args.ordered.flatMap((order, index) =>
+    order.quantity > 0 ? [{ ...order, index }] : []
   );
-  const ordered = [...byKey.values()];
-  return planningActionIdList([...byKey.keys()], () =>
-    db
-      .updateTable("planningAction")
-      .set({
-        status: "Actioned",
-        updatedBy: args.userId,
-        updatedAt: datetime.timestamp()
-      })
-      .where("companyId", "=", args.companyId)
-      .where("locationId", "=", args.locationId)
-      .where("type", "=", args.type)
-      .where("status", "in", ["Open", "Dismissed"])
-      .where((eb) =>
-        eb.or(
-          ordered.map((pair) =>
-            eb.and([
-              eb("itemId", "=", pair.itemId),
-              eb("periodId", "=", pair.periodId),
-              eb("planningSegmentId", "=", pair.planningSegmentId ?? "")
-            ])
+  return planningActionIdList(
+    ordered.map((order) => order.itemId),
+    () =>
+      withTransaction(db, async (trx) => {
+        await lockCompanyPlanning(trx, args.companyId);
+        const values = sql.join(
+          ordered.map(
+            (order) =>
+              sql`(${order.index}::int, ${order.planningActionId ?? null}::text, ${order.itemId}::text, ${order.periodId}::text, ${order.planningSegmentId ?? ""}::text, ${order.quantity}::numeric)`
           )
+        );
+        const settleable = sql`
+          SELECT id, "itemId", "periodId", "planningSegmentId"
+          FROM "planningAction"
+          WHERE "companyId" = ${args.companyId}
+            AND "locationId" = ${args.locationId}
+            AND "type" = ${args.type}::"planningActionType"
+            AND "status" IN ('Open', 'Dismissed')
+        `;
+        // Each order answers one action, by id or, with none, by week (the
+        // natural key holds one per week); an action is settled once, by
+        // their sum.
+        const result = await sql<{
+          id: string;
+          itemId: string;
+          periodId: string;
+          planningSegmentId: string;
+          status: "Open" | "Dismissed" | "Actioned";
+          suggestedQuantity: number;
+          orderIndexes: number[];
+        }>`
+          WITH ordered ("index", "planningActionId", "itemId", "periodId", "planningSegmentId", "quantity") AS (
+            VALUES ${values}
+          ),
+          settleable AS (${settleable}),
+          by_id AS (
+            SELECT o."index", s.id
+            FROM ordered o
+            JOIN settleable s
+              ON s.id = o."planningActionId"
+             AND s."itemId" = o."itemId"
+             AND s."planningSegmentId" = o."planningSegmentId"
+          ),
+          by_week AS (
+            SELECT o."index", s.id
+            FROM ordered o
+            JOIN settleable s
+              ON s."itemId" = o."itemId"
+             AND s."planningSegmentId" = o."planningSegmentId"
+             AND s."periodId" = o."periodId"
+            WHERE o."planningActionId" IS NULL
+          ),
+          answered AS (
+            SELECT m.id, SUM(o."quantity") AS "quantity",
+              array_agg(m."index" ORDER BY m."index") AS "orderIndexes"
+            FROM (SELECT * FROM by_id UNION ALL SELECT * FROM by_week) m
+            JOIN ordered o ON o."index" = m."index"
+            GROUP BY m.id
+          )
+          UPDATE "planningAction" pa
+          SET
+            "status" = CASE
+              WHEN round(pa."suggestedQuantity" - a."quantity", 5) <= 0
+                AND pa."status"::text = ANY(${[...planningActionStatus.from("Actioned")]}::text[])
+                THEN 'Actioned'::"planningActionStatus"
+              ELSE pa."status"
+            END,
+            "suggestedQuantity" = CASE
+              WHEN round(pa."suggestedQuantity" - a."quantity", 5) <= 0
+                THEN pa."suggestedQuantity"
+              ELSE round(pa."suggestedQuantity" - a."quantity", 5)
+            END,
+            "updatedBy" = ${args.userId},
+            "updatedAt" = ${datetime.timestamp()}
+          FROM answered a
+          WHERE pa.id = a.id
+            AND pa."companyId" = ${args.companyId}
+          RETURNING pa.id, pa."itemId", pa."periodId", pa."planningSegmentId",
+            pa."status", pa."suggestedQuantity", a."orderIndexes"
+        `.execute(trx);
+
+        // The planned orders the documents stand for. An order that names
+        // its planned order converts that one, whatever it settled; one that
+        // names none converts a planned order of the week it settled.
+        const orderType = args.type === "Make" ? "Make" : "Buy";
+        const settledWeekByIndex = new Map(
+          result.rows.flatMap((row) =>
+            row.orderIndexes.map((index) => [index, row.periodId] as const)
+          )
+        );
+        await convertPlannedOrdersForActions(trx, {
+          companyId: args.companyId,
+          userId: args.userId,
+          asOf: args.asOf,
+          documents: ordered.flatMap((order) => {
+            const documentId =
+              args.type === "Make" ? order.jobId : order.purchaseOrderLineId;
+            const periodId = settledWeekByIndex.get(order.index);
+            if (!documentId || (!order.plannedOrderId && !periodId)) return [];
+            return [
+              {
+                documentId,
+                quantity: order.quantity,
+                plannedOrderId: order.plannedOrderId ?? null,
+                itemId: order.itemId,
+                locationId: args.locationId,
+                planningSegmentId: order.planningSegmentId ?? "",
+                periodId: periodId ?? order.periodId,
+                orderType
+              }
+            ];
+          })
+        });
+
+        return result.rows.map((row) => ({
+          ...row,
+          suggestedQuantity: Number(row.suggestedQuantity)
+        }));
+      })
+  );
+}
+
+/** A job or PO line placed from planning, as it converts a planned order. */
+export type PlannedOrderConversion = {
+  /** The job (Make) or PO line (Buy). */
+  documentId: string;
+  /** In inventory units, as the planned order counts. */
+  quantity: number;
+  /** The planned order the order was suggested from, when it names one. */
+  plannedOrderId: string | null;
+  itemId: string;
+  locationId: string;
+  planningSegmentId: string;
+  /** The week of the action the order settled. */
+  periodId: string;
+  orderType: "Make" | "Buy";
+};
+
+/** A Planned or Firm planned order a document may convert. */
+export type ConvertiblePlannedOrder = {
+  id: string;
+  itemId: string;
+  locationId: string;
+  planningSegmentId: string;
+  periodId: string;
+  orderType: "Make" | "Buy" | "Transfer";
+  status: "Planned" | "Firm";
+  quantity: number;
+  splitIndex: number;
+  dueDate: string;
+};
+
+const conversionKey = (
+  row: Pick<
+    PlannedOrderConversion,
+    "itemId" | "locationId" | "planningSegmentId" | "periodId" | "orderType"
+  >
+) =>
+  [
+    row.itemId,
+    row.locationId,
+    row.planningSegmentId,
+    row.periodId,
+    row.orderType
+  ].join("\u001f");
+
+/** The order MRP split a week's planned orders in, and the suggestions list
+ *  them in (`plannedOrdersFromActions`): due date, then `splitIndex`, then
+ *  id. An overdue order of an earlier week comes first. */
+const bySplit = (a: ConvertiblePlannedOrder, b: ConvertiblePlannedOrder) =>
+  // ISO dates order as strings
+  a.dueDate.localeCompare(b.dueDate) ||
+  a.splitIndex - b.splitIndex ||
+  a.id.localeCompare(b.id);
+
+/** The planning row a planned order or document belongs to. */
+type ConversionRow = Pick<
+  PlannedOrderConversion,
+  "itemId" | "locationId" | "planningSegmentId" | "orderType"
+>;
+
+const conversionRowKey = (row: ConversionRow) =>
+  [row.itemId, row.locationId, row.planningSegmentId, row.orderType].join(
+    "\u001f"
+  );
+
+/** One weekly period, as the convert reads it. */
+type ConversionWeek = { id: string; startDate: string; endDate: string };
+
+/**
+ * The weeks a convert sorts planned orders into: the first holds `today`
+ * when there is one. Without `today` no planned order is overdue.
+ */
+type ConversionCalendar = {
+  weeks: ConversionWeek[];
+  today: string | null;
+  /** Settled actions' weeks before the current one: an action MRP has not
+   *  rolled forward since the week turned. Its documents convert in the
+   *  current week, which now holds what it counted as overdue. */
+  earlierWeekIds: string[];
+  /** Rows with an Open or Dismissed Order / Make of a week before the
+   *  current one. That action counted the overdue planned orders, so the
+   *  current week's documents of the row take only the current week's. */
+  pastWeekActionRows?: ConversionRow[];
+};
+
+/**
+ * The (item, location, segment, week, type) a document converts in: the week
+ * of the action it settled, or the current week when that action's week is
+ * already past.
+ */
+function documentConversionKey(
+  document: PlannedOrderConversion,
+  calendar: ConversionCalendar | null | undefined
+) {
+  return conversionKey({
+    ...document,
+    periodId: conversionWeekOfDocument(document.periodId, calendar)
+  });
+}
+
+/**
+ * The week holding today, which also holds every overdue planned order. None
+ * without today: then no planned order is overdue.
+ */
+function currentWeekOf(
+  calendar: ConversionCalendar | null | undefined
+): ConversionWeek | undefined {
+  return calendar?.today ? calendar.weeks[0] : undefined;
+}
+
+function conversionWeekOfDocument(
+  periodId: string,
+  calendar: ConversionCalendar | null | undefined
+): string {
+  const current = currentWeekOf(calendar)?.id;
+  return current && calendar?.earlierWeekIds.includes(periodId)
+    ? current
+    : periodId;
+}
+
+/**
+ * The week a planned order counts in for the convert: MRP's own rule,
+ * `plannedOrderWeekIndex` — an overdue order in the current week, else the
+ * week holding its due date. Null when no week of the calendar holds it.
+ */
+function conversionWeekOf(
+  dueDate: string,
+  calendar: ConversionCalendar
+): string | null {
+  // without today, judge it on its own due date: never overdue
+  const index = plannedOrderWeekIndex(
+    dueDate,
+    calendar.weeks,
+    calendar.today ?? dueDate
+  );
+  return index === null ? null : (calendar.weeks[index]?.id ?? null);
+}
+
+/**
+ * Which planned order each document converts, which it only reduces, and
+ * which it covers whole. Pure; no planned order is converted twice.
+ *
+ * 1. A document that names its planned order converts that one, while it is
+ *    still Planned or Firm, of the same item, location, segment and type. A
+ *    document SMALLER than the order it names converts nothing: it takes its
+ *    quantity off the order (`reductions`, the quantity left), which keeps
+ *    its status. Several documents naming one order count together; the one
+ *    that reaches its quantity converts it; one LARGER than what is left of
+ *    it also takes the excess off its week's next Planned orders, as in 2. A
+ *    document whose id is stale (the order is gone, no longer Planned or
+ *    Firm, or of another item, location, segment or type) or names an order
+ *    an earlier document of the batch converted goes on as one that names
+ *    none.
+ * 2. The other documents convert the planned orders of their week left over,
+ *    per (item, location, segment, week, type): first each to one of equal
+ *    quantity (Planned before Firm, then by due date and `splitIndex`), then
+ *    each one left to the next Planned order by due date, then `splitIndex`
+ *    — by the rule of 1: a document smaller than what is left of that order
+ *    only reduces it. One LARGER than it converts it and takes the excess
+ *    off the week's next Planned orders in the same order: each drops by
+ *    what is left of the excess, and
+ *    one the excess covers whole is deleted (`deletions`). A Firm order is
+ *    the planner's number, so only its id or its quantity converts it, and an
+ *    excess never touches it. A planned order counts in the week
+ *    `conversionWeekOf` gives it, so the current week also holds every
+ *    overdue one: MRP sizes it, and sums it into the action, there. Without a
+ *    calendar, its stored week. A document whose action's week is already
+ *    past (`earlierWeekIds`) counts in the current week, and takes only the
+ *    overdue orders (due before the current week's start): that action
+ *    counted them. A document of the current week then takes only the
+ *    current week's orders, as it does when the row has an Open or
+ *    Dismissed action of a past week (`pastWeekActionRows`). Which of its
+ *    week's orders a document draws on is `plannedOrderDrawScope`, the
+ *    drawer's rule, except that every past week's document takes the overdue
+ *    ones (the drawer offers them to the latest Open one only). Orders are
+ *    taken by due date, then `splitIndex`, as the suggestions list them.
+ */
+export function matchPlannedOrdersToDocuments(
+  documents: PlannedOrderConversion[],
+  candidates: ConvertiblePlannedOrder[],
+  calendar?: ConversionCalendar | null
+): {
+  conversions: { plannedOrderId: string; documentId: string }[];
+  reductions: { plannedOrderId: string; quantity: number }[];
+  deletions: string[];
+} {
+  const byId = new Map(candidates.map((row) => [row.id, row]));
+  // converted or deleted: no later document takes it
+  const claimed = new Set<string>();
+  const conversions: { plannedOrderId: string; documentId: string }[] = [];
+  const deletions: string[] = [];
+  const claim = (row: ConvertiblePlannedOrder, documentId: string) => {
+    claimed.add(row.id);
+    conversions.push({ plannedOrderId: row.id, documentId });
+  };
+
+  // the quantity of a planned order its documents have not covered
+  const left = new Map<string, number>();
+
+  const candidatesByKey = new Map<string, ConvertiblePlannedOrder[]>();
+  for (const row of candidates) {
+    if (row.orderType === "Transfer") continue;
+    const periodId = calendar
+      ? conversionWeekOf(row.dueDate, calendar)
+      : row.periodId;
+    if (!periodId) continue;
+    const key = conversionKey({ ...row, periodId, orderType: row.orderType });
+    const list = candidatesByKey.get(key);
+    if (list) list.push(row);
+    else candidatesByKey.set(key, [row]);
+  }
+  // The planned orders a document may draw on, as the suggestions offer
+  // them: a document of a past week's action only the overdue ones; one of
+  // the current week only the current week's when its row has a past week's
+  // action (that action counted the overdue ones), else both.
+  const currentWeek = currentWeekOf(calendar);
+  const isPastWeekDocument = (document: PlannedOrderConversion) =>
+    !!currentWeek && !!calendar?.earlierWeekIds.includes(document.periodId);
+  const rowsWithPastWeekAction = new Set(
+    [
+      ...(calendar?.pastWeekActionRows ?? []),
+      ...documents.filter(isPastWeekDocument)
+    ].map(conversionRowKey)
+  );
+  // ISO dates order as strings
+  const isOverdue = (row: ConvertiblePlannedOrder) =>
+    !!currentWeek && row.dueDate < currentWeek.startDate;
+  const weekOf = (document: PlannedOrderConversion) => {
+    const rows =
+      candidatesByKey.get(documentConversionKey(document, calendar)) ?? [];
+    if (!currentWeek) return rows;
+    const scope = plannedOrderDrawScope({
+      pastWeek: isPastWeekDocument(document),
+      // every past week's document: the drawer offers the overdue orders to
+      // the latest Open one only, but a document of another past week that
+      // converted none would leave its planned order counted beside it
+      takesOverdue: true,
+      currentWeek: document.periodId === currentWeek.id,
+      rowHasPastWeekAction: rowsWithPastWeekAction.has(
+        conversionRowKey(document)
+      )
+    });
+    return rows.filter((row) => isInDrawScope(scope, isOverdue(row)));
+  };
+  // the document's week's Planned orders not yet converted, in split order
+  const plannedOfWeek = (document: PlannedOrderConversion) =>
+    weekOf(document)
+      .filter((row) => !claimed.has(row.id) && row.status === "Planned")
+      .sort(bySplit);
+  // A document larger than the order it converts is also the supply of the
+  // week's next Planned orders: MRP would count it there, so they shrink or
+  // go. Only Planned rows are passed: a Firm order is the planner's number.
+  const takeExcess = (excess: number, rows: ConvertiblePlannedOrder[]) => {
+    for (const row of rows) {
+      if (excess <= 0) break;
+      const quantity = left.get(row.id) ?? row.quantity;
+      const rest = round(quantity - excess);
+      if (rest > 0) {
+        left.set(row.id, rest);
+        break;
+      }
+      left.delete(row.id);
+      claimed.add(row.id);
+      deletions.push(row.id);
+      excess = round(excess - quantity);
+    }
+  };
+
+  // named documents whose planned order they cannot convert
+  const unconvertible = new Set<PlannedOrderConversion>();
+  for (const document of documents) {
+    if (!document.plannedOrderId) continue;
+    const row = byId.get(document.plannedOrderId);
+    if (
+      !row ||
+      claimed.has(row.id) ||
+      row.orderType !== document.orderType ||
+      row.itemId !== document.itemId ||
+      row.locationId !== document.locationId ||
+      row.planningSegmentId !== document.planningSegmentId
+    ) {
+      unconvertible.add(document);
+      continue;
+    }
+    const remainder = round(
+      (left.get(row.id) ?? row.quantity) - document.quantity
+    );
+    if (remainder > 0) {
+      left.set(row.id, remainder);
+      continue;
+    }
+    left.delete(row.id);
+    claim(row, document.documentId);
+    takeExcess(-remainder, plannedOfWeek(document));
+  }
+  const isTaken = (row: ConvertiblePlannedOrder) =>
+    claimed.has(row.id) || left.has(row.id);
+
+  const unnamed = documents.filter(
+    (document) => !document.plannedOrderId || unconvertible.has(document)
+  );
+  const unmatched: PlannedOrderConversion[] = [];
+  for (const document of unnamed) {
+    const equal = weekOf(document)
+      .filter((row) => !isTaken(row) && equals(row.quantity, document.quantity))
+      .sort(
+        (a, b) =>
+          Number(a.status === "Firm") - Number(b.status === "Firm") ||
+          bySplit(a, b)
+      )[0];
+    if (equal) claim(equal, document.documentId);
+    else unmatched.push(document);
+  }
+  // The fallback holds the named documents' rule: a document smaller than
+  // what is left of the order takes its quantity off and leaves the order as
+  // it is; one that reaches it converts it. Later documents count against
+  // what the earlier ones left.
+  for (const document of unmatched) {
+    const [next, ...following] = plannedOfWeek(document);
+    if (!next) continue;
+    const remainder = round(
+      (left.get(next.id) ?? next.quantity) - document.quantity
+    );
+    if (remainder > 0) {
+      left.set(next.id, remainder);
+      continue;
+    }
+    left.delete(next.id);
+    claim(next, document.documentId);
+    takeExcess(-remainder, following);
+  }
+  return {
+    conversions,
+    reductions: [...left].map(([plannedOrderId, quantity]) => ({
+      plannedOrderId,
+      quantity
+    })),
+    deletions
+  };
+}
+
+/**
+ * The scrap of a Make planned order at a new quantity, from the item's scrap
+ * rate, as `insertJob` derives a job's; a Buy order carries none. `quantity`
+ * is the SQL of the new quantity.
+ */
+function restatedPlannedOrderScrap(quantity: RawBuilder<unknown>) {
+  return sql`CASE
+    WHEN po."orderType" = 'Make' THEN CEIL(${quantity} * COALESCE((
+      SELECT ir."scrapPercentage" FROM "itemReplenishment" ir
+      WHERE ir."itemId" = po."itemId" AND ir."companyId" = po."companyId"
+    ), 0))
+    ELSE 0
+  END`;
+}
+
+/**
+ * Converts the planned orders that the jobs (Make) or PO lines (Buy) placed
+ * from planning stand for (`matchPlannedOrdersToDocuments`). A converted row
+ * becomes Converted with its `jobId` or `purchaseOrderLineId`, and loses
+ * `firmedBy` / `firmedAt` (the `plannedOrder_firm_chk` CHECK ties them to
+ * Firm). Its Open and Dismissed change actions are deleted: the job or PO
+ * line is the order now, and MRP raises its actions on that.
+ *
+ * A document smaller than the planned order it names, or (naming none) the
+ * Planned order it falls back to, does not convert it: the order keeps its
+ * status (a Firm one stays Firm) and drops to the quantity left, its Make
+ * scrap restated as `updatePlannedOrders` does. Its Open and Dismissed change
+ * actions are deleted too: they were sized for the old quantity, and an
+ * Increase applied later would put back what the document already covers.
+ * A document larger than the planned order it names or falls back to
+ * reduces the week's next Planned orders the same way, and deletes one it
+ * covers whole (its actions cascade).
+ *
+ * A planned order no document stands for stays as it is, and the next MRP run
+ * sizes it again. Two orders merged into one PO line are two documents, so
+ * both planned orders point at that line.
+ *
+ * One read of the weeks, one read of the rows' past-week Order / Make
+ * actions (`pastWeekActionRows`), one read (`FOR UPDATE`), one statement per
+ * kind of change and one delete of actions for the batch. Throws on failure; call it
+ * inside the transaction that settles the actions (`withTransaction` joins
+ * one), under the planning lock.
+ */
+export async function convertPlannedOrdersForActions(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    /** Today on the location's calendar: the week holding it also holds
+     *  every overdue planned order. */
+    asOf?: string;
+    documents: PlannedOrderConversion[];
+  }
+): Promise<
+  { id: string; jobId: string | null; purchaseOrderLineId: string | null }[]
+> {
+  if (args.documents.length === 0) return [];
+  const namedIds = [
+    ...new Set(
+      args.documents.flatMap((document) =>
+        document.plannedOrderId ? [document.plannedOrderId] : []
+      )
+    )
+  ];
+  // every document's week: one whose planned order is stale converts there
+  const keys = [
+    ...new Map(
+      args.documents.map((document) => [conversionKey(document), document])
+    ).values()
+  ];
+
+  return withTransaction(db, async (trx) => {
+    const calendar = await readConversionCalendar(trx, {
+      companyId: args.companyId,
+      periodIds: [...new Set(keys.map((key) => key.periodId))],
+      asOf: args.asOf
+    });
+    const weekById = new Map(calendar.weeks.map((week) => [week.id, week]));
+    const currentWeek = currentWeekOf(calendar);
+    const currentWeekId = currentWeek?.id;
+    // The rows with an Open or Dismissed Order / Make of a week already past
+    // (the week turned before MRP ran again): that action counted the
+    // overdue planned orders, not the current week's.
+    const orderTypes = [...new Set(keys.map((key) => key.orderType))];
+    const pastWeekActions = currentWeek
+      ? await trx
+          .selectFrom("planningAction as pa")
+          .innerJoin("period as p", "p.id", "pa.periodId")
+          .select([
+            "pa.itemId",
+            "pa.locationId",
+            "pa.planningSegmentId",
+            "pa.type"
+          ])
+          .distinct()
+          .where("pa.companyId", "=", args.companyId)
+          .where("pa.status", "in", ["Open", "Dismissed"])
+          .where(
+            "pa.type",
+            "in",
+            orderTypes.map((type) =>
+              type === "Make" ? ("Make" as const) : ("Order" as const)
+            )
+          )
+          .where("pa.itemId", "in", [...new Set(keys.map((k) => k.itemId))])
+          .where("pa.locationId", "in", [
+            ...new Set(keys.map((k) => k.locationId))
+          ])
+          .where("p.startDate", "<", currentWeek.startDate)
+          .execute()
+      : [];
+    calendar.pastWeekActionRows = pastWeekActions.map((row): ConversionRow => ({
+      itemId: row.itemId,
+      locationId: row.locationId,
+      planningSegmentId: row.planningSegmentId,
+      orderType: row.type === "Make" ? "Make" : "Buy"
+    }));
+    // each key's week, by due date: the current one from the first day of
+    // time, as it holds every overdue planned order; a past action week
+    // reads as the current one
+    const keyFilters = keys.flatMap((key) => {
+      const week = weekById.get(
+        conversionWeekOfDocument(key.periodId, calendar)
+      );
+      return week ? [{ key, week }] : [];
+    });
+
+    const candidates =
+      namedIds.length === 0 && keyFilters.length === 0
+        ? []
+        : await trx
+            .selectFrom("plannedOrder")
+            .select([
+              "id",
+              "itemId",
+              "locationId",
+              "planningSegmentId",
+              "periodId",
+              "orderType",
+              "status",
+              "quantity",
+              "splitIndex",
+              "dueDate"
+            ])
+            .where("companyId", "=", args.companyId)
+            .where("status", "in", ["Planned", "Firm"])
+            .where((eb) =>
+              eb.or([
+                ...(namedIds.length > 0 ? [eb("id", "in", namedIds)] : []),
+                ...keyFilters.map(({ key, week }) =>
+                  eb.and([
+                    eb("itemId", "=", key.itemId),
+                    eb("locationId", "=", key.locationId),
+                    eb("planningSegmentId", "=", key.planningSegmentId),
+                    eb("orderType", "=", key.orderType),
+                    eb("dueDate", "<=", week.endDate),
+                    ...(week.id === currentWeekId
+                      ? []
+                      : [eb("dueDate", ">=", week.startDate)])
+                  ])
+                )
+              ])
+            )
+            .forUpdate()
+            .execute();
+
+    const { conversions, reductions, deletions } =
+      matchPlannedOrdersToDocuments(
+        args.documents,
+        candidates.map((row) => ({
+          ...row,
+          status: row.status as ConvertiblePlannedOrder["status"],
+          quantity: Number(row.quantity),
+          splitIndex: Number(row.splitIndex),
+          dueDate: String(row.dueDate)
+        })),
+        calendar
+      );
+    const now = datetime.timestamp();
+    // the planned orders whose change actions no longer hold
+    const changedIds: string[] = [];
+
+    if (reductions.length > 0) {
+      const values = sql.join(
+        reductions.map(
+          (reduction) =>
+            sql`(${reduction.plannedOrderId}::text, ${reduction.quantity}::numeric)`
+        )
+      );
+      const reduced = await sql<{ id: string }>`
+        UPDATE "plannedOrder" po
+        SET
+          "quantity" = v."quantity",
+          "scrapQuantity" = ${restatedPlannedOrderScrap(sql`v."quantity"`)},
+          "updatedBy" = ${args.userId},
+          "updatedAt" = ${now}
+        FROM (VALUES ${values}) v ("id", "quantity")
+        WHERE po.id = v.id
+          AND po."companyId" = ${args.companyId}
+          AND po."status" IN ('Planned', 'Firm')
+        RETURNING po.id
+      `.execute(trx);
+      changedIds.push(...reduced.rows.map((row) => row.id));
+    }
+
+    if (deletions.length > 0) {
+      // a document covers these whole; their actions cascade
+      await trx
+        .deleteFrom("plannedOrder")
+        .where("companyId", "=", args.companyId)
+        .where("id", "in", deletions)
+        .where("status", "=", "Planned")
+        .execute();
+    }
+
+    let converted: {
+      id: string;
+      jobId: string | null;
+      purchaseOrderLineId: string | null;
+    }[] = [];
+    if (conversions.length > 0) {
+      const values = sql.join(
+        conversions.map(
+          (match) =>
+            sql`(${match.plannedOrderId}::text, ${match.documentId}::text)`
+        )
+      );
+      const result = await sql<{
+        id: string;
+        jobId: string | null;
+        purchaseOrderLineId: string | null;
+      }>`
+        UPDATE "plannedOrder" po
+        SET
+          "status" = 'Converted',
+          "jobId" = CASE WHEN po."orderType" = 'Make' THEN v."documentId" END,
+          "purchaseOrderLineId" = CASE WHEN po."orderType" = 'Buy' THEN v."documentId" END,
+          "firmedBy" = NULL,
+          "firmedAt" = NULL,
+          "updatedBy" = ${args.userId},
+          "updatedAt" = ${now}
+        FROM (VALUES ${values}) v ("id", "documentId")
+        WHERE po.id = v.id
+          AND po."companyId" = ${args.companyId}
+          AND po."status"::text = ANY(${[...plannedOrderStatus.from("Converted", ["Planned", "Firm"])]}::text[])
+        RETURNING po.id, po."jobId", po."purchaseOrderLineId"
+      `.execute(trx);
+      converted = result.rows;
+      changedIds.push(...converted.map((row) => row.id));
+    }
+
+    if (changedIds.length > 0) {
+      await trx
+        .deleteFrom("planningAction")
+        .where("companyId", "=", args.companyId)
+        .where("plannedOrderId", "in", changedIds)
+        .where("status", "in", ["Open", "Dismissed"])
+        .execute();
+    }
+    return converted;
+  });
+}
+
+/**
+ * The weeks a convert sorts planned orders into, in date order: given
+ * `asOf`, the weekly period holding it first (it holds every overdue planned
+ * order), then the settled actions' later weeks. A settled action's week
+ * before it is named in `earlierWeekIds`, so its documents convert in the
+ * current week. Without a period holding `asOf`, the settled actions' weeks
+ * and no planned order is overdue.
+ */
+async function readConversionCalendar(
+  db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
+  args: { companyId: string; periodIds: string[]; asOf?: string }
+): Promise<ConversionCalendar> {
+  if (args.periodIds.length === 0) {
+    return { weeks: [], today: null, earlierWeekIds: [] };
+  }
+  const asOf = args.asOf;
+  const otherDay = otherPlanningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
+  const rows = await db
+    .selectFrom("period")
+    .select(["id", "startDate", "endDate"])
+    .where("periodType", "=", "Week")
+    .where((eb) =>
+      eb.or([
+        eb("id", "in", args.periodIds),
+        // the company's week holding today, not the other grid's
+        ...(asOf
+          ? [
+              eb.and([
+                eb("startDate", "<=", asOf),
+                eb("endDate", ">=", asOf),
+                eb(
+                  sql<number>`EXTRACT(ISODOW FROM "startDate")`,
+                  "<>",
+                  otherDay
+                )
+              ])
+            ]
+          : [])
+      ])
+    )
+    .orderBy("startDate")
+    .orderBy("id")
+    .execute();
+  const all = rows.map((row) => ({
+    id: row.id,
+    startDate: String(row.startDate),
+    endDate: String(row.endDate)
+  }));
+  const holdsToday = (week: ConversionWeek) =>
+    !!asOf && week.startDate <= asOf && week.endDate >= asOf;
+  // one current week: a settled action's own if it holds today, else the
+  // company's own week
+  const current =
+    all.find((week) => holdsToday(week) && args.periodIds.includes(week.id)) ??
+    all.find(holdsToday);
+  if (!current) {
+    return {
+      weeks: all.filter((week) => args.periodIds.includes(week.id)),
+      today: null,
+      earlierWeekIds: []
+    };
+  }
+  // a week before the current one holds nothing: what was due then is
+  // overdue, and counts in the current week. A settled action still on
+  // such a week (the week turned before MRP ran again) converts there too.
+  const settled = all.filter(
+    (week) => week !== current && args.periodIds.includes(week.id)
+  );
+  return {
+    // ISO dates order as strings
+    weeks: [
+      current,
+      ...settled.filter((week) => week.startDate > current.startDate)
+    ],
+    today: asOf ?? null,
+    earlierWeekIds: settled
+      .filter((week) => week.startDate < current.startDate)
+      .map((week) => week.id)
+  };
+}
+
+/** A planned order as a person's change reads it. */
+type PlannedOrderForChange = {
+  id: string;
+  locationId: string;
+  orderType: "Make" | "Buy" | "Transfer";
+  status: "Planned" | "Firm" | "Converted";
+};
+
+/**
+ * Read one planned order of this company at `locationId` for a person's
+ * change (firm, unfirm, edit) and check that the caller may change it. An
+ * order at another location is a conflict, as `readPlanningJob`. The order type
+ * decides the page: a Make planned order needs Edit on production's Material
+ * Planning, a Buy planned order Edit on purchasing's (`plannedOrderChangePages`). A Converted row is refused, because
+ * its job or PO line is the order now.
+ */
+export async function readPlannedOrderForChange(
+  ctx: ServiceContext,
+  id: string,
+  locationId: string
+): Promise<PlannedOrderForChange | ServiceError> {
+  let row: PlannedOrderForChange | undefined;
+  try {
+    row = await ctx.asSystem.pg
+      .selectFrom("plannedOrder")
+      .select(["id", "locationId", "orderType", "status"])
+      .where("id", "=", id)
+      .where("companyId", "=", ctx.company.id)
+      .executeTakeFirst();
+  } catch (err) {
+    return new InternalFailure({
+      message: "Failed to read the planned order",
+      cause: err
+    });
+  }
+  if (!row) return new NotFoundRefusal({ message: "Planned order not found" });
+  // The drawer lists one location's planned orders.
+  if (row.locationId !== locationId) {
+    return new ConflictRefusal({
+      message: "This planned order is for another location."
+    });
+  }
+  if (row.orderType === "Transfer") {
+    return new RuleRefusal({
+      message: "A Transfer planned order cannot be changed"
+    });
+  }
+  if (!ctx.can(plannedOrderChangePages[row.orderType])) {
+    return new ForbiddenRefusal({
+      message: `Changing a ${row.orderType} planned order needs Edit on ${
+        row.orderType === "Make" ? "Production" : "Purchasing"
+      } → Material Planning`
+    });
+  }
+  if (!isPlannedOrderEditable(row.status)) {
+    return new RuleRefusal({
+      message: `This planned order is ${row.status}: change its ${
+        row.orderType === "Make" ? "job" : "purchase order line"
+      } instead`
+    });
+  }
+  return row;
+}
+
+/**
+ * Firm a Planned order: a person now holds it, and MRP no longer changes its
+ * quantity or dates. Only a Planned row changes; returns whether it did.
+ */
+export async function firmPlannedOrder(
+  db: Kysely<KyselyDatabase>,
+  args: { id: string; companyId: string; userId: string }
+): Promise<boolean> {
+  const now = datetime.timestamp();
+  return withTransaction(db, async (trx) => {
+    await lockCompanyPlanning(trx, args.companyId);
+    const rows = await trx
+      .updateTable("plannedOrder")
+      .set({
+        status: "Firm",
+        firmedBy: args.userId,
+        firmedAt: now,
+        updatedBy: args.userId,
+        updatedAt: now
+      })
+      .where("id", "=", args.id)
+      .where("companyId", "=", args.companyId)
+      .where("status", "in", plannedOrderStatus.from("Firm", ["Planned"]))
+      .returning("id")
+      .execute();
+    return rows.length > 0;
+  });
+}
+
+/**
+ * Give a Firm order back to MRP: Planned, with no firm stamp. Only a Firm row
+ * changes; returns whether it did.
+ *
+ * A Planned row is unique on its natural key (item, location, segment, type,
+ * week, `splitIndex`). MRP may have planned another order on the same key
+ * while this one was Firm, so the row then takes the next free `splitIndex`
+ * of its week. The next run matches it to no order it plans, and deletes it
+ * unless the time fence holds it.
+ */
+export async function unfirmPlannedOrder(
+  db: Kysely<KyselyDatabase>,
+  args: { id: string; companyId: string; userId: string }
+): Promise<boolean> {
+  const now = datetime.timestamp();
+  const sameKey = sql`
+    o."companyId" = po."companyId"
+    AND o."itemId" = po."itemId"
+    AND o."locationId" = po."locationId"
+    AND o."planningSegmentId" = po."planningSegmentId"
+    AND o."orderType" = po."orderType"
+    AND o."periodId" = po."periodId"
+    AND o."status" = 'Planned'
+  `;
+  const query = sql<{ id: string }>`
+    UPDATE "plannedOrder" po
+    SET "status" = 'Planned',
+        "firmedBy" = NULL,
+        "firmedAt" = NULL,
+        "splitIndex" = CASE
+          WHEN EXISTS (
+            SELECT 1 FROM "plannedOrder" o
+            WHERE ${sameKey} AND o."splitIndex" = po."splitIndex"
+          )
+          THEN (SELECT MAX(o."splitIndex") + 1 FROM "plannedOrder" o WHERE ${sameKey})
+          ELSE po."splitIndex"
+        END,
+        "updatedBy" = ${args.userId},
+        "updatedAt" = ${now}
+    WHERE po."id" = ${args.id}
+      AND po."companyId" = ${args.companyId}
+      AND po."status"::text = ANY(${[...plannedOrderStatus.from("Planned", ["Firm"])]}::text[])
+    RETURNING po."id"
+  `;
+  return withTransaction(db, async (trx) => {
+    await lockCompanyPlanning(trx, args.companyId);
+    const result = await query.execute(trx);
+    return result.rows.length > 0;
+  });
+}
+
+/** A person's edit of one planned order: a new quantity, a new due date, or both. */
+type PlannedOrderEdit = {
+  id: string;
+  quantity?: number | null;
+  dueDate?: string | null;
+};
+
+/** The refusal of a planned order due date no planning week holds. */
+const PLANNED_ORDER_OUTSIDE_HORIZON_MESSAGE =
+  "Pick a due date inside the planning horizon";
+
+/** A planned order edit to a due date no weekly period holds. */
+export class PlannedOrderOutsideHorizonError extends Error {
+  constructor(readonly dueDates: string[]) {
+    super(PLANNED_ORDER_OUTSIDE_HORIZON_MESSAGE);
+    this.name = "PlannedOrderOutsideHorizonError";
+  }
+}
+
+/**
+ * The due dates none of the company's weekly periods holds. A planned order
+ * belongs to the week of its due date, so it cannot move to one of these.
+ * Weeks starting on `otherDay` are the other start day's grid
+ * (`otherPlanningWeekIsoDay`) and do not count.
+ */
+async function plannedOrderDueDatesWithoutWeek(
+  db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
+  otherDay: 1 | 7,
+  dueDates: string[]
+): Promise<string[]> {
+  const dates = [...new Set(dueDates)];
+  if (dates.length === 0) return [];
+  const result = await sql<{ dueDate: string }>`
+    SELECT d::text AS "dueDate"
+    FROM unnest(${dates}::date[]) AS d
+    WHERE NOT EXISTS (
+      SELECT 1 FROM "period" p
+      WHERE p."periodType" = 'Week'
+        AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
+        AND p."startDate" <= d
+        AND p."endDate" >= d
+    )
+  `.execute(db);
+  return result.rows.map((row) => String(row.dueDate));
+}
+
+/**
+ * Edit planned orders in ONE statement. Each edit firms its row (a person now
+ * holds it); a row already Firm keeps who firmed it. A moved due date moves
+ * the release date by the same number of days, so the lead time between them
+ * stays, and moves the row to the weekly period that holds the new due date;
+ * a due date no weekly period holds is refused
+ * (`PlannedOrderOutsideHorizonError`) and nothing changes. A new quantity of
+ * a Make order restates `scrapQuantity` from the item's scrap rate, as
+ * `updatePlanningJob` does for a job; a Buy order carries no scrap. Only
+ * Planned and Firm rows change. Returns the ids it changed. Throws on
+ * failure; call it inside the caller's transaction.
+ */
+export async function updatePlannedOrders(
+  db: Kysely<KyselyDatabase> | Transaction<KyselyDatabase>,
+  args: { companyId: string; userId: string; edits: PlannedOrderEdit[] }
+): Promise<string[]> {
+  if (args.edits.length === 0) return [];
+  const now = datetime.timestamp();
+  const values = sql.join(
+    args.edits.map(
+      (edit) =>
+        sql`(${edit.id}::text, ${edit.quantity ?? null}::numeric, ${edit.dueDate ?? null}::date)`
+    )
+  );
+  const otherDay = otherPlanningWeekIsoDay(
+    await getPlanningWeekStartDay(db, args.companyId)
+  );
+  const query = sql<{ id: string }>`
+    UPDATE "plannedOrder" po
+    SET "quantity" = COALESCE(v."quantity", po."quantity"),
+        "scrapQuantity" = CASE
+          WHEN v."quantity" IS NULL THEN po."scrapQuantity"
+          ELSE ${restatedPlannedOrderScrap(sql`v."quantity"`)}
+        END,
+        "dueDate" = COALESCE(v."dueDate", po."dueDate"),
+        -- the week of the new due date (checked to exist before the write)
+        "periodId" = CASE
+          WHEN v."dueDate" IS NULL THEN po."periodId"
+          ELSE (
+            SELECT p."id" FROM "period" p
+            WHERE p."periodType" = 'Week'
+              AND EXTRACT(ISODOW FROM p."startDate") <> ${otherDay}
+              AND p."startDate" <= v."dueDate"
+              AND p."endDate" >= v."dueDate"
+            ORDER BY p."startDate" DESC, p."id"
+            LIMIT 1
+          )
+        END,
+        "releaseDate" = po."releaseDate"
+          + (COALESCE(v."dueDate", po."dueDate") - po."dueDate"),
+        "status" = 'Firm',
+        "firmedBy" = COALESCE(po."firmedBy", ${args.userId}),
+        "firmedAt" = COALESCE(po."firmedAt", ${now}::timestamptz),
+        "updatedBy" = ${args.userId},
+        "updatedAt" = ${now}
+    FROM (VALUES ${values}) AS v("id", "quantity", "dueDate")
+    WHERE po."id" = v."id"
+      AND po."companyId" = ${args.companyId}
+      AND po."status"::text = ANY(${[...plannedOrderStatus.from("Firm")]}::text[])
+    RETURNING po."id"
+  `;
+  // joins the caller's transaction when there is one (the apply path)
+  return withTransaction(db, async (trx) => {
+    await lockCompanyPlanning(trx, args.companyId);
+    const outside = await plannedOrderDueDatesWithoutWeek(
+      trx,
+      otherDay,
+      args.edits.flatMap((edit) => (edit.dueDate ? [edit.dueDate] : []))
+    );
+    if (outside.length > 0) throw new PlannedOrderOutsideHorizonError(outside);
+    const result = await query.execute(trx);
+    return result.rows.map((row) => row.id);
+  });
+}
+
+/** A change action on a planned order, as Apply reads it. */
+export type PlannedOrderPlanningAction = {
+  planningActionId: string;
+  plannedOrderId: string;
+  type: PlanningChangeActionType;
+  suggestedDate: string | null;
+  suggestedQuantity: number | null;
+};
+
+/** The change actions Apply batches, on a job, a PO line or a planned order. */
+const PLANNING_CHANGE_ACTION_TYPES = [
+  "Expedite",
+  "Defer",
+  "Increase",
+  "Decrease",
+  "Cancel"
+] as const;
+
+type PlanningChangeActionType = (typeof PLANNING_CHANGE_ACTION_TYPES)[number];
+
+function isPlanningChangeActionType(
+  type: string
+): type is PlanningChangeActionType {
+  return (PLANNING_CHANGE_ACTION_TYPES as readonly string[]).includes(type);
+}
+
+/** A stored suggested quantity (NUMERIC may arrive as text), or null. */
+export function planningActionQuantity(
+  value: number | string | null | undefined
+): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
+/**
+ * The planned-order change a stored planning action stands for: null when it
+ * targets no planned order or is not a change action (Order, Make, Release,
+ * Transfer, Borrow). The type, date and quantity come from the stored row,
+ * never the caller.
+ */
+export function plannedOrderTargetOf(row: {
+  id: string;
+  plannedOrderId: string | null;
+  type: string;
+  suggestedDate?: string | null;
+  suggestedQuantity?: number | string | null;
+}): PlannedOrderPlanningAction | null {
+  if (!row.plannedOrderId || !isPlanningChangeActionType(row.type)) return null;
+  return {
+    planningActionId: row.id,
+    plannedOrderId: row.plannedOrderId,
+    type: row.type,
+    suggestedDate: row.suggestedDate ?? null,
+    suggestedQuantity: planningActionQuantity(row.suggestedQuantity)
+  };
+}
+
+/**
+ * Apply's planned-order half, for both worklists: runs
+ * `applyPlannedOrderPlanningActions` on `targets` and turns its outcome into
+ * the Apply answer's lists — what was `applied`, one `errors` line per
+ * action already applied or refused, and the planned orders changed (the
+ * caller re-plans for them). Never throws: the apply is one transaction, so
+ * a failure rolls back every target, which is reported as one error. The
+ * caller may have committed other writes already (transfers), so the answer
+ * must still go out.
+ */
+export async function applyPlannedOrderTargets(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    orderType: "Make" | "Buy";
+    targets: PlannedOrderPlanningAction[];
+  }
+): Promise<{
+  applied: string[];
+  errors: string[];
+  changedPlannedOrderIds: string[];
+}> {
+  if (args.targets.length === 0) {
+    return { applied: [], errors: [], changedPlannedOrderIds: [] };
+  }
+  let outcome: PlannedOrderPlanningApplyResult;
+  try {
+    outcome = await applyPlannedOrderPlanningActions(db, {
+      companyId: args.companyId,
+      userId: args.userId,
+      orderType: args.orderType,
+      actions: args.targets
+    });
+  } catch (err) {
+    logger.error("Failed to apply planning actions to planned orders", {
+      companyId: args.companyId,
+      orderType: args.orderType,
+      planningActionIds: args.targets.map((t) => t.planningActionId),
+      error: err
+    });
+    return {
+      applied: [],
+      errors: [
+        `Failed to apply planning actions to planned orders: ${getErrorMessage(err, "unknown error")}`
+      ],
+      changedPlannedOrderIds: []
+    };
+  }
+  return {
+    applied: outcome.applied,
+    errors: [
+      ...outcome.alreadyApplied.map(
+        (id) => `Planning action ${id} was already applied`
+      ),
+      ...outcome.refused.map(
+        (refusal) => `Planning action ${refusal.id}: ${refusal.message}`
+      )
+    ],
+    changedPlannedOrderIds: outcome.changedPlannedOrderIds
+  };
+}
+
+type PlannedOrderPlanningApplyResult = {
+  /** changed (or deleted, for a Cancel) and marked Actioned */
+  applied: string[];
+  /** marked Actioned by another apply since the page loaded; nothing changed */
+  alreadyApplied: string[];
+  /** not applied, and left Open: the reason is for the planner */
+  refused: { id: string; message: string }[];
+  /** the planned orders an applied action edited or deleted */
+  changedPlannedOrderIds: string[];
+};
+
+/**
+ * Apply a batch of change actions to their planned orders in ONE transaction,
+ * set-based, as `applyPurchasingPlanningActions` does for PO lines:
+ *   1. lock the planned orders, and refuse an action whose order is of the
+ *      other worklist (`orderType`), Converted, or gone;
+ *   2. claim the rest (`claimPlanningActions`, the lock against a second apply);
+ *   3. one UPDATE for every Expedite / Defer / Increase / Decrease
+ *      (`updatePlannedOrders`: the due date or the quantity, and the row is
+ *      firmed), then one DELETE for every Cancel;
+ *   4. give the claim of a refused action back.
+ *
+ * A Cancel deletes the planned order. The FK from `planningAction` cascades,
+ * so the Cancel action and every other action on that order go with it. The
+ * claim comes first all the same: it is what stops two applies from both
+ * acting, and the action is reported in `applied`.
+ *
+ * Two actions on one order that set the same field (an Expedite and a Defer)
+ * cannot both apply: the first is applied, the second refused.
+ */
+async function applyPlannedOrderPlanningActions(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    orderType: "Make" | "Buy";
+    actions: PlannedOrderPlanningAction[];
+  }
+): Promise<PlannedOrderPlanningApplyResult> {
+  const { companyId, userId, orderType, actions } = args;
+  const result: PlannedOrderPlanningApplyResult = {
+    applied: [],
+    alreadyApplied: [],
+    refused: [],
+    changedPlannedOrderIds: []
+  };
+  if (actions.length === 0) return result;
+  const now = datetime.timestamp();
+
+  await withTransaction(db, async (trx) => {
+    // 1. lock the targets: a convert or an MRP run waits for this apply, and
+    // the reverse
+    await lockCompanyPlanning(trx, companyId);
+    const orders = await trx
+      .selectFrom("plannedOrder")
+      .select(["id", "orderType", "status"])
+      .where("id", "in", [...new Set(actions.map((a) => a.plannedOrderId))])
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .execute();
+    const orderById = new Map(orders.map((order) => [order.id, order]));
+    const eligible: PlannedOrderPlanningAction[] = [];
+    for (const action of actions) {
+      const order = orderById.get(action.plannedOrderId);
+      if (!order) {
+        result.refused.push({
+          id: action.planningActionId,
+          message: "Its planned order no longer exists"
+        });
+      } else if (order.orderType !== orderType) {
+        result.refused.push({
+          id: action.planningActionId,
+          message: `It targets a ${order.orderType} planned order`
+        });
+      } else if (!isPlannedOrderEditable(order.status)) {
+        result.refused.push({
+          id: action.planningActionId,
+          message: `Its planned order is ${order.status}: review its ${
+            orderType === "Make" ? "job" : "purchase order line"
+          }`
+        });
+      } else {
+        eligible.push(action);
+      }
+    }
+
+    // 2. claim
+    const claimed = await claimPlanningActions(trx, {
+      ids: eligible.map((a) => a.planningActionId),
+      companyId,
+      userId,
+      now
+    });
+    const toRelease: string[] = [];
+    const edits = new Map<
+      string,
+      PlannedOrderEdit & { actionIds: string[]; dateActionId?: string }
+    >();
+    const cancels = new Map<string, string[]>();
+    for (const action of eligible) {
+      const claim = claimed.get(action.planningActionId);
+      if (!claim) {
+        result.alreadyApplied.push(action.planningActionId);
+        continue;
+      }
+      // The suggestion comes from the claim (see claimPlanningActions).
+      const suggestedDate = claim.suggestedDate ?? action.suggestedDate;
+      const suggestedQuantity =
+        claim.suggestedQuantity ?? action.suggestedQuantity;
+      const refuse = (message: string) => {
+        toRelease.push(action.planningActionId);
+        result.refused.push({ id: action.planningActionId, message });
+      };
+
+      if (action.type === "Cancel") {
+        const ids = cancels.get(action.plannedOrderId) ?? [];
+        ids.push(action.planningActionId);
+        cancels.set(action.plannedOrderId, ids);
+        continue;
+      }
+      const edit = edits.get(action.plannedOrderId) ?? {
+        id: action.plannedOrderId,
+        actionIds: []
+      };
+      if (action.type === "Expedite" || action.type === "Defer") {
+        if (!suggestedDate) {
+          refuse("It suggests no date");
+          continue;
+        }
+        if (edit.dueDate) {
+          refuse("Another action in this batch already moves its date");
+          continue;
+        }
+        edit.dueDate = suggestedDate;
+        edit.dateActionId = action.planningActionId;
+      } else {
+        if (suggestedQuantity === null || !(suggestedQuantity > 0)) {
+          refuse("It suggests no quantity");
+          continue;
+        }
+        if (edit.quantity !== undefined && edit.quantity !== null) {
+          refuse("Another action in this batch already changes its quantity");
+          continue;
+        }
+        edit.quantity = suggestedQuantity;
+      }
+      edit.actionIds.push(action.planningActionId);
+      edits.set(action.plannedOrderId, edit);
+    }
+
+    // a date no planning week holds is refused, the order's other edit stays
+    const outside = new Set(
+      await plannedOrderDueDatesWithoutWeek(
+        trx,
+        otherPlanningWeekIsoDay(await getPlanningWeekStartDay(trx, companyId)),
+        [...edits.values()].flatMap((edit) =>
+          edit.dueDate ? [edit.dueDate] : []
         )
       )
-      // The key fields let a grouped order move the action's pegs to the
-      // supply it created (Projects Phase 3).
-      .returning(["id", "itemId", "periodId", "planningSegmentId"])
-      .execute()
-  );
+    );
+    for (const [plannedOrderId, edit] of edits) {
+      if (!edit.dueDate || !outside.has(edit.dueDate) || !edit.dateActionId) {
+        continue;
+      }
+      const actionId = edit.dateActionId;
+      toRelease.push(actionId);
+      result.refused.push({
+        id: actionId,
+        message: PLANNED_ORDER_OUTSIDE_HORIZON_MESSAGE
+      });
+      edit.dueDate = undefined;
+      edit.actionIds = edit.actionIds.filter((id) => id !== actionId);
+      if (edit.actionIds.length === 0) edits.delete(plannedOrderId);
+    }
+
+    // 3. write: the edits, then the cancels (a Cancel wins over an edit of
+    // the same order in the batch: the order is gone either way)
+    const changed = new Set(
+      await updatePlannedOrders(trx, {
+        companyId,
+        userId,
+        edits: [...edits.values()].map(({ id, quantity, dueDate }) => ({
+          id,
+          quantity,
+          dueDate
+        }))
+      })
+    );
+    const deleted = new Set<string>();
+    if (cancels.size > 0) {
+      const rows = await trx
+        .deleteFrom("plannedOrder")
+        .where("id", "in", [...cancels.keys()])
+        .where("companyId", "=", companyId)
+        .where("status", "in", [...PLANNED_ORDER_EDITABLE_STATUSES])
+        .returning("id")
+        .execute();
+      for (const row of rows) deleted.add(row.id);
+    }
+    result.changedPlannedOrderIds = [...new Set([...changed, ...deleted])];
+
+    for (const [plannedOrderId, edit] of edits) {
+      for (const id of edit.actionIds) {
+        if (changed.has(plannedOrderId)) result.applied.push(id);
+        else {
+          toRelease.push(id);
+          result.refused.push({
+            id,
+            message: "Its planned order changed since it was read"
+          });
+        }
+      }
+    }
+    for (const [plannedOrderId, ids] of cancels) {
+      for (const id of ids) {
+        if (deleted.has(plannedOrderId)) result.applied.push(id);
+        else {
+          toRelease.push(id);
+          result.refused.push({
+            id,
+            message: "Its planned order changed since it was read"
+          });
+        }
+      }
+    }
+
+    // 4. give the refused claims back (a cancelled order's actions are gone)
+    await releasePlanningActionClaims(trx, {
+      ids: toRelease,
+      companyId,
+      userId,
+      now
+    });
+  });
+
+  return result;
 }
 
 /** Compensation for a failed apply: release a claimed (Actioned) row back to Open. */
@@ -12113,7 +15394,7 @@ export async function reopenPlanningActions(
     .update({ status: "Open" as const, updatedBy: args.userId })
     .in("id", args.ids)
     .eq("companyId", args.companyId)
-    .eq("status", "Actioned");
+    .in("status", planningActionStatus.from("Open", ["Actioned"]));
 }
 
 /**
@@ -12134,7 +15415,7 @@ export async function releasePlanningActionClaim(
     userId: args.userId
   });
   if (!reopened.error) return { error: null };
-  if (!isUniqueViolation(reopened.error)) {
+  if (classify(reopened.error)?.kind !== "duplicate") {
     return { error: reopened.error.message };
   }
 
@@ -12171,7 +15452,7 @@ export async function reopenDismissedPlanningActions(
       })
       .where("id", "in", args.ids)
       .where("companyId", "=", args.companyId)
-      .where("status", "=", "Dismissed")
+      .where("status", "in", planningActionStatus.from("Open", ["Dismissed"]))
       .where(inPlanningWorklist(args.kind))
       .returning("id")
       .execute()
@@ -12673,7 +15954,7 @@ type CapacityReservation = {
 export async function getWorkCenterOutages(
   client: SupabaseClient<Database>,
   companyId: string,
-  args: { workCenterIds: string[]; rangeEnd: number }
+  args: { workCenterIds: string[]; now: number; rangeEnd: number }
 ): Promise<{
   data: Map<string, CalendarWindow[]>;
   error: PostgrestError | null;
@@ -12687,11 +15968,13 @@ export async function getWorkCenterOutages(
     actualStartTime: string | null;
     actualEndTime: string | null;
     createdAt: string;
+    status: Database["public"]["Enums"]["maintenanceDispatchStatus"];
+    oeeImpact: Database["public"]["Enums"]["oeeImpact"];
   }>(() =>
     client
       .from("maintenanceDispatch")
       .select(
-        "id, workCenterId, plannedStartTime, plannedEndTime, actualStartTime, actualEndTime, createdAt"
+        "id, workCenterId, plannedStartTime, plannedEndTime, actualStartTime, actualEndTime, createdAt, status, oeeImpact"
       )
       .eq("companyId", companyId)
       .eq("takesWorkCenterOffline", true)
@@ -12722,6 +16005,7 @@ export async function getWorkCenterOutages(
       dispatches: dispatches.data,
       dispatchWorkCenters: joined.data,
       workCenterIds: args.workCenterIds,
+      now: args.now,
       rangeEnd: args.rangeEnd
     }),
     error: null
@@ -13121,7 +16405,7 @@ export async function isAssemblerServiceHealthy(): Promise<boolean> {
 export async function stampSupplierChoices(
   ctx: ServiceContext,
   { jobIds, choices }: { jobIds: string[]; choices: Record<string, string> }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const entries = Object.entries(choices);
   if (entries.length === 0) return null;
   const companyId = ctx.company.id;
@@ -13147,11 +16431,10 @@ export async function stampSupplierChoices(
       )
   ]);
   if (operations.error || supplierProcesses.error) {
-    return ctx.error(
-      "internal",
-      "Failed to save the supplier choice",
-      operations.error ?? supplierProcesses.error
-    );
+    return new InternalFailure({
+      message: "Failed to save the supplier choice",
+      cause: operations.error ?? supplierProcesses.error
+    });
   }
 
   const processOfOperation = new Map(
@@ -13163,16 +16446,14 @@ export async function stampSupplierChoices(
   for (const [operationId, supplierProcessId] of entries) {
     const processId = processOfOperation.get(operationId);
     if (!processId) {
-      return ctx.error(
-        "validation",
-        `Operation ${operationId} does not belong to these jobs`
-      );
+      return new ValidationRefusal({
+        message: `Operation ${operationId} does not belong to these jobs`
+      });
     }
     if (processOfSupplierProcess.get(supplierProcessId) !== processId) {
-      return ctx.error(
-        "validation",
-        "Selected supplier does not belong to the operation's process"
-      );
+      return new ValidationRefusal({
+        message: "Selected supplier does not belong to the operation's process"
+      });
     }
   }
 
@@ -13190,11 +16471,14 @@ export async function stampSupplierChoices(
   );
   const failed = updates.find((update) => update.error)?.error;
   return failed
-    ? ctx.error("internal", "Failed to save the supplier choice", failed)
+    ? new InternalFailure({
+        message: "Failed to save the supplier choice",
+        cause: failed
+      })
     : null;
 }
 
-export type JobStatus = (typeof jobStatus)[number];
+export type JobStatus = (typeof jobStatuses)[number];
 
 /**
  * Move a job from one of `from` to `to`, as one guarded UPDATE: the job must be
@@ -13216,9 +16500,13 @@ export async function moveJobStatus(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error)
-    return ctx.error("internal", "Failed to read the job", job.error);
-  if (!job.data) return ctx.error("notFound", "Job not found");
-  if (!from.includes(job.data.status)) return ctx.error("rule", refusal);
+    return new InternalFailure({
+      message: "Failed to read the job",
+      cause: job.error
+    });
+  if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
+  if (!from.includes(job.data.status))
+    return new RuleRefusal({ message: refusal });
 
   const update = await updateJobStatus(ctx.asCaller.supabase, {
     id: jobId,
@@ -13228,12 +16516,121 @@ export async function moveJobStatus(
     fromStatuses: [...from]
   });
   if (update.error) {
-    return ctx.error("internal", "Failed to update job status", update.error);
+    return new InternalFailure({
+      message: "Failed to update job status",
+      cause: update.error
+    });
   }
   if (!update.updated) {
-    return ctx.error("conflict", "The job's status changed; reload the job");
+    return new ConflictRefusal({
+      message: "The job's status changed; reload the job"
+    });
   }
   return { jobId, status: to };
+}
+
+/**
+ * Refuses an office time entry that names another company's work center, or
+ * someone who is not an employee of this company: both are single-column
+ * foreign keys, so the database takes either. An employee who has since left
+ * still counts, so their time can be entered after the fact. An edit is
+ * checked only for an employee it changes: one the entry already names stays.
+ * Pass `id` for an edit.
+ */
+export async function refuseForeignProductionEvent(
+  ctx: ServiceContext,
+  event: { workCenterId?: string; employeeId?: string },
+  id?: string
+): Promise<ServiceError | null> {
+  if (event.workCenterId) {
+    const foreign = await refuseUnlessOwned(ctx, "workCenter", {
+      id: event.workCenterId
+    });
+    if (foreign) return foreign;
+  }
+  if (!event.employeeId) return null;
+  if (id) {
+    const stored = await ctx.asSystem.supabase
+      .from("productionEvent")
+      .select("employeeId")
+      .eq("id", id)
+      .eq("companyId", ctx.company.id)
+      .maybeSingle();
+    if (stored.error) {
+      return new InternalFailure({
+        message: "Failed to read the time entry",
+        cause: stored.error
+      });
+    }
+    if (stored.data?.employeeId === event.employeeId) return null;
+  }
+  const employee = await ctx.asSystem.supabase
+    .from("employee")
+    .select("id")
+    .eq("id", event.employeeId)
+    .eq("companyId", ctx.company.id)
+    .maybeSingle();
+  if (employee.error) {
+    return new InternalFailure({
+      message: "Failed to read the employee",
+      cause: employee.error
+    });
+  }
+  return employee.data
+    ? null
+    : new RuleRefusal({ message: "Choose an employee of this company" });
+}
+
+/**
+ * Moves a job operation's status with its job's row locked first, as every
+ * other writer of a job's time and status locks it (a Start, an office edit,
+ * MES Finish, batch completion). Done ends the operation's running timers
+ * and, on the job's last operation, locks and completes the job
+ * (`sync_finish_job_operation`): written without the job locked first, that
+ * order waits in a cycle with a writer holding the job. The move is guarded by
+ * the operation's machine; nothing returned means the operation is not found
+ * or cannot move to `status`.
+ */
+export async function setJobOperationStatusLocked(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    userId: string;
+    id: string;
+    status: Parameters<typeof jobOperationStatus.from>[0];
+  }
+): Promise<{ id: string } | undefined> {
+  return withTransaction(db, async (trx) => {
+    // FOR UPDATE, as the finish handler takes it: a weaker lock would be
+    // upgraded there, while another writer may hold a share of it.
+    await trx
+      .selectFrom("job")
+      .select("job.id")
+      .where(
+        "job.id",
+        "=",
+        trx
+          .selectFrom("jobOperation")
+          .select("jobOperation.jobId")
+          .where("jobOperation.id", "=", args.id)
+          .where("jobOperation.companyId", "=", args.companyId)
+      )
+      .where("job.companyId", "=", args.companyId)
+      .forUpdate()
+      .execute();
+    return trx
+      .updateTable("jobOperation")
+      .set({
+        status: args.status,
+        updatedBy: args.userId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "=", args.id)
+      .where("companyId", "=", args.companyId)
+      .where("status", "in", jobOperationStatus.from(args.status))
+      .returning("id")
+      .executeTakeFirst();
+  });
 }
 
 /** Post an ended event's time to the GL; a skip or failure is the reason, not an error. */
@@ -13245,6 +16642,7 @@ export async function postEndedEvent(
     {
       db: ctx.asSystem.pg,
       companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
     },
     "post-production-event",
@@ -13256,6 +16654,442 @@ export async function postEndedEvent(
     return posting.data.reason ?? "unknown reason";
   }
   return null;
+}
+
+/**
+ * Posts the timers a pause or a cancel stopped, and returns the reasons a
+ * posting was skipped or failed. Batch timers are not stopped there, so each
+ * one with time posts; one stopped within half a second of its start rounds
+ * to none, which posting refuses.
+ */
+export async function postStoppedTimers(
+  ctx: ServiceContext,
+  ended: { id: string; hasTime: boolean }[]
+): Promise<string[]> {
+  const reasons: string[] = [];
+  for (const stopped of ended.filter((event) => event.hasTime)) {
+    const reason = await postEndedEvent(ctx, stopped.id);
+    if (reason) reasons.push(reason);
+  }
+  return reasons;
+}
+
+/**
+ * Posts the events a timer Start or End ended, as the MES does
+ * (`postEndedProductionEvents`): a batch event is left for batch completion,
+ * which slices it per member. The reasons a posting was skipped or failed.
+ */
+export async function postEndedTimerEvents(
+  ctx: ServiceContext,
+  ids: string[]
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const events = await ctx.asSystem.supabase
+    .from("productionEvent")
+    .select("id")
+    .in("id", ids)
+    .eq("companyId", ctx.company.id)
+    .is("jobOperationBatchId", null);
+  if (events.error) {
+    logger.error("Failed to read the events a timer ended", {
+      companyId: ctx.company.id,
+      ids,
+      error: events.error
+    });
+    return ["Failed to read the ended events"];
+  }
+  const reasons: string[] = [];
+  for (const event of events.data) {
+    const reason = await postEndedEvent(ctx, event.id);
+    if (reason) reasons.push(reason);
+  }
+  return reasons;
+}
+
+/**
+ * The refusal of an unconfirmed pause: the timers it would stop, so the caller
+ * can confirm with `stopRunningTimers`.
+ */
+export function pauseStopsTimersRefusal(
+  timers: {
+    type: string | null;
+    jobOperation: { description: string | null } | null;
+    workCenter: { name: string | null } | null;
+  }[]
+): string {
+  const named = timers.map((timer) =>
+    [timer.jobOperation?.description, timer.type, timer.workCenter?.name]
+      .filter(Boolean)
+      .join(", ")
+  );
+  return `Pausing this job will stop its running timers: ${named.join("; ")}. Pause again with stopRunningTimers to confirm.`;
+}
+
+/** The timers running on a job's operations, oldest first: what a pause stops. */
+export async function getJobRunningTimers(
+  client: SupabaseClient<Database>,
+  args: { jobId: string; companyId: string }
+) {
+  return client
+    .from("productionEvent")
+    .select(
+      "id, type, startTime, employeeId, createdBy, jobOperationId, jobOperationBatchId, jobOperation!inner(description, jobId), workCenter(name)"
+    )
+    .eq("jobOperation.jobId", args.jobId)
+    .eq("companyId", args.companyId)
+    .is("endTime", null)
+    .order("startTime")
+    .order("id");
+}
+
+/**
+ * The clients and callbacks the shared timer Start and End
+ * (`@carbon/lib/production/timer`) take, for the caller of `ctx`. The posting
+ * reasons it collects are returned beside the result.
+ */
+export function operationTimerDeps(ctx: ServiceContext) {
+  const postingErrors: string[] = [];
+  const deps: TimerDeps = {
+    client: ctx.asCaller.supabase,
+    serviceRole: ctx.asSystem.supabase,
+    db: () => ctx.asSystem.pg,
+    permitted: (gate) => ctx.can(gate),
+    numberUnit: (args) => numberUnitOnFirstTouch(ctx.asSystem.pg, args),
+    postEnded: async (ids) => {
+      postingErrors.push(...(await postEndedTimerEvents(ctx, ids)));
+    }
+  };
+  return { deps, postingErrors };
+}
+
+/**
+ * What the shared shop-floor writes (`@carbon/lib/production/completion`,
+ * `material-issue`, `step-record`) run with in the ERP: the `issue` posting
+ * in process, where the MES posts it over HTTP.
+ */
+export function floorWriteDeps(ctx: ServiceContext) {
+  const post: PostIssue = (input) =>
+    invokePosting(ctx, "issue", input, inventoryPostings.issueMaterial);
+  return {
+    client: ctx.asCaller.supabase,
+    serviceRole: ctx.asSystem.supabase,
+    db: () => ctx.asSystem.pg,
+    post
+  };
+}
+
+// The shop-floor refusals an API caller branches on; each `_tag`, the shared
+// write's own code, goes out as the error's `code`.
+class UnitRequired extends Refusal("UnitRequired", "rule") {}
+class UnitNotOpen extends Refusal("UnitNotOpen", "rule") {}
+class AbilityRequired extends Refusal("AbilityRequired", "forbidden") {}
+class RuleBlocked extends Refusal("RuleBlocked", "rule") {}
+class OverIssue extends Refusal("OverIssue", "conflict") {}
+class ScansRequired extends Refusal("ScansRequired", "rule") {}
+class OperatorRequired extends Refusal("OperatorRequired", "forbidden") {}
+
+const FLOOR_REFUSALS = {
+  UnitRequired,
+  UnitNotOpen,
+  AbilityRequired,
+  RuleBlocked,
+  OverIssue,
+  ScansRequired
+} as const satisfies Record<FloorRefusalCode, unknown>;
+
+/** A shared shop-floor refusal as the operation's error, named by its code. */
+export function floorError(floor: FloorRefusal): ServiceError {
+  // A caller has no dialog to list blocking rules in: the message names each.
+  const ruleMessages = floor.ruleBlock?.violations
+    .map((violation) => violation.message)
+    .filter(Boolean)
+    .join(" ");
+  const props = {
+    message: ruleMessages || floor.message,
+    cause: floor.cause
+  };
+  return floor.code
+    ? new FLOOR_REFUSALS[floor.code](props)
+    : refusal(floor.category, props);
+}
+
+/** The refusal of a required-scan shortfall (`getRequiredScanShortfall`). */
+export function scanShortfallError(
+  message: string,
+  error: unknown
+): ServiceError {
+  return error
+    ? new InternalFailure({ message, cause: error })
+    : new ScansRequired({ message });
+}
+
+/**
+ * The context a shop-floor write (a timer, a material issue, a completion, a
+ * step record) runs in: the caller's, recording the operator who did the
+ * work. That is the signed-in user, or the active employee an API key names
+ * in `employeeId`. A key acts as its creator, who did not do the work, so a
+ * key that names no one is refused before anything is read, unless
+ * `required` is false (an untracked completion, which a key recorded as its
+ * creator before operators could be named).
+ */
+export async function floorContext(
+  ctx: ServiceContext,
+  employeeId: string | undefined,
+  { required = true }: { required?: boolean } = {}
+): Promise<ServiceContext> {
+  if (ctx.actor.type === "user") {
+    if (employeeId && employeeId !== ctx.actor.userId) {
+      throw new ValidationRefusal({
+        message:
+          "Send employeeId only with an API key: a signed-in operator records as themselves"
+      });
+    }
+    return ctx;
+  }
+  if (!employeeId) {
+    if (!required) return ctx;
+    throw new OperatorRequired({
+      message:
+        "This is recorded against the operator who did it: send their employeeId with the API key, or call with the operator's own sign-in"
+    });
+  }
+  const employee = await Result.tryPromise({
+    try: () =>
+      ctx.asSystem.pg
+        .selectFrom("employee")
+        .select("id")
+        .where("id", "=", employeeId)
+        .where("companyId", "=", ctx.company.id)
+        .where("active", "=", true)
+        .executeTakeFirst(),
+    catch: (error) => error
+  });
+  if (employee.isErr()) {
+    throw new InternalFailure({
+      message: "Failed to read the employee",
+      cause: employee.error
+    });
+  }
+  if (!employee.value) {
+    throw new NotFoundRefusal({
+      message: "No active employee of this company has that employeeId"
+    });
+  }
+  return ctx.recordedAs(employeeId);
+}
+
+/**
+ * Queues a completed unit's label at the work center's printer, when its
+ * printer assignment has auto-print on (`printOperationLabel` decides
+ * whether the label prints).
+ */
+function operationLabelDeps(ctx: ServiceContext): OperationLabelDeps {
+  const serviceRole = ctx.asSystem.supabase;
+  return {
+    serviceRole,
+    queuePrint: async ({ trackedEntityId, locationId, workCenterId }) => {
+      const config = await getCachedPrinterConfig(
+        serviceRole,
+        ctx.company.id,
+        locationId,
+        "workCenter",
+        workCenterId
+      );
+      if (!(config?.autoPrint ?? true)) return;
+      await trigger("print-job", {
+        sourceDocument: "Job",
+        sourceDocumentId: trackedEntityId,
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        locationId,
+        workCenterId
+      });
+    }
+  };
+}
+
+type OperationStatus = Parameters<typeof jobOperationStatus.refusal>[0];
+
+/**
+ * `completeOperation` for a serial or batch tracked item, in the operator's
+ * context (`floorContext`): the MES station's checks and posting
+ * (`@carbon/lib/production/completion`), its label print, then this app's
+ * finish.
+ */
+export async function completeTrackedOperation(
+  ctx: ServiceContext,
+  args: {
+    operation: { id: string; jobId: string; status: OperationStatus };
+    trackingType: "Serial" | "Batch";
+    trackedEntityId?: string;
+    quantity: number;
+    notes?: string;
+    setupProductionEventId?: string;
+    laborProductionEventId?: string;
+    machineProductionEventId?: string;
+  }
+) {
+  if (args.trackingType === "Serial" && args.quantity !== 1) {
+    throw new ValidationRefusal({
+      message:
+        "A serial item is completed one unit at a time: send quantity 1 with the unit's trackedEntityId"
+    });
+  }
+
+  const deps = floorWriteDeps(ctx);
+  const checked = await completion.checkCompletion(deps.serviceRole, {
+    companyId: ctx.company.id,
+    userId: ctx.auditUserId,
+    jobOperationId: args.operation.id,
+    quantity: args.quantity,
+    trackingType: args.trackingType,
+    trackedEntityId: args.trackedEntityId,
+    productionEventIds: [
+      args.setupProductionEventId,
+      args.laborProductionEventId,
+      args.machineProductionEventId
+    ].filter((id): id is string => Boolean(id))
+  });
+  if (!checked.ok) throw floorError(checked);
+  if (!checked.trackingType || !checked.trackedEntityId) {
+    throw new UnitRequired({ message: "Name the unit or batch to complete" });
+  }
+
+  const labels = operationLabelDeps(ctx);
+  const posted = await completion.postTrackedCompletion(
+    {
+      post: deps.post,
+      printLabel: ({ trackedEntityId, operation }) =>
+        printOperationLabel(labels, {
+          trackedEntityId,
+          jobOperationId: operation.id,
+          jobMakeMethodId: operation.jobMakeMethodId,
+          workCenterId: operation.workCenterId ?? undefined,
+          companyId: ctx.company.id
+        }),
+      // A refusal here throws on to the operation: the quantity is recorded.
+      finish: async () => ({
+        ok: true,
+        warning: (await finishCompletedOperation(ctx, args.operation)).warning
+      })
+    },
+    {
+      ...checked,
+      trackingType: checked.trackingType,
+      trackedEntityId: checked.trackedEntityId
+    },
+    {
+      quantity: args.quantity,
+      notes: args.notes,
+      setupProductionEventId: args.setupProductionEventId,
+      laborProductionEventId: args.laborProductionEventId,
+      machineProductionEventId: args.machineProductionEventId
+    }
+  );
+  if (!posted.ok) throw floorError(posted);
+  return {
+    operationId: args.operation.id,
+    done: posted.done,
+    warning: posted.warning,
+    trackedEntityId: checked.trackedEntityId
+  };
+}
+
+/**
+ * Sets a job operation Done once its quantity is recorded, which completes
+ * the job when it was the last operation; refused (thrown) when it cannot be
+ * set Done. Then posts its ended production events to the GL and returns the
+ * picked material it did not consume; a failure there is the `warning`.
+ */
+export async function finishCompletedOperation(
+  ctx: ServiceContext,
+  operation: { id: string; jobId: string; status: OperationStatus }
+): Promise<{ warning: string | null }> {
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const operationId = operation.id;
+
+  const finished = await Result.tryPromise({
+    try: () =>
+      setJobOperationStatusLocked(ctx.asSystem.pg, {
+        companyId,
+        userId,
+        id: operationId,
+        status: "Done"
+      }),
+    catch: (error) => error
+  });
+  if (finished.isErr()) {
+    throw new InternalFailure({
+      message:
+        "The quantity is recorded, but the operation could not be finished",
+      cause: finished.error
+    });
+  }
+  if (!finished.value) {
+    throw new RuleRefusal({
+      message: `The quantity is recorded, but the operation could not be finished: ${jobOperationStatus.refusal(operation.status, "Done")}`
+    });
+  }
+
+  const warnings: string[] = [];
+  const unposted = await ctx.asSystem.supabase
+    .from("productionEvent")
+    .select("id")
+    .eq("jobOperationId", operationId)
+    .eq("companyId", companyId)
+    .not("endTime", "is", null)
+    .eq("postedToGL", false);
+  const postingFailures = unposted.error
+    ? [unposted.error.message]
+    : (
+        await async.map(unposted.data, (event) => postEndedEvent(ctx, event.id))
+      ).filter((reason) => reason !== null);
+  if (postingFailures.length > 0) {
+    logger.error("Posting an operation's production events failed", {
+      companyId,
+      operationId,
+      failures: postingFailures
+    });
+    warnings.push("its time was not posted to the GL");
+  }
+
+  const sweep = await returnPickedRemaindersForOperation(
+    ctx.asSystem.supabase,
+    ctx.asSystem.pg,
+    { jobOperationId: operationId, userId, companyId }
+  );
+  if (sweep.error) {
+    logger.error("Returning picked material failed after an operation", {
+      companyId,
+      operationId,
+      error: sweep.error
+    });
+    warnings.push("its picked material was not returned");
+  }
+
+  await raiseMoment("production.jobOperationCompleted", {
+    outputs: {
+      job: { id: operation.jobId },
+      jobOperation: { id: operationId },
+      completedBy: { id: userId }
+    },
+    companyId,
+    actorId: userId
+  });
+  trackWorkEvent("job_operation_finished", {
+    companyId,
+    userId,
+    jobOperationId: operationId,
+    jobId: operation.jobId
+  });
+
+  return {
+    warning:
+      warnings.length > 0
+        ? `The operation is done, but ${warnings.join(" and ")}.`
+        : null
+  };
 }
 
 type OwnedTable =
@@ -13280,7 +17114,7 @@ type OwnedTable =
 export async function requireOwnRecords(
   ctx: ServiceContext,
   records: [table: OwnedTable, id: string | null | undefined, label: string][]
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const checks = await Promise.all(
     records
       .filter(([, id]) => id)
@@ -13292,18 +17126,16 @@ export async function requireOwnRecords(
           .eq("companyId", ctx.company.id)
           .maybeSingle();
         if (row.error) {
-          return ctx.error(
-            "internal",
-            `Failed to verify the ${label}`,
-            row.error
-          );
+          return new InternalFailure({
+            message: `Failed to verify the ${label}`,
+            cause: row.error
+          });
         }
         return row.data
           ? null
-          : ctx.error(
-              "notFound",
-              `The ${label} could not be found. It may have been deleted, or it belongs to another company.`
-            );
+          : new NotFoundRefusal({
+              message: `The ${label} could not be found. It may have been deleted, or it belongs to another company.`
+            });
       })
   );
   return checks.find((check) => check !== null) ?? null;
@@ -13322,10 +17154,13 @@ export async function readUnlockedJobs(ctx: ServiceContext, ids: string[]) {
     .in("id", ids)
     .eq("companyId", ctx.company.id);
   if (jobs.error) {
-    return ctx.error("internal", "Failed to read the jobs", jobs.error);
+    return new InternalFailure({
+      message: "Failed to read the jobs",
+      cause: jobs.error
+    });
   }
   if (jobs.data.some((job) => isJobLocked(job.status))) {
-    return ctx.error("rule", JOB_LOCKED_MESSAGE);
+    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
   }
   return jobs.data;
 }
@@ -13346,9 +17181,9 @@ export async function jobChargeNumberRefusal(
     consumeToProject?: boolean;
     receiveToProjectStock?: boolean;
   }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const refusal = await chargeNumberError(client, ctx.company.id, job);
-  return refusal ? ctx.error("validation", refusal.message) : null;
+  return refusal ? new ValidationRefusal({ message: refusal.message }) : null;
 }
 
 /**
@@ -13369,7 +17204,7 @@ export async function jobBudgetCheck(
     projectElementId?: string | null;
     consumeToProject?: boolean;
   }
-): Promise<{ refusal: CarbonError | null; note: string }> {
+): Promise<{ refusal: ServiceError | null; note: string }> {
   if (!job.consumeToProject || !job.projectId) {
     return { refusal: null, note: "" };
   }
@@ -13407,7 +17242,10 @@ export async function jobBudgetCheck(
     ]
   });
   if (budget.status === "block") {
-    return { refusal: ctx.error("conflict", budget.message), note: "" };
+    return {
+      refusal: new ConflictRefusal({ message: budget.message }),
+      note: ""
+    };
   }
   return {
     refusal: null,
@@ -13475,12 +17313,223 @@ export async function requireJob(ctx: ServiceContext, jobId: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (job.error)
-    return ctx.error("internal", "Failed to read the job", job.error);
-  if (!job.data) return ctx.error("notFound", "Job not found");
+    return new InternalFailure({
+      message: "Failed to read the job",
+      cause: job.error
+    });
+  if (!job.data) return new NotFoundRefusal({ message: "Job not found" });
   if (isJobLocked(job.data.status)) {
-    return ctx.error("rule", JOB_LOCKED_MESSAGE);
+    return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
   }
   return job.data;
+}
+
+type ReplacedRows = "all" | string[];
+
+/**
+ * The make methods whose operations and materials Get Method deletes. A
+ * replaced bill of process deletes the operations of the target (every
+ * operation of a job); a replaced bill of material deletes the materials and,
+ * through them, every sub-assembly method below with its operations.
+ */
+function rowsReplacedByGetMethod(
+  methods: { id: string; parentId: string | null }[],
+  jobMakeMethodId: string | undefined,
+  parts: { billOfMaterial: boolean; billOfProcess: boolean }
+): { operations: ReplacedRows; materials: ReplacedRows } {
+  const below = (roots: string[]) => {
+    const found = new Set<string>();
+    let level = roots;
+    while (level.length > 0) {
+      const parents = new Set(level);
+      level = methods
+        .filter(
+          (m) => m.parentId && parents.has(m.parentId) && !found.has(m.id)
+        )
+        .map((m) => m.id);
+      for (const id of level) found.add(id);
+    }
+    return [...found];
+  };
+
+  if (!jobMakeMethodId) {
+    const subAssemblies = methods.filter((m) => m.parentId).map((m) => m.id);
+    return {
+      operations: parts.billOfProcess
+        ? "all"
+        : parts.billOfMaterial
+          ? subAssemblies
+          : [],
+      materials: parts.billOfMaterial ? "all" : []
+    };
+  }
+  const descendants = parts.billOfMaterial ? below([jobMakeMethodId]) : [];
+  return {
+    operations: [
+      ...(parts.billOfProcess ? [jobMakeMethodId] : []),
+      ...descendants
+    ],
+    materials: parts.billOfMaterial ? [jobMakeMethodId, ...descendants] : []
+  };
+}
+
+type MethodReplacementScope = { jobIds: string[]; jobMakeMethodId?: string };
+type ReplacedParts = { billOfMaterial: boolean; billOfProcess: boolean };
+
+/**
+ * Why Get Method cannot replace a job's method, or null: the operations it
+ * would delete have production or a supplier invoice recorded against them,
+ * or the materials it would delete are on a picking list or already issued.
+ * `jobMakeMethodId` narrows the check to that method and the sub-assemblies
+ * below it. With `lock`, inside the replace's own transaction, the rows it
+ * deletes are locked first: recording production on an operation takes a lock
+ * on its row, so nothing recorded after the check can be deleted with it.
+ */
+async function methodReplacementBlocker(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  scope: MethodReplacementScope,
+  parts: ReplacedParts,
+  { lock = false }: { lock?: boolean } = {}
+): Promise<string | null> {
+  if (scope.jobIds.length === 0) return null;
+  if (!parts.billOfMaterial && !parts.billOfProcess) return null;
+
+  const methods = await db
+    .selectFrom("jobMakeMethod")
+    .leftJoin("jobMaterial", (join) =>
+      join
+        .onRef("jobMaterial.id", "=", "jobMakeMethod.parentMaterialId")
+        .on("jobMaterial.companyId", "=", companyId)
+    )
+    .select(["jobMakeMethod.id", "jobMaterial.jobMakeMethodId as parentId"])
+    .where("jobMakeMethod.jobId", "in", scope.jobIds)
+    .where("jobMakeMethod.companyId", "=", companyId)
+    .execute();
+  const { operations, materials } = rowsReplacedByGetMethod(
+    methods,
+    scope.jobMakeMethodId,
+    parts
+  );
+
+  const replacedOperations = () => {
+    const query = db
+      .selectFrom("jobOperation")
+      .select("jobOperation.id")
+      .where("jobOperation.companyId", "=", companyId)
+      .where("jobOperation.jobId", "in", scope.jobIds);
+    return operations === "all"
+      ? query
+      : query.where("jobOperation.jobMakeMethodId", "in", operations);
+  };
+  const replacedMaterials = () => {
+    const query = db
+      .selectFrom("jobMaterial")
+      .select("jobMaterial.id")
+      .where("jobMaterial.companyId", "=", companyId)
+      .where("jobMaterial.jobId", "in", scope.jobIds);
+    return materials === "all"
+      ? query
+      : query.where("jobMaterial.jobMakeMethodId", "in", materials);
+  };
+  const checksOperations = operations === "all" || operations.length > 0;
+  const checksMaterials = materials === "all" || materials.length > 0;
+  if (lock) {
+    if (checksOperations) await replacedOperations().forUpdate().execute();
+    if (checksMaterials) await replacedMaterials().forUpdate().execute();
+  }
+
+  const [events, quantities, invoiceLines, pickLines, issued] =
+    await Promise.all([
+      checksOperations
+        ? db
+            .selectFrom("productionEvent")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("jobOperationId", "in", replacedOperations())
+            .limit(1)
+            .execute()
+        : [],
+      checksOperations
+        ? db
+            .selectFrom("productionQuantity")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("jobOperationId", "in", replacedOperations())
+            .limit(1)
+            .execute()
+        : [],
+      checksOperations
+        ? db
+            .selectFrom("purchaseInvoiceLine")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("jobOperationId", "in", replacedOperations())
+            .limit(1)
+            .execute()
+        : [],
+      checksMaterials
+        ? db
+            .selectFrom("pickingListLine")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("jobMaterialId", "in", replacedMaterials())
+            .limit(1)
+            .execute()
+        : [],
+      checksMaterials
+        ? db
+            .selectFrom("jobMaterial")
+            .select("id")
+            .where("companyId", "=", companyId)
+            .where("id", "in", replacedMaterials())
+            .where("quantityIssued", ">", 0)
+            .limit(1)
+            .execute()
+        : []
+    ]);
+
+  if (events.length > 0 || quantities.length > 0) {
+    return "Production has been recorded on this job, so its method cannot be replaced";
+  }
+  if (invoiceLines.length > 0) {
+    return "A supplier has invoiced an operation on this job, so its method cannot be replaced";
+  }
+  if (pickLines.length > 0) {
+    return "This job has a picking list, so its bill of material cannot be replaced";
+  }
+  if (issued.length > 0) {
+    return "Material has been issued to this job, so its bill of material cannot be replaced";
+  }
+  return null;
+}
+
+/** The check before Get Method runs, as a refusal the caller can show. */
+export async function jobMethodReplacementRefusal(
+  ctx: ServiceContext,
+  scope: MethodReplacementScope,
+  parts: ReplacedParts
+): Promise<ServiceError | null> {
+  const message = await methodReplacementBlocker(
+    ctx.asSystem.pg,
+    ctx.company.id,
+    scope,
+    parts
+  );
+  return message ? new RuleRefusal({ message: message }) : null;
+}
+
+/** The same check inside Get Method's transaction, under its row locks. */
+async function refuseMethodReplacement(
+  trx: Kysely<KyselyDatabase>,
+  companyId: string,
+  scope: MethodReplacementScope,
+  parts: ReplacedParts
+): Promise<void> {
+  const message = await methodReplacementBlocker(trx, companyId, scope, parts, {
+    lock: true
+  });
+  if (message) throw new ValidationRefusal({ message: message });
 }
 
 /**
@@ -13491,7 +17540,7 @@ export async function recalculateJob(
   ctx: ServiceContext,
   jobId: string,
   { requirements = true }: { requirements?: boolean } = {}
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const params = { companyId: ctx.company.id, userId: ctx.auditUserId };
   const [quantities, dependencies] = await Promise.all([
     requirements
@@ -13510,18 +17559,16 @@ export async function recalculateJob(
     )
   ]);
   if (quantities?.error) {
-    return ctx.error(
-      "internal",
-      "Failed to calculate job quantities",
-      quantities.error
-    );
+    return new InternalFailure({
+      message: "Failed to calculate job quantities",
+      cause: quantities.error
+    });
   }
   if (dependencies?.error) {
-    return ctx.error(
-      "internal",
-      "Failed to recalculate job operation dependencies",
-      dependencies.error
-    );
+    return new InternalFailure({
+      message: "Failed to recalculate job operation dependencies",
+      cause: dependencies.error
+    });
   }
   return null;
 }
@@ -13534,7 +17581,7 @@ export async function requireJobChildren(
     jobMakeMethodId,
     jobOperationId
   }: { jobMakeMethodId?: string; jobOperationId?: string }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const system = ctx.asSystem.supabase;
   const [method, operation] = await Promise.all([
     jobMakeMethodId
@@ -13557,11 +17604,15 @@ export async function requireJobChildren(
       : null
   ]);
   const failed = method?.error ?? operation?.error;
-  if (failed) return ctx.error("internal", "Failed to read the job", failed);
+  if (failed)
+    return new InternalFailure({
+      message: "Failed to read the job",
+      cause: failed
+    });
   if (method && !method.data)
-    return ctx.error("notFound", "Make method not found");
+    return new NotFoundRefusal({ message: "Make method not found" });
   if (operation && !operation.data) {
-    return ctx.error("notFound", "Operation not found");
+    return new NotFoundRefusal({ message: "Operation not found" });
   }
   return null;
 }
@@ -13574,7 +17625,7 @@ export async function recalculateMaterialMethod(
     jobMakeMethodId,
     dependencies
   }: { jobId: string; jobMakeMethodId: string; dependencies: boolean }
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const params = { companyId: ctx.company.id, userId: ctx.auditUserId };
   const [requirements, dependencyResult] = await Promise.all([
     recalculateJobMakeMethodRequirements(
@@ -13594,18 +17645,16 @@ export async function recalculateMaterialMethod(
       : null
   ]);
   if (requirements.error) {
-    return ctx.error(
-      "internal",
-      "Failed to recalculate job make method requirements",
-      requirements.error
-    );
+    return new InternalFailure({
+      message: "Failed to recalculate job make method requirements",
+      cause: requirements.error
+    });
   }
   if (dependencyResult?.error) {
-    return ctx.error(
-      "internal",
-      "Failed to recalculate job operation dependencies",
-      dependencyResult.error
-    );
+    return new InternalFailure({
+      message: "Failed to recalculate job operation dependencies",
+      cause: dependencyResult.error
+    });
   }
   return null;
 }
@@ -13628,7 +17677,7 @@ type BoardReferenceTable =
 export async function requireBoardReferences(
   ctx: ServiceContext,
   refs: Partial<Record<BoardReferenceTable, (string | null | undefined)[]>>
-): Promise<CarbonError | null> {
+): Promise<ServiceError | null> {
   const checks = await Promise.all(
     (Object.entries(refs) as [BoardReferenceTable, unknown[]][]).map(
       async ([table, values]) => {
@@ -13658,7 +17707,7 @@ export async function requireBoardReferences(
     companyId: ctx.company.id,
     refs
   });
-  return ctx.error("notFound", "Not found");
+  return new NotFoundRefusal({ message: "Not found" });
 }
 
 /** Tell the scheduler once per work center; with none, once, unscoped. */
@@ -13707,11 +17756,11 @@ export async function catchInternal<T>(
   ctx: ServiceContext,
   message: string,
   write: () => Promise<T>
-): Promise<T | CarbonError<"internal">> {
+): Promise<T | InternalFailure> {
   try {
     return await write();
   } catch (err) {
-    return ctx.error("internal", message, err);
+    return new InternalFailure({ message: message, cause: err });
   }
 }
 
@@ -13728,11 +17777,16 @@ export async function readPlanningJob(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (target.error || !target.data) {
-    return ctx.error("notFound", "Job not found", target.error);
+    return new NotFoundRefusal({
+      message: "Job not found",
+      cause: target.error
+    });
   }
   // The drawer lists one location's jobs.
   if (target.data.locationId !== locationId) {
-    return ctx.error("conflict", "This job is for another location.");
+    return new ConflictRefusal({
+      message: "This job is for another location."
+    });
   }
   return target.data;
 }
@@ -13748,18 +17802,16 @@ export function changedPlanningActions(
   verb: "dismiss" | "reopen" | "assign"
 ) {
   if (result.error) {
-    return ctx.error(
-      "internal",
-      `Failed to ${verb} planning actions`,
-      result.error
-    );
+    return new InternalFailure({
+      message: `Failed to ${verb} planning actions`,
+      cause: result.error
+    });
   }
   const changed = result.data?.length ?? 0;
   if (changed === 0) {
-    return ctx.error(
-      "conflict",
-      `Nothing to ${verb} — these actions changed since the page loaded`
-    );
+    return new ConflictRefusal({
+      message: `Nothing to ${verb} — these actions changed since the page loaded`
+    });
   }
   return { changed, requested };
 }
@@ -13777,15 +17829,15 @@ export async function readInstructionModel(ctx: ServiceContext, id: string) {
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (instruction.error) {
-    return ctx.error(
-      "internal",
-      "Failed to read the instruction",
-      instruction.error
-    );
+    return new InternalFailure({
+      message: "Failed to read the instruction",
+      cause: instruction.error
+    });
   }
-  if (!instruction.data) return ctx.error("notFound", "Instruction not found");
+  if (!instruction.data)
+    return new NotFoundRefusal({ message: "Instruction not found" });
   if (!instruction.data.modelUploadId) {
-    return ctx.error("rule", "This instruction has no model");
+    return new RuleRefusal({ message: "This instruction has no model" });
   }
   return {
     modelUploadId: instruction.data.modelUploadId,
@@ -13795,10 +17847,9 @@ export async function readInstructionModel(ctx: ServiceContext, id: string) {
 
 /** The geometry service is down: no conversion or planning can start. */
 export const geometryServiceDown = (ctx: ServiceContext, work: string) =>
-  ctx.error(
-    "unavailable",
-    `The geometry service is unavailable — ${work} can't run right now.`
-  );
+  new UnavailableRefusal({
+    message: `The geometry service is unavailable — ${work} can't run right now.`
+  });
 
 /**
  * Start motion planning for a model: the job row first, so the page shows
@@ -13810,8 +17861,8 @@ export async function startAssemblyPlan(
   modelUploadId: string,
   options: { reMotionFor?: string; reDetectUnits?: boolean } = {}
 ) {
-  // The service role: the INSERT needs production_create, and the operations
-  // that start a plan require only update. Every caller read the model under
+  // The service role: the INSERT needs Create on Assemblies, and the
+  // operations that start a plan require only Edit. Every caller read the model under
   // the company, and the row is written to it.
   const created = await createAssemblyPlanJob(ctx.asSystem.supabase, {
     modelUploadId,
@@ -13860,6 +17911,46 @@ export const closeJobInput = z.object({
  * `loadJobProjectCharge`) and its completion sweeps it, so its project rows
  * stay in the residual.
  */
+/**
+ * A `rule` refusal while a job has outside processing still to receive: a
+ * line of an outside processing order To Receive that is not received
+ * complete. The close writes the job's WIP off once and a receipt after it is
+ * refused, so the supplier's cost would never reach the job. Stopping the
+ * line's receiving releases it.
+ */
+export async function outsideProcessingToReceiveRefusal(
+  ctx: ServiceContext,
+  jobId: string
+): Promise<ServiceError | null> {
+  const companyId = ctx.company.id;
+  const orders = await ctx.asSystem.pg
+    .selectFrom(
+      sql<{
+        purchaseOrderLineId: string;
+      }>`job_receipt_line_references(${companyId}, ${jobId})`.as("ref")
+    )
+    .innerJoin("purchaseOrderLine as pol", (join) =>
+      join.onRef("pol.id", "=", "ref.purchaseOrderLineId")
+    )
+    .innerJoin("purchaseOrder as po", (join) =>
+      join
+        .onRef("po.id", "=", "pol.purchaseOrderId")
+        .onRef("po.companyId", "=", "pol.companyId")
+    )
+    .select("po.purchaseOrderId")
+    .distinct()
+    .where("pol.companyId", "=", companyId)
+    .where("pol.receivedComplete", "=", false)
+    .where("po.purchaseOrderType", "=", "Outside Processing")
+    .where("po.status", "in", ["To Receive", "To Receive and Invoice"])
+    .orderBy("po.purchaseOrderId")
+    .execute();
+  if (orders.length === 0) return null;
+  return new RuleRefusal({
+    message: `Outside processing on ${orders.map((order) => order.purchaseOrderId).join(", ")} is still to receive. Receive it, or stop receiving the line, before closing the job.`
+  });
+}
+
 export async function closeJob(
   ctx: ServiceContext,
   raw: z.input<typeof closeJobInput>
@@ -13868,23 +17959,13 @@ export async function closeJob(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
-  const today = datetime
-    .today(await getCompanyTimeZone(db, companyId))
-    .toString();
-
-  const companyRecord = await single(
+  // The status is read again inside the transaction, where FOR SHARE holds.
+  const { timeZone, accountDefaults, dimensions } = await readPostingContext(
     db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
+    companyId,
+    ["ItemPostingGroup", "Item", "Location"]
   );
-
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-
-  const accountDefaults = await getDefaultPostingGroup(db, companyId);
-  if (accountDefaults?.error || !accountDefaults?.data) {
-    throw new Error("Error getting account defaults");
-  }
+  const today = datetime.today(timeZone).toString();
 
   await db.transaction().execute(async (trx) => {
     // Provisional before the company's accounting cutover, Posted after it.
@@ -13905,53 +17986,21 @@ export async function closeJob(
       .executeTakeFirstOrThrow();
     const keepsWip = !job.consumeToProject && Boolean(job.fixedAssetId);
 
-    const wipBalance = await trx
-      .selectFrom("journalLine")
-      .innerJoin("journal", "journal.id", "journalLine.journalId")
-      .select((eb) => eb.fn.sum("journalLine.amount").as("balance"))
-      .where(
-        "journalLine.accountId",
-        "=",
-        accountDefaults.data!.workInProgressAccount
-      )
-      .where("journalLine.documentId", "=", jobId)
-      .where("journal.companyId", "=", companyId)
-      .where("journal.status", "in", [...DOCUMENT_JOURNAL_STATUSES])
-      .$if(!keepsWip, (qb) =>
-        qb.where((eb) =>
-          eb.not(
-            eb.exists(
-              eb
-                .selectFrom("projectLedger")
-                .select("projectLedger.id")
-                .whereRef("projectLedger.journalLineId", "=", "journalLine.id")
-                .where("projectLedger.companyId", "=", companyId)
-            )
-          )
-        )
-      )
-      .executeTakeFirst();
+    const wipBalance = await rpcValue(trx, "job_wip_balance", {
+      p_job_id: jobId,
+      p_company_id: companyId,
+      p_exclude_project_lines: !keepsWip
+    });
 
-    const remainingWip = Number(wipBalance?.balance ?? 0);
+    const remainingWip = wipBalance.data ?? 0;
 
     if (Math.abs(remainingWip) < 0.01) return;
 
-    // Resolve the item dimensions so the WIP variance lines are attributable
-    // to the finished good (mirrors the WIP lines posted during completion).
-    const companyGroupId = companyRecord.data.companyGroupId;
-    const dimensionMap = new Map<string, string>();
-    if (companyGroupId) {
-      const dimensions = await trx
-        .selectFrom("dimension")
-        .select(["id", "entityType"])
-        .where("companyGroupId", "=", companyGroupId)
-        .where("active", "=", true)
-        .where("entityType", "in", ["ItemPostingGroup", "Item", "Location"])
-        .execute();
-      for (const dim of dimensions) {
-        if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-      }
-    }
+    // The item dimensions make the WIP variance lines attributable to the
+    // finished good (mirrors the WIP lines posted during completion).
+    const dimensionMap = new Map<string, string>(
+      dimensions.map((dim) => [dim.entityType, dim.id])
+    );
 
     const finishedItemCost = job.itemId
       ? await trx
@@ -13966,7 +18015,7 @@ export async function closeJob(
 
     const journalLineInserts = [
       {
-        accountId: accountDefaults.data!.materialVarianceAccount,
+        accountId: accountDefaults.materialVarianceAccount,
         description: "Production Variance",
         // Signed: a positive residual debits variance / credits WIP; a
         // negative (over-credited) residual reverses — always zeroing WIP.
@@ -13979,7 +18028,7 @@ export async function closeJob(
         companyId
       },
       {
-        accountId: accountDefaults.data!.workInProgressAccount,
+        accountId: accountDefaults.workInProgressAccount,
         description: "WIP Account",
         amount: round(credit("asset", remainingWip)),
         quantity: 0,
@@ -14080,6 +18129,24 @@ export async function closeJob(
 
   return { success: true };
 }
+/**
+ * One number from the company's Batch Number sequence, or none when the
+ * company has no such row (an old backup restored): the lot stays unnumbered.
+ */
+async function nextCompanyBatchNumber(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string
+): Promise<string[]> {
+  const row = await trx
+    .selectFrom("sequence")
+    .select("id")
+    .where("table", "=", "batchNumber")
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!row) return [];
+  return [await getNextSequence(trx, "batchNumber", companyId)];
+}
+
 export const assignSerialNumbersInput = z.object({
   jobId: z.string(),
   // The moment calling: it numbers only when the item's timing names it.
@@ -14090,8 +18157,9 @@ export const assignSerialNumbersInput = z.object({
  * Assigns configured serial numbers to a job's tracked entities, at creation or
  * release.
  *
- * Run (best-effort) by `assignJobSerialNumbers` only when the job's item has an
- * `itemSerialSequence`. It numbers only when the item's serial number timing
+ * Run (best-effort) by `assignJobSerialNumbers` when the job's item has an
+ * `itemSerialSequence`, or is Batch-tracked: a Batch item with no sequence
+ * takes the company's `batchNumber` sequence. It numbers only when the item's serial number timing
  * (its own, else the company's) is `at`; a Batch lot is always numbered at
  * creation, since the timing is for serial units. For a Batch item it stamps one number on the single
  * whole-quantity seed entity; for a Serial item it splits the seed into N
@@ -14101,7 +18169,7 @@ export const assignSerialNumbersInput = z.object({
  * Idempotent: it no-ops when the seed is already numbered or already split.
  */
 export const assignSerialNumbersPermission = {
-  update: "production"
+  "production.jobs": "Edit"
 } satisfies PermissionRule<z.output<typeof assignSerialNumbersInput>>;
 
 export async function assignSerialNumbers(
@@ -14120,7 +18188,7 @@ export async function assignSerialNumbers(
       .where("id", "=", jobId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!job) throw new NotFoundError(`Job ${jobId} not found`);
+    if (!job) throw new NotFoundRefusal({ message: `Job ${jobId} not found` });
 
     // 2. Only serial/batch tracked items carry serial numbers
     const item = await trx
@@ -14141,7 +18209,7 @@ export async function assignSerialNumbers(
       .where("itemId", "=", job.itemId)
       .where("companyId", "=", companyId)
       .executeTakeFirst();
-    if (!sequence) return { assigned: 0 };
+    if (!sequence && trackingType !== "Batch") return { assigned: 0 };
 
     // 3b. Only at the moment the item's timing names. A Batch lot is numbered
     //     at creation: the completion numbers serial units only.
@@ -14151,7 +18219,7 @@ export async function assignSerialNumbers(
         : await resolveSerialNumberTiming(
             trx,
             companyId,
-            sequence.serialNumberTiming
+            sequence?.serialNumberTiming ?? null
           );
     if (timing !== at) return { assigned: 0 };
 
@@ -14183,7 +18251,8 @@ export async function assignSerialNumbers(
       .where(sql<boolean>`attributes->>'Job Material' IS NULL`)
       .where(sql<boolean>`attributes->>'Split Entity ID' IS NULL`)
       .where(sql<boolean>`attributes->>'Split From Entity ID' IS NULL`)
-      .orderBy("createdAt", "asc")
+      .orderBy("id")
+      // Use the receipt's lock order when the job already has several units.
       // Lock the seed row for the duration of the transaction so concurrent
       // runs for the same job serialize here: the second waits, then sees
       // the readableId the first assigned and no-ops the idempotency guard
@@ -14201,14 +18270,32 @@ export async function assignSerialNumbers(
       trackingType === "Batch" ? 1 : Math.round(Number(job.quantity));
     if (count < 1) return { assigned: 0 };
 
+    // The issue identifies the seed itself. Splitting it would leave its
+    // children outside that hold. Read after acquiring the row lock so a
+    // concurrent Quality decision is visible before any numbers are drawn.
+    if (
+      trackingType === "Serial" &&
+      (count > 1 || Number(seed.quantity) !== 1)
+    ) {
+      const hold = await trx
+        .selectFrom("unitQualityHold")
+        .select("issueId")
+        .where("companyId", "=", companyId)
+        .where("trackedEntityId", "=", seed.id)
+        .executeTakeFirst();
+      if (hold) return { assigned: 0 };
+    }
+
     // 7. Atomically reserve + format the next `count` serial numbers.
-    const serials = await getNextSerialNumbers(trx, {
-      itemId: job.itemId,
-      companyId,
-      count,
-      locationCode,
-      locationName
-    });
+    const serials = sequence
+      ? await getNextSerialNumbers(trx, {
+          itemId: job.itemId,
+          companyId,
+          count,
+          locationCode,
+          locationName
+        })
+      : await nextCompanyBatchNumber(trx, companyId);
     if (serials.length === 0) return { assigned: 0 };
 
     // 8. Assign. Batch keeps the single whole-quantity seed; Serial splits it
@@ -14258,7 +18345,7 @@ export async function assignSerialNumbers(
   });
 }
 
-const sandboxLogger = getLogger("erp", "configuration-rule");
+const sandboxLogger = getLogger("erp", "production", "configuration-rule");
 
 /**
  * A stored configuration rule is the TypeScript body of `configure(params)`. It is
@@ -14276,9 +18363,7 @@ export async function importTypeScript(code: string): Promise<{
   try {
     javascript = transpileRule(code);
   } catch (error) {
-    sandboxLogger.error("configuration rule does not compile", {
-      error: String(error)
-    });
+    sandboxLogger.error("A configuration rule does not compile", { error });
   }
 
   return {
@@ -14287,15 +18372,13 @@ export async function importTypeScript(code: string): Promise<{
       try {
         return (await runConfigurationRule(javascript, params)) as T | null;
       } catch (error) {
-        sandboxLogger.error("configuration rule failed", {
-          error: String(error)
-        });
+        sandboxLogger.error("A configuration rule failed", { error });
         return null;
       }
     }
   };
 }
-const getMethodLogger = getLogger("erp", "get-method");
+const getMethodLogger = getLogger("erp", "production", "get-method");
 
 /**
  * An operation-step `description` as a tiptap doc for a jsonb column. The
@@ -14384,27 +18467,56 @@ async function copyStepSlides(
   }
 }
 
+type OperationTarget = "job" | "method" | "quote";
+
+type OperationChildRow<
+  T extends OperationTarget,
+  Kind extends "Parameter" | "Step" | "Tool" | "ToolStep"
+> = Insertable<KyselyDatabase[`${T}Operation${Kind}`]>;
+
 /** The parameters, steps and tools of every operation of one method level,
  *  collected by a get-method flow and written by insertOperationChildren. */
-type OperationChildren = {
-  parameters: Record<string, unknown>[];
+type OperationChildren<T extends OperationTarget> = {
+  parameters: OperationChildRow<T, "Parameter">[];
   // `row` carries its operationId; the copy gives it a new id.
   steps: {
     sourceStepId: string | null | undefined;
-    row: Record<string, unknown>;
+    row: OperationChildRow<T, "Step"> & { operationId: string };
   }[];
   // `sourceStepIds` are the source tool's step links, remapped onto the copy.
   tools: {
-    row: Record<string, unknown>;
+    row: OperationChildRow<T, "Tool"> & { operationId: string };
     sourceStepIds: Array<string | null> | null;
   }[];
 };
 
-const newOperationChildren = (): OperationChildren => ({
+const newOperationChildren = <
+  T extends OperationTarget
+>(): OperationChildren<T> => ({
   parameters: [],
   steps: [],
   tools: []
 });
+
+const operationToolStepRow: {
+  [T in OperationTarget]: (
+    toolId: string,
+    stepId: string
+  ) => OperationChildRow<T, "ToolStep">;
+} = {
+  job: (toolId, stepId) => ({
+    jobOperationToolId: toolId,
+    jobOperationStepId: stepId
+  }),
+  method: (toolId, stepId) => ({
+    methodOperationToolId: toolId,
+    methodOperationStepId: stepId
+  }),
+  quote: (toolId, stepId) => ({
+    quoteOperationToolId: toolId,
+    quoteOperationStepId: stepId
+  })
+};
 
 // The id() prefixes of the step and tool tables (their column defaults).
 const STEP_ID_PREFIX = { job: null, method: null, quote: "qoa" } as const;
@@ -14416,22 +18528,21 @@ const TOOL_ID_PREFIX = { job: "jot", method: null, quote: "qot" } as const;
  * Step and tool ids are made here: RETURNING has no order guarantee to pair
  * them with their source rows. Returns source step id -> new step id.
  */
-async function insertOperationChildren(
+async function insertOperationChildren<T extends OperationTarget>(
   trx: Transaction<KyselyDatabase>,
-  target: "job" | "quote" | "method",
+  target: T,
   sourceSlideTable:
     | "methodOperationStepSlide"
     | "jobOperationStepSlide"
     | "quoteOperationStepSlide",
-  children: OperationChildren,
+  children: OperationChildren<T>,
   companyId: string,
   userId: string
 ): Promise<Record<string, string>> {
-  const table = (name: string) => `${target}Operation${name}` as never;
   for (const rows of chunked(children.parameters)) {
     await trx
-      .insertInto(table("Parameter"))
-      .values(rows as never)
+      .insertInto(`${target}OperationParameter` as const)
+      .values(rows)
       .execute();
   }
 
@@ -14447,8 +18558,8 @@ async function insertOperationChildren(
   const copiedSteps: { sourceStepId: string; stepId: string }[] = [];
   children.steps.forEach((step, i) => {
     if (!step.sourceStepId) return;
-    const stepId = stepIds[i]!;
-    const operationId = step.row.operationId as string;
+    const stepId = stepIds[i];
+    const operationId = step.row.operationId;
     stepMap[step.sourceStepId] = stepId;
     stepMapByOperation[operationId] ??= {};
     stepMapByOperation[operationId][step.sourceStepId] = stepId;
@@ -14456,12 +18567,12 @@ async function insertOperationChildren(
   });
   const stepRows = children.steps.map((step, i) => ({
     ...step.row,
-    id: stepIds[i]!
+    id: stepIds[i]
   }));
   for (const rows of chunked(stepRows)) {
     await trx
-      .insertInto(table("Step"))
-      .values(rows as never)
+      .insertInto(`${target}OperationStep` as const)
+      .values(rows)
       .execute();
   }
   await copyStepSlides(
@@ -14480,30 +18591,889 @@ async function insertOperationChildren(
   );
   const toolRows = children.tools.map((tool, i) => ({
     ...tool.row,
-    id: toolIds[i]!
+    id: toolIds[i]
   }));
   for (const rows of chunked(toolRows)) {
     await trx
-      .insertInto(table("Tool"))
-      .values(rows as never)
+      .insertInto(`${target}OperationTool` as const)
+      .values(rows)
       .execute();
   }
   const toolStepRows = children.tools.flatMap((tool, i) =>
     remapStepIds(
       tool.sourceStepIds,
-      stepMapByOperation[tool.row.operationId as string] ?? {}
-    ).map((stepId) => ({
-      [`${target}OperationToolId`]: toolRows[i]!.id,
-      [`${target}OperationStepId`]: stepId
-    }))
+      stepMapByOperation[tool.row.operationId] ?? {}
+    ).map((stepId) => operationToolStepRow[target](toolIds[i], stepId))
   );
   for (const rows of chunked(toolStepRows)) {
     await trx
-      .insertInto(table("ToolStep"))
-      .values(rows as never)
+      .insertInto(`${target}OperationToolStep` as const)
+      .values(rows)
       .execute();
   }
   return stepMap;
+}
+
+/**
+ * Copies a make method's corrections onto another make method: each
+ * correction, its operations (steps, slides, tools, parameters), its materials
+ * and its step-result mappings. `stepIdMap` maps the source routing's step ids
+ * to their copies; a mapping whose step was not copied is dropped. The
+ * target's own corrections are replaced.
+ */
+export async function copyMethodCorrections(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    sourceMakeMethodId: string;
+    targetMakeMethodId: string;
+    companyId: string;
+    userId: string;
+    stepIdMap: Record<string, string>;
+  }
+) {
+  const { sourceMakeMethodId, targetMakeMethodId, companyId, userId } = args;
+
+  await trx
+    .deleteFrom("methodCorrection")
+    .where("makeMethodId", "=", targetMakeMethodId)
+    .where("companyId", "=", companyId)
+    .execute();
+
+  const corrections = await trx
+    .selectFrom("methodCorrection")
+    .selectAll()
+    .where("makeMethodId", "=", sourceMakeMethodId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (corrections.length === 0) return;
+
+  const correctionIds = await newIds(trx, "mcor", corrections.length);
+  const correctionIdMap = new Map(
+    corrections.map((correction, i) => [correction.id, correctionIds[i]!])
+  );
+  await trx
+    .insertInto("methodCorrection")
+    .values(
+      corrections.map(
+        ({
+          id,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          updatedBy: _updatedBy,
+          ...correction
+        }) => ({
+          ...correction,
+          id: correctionIdMap.get(id)!,
+          makeMethodId: targetMakeMethodId,
+          createdBy: userId
+        })
+      )
+    )
+    .execute();
+
+  const sourceCorrectionIds = [...correctionIdMap.keys()];
+
+  const operations = await trx
+    .selectFrom("methodOperation")
+    .selectAll()
+    .where("methodCorrectionId", "in", sourceCorrectionIds)
+    .where("companyId", "=", companyId)
+    .execute();
+  const operationIds = await newIds(trx, "mop", operations.length);
+  const operationIdMap = new Map(
+    operations.map((operation, i) => [operation.id, operationIds[i]!])
+  );
+  // Source correction step id -> copy, for the correction lines' step links.
+  let stepMap: Record<string, string> = {};
+  if (operations.length > 0) {
+    const operationRows = operations.map(
+      ({
+        id,
+        createdAt: _createdAt,
+        updatedAt: _updatedAt,
+        updatedBy: _updatedBy,
+        ...operation
+      }) => ({
+        ...operation,
+        id: operationIdMap.get(id)!,
+        makeMethodId: targetMakeMethodId,
+        methodCorrectionId: correctionIdMap.get(operation.methodCorrectionId!)!,
+        createdBy: userId
+      })
+    );
+    for (const rows of chunked(operationRows)) {
+      await trx.insertInto("methodOperation").values(rows).execute();
+    }
+
+    const sourceOperationIds = [...operationIdMap.keys()];
+    const [steps, tools, parameters] = await Promise.all([
+      trx
+        .selectFrom("methodOperationStep")
+        .selectAll()
+        .where("operationId", "in", sourceOperationIds)
+        .execute(),
+      trx
+        .selectFrom("methodOperationTool")
+        .selectAll()
+        .where("operationId", "in", sourceOperationIds)
+        .execute(),
+      trx
+        .selectFrom("methodOperationParameter")
+        .selectAll()
+        .where("operationId", "in", sourceOperationIds)
+        .execute()
+    ]);
+    const toolSteps = groupBy(
+      tools.length === 0
+        ? []
+        : await trx
+            .selectFrom("methodOperationToolStep")
+            .select(["methodOperationToolId", "methodOperationStepId"])
+            .where(
+              "methodOperationToolId",
+              "in",
+              tools.map((tool) => tool.id)
+            )
+            .execute(),
+      (link) => link.methodOperationToolId
+    );
+    const children = newOperationChildren<"method">();
+    children.steps.push(
+      ...steps.map(
+        ({
+          id,
+          createdAt: _createdAt,
+          updatedAt: _updatedAt,
+          updatedBy: _updatedBy,
+          ...step
+        }) => ({
+          sourceStepId: id,
+          row: {
+            ...step,
+            operationId: operationIdMap.get(step.operationId)!,
+            companyId,
+            createdBy: userId
+          }
+        })
+      )
+    );
+    children.tools.push(
+      ...tools.map((tool) => ({
+        row: {
+          toolId: tool.toolId,
+          quantity: tool.quantity,
+          operationId: operationIdMap.get(tool.operationId)!,
+          companyId,
+          createdBy: userId
+        },
+        sourceStepIds: (toolSteps[tool.id] ?? []).map(
+          (link) => link.methodOperationStepId
+        )
+      }))
+    );
+    children.parameters.push(
+      ...parameters.map((parameter) => ({
+        operationId: operationIdMap.get(parameter.operationId)!,
+        key: parameter.key,
+        value: parameter.value,
+        companyId,
+        createdBy: userId
+      }))
+    );
+    stepMap = await insertOperationChildren(
+      trx,
+      "method",
+      "methodOperationStepSlide",
+      children,
+      companyId,
+      userId
+    );
+  }
+
+  const materials = await trx
+    .selectFrom("methodMaterial")
+    .selectAll()
+    .where("methodCorrectionId", "in", sourceCorrectionIds)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (materials.length > 0) {
+    const materialIds = await newIds(trx, "mmat", materials.length);
+    await trx
+      .insertInto("methodMaterial")
+      .values(
+        materials.map(
+          (
+            {
+              id: _id,
+              createdAt: _createdAt,
+              updatedAt: _updatedAt,
+              updatedBy: _updatedBy,
+              productionQuantity: _productionQuantity,
+              ...material
+            },
+            i
+          ) => ({
+            ...material,
+            id: materialIds[i]!,
+            makeMethodId: targetMakeMethodId,
+            methodCorrectionId: correctionIdMap.get(
+              material.methodCorrectionId!
+            )!,
+            methodOperationId: material.methodOperationId
+              ? (operationIdMap.get(material.methodOperationId) ?? null)
+              : null,
+            createdBy: userId
+          })
+        )
+      )
+      .execute();
+    // A correction line can be used at a routing step or a correction step.
+    await copyMaterialStepLinks(trx, {
+      source: "method",
+      target: "method",
+      materialIdMap: Object.fromEntries(
+        materials.map((material, i) => [material.id, materialIds[i]!])
+      ),
+      stepMap: { ...args.stepIdMap, ...stepMap },
+      companyId
+    });
+  }
+
+  const triggers = await trx
+    .selectFrom("methodCorrectionTrigger")
+    .selectAll()
+    .where("methodCorrectionId", "in", sourceCorrectionIds)
+    .where("companyId", "=", companyId)
+    .execute();
+  const triggerRows = triggers.flatMap((trigger) => {
+    const methodOperationStepId = args.stepIdMap[trigger.methodOperationStepId];
+    if (!methodOperationStepId) return [];
+    return [
+      {
+        methodOperationStepId,
+        methodCorrectionId: correctionIdMap.get(trigger.methodCorrectionId)!,
+        listValue: trigger.listValue,
+        measurementCondition: trigger.measurementCondition,
+        companyId,
+        createdBy: userId
+      }
+    ];
+  });
+  if (triggerRows.length > 0) {
+    await trx
+      .insertInto("methodCorrectionTrigger")
+      .values(triggerRows)
+      .execute();
+  }
+}
+
+/**
+ * A job correction's `definition`: its operations as the job operation,
+ * step, tool and parameter rows job creation builds (rates frozen with the
+ * job's), and its materials with their quantity per unit. trigger-correction
+ * spreads these rows into inserts for the units sent into the correction.
+ */
+export type JobCorrectionDefinition = {
+  version: 1;
+  operations: {
+    /** The source method operation, which materials point at. */
+    key: string;
+    operation: {
+      processId: string;
+      operationOrder: Database["public"]["Enums"]["methodOperationOrder"];
+      workInstruction: Json;
+    } & Record<string, unknown>;
+    /** Step rows, each with its slides (images and 3D views). */
+    steps: {
+      row: Pick<
+        Database["public"]["Tables"]["methodOperationStep"]["Row"],
+        (typeof CORRECTION_STEP_COLUMNS)[number]
+      >;
+      slides: Record<string, unknown>[];
+    }[];
+    tools: { toolId: string; quantity: number }[];
+    parameters: { key: string; value: string }[];
+  }[];
+  materials: {
+    itemId: string;
+    itemType: string;
+    methodType: Database["public"]["Enums"]["methodType"];
+    description: string;
+    quantity: number;
+    unitOfMeasureCode: string;
+    order: number;
+    operationKey: string | null;
+    /**
+     * The method line's Pull From per location. Absent in a snapshot taken
+     * before it was recorded; the item's default bin is used then.
+     */
+    storageUnitIds?: Record<string, string> | null;
+  }[];
+};
+
+const CORRECTION_STEP_COLUMNS = [
+  "name",
+  "type",
+  "required",
+  "sortOrder",
+  "minValue",
+  "maxValue",
+  "listValues",
+  "photoCaptures",
+  "key",
+  "inspectionSpec",
+  "unitOfMeasureCode",
+  "fileTypes",
+  "description"
+] as const;
+
+/**
+ * Snapshots one make method level's corrections onto the job, with the result
+ * mappings moved onto the job's own steps (`stepMap`: method step id -> job
+ * step id). Replaces the level's earlier snapshot, so getting a job's method
+ * again refreshes it.
+ */
+async function snapshotJobCorrections(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    makeMethodId: string;
+    jobId: string;
+    jobMakeMethodId: string;
+    companyId: string;
+    userId: string;
+    stepMap: Record<string, string>;
+    laborAndOverheadRates: ReturnType<typeof getRatesFromWorkCenters>;
+    outsideOperationRates: ReturnType<typeof getRatesFromSupplierProcesses>;
+  }
+) {
+  const { makeMethodId, jobId, jobMakeMethodId, companyId, userId } = args;
+
+  await trx
+    .deleteFrom("jobCorrection")
+    .where("jobMakeMethodId", "=", jobMakeMethodId)
+    .where("companyId", "=", companyId)
+    .execute();
+
+  const corrections = await trx
+    .selectFrom("methodCorrection")
+    .selectAll()
+    .where("makeMethodId", "=", makeMethodId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (corrections.length === 0) return;
+
+  const correctionIds = corrections.map((correction) => correction.id);
+  const [operations, materials, triggers] = await Promise.all([
+    trx
+      .selectFrom("methodOperation")
+      .selectAll()
+      .where("methodCorrectionId", "in", correctionIds)
+      .where("companyId", "=", companyId)
+      .orderBy("order", "asc")
+      .execute(),
+    trx
+      .selectFrom("methodMaterial")
+      .innerJoin("item", "item.id", "methodMaterial.itemId")
+      .select([
+        "methodMaterial.methodCorrectionId",
+        "methodMaterial.itemId",
+        "methodMaterial.itemType",
+        "methodMaterial.methodType",
+        "methodMaterial.quantity",
+        "methodMaterial.unitOfMeasureCode",
+        "methodMaterial.order",
+        "methodMaterial.methodOperationId",
+        "methodMaterial.storageUnitIds",
+        "item.name"
+      ])
+      .where("methodMaterial.methodCorrectionId", "in", correctionIds)
+      .where("methodMaterial.companyId", "=", companyId)
+      .execute(),
+    trx
+      .selectFrom("methodCorrectionTrigger")
+      .selectAll()
+      .where("methodCorrectionId", "in", correctionIds)
+      .where("companyId", "=", companyId)
+      .execute()
+  ]);
+
+  const operationIds = operations.map((operation) => operation.id);
+  const [steps, tools, parameters] =
+    operationIds.length > 0
+      ? await Promise.all([
+          trx
+            .selectFrom("methodOperationStep")
+            .selectAll()
+            .where("operationId", "in", operationIds)
+            .execute(),
+          trx
+            .selectFrom("methodOperationTool")
+            .selectAll()
+            .where("operationId", "in", operationIds)
+            .execute(),
+          trx
+            .selectFrom("methodOperationParameter")
+            .selectAll()
+            .where("operationId", "in", operationIds)
+            .execute()
+        ])
+      : [[], [], []];
+  const slides =
+    steps.length > 0
+      ? await trx
+          .selectFrom("methodOperationStepSlide")
+          .selectAll()
+          .where(
+            "stepId",
+            "in",
+            steps.map((step) => step.id)
+          )
+          .execute()
+      : [];
+
+  const jobCorrectionIds = await newIds(trx, "jcor", corrections.length);
+  const jobCorrectionIdMap = new Map(
+    corrections.map((correction, i) => [correction.id, jobCorrectionIds[i]!])
+  );
+
+  const rows = corrections.map((correction) => {
+    const definition: JobCorrectionDefinition = {
+      version: 1,
+      operations: operations
+        .filter((operation) => operation.methodCorrectionId === correction.id)
+        .map((operation) => ({
+          key: operation.id,
+          operation: {
+            processId: operation.processId,
+            procedureId: operation.procedureId,
+            workCenterId: operation.workCenterId,
+            description: operation.description,
+            setupTime: operation.setupTime,
+            setupUnit: operation.setupUnit,
+            laborTime: operation.laborTime,
+            laborUnit: operation.laborUnit,
+            machineTime: operation.machineTime,
+            machineUnit: operation.machineUnit,
+            ...args.laborAndOverheadRates(
+              operation.processId,
+              operation.workCenterId
+            ),
+            operationOrder: operation.operationOrder,
+            operationType: normalizeOperationType(operation.operationType),
+            assemblyInstructionId: operation.assemblyInstructionId,
+            inspectionDocumentId: operation.inspectionDocumentId,
+            operationSupplierProcessId: operation.operationSupplierProcessId,
+            ...args.outsideOperationRates(
+              operation.processId,
+              operation.operationSupplierProcessId
+            ),
+            workInstruction: operation.workInstruction ?? {},
+            tags: operation.tags
+          },
+          steps: steps
+            .filter((step) => step.operationId === operation.id)
+            .map((step) => ({
+              row: pick(step, [...CORRECTION_STEP_COLUMNS]),
+              slides: slides
+                .filter((slide) => slide.stepId === step.id)
+                .map((slide) => ({
+                  annotations: slide.annotations,
+                  caption: slide.caption,
+                  imagePath: slide.imagePath,
+                  modelUploadId: slide.modelUploadId,
+                  size: slide.size,
+                  sortOrder: slide.sortOrder
+                }))
+            })),
+          tools: tools
+            .filter((tool) => tool.operationId === operation.id)
+            .map((tool) => ({ toolId: tool.toolId, quantity: tool.quantity })),
+          parameters: parameters
+            .filter((parameter) => parameter.operationId === operation.id)
+            .map((parameter) => ({
+              key: parameter.key,
+              value: parameter.value
+            }))
+        })),
+      materials: materials
+        .filter((material) => material.methodCorrectionId === correction.id)
+        .map((material) => ({
+          itemId: material.itemId,
+          itemType: material.itemType,
+          methodType: material.methodType,
+          description: material.name,
+          quantity: Number(material.quantity),
+          unitOfMeasureCode: material.unitOfMeasureCode,
+          order: Number(material.order),
+          operationKey: material.methodOperationId,
+          storageUnitIds:
+            (material.storageUnitIds as Record<string, string> | null) ?? null
+        }))
+    };
+    return {
+      id: jobCorrectionIdMap.get(correction.id)!,
+      companyId,
+      jobId,
+      jobMakeMethodId,
+      methodCorrectionId: correction.id,
+      name: correction.name,
+      description: correction.description,
+      returnTo: correction.returnTo,
+      maxAttempts: correction.maxAttempts,
+      order: correction.order,
+      definition: JSON.stringify(definition),
+      createdBy: userId
+    };
+  });
+  await trx.insertInto("jobCorrection").values(rows).execute();
+
+  const triggerRows = triggers.flatMap((trigger) => {
+    const jobOperationStepId = args.stepMap[trigger.methodOperationStepId];
+    if (!jobOperationStepId) return [];
+    return [
+      {
+        jobOperationStepId,
+        jobCorrectionId: jobCorrectionIdMap.get(trigger.methodCorrectionId)!,
+        listValue: trigger.listValue,
+        measurementCondition: trigger.measurementCondition,
+        companyId,
+        createdBy: userId
+      }
+    ];
+  });
+  if (triggerRows.length > 0) {
+    await trx.insertInto("jobCorrectionTrigger").values(triggerRows).execute();
+  }
+}
+
+/**
+ * The result mappings of a make method's corrections, with what identifies
+ * each mapped step apart from its id. Read before the routing is replaced
+ * (the step delete cascades to the mappings), then restored with
+ * `restoreCorrectionMappings`.
+ */
+async function readCorrectionMappings(
+  trx: Transaction<KyselyDatabase>,
+  makeMethodId: string,
+  companyId: string
+) {
+  return trx
+    .selectFrom("methodCorrectionTrigger")
+    .innerJoin(
+      "methodOperationStep",
+      "methodOperationStep.id",
+      "methodCorrectionTrigger.methodOperationStepId"
+    )
+    .innerJoin(
+      "methodOperation",
+      "methodOperation.id",
+      "methodOperationStep.operationId"
+    )
+    .select([
+      "methodCorrectionTrigger.methodCorrectionId",
+      "methodCorrectionTrigger.listValue",
+      "methodCorrectionTrigger.measurementCondition",
+      "methodOperationStep.id as stepId",
+      "methodOperationStep.name",
+      "methodOperationStep.type",
+      "methodOperationStep.sortOrder",
+      "methodOperation.order"
+    ])
+    .where("methodOperation.makeMethodId", "=", makeMethodId)
+    .where("methodOperation.methodCorrectionId", "is", null)
+    .where("methodCorrectionTrigger.companyId", "=", companyId)
+    .execute();
+}
+
+/**
+ * Puts mappings read by `readCorrectionMappings` back on the make method's
+ * new routing: each goes to the step with the same operation order, name and
+ * type (`matchStepsByName`); a mapping whose step is gone is dropped.
+ */
+async function restoreCorrectionMappings(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    mappings: Awaited<ReturnType<typeof readCorrectionMappings>>;
+    makeMethodId: string;
+    companyId: string;
+    userId: string;
+  }
+) {
+  const { mappings, makeMethodId, companyId, userId } = args;
+  if (mappings.length === 0) return;
+  const newSteps = await trx
+    .selectFrom("methodOperationStep")
+    .innerJoin(
+      "methodOperation",
+      "methodOperation.id",
+      "methodOperationStep.operationId"
+    )
+    .select([
+      "methodOperationStep.id",
+      "methodOperationStep.name",
+      "methodOperationStep.type",
+      "methodOperationStep.sortOrder",
+      "methodOperation.order"
+    ])
+    .where("methodOperation.makeMethodId", "=", makeMethodId)
+    .where("methodOperation.methodCorrectionId", "is", null)
+    .where("methodOperation.companyId", "=", companyId)
+    .execute();
+  const oldSteps = [
+    ...new Map(mappings.map((m) => [m.stepId, m])).values()
+  ].map((m) => ({
+    id: m.stepId,
+    name: m.name,
+    type: m.type,
+    sortOrder: Number(m.sortOrder ?? 0),
+    operationOrder: Number(m.order)
+  }));
+  const stepMap = matchStepsByName(
+    oldSteps,
+    newSteps.map((step) => ({
+      id: step.id,
+      name: step.name,
+      type: step.type,
+      sortOrder: Number(step.sortOrder ?? 0),
+      operationOrder: Number(step.order)
+    }))
+  );
+  const rows = mappings.flatMap((mapping) => {
+    const methodOperationStepId = stepMap[mapping.stepId];
+    if (!methodOperationStepId) return [];
+    return [
+      {
+        methodOperationStepId,
+        methodCorrectionId: mapping.methodCorrectionId,
+        listValue: mapping.listValue,
+        measurementCondition: mapping.measurementCondition,
+        companyId,
+        createdBy: userId
+      }
+    ];
+  });
+  for (const chunk of chunked(rows)) {
+    await trx.insertInto("methodCorrectionTrigger").values(chunk).execute();
+  }
+}
+
+/**
+ * Snapshots corrections onto a job whose routing did not come from a make
+ * method (a quote line converted to a job). Each job level takes the
+ * corrections of its item's make method (the same version, else the Active
+ * one), and each result mapping moves to the job step with the same
+ * operation order, step name and type (`matchStepsByName`). A mapping whose
+ * step the quote changed is dropped.
+ */
+async function snapshotJobCorrectionsByStepMatch(
+  trx: Transaction<KyselyDatabase>,
+  args: { jobId: string; companyId: string; userId: string }
+) {
+  const { jobId, companyId, userId } = args;
+  const levels = await trx
+    .selectFrom("jobMakeMethod")
+    .select(["id", "itemId", "version"])
+    .where("jobId", "=", jobId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (levels.length === 0) return;
+
+  const makeMethods = await trx
+    .selectFrom("makeMethod")
+    .select(["id", "itemId", "version", "status"])
+    .where("itemId", "in", [...new Set(levels.map((level) => level.itemId))])
+    .where("companyId", "=", companyId)
+    .execute();
+  const methodForLevel = new Map<string, string>();
+  for (const level of levels) {
+    const candidates = makeMethods.filter((m) => m.itemId === level.itemId);
+    const chosen =
+      candidates.find((m) => Number(m.version) === Number(level.version)) ??
+      candidates.find((m) => m.status === "Active");
+    if (chosen) methodForLevel.set(level.id, chosen.id);
+  }
+  const methodIds = [...new Set(methodForLevel.values())];
+  if (methodIds.length === 0) return;
+
+  const withCorrections = new Set(
+    (
+      await trx
+        .selectFrom("methodCorrection")
+        .select("makeMethodId")
+        .where("makeMethodId", "in", methodIds)
+        .where("companyId", "=", companyId)
+        .execute()
+    ).map((row) => row.makeMethodId)
+  );
+  if (withCorrections.size === 0) return;
+
+  const [methodSteps, jobSteps, workCenters, supplierProcesses] =
+    await Promise.all([
+      trx
+        .selectFrom("methodOperationStep")
+        .innerJoin(
+          "methodOperation",
+          "methodOperation.id",
+          "methodOperationStep.operationId"
+        )
+        .select([
+          "methodOperationStep.id",
+          "methodOperationStep.name",
+          "methodOperationStep.type",
+          "methodOperationStep.sortOrder",
+          "methodOperation.order",
+          "methodOperation.makeMethodId"
+        ])
+        .where("methodOperation.makeMethodId", "in", [...withCorrections])
+        .where("methodOperation.methodCorrectionId", "is", null)
+        .where("methodOperation.companyId", "=", companyId)
+        .execute(),
+      trx
+        .selectFrom("jobOperationStep")
+        .innerJoin(
+          "jobOperation",
+          "jobOperation.id",
+          "jobOperationStep.operationId"
+        )
+        .select([
+          "jobOperationStep.id",
+          "jobOperationStep.name",
+          "jobOperationStep.type",
+          "jobOperationStep.sortOrder",
+          "jobOperation.order",
+          "jobOperation.jobMakeMethodId"
+        ])
+        .where("jobOperation.jobId", "=", jobId)
+        .where("jobOperation.reworkId", "is", null)
+        .where("jobOperation.companyId", "=", companyId)
+        .execute(),
+      trx
+        .selectFrom("workCenters")
+        .selectAll()
+        .where("companyId", "=", companyId)
+        .execute(),
+      trx
+        .selectFrom("supplierProcess")
+        .selectAll()
+        .where("companyId", "=", companyId)
+        .execute()
+    ]);
+  const toMatchable = (step: {
+    id: string;
+    name: string;
+    type: string;
+    sortOrder: number | null;
+    order: number | string;
+  }): MatchableStep => ({
+    id: step.id,
+    name: step.name,
+    type: step.type,
+    sortOrder: Number(step.sortOrder ?? 0),
+    operationOrder: Number(step.order)
+  });
+
+  for (const [jobMakeMethodId, makeMethodId] of methodForLevel) {
+    if (!withCorrections.has(makeMethodId)) continue;
+    await snapshotJobCorrections(trx, {
+      makeMethodId,
+      jobId,
+      jobMakeMethodId,
+      companyId,
+      userId,
+      stepMap: matchStepsByName(
+        methodSteps
+          .filter((step) => step.makeMethodId === makeMethodId)
+          .map(toMatchable),
+        jobSteps
+          .filter((step) => step.jobMakeMethodId === jobMakeMethodId)
+          .map(toMatchable)
+      ),
+      laborAndOverheadRates: getRatesFromWorkCenters(workCenters),
+      outsideOperationRates: getRatesFromSupplierProcesses(supplierProcesses)
+    });
+  }
+}
+
+/**
+ * Copies a job's correction snapshots onto another job (Get Method from a
+ * job): each source level's corrections go to the matching target level, and
+ * their result mappings move onto the copied steps (`stepMap`: source job step
+ * id -> target job step id). Replaces the target levels' earlier snapshots.
+ */
+async function copyJobCorrections(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    jobId: string;
+    companyId: string;
+    userId: string;
+    /** source jobMakeMethodId -> target jobMakeMethodId */
+    makeMethodMap: Record<string, string>;
+    stepMap: Record<string, string>;
+  }
+) {
+  const { jobId, companyId, userId, makeMethodMap, stepMap } = args;
+  const sourceLevels = Object.keys(makeMethodMap);
+  if (sourceLevels.length === 0) return;
+
+  await trx
+    .deleteFrom("jobCorrection")
+    .where("jobMakeMethodId", "in", Object.values(makeMethodMap))
+    .where("companyId", "=", companyId)
+    .execute();
+
+  const corrections = await trx
+    .selectFrom("jobCorrection")
+    .selectAll()
+    .where("jobMakeMethodId", "in", sourceLevels)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (corrections.length === 0) return;
+
+  const ids = await newIds(trx, "jcor", corrections.length);
+  const idMap = new Map(corrections.map((c, i) => [c.id, ids[i]!]));
+  await trx
+    .insertInto("jobCorrection")
+    .values(
+      corrections.map((correction) => ({
+        id: idMap.get(correction.id)!,
+        companyId,
+        jobId,
+        jobMakeMethodId: makeMethodMap[correction.jobMakeMethodId]!,
+        methodCorrectionId: correction.methodCorrectionId,
+        name: correction.name,
+        description: correction.description,
+        returnTo: correction.returnTo,
+        maxAttempts: correction.maxAttempts,
+        order: correction.order,
+        definition: JSON.stringify(correction.definition),
+        createdBy: userId
+      }))
+    )
+    .execute();
+
+  const triggers = await trx
+    .selectFrom("jobCorrectionTrigger")
+    .selectAll()
+    .where("jobCorrectionId", "in", [...idMap.keys()])
+    .where("companyId", "=", companyId)
+    .execute();
+  const triggerRows = triggers.flatMap((trigger) => {
+    const jobOperationStepId = stepMap[trigger.jobOperationStepId];
+    if (!jobOperationStepId) return [];
+    return [
+      {
+        jobOperationStepId,
+        jobCorrectionId: idMap.get(trigger.jobCorrectionId)!,
+        listValue: trigger.listValue,
+        measurementCondition: trigger.measurementCondition,
+        companyId,
+        createdBy: userId
+      }
+    ];
+  });
+  for (const rows of chunked(triggerRows)) {
+    await trx.insertInto("jobCorrectionTrigger").values(rows).execute();
+  }
 }
 
 // Many-to-many step links (Phase 2): remap a parent's OLD operation-step ids onto the freshly
@@ -14543,6 +19513,831 @@ function remapStepLinks(
         ]
       : [];
   });
+}
+
+/**
+ * Copies the part ↔ step links of copied BOM lines: each source line's links,
+ * with their quantity, remapped onto its copy (`materialIdMap`) and the copied
+ * steps (`stepMap`). A link whose line or step was not copied is dropped, and
+ * so is one whose copies landed in different make methods.
+ * For copies whose source steps are copied once; a method tree that can copy
+ * a step twice remaps per node, as itemToJob does.
+ */
+async function copyMaterialStepLinks(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    source: "method" | "job" | "quote";
+    target: "method" | "job" | "quote";
+    materialIdMap: Record<string, string>;
+    stepMap: Record<string, string>;
+    companyId: string;
+  }
+) {
+  const { source, target, materialIdMap, stepMap, companyId } = args;
+  const sourceIds = Object.keys(materialIdMap);
+  if (sourceIds.length === 0 || Object.keys(stepMap).length === 0) return;
+
+  const materialColumn = sql.ref(`${source}MaterialId`);
+  const links: { materialId: string; stepId: string; quantity: unknown }[] = [];
+  for (const ids of chunked(sourceIds)) {
+    const { rows } = await sql<{
+      materialId: string;
+      stepId: string;
+      quantity: unknown;
+    }>`
+      SELECT ${materialColumn} AS "materialId",
+        ${sql.ref(`${source}OperationStepId`)} AS "stepId", "quantity"
+      FROM ${sql.table(`${source}MaterialStep`)}
+      WHERE ${materialColumn} IN (
+        SELECT "id" FROM ${sql.table(`${source}Material`)}
+        WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
+      )
+    `.execute(trx);
+    for (const link of rows) {
+      const stepId = stepMap[link.stepId];
+      if (!stepId) continue;
+      links.push({
+        materialId: materialIdMap[link.materialId]!,
+        stepId,
+        quantity: link.quantity
+      });
+    }
+  }
+
+  const level = sql.ref(
+    target === "method" ? "makeMethodId" : `${target}MakeMethodId`
+  );
+  // Quote-to-job supersession changes the material's units. Convert each
+  // split share by the same factor; NULL still means the full BOM quantity.
+  const quantity =
+    source === "quote" && target === "job"
+      ? sql`v."quantity" * COALESCE(m."substitutionFactor", 1)`
+      : sql`v."quantity"`;
+  for (const chunk of chunked(links)) {
+    await sql`
+      INSERT INTO ${sql.table(`${target}MaterialStep`)}
+        (${sql.ref(`${target}MaterialId`)}, ${sql.ref(`${target}OperationStepId`)}, "quantity")
+      SELECT v."materialId", v."stepId", ${quantity}
+      FROM (VALUES ${sql.join(
+        chunk.map(
+          (link) =>
+            sql`(${link.materialId}::text, ${link.stepId}::text, ${link.quantity}::numeric)`
+        )
+      )}) AS v("materialId", "stepId", "quantity")
+      JOIN ${sql.table(`${target}Material`)} AS m ON m."id" = v."materialId"
+      JOIN ${sql.table(`${target}OperationStep`)} AS s ON s."id" = v."stepId"
+      JOIN ${sql.table(`${target}Operation`)} AS o ON o."id" = s."operationId"
+      WHERE o.${level} = m.${level}
+        AND m."companyId" = ${companyId} AND o."companyId" = ${companyId}
+    `.execute(trx);
+  }
+}
+
+/**
+ * Points BOM lines copied before their operations at the copies of the
+ * operations that consume them (`operationIdMap`), then copies their part ↔
+ * step links. The source lines' operations are read by the lines' ids.
+ */
+async function linkCopiedMaterials(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    source: "method" | "job" | "quote";
+    target: "method" | "job" | "quote";
+    materialIdMap: Record<string, string>;
+    operationIdMap: Record<string, string>;
+    stepMap: Record<string, string>;
+    companyId: string;
+  }
+) {
+  const { source, target, materialIdMap, operationIdMap, companyId } = args;
+  const operationColumn = sql.ref(`${source}OperationId`);
+  for (const ids of chunked(Object.keys(materialIdMap))) {
+    const { rows } = await sql<{ id: string; operationId: string }>`
+      SELECT "id", ${operationColumn} AS "operationId"
+      FROM ${sql.table(`${source}Material`)}
+      WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
+        AND ${operationColumn} IS NOT NULL
+    `.execute(trx);
+    const pairs = rows.flatMap(({ id, operationId }) =>
+      operationIdMap[operationId]
+        ? [
+            sql`(${materialIdMap[id]}::text, ${operationIdMap[operationId]}::text)`
+          ]
+        : []
+    );
+    if (pairs.length === 0) continue;
+    await sql`
+      UPDATE ${sql.table(`${target}Material`)} AS t
+      SET ${sql.ref(`${target}OperationId`)} = v."operationId"
+      FROM (VALUES ${sql.join(pairs)}) AS v("materialId", "operationId")
+      WHERE t."id" = v."materialId" AND t."companyId" = ${companyId}
+    `.execute(trx);
+  }
+  await copyMaterialStepLinks(trx, args);
+}
+
+/**
+ * Writes a job's or quote's BOM lines back onto make methods once its
+ * operations are copied: each line keeps the copied operation that consumes
+ * it (`operationIdMap`), when that operation was written to the line's own
+ * make method, and its part ↔ step links (`stepMap`). `sourceId` is the job
+ * or quote line the row was read from.
+ */
+async function insertSavedBackMaterials(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    source: "job" | "quote";
+    lines: (Database["public"]["Tables"]["methodMaterial"]["Insert"] & {
+      sourceId: string;
+    })[];
+    operationIdMap: Record<string, { id: string; makeMethodId: string }>;
+    stepMap: Record<string, string>;
+    companyId: string;
+  }
+) {
+  const { source, lines, operationIdMap, stepMap, companyId } = args;
+  if (lines.length === 0) return;
+
+  const operationBySource: Record<string, string | null> = {};
+  const sourceIds = Object.keys(operationIdMap).length
+    ? lines.map((line) => line.sourceId)
+    : [];
+  for (const ids of chunked(sourceIds)) {
+    const { rows } = await sql<{ id: string; operationId: string | null }>`
+      SELECT "id", ${sql.ref(`${source}OperationId`)} AS "operationId"
+      FROM ${sql.table(`${source}Material`)}
+      WHERE "id" IN (${sql.join(ids)}) AND "companyId" = ${companyId}
+    `.execute(trx);
+    for (const row of rows) operationBySource[row.id] = row.operationId;
+  }
+
+  const ids = await newIds(trx, "mmat", lines.length);
+  const rows = lines.map(({ sourceId, ...row }, i) => {
+    const sourceOperationId = operationBySource[sourceId];
+    const operation = sourceOperationId
+      ? operationIdMap[sourceOperationId]
+      : undefined;
+    return {
+      ...row,
+      id: ids[i]!,
+      methodOperationId:
+        operation && operation.makeMethodId === row.makeMethodId
+          ? operation.id
+          : null
+    };
+  });
+  for (const chunk of chunked(rows)) {
+    await trx.insertInto("methodMaterial").values(chunk).execute();
+  }
+  await copyMaterialStepLinks(trx, {
+    source,
+    target: "method",
+    materialIdMap: Object.fromEntries(
+      lines.map((line, i) => [line.sourceId, ids[i]!])
+    ),
+    stepMap,
+    companyId
+  });
+}
+
+type SaveBackNode<N> = {
+  data: {
+    itemId: string;
+    itemReadableId: string;
+    methodType: string;
+    isRoot: boolean;
+  };
+  children: N[];
+};
+
+/**
+ * Where a job or quote saved back to an item writes each of its make method
+ * levels (job or quote make method id -> item make method id): the root into
+ * the target, a sub-assembly into its item's active method. Operations and BOM
+ * lines are both placed by level, so they land in the same method whichever
+ * version the job or quote was made from.
+ */
+async function saveBackTargets<N extends SaveBackNode<N>>(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    tree: N;
+    level: (node: N) => string;
+    rootTarget: string;
+    companyId: string;
+  }
+) {
+  const levels: N[] = [];
+  const walk = (node: N) => {
+    if (node.data.methodType === "Make to Order") levels.push(node);
+    node.children.forEach(walk);
+  };
+  walk(args.tree);
+
+  const active = await many(
+    db,
+    "activeMakeMethods",
+    {
+      itemId: [...new Set(levels.map((node) => node.data.itemId))],
+      companyId: args.companyId
+    },
+    { columns: ["id", "itemId"] }
+  );
+  if (active.error) throw new Error("Failed to get make methods");
+  const byItemId: Record<string, string> = {};
+  for (const m of active.data ?? []) {
+    if (m.itemId && m.id) byItemId[m.itemId] = m.id;
+  }
+
+  const byLevel = new Map<
+    string,
+    { itemReadableId: string; target?: string }
+  >();
+  for (const node of levels) {
+    byLevel.set(args.level(node), {
+      itemReadableId: node.data.itemReadableId,
+      target: node.data.isRoot ? args.rootTarget : byItemId[node.data.itemId]
+    });
+  }
+  return {
+    byItemId,
+    levels: [...byLevel.keys()],
+    // A level with nothing to save needs no method: an item that is not
+    // made, a Material say, has none.
+    methods: [
+      ...new Set([...byLevel.values()].flatMap(({ target }) => target ?? []))
+    ],
+    of(level: string) {
+      const entry = byLevel.get(level);
+      if (!entry?.target) {
+        throw new NotFoundRefusal({
+          message: `${entry?.itemReadableId ?? level} has no make method that is not archived`
+        });
+      }
+      return entry.target;
+    }
+  };
+}
+
+type SaveBackType =
+  | "jobToItem"
+  | "jobMakeMethodToItem"
+  | "quoteLineToItem"
+  | "quoteMakeMethodToItem";
+
+type SaveBackTree = {
+  data: Pick<
+    JobMethodTreeItem["data"],
+    | "itemId"
+    | "itemReadableId"
+    | "itemType"
+    | "methodType"
+    | "methodMaterialId"
+    | "isRoot"
+    | "kit"
+    | "order"
+    | "quantity"
+    | "unitOfMeasureCode"
+    | "storageUnitId"
+  > & { sourceLevelId: string };
+  children: SaveBackTree[];
+};
+
+function saveBackTree(
+  node: JobMethodTreeItem | QuoteMethodTreeItem
+): SaveBackTree {
+  return {
+    data: {
+      ...node.data,
+      sourceLevelId:
+        "jobMaterialMakeMethodId" in node.data
+          ? node.data.jobMaterialMakeMethodId
+          : node.data.quoteMaterialMakeMethodId
+    },
+    children: node.children.map(saveBackTree)
+  };
+}
+
+const saveBackOperationColumns = [
+  "id",
+  "processId",
+  "procedureId",
+  "assemblyInstructionId",
+  "inspectionDocumentId",
+  "workCenterId",
+  "description",
+  "setupTime",
+  "setupUnit",
+  "laborTime",
+  "laborUnit",
+  "machineTime",
+  "machineUnit",
+  "order",
+  "operationOrder",
+  "operationType",
+  "operationMinimumCost",
+  "operationLeadTime",
+  "operationUnitCost",
+  "operationSupplierProcessId",
+  "tags"
+] as const;
+
+const saveBackStepColumns = [
+  "id",
+  "name",
+  "type",
+  "description",
+  "required",
+  "sortOrder",
+  "unitOfMeasureCode",
+  "minValue",
+  "maxValue",
+  "listValues",
+  "photoCaptures",
+  "key",
+  "inspectionSpec",
+  "fileTypes"
+] as const;
+
+type SaveBackOperation = Pick<
+  Tables["jobOperation"]["Row"],
+  (typeof saveBackOperationColumns)[number]
+> & {
+  workInstruction?: NonNullable<Json>;
+  tools?: {
+    toolId: string;
+    quantity: number;
+    links?: (
+      | { jobOperationStepId: string }
+      | { quoteOperationStepId: string }
+    )[];
+  }[];
+  parameters?: Pick<Tables["jobOperationParameter"]["Row"], "key" | "value">[];
+  steps?: (Pick<
+    Tables["jobOperationStep"]["Row"],
+    (typeof saveBackStepColumns)[number]
+  > & { assemblyInstructionStepId?: string | null })[];
+};
+
+/** Project only the requested routing data, then normalize the two sources. */
+async function readSaveBackOperations(
+  trx: Transaction<KyselyDatabase>,
+  source: "job" | "quote",
+  levels: string[],
+  companyId: string,
+  parts: z.output<typeof partsValidator>
+) {
+  if (!parts.billOfProcess || levels.length === 0) return [];
+  const columns = [
+    ...saveBackOperationColumns,
+    ...(parts.workInstructions ? ["workInstruction" as const] : [])
+  ];
+  const embed: rows.Embed = {
+    ...(parts.tools
+      ? {
+          tools: {
+            table: `${source}OperationTool`,
+            on: "operationId",
+            columns: ["toolId", "quantity"],
+            ...(parts.steps
+              ? {
+                  embed: {
+                    links: {
+                      table: `${source}OperationToolStep`,
+                      on: `${source}OperationToolId`,
+                      columns: [`${source}OperationStepId`]
+                    }
+                  }
+                }
+              : {})
+          }
+        }
+      : {}),
+    ...(parts.parameters
+      ? {
+          parameters: {
+            table: `${source}OperationParameter`,
+            on: "operationId",
+            columns: ["key", "value"]
+          }
+        }
+      : {}),
+    ...(parts.steps
+      ? {
+          steps: {
+            table: `${source}OperationStep`,
+            on: "operationId",
+            columns: [
+              ...saveBackStepColumns,
+              ...(source === "job" ? ["assemblyInstructionStepId"] : [])
+            ]
+          }
+        }
+      : {})
+  };
+  const result =
+    source === "job"
+      ? await many<
+          "jobOperation",
+          SaveBackOperation & { jobMakeMethodId: string }
+        >(
+          trx,
+          "jobOperation",
+          { jobMakeMethodId: levels, companyId },
+          { columns: [...columns, "jobMakeMethodId"], embed }
+        )
+      : await many<
+          "quoteOperation",
+          SaveBackOperation & { quoteMakeMethodId: string }
+        >(
+          trx,
+          "quoteOperation",
+          { quoteMakeMethodId: levels, companyId },
+          { columns: [...columns, "quoteMakeMethodId"], embed }
+        );
+  if (result.error) throw new Error("Failed to get source operations");
+  return result.data.map((operation) => ({
+    ...operation,
+    sourceLevelId:
+      "jobMakeMethodId" in operation
+        ? operation.jobMakeMethodId
+        : operation.quoteMakeMethodId
+  }));
+}
+
+/** Read the source graph on the save's snapshot; the adapters only resolve IDs. */
+async function readSaveBackSource(
+  trx: Transaction<KyselyDatabase>,
+  type: SaveBackType,
+  sourceId: string,
+  companyId: string,
+  parts: z.output<typeof partsValidator>
+) {
+  if (type === "jobToItem" || type === "jobMakeMethodToItem") {
+    const method = await single(
+      trx,
+      "jobMakeMethod",
+      {
+        ...(type === "jobToItem"
+          ? { jobId: sourceId, parentMaterialId: isNull }
+          : { id: sourceId }),
+        companyId
+      },
+      { columns: ["id", "itemId", "jobId", "parentMaterialId"] }
+    );
+    if (method.error) throw new Error("Failed to get job make method");
+    const tree = await getJobMethodTree(
+      trx,
+      method.data.id,
+      method.data.parentMaterialId
+    );
+    if (tree.error || !tree.data[0])
+      throw new NotFoundRefusal({ message: "Job method tree not found" });
+    let locationId: string | null = null;
+    if (parts.billOfMaterial) {
+      const job = await single(
+        trx,
+        "job",
+        { id: method.data.jobId, companyId },
+        {
+          columns: ["locationId"]
+        }
+      );
+      if (job.error) throw new Error("Failed to get job");
+      locationId = job.data.locationId;
+    }
+    return {
+      source: "job" as const,
+      tree: saveBackTree(tree.data[0]),
+      itemId: method.data.itemId,
+      locationId
+    };
+  }
+
+  const [quoteId, quoteLineId] = sourceId.split(":");
+  if (type === "quoteLineToItem" && (!quoteId || !quoteLineId)) {
+    throw new Error("Invalid sourceId");
+  }
+  const method = await single(
+    trx,
+    "quoteMakeMethod",
+    {
+      ...(type === "quoteLineToItem"
+        ? { quoteLineId, parentMaterialId: isNull }
+        : { id: sourceId }),
+      companyId
+    },
+    { columns: ["id", "itemId", "quoteId", "parentMaterialId"] }
+  );
+  if (method.error) throw new Error("Failed to get quote make method");
+  const tree = await getQuoteMethodTree(
+    trx,
+    method.data.id,
+    method.data.parentMaterialId
+  );
+  if (tree.error || !tree.data[0])
+    throw new NotFoundRefusal({ message: "Quote method tree not found" });
+  let locationId: string | null = null;
+  if (parts.billOfMaterial && type === "quoteLineToItem") {
+    const quote = await single(
+      trx,
+      "quote",
+      { id: method.data.quoteId, companyId },
+      {
+        columns: ["locationId"]
+      }
+    );
+    if (quote.error) throw new Error("Failed to get quote");
+    locationId = quote.data.locationId;
+  }
+  return {
+    source: "quote" as const,
+    tree: saveBackTree(tree.data[0]),
+    itemId: method.data.itemId,
+    locationId
+  };
+}
+
+/**
+ * A save replaces a whole graph. All reads share one snapshot, and all writes
+ * roll back together. No external effects run here, so a serialization failure
+ * can retry the whole save. An enclosing transaction owns its isolation/retry.
+ */
+async function saveBackMethod(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    type: SaveBackType;
+    sourceId: string;
+    targetId: string;
+    companyId: string;
+    userId: string;
+    parts: z.output<typeof partsValidator>;
+  }
+) {
+  const save = async (trx: Transaction<KyselyDatabase>) => {
+    const { companyId, userId, parts } = args;
+    const target = await trx
+      .selectFrom("makeMethod")
+      .innerJoin("itemReplenishment", (join) =>
+        join
+          .onRef("itemReplenishment.itemId", "=", "makeMethod.itemId")
+          .onRef("itemReplenishment.companyId", "=", "makeMethod.companyId")
+      )
+      .select([
+        "makeMethod.id",
+        "makeMethod.itemId",
+        "itemReplenishment.requiresConfiguration"
+      ])
+      .where("makeMethod.id", "=", args.targetId)
+      .where("makeMethod.companyId", "=", companyId)
+      .executeTakeFirst();
+    if (!target)
+      throw new NotFoundRefusal({ message: "Make method not found" });
+    if (target.requiresConfiguration)
+      throw new Error("Cannot override method of configured item");
+    const source = await readSaveBackSource(
+      trx,
+      args.type,
+      args.sourceId,
+      companyId,
+      parts
+    );
+    const targets = await saveBackTargets(trx, {
+      tree: source.tree,
+      level: (node) => node.data.sourceLevelId,
+      rootTarget: target.id,
+      companyId
+    });
+    const operations = await readSaveBackOperations(
+      trx,
+      source.source,
+      targets.levels,
+      companyId,
+      parts
+    );
+    const materialInserts: Parameters<
+      typeof insertSavedBackMaterials
+    >[1]["lines"] = [];
+    if (parts.billOfMaterial) {
+      const collect = (node: SaveBackTree) => {
+        for (const child of node.children) {
+          if (!isZeroQuantity(child.data.quantity)) {
+            materialInserts.push({
+              sourceId: child.data.methodMaterialId,
+              makeMethodId: targets.of(node.data.sourceLevelId),
+              materialMakeMethodId: targets.byItemId[child.data.itemId],
+              itemId:
+                child.data.itemId === source.itemId
+                  ? target.itemId
+                  : child.data.itemId,
+              itemType: child.data.itemType,
+              kit: child.data.kit,
+              methodType: child.data.methodType,
+              order: child.data.order,
+              quantity: child.data.quantity,
+              unitOfMeasureCode: child.data.unitOfMeasureCode,
+              storageUnitIds: source.locationId
+                ? { [source.locationId]: child.data.storageUnitId || null }
+                : {},
+              companyId,
+              createdBy: userId,
+              customFields: {}
+            });
+          }
+          collect(child);
+        }
+      };
+      collect(source.tree);
+    }
+    const operationInserts = operations.map((operation) => ({
+      makeMethodId: targets.of(operation.sourceLevelId),
+      processId: operation.processId,
+      procedureId: operation.procedureId,
+      assemblyInstructionId: operation.assemblyInstructionId,
+      inspectionDocumentId: operation.inspectionDocumentId,
+      // Whole-job save-back preserves the supplier choice, while a saved
+      // subassembly or quote preserves its work center (existing behavior).
+      workCenterId: args.type === "jobToItem" ? null : operation.workCenterId,
+      operationSupplierProcessId:
+        args.type === "jobToItem" ? operation.operationSupplierProcessId : null,
+      description: operation.description ?? "",
+      setupTime: operation.setupTime ?? 0,
+      setupUnit: operation.setupUnit ?? "Total Minutes",
+      laborTime: operation.laborTime ?? 0,
+      laborUnit: operation.laborUnit ?? "Minutes/Piece",
+      machineTime: operation.machineTime ?? 0,
+      machineUnit: operation.machineUnit ?? "Minutes/Piece",
+      order: operation.order ?? 1,
+      operationOrder: operation.operationOrder ?? "After Previous",
+      operationType: operation.operationType ?? "Process",
+      operationMinimumCost: operation.operationMinimumCost ?? 0,
+      operationLeadTime: operation.operationLeadTime ?? 0,
+      operationUnitCost: operation.operationUnitCost ?? 0,
+      tags: operation.tags ?? [],
+      workInstruction: toJson(
+        parts.workInstructions ? operation.workInstruction : {}
+      ),
+      companyId,
+      createdBy: userId,
+      customFields: {}
+    }));
+
+    if (
+      targets.methods.length > 0 &&
+      (parts.billOfMaterial || parts.billOfProcess)
+    ) {
+      await trx
+        .selectFrom("makeMethod")
+        .select("id")
+        .where("id", "in", targets.methods)
+        .where("companyId", "=", companyId)
+        .orderBy("id")
+        .forNoKeyUpdate()
+        .execute();
+      // Version the parent even when its children are empty: a competing
+      // snapshot must retry, rather than append a second replacement graph.
+      await trx
+        .updateTable("makeMethod")
+        .set({ updatedAt: datetime.timestamp(), updatedBy: userId })
+        .where("id", "in", targets.methods)
+        .where("companyId", "=", companyId)
+        .execute();
+      if (parts.billOfMaterial) {
+        await trx
+          .deleteFrom("methodMaterial")
+          .where("makeMethodId", "in", targets.methods)
+          .where("companyId", "=", companyId)
+          .where("methodCorrectionId", "is", null)
+          .execute();
+      }
+      if (parts.billOfProcess) {
+        await trx
+          .deleteFrom("methodOperation")
+          .where("makeMethodId", "in", targets.methods)
+          .where("companyId", "=", companyId)
+          .where("methodCorrectionId", "is", null)
+          .execute();
+      }
+    }
+
+    const ids = await newIds(trx, "mop", operationInserts.length);
+    for (const chunk of chunked(
+      operationInserts.map((row, i) => ({ ...row, id: ids[i]! }))
+    )) {
+      await trx.insertInto("methodOperation").values(chunk).execute();
+    }
+    const children = newOperationChildren<"method">();
+    const operationIdMap: Parameters<
+      typeof insertSavedBackMaterials
+    >[1]["operationIdMap"] = {};
+    operations.forEach((operation, index) => {
+      const operationId = ids[index]!;
+      operationIdMap[operation.id] = {
+        id: operationId,
+        makeMethodId: operationInserts[index]!.makeMethodId
+      };
+      children.tools.push(
+        ...(operation.tools ?? []).map((tool) => ({
+          row: {
+            toolId: tool.toolId,
+            quantity: tool.quantity,
+            operationId,
+            companyId,
+            createdBy: userId
+          },
+          sourceStepIds: (tool.links ?? []).map((link) =>
+            "jobOperationStepId" in link
+              ? link.jobOperationStepId
+              : link.quoteOperationStepId
+          )
+        }))
+      );
+      if (operation.procedureId) return;
+      children.parameters.push(
+        ...(operation.parameters ?? []).map((param) => ({
+          operationId,
+          key: param.key,
+          value: param.value,
+          companyId,
+          createdBy: userId
+        }))
+      );
+      // Job steps materialized from instructions/inspections do not belong on
+      // the template. Quotes retain their existing inspection-step behavior.
+      if (
+        operation.assemblyInstructionId ||
+        (source.source === "job" && operation.inspectionDocumentId)
+      )
+        return;
+      children.steps.push(
+        ...(operation.steps ?? []).map(({ id, ...step }) => ({
+          sourceStepId: id,
+          row: {
+            ...step,
+            description: toTiptapDoc(step.description),
+            operationId,
+            companyId,
+            createdBy: userId
+          }
+        }))
+      );
+    });
+    const stepMap = await insertOperationChildren(
+      trx,
+      "method",
+      `${source.source}OperationStepSlide`,
+      children,
+      companyId,
+      userId
+    );
+    if (parts.billOfMaterial) {
+      await insertSavedBackMaterials(trx, {
+        source: source.source,
+        lines: materialInserts,
+        operationIdMap,
+        stepMap,
+        companyId
+      });
+    }
+  };
+
+  if (db.isTransaction) return withTransaction(db, save);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await db
+        .transaction()
+        .setIsolationLevel("repeatable read")
+        .execute(save);
+    } catch (error) {
+      // A serialization failure or a deadlock rolled it back: run it again.
+      const retryable = classify(error)?.kind === "contention";
+      if (!retryable || attempt >= 2) throw error;
+    }
+  }
+}
+
+/** Quote BOM lines with their part ↔ step links, already remapped onto the
+ *  quote's steps (`__stepLinks`, never a column). */
+async function insertQuoteMaterials(
+  trx: Transaction<KyselyDatabase>,
+  lines: (Database["public"]["Tables"]["quoteMaterial"]["Insert"] & {
+    id: string;
+    __stepLinks?: { stepId: string; quantity: number | null }[];
+  })[]
+) {
+  const links = lines.flatMap(({ id, __stepLinks }) =>
+    (__stepLinks ?? []).map((link) => ({
+      quoteMaterialId: id,
+      quoteOperationStepId: link.stepId,
+      quantity: link.quantity
+    }))
+  );
+  const rows = lines.map(({ __stepLinks: _links, ...row }) => row);
+  for (const chunk of chunked(rows)) {
+    await trx.insertInto("quoteMaterial").values(chunk).execute();
+  }
+  for (const chunk of chunked(links)) {
+    await trx.insertInto("quoteMaterialStep").values(chunk).execute();
+  }
 }
 
 // A BOM line whose quantity is explicitly 0 contributes nothing, so it is
@@ -14601,7 +20396,7 @@ export const getMethodInput = z.object({
 export type GetMethodResult = { success: boolean; newQuoteId?: string };
 
 export const getMethodPermission = {
-  update: "production"
+  "production.jobs": "Edit"
 } satisfies PermissionRule<z.output<typeof getMethodInput>>;
 
 /** Copies a method (BOM + BOP) between items, quotes and jobs, per `type`. */
@@ -14751,27 +20546,32 @@ export async function getMethod(
           parts.billOfMaterial
             ? many(db, "methodMaterial", {
                 makeMethodId: sourceMakeMethod.data.id,
-                companyId
+                companyId,
+                // Corrections are copied on their own (copyMethodCorrections).
+                methodCorrectionId: isNull
               })
             : Promise.resolve({ data: [], error: null }),
         () =>
           parts.billOfProcess
-            ? many<
-                "methodOperation",
-                Tables["methodOperation"]["Row"] & {
-                  methodOperationTool: Tables["methodOperationTool"]["Row"][];
-                  methodOperationParameter: Tables["methodOperationParameter"]["Row"][];
-                  methodOperationStep: Tables["methodOperationStep"]["Row"][];
-                }
-              >(
+            ? many<"methodOperation", MethodOperationRow>(
                 db,
                 "methodOperation",
-                { makeMethodId: sourceMakeMethod.data.id, companyId },
+                {
+                  makeMethodId: sourceMakeMethod.data.id,
+                  companyId,
+                  methodCorrectionId: isNull
+                },
                 {
                   embed: {
                     methodOperationTool: {
                       table: "methodOperationTool",
-                      on: "operationId"
+                      on: "operationId",
+                      embed: {
+                        methodOperationToolStep: {
+                          table: "methodOperationToolStep",
+                          on: "methodOperationToolId"
+                        }
+                      }
                     },
                     methodOperationParameter: {
                       table: "methodOperationParameter",
@@ -14792,6 +20592,15 @@ export async function getMethod(
       }
 
       await withTransaction(db, async (trx) => {
+        // The target keeps its own corrections; their result mappings go with
+        // the steps the delete below removes, so keep them to put back.
+        const correctionMappings = parts.billOfProcess
+          ? await readCorrectionMappings(
+              trx,
+              targetMakeMethod.data.id!,
+              companyId
+            )
+          : [];
         // Delete existing materials and operations from target method
         await Promise.all([
           parts.billOfMaterial
@@ -14799,6 +20608,7 @@ export async function getMethod(
                 .deleteFrom("methodMaterial")
                 .where("makeMethodId", "=", targetMakeMethod.data.id)
                 .where("companyId", "=", companyId)
+                .where("methodCorrectionId", "is", null)
                 .execute()
             : Promise.resolve(),
           parts.billOfProcess
@@ -14806,6 +20616,7 @@ export async function getMethod(
                 .deleteFrom("methodOperation")
                 .where("makeMethodId", "=", targetMakeMethod.data.id)
                 .where("companyId", "=", companyId)
+                .where("methodCorrectionId", "is", null)
                 .execute()
             : Promise.resolve()
         ]);
@@ -14813,6 +20624,8 @@ export async function getMethod(
         // Operations first, so each copied BOM line can point at the copied
         // operation that consumes it, not at the source method's operation.
         const operationIdMap = new Map<string, string>();
+        // Source step id -> copy, for the BOM lines' step links.
+        let stepMap: Record<string, string> = {};
         if (
           parts.billOfProcess &&
           sourceOperations.data &&
@@ -14845,10 +20658,10 @@ export async function getMethod(
               operationRows.map((row, i) => ({
                 ...row,
                 id: operationIds[i]!.id
-              })) as never
+              }))
             )
             .execute();
-          const operationChildren = newOperationChildren();
+          const operationChildren = newOperationChildren<"method">();
           sourceOperations.data.forEach((operation, index) => {
             const id = operationIds[index]?.id;
             if (operation.id && id) operationIdMap.set(operation.id, id);
@@ -14873,15 +20686,18 @@ export async function getMethod(
               methodOperationTool.length > 0
             ) {
               operationChildren.tools.push(
-                ...methodOperationTool
-                  .map((tool) => ({
+                ...methodOperationTool.map((tool) => ({
+                  row: {
                     toolId: tool.toolId,
                     quantity: tool.quantity,
                     operationId,
                     companyId,
                     createdBy: userId
-                  }))
-                  .map((row) => ({ row, sourceStepIds: null }))
+                  },
+                  sourceStepIds: tool.methodOperationToolStep.map(
+                    (link) => link.methodOperationStepId
+                  )
+                }))
               );
             }
 
@@ -14924,13 +20740,13 @@ export async function getMethod(
                     sourceStepId: (
                       methodOperationStep as Array<{ id?: string | null }>
                     )[i]?.id,
-                    row: row as Record<string, unknown>
+                    row
                   }))
                 );
               }
             }
           }
-          await insertOperationChildren(
+          stepMap = await insertOperationChildren(
             trx,
             "method",
             "methodOperationStepSlide",
@@ -14939,6 +20755,12 @@ export async function getMethod(
             userId
           );
         }
+        await restoreCorrectionMappings(trx, {
+          mappings: correctionMappings,
+          makeMethodId: targetMakeMethod.data.id!,
+          companyId,
+          userId
+        });
         // Copy materials from source to target, dropping any zero-quantity
         // BOM lines.
         const materialsToCopy = (
@@ -14946,13 +20768,14 @@ export async function getMethod(
             []) as Database["public"]["Tables"]["methodMaterial"]["Row"][]
         ).filter((material) => !isZeroQuantity(material.quantity));
         if (parts.billOfMaterial && materialsToCopy.length > 0) {
+          const materialIds = await newIds(trx, "mmat", materialsToCopy.length);
           await trx
             .insertInto("methodMaterial")
             .values(
-              materialsToCopy.map((material) => ({
+              materialsToCopy.map((material, i) => ({
                 ...material,
                 productionQuantity: undefined,
-                id: undefined, // Let the database generate a new ID
+                id: materialIds[i]!,
                 makeMethodId: targetMakeMethod.data.id!,
                 // Without the bill of process the source's operations were not
                 // copied, so no operation on the target is known to consume it.
@@ -14963,6 +20786,18 @@ export async function getMethod(
               }))
             )
             .execute();
+          await copyMaterialStepLinks(trx, {
+            source: "method",
+            target: "method",
+            materialIdMap: Object.fromEntries(
+              materialsToCopy.map((material, i) => [
+                material.id,
+                materialIds[i]!
+              ])
+            ),
+            stepMap,
+            companyId
+          });
         }
       });
 
@@ -15068,7 +20903,8 @@ export async function getMethod(
         : [];
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
-      if (!methodTree) throw new NotFoundError("Method tree not found");
+      if (!methodTree)
+        throw new NotFoundRefusal({ message: "Method tree not found" });
 
       // The traversal below runs on a single transaction connection, so any
       // per-node or per-material query is O(tree) sequential roundtrips — on
@@ -15115,7 +20951,7 @@ export async function getMethod(
       // On a one-connection pool a `db` query issued while the transaction is
       // open would block until the request timeout. itemReplenishment / itemLedger / pickMethod need no embeds,
       // so they go over the direct Postgres connection — bind parameters, no
-      // PostgREST URL-length cap (see .ai/lessons.md).
+      // PostgREST URL-length cap.
       async function ensureItemsPrefetched(
         reader: typeof db,
         itemIds: string[]
@@ -15310,6 +21146,12 @@ export async function getMethod(
             .execute();
         }
 
+        await refuseMethodReplacement(
+          trx,
+          companyId,
+          { jobIds: [jobId] },
+          parts
+        );
         // Delete existing jobMakeMethod, jobMakeMethodOperation, jobMakeMethodMaterial
         await Promise.all([
           parts.billOfMaterial
@@ -15379,7 +21221,7 @@ export async function getMethod(
               return (result ?? defaultValue) as T;
             } catch (err) {
               getMethodLogger.error("configuration field resolver failed", {
-                error: String((err as Error)?.stack ?? err)
+                error: err
               });
               return defaultValue;
             }
@@ -15631,10 +21473,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"job">();
 
               for (const [index, operation] of sourceOperations.entries()) {
                 const operationId = operationIds[index]?.id;
@@ -15735,7 +21577,7 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
@@ -15796,6 +21638,16 @@ export async function getMethod(
                 return acc;
               }, {});
             }
+            await snapshotJobCorrections(trx, {
+              makeMethodId: node.data.materialMakeMethodId,
+              jobId,
+              jobMakeMethodId: parentJobMakeMethodId!,
+              companyId,
+              userId,
+              stepMap: methodStepsToJobSteps,
+              laborAndOverheadRates: getLaborAndOverheadRates,
+              outsideOperationRates: getOutsideOperationRates
+            });
           } // end if (parts.billOfProcess)
 
           if (parts.billOfMaterial) {
@@ -16315,7 +22167,7 @@ export async function getMethod(
       // FIXME: hydrated here but never applied — this make-method path does
       // not run configuration rules (itemToJob does). Applying them is a
       // behavior change for its own PR.
-      // biome-ignore lint/correctness/noUnusedVariables: see FIXME above
+      // oxlint-disable-next-line no-unused-vars -- see FIXME above
       const hydratedConfiguration = await hydrateConfiguration(
         db,
         configuration,
@@ -16355,7 +22207,8 @@ export async function getMethod(
       }
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
-      if (!methodTree) throw new NotFoundError("Method tree not found");
+      if (!methodTree)
+        throw new NotFoundRefusal({ message: "Method tree not found" });
 
       // Loaded ONCE per request, before the transaction — as itemToJob does.
       // This read pages the company's whole itemSupersession table, and it used
@@ -16379,7 +22232,7 @@ export async function getMethod(
       );
 
       // Get configuration code by field
-      // biome-ignore lint/correctness/noUnusedVariables: unapplied configuration, see FIXME above
+      // oxlint-disable-next-line no-unused-vars -- unapplied configuration, see FIXME above
       const configurationCodeByField = configurationRules.data?.reduce<
         Record<string, string>
       >((acc, rule) => {
@@ -16393,6 +22246,12 @@ export async function getMethod(
           treeItemIds(methodTree, supersessionRedirect)
         );
         const insertedJobMaterialIds: string[] = [];
+        await refuseMethodReplacement(
+          trx,
+          companyId,
+          { jobIds: [jobMakeMethod.data.jobId], jobMakeMethodId },
+          parts
+        );
         // Delete existing jobMakeMethodOperation, jobMakeMethodMaterial
         await Promise.all([
           parts.billOfMaterial
@@ -16527,10 +22386,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"job">();
 
               for (const [index, operation] of (
                 relatedOperations.data ?? []
@@ -16613,7 +22472,7 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
@@ -16672,6 +22531,16 @@ export async function getMethod(
                   {}
                 ) ?? {};
             }
+            await snapshotJobCorrections(trx, {
+              makeMethodId: node.data.materialMakeMethodId,
+              jobId: jobMakeMethod.data?.jobId!,
+              jobMakeMethodId: parentJobMakeMethodId!,
+              companyId,
+              userId,
+              stepMap: methodStepsToJobSteps,
+              laborAndOverheadRates: getLaborAndOverheadRates,
+              outsideOperationRates: getOutsideOperationRates
+            });
           } // end if (parts.billOfProcess)
 
           if (parts.billOfMaterial) {
@@ -17064,7 +22933,7 @@ export async function getMethod(
         throw new Error("Failed to get quote line");
       }
       if (!ownedQuoteLine.data) {
-        throw new NotFoundError("Quote line not found");
+        throw new NotFoundRefusal({ message: "Quote line not found" });
       }
 
       const configurationCodeByField = configurationRules?.data?.reduce<
@@ -17128,7 +22997,8 @@ export async function getMethod(
       }
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
-      if (!methodTree) throw new NotFoundError("Method tree not found");
+      if (!methodTree)
+        throw new NotFoundRefusal({ message: "Method tree not found" });
 
       const getLaborAndOverheadRates = getRatesFromWorkCenters(
         workCenters?.data
@@ -17220,7 +23090,7 @@ export async function getMethod(
               return (result ?? defaultValue) as T;
             } catch (err) {
               getMethodLogger.error("configuration field resolver failed", {
-                error: String((err as Error)?.stack ?? err)
+                error: err
               });
               return defaultValue;
             }
@@ -17237,7 +23107,7 @@ export async function getMethod(
           node: MethodTreeItem,
           parentQuoteMakeMethodId: string | null
         ) {
-          getMethodLogger.debug("[traverseMethod]", {
+          getMethodLogger.debug("Traversing a method node", {
             isRoot: node.data.isRoot,
             itemId: node.data.itemId,
             methodType: node.data.methodType,
@@ -17251,6 +23121,9 @@ export async function getMethod(
           });
 
           let methodOperationsToQuoteOperations: Record<string, string> = {};
+
+          // This node's method step id -> quote step id, for its part ↔ step links.
+          let methodStepsToQuoteSteps: Record<string, string> = {};
 
           const nodeLevelConfigurationKey = `${
             node.data.materialMakeMethodId
@@ -17437,10 +23310,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"quote">();
 
               for (const [index, operation] of sourceOperations.entries()) {
                 const operationId = operationIds[index]?.id;
@@ -17459,15 +23332,18 @@ export async function getMethod(
                     methodOperationTool.length > 0
                   ) {
                     operationChildren.tools.push(
-                      ...methodOperationTool
-                        .map((tool) => ({
+                      ...methodOperationTool.map((tool) => ({
+                        row: {
                           toolId: tool.toolId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
                           createdBy: userId
-                        }))
-                        .map((row) => ({ row, sourceStepIds: null }))
+                        },
+                        sourceStepIds: tool.methodOperationToolStep.map(
+                          (link) => link.methodOperationStepId
+                        )
+                      }))
                     );
                   }
 
@@ -17533,14 +23409,14 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
                   }
                 }
               }
-              await insertOperationChildren(
+              methodStepsToQuoteSteps = await insertOperationChildren(
                 trx,
                 "quote",
                 "methodOperationStepSlide",
@@ -17657,7 +23533,13 @@ export async function getMethod(
                 unitCost: unitCost ?? 0,
                 companyId,
                 createdBy: userId,
-                customFields: {}
+                customFields: {},
+                __stepLinks: remapStepLinks(
+                  child.data.methodOperationStepIds as Parameters<
+                    typeof remapStepLinks
+                  >[0],
+                  methodStepsToQuoteSteps
+                )
               };
             };
 
@@ -17717,7 +23599,7 @@ export async function getMethod(
               (child) => child!.data.methodType === "Make to Order"
             );
 
-            getMethodLogger.debug("[traverseMethod] materials", {
+            getMethodLogger.debug("Grouped the method node materials", {
               totalChildren: materialsWithConfiguredFields.length,
               madeMaterialsCount: madeMaterials.length,
               madeChildrenCount: madeChildren.length,
@@ -17730,10 +23612,7 @@ export async function getMethod(
                 id: nanoid()
               }));
 
-              await trx
-                .insertInto("quoteMaterial")
-                .values(madeMaterialsWithIds)
-                .execute();
+              await insertQuoteMaterials(trx, madeMaterialsWithIds);
 
               const newMakeMethodIds = madeChildren.map(() => nanoid());
               await renameMakeMethods(trx, {
@@ -17749,17 +23628,14 @@ export async function getMethod(
                 const materialId = madeMaterialsWithIds[index]!.id;
                 const newMakeMethodId = newMakeMethodIds[index]!;
 
-                getMethodLogger.debug(
-                  "[traverseMethod] processing made child",
-                  {
-                    index,
-                    materialId,
-                    newMakeMethodId,
-                    childItemId: child!.data.itemId,
-                    parentItemId: itemId,
-                    willRecurse: child!.data.itemId !== itemId
-                  }
-                );
+                getMethodLogger.debug("Processing a made child material", {
+                  index,
+                  materialId,
+                  newMakeMethodId,
+                  childItemId: child!.data.itemId,
+                  parentItemId: itemId,
+                  willRecurse: child!.data.itemId !== itemId
+                });
 
                 // A configuration rule may have moved this line onto another
                 // made item; the sub-assembly under it is then that item's.
@@ -17785,15 +23661,20 @@ export async function getMethod(
               }
             }
 
-            deferredQuoteMaterials.push(...pickedOrBoughtMaterials);
+            deferredQuoteMaterials.push(
+              ...pickedOrBoughtMaterials.map((m) => ({ ...m, id: nanoid() }))
+            );
           } // end if (parts.billOfMaterial)
         }
 
         function logTree(node: MethodTreeItem, depth = 0) {
-          getMethodLogger.debug(
-            "  ".repeat(depth) +
-              `[tree] ${node.data.itemId} (${node.data.methodType}, isRoot=${node.data.isRoot}, children=${node.children.length})`
-          );
+          getMethodLogger.debug("Method tree node", {
+            depth,
+            itemId: node.data.itemId,
+            methodType: node.data.methodType,
+            isRoot: node.data.isRoot,
+            childCount: node.children.length
+          });
           for (const child of node.children) {
             logTree(child, depth + 1);
           }
@@ -17801,12 +23682,11 @@ export async function getMethod(
         logTree(methodTree);
 
         const treeOperations = await readOperationsForTree(trx, methodTree);
-        const deferredQuoteMaterials: Database["public"]["Tables"]["quoteMaterial"]["Insert"][] =
-          [];
+        const deferredQuoteMaterials: Parameters<
+          typeof insertQuoteMaterials
+        >[1] = [];
         await traverseMethod(methodTree, quoteMakeMethod.data!.id);
-        for (const chunk of chunked(deferredQuoteMaterials)) {
-          await trx.insertInto("quoteMaterial").values(chunk).execute();
-        }
+        await insertQuoteMaterials(trx, deferredQuoteMaterials);
       });
 
       await calculateQuoteLinePrices(
@@ -17870,7 +23750,8 @@ export async function getMethod(
       }
 
       const methodTree = methodTrees.data?.[0] as MethodTreeItem;
-      if (!methodTree) throw new NotFoundError("Method tree not found");
+      if (!methodTree)
+        throw new NotFoundRefusal({ message: "Method tree not found" });
 
       const getLaborAndOverheadRates = getRatesFromWorkCenters(
         workCenters?.data
@@ -17927,7 +23808,7 @@ export async function getMethod(
 
         // FIXME: never called — configuration rules are not applied on this
         // make-method path.
-        // biome-ignore lint/correctness/noUnusedVariables: see FIXME above
+        // oxlint-disable-next-line no-unused-vars -- see FIXME above
         async function getConfiguredValue<T>({
           id,
           field,
@@ -17949,7 +23830,7 @@ export async function getMethod(
               return (result ?? defaultValue) as T;
             } catch (err) {
               getMethodLogger.error("configuration field resolver failed", {
-                error: String((err as Error)?.stack ?? err)
+                error: err
               });
               return defaultValue;
             }
@@ -18008,6 +23889,9 @@ export async function getMethod(
 
           let methodOperationsToQuoteOperations: Record<string, string> = {};
 
+          // This node's method step id -> quote step id, for its part ↔ step links.
+          let methodStepsToQuoteSteps: Record<string, string> = {};
+
           if (parts.billOfProcess) {
             if (quoteOperationInserts?.length > 0) {
               const operationRows = quoteOperationInserts;
@@ -18020,10 +23904,10 @@ export async function getMethod(
                   operationRows.map((row, i) => ({
                     ...row,
                     id: operationIds[i]!.id
-                  })) as never
+                  }))
                 )
                 .execute();
-              const operationChildren = newOperationChildren();
+              const operationChildren = newOperationChildren<"quote">();
 
               for (const [index, operation] of (
                 relatedOperations.data ?? []
@@ -18044,15 +23928,18 @@ export async function getMethod(
                     methodOperationTool.length > 0
                   ) {
                     operationChildren.tools.push(
-                      ...methodOperationTool
-                        .map((tool) => ({
+                      ...methodOperationTool.map((tool) => ({
+                        row: {
                           toolId: tool.toolId,
                           quantity: tool.quantity,
                           operationId,
                           companyId,
                           createdBy: userId
-                        }))
-                        .map((row) => ({ row, sourceStepIds: null }))
+                        },
+                        sourceStepIds: tool.methodOperationToolStep.map(
+                          (link) => link.methodOperationStepId
+                        )
+                      }))
                     );
                   }
 
@@ -18100,14 +23987,14 @@ export async function getMethod(
                           sourceStepId: (
                             methodOperationStep as Array<{ id?: string | null }>
                           )[i]?.id,
-                          row: row as Record<string, unknown>
+                          row
                         }))
                       );
                     }
                   }
                 }
               }
-              await insertOperationChildren(
+              methodStepsToQuoteSteps = await insertOperationChildren(
                 trx,
                 "quote",
                 "methodOperationStepSlide",
@@ -18150,7 +24037,13 @@ export async function getMethod(
               unitCost: child.data.unitCost ?? 0,
               companyId,
               createdBy: userId,
-              customFields: {}
+              customFields: {},
+              __stepLinks: remapStepLinks(
+                child.data.methodOperationStepIds as Parameters<
+                  typeof remapStepLinks
+                >[0],
+                methodStepsToQuoteSteps
+              )
             });
 
             // A zero-quantity BOM line is removed from the method. Filtering the
@@ -18179,10 +24072,7 @@ export async function getMethod(
                 id: nanoid()
               }));
 
-              await trx
-                .insertInto("quoteMaterial")
-                .values(madeMaterialsWithIds)
-                .execute();
+              await insertQuoteMaterials(trx, madeMaterialsWithIds);
 
               const newMakeMethodIds = madeChildren.map(() => nanoid());
               await renameMakeMethods(trx, {
@@ -18221,705 +24111,36 @@ export async function getMethod(
               }
             }
 
-            deferredQuoteMaterials.push(...pickedOrBoughtMaterials);
+            deferredQuoteMaterials.push(
+              ...pickedOrBoughtMaterials.map((m) => ({ ...m, id: nanoid() }))
+            );
           } // end if (parts.billOfMaterial)
         }
 
         const treeOperations = await readOperationsForTree(trx, methodTree);
-        const deferredQuoteMaterials: Database["public"]["Tables"]["quoteMaterial"]["Insert"][] =
-          [];
+        const deferredQuoteMaterials: Parameters<
+          typeof insertQuoteMaterials
+        >[1] = [];
         await traverseMethod(methodTree, quoteMakeMethod.data.id);
-        for (const chunk of chunked(deferredQuoteMaterials)) {
-          await trx.insertInto("quoteMaterial").values(chunk).execute();
-        }
+        await insertQuoteMaterials(trx, deferredQuoteMaterials);
       });
       break;
     }
-    case "jobMakeMethodToItem": {
-      const jobMakeMethodId = sourceId;
-      const makeMethodId = targetId;
-
-      const [makeMethod, jobMakeMethod] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () => single(db, "jobMakeMethod", { id: jobMakeMethodId, companyId })
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (jobMakeMethod.error) {
-        throw new Error("Failed to get job make method");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [job, jobOperations, itemReplenishment] = await inOrder([
-        () => single(db, "job", { id: jobMakeMethod.data.jobId, companyId }),
-        () =>
-          many<
-            "jobOperationsWithMakeMethods",
-            Views["jobOperationsWithMakeMethods"]["Row"] & {
-              jobOperationTool: Tables["jobOperationTool"]["Row"][];
-              jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
-              jobOperationStep: Tables["jobOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "jobOperationsWithMakeMethods",
-            { jobId: jobMakeMethod.data.jobId, companyId },
-            {
-              embed: {
-                jobOperationTool: {
-                  table: "jobOperationTool",
-                  on: "operationId"
-                },
-                jobOperationParameter: {
-                  table: "jobOperationParameter",
-                  on: "operationId"
-                },
-                jobOperationStep: {
-                  table: "jobOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (jobOperations.error) {
-        throw new Error("Failed to get job operations");
-      }
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      const [jobMethodTrees] = await inOrder([
-        () =>
-          getJobMethodTree(
-            db,
-            jobMakeMethodId,
-            jobMakeMethod.data.parentMaterialId
-          )
-      ]);
-
-      if (jobMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      if (jobMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
-      if (!jobMethodTree) throw new NotFoundError("Job method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-        if (node.data.itemId && node.data.methodType === "Make to Order") {
-          madeItemIds.push(node.data.itemId);
-        }
+    case "jobMakeMethodToItem":
+    case "jobToItem":
+    case "quoteLineToItem":
+    case "quoteMakeMethodToItem": {
+      await saveBackMethod(db, {
+        type,
+        sourceId,
+        targetId,
+        companyId,
+        userId,
+        parts
       });
-
-      const makeMethods = await many(db, "makeMethod", {
-        itemId: madeItemIds
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        makeMethodByItemId[m.itemId] = m.id;
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        traverseJobMethod(jobMethodTree!, (node: JobMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-          }
-
-          node.children.forEach((child) => {
-            // A zero-quantity BOM line is dropped from the saved method.
-            if (isZeroQuantity(child.data.quantity)) return;
-            materialInserts.push({
-              makeMethodId: makeMethodByItemId[node.data.itemId]!,
-              materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-              itemId: child.data.itemId,
-              itemType: child.data.itemType,
-              kit: child.data.kit,
-              methodType: child.data.methodType,
-              order: child.data.order,
-              quantity: child.data.quantity,
-              unitOfMeasureCode: child.data.unitOfMeasureCode,
-              storageUnitIds: job.data?.locationId
-                ? {
-                    [job.data.locationId]: child.data.storageUnitId || null
-                  }
-                : {},
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-        });
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[jobMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[jobMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === jobMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          jobOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              jobOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  jobOperationTool,
-                  jobOperationParameter,
-                  jobOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(jobOperationTool) &&
-                  jobOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...jobOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(jobOperationParameter) &&
-                    jobOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...jobOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops and inspection ops inherit their steps from
-                    // the linked instruction/document — never copy materialized
-                    // steps back onto a template.
-                    !operation.assemblyInstructionId &&
-                    !operation.inspectionDocumentId &&
-                    Array.isArray(jobOperationStep) &&
-                    jobOperationStep.length > 0
-                  ) {
-                    // The method step's columns: a job step also carries its
-                    // job-only non-conformance links.
-                    const stepRows = jobOperationStep.map((step) => ({
-                      operationId,
-                      name: step.name,
-                      type: step.type,
-                      description: toTiptapDoc(step.description),
-                      required: step.required,
-                      sortOrder: step.sortOrder,
-                      unitOfMeasureCode: step.unitOfMeasureCode,
-                      minValue: step.minValue,
-                      maxValue: step.maxValue,
-                      listValues: step.listValues,
-                      fileTypes: step.fileTypes,
-                      assemblyInstructionStepId: step.assemblyInstructionStepId,
-                      companyId,
-                      createdBy: userId
-                    }));
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          jobOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "jobOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
       break;
     }
-    case "jobToItem": {
-      const jobId = sourceId;
-      if (!jobId) {
-        throw new Error("Invalid sourceId");
-      }
-      const makeMethodId = targetId;
 
-      const [makeMethod, jobMakeMethod, jobOperations, job] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () =>
-          single(db, "jobMakeMethod", {
-            jobId,
-            parentMaterialId: isNull,
-            companyId
-          }),
-        () =>
-          many<
-            "jobOperationsWithMakeMethods",
-            Views["jobOperationsWithMakeMethods"]["Row"] & {
-              jobOperationTool: Tables["jobOperationTool"]["Row"][];
-              jobOperationParameter: Tables["jobOperationParameter"]["Row"][];
-              jobOperationStep: Tables["jobOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "jobOperationsWithMakeMethods",
-            { jobId, companyId },
-            {
-              embed: {
-                jobOperationTool: {
-                  table: "jobOperationTool",
-                  on: "operationId"
-                },
-                jobOperationParameter: {
-                  table: "jobOperationParameter",
-                  on: "operationId"
-                },
-                jobOperationStep: {
-                  table: "jobOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
-        () => single(db, "job", { id: jobId, companyId })
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (jobMakeMethod.error) {
-        throw new Error("Failed to get job make method");
-      }
-
-      if (jobOperations.error) {
-        throw new Error("Failed to get job operations");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [jobMethodTrees, itemReplenishment] = await inOrder([
-        () => getJobMethodTree(db, jobMakeMethod.data.id),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      if (jobMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
-      if (!jobMethodTree) throw new NotFoundError("Method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-        if (node.data.itemId && node.data.methodType === "Make to Order") {
-          madeItemIds.push(node.data.itemId);
-        }
-      });
-
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          // @ts-expect-error - itemId is not null
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        traverseJobMethod(jobMethodTree, (node: JobMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-          }
-
-          node.children.forEach((child) => {
-            // A zero-quantity BOM line is dropped from the saved method.
-            if (isZeroQuantity(child.data.quantity)) return;
-            materialInserts.push({
-              makeMethodId: makeMethodByItemId[node.data.itemId]!,
-              materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-              itemId: child.data.itemId,
-              itemType: child.data.itemType,
-              kit: child.data.kit,
-              methodType: child.data.methodType,
-              order: child.data.order,
-              quantity: child.data.quantity,
-              unitOfMeasureCode: child.data.unitOfMeasureCode,
-              storageUnitIds: job.data?.locationId
-                ? {
-                    [job.data.locationId]: child.data.storageUnitId || null
-                  }
-                : {},
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-        });
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[jobMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[jobMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === jobMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          jobOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              // workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              operationSupplierProcessId: op.operationSupplierProcessId,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[jobMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              jobOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  jobOperationTool,
-                  jobOperationParameter,
-                  jobOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(jobOperationTool) &&
-                  jobOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...jobOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(jobOperationParameter) &&
-                    jobOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...jobOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops and inspection ops inherit their steps from
-                    // the linked instruction/document — never copy materialized
-                    // steps back onto a template.
-                    !operation.assemblyInstructionId &&
-                    !operation.inspectionDocumentId &&
-                    Array.isArray(jobOperationStep) &&
-                    jobOperationStep.length > 0
-                  ) {
-                    const stepRows = jobOperationStep.map((step) => ({
-                      operationId,
-                      name: step.name,
-                      type: step.type,
-                      description: toTiptapDoc(step.description),
-                      required: step.required,
-                      sortOrder: step.sortOrder,
-                      unitOfMeasureCode: step.unitOfMeasureCode,
-                      minValue: step.minValue,
-                      maxValue: step.maxValue,
-                      listValues: step.listValues,
-                      fileTypes: step.fileTypes,
-                      assemblyInstructionStepId: step.assemblyInstructionStepId,
-                      companyId,
-                      createdBy: userId
-                    }));
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          jobOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "jobOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
-      break;
-    }
     case "jobToJob": {
       const sourceJobId = sourceId;
       const targetJobId = targetId;
@@ -19044,7 +24265,8 @@ export async function getMethod(
         throw new Error("Failed to get method tree");
       }
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
-      if (!jobMethodTree) throw new NotFoundError("Method tree not found");
+      if (!jobMethodTree)
+        throw new NotFoundRefusal({ message: "Method tree not found" });
 
       // A process-only copy of a multi-level job cannot work: the sub-assembly
       // make methods only come into existence on the bill-of-material path, so
@@ -19100,8 +24322,29 @@ export async function getMethod(
         );
       }
 
-      const sourceMaterialRows = sourceMaterials.data ?? [];
-      const sourceOperationRows = sourceOperations.data ?? [];
+      // A rework or correction operation (and a material a correction added
+      // on one) belongs to the units the source job sent into it, not to the
+      // routing: the copy takes the routing only.
+      const reworkOperationIds = new Set(
+        (sourceOperations.data ?? [])
+          .filter((operation) => operation.reworkId)
+          .map((operation) => operation.id)
+      );
+      const correctionMaterialIds = new Set(
+        (sourceMaterials.data ?? [])
+          .filter(
+            (material) =>
+              material.jobOperationId &&
+              reworkOperationIds.has(material.jobOperationId)
+          )
+          .map((material) => material.id)
+      );
+      const sourceMaterialRows = (sourceMaterials.data ?? []).filter(
+        (material) => !correctionMaterialIds.has(material.id)
+      );
+      const sourceOperationRows = (sourceOperations.data ?? []).filter(
+        (operation) => !operation.reworkId
+      );
 
       const sourceMaterialById = new Map(
         sourceMaterialRows.map((m) => [m.id, m])
@@ -19126,6 +24369,12 @@ export async function getMethod(
         await itemDefaults.load(
           trx,
           treeItemIds(jobMethodTree, supersessionRedirect)
+        );
+        await refuseMethodReplacement(
+          trx,
+          companyId,
+          { jobIds: [targetJobId] },
+          parts
         );
         // Delete existing jobMakeMethods, jobMaterials, and jobOperations for the target job
         await Promise.all([
@@ -19226,6 +24475,8 @@ export async function getMethod(
                 continue;
               }
               const sourceMaterial = sourceMaterialById.get(child.id);
+              // Left out above: a material a correction added.
+              if (correctionMaterialIds.has(child.id)) continue;
               const newMaterialId = nanoid();
               sourceMaterialIdToJobMaterialId[child.id] = newMaterialId;
 
@@ -19445,10 +24696,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"job">();
 
             for (const [index, operation] of sourceOperationRows.entries()) {
               const operationId = operationIds[index]!.id;
@@ -19524,6 +24775,11 @@ export async function getMethod(
                       minValue: step.minValue,
                       maxValue: step.maxValue,
                       listValues: step.listValues,
+                      photoCaptures: step.photoCaptures,
+
+                      key: step.key,
+
+                      inspectionSpec: step.inspectionSpec,
                       fileTypes: step.fileTypes,
                       assemblyInstructionStepId: step.assemblyInstructionStepId,
                       companyId,
@@ -19534,7 +24790,7 @@ export async function getMethod(
                         sourceStepId: (
                           jobOperationStep as Array<{ id?: string | null }>
                         )[i]?.id,
-                        row: row as Record<string, unknown>
+                        row
                       }))
                     );
                   }
@@ -19577,6 +24833,17 @@ export async function getMethod(
             );
             Object.assign(sourceStepsToJobSteps, copiedSteps);
           }
+          // The source job's corrections come with its routing.
+          await copyJobCorrections(trx, {
+            jobId: targetJobId,
+            companyId,
+            userId,
+            makeMethodMap: {
+              ...sourceMakeMethodIdToJobMakeMethodId,
+              [sourceJobMakeMethod.data.id]: targetJobMakeMethod.data.id
+            },
+            stepMap: sourceStepsToJobSteps
+          });
         } // end if (parts.billOfProcess)
 
         // The links between materials and operations/steps can only be
@@ -19683,27 +24950,32 @@ export async function getMethod(
           parts.billOfMaterial
             ? many(db, "methodMaterial", {
                 makeMethodId: sourceMakeMethod.data.id,
-                companyId
+                companyId,
+                // Corrections are copied on their own (copyMethodCorrections).
+                methodCorrectionId: isNull
               })
             : Promise.resolve({ data: [], error: null }),
         () =>
           parts.billOfProcess
-            ? many<
-                "methodOperation",
-                Tables["methodOperation"]["Row"] & {
-                  methodOperationTool: Tables["methodOperationTool"]["Row"][];
-                  methodOperationParameter: Tables["methodOperationParameter"]["Row"][];
-                  methodOperationStep: Tables["methodOperationStep"]["Row"][];
-                }
-              >(
+            ? many<"methodOperation", MethodOperationRow>(
                 db,
                 "methodOperation",
-                { makeMethodId: sourceMakeMethod.data.id, companyId },
+                {
+                  makeMethodId: sourceMakeMethod.data.id,
+                  companyId,
+                  methodCorrectionId: isNull
+                },
                 {
                   embed: {
                     methodOperationTool: {
                       table: "methodOperationTool",
-                      on: "operationId"
+                      on: "operationId",
+                      embed: {
+                        methodOperationToolStep: {
+                          table: "methodOperationToolStep",
+                          on: "methodOperationToolId"
+                        }
+                      }
                     },
                     methodOperationParameter: {
                       table: "methodOperationParameter",
@@ -19726,6 +24998,8 @@ export async function getMethod(
       // A new version inserts its header in a transaction and copies inside
       // it, so a failed copy leaves no empty version behind.
       await withTransaction(db, async (trx) => {
+        // Source routing step id -> copy, for the corrections' result mappings.
+        let routingStepIdMap: Record<string, string> = {};
         // The lines about to be replaced, whose configuration rules go with them.
         const [targetMaterialIds, targetOperationIds] = await Promise.all([
           trx
@@ -19733,6 +25007,7 @@ export async function getMethod(
             .select("id")
             .where("makeMethodId", "=", targetMakeMethod.data.id)
             .where("companyId", "=", companyId)
+            .where("methodCorrectionId", "is", null)
             .execute()
             .then((rows) => rows.map((row) => row.id)),
           trx
@@ -19740,6 +25015,7 @@ export async function getMethod(
             .select("id")
             .where("makeMethodId", "=", targetMakeMethod.data.id)
             .where("companyId", "=", companyId)
+            .where("methodCorrectionId", "is", null)
             .execute()
             .then((rows) => rows.map((row) => row.id))
         ]);
@@ -19751,6 +25027,7 @@ export async function getMethod(
                 .deleteFrom("methodMaterial")
                 .where("makeMethodId", "=", targetMakeMethod.data.id)
                 .where("companyId", "=", companyId)
+                .where("methodCorrectionId", "is", null)
                 .execute()
             : Promise.resolve(),
           parts.billOfProcess
@@ -19758,6 +25035,7 @@ export async function getMethod(
                 .deleteFrom("methodOperation")
                 .where("makeMethodId", "=", targetMakeMethod.data.id)
                 .where("companyId", "=", companyId)
+                .where("methodCorrectionId", "is", null)
                 .execute()
             : Promise.resolve()
         ]);
@@ -19797,10 +25075,10 @@ export async function getMethod(
               operationRows.map((row, i) => ({
                 ...row,
                 id: operationIds[i]!.id
-              })) as never
+              }))
             )
             .execute();
-          const operationChildren = newOperationChildren();
+          const operationChildren = newOperationChildren<"method">();
           sourceOperations.data.forEach((operation, index) => {
             const id = operationIds[index]?.id;
             if (operation.id && id) operationIdMap.set(operation.id, id);
@@ -19825,15 +25103,18 @@ export async function getMethod(
               methodOperationTool.length > 0
             ) {
               operationChildren.tools.push(
-                ...methodOperationTool
-                  .map((tool) => ({
+                ...methodOperationTool.map((tool) => ({
+                  row: {
                     toolId: tool.toolId,
                     quantity: tool.quantity,
                     operationId,
                     companyId,
                     createdBy: userId
-                  }))
-                  .map((row) => ({ row, sourceStepIds: null }))
+                  },
+                  sourceStepIds: tool.methodOperationToolStep.map(
+                    (link) => link.methodOperationStepId
+                  )
+                }))
               );
             }
 
@@ -19876,13 +25157,13 @@ export async function getMethod(
                     sourceStepId: (
                       methodOperationStep as Array<{ id?: string | null }>
                     )[i]?.id,
-                    row: row as Record<string, unknown>
+                    row
                   }))
                 );
               }
             }
           }
-          await insertOperationChildren(
+          routingStepIdMap = await insertOperationChildren(
             trx,
             "method",
             "methodOperationStepSlide",
@@ -19899,13 +25180,18 @@ export async function getMethod(
         ).filter((material) => !isZeroQuantity(material.quantity));
         const materialIdMap = new Map<string, string>();
         if (parts.billOfMaterial && materialsToCopy.length > 0) {
-          const materialIds = await trx
+          // Made before the insert: RETURNING has no order to pair them by.
+          const materialIds = await newIds(trx, "mmat", materialsToCopy.length);
+          materialsToCopy.forEach((material, i) => {
+            materialIdMap.set(material.id, materialIds[i]!);
+          });
+          await trx
             .insertInto("methodMaterial")
             .values(
-              materialsToCopy.map((material) => ({
+              materialsToCopy.map((material, i) => ({
                 ...material,
                 productionQuantity: undefined,
-                id: undefined, // Let the database generate a new ID
+                id: materialIds[i]!,
                 makeMethodId: targetMakeMethod.data.id,
                 // Without the bill of process the source's operations were not
                 // copied, so no operation on the target is known to consume it.
@@ -19915,16 +25201,28 @@ export async function getMethod(
                 createdBy: userId
               }))
             )
-            .returning(["id"])
             .execute();
-          materialsToCopy.forEach((material, index) => {
-            const id = materialIds[index]?.id;
-            if (id) materialIdMap.set(material.id, id);
+          await copyMaterialStepLinks(trx, {
+            source: "method",
+            target: "method",
+            materialIdMap: Object.fromEntries(materialIdMap),
+            stepMap: routingStepIdMap,
+            companyId
           });
         }
 
         // Configuration rules are keyed by method line and operation ids:
         // follow the copied lines, and drop the rules of the lines replaced.
+        if (parts.billOfProcess) {
+          await copyMethodCorrections(trx, {
+            sourceMakeMethodId: sourceMakeMethod.data.id,
+            targetMakeMethodId: targetMakeMethod.data.id,
+            companyId,
+            userId,
+            stepIdMap: routingStepIdMap
+          });
+        }
+
         await copyConfigurationRules(trx, {
           sourceItemId: sourceMakeMethod.data.itemId,
           targetItemId: targetMakeMethod.data.itemId,
@@ -20023,6 +25321,11 @@ export async function getMethod(
                 description: matchingProcedureStep.description,
                 minValue: matchingProcedureStep.minValue,
                 maxValue: matchingProcedureStep.maxValue,
+                photoCaptures: matchingProcedureStep.photoCaptures,
+
+                key: matchingProcedureStep.key,
+
+                inspectionSpec: matchingProcedureStep.inspectionSpec,
                 updatedAt: datetime.timestamp(),
                 updatedBy: userId
               })
@@ -20065,6 +25368,11 @@ export async function getMethod(
                 description: toTiptapDoc(attr.description),
                 minValue: attr.minValue,
                 maxValue: attr.maxValue,
+                photoCaptures: attr.photoCaptures,
+
+                key: attr.key,
+
+                inspectionSpec: attr.inspectionSpec,
                 companyId,
                 createdBy: userId,
                 updatedBy: userId
@@ -20103,686 +25411,7 @@ export async function getMethod(
       });
       break;
     }
-    case "quoteLineToItem": {
-      const [quoteId, quoteLineId] = (sourceId as string).split(":");
-      if (!quoteId || !quoteLineId) {
-        throw new Error("Invalid sourceId");
-      }
-      const makeMethodId = targetId;
 
-      const [makeMethod, quoteMakeMethod, quoteOperations] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () =>
-          single(db, "quoteMakeMethod", {
-            quoteLineId,
-            parentMaterialId: isNull,
-            companyId
-          }),
-        () =>
-          many<
-            "quoteOperationsWithMakeMethods",
-            Views["quoteOperationsWithMakeMethods"]["Row"] & {
-              quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
-              quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
-              quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "quoteOperationsWithMakeMethods",
-            { quoteLineId, companyId },
-            {
-              embed: {
-                quoteOperationTool: {
-                  table: "quoteOperationTool",
-                  on: "operationId"
-                },
-                quoteOperationParameter: {
-                  table: "quoteOperationParameter",
-                  on: "operationId"
-                },
-                quoteOperationStep: {
-                  table: "quoteOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          )
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (quoteMakeMethod.error) {
-        throw new Error("Failed to get quote make method");
-      }
-
-      if (quoteOperations.error) {
-        throw new Error("Failed to get quote operations");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [quote, quoteMethodTrees, itemReplenishment] = await inOrder([
-        () => single(db, "quote", { id: quoteId, companyId }),
-        () => getQuoteMethodTree(db, quoteMakeMethod.data.id),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (quoteMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
-      if (!quoteMethodTree) throw new NotFoundError("Method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      await traverseQuoteMethod(
-        quoteMethodTree,
-        (node: QuoteMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            madeItemIds.push(node.data.itemId);
-          }
-        }
-      );
-
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          // @ts-expect-error - itemId is not null
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        await traverseQuoteMethod(
-          quoteMethodTree,
-          (node: QuoteMethodTreeItem) => {
-            if (node.data.itemId && node.data.methodType === "Make to Order") {
-              makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-            }
-
-            node.children.forEach((child) => {
-              // A zero-quantity BOM line is dropped from the saved method.
-              if (isZeroQuantity(child.data.quantity)) return;
-              materialInserts.push({
-                makeMethodId: makeMethodByItemId[node.data.itemId]!,
-                materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-                itemId: child.data.itemId,
-                itemType: child.data.itemType,
-                kit: child.data.kit,
-                methodType: child.data.methodType,
-                order: child.data.order,
-                quantity: child.data.quantity,
-                storageUnitIds: quote.data?.locationId
-                  ? // @ts-ignore: storageUnitIds is a dynamic object with location keys
-                    {
-                      [quote.data.locationId]: child.data.storageUnitId || null
-                    }
-                  : {},
-                unitOfMeasureCode: child.data.unitOfMeasureCode,
-                companyId,
-                createdBy: userId,
-                customFields: {}
-              });
-            });
-          }
-        );
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[quoteMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[quoteMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === quoteMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          quoteOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              quoteOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  quoteOperationTool,
-                  quoteOperationParameter,
-                  quoteOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(quoteOperationTool) &&
-                  quoteOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(quoteOperationParameter) &&
-                    quoteOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...quoteOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops inherit steps from the linked instruction —
-                    // never copy (possibly stale) quote steps alongside it.
-                    !operation.assemblyInstructionId &&
-                    Array.isArray(quoteOperationStep) &&
-                    quoteOperationStep.length > 0
-                  ) {
-                    const stepRows = quoteOperationStep.map(
-                      ({ id: _id, ...attribute }) => ({
-                        ...attribute,
-                        description: toTiptapDoc(attribute.description),
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      })
-                    );
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          quoteOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "quoteOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
-      break;
-    }
-    case "quoteMakeMethodToItem": {
-      const quoteMakeMethodId = sourceId;
-      const makeMethodId = targetId;
-
-      const [makeMethod, quoteMakeMethod] = await inOrder([
-        () => single(db, "makeMethod", { id: makeMethodId, companyId }),
-        () =>
-          single(db, "quoteMakeMethod", { id: quoteMakeMethodId, companyId })
-      ]);
-
-      if (makeMethod.error) {
-        throw new Error("Failed to get make method");
-      }
-
-      if (quoteMakeMethod.error) {
-        throw new Error("Failed to get quote make method");
-      }
-
-      const itemId = makeMethod.data?.itemId;
-
-      const [quoteOperations, itemReplenishment] = await inOrder([
-        () =>
-          many<
-            "quoteOperationsWithMakeMethods",
-            Views["quoteOperationsWithMakeMethods"]["Row"] & {
-              quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
-              quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
-              quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
-            }
-          >(
-            db,
-            "quoteOperationsWithMakeMethods",
-            { quoteLineId: quoteMakeMethod.data.quoteLineId, companyId },
-            {
-              embed: {
-                quoteOperationTool: {
-                  table: "quoteOperationTool",
-                  on: "operationId"
-                },
-                quoteOperationParameter: {
-                  table: "quoteOperationParameter",
-                  on: "operationId"
-                },
-                quoteOperationStep: {
-                  table: "quoteOperationStep",
-                  on: "operationId"
-                }
-              }
-            }
-          ),
-        () => single(db, "itemReplenishment", { itemId, companyId })
-      ]);
-
-      if (quoteOperations.error) {
-        throw new Error("Failed to get quote operations");
-      }
-
-      if (itemReplenishment.error) {
-        throw new Error("Failed to get item replenishment");
-      }
-
-      if (itemReplenishment.data?.requiresConfiguration) {
-        throw new Error("Cannot override method of configured item");
-      }
-
-      const [quoteMethodTrees] = await inOrder([
-        () =>
-          getQuoteMethodTree(
-            db,
-            quoteMakeMethodId,
-            quoteMakeMethod.data.parentMaterialId
-          )
-      ]);
-
-      if (quoteMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      if (quoteMethodTrees.error) {
-        throw new Error("Failed to get method tree");
-      }
-
-      const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
-      if (!quoteMethodTree)
-        throw new NotFoundError("Job method tree not found");
-
-      const madeItemIds: string[] = [];
-
-      // Awaited: the walk is async, and without it only the root had been
-      // visited when the make methods below were read, so a sub-assembly
-      // inside this one had no make method to save its materials under.
-      await traverseQuoteMethod(
-        quoteMethodTree,
-        (node: QuoteMethodTreeItem) => {
-          if (node.data.itemId && node.data.methodType === "Make to Order") {
-            madeItemIds.push(node.data.itemId);
-          }
-        }
-      );
-
-      const makeMethods = await many(db, "activeMakeMethods", {
-        itemId: madeItemIds,
-        companyId
-      });
-      if (makeMethods.error) {
-        throw new Error("Failed to get make methods");
-      }
-
-      const makeMethodByItemId: Record<string, string> = {};
-      makeMethods.data?.forEach((m) => {
-        if (m.itemId) {
-          // @ts-expect-error - itemId is not null
-          makeMethodByItemId[m.itemId!] = m.id;
-        }
-      });
-
-      await withTransaction(db, async (trx) => {
-        let makeMethodsToDelete: string[] = [];
-        const materialInserts: Database["public"]["Tables"]["methodMaterial"]["Insert"][] =
-          [];
-        const operationInserts: Database["public"]["Tables"]["methodOperation"]["Insert"][] =
-          [];
-
-        await traverseQuoteMethod(
-          quoteMethodTree!,
-          (node: QuoteMethodTreeItem) => {
-            if (node.data.itemId && node.data.methodType === "Make to Order") {
-              makeMethodsToDelete.push(makeMethodByItemId[node.data.itemId]!);
-            }
-
-            node.children.forEach((child) => {
-              // A zero-quantity BOM line is dropped from the saved method.
-              if (isZeroQuantity(child.data.quantity)) return;
-              materialInserts.push({
-                makeMethodId: makeMethodByItemId[node.data.itemId]!,
-                materialMakeMethodId: makeMethodByItemId[child.data.itemId],
-                itemId: child.data.itemId,
-                kit: child.data.kit,
-                itemType: child.data.itemType,
-                methodType: child.data.methodType,
-                order: child.data.order,
-                quantity: child.data.quantity,
-                unitOfMeasureCode: child.data.unitOfMeasureCode,
-                companyId,
-                createdBy: userId,
-                customFields: {}
-              });
-            });
-          }
-        );
-
-        if (makeMethodsToDelete.length > 0) {
-          makeMethodsToDelete = makeMethodsToDelete.map((mm) =>
-            mm === makeMethodByItemId[quoteMakeMethod.data.itemId]
-              ? makeMethod.data.id
-              : mm
-          );
-          await Promise.all([
-            parts.billOfMaterial
-              ? trx
-                  .deleteFrom("methodMaterial")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve(),
-            parts.billOfProcess
-              ? trx
-                  .deleteFrom("methodOperation")
-                  .where("makeMethodId", "in", makeMethodsToDelete)
-                  .where("companyId", "=", companyId)
-                  .execute()
-              : Promise.resolve()
-          ]);
-        }
-
-        if (parts.billOfMaterial && materialInserts.length > 0) {
-          await trx
-            .insertInto("methodMaterial")
-            .values(
-              materialInserts.map((insert) => ({
-                ...insert,
-                productionQuantity: undefined,
-                makeMethodId:
-                  insert.makeMethodId ===
-                  makeMethodByItemId[quoteMakeMethod.data.itemId]
-                    ? makeMethod.data.id
-                    : insert.makeMethodId,
-                itemId:
-                  insert.itemId === quoteMakeMethod.data.itemId
-                    ? itemId
-                    : insert.itemId
-              }))
-            )
-            .execute();
-        }
-
-        if (parts.billOfProcess) {
-          quoteOperations.data?.forEach((op) => {
-            operationInserts.push({
-              makeMethodId: op.makeMethodId!,
-              processId: op.processId!,
-              procedureId: op.procedureId,
-              assemblyInstructionId: op.assemblyInstructionId,
-              inspectionDocumentId: op.inspectionDocumentId,
-              workCenterId: op.workCenterId,
-              description: op.description ?? "",
-              setupTime: op.setupTime ?? 0,
-              setupUnit: op.setupUnit ?? "Total Minutes",
-              laborTime: op.laborTime ?? 0,
-              laborUnit: op.laborUnit ?? "Minutes/Piece",
-              machineTime: op.machineTime ?? 0,
-              machineUnit: op.machineUnit ?? "Minutes/Piece",
-              order: op.order ?? 1,
-              operationOrder: op.operationOrder ?? "After Previous",
-              operationType: op.operationType ?? "Process",
-              operationMinimumCost: op.operationMinimumCost ?? 0,
-              operationLeadTime: op.operationLeadTime ?? 0,
-              operationUnitCost: op.operationUnitCost ?? 0,
-              tags: op.tags ?? [],
-              workInstruction: toJson(
-                parts.workInstructions ? op.workInstruction : {}
-              ),
-              companyId,
-              createdBy: userId,
-              customFields: {}
-            });
-          });
-
-          if (operationInserts.length > 0) {
-            const operationRows = operationInserts.map((insert) => ({
-              ...insert,
-              makeMethodId:
-                insert.makeMethodId ===
-                makeMethodByItemId[quoteMakeMethod.data.itemId]
-                  ? makeMethod.data.id
-                  : insert.makeMethodId
-            }));
-            const operationIds = (
-              await newIds(trx, "mop", operationRows.length)
-            ).map((id) => ({ id }));
-            await trx
-              .insertInto("methodOperation")
-              .values(
-                operationRows.map((row, i) => ({
-                  ...row,
-                  id: operationIds[i]!.id
-                })) as never
-              )
-              .execute();
-            const operationChildren = newOperationChildren();
-
-            for (const [index, operation] of (
-              quoteOperations.data ?? []
-            ).entries()) {
-              const operationId = operationIds[index]!.id;
-              if (operationId) {
-                const {
-                  quoteOperationTool,
-                  quoteOperationParameter,
-                  quoteOperationStep,
-                  procedureId
-                } = operation;
-
-                if (
-                  parts.tools &&
-                  Array.isArray(quoteOperationTool) &&
-                  quoteOperationTool.length > 0
-                ) {
-                  operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
-                        toolId: tool.toolId,
-                        quantity: tool.quantity,
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
-                  );
-                }
-
-                if (!procedureId) {
-                  if (
-                    parts.parameters &&
-                    Array.isArray(quoteOperationParameter) &&
-                    quoteOperationParameter.length > 0
-                  ) {
-                    operationChildren.parameters.push(
-                      ...quoteOperationParameter.map((param) => ({
-                        operationId,
-                        key: param.key,
-                        value: param.value,
-                        companyId,
-                        createdBy: userId
-                      }))
-                    );
-                  }
-
-                  if (
-                    parts.steps &&
-                    // Assembly ops inherit steps from the linked instruction —
-                    // never copy (possibly stale) quote steps alongside it.
-                    !operation.assemblyInstructionId &&
-                    Array.isArray(quoteOperationStep) &&
-                    quoteOperationStep.length > 0
-                  ) {
-                    const stepRows = quoteOperationStep.map(
-                      ({ id: _id, ...attribute }) => ({
-                        ...attribute,
-                        description: toTiptapDoc(attribute.description),
-                        operationId,
-                        companyId,
-                        createdBy: userId
-                      })
-                    );
-                    operationChildren.steps.push(
-                      ...stepRows.map((row, i) => ({
-                        sourceStepId: (
-                          quoteOperationStep as Array<{ id?: string | null }>
-                        )[i]?.id,
-                        row: row as Record<string, unknown>
-                      }))
-                    );
-                  }
-                }
-              }
-            }
-            await insertOperationChildren(
-              trx,
-              "method",
-              "quoteOperationStepSlide",
-              operationChildren,
-              companyId,
-              userId
-            );
-          }
-        } // end if (parts.billOfProcess)
-      });
-
-      break;
-    }
     case "quoteLineToJob": {
       const jobId = targetId;
       if (!jobId) {
@@ -20866,7 +25495,8 @@ export async function getMethod(
       }
 
       const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
-      if (!quoteMethodTree) throw new NotFoundError("Method tree not found");
+      if (!quoteMethodTree)
+        throw new NotFoundRefusal({ message: "Method tree not found" });
 
       // Loaded ONCE per request, before the transaction — as itemToJob does.
       // This read pages the company's whole itemSupersession table, and it used
@@ -20897,6 +25527,12 @@ export async function getMethod(
         await itemDefaults.load(
           trx,
           treeItemIds(quoteMethodTree, supersessionRedirect)
+        );
+        await refuseMethodReplacement(
+          trx,
+          companyId,
+          { jobIds: [jobId] },
+          parts
         );
         // Delete existing jobMakeMethods, jobMaterials, and jobOperations for this job
         await Promise.all([
@@ -21228,10 +25864,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"job">();
 
             for (const [index, operation] of (
               quoteOperations.data ?? []
@@ -21252,15 +25888,18 @@ export async function getMethod(
                   quoteOperationTool.length > 0
                 ) {
                   operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
+                    ...quoteOperationTool.map((tool) => ({
+                      row: {
                         toolId: tool.toolId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
                         createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
+                      },
+                      sourceStepIds: tool.quoteOperationToolStep.map(
+                        (link) => link.quoteOperationStepId
+                      )
+                    }))
                   );
                 }
 
@@ -21322,14 +25961,14 @@ export async function getMethod(
                         sourceStepId: (
                           quoteOperationStep as Array<{ id?: string | null }>
                         )[i]?.id,
-                        row: row as Record<string, unknown>
+                        row
                       }))
                     );
                   }
                 }
               }
             }
-            await insertOperationChildren(
+            const stepMap = await insertOperationChildren(
               trx,
               "job",
               "quoteOperationStepSlide",
@@ -21337,7 +25976,29 @@ export async function getMethod(
               companyId,
               userId
             );
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "job",
+              materialIdMap: quoteMaterialIdToJobMaterialId,
+              operationIdMap: Object.fromEntries(
+                (quoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
+          // Quotes carry no corrections: take them from the item's make
+          // method, mapped onto the quote's steps by name.
+          await snapshotJobCorrectionsByStepMatch(trx, {
+            jobId,
+            companyId,
+            userId
+          });
         } // end if (parts.billOfProcess)
 
         // Materials were inserted before operations in this direction, so the
@@ -21397,7 +26058,9 @@ export async function getMethod(
           many<
             "quoteOperation",
             Tables["quoteOperation"]["Row"] & {
-              quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
+              quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+                quoteOperationToolStep: { quoteOperationStepId: string }[];
+              })[];
               quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
               quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
             }
@@ -21409,7 +26072,14 @@ export async function getMethod(
               embed: {
                 quoteOperationTool: {
                   table: "quoteOperationTool",
-                  on: "operationId"
+                  on: "operationId",
+                  embed: {
+                    quoteOperationToolStep: {
+                      table: "quoteOperationToolStep",
+                      on: "quoteOperationToolId",
+                      columns: ["quoteOperationStepId"]
+                    }
+                  }
                 },
                 quoteOperationParameter: {
                   table: "quoteOperationParameter",
@@ -21433,7 +26103,7 @@ export async function getMethod(
       // targetQuoteId is written onto new rows and priced below; bind it to
       // the verified target line rather than trusting the body.
       if (targetQuoteMakeMethod.data.quoteId !== targetQuoteId) {
-        throw new NotFoundError("Quote line not found");
+        throw new NotFoundRefusal({ message: "Quote line not found" });
       }
 
       if (
@@ -21453,7 +26123,8 @@ export async function getMethod(
       }
 
       const quoteMethodTree = quoteMethodTrees.data?.[0] as QuoteMethodTreeItem;
-      if (!quoteMethodTree) throw new NotFoundError("Method tree not found");
+      if (!quoteMethodTree)
+        throw new NotFoundRefusal({ message: "Method tree not found" });
 
       const quoteMaterialIdToQuoteMaterialId: Record<string, string> = {};
       const quoteMakeMethodIdToQuoteMakeMethodId: Record<string, string> = {};
@@ -21637,10 +26308,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"quote">();
 
             for (const [index, operation] of (
               sourceQuoteOperations.data ?? []
@@ -21659,15 +26330,18 @@ export async function getMethod(
                   quoteOperationTool.length > 0
                 ) {
                   operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
+                    ...quoteOperationTool.map((tool) => ({
+                      row: {
                         toolId: tool.toolId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
                         createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
+                      },
+                      sourceStepIds: tool.quoteOperationToolStep.map(
+                        (link) => link.quoteOperationStepId
+                      )
+                    }))
                   );
                 }
 
@@ -21706,13 +26380,13 @@ export async function getMethod(
                       sourceStepId: (
                         quoteOperationStep as Array<{ id?: string | null }>
                       )[i]?.id,
-                      row: row as Record<string, unknown>
+                      row
                     }))
                   );
                 }
               }
             }
-            await insertOperationChildren(
+            const stepMap = await insertOperationChildren(
               trx,
               "quote",
               "quoteOperationStepSlide",
@@ -21720,6 +26394,21 @@ export async function getMethod(
               companyId,
               userId
             );
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "quote",
+              materialIdMap: quoteMaterialIdToQuoteMaterialId,
+              operationIdMap: Object.fromEntries(
+                (sourceQuoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
         } // end if (parts.billOfProcess)
       });
@@ -21967,11 +26656,12 @@ export async function getMethod(
         if (asRevision) {
           await copyDocumentEdit(trx, {
             companyId,
-            documentType: "quote",
-            fromId: sourceQuoteId,
-            toId: newQuoteId,
+            from: { documentType: "quote", documentId: sourceQuoteId },
+            to: { documentType: "quote", documentId: newQuoteId },
             userId,
-            rowIds: newLineIds
+            mapValueEdits: (edits) =>
+              edits &&
+              rewriteValueEditRowKeys(edits, (id) => newLineIds.get(id))
           });
         }
       });
@@ -22000,7 +26690,9 @@ export async function getMethod(
             many<
               "quoteOperation",
               Tables["quoteOperation"]["Row"] & {
-                quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
+                quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+                  quoteOperationToolStep: { quoteOperationStepId: string }[];
+                })[];
                 quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
                 quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
               }
@@ -22012,7 +26704,14 @@ export async function getMethod(
                 embed: {
                   quoteOperationTool: {
                     table: "quoteOperationTool",
-                    on: "operationId"
+                    on: "operationId",
+                    embed: {
+                      quoteOperationToolStep: {
+                        table: "quoteOperationToolStep",
+                        on: "quoteOperationToolId",
+                        columns: ["quoteOperationStepId"]
+                      }
+                    }
                   },
                   quoteOperationParameter: {
                     table: "quoteOperationParameter",
@@ -22053,7 +26752,7 @@ export async function getMethod(
           const quoteMethodTree = quoteMethodTrees
             .data?.[0] as QuoteMethodTreeItem;
           if (!quoteMethodTree)
-            throw new NotFoundError("Method tree not found");
+            throw new NotFoundRefusal({ message: "Method tree not found" });
 
           const quoteMaterialIdToQuoteMaterialId: Record<string, string> = {};
           const quoteMakeMethodIdToQuoteMakeMethodId: Record<string, string> =
@@ -22197,10 +26896,10 @@ export async function getMethod(
                 operationRows.map((row, i) => ({
                   ...row,
                   id: operationIds[i]!.id
-                })) as never
+                }))
               )
               .execute();
-            const operationChildren = newOperationChildren();
+            const operationChildren = newOperationChildren<"quote">();
 
             for (const [index, operation] of (
               sourceQuoteOperations.data ?? []
@@ -22218,15 +26917,18 @@ export async function getMethod(
                   quoteOperationTool.length > 0
                 ) {
                   operationChildren.tools.push(
-                    ...quoteOperationTool
-                      .map((tool) => ({
+                    ...quoteOperationTool.map((tool) => ({
+                      row: {
                         toolId: tool.toolId,
                         quantity: tool.quantity,
                         operationId,
                         companyId,
                         createdBy: userId
-                      }))
-                      .map((row) => ({ row, sourceStepIds: null }))
+                      },
+                      sourceStepIds: tool.quoteOperationToolStep.map(
+                        (link) => link.quoteOperationStepId
+                      )
+                    }))
                   );
                 }
 
@@ -22263,13 +26965,13 @@ export async function getMethod(
                       sourceStepId: (
                         quoteOperationStep as Array<{ id?: string | null }>
                       )[i]?.id,
-                      row: row as Record<string, unknown>
+                      row
                     }))
                   );
                 }
               }
             }
-            await insertOperationChildren(
+            const stepMap = await insertOperationChildren(
               trx,
               "quote",
               "quoteOperationStepSlide",
@@ -22277,6 +26979,21 @@ export async function getMethod(
               companyId,
               userId
             );
+            // The lines were written first, whatever `parts` says: point
+            // them at the copied operations and steps that use them.
+            await linkCopiedMaterials(trx, {
+              source: "quote",
+              target: "quote",
+              materialIdMap: quoteMaterialIdToQuoteMaterialId,
+              operationIdMap: Object.fromEntries(
+                (sourceQuoteOperations.data ?? []).map((operation, i) => [
+                  operation.id,
+                  operationIds[i]!.id
+                ])
+              ),
+              stepMap,
+              companyId
+            });
           }
         }
       });
@@ -22881,8 +27598,6 @@ function getMethodTreeArrayToTree(items: Method[]): MethodTreeItem[] {
 
 type Tables = Database["public"]["Tables"];
 
-type Views = Database["public"]["Views"];
-
 /** A method operation with its tools (and their step links), parameters and steps. */
 type MethodOperationRow = Tables["methodOperation"]["Row"] & {
   methodOperationTool: (Tables["methodOperationTool"]["Row"] & {
@@ -22903,7 +27618,8 @@ function readMethodOperations(
   return selectRows<"methodOperation", MethodOperationRow>(
     db,
     "methodOperation",
-    { makeMethodId: makeMethodIds, companyId },
+    // Corrections are not part of the routing a job or quote copies.
+    { makeMethodId: makeMethodIds, companyId, methodCorrectionId: isNull },
     {
       orderBy: ["order", "id"],
       embed: {
@@ -22921,21 +27637,36 @@ function readMethodOperations(
           table: "methodOperationParameter",
           on: "operationId"
         },
-        methodOperationStep: { table: "methodOperationStep", on: "operationId" }
+        methodOperationStep: {
+          table: "methodOperationStep",
+          on: "operationId"
+        }
       }
     }
   );
 }
 
-/** A quote operation with its tools, parameters and steps. */
+/** A quote operation with its tools (and their step links), parameters and steps. */
 type QuoteOperationWithDetails = Tables["quoteOperation"]["Row"] & {
-  quoteOperationTool: Tables["quoteOperationTool"]["Row"][];
+  quoteOperationTool: (Tables["quoteOperationTool"]["Row"] & {
+    quoteOperationToolStep: { quoteOperationStepId: string }[];
+  })[];
   quoteOperationParameter: Tables["quoteOperationParameter"]["Row"][];
   quoteOperationStep: Tables["quoteOperationStep"]["Row"][];
 };
 
 const quoteOperationDetails = {
-  quoteOperationTool: { table: "quoteOperationTool", on: "operationId" },
+  quoteOperationTool: {
+    table: "quoteOperationTool",
+    on: "operationId",
+    embed: {
+      quoteOperationToolStep: {
+        table: "quoteOperationToolStep",
+        on: "quoteOperationToolId",
+        columns: ["quoteOperationStepId"]
+      }
+    }
+  },
   quoteOperationParameter: {
     table: "quoteOperationParameter",
     on: "operationId"
@@ -23107,8 +27838,8 @@ function getFieldKey(field: string, id: string) {
 
 type ProcedureForJob = {
   content: unknown;
-  steps: Record<string, unknown>[];
-  parameters: Record<string, unknown>[];
+  steps: Database["public"]["Tables"]["procedureStep"]["Row"][];
+  parameters: Database["public"]["Tables"]["procedureParameter"]["Row"][];
 };
 
 // One read per procedure per transaction, however many operations use it.
@@ -23158,7 +27889,11 @@ async function insertProcedureDataForJobOperation(
   const procedure = await readProcedureForJob(trx, procedureId, companyId);
   if (!procedure) return;
 
-  const copy = (row: Record<string, unknown>) => {
+  const copy = <
+    Row extends { id: string; procedureId: string; createdAt: string }
+  >(
+    row: Row
+  ) => {
     const {
       id: _id,
       procedureId: _procedureId,
@@ -23169,7 +27904,7 @@ async function insertProcedureDataForJobOperation(
   };
   const steps = procedure.steps.map((step) => ({
     ...copy(step),
-    description: toTiptapDoc(step.description as never)
+    description: toTiptapDoc(step.description)
   }));
   const parameters = procedure.parameters.map(copy);
 
@@ -23178,12 +27913,12 @@ async function insertProcedureDataForJobOperation(
   let write: QueryCreator<KyselyDatabase> = trx;
   if (steps.length > 0) {
     write = write.with("steps", (db) =>
-      db.insertInto("jobOperationStep").values(steps as never)
+      db.insertInto("jobOperationStep").values(steps)
     ) as unknown as QueryCreator<KyselyDatabase>;
   }
   if (parameters.length > 0) {
     write = write.with("parameters", (db) =>
-      db.insertInto("jobOperationParameter").values(parameters as never)
+      db.insertInto("jobOperationParameter").values(parameters)
     ) as unknown as QueryCreator<KyselyDatabase>;
   }
   await write
@@ -23193,12 +27928,6 @@ async function insertProcedureDataForJobOperation(
     .where("companyId", "=", companyId)
     .execute();
 }
-
-type TreeOperation = Tables["methodOperation"]["Row"] & {
-  methodOperationTool: Tables["methodOperationTool"]["Row"][];
-  methodOperationParameter: Tables["methodOperationParameter"]["Row"][];
-  methodOperationStep: Tables["methodOperationStep"]["Row"][];
-};
 
 /** Every node's method operations, read in one query instead of one per node. */
 async function readOperationsForTree(
@@ -23212,25 +27941,34 @@ async function readOperationsForTree(
     node.children.forEach(walk);
   };
   walk(root);
-  const operations = await many<"methodOperation", TreeOperation>(
+  const operations = await many<"methodOperation", MethodOperationRow>(
     trx,
     "methodOperation",
-    { makeMethodId: [...makeMethodIds] },
+    { makeMethodId: [...makeMethodIds], methodCorrectionId: isNull },
     {
       embed: {
         methodOperationTool: {
           table: "methodOperationTool",
-          on: "operationId"
+          on: "operationId",
+          embed: {
+            methodOperationToolStep: {
+              table: "methodOperationToolStep",
+              on: "methodOperationToolId"
+            }
+          }
         },
         methodOperationParameter: {
           table: "methodOperationParameter",
           on: "operationId"
         },
-        methodOperationStep: { table: "methodOperationStep", on: "operationId" }
+        methodOperationStep: {
+          table: "methodOperationStep",
+          on: "operationId"
+        }
       }
     }
   );
-  const byMakeMethodId = new Map<string, TreeOperation[]>();
+  const byMakeMethodId = new Map<string, MethodOperationRow[]>();
   for (const operation of operations.data) {
     const list = byMakeMethodId.get(operation.makeMethodId);
     if (list) list.push(operation);
@@ -23399,6 +28137,11 @@ async function insertAssemblyDataForJobOperation(
         minValue: source.minValue,
         maxValue: source.maxValue,
         listValues: source.listValues,
+        photoCaptures: source.photoCaptures,
+
+        key: source.key,
+
+        inspectionSpec: source.inspectionSpec,
         fileTypes: source.fileTypes,
         sortOrder: firstSortOrder + index,
         assemblyInstructionStepId: source.id,
@@ -23703,13 +28446,11 @@ async function hydrateConfiguration(
 
     return transformed;
   } catch (err) {
-    getMethodLogger.error("configuration transform failed", {
-      error: String((err as Error)?.stack ?? err)
-    });
+    getMethodLogger.error("configuration transform failed", { error: err });
     return configuration;
   }
 }
-const rescheduleJobLogger = getLogger("server-functions", "reschedule");
+const rescheduleJobLogger = getLogger("erp", "production", "reschedule");
 // Types
 type JobOperation = {
   id: string;
@@ -24075,7 +28816,7 @@ async function recalculatePriorities(
 }
 
 export const rescheduleJobPermission = {
-  update: "production"
+  "production.jobs": "Edit"
 } satisfies PermissionRule<z.output<typeof rescheduleInput>>;
 
 /**
@@ -24098,9 +28839,9 @@ export async function rescheduleJob(
     .where("id", "=", jobId)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!owned) throw new NotFoundError("Job not found");
+  if (!owned) throw new NotFoundRefusal({ message: "Job not found" });
 
-  rescheduleJobLogger.info(`🔰 Starting reschedule for job ${jobId}`);
+  rescheduleJobLogger.info("Starting a job reschedule", { jobId });
 
   const result = await db.transaction().execute(async (trx) => {
     // 1. Get job and all its operations with dependencies
@@ -24109,9 +28850,11 @@ export async function rescheduleJob(
       jobId
     );
 
-    rescheduleJobLogger.info(
-      `📊 Job has ${operations.length} operations, ${dependencies.length} dependencies`
-    );
+    rescheduleJobLogger.info("Loaded the job operations and dependencies", {
+      jobId,
+      operationCount: operations.length,
+      dependencyCount: dependencies.length
+    });
 
     // 2. Build dependency graph
     const graph = buildDependencyGraph(operations, dependencies);
@@ -24124,9 +28867,10 @@ export async function rescheduleJob(
     );
 
     const conflicts = scheduledOps.filter((op) => op.hasConflict);
-    rescheduleJobLogger.info(
-      `⚠️  Detected ${conflicts.length} scheduling conflicts`
-    );
+    rescheduleJobLogger.info("Detected scheduling conflicts", {
+      jobId,
+      conflictCount: conflicts.length
+    });
 
     // 4. Get affected work centers
     const workCenterIds = [
@@ -24137,9 +28881,10 @@ export async function rescheduleJob(
       )
     ];
 
-    rescheduleJobLogger.info(
-      `🏭 Affected work centers: ${workCenterIds.length}`
-    );
+    rescheduleJobLogger.info("Found the affected work centers", {
+      jobId,
+      workCenterCount: workCenterIds.length
+    });
 
     // 5. Recalculate priorities for each work center
     const prioritizedOps = await recalculatePriorities(
@@ -24169,7 +28914,10 @@ export async function rescheduleJob(
     }
     await updateRowsById(trx, "jobOperation", companyId, jobOperationUpdates);
 
-    rescheduleJobLogger.info(`✅ Updated ${prioritizedOps.length} operations`);
+    rescheduleJobLogger.info("Updated the job operations", {
+      jobId,
+      operationCount: prioritizedOps.length
+    });
 
     return {
       operationsUpdated: prioritizedOps.length,
@@ -24221,7 +28969,7 @@ const postedNetKey = (lines: Awaited<ReturnType<typeof readPostedNet>>) =>
     .join(";");
 
 export const postProductionEventPermission = {
-  update: "production"
+  "production.jobs": "Edit"
 } satisfies PermissionRule<z.output<typeof postProductionEventInput>>;
 
 export const SHOP_LABOR_CATEGORY_REQUIRED =
@@ -24251,89 +28999,56 @@ export async function postProductionEvent(
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
-  const timeZone = await getCompanyTimeZone(db, companyId);
-  const today = datetime.today(timeZone).toString();
-
-  const companyRecord = await single(
+  // `jobOperation!inner`: only an event that belongs to an operation.
+  const productionEvent = await maybeSingle<
+    "productionEvent",
+    rows.Tables["productionEvent"]["Row"] & {
+      jobOperation: Pick<
+        rows.Tables["jobOperation"]["Row"],
+        "jobId" | "processId"
+      > | null;
+    }
+  >(
     db,
-    "company",
-    { id: companyId },
-    { columns: ["companyGroupId"] }
+    "productionEvent",
+    { id: productionEventId, companyId, jobOperationId: notNull },
+    {
+      embed: {
+        jobOperation: {
+          table: "jobOperation",
+          via: "jobOperationId",
+          columns: ["jobId", "processId"]
+        }
+      }
+    }
   );
-
-  if (companyRecord.error) throw new Error("Failed to fetch company");
-
-  const [productionEvent, accountDefaults, dimensions] = await inOrder([
-    () =>
-      // `jobOperation!inner`: only an event that belongs to an operation.
-      maybeSingle<
-        "productionEvent",
-        rows.Tables["productionEvent"]["Row"] & {
-          jobOperation: Pick<
-            rows.Tables["jobOperation"]["Row"],
-            "jobId" | "processId"
-          > | null;
-        }
-      >(
-        db,
-        "productionEvent",
-        { id: productionEventId, companyId, jobOperationId: notNull },
-        {
-          embed: {
-            jobOperation: {
-              table: "jobOperation",
-              via: "jobOperationId",
-              columns: ["jobId", "processId"]
-            }
-          }
-        }
-      ),
-    () => getDefaultPostingGroup(db, companyId),
-    () =>
-      companyRecord.data.companyGroupId
-        ? many(
-            db,
-            "dimension",
-            {
-              companyGroupId: companyRecord.data.companyGroupId,
-              active: true,
-              entityType: [
-                "ItemPostingGroup",
-                "Item",
-                "Location",
-                "Employee",
-                "WorkCenter",
-                "Process",
-                "Project",
-                "ProjectElement"
-              ]
-            },
-            { columns: ["id", "entityType"] }
-          )
-        : Promise.resolve({ data: null, error: null })
-  ]);
 
   if (productionEvent.error)
     throw new Error("Failed to fetch production event");
   // Service-role client: a production event outside companyId is a 404.
   if (!productionEvent.data) {
-    throw new NotFoundError("Production event not found");
-  }
-  if (accountDefaults?.error || !accountDefaults?.data) {
-    throw new Error("Error getting account defaults");
+    throw new NotFoundRefusal({ message: "Production event not found" });
   }
 
   // Every event with a cost posts a journal: Provisional before the
   // company's accounting cutover, Posted after it. Read here to decide
   // whether to resolve a period, and again inside the transaction.
-  const postingStatus = await journalPostingStatus(db, companyId);
+  const { timeZone, postingStatus, accountDefaults, dimensions } =
+    await readPostingContext(db, companyId, [
+      "ItemPostingGroup",
+      "Item",
+      "Location",
+      "Employee",
+      "WorkCenter",
+      "Process",
+      "Project",
+      "ProjectElement"
+    ]);
+  const today = datetime.today(timeZone).toString();
 
   // After the cutover an empty absorption account refuses the posting, as
   // it always has. Before it, the line becomes a stand-in (see below).
-  if (
-    postingStatus === "Posted" &&
-    !accountDefaults.data.laborAbsorptionAccount
-  ) {
+  if (postingStatus === "Posted" && !accountDefaults.laborAbsorptionAccount) {
     throw new MissingAccountDefaultError("laborAbsorptionAccount");
   }
 
@@ -24360,7 +29075,7 @@ export async function postProductionEvent(
   // A consume-to-project job charges its project account instead of WIP.
   const projectCharge = await loadJobProjectCharge(db, companyId, jobId);
   const costAccount =
-    projectCharge?.accountId ?? accountDefaults.data.workInProgressAccount;
+    projectCharge?.accountId ?? accountDefaults.workInProgressAccount;
 
   // Shop labor on a project is priced by the employee's labor category
   // (D37), and under DCAA it is the employee's certified time (D38). Read
@@ -24385,10 +29100,14 @@ export async function postProductionEvent(
           const hours =
             reverse || !isLabor ? 0 : round((event.duration ?? 0) / 3600);
           if (hours > 0 && !event.employeeId) {
-            throw new InvalidInputError(SHOP_LABOR_EMPLOYEE_REQUIRED);
+            throw new ValidationRefusal({
+              message: SHOP_LABOR_EMPLOYEE_REQUIRED
+            });
           }
           if (hours > 0 && !shopLabor.laborCategoryId) {
-            throw new InvalidInputError(SHOP_LABOR_CATEGORY_REQUIRED);
+            throw new ValidationRefusal({
+              message: SHOP_LABOR_CATEGORY_REQUIRED
+            });
           }
           return {
             companyId,
@@ -24438,7 +29157,7 @@ export async function postProductionEvent(
     if (
       postingStatus === "Posted" &&
       overheadCost > 0 &&
-      !accountDefaults.data.overheadAbsorptionAccount
+      !accountDefaults.overheadAbsorptionAccount
     ) {
       throw new MissingAccountDefaultError("overheadAbsorptionAccount");
     }
@@ -24467,7 +29186,7 @@ export async function postProductionEvent(
       .limit(1)
       .executeTakeFirst();
     if (superseded) {
-      throw new InvalidInputError(TIME_ENTRY_BEFORE_CUTOVER_ERROR);
+      throw new ValidationRefusal({ message: TIME_ENTRY_BEFORE_CUTOVER_ERROR });
     }
   }
   const reversalLines = event.postedToGL
@@ -24542,12 +29261,9 @@ export async function postProductionEvent(
     return { success: true } as PostProductionEventResult;
   }
 
-  const dimensionMap = new Map<string, string>();
-  if (dimensions?.data) {
-    for (const dim of dimensions.data) {
-      if (dim.entityType) dimensionMap.set(dim.entityType, dim.id);
-    }
-  }
+  const dimensionMap = new Map<string, string>(
+    dimensions.map((dim) => [dim.entityType, dim.id])
+  );
 
   const job = await single(
     db,
@@ -24574,7 +29290,7 @@ export async function postProductionEvent(
   const laborAbsorption =
     !reverse && cost > 0
       ? resolveDefaultAccount(
-          accountDefaults.data,
+          accountDefaults,
           "laborAbsorptionAccount",
           postingStatus
         )
@@ -24582,7 +29298,7 @@ export async function postProductionEvent(
   const overheadAbsorption =
     !reverse && overheadCost > 0
       ? resolveDefaultAccount(
-          accountDefaults.data,
+          accountDefaults,
           "overheadAbsorptionAccount",
           postingStatus
         )
@@ -24696,7 +29412,9 @@ export async function postProductionEvent(
         postedNetKey(await readPostedNet(trx, companyId, eventReference)) !==
           postedNetKey(reversalLines))
     ) {
-      throw new ServerFnError(PRODUCTION_EVENT_POSTED_CONCURRENTLY_ERROR, 409);
+      throw new ConflictRefusal({
+        message: PRODUCTION_EVENT_POSTED_CONCURRENTLY_ERROR
+      });
     }
 
     const journalEntryId = await getNextSequence(
@@ -25082,11 +29800,11 @@ async function syncShopTimesheet(
       const sameEmployee =
         wanted !== null &&
         certified.every((entry) => entry.employeeId === wanted.employeeId);
-      throw new InvalidInputError(
-        shopTimesheetPostedMessage(sameEmployee ? wanted.hours : 0)
-      );
+      throw new ValidationRefusal({
+        message: shopTimesheetPostedMessage(sameEmployee ? wanted.hours : 0)
+      });
     }
-    throw new InvalidInputError(SHOP_TIMESHEET_SUBMITTED);
+    throw new ValidationRefusal({ message: SHOP_TIMESHEET_SUBMITTED });
   }
 
   const [kept, ...rest] = open;
@@ -25114,6 +29832,11 @@ async function syncShopTimesheet(
       })
       .where("id", "=", kept.id)
       .where("companyId", "=", companyId)
+      .where(
+        "status",
+        "in",
+        timesheetEntryStatus.from("Draft", ["Draft", "Rejected"])
+      )
       .execute();
     return;
   }
@@ -25125,11 +29848,12 @@ async function syncShopTimesheet(
   });
 }
 const recalculateRequirementsLogger = getLogger(
-  "server-functions",
+  "erp",
+  "production",
   "recalculate"
 );
 export const recalculateRequirementsPermission = {
-  update: "production"
+  "production.jobs": "Edit"
 } satisfies PermissionRule<z.output<typeof recalculateInput>>;
 
 /** Re-derives a job's (or one make method's) material and operation quantities. */
@@ -25143,7 +29867,12 @@ export async function recalculateRequirements(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  recalculateRequirementsLogger.info({ type, id, companyId, userId });
+  recalculateRequirementsLogger.info("Recalculating job requirements", {
+    type,
+    id,
+    companyId,
+    userId
+  });
 
   // Every read here goes over the direct connection: a PostgREST call costs
   // roughly ten times a statement, and this runs on every job save.
@@ -25160,7 +29889,7 @@ export async function recalculateRequirements(
 
       // A make method outside companyId is a 404.
       if (!jobMakeMethod) {
-        throw new NotFoundError("Job make method not found");
+        throw new NotFoundRefusal({ message: "Job make method not found" });
       }
 
       let parentQuantity = 1;
@@ -25174,7 +29903,8 @@ export async function recalculateRequirements(
 
         if (jobMaterial?.methodType !== "Make to Order") {
           recalculateRequirementsLogger.info(
-            `Job material ${jobMakeMethod.parentMaterialId} is not a 'Make' type. Skipping recalculation.`
+            "Skipped recalculation: the job material is not a Make type",
+            { jobMaterialId: jobMakeMethod.parentMaterialId }
           );
           return { success: true };
         }
@@ -25203,7 +29933,7 @@ export async function recalculateRequirements(
 
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) {
-        throw new NotFoundError("Method tree not found");
+        throw new NotFoundRefusal({ message: "Method tree not found" });
       }
 
       await db.transaction().execute(async (trx) => {
@@ -25233,7 +29963,7 @@ export async function recalculateRequirements(
       ]);
 
       // A job outside companyId is a 404.
-      if (!job) throw new NotFoundError("Job not found");
+      if (!job) throw new NotFoundRefusal({ message: "Job not found" });
 
       // Exactly one root make method, as `.single()` required before.
       const jobMakeMethod = jobMakeMethods[0];
@@ -25247,7 +29977,7 @@ export async function recalculateRequirements(
 
       const jobMethodTree = jobMethodTrees.data?.[0] as JobMethodTreeItem;
       if (!jobMethodTree) {
-        throw new NotFoundError("Method tree not found");
+        throw new NotFoundRefusal({ message: "Method tree not found" });
       }
 
       await db.transaction().execute(async (trx) => {
@@ -25330,8 +30060,32 @@ const updateJobQuantities = async (
     );
   }
 
+  // A material a correction added sits on a rework operation and is sized for
+  // the units sent into it (`triggerCorrection`), not for the job quantity —
+  // the same reason the operation update below skips rework operations.
+  const materialIds = computed.filter((c) => c.hasJobMaterial).map((c) => c.id);
+  const reworkMaterialIds = new Set(
+    materialIds.length === 0
+      ? []
+      : (
+          await trx
+            .selectFrom("jobMaterial")
+            .innerJoin(
+              "jobOperation",
+              "jobOperation.id",
+              "jobMaterial.jobOperationId"
+            )
+            .select("jobMaterial.id")
+            .where("jobMaterial.id", "in", materialIds)
+            .where("jobOperation.reworkId", "is not", null)
+            .execute()
+        ).map((row) => row.id)
+  );
+
   // jobMaterial scrap/estimated — one VALUES-join update for the whole tree
-  const materialRows = computed.filter((c) => c.hasJobMaterial);
+  const materialRows = computed.filter(
+    (c) => c.hasJobMaterial && !reworkMaterialIds.has(c.id)
+  );
   if (materialRows.length > 0) {
     await sql`
       UPDATE "jobMaterial" AS m
@@ -25414,7 +30168,7 @@ const updateJobQuantities = async (
     }
   }
 };
-const triggerReworkLogger = getLogger("server-functions", "trigger-rework");
+const triggerReworkLogger = getLogger("erp", "production", "trigger-rework");
 
 interface TriggerReworkRequest {
   jobId: string;
@@ -25516,9 +30270,10 @@ async function cloneReworkOperations(
     triggeredAtJobOperationId
   );
 
-  triggerReworkLogger.info(
-    `📋 Rework path: ${operationPath.length} operations to clone`
-  );
+  triggerReworkLogger.info("Found the rework path", {
+    jobId,
+    operationCount: operationPath.length
+  });
 
   // 2. Create the rework record
   const [rework] = await trx
@@ -25669,7 +30424,40 @@ async function cloneReworkOperations(
     sourceToCloneMap.set(sourceOp.id, clonedOps[i]!.id);
   });
 
-  triggerReworkLogger.info(`🔧 Cloned ${clonedOperationIds.length} operations`);
+  triggerReworkLogger.info("Cloned the rework operations", {
+    jobId,
+    operationCount: clonedOperationIds.length
+  });
+
+  // 5b. Scope the copies to the serial units sent into the rework. Without
+  //     these rows every open unit of the make method counts as not done at a
+  //     copy. Batch and untracked parts stay quantity-based.
+  if (trackedEntityIds && trackedEntityIds.length > 0) {
+    const jobMakeMethodId = sourceOperations[0]?.jobMakeMethodId;
+    const jobMakeMethod = jobMakeMethodId
+      ? await trx
+          .selectFrom("jobMakeMethod")
+          .select("requiresSerialTracking")
+          .where("id", "=", jobMakeMethodId)
+          .executeTakeFirst()
+      : undefined;
+    if (jobMakeMethod?.requiresSerialTracking) {
+      const scopeRows = clonedOperationIds.flatMap((jobOperationId) =>
+        trackedEntityIds.map((trackedEntityId) => ({
+          jobOperationId,
+          trackedEntityId,
+          companyId,
+          createdBy: userId
+        }))
+      );
+      for (const rows of chunked(scopeRows)) {
+        await trx
+          .insertInto("jobOperationTrackedEntity")
+          .values(rows)
+          .execute();
+      }
+    }
+  }
 
   // 6. Clone steps, tools, and parameters (batch fetch + batch insert)
   const [allSteps, allTools, allParams] = await Promise.all([
@@ -25783,9 +30571,10 @@ async function cloneReworkOperations(
     await trx.insertInto("jobOperationDependency").values(dagEdges).execute();
   }
 
-  triggerReworkLogger.info(
-    `🔗 DAG wired with ${downstreamDeps.length} downstream deps rewired`
-  );
+  triggerReworkLogger.info("Rewired the downstream dependencies", {
+    jobId,
+    dependencyCount: downstreamDeps.length
+  });
 
   // 8. Record a productionQuantity entry for the rework
   await trx
@@ -25807,9 +30596,7 @@ async function cloneReworkOperations(
   };
 }
 
-export const triggerReworkPermission = {
-  update: "production"
-} satisfies PermissionRule<z.output<typeof triggerReworkInput>>;
+export { triggerReworkPermission } from "@carbon/api/postings";
 
 /**
  * Sends a job back to an earlier operation: clones the operations from the
@@ -25832,7 +30619,7 @@ export async function triggerRework(
   // `jobId` and `companyId` both arrive in the payload, and nothing proved
   // they belong together. Without this, a request pairing one company's id
   // with another company's job writes rows attributed to the wrong tenant.
-  // See .ai/specs/2026-08-25-backup-durability.md Part 3.
+  // See .ai/specs/implemented/2026-08-25-backup-durability.md Part 3.
   const job = await db
     .selectFrom("job")
     .select(["id", "companyId"])
@@ -25842,7 +30629,7 @@ export async function triggerRework(
   // 404, not 403: a job in another company must be indistinguishable from a
   // job that does not exist.
   if (!job || job.companyId !== body.companyId) {
-    throw new NotFoundError("Job not found in this company");
+    throw new NotFoundRefusal({ message: "Job not found in this company" });
   }
 
   // The same holds for the two operation ids: triggerRework reads, clones and
@@ -25853,13 +30640,15 @@ export async function triggerRework(
   ];
   const operations = await db
     .selectFrom("jobOperation")
-    .select("id")
+    .select(["id", "jobMakeMethodId"])
     .where("id", "in", operationIds)
     .where("jobId", "=", body.jobId)
     .where("companyId", "=", body.companyId)
     .execute();
   if (operations.length !== operationIds.length) {
-    throw new NotFoundError("Job operation not found in this company");
+    throw new NotFoundRefusal({
+      message: "Job operation not found in this company"
+    });
   }
 
   await assertCompanyRecords(
@@ -25880,11 +30669,23 @@ export async function triggerRework(
     "Inspection"
   );
 
-  triggerReworkLogger.info(
-    `🔰 Starting rework for job ${body.jobId}: go back to ${body.targetJobOperationId} from ${body.triggeredAtJobOperationId}`
-  );
+  triggerReworkLogger.info("Starting a job rework", {
+    jobId: body.jobId,
+    targetJobOperationId: body.targetJobOperationId,
+    triggeredAtJobOperationId: body.triggeredAtJobOperationId
+  });
 
   const result = await db.transaction().execute(async (trx) => {
+    await assertUnitsOfMakeMethod(trx, {
+      jobId: body.jobId,
+      trackedEntityIds: body.trackedEntityIds ?? [],
+      quantity: body.quantity,
+      jobMakeMethodId: operations.find(
+        (operation) => operation.id === body.triggeredAtJobOperationId
+      )?.jobMakeMethodId,
+      jobOperationId: body.triggeredAtJobOperationId,
+      companyId: body.companyId
+    });
     return await cloneReworkOperations(trx, body);
   });
 
@@ -25904,6 +30705,747 @@ export async function triggerRework(
 
   return { success: true, ...result };
 }
+
+/**
+ * Refuses a unit that is not a unit of the operation's make method. A rework or
+ * correction scopes its new operations to the units it names, so a unit of
+ * another job would leave an operation no unit of this job can complete.
+ */
+async function assertUnitsOfMakeMethod(
+  db: Transaction<KyselyDatabase>,
+  args: {
+    jobId: string;
+    trackedEntityIds: string[];
+    quantity: number;
+    jobMakeMethodId: string | null | undefined;
+    /** The operation the units are sent on from; its scope, if it has one. */
+    jobOperationId?: string;
+    companyId: string;
+  }
+) {
+  const ids = [...new Set(args.trackedEntityIds)];
+  const requiresHeldUnitCheck =
+    args.jobMakeMethodId &&
+    (await db
+      .selectFrom("jobMakeMethod as method")
+      .innerJoin(
+        "companySettings as settings",
+        "settings.id",
+        "method.companyId"
+      )
+      .select("method.id")
+      .where("method.id", "=", args.jobMakeMethodId)
+      .where("method.companyId", "=", args.companyId)
+      .where("method.requiresSerialTracking", "=", true)
+      .where("settings.holdUnitsWithOpenIssues", "=", true)
+      .executeTakeFirst());
+  if (
+    requiresHeldUnitCheck &&
+    (ids.length !== args.quantity ||
+      ids.length !== args.trackedEntityIds.length)
+  ) {
+    throw new ValidationRefusal({
+      message: "Select one serial unit for each unit sent to rework"
+    });
+  }
+  if (ids.length === 0) return;
+  await inventoryPostings.lockProductionJob(db, args.jobId, args.companyId);
+  const units = args.jobMakeMethodId
+    ? await db
+        .selectFrom("trackedEntity")
+        .select("id")
+        .where("id", "in", ids)
+        .where("companyId", "=", args.companyId)
+        .where(sql`"attributes"->>'Job Make Method'`, "=", args.jobMakeMethodId)
+        .orderBy("id")
+        .forUpdate()
+        .execute()
+    : [];
+  if (units.length !== ids.length) {
+    throw new ValidationRefusal({
+      message: "A unit is not a unit of this operation's part on this job"
+    });
+  }
+  // Dispatch credits the source operation immediately, including a correction
+  // requested during inspection. Check each selected unit before that credit.
+  if (requiresHeldUnitCheck) {
+    await inventoryPostings.assertSerialsOffQualityHold(
+      db,
+      args.companyId,
+      ids
+    );
+  }
+  // A rework or correction operation works only the units sent into it, so
+  // only those units can be sent on from it.
+  if (args.jobOperationId) {
+    const scope = await db
+      .selectFrom("jobOperationTrackedEntity")
+      .select("trackedEntityId")
+      .where("jobOperationId", "=", args.jobOperationId)
+      .where("companyId", "=", args.companyId)
+      .execute();
+    const inScope = new Set(scope.map((row) => row.trackedEntityId));
+    if (inScope.size > 0 && ids.some((id) => !inScope.has(id))) {
+      throw new ValidationRefusal({
+        message: "A unit is not part of this operation"
+      });
+    }
+  }
+}
+
+export { triggerCorrectionPermission } from "@carbon/api/postings";
+
+/**
+ * Sends units through one of the job's corrections: inserts the correction's
+ * operations after the operation that found the problem (scoped to the units
+ * for a serial part), adds its materials, and with "Re-inspect" a copy of that
+ * operation after them, then reschedules the job. Refuses a unit that has
+ * already used the correction its limit number of times.
+ */
+export async function triggerCorrection(
+  ctx: ServiceContext,
+  raw: z.input<typeof triggerCorrectionInput>
+) {
+  const input = triggerCorrectionInput.parse(raw);
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const job = await db
+    .selectFrom("job")
+    .select(["id", "companyId"])
+    .where("id", "=", input.jobId)
+    .executeTakeFirst();
+  if (!job || job.companyId !== companyId) {
+    throw new NotFoundRefusal({ message: "Job not found in this company" });
+  }
+
+  const triggeringOperation = await db
+    .selectFrom("jobOperation")
+    .selectAll()
+    .where("id", "=", input.triggeredAtJobOperationId)
+    .where("jobId", "=", input.jobId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!triggeringOperation) {
+    throw new NotFoundRefusal({
+      message: "Job operation not found in this company"
+    });
+  }
+
+  const correction = await db
+    .selectFrom("jobCorrection")
+    .selectAll()
+    .where("id", "=", input.jobCorrectionId)
+    .where("jobId", "=", input.jobId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  if (!correction) {
+    throw new NotFoundRefusal({ message: "Correction not found on this job" });
+  }
+  if (correction.jobMakeMethodId !== triggeringOperation.jobMakeMethodId) {
+    throw new ValidationRefusal({
+      message: "The correction belongs to another part of this job"
+    });
+  }
+
+  const trackedEntityIds = input.trackedEntityIds ?? [];
+  // A serial part is corrected unit by unit: without a unit the correction
+  // would scope to none and skip the attempt limit.
+  if (trackedEntityIds.length === 0 && triggeringOperation.jobMakeMethodId) {
+    const makeMethod = await db
+      .selectFrom("jobMakeMethod")
+      .select("requiresSerialTracking")
+      .where("id", "=", triggeringOperation.jobMakeMethodId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    if (makeMethod?.requiresSerialTracking) {
+      throw new ValidationRefusal({ message: "Choose the unit to correct" });
+    }
+  }
+  await assertCompanyRecords(
+    db,
+    "trackedEntity",
+    trackedEntityIds,
+    companyId,
+    "Tracked entity"
+  );
+  await assertCompanyRecords(
+    db,
+    "inspection",
+    [input.inspectionId],
+    companyId,
+    "Inspection"
+  );
+
+  const definition =
+    correction.definition as unknown as JobCorrectionDefinition;
+  if (definition?.version !== 1 || definition.operations.length === 0) {
+    throw new ValidationRefusal({
+      message: "The correction has no operations"
+    });
+  }
+
+  const result = await db.transaction().execute(async (trx) => {
+    await assertUnitsOfMakeMethod(trx, {
+      jobId: input.jobId,
+      trackedEntityIds,
+      quantity: input.quantity,
+      jobMakeMethodId: triggeringOperation.jobMakeMethodId,
+      jobOperationId: triggeringOperation.id,
+      companyId
+    });
+    // Two operators who confirm at the same moment must not both pass the
+    // limit: lock the correction, then count the uses under the lock.
+    await trx
+      .selectFrom("jobCorrection")
+      .select("id")
+      .where("id", "=", correction.id)
+      .where("companyId", "=", companyId)
+      .forUpdate()
+      .execute();
+    // The attempt limit counts earlier uses of this correction by each unit.
+    if (correction.maxAttempts !== null && trackedEntityIds.length > 0) {
+      const uses = await trx
+        .selectFrom("rework")
+        .innerJoin("jobOperation", "jobOperation.reworkId", "rework.id")
+        .innerJoin(
+          "jobOperationTrackedEntity",
+          "jobOperationTrackedEntity.jobOperationId",
+          "jobOperation.id"
+        )
+        .select([
+          "jobOperationTrackedEntity.trackedEntityId",
+          sql<string>`count(DISTINCT "rework"."id")`.as("uses")
+        ])
+        .where("rework.jobCorrectionId", "=", correction.id)
+        .where("rework.companyId", "=", companyId)
+        .where(
+          "jobOperationTrackedEntity.trackedEntityId",
+          "in",
+          trackedEntityIds
+        )
+        .groupBy("jobOperationTrackedEntity.trackedEntityId")
+        .execute();
+      const overLimit = uses.find(
+        (use) => Number(use.uses) >= correction.maxAttempts!
+      );
+      if (overLimit) {
+        throw new ValidationRefusal({
+          message: `This unit has used "${correction.name}" ${overLimit.uses} times, its limit. Scrap it or raise a quality issue.`
+        });
+      }
+    }
+
+    return insertCorrectionOperations(trx, {
+      input,
+      correction: {
+        id: correction.id,
+        returnTo: correction.returnTo,
+        definition
+      },
+      triggeringOperation,
+      companyId,
+      userId
+    });
+  });
+
+  const rescheduled = await invokePosting(
+    { db, companyId, userId },
+    "reschedule",
+    { jobId: input.jobId },
+    rescheduleJob
+  );
+  if (rescheduled.error) {
+    triggerReworkLogger.error("Failed to reschedule after a correction", {
+      error: rescheduled.error
+    });
+  }
+
+  return { success: true, ...result };
+}
+
+async function insertCorrectionOperations(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    input: z.output<typeof triggerCorrectionInput>;
+    correction: {
+      id: string;
+      returnTo: Database["public"]["Enums"]["correctionReturnTo"];
+      definition: JobCorrectionDefinition;
+    };
+    triggeringOperation: Database["public"]["Tables"]["jobOperation"]["Row"];
+    companyId: string;
+    userId: string;
+  }
+) {
+  const { input, correction, triggeringOperation, companyId, userId } = args;
+  const { definition } = correction;
+  const trackedEntityIds = input.trackedEntityIds ?? [];
+  const jobMakeMethodId = triggeringOperation.jobMakeMethodId!;
+  const reinspect = correction.returnTo === "Re-inspect";
+
+  const [rework] = await trx
+    .insertInto("rework")
+    .values({
+      jobId: input.jobId,
+      triggeredAtJobOperationId: triggeringOperation.id,
+      // A correction has no earlier operation to go back to.
+      targetJobOperationId: triggeringOperation.id,
+      reason: input.reason,
+      quantity: input.quantity,
+      requestedById: userId,
+      jobCorrectionId: correction.id,
+      companyId
+    })
+    .returning(["id"])
+    .execute();
+
+  if (trackedEntityIds.length > 0) {
+    const activityId = nanoid();
+    await trx
+      .insertInto("trackedActivity")
+      .values({
+        id: activityId,
+        type: "Rework",
+        sourceDocument: "Rework",
+        sourceDocumentId: rework!.id,
+        attributes: {
+          Job: input.jobId,
+          "Triggered At": triggeringOperation.id,
+          Correction: correction.id,
+          Reason: input.reason,
+          Quantity: input.quantity
+        },
+        companyId,
+        createdBy: userId
+      })
+      .execute();
+    await trx
+      .insertInto("trackedActivityInput")
+      .values(
+        trackedEntityIds.map((trackedEntityId) => ({
+          trackedActivityId: activityId,
+          trackedEntityId,
+          quantity: trackedEntityIds.length > 1 ? 1 : input.quantity,
+          companyId,
+          createdBy: userId
+        }))
+      )
+      .execute();
+  }
+
+  // Between the triggering operation and the next one, like a rework.
+  const nextOperation = await trx
+    .selectFrom("jobOperation")
+    .select("order")
+    .where("jobId", "=", input.jobId)
+    .where("order", ">", triggeringOperation.order)
+    .orderBy("order", "asc")
+    .executeTakeFirst();
+  const triggerOrder = Number(triggeringOperation.order);
+  const upperBound = nextOperation
+    ? Number(nextOperation.order)
+    : triggerOrder + 1;
+  const count = definition.operations.length + (reinspect ? 1 : 0);
+  const increment = (upperBound - triggerOrder) / (count + 1);
+
+  const initialStatuses = correctionInitialStatuses(
+    definition.operations.map((entry) => ({
+      operationOrder: String(entry.operation.operationOrder ?? "")
+    }))
+  );
+  const correctionInserts = definition.operations.map((entry, i) => ({
+    ...entry.operation,
+    workInstruction: toJson(entry.operation.workInstruction ?? {}),
+    // The first runs alongside the triggering operation's successors until
+    // the routing converges, as a rework's first copy does.
+    operationOrder: i === 0 ? "With Previous" : entry.operation.operationOrder,
+    jobId: input.jobId,
+    jobMakeMethodId,
+    order: triggerOrder + increment * (i + 1),
+    operationQuantity: input.quantity,
+    targetQuantity: input.quantity,
+    status: initialStatuses[i],
+    reworkId: rework!.id,
+    companyId,
+    createdBy: userId,
+    customFields: {}
+  }));
+  const inserted = await trx
+    .insertInto("jobOperation")
+    .values(correctionInserts)
+    .returning(["id"])
+    .execute();
+  const correctionOperationIds = inserted.map((row) => row.id);
+  const operationIdByKey = new Map(
+    definition.operations.map((entry, i) => [
+      entry.key,
+      correctionOperationIds[i]!
+    ])
+  );
+
+  // Steps (with their slides), tools and parameters of the correction's
+  // operations. Step ids are made here so each slide finds its step.
+  const definitionSteps = definition.operations.flatMap((entry, i) =>
+    entry.steps.map((step) => ({
+      step,
+      operationId: correctionOperationIds[i]!
+    }))
+  );
+  const correctionStepIds = await newIds(
+    trx,
+    STEP_ID_PREFIX.job,
+    definitionSteps.length
+  );
+  const stepRows = definitionSteps.map(({ step, operationId }, i) => ({
+    ...step.row,
+    id: correctionStepIds[i]!,
+    operationId,
+    companyId,
+    createdBy: userId
+  }));
+  const slideRows = definitionSteps.flatMap(({ step }, i) =>
+    step.slides.map((slide) => ({
+      ...slide,
+      stepId: correctionStepIds[i]!,
+      companyId,
+      createdBy: userId
+    }))
+  );
+  const toolRows = definition.operations.flatMap((entry, i) =>
+    entry.tools.map((tool) => ({
+      ...tool,
+      operationId: correctionOperationIds[i]!,
+      companyId,
+      createdBy: userId
+    }))
+  );
+  const parameterRows = definition.operations.flatMap((entry, i) =>
+    entry.parameters.map((parameter) => ({
+      ...parameter,
+      operationId: correctionOperationIds[i]!,
+      companyId,
+      createdBy: userId
+    }))
+  );
+  for (const rows of chunked(stepRows)) {
+    await trx.insertInto("jobOperationStep").values(rows).execute();
+  }
+  for (const rows of chunked(slideRows)) {
+    await trx.insertInto("jobOperationStepSlide").values(rows).execute();
+  }
+  for (const rows of chunked(toolRows)) {
+    await trx.insertInto("jobOperationTool").values(rows).execute();
+  }
+  for (const rows of chunked(parameterRows)) {
+    await trx.insertInto("jobOperationParameter").values(rows).execute();
+  }
+
+  // With "Re-inspect", a copy of the triggering operation follows.
+  let reinspectOperationId: string | null = null;
+  if (reinspect) {
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      updatedAt: _updatedAt,
+      updatedBy: _updatedBy,
+      ...source
+    } = triggeringOperation;
+    const [copy] = await trx
+      .insertInto("jobOperation")
+      .values({
+        jobId: source.jobId,
+        jobMakeMethodId: source.jobMakeMethodId,
+        order: triggerOrder + increment * count,
+        processId: source.processId,
+        workCenterId: source.workCenterId,
+        description: source.description,
+        setupTime: source.setupTime,
+        setupUnit: source.setupUnit,
+        laborTime: source.laborTime,
+        laborUnit: source.laborUnit,
+        machineTime: source.machineTime,
+        machineUnit: source.machineUnit,
+        operationOrder: "After Previous",
+        laborRate: source.laborRate,
+        overheadRate: source.overheadRate,
+        machineRate: source.machineRate,
+        operationType: source.operationType,
+        operationMinimumCost: source.operationMinimumCost,
+        operationLeadTime: source.operationLeadTime,
+        operationUnitCost: source.operationUnitCost,
+        operationSupplierProcessId: source.operationSupplierProcessId,
+        workInstruction: source.workInstruction,
+        procedureId: source.procedureId,
+        inspectionDocumentId: source.inspectionDocumentId,
+        assemblyInstructionId: source.assemblyInstructionId,
+        operationQuantity: input.quantity,
+        targetQuantity: input.quantity,
+        tags: source.tags,
+        companyId,
+        createdBy: userId,
+        reworkId: rework!.id,
+        status: "Waiting",
+        customFields: source.customFields
+      })
+      .returning(["id"])
+      .execute();
+    reinspectOperationId = copy!.id;
+
+    const [steps, tools, parameters] = await Promise.all([
+      trx
+        .selectFrom("jobOperationStep")
+        .selectAll()
+        .where("operationId", "=", triggeringOperation.id)
+        .execute(),
+      trx
+        .selectFrom("jobOperationTool")
+        .selectAll()
+        .where("operationId", "=", triggeringOperation.id)
+        .execute(),
+      trx
+        .selectFrom("jobOperationParameter")
+        .selectAll()
+        .where("operationId", "=", triggeringOperation.id)
+        .execute()
+    ]);
+    if (steps.length > 0) {
+      // Ids made here so the re-inspection's steps keep the original steps'
+      // result mappings: a second bad result suggests a correction again.
+      const stepIds = await newIds(trx, STEP_ID_PREFIX.job, steps.length);
+      const stepIdMap = new Map(steps.map((step, i) => [step.id, stepIds[i]!]));
+      await trx
+        .insertInto("jobOperationStep")
+        .values(
+          steps.map(
+            ({
+              id: stepId,
+              createdAt: _ca,
+              updatedAt: _ua,
+              updatedBy: _ub,
+              ...step
+            }) => ({
+              ...step,
+              id: stepIdMap.get(stepId)!,
+              operationId: reinspectOperationId!,
+              createdBy: userId
+            })
+          )
+        )
+        .execute();
+      // The re-inspection shows the same reference slides as the original.
+      const slides = await trx
+        .selectFrom("jobOperationStepSlide")
+        .select([
+          "stepId",
+          "annotations",
+          "caption",
+          "imagePath",
+          "modelUploadId",
+          "size",
+          "sortOrder"
+        ])
+        .where("stepId", "in", [...stepIdMap.keys()])
+        .where("companyId", "=", companyId)
+        .execute();
+      for (const rows of chunked(slides)) {
+        await trx
+          .insertInto("jobOperationStepSlide")
+          .values(
+            rows.map((slide) => ({
+              ...slide,
+              stepId: stepIdMap.get(slide.stepId)!,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .execute();
+      }
+      const mappings = await trx
+        .selectFrom("jobCorrectionTrigger")
+        .selectAll()
+        .where("jobOperationStepId", "in", [...stepIdMap.keys()])
+        .where("companyId", "=", companyId)
+        .execute();
+      if (mappings.length > 0) {
+        await trx
+          .insertInto("jobCorrectionTrigger")
+          .values(
+            mappings.map((mapping) => ({
+              jobOperationStepId: stepIdMap.get(mapping.jobOperationStepId)!,
+              jobCorrectionId: mapping.jobCorrectionId,
+              listValue: mapping.listValue,
+              measurementCondition: mapping.measurementCondition,
+              companyId,
+              createdBy: userId
+            }))
+          )
+          .execute();
+      }
+    }
+    if (tools.length > 0) {
+      await trx
+        .insertInto("jobOperationTool")
+        .values(
+          tools.map((tool) => ({
+            toolId: tool.toolId,
+            quantity: tool.quantity,
+            operationId: reinspectOperationId!,
+            companyId,
+            createdBy: userId
+          }))
+        )
+        .execute();
+    }
+    if (parameters.length > 0) {
+      await trx
+        .insertInto("jobOperationParameter")
+        .values(
+          parameters.map((parameter) => ({
+            key: parameter.key,
+            value: parameter.value,
+            operationId: reinspectOperationId!,
+            companyId,
+            createdBy: userId
+          }))
+        )
+        .execute();
+    }
+  }
+
+  // Dependencies: each group waits for the group before; the routing waits
+  // for where the correction converges.
+  const groups = correctionOperationGroups(
+    definition.operations.map((entry, i) => ({
+      id: correctionOperationIds[i]!,
+      operationOrder: String(entry.operation.operationOrder ?? "")
+    }))
+  );
+  const newOperationIds = [
+    ...correctionOperationIds,
+    ...(reinspectOperationId ? [reinspectOperationId] : [])
+  ];
+  const downstream = await trx
+    .selectFrom("jobOperationDependency")
+    .select(["operationId"])
+    .where("jobId", "=", input.jobId)
+    .where("dependsOnId", "=", triggeringOperation.id)
+    .where("operationId", "not in", newOperationIds)
+    .execute();
+  const edges = correctionDependencyEdges({
+    groups,
+    reinspectOperationId,
+    downstreamOperationIds: downstream.map((row) => row.operationId)
+  }).map((edge) => ({ ...edge, jobId: input.jobId, companyId }));
+  if (edges.length > 0) {
+    await trx.insertInto("jobOperationDependency").values(edges).execute();
+  }
+
+  // Scope every new operation to the units sent in (serial parts).
+  if (trackedEntityIds.length > 0) {
+    const jobMakeMethod = await trx
+      .selectFrom("jobMakeMethod")
+      .select("requiresSerialTracking")
+      .where("id", "=", jobMakeMethodId)
+      .executeTakeFirst();
+    if (jobMakeMethod?.requiresSerialTracking) {
+      const scopeRows = newOperationIds.flatMap((jobOperationId) =>
+        trackedEntityIds.map((trackedEntityId) => ({
+          jobOperationId,
+          trackedEntityId,
+          companyId,
+          createdBy: userId
+        }))
+      );
+      for (const rows of chunked(scopeRows)) {
+        await trx
+          .insertInto("jobOperationTrackedEntity")
+          .values(rows)
+          .execute();
+      }
+    }
+  }
+
+  // The correction's materials join the job only now.
+  if (definition.materials.length > 0) {
+    const itemIds = [...new Set(definition.materials.map((m) => m.itemId))];
+    // Each material draws from its Pull From at the job's location, else the
+    // item's default bin, as job creation picks it. A strict backflush
+    // refuses a line with no bin, so the correction must not leave it empty.
+    const job = await trx
+      .selectFrom("job")
+      .select("locationId")
+      .where("id", "=", input.jobId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    const locationId = job?.locationId ?? null;
+    const itemDefaults = createItemDefaults(companyId, locationId);
+    await itemDefaults.load(trx, itemIds);
+    const binByMaterial = await Promise.all(
+      definition.materials.map((material) =>
+        itemDefaults.storageUnitId(
+          trx,
+          material.itemId,
+          locationId ? material.storageUnitIds?.[locationId] : null
+        )
+      )
+    );
+    const items = await trx
+      .selectFrom("item")
+      .leftJoin("itemCost", "itemCost.itemId", "item.id")
+      .select(["item.id", "item.itemTrackingType", "itemCost.unitCost"])
+      .where("item.id", "in", itemIds)
+      .where("item.companyId", "=", companyId)
+      .execute();
+    const itemById = new Map(items.map((item) => [item.id, item]));
+    await trx
+      .insertInto("jobMaterial")
+      .values(
+        definition.materials.map((material, index) => {
+          const item = itemById.get(material.itemId);
+          return {
+            jobId: input.jobId,
+            jobMakeMethodId,
+            jobOperationId:
+              (material.operationKey &&
+                operationIdByKey.get(material.operationKey)) ||
+              correctionOperationIds[0]!,
+            itemId: material.itemId,
+            itemType: material.itemType,
+            methodType: material.methodType,
+            description: material.description,
+            quantity: material.quantity,
+            estimatedQuantity: material.quantity * input.quantity,
+            unitOfMeasureCode: material.unitOfMeasureCode,
+            storageUnitId: binByMaterial[index] ?? null,
+            unitCost: Number(item?.unitCost ?? 0),
+            requiresSerialTracking: item?.itemTrackingType === "Serial",
+            requiresBatchTracking: item?.itemTrackingType === "Batch",
+            order: material.order,
+            companyId,
+            createdBy: userId
+          };
+        })
+      )
+      .execute();
+  }
+
+  await trx
+    .insertInto("productionQuantity")
+    .values({
+      jobOperationId: triggeringOperation.id,
+      type: "Rework",
+      quantity: input.quantity,
+      inspectionId: input.inspectionId ?? null,
+      companyId,
+      createdBy: userId
+    })
+    .execute();
+
+  return { reworkId: rework!.id, operationIds: newOperationIds };
+}
+
 const NOT_STARTED = ["Todo", "Ready", "Waiting"];
 // The produced item + tracking of each member, and its live WIP entity (the
 // entity a member's output lot is finalized from; its readableId is the lot
@@ -25992,7 +31534,7 @@ async function assertEligible(
     .where("companyId", "=", companyId)
     .execute();
   if (operations.length !== jobOperationIds.length) {
-    throw new NotFoundError("One or more operations not found");
+    throw new NotFoundRefusal({ message: "One or more operations not found" });
   }
   const processId = expectedProcessId ?? operations[0]!.processId;
   const process = await trx
@@ -26188,8 +31730,568 @@ async function assertMaterialCompatible(
   }
 }
 
+// Both manual receipt and MES serial completion lock the job before its units.
+async function lockBatchJobs(
+  trx: Transaction<KyselyDatabase>,
+  batchId: string,
+  companyId: string
+) {
+  return await trx
+    .selectFrom("job")
+    .innerJoin("jobOperation as member", "member.jobId", "job.id")
+    .select(["job.status", "job.jobId", "member.id as operationId"])
+    .where("job.companyId", "=", companyId)
+    .where("member.companyId", "=", companyId)
+    .where("member.jobOperationBatchId", "=", batchId)
+    .orderBy("job.id")
+    .forUpdate("job")
+    .execute();
+}
+
+/**
+ * The first member of the run whose job is already Completed, Closed or
+ * Cancelled, when the company holds units with open issues. A held company's
+ * job can be Completed with serials still to receive, and crediting its
+ * operation would mark them worked with no receipt to take them. Without
+ * holds the batch completes as it always has: sync_finish_job_operation skips
+ * the receipt of a finished job.
+ */
+export function findClosedBatchJob(
+  jobs: { status: string; jobId: string; operationId: string }[],
+  memberIds: string[],
+  holdUnitsWithOpenIssues: boolean
+) {
+  if (!holdUnitsWithOpenIssues) return undefined;
+  const included = new Set(memberIds);
+  return jobs.find(
+    (job) =>
+      included.has(job.operationId) &&
+      ["Completed", "Closed", "Cancelled"].includes(job.status)
+  );
+}
+
+type BatchSerialUnit = {
+  id: string;
+  quantity: number;
+  status: Database["public"]["Enums"]["trackedEntityStatus"];
+  attributes: unknown;
+  received: boolean;
+};
+
+type BatchSerialHold = {
+  trackedEntityId: string | null;
+  issueNumber: string | null;
+  // Set only when a closed issue dispositioned the unit Scrap or Return to
+  // Supplier. An open issue's hold has none.
+  disposition: string | null;
+};
+
+/**
+ * Which serials of one batch member the submitted quantity completes. Null
+ * when no unit is held, received or worked: the quantity then posts as it does
+ * for an untracked member. Throws when the quantity cannot name its units.
+ */
+export function planBatchSerialRun(args: {
+  operation: {
+    id: string;
+    targetQuantity: number | null;
+    operationQuantity: number | null;
+    quantityComplete: number | null;
+    quantityReworked: number | null;
+  };
+  member: { quantity: number; scrapQuantity?: number };
+  /** The operation's units, in lock order. */
+  units: BatchSerialUnit[];
+  outputs: { trackedEntityId: string; single: boolean }[];
+  /** The holds on those units, by issue number. */
+  holds: BatchSerialHold[];
+}) {
+  const { operation: op, member, units, outputs, holds } = args;
+  const marker = `Operation ${op.id}`;
+  // Pre-marker Complete and Produce activities are also worked-unit evidence
+  // for final receipt. Each output must identify a single unit exactly once.
+  const worked = new Set(
+    units
+      .filter(
+        (unit) => marker in ((unit.attributes as Record<string, unknown>) ?? {})
+      )
+      .map((unit) => unit.id)
+  );
+  const scopedIds = new Set(units.map((unit) => unit.id));
+  const ambiguousHistory = () =>
+    new ValidationRefusal({
+      message:
+        "Earlier production does not identify one serial for each completed unit. Review this operation's production and traceability before completing the batch."
+    });
+  for (const output of outputs) {
+    if (!output.single || !scopedIds.has(output.trackedEntityId))
+      throw ambiguousHistory();
+    worked.add(output.trackedEntityId);
+  }
+  if (!units.length) return null;
+  const hasReceived = units.some((u) => u.received);
+  if (!holds.length && !hasReceived && !worked.size) return null;
+  if (worked.size !== (op.quantityComplete ?? 0)) throw ambiguousHistory();
+  const held = new Set(holds.map((h) => h.trackedEntityId));
+  const openIssue = new Set(
+    holds.filter((h) => h.disposition === null).map((h) => h.trackedEntityId)
+  );
+  const disposed = new Set(
+    holds.filter((h) => h.disposition !== null).map((h) => h.trackedEntityId)
+  );
+  // The units this operation may still work after this run. A closed Scrap or
+  // Return to Supplier disposition blocks a unit for good, and a Rejected unit
+  // comes back only through an open issue's Use As Is or Rework. Receipt never
+  // takes either, so neither keeps the operation open.
+  const remaining = units.filter(
+    (u) =>
+      !u.received &&
+      u.status !== "Consumed" &&
+      u.status !== "Scrapped" &&
+      !worked.has(u.id) &&
+      !disposed.has(u.id) &&
+      (u.status !== "Rejected" || openIssue.has(u.id))
+  );
+  const eligible = remaining.filter(
+    (u) =>
+      !held.has(u.id) &&
+      u.quantity === 1 &&
+      (u.status === "Reserved" || u.status === "Available")
+  );
+  // The quantity trigger closes this operation at its target. Existing
+  // quantity-only credits cannot be attributed to any more serials than
+  // the operation has left to run.
+  const target = op.targetQuantity || op.operationQuantity;
+  const balance =
+    target == null
+      ? Infinity
+      : target - (op.quantityComplete ?? 0) - (op.quantityReworked ?? 0);
+  if (
+    !eligible.length ||
+    member.quantity !== eligible.length ||
+    member.quantity > balance ||
+    member.scrapQuantity
+  ) {
+    throw new ValidationRefusal({
+      message:
+        (holds[0]
+          ? `Serial units are on hold for issue ${holds[0].issueNumber}. `
+          : hasReceived
+            ? "Serials on this job have already been received. "
+            : "Serials have already completed this operation. ") +
+        (eligible.length && eligible.length <= balance
+          ? `Enter ${eligible.length} with zero scrap to complete all eligible serials. For a smaller run, leave this operation out of the batch and complete the serials individually.`
+          : "Review the remaining units before completing this operation.")
+    });
+  }
+  return {
+    eligibleIds: eligible.map((u) => u.id),
+    partial: remaining.length > eligible.length && member.quantity < balance,
+    workedCount: worked.size
+  };
+}
+
+/**
+ * The serial number draws for units numbered at their first touch, in the
+ * order the units are completed. One draw takes a run of consecutive units of
+ * one item and location: `get_next_serial_numbers` returns a count's numbers
+ * in sequence order, so the units get the numbers one draw per unit gave them.
+ */
+export function planSerialNumberDraws(
+  units: {
+    id: string;
+    itemId: string | null;
+    readableId: string | null;
+    locationCode: string | null;
+    locationName: string | null;
+  }[]
+) {
+  const draws: {
+    itemId: string;
+    locationCode: string | null;
+    locationName: string | null;
+    trackedEntityIds: string[];
+  }[] = [];
+  const planned = new Set<string>();
+  for (const unit of units) {
+    // A unit an earlier member already numbers draws nothing more.
+    if (unit.readableId || !unit.itemId || planned.has(unit.id)) continue;
+    planned.add(unit.id);
+    const last = draws.at(-1);
+    if (
+      last?.itemId === unit.itemId &&
+      last.locationCode === unit.locationCode &&
+      last.locationName === unit.locationName
+    ) {
+      last.trackedEntityIds.push(unit.id);
+    } else {
+      draws.push({
+        itemId: unit.itemId,
+        locationCode: unit.locationCode,
+        locationName: unit.locationName,
+        trackedEntityIds: [unit.id]
+      });
+    }
+  }
+  return draws;
+}
+
+// A serial member submits quantities, with no lot/serial id. If serials are
+// held, already worked or received, a quantity identifies the output unambiguously
+// only when it covers all remaining eligible single units. Record those ids
+// before the production trigger runs. The batch activity also lets a retry
+// finish the run while leaving this operation open for its held siblings.
+// The caller runs it only for a company that holds units with open issues.
+// Every read and write covers all serial members at once.
+async function recordEligibleBatchSerials(
+  trx: Transaction<KyselyDatabase>,
+  ctx: { batchId: string; companyId: string; userId: string },
+  members: {
+    jobOperationId: string;
+    quantity: number;
+    scrapQuantity?: number;
+  }[]
+) {
+  const { companyId, batchId, userId } = ctx;
+  const serialOperations = await trx
+    .selectFrom("jobOperation as op")
+    .innerJoin("jobMakeMethod as m", "m.id", "op.jobMakeMethodId")
+    .select([
+      "op.id",
+      "op.jobId",
+      "op.targetQuantity",
+      "op.operationQuantity",
+      "op.quantityComplete",
+      "op.quantityReworked",
+      "m.id as methodId"
+    ])
+    .where("op.jobOperationBatchId", "=", batchId)
+    .where("op.companyId", "=", companyId)
+    .where(
+      "op.id",
+      "in",
+      members.map((m) => m.jobOperationId)
+    )
+    .where("m.requiresSerialTracking", "=", true)
+    .orderBy("op.id")
+    .forUpdate("op")
+    .execute();
+  if (!serialOperations.length) return [];
+  const operationIds = serialOperations.map((op) => op.id);
+
+  // Lock every member's units in one statement, member by member and each
+  // member's units by id: the order the members took when they ran one
+  // after another. A rework operation sees only the units sent into it.
+  const unitRows = await trx
+    .selectFrom("jobOperation as op")
+    .innerJoin("trackedEntity as unit", (join) =>
+      join
+        .onRef("unit.companyId", "=", "op.companyId")
+        .on((eb) =>
+          eb(
+            sql<string>`"unit".attributes->>'Job Make Method'`,
+            "=",
+            eb.ref("op.jobMakeMethodId")
+          )
+        )
+    )
+    .select([
+      "op.id as operationId",
+      "unit.id",
+      "unit.quantity",
+      "unit.status",
+      "unit.attributes",
+      "unit.readableId",
+      "unit.itemId"
+    ])
+    .where("op.companyId", "=", companyId)
+    .where("unit.companyId", "=", companyId)
+    .where("op.id", "in", operationIds)
+    .where((eb) =>
+      eb.or([
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom("jobOperationTrackedEntity as scope")
+              .select("scope.trackedEntityId")
+              .where("scope.companyId", "=", companyId)
+              .whereRef("scope.jobOperationId", "=", "op.id")
+          )
+        ),
+        eb.exists(
+          eb
+            .selectFrom("jobOperationTrackedEntity as scope")
+            .select("scope.trackedEntityId")
+            .where("scope.companyId", "=", companyId)
+            .whereRef("scope.jobOperationId", "=", "op.id")
+            .whereRef("scope.trackedEntityId", "=", "unit.id")
+        )
+      ])
+    )
+    .orderBy("op.id")
+    .orderBy("unit.id")
+    .forUpdate("unit")
+    .execute();
+  const unitIds = [...new Set(unitRows.map((unit) => unit.id))];
+
+  // The jobs are locked, and a receipt locks its job first, so nothing is
+  // received between the unit locks and this read.
+  const received = new Map<string, Set<string>>();
+  const jobIds = [...new Set(serialOperations.map((op) => op.jobId))];
+  const receivedRows = await sql<{ jobId: string; trackedEntityId: string }>`
+    SELECT member_job.id AS "jobId", received.id AS "trackedEntityId"
+    FROM unnest(${jobIds}::text[]) AS member_job(id)
+    CROSS JOIN LATERAL util.received_job_serials(member_job.id, ${companyId}) AS received(id)
+  `.execute(trx);
+  for (const row of receivedRows.rows) {
+    const ids = received.get(row.jobId) ?? new Set<string>();
+    ids.add(row.trackedEntityId);
+    received.set(row.jobId, ids);
+  }
+
+  // inventory's getOperationSerialOutputs, for every member at once.
+  const outputRows = await trx
+    .selectFrom("trackedActivity as a")
+    .innerJoin("trackedActivityOutput as output", (join) =>
+      join
+        .onRef("output.trackedActivityId", "=", "a.id")
+        .onRef("output.companyId", "=", "a.companyId")
+    )
+    .select([
+      "a.sourceDocumentId as operationId",
+      "output.trackedEntityId",
+      sql<boolean>`count(*) = 1 AND sum(output.quantity) = 1`.as("single")
+    ])
+    .where("a.companyId", "=", companyId)
+    .where("a.sourceDocument", "=", "Job Operation")
+    .where("a.sourceDocumentId", "in", operationIds)
+    .where("a.type", "in", ["Complete", "Produce"])
+    .groupBy(["a.sourceDocumentId", "output.trackedEntityId"])
+    .execute();
+
+  // Read after acquiring the locks, so an issue link which committed
+  // while the posting waited is visible in this statement's snapshot.
+  const holdRows = unitIds.length
+    ? await trx
+        .selectFrom("unitQualityHold")
+        .select(["trackedEntityId", "issueNumber", "disposition"])
+        .where("companyId", "=", companyId)
+        .where("trackedEntityId", "in", unitIds)
+        .orderBy("issueNumber")
+        .execute()
+    : [];
+
+  const submitted = new Map(
+    members.map((member) => [member.jobOperationId, member])
+  );
+  const unitsByOperation = Map.groupBy(unitRows, (unit) => unit.operationId);
+  const runs = serialOperations.flatMap((op) => {
+    const units = unitsByOperation.get(op.id) ?? [];
+    const ids = new Set(units.map((unit) => unit.id));
+    const plan = planBatchSerialRun({
+      operation: op,
+      member: submitted.get(op.id)!,
+      units: units.map((unit) => ({
+        ...unit,
+        received: received.get(op.jobId)?.has(unit.id) ?? false
+      })),
+      outputs: outputRows.filter((output) => output.operationId === op.id),
+      holds: holdRows.filter(
+        (hold) => hold.trackedEntityId && ids.has(hold.trackedEntityId)
+      )
+    });
+    return plan ? [{ op, ...plan }] : [];
+  });
+  if (!runs.length) return [];
+
+  // First-touch numbering, in the order the members complete their units.
+  const unitById = new Map(unitRows.map((unit) => [unit.id, unit]));
+  const toNumber = runs.flatMap((run) =>
+    run.eligibleIds.map((id) => {
+      const unit = unitById.get(id)!;
+      const job = (unit.attributes as Record<string, unknown> | null)?.Job;
+      return { ...unit, job: typeof job === "string" ? job : null };
+    })
+  );
+  const numberedJobIds = [
+    ...new Set(
+      toNumber.flatMap((unit) =>
+        !unit.readableId && unit.itemId && unit.job ? [unit.job] : []
+      )
+    )
+  ];
+  const locations = new Map(
+    (numberedJobIds.length
+      ? await trx
+          .selectFrom("job")
+          .innerJoin("location", "location.id", "job.locationId")
+          .select(["job.id", "location.code", "location.name"])
+          .where("job.id", "in", numberedJobIds)
+          .where("job.companyId", "=", companyId)
+          .execute()
+      : []
+    ).map((job) => [job.id, job])
+  );
+  const draws = planSerialNumberDraws(
+    toNumber.map((unit) => {
+      const location = unit.job ? locations.get(unit.job) : undefined;
+      return {
+        ...unit,
+        locationCode: location?.code ?? null,
+        locationName: location?.name ?? null
+      };
+    })
+  );
+  // One allocator call per run of one item and location, not per unit.
+  const serials = new Map<string, string>();
+  for (const draw of draws) {
+    const numbers = await getNextSerialNumbers(trx, {
+      itemId: draw.itemId,
+      companyId,
+      count: draw.trackedEntityIds.length,
+      locationCode: draw.locationCode,
+      locationName: draw.locationName
+    });
+    draw.trackedEntityIds.forEach((id, index) => {
+      if (numbers[index]) serials.set(id, numbers[index]);
+    });
+  }
+
+  // Step records use zero-based positions in the whole make method, even
+  // for a rework operation scoped to just a few of the serials. Freeze the
+  // output positions before first-touch numbering can change a tie break.
+  // A member sees the numbers members before it in this run drew, as it did
+  // when each member numbered its units before the next one read.
+  const numberedBy = new Map<string, number>();
+  runs.forEach((run, index) => {
+    for (const id of run.eligibleIds) {
+      if (serials.has(id) && !numberedBy.has(id)) numberedBy.set(id, index);
+    }
+  });
+  const axisRows = await sql<{
+    operationId: string;
+    trackedEntityId: string;
+    position: number;
+  }>`
+    SELECT op.id AS "operationId", unit.id AS "trackedEntityId",
+      (row_number() OVER (
+        PARTITION BY op.id
+        ORDER BY unit."createdAt", COALESCE(drawn."readableId", unit."readableId"), unit.id
+      ) - 1)::integer AS "position"
+    FROM jsonb_to_recordset(${JSON.stringify(
+      runs.map((run, index) => ({
+        id: run.op.id,
+        methodId: run.op.methodId,
+        run: index
+      }))
+    )}::jsonb) AS op(id text, "methodId" text, run integer)
+    JOIN "trackedEntity" unit
+      ON unit."companyId" = ${companyId}
+      AND unit.attributes->>'Job Make Method' = op."methodId"
+    LEFT JOIN jsonb_to_recordset(${JSON.stringify(
+      [...numberedBy].map(([id, run]) => ({
+        id,
+        readableId: serials.get(id),
+        run
+      }))
+    )}::jsonb) AS drawn(id text, "readableId" text, run integer)
+      ON drawn.id = unit.id AND drawn.run < op.run
+  `.execute(trx);
+
+  const activities = await trx
+    .insertInto("trackedActivity")
+    .values(
+      runs.map((run) => {
+        const outputIds = new Set(run.eligibleIds);
+        return {
+          type: "Produce",
+          sourceDocument: "Job Operation",
+          sourceDocumentId: run.op.id,
+          attributes: {
+            Job: run.op.jobId,
+            "Job Operation": run.op.id,
+            "Job Operation Batch": batchId,
+            "Output Unit Indices": Object.fromEntries(
+              axisRows.rows.flatMap((row) =>
+                row.operationId === run.op.id &&
+                outputIds.has(row.trackedEntityId)
+                  ? [[row.trackedEntityId, row.position] as const]
+                  : []
+              )
+            ),
+            "Partial Operation": run.partial
+          },
+          companyId,
+          createdBy: userId
+        };
+      })
+    )
+    .returning(["id", "sourceDocumentId"])
+    .execute();
+  const activityByOperation = new Map(
+    activities.map((activity) => [activity.sourceDocumentId, activity.id])
+  );
+  await trx
+    .insertInto("trackedActivityOutput")
+    .values(
+      runs.flatMap((run) =>
+        run.eligibleIds.map((id) => ({
+          trackedActivityId: activityByOperation.get(run.op.id)!,
+          trackedEntityId: id,
+          quantity: 1,
+          companyId,
+          createdBy: userId
+        }))
+      )
+    )
+    .execute();
+
+  // One row per unit: a unit two members complete carries both markers.
+  const markers = new Map<string, Record<string, number>>();
+  for (const run of runs) {
+    run.eligibleIds.forEach((id, index) => {
+      markers.set(id, {
+        ...markers.get(id),
+        [`Operation ${run.op.id}`]: run.workedCount + index + 1
+      });
+    });
+  }
+  const unitUpdates = [...markers].map(([id, marker]) => ({
+    id,
+    markers: marker,
+    readableId: serials.get(id) ?? null
+  }));
+  const updated = await sql<{ id: string }>`
+    UPDATE "trackedEntity" AS unit
+    SET status = 'Available',
+      attributes = unit.attributes || r.markers,
+      "readableId" = COALESCE(r."readableId", unit."readableId")
+    FROM jsonb_to_recordset(${JSON.stringify(unitUpdates)}::jsonb)
+      AS r(id text, markers jsonb, "readableId" text)
+    WHERE unit.id = r.id AND unit."companyId" = ${companyId}
+      AND unit.status::text = ANY(${[...trackedEntityStatus.from("Available")]}::text[])
+    RETURNING unit.id
+  `.execute(trx);
+  if (updated.rows.length !== unitUpdates.length) {
+    throw new Error("A completed serial unit was not found");
+  }
+
+  return runs.flatMap((run) => (run.partial ? [run.op.id] : []));
+}
+
 // Two-phase, resumable batch completion.
 //
+/**
+ * A batch completed already: a duplicate submit landed. `alreadyCompleted` tells
+ * MES to report the work done, not failed.
+ */
+class BatchAlreadyCompleted extends Refusal(
+  "BatchAlreadyCompleted",
+  "conflict"
+)<{
+  alreadyCompleted: true;
+}> {}
+
 // Phase 1 (one Kysely transaction, runs once): FOR UPDATE the batch row to
 // serialize completers, then slice the recorded aggregate timers into per-member
 // productionEvent rows (∝ operationQuantity) + write per-member productionQuantity
@@ -26247,7 +32349,10 @@ async function completeBatch(
   // The per-member sliced events whose GL is posted AFTER the transaction commits.
   // postedToGL lets a resume skip events a prior attempt already posted. Populated
   // inside the transaction: freshly sliced on the first attempt, re-loaded on resume.
-  let glEvents: { id: string; postedToGL: boolean }[] = [];
+  let glEvents: { id: string; postedToGL: boolean; duration: number | null }[] =
+    [];
+
+  let partialOperations: string[] = [];
 
   // Strict backflush: refuse before phase 1 writes, since phase 2 issues after
   // it commits. Every member is checked in one dry run, so members sharing a
@@ -26279,16 +32384,50 @@ async function completeBatch(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!batch) throw new NotFoundError(`Batch ${batchId} was not found`);
+    if (!batch)
+      throw new NotFoundRefusal({ message: `Batch ${batchId} was not found` });
 
     if (batch.status === "Completed") {
-      throw new ServerFnError("This batch has already been completed", 409, {
+      throw new BatchAlreadyCompleted({
+        message: "This batch has already been completed",
         alreadyCompleted: true
       });
     }
     // "resume" if the batch is already Completing (a prior phase-2 step failed);
     // "slice" if Active; throws for a terminal status.
     const phase = planBatchCompletion(batch.status);
+
+    const jobs = await lockBatchJobs(trx, batchId, companyId);
+    // The closed-job refusal and the serial recording apply only to a company
+    // that holds units; every other company completes the batch as before.
+    const settings =
+      phase === "slice"
+        ? await trx
+            .selectFrom("companySettings")
+            .select("holdUnitsWithOpenIssues")
+            .where("id", "=", companyId)
+            .executeTakeFirst()
+        : undefined;
+    const holdUnits = settings?.holdUnitsWithOpenIssues === true;
+    const closed = findClosedBatchJob(jobs, memberIds, holdUnits);
+    if (closed)
+      throw new ValidationRefusal({
+        message: `Job ${closed.jobId} is ${closed.status}. Review the batch before completing it.`
+      });
+
+    // A member can name the serial its output belongs to. Check before
+    // phase 1 commits any quantity, timer split or status transition.
+    const outputIds = members.flatMap((member) =>
+      member.trackedEntityId &&
+      (member.quantity > 0 || (member.scrapQuantity ?? 0) > 0)
+        ? [member.trackedEntityId]
+        : []
+    );
+    await inventoryPostings.lockProductionOutputsForPosting(
+      trx,
+      companyId,
+      outputIds
+    );
 
     if (phase === "resume") {
       // The payload must cover EXACTLY the batch's membership — phase 2 flips
@@ -26334,6 +32473,38 @@ async function completeBatch(
         if (r.type === "Scrap") s.scrap += Number(r.quantity);
         sums.set(r.jobOperationId, s);
       }
+      // A serial member may already have production rows from an earlier
+      // run. Its batch activity records exactly the serials credited in this
+      // run and whether the operation stays open for its remaining siblings.
+      const serialRuns = await trx
+        .selectFrom("trackedActivity as a")
+        .innerJoin("trackedActivityOutput as output", (join) =>
+          join
+            .onRef("output.trackedActivityId", "=", "a.id")
+            .onRef("output.companyId", "=", "a.companyId")
+        )
+        .select([
+          "a.sourceDocumentId",
+          sql<number>`sum(output.quantity)`.as("produced"),
+          sql<boolean>`a.attributes @> '{"Partial Operation":true}'::jsonb`.as(
+            "partial"
+          )
+        ])
+        .where("a.companyId", "=", companyId)
+        .where("a.sourceDocument", "=", "Job Operation")
+        .where("a.sourceDocumentId", "in", memberIds)
+        .where("a.type", "=", "Produce")
+        .where(sql<string>`a.attributes->>'Job Operation Batch'`, "=", batchId)
+        .where(sql<boolean>`a.attributes ? 'Partial Operation'`)
+        .groupBy(["a.id", "a.sourceDocumentId"])
+        .execute();
+      for (const run of serialRuns) {
+        sums.set(run.sourceDocumentId!, {
+          produced: Number(run.produced),
+          scrap: 0
+        });
+        if (run.partial) partialOperations.push(run.sourceDocumentId!);
+      }
       const mismatches = members.filter((m) => {
         const s = sums.get(m.jobOperationId) ?? { produced: 0, scrap: 0 };
         return s.produced !== m.quantity || s.scrap !== (m.scrapQuantity ?? 0);
@@ -26353,14 +32524,15 @@ async function completeBatch(
 
       const existing = await trx
         .selectFrom("productionEvent")
-        .select(["id", "postedToGL"])
+        .select(["id", "postedToGL", "duration"])
         .where("jobOperationBatchId", "=", batchId)
         .where("companyId", "=", companyId)
         .where("endTime", "is not", null)
         .execute();
       glEvents = existing.map((e: any) => ({
         id: e.id,
-        postedToGL: e.postedToGL ?? false
+        postedToGL: e.postedToGL ?? false,
+        duration: e.duration
       }));
       return;
     }
@@ -26373,7 +32545,7 @@ async function completeBatch(
       .where("companyId", "=", companyId)
       .execute();
     if (operations.length === 0)
-      throw new NotFoundError("Batch not found or empty");
+      throw new NotFoundRefusal({ message: "Batch not found or empty" });
 
     // Reject dupes / unknown ids / omitted members — any would corrupt
     // quantities or material issue. Included AND excluded together must cover
@@ -26382,6 +32554,14 @@ async function completeBatch(
       [...memberIds, ...excludedIds],
       operations.map((o: any) => o.id)
     );
+
+    partialOperations = holdUnits
+      ? await recordEligibleBatchSerials(
+          trx,
+          { companyId, userId, batchId },
+          members
+        )
+      : [];
 
     // Detach "not in this run" members inside the same transaction: back to the
     // schedule un-run — no time slice, no quantities, and phase 2's batch-wide
@@ -26485,9 +32665,13 @@ async function completeBatch(
           endTime: e.endTime,
           postedToGL: false
         })
-        .returning("id")
+        .returning(["id", "duration"])
         .executeTakeFirstOrThrow();
-      glEvents.push({ id: inserted.id, postedToGL: false });
+      glEvents.push({
+        id: inserted.id,
+        postedToGL: false,
+        duration: inserted.duration
+      });
     }
 
     if (plan.quantities.length > 0) {
@@ -26515,7 +32699,11 @@ async function completeBatch(
       .set({ status: "Completing", updatedBy: userId, updatedAt: now })
       .where("id", "=", batchId)
       .where("companyId", "=", companyId)
-      .where("status", "=", "Active")
+      .where(
+        "status",
+        "in",
+        jobOperationBatchStatus.from("Completing", ["Active"])
+      )
       .returning("id")
       .executeTakeFirst();
     if (!marked) throw new Error("Only an active batch can be completed");
@@ -26538,10 +32726,10 @@ async function completeBatch(
     );
     if (issued.error) {
       // Keep a strict backflush refusal's 409; completing again resumes.
-      throw new ServerFnError(
-        `Failed to issue materials for operation ${m.jobOperationId}: ${issued.error.message}`,
-        issued.error instanceof ServerFnError ? issued.error.status : 500
-      );
+      throw refusal(issued.error.category, {
+        message: `Failed to issue materials for operation ${m.jobOperationId}: ${issued.error.message}`,
+        cause: issued.error
+      });
     }
   }
 
@@ -26623,23 +32811,33 @@ async function completeBatch(
     outputTrackedEntityIds.push(m.trackedEntityId);
   }
 
-  // Flip members Done — sync_finish_job_operation readies each member job's next
-  // operation and completes the job independently. Skip already-Done so a resume
-  // does not re-fire the trigger.
-  const done = await updateRows(
-    db,
-    "jobOperation",
-    { status: "Done", updatedBy: userId },
-    { jobOperationBatchId: batchId, companyId, status: neq("Done") }
-  );
-  if (done.error) {
-    throw new Error(`Failed to finish batch operations: ${done.error.message}`);
+  // A partial operation stays open for its held units. Preserve membership
+  // until GL posts so a resume sees exactly the operations in the original run.
+  const partialIds = new Set(partialOperations);
+  const finished = memberIds.filter((id) => !partialIds.has(id));
+  if (finished.length) {
+    await db.transaction().execute(async (trx) => {
+      await lockBatchJobs(trx, batchId, companyId);
+      await trx
+        .updateTable("jobOperation")
+        .set({ status: "Done", updatedBy: userId })
+        .where("id", "in", finished)
+        .where("jobOperationBatchId", "=", batchId)
+        .where("companyId", "=", companyId)
+        .where("status", "!=", "Done")
+        .where("status", "in", jobOperationStatus.from("Done"))
+        .execute();
+    });
   }
 
   // Post GL per sliced event; skip events a prior attempt already posted, and
   // propagate errors so a GL failure keeps the batch resumable.
   for (const e of glEvents) {
     if (e.postedToGL) continue;
+    // A share that came to no time (a batch completed within a second of its
+    // timer starting) costs nothing, and the posting refuses it: nothing to
+    // post. It held a batch at Completing for good, a retry included.
+    if (!e.duration) continue;
     const posted = await invokePosting(
       system,
       "post-production-event",
@@ -26660,18 +32858,30 @@ async function completeBatch(
     }
   }
 
-  // Finalize: Completing -> Completed now that every phase-2 effect succeeded.
-  const finalized = await updateRows(
-    db,
-    "jobOperationBatch",
-    { status: "Completed", updatedBy: userId, updatedAt: now },
-    { id: batchId, companyId, status: "Completing" }
-  );
-  if (finalized.error) {
-    throw new Error(
-      `Failed to finalize batch completion: ${finalized.error.message}`
-    );
-  }
+  // Finalize membership and batch status in one transaction. A retry
+  // cannot see a Completing batch with its partial members already detached.
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .updateTable("jobOperationBatch")
+      .set({ status: "Completed", updatedBy: userId, updatedAt: now })
+      .where("id", "=", batchId)
+      .where("companyId", "=", companyId)
+      .where(
+        "status",
+        "in",
+        jobOperationBatchStatus.from("Completed", ["Completing"])
+      )
+      .execute();
+    if (partialOperations.length) {
+      await trx
+        .updateTable("jobOperation")
+        .set({ jobOperationBatchId: null, updatedBy: userId })
+        .where("companyId", "=", companyId)
+        .where("jobOperationBatchId", "=", batchId)
+        .where("id", "in", partialOperations)
+        .execute();
+    }
+  });
 
   return {
     completed: members.length,
@@ -26683,7 +32893,7 @@ async function completeBatch(
 }
 
 export const batchOperationPermission = {
-  update: "production"
+  "production.batches": "Edit"
 } satisfies PermissionRule<z.output<typeof batchOperationsInput>>;
 
 /** Job-operation batches: create, change membership, release, dissolve and complete. */
@@ -26859,7 +33069,7 @@ export async function batchOperation(
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
           .executeTakeFirst();
-        if (!batch) throw new NotFoundError("Batch not found");
+        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
         // Membership is mutable while the batch is staged (Planned) or on
         // the floor but unstarted (Active); the production-event check below
         // is what actually freezes it.
@@ -26944,7 +33154,7 @@ export async function batchOperation(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!batch) throw new NotFoundError("Batch not found");
+        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
         if (batch.status !== "Planned" && batch.status !== "Active") {
           throw new Error(
             `Cannot remove operations from a batch with status ${batch.status}`
@@ -27002,7 +33212,7 @@ export async function batchOperation(
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
           .executeTakeFirst();
-        if (!batch) throw new NotFoundError("Batch not found");
+        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
         await assertCompanyRecords(
           trx,
           "workCenter",
@@ -27064,7 +33274,7 @@ export async function batchOperation(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!batch) throw new NotFoundError("Batch not found");
+        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
         if (batch.status !== "Planned") {
           throw new Error(`Cannot release a batch with status ${batch.status}`);
         }
@@ -27091,7 +33301,11 @@ export async function batchOperation(
           })
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Planned")
+          .where(
+            "status",
+            "in",
+            jobOperationBatchStatus.from("Active", ["Planned"])
+          )
           .returning("id")
           .executeTakeFirst();
         if (!released) {
@@ -27111,7 +33325,7 @@ export async function batchOperation(
           .where("companyId", "=", companyId)
           .forUpdate()
           .executeTakeFirst();
-        if (!batch) throw new NotFoundError("Batch not found");
+        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
         if (batch.status !== "Active") {
           throw new Error(
             `Cannot unrelease a batch with status ${batch.status}`
@@ -27140,7 +33354,11 @@ export async function batchOperation(
           })
           .where("id", "=", payload.batchId)
           .where("companyId", "=", companyId)
-          .where("status", "=", "Active")
+          .where(
+            "status",
+            "in",
+            jobOperationBatchStatus.from("Planned", ["Active"])
+          )
           .returning("id")
           .executeTakeFirst();
         if (!unreleased) {
@@ -27153,6 +33371,19 @@ export async function batchOperation(
 
     case "dissolve": {
       result = await db.transaction().execute(async (trx) => {
+        const batch = await trx
+          .selectFrom("jobOperationBatch")
+          .select("status")
+          .where("id", "=", payload.batchId)
+          .where("companyId", "=", companyId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!batch) throw new NotFoundRefusal({ message: "Batch not found" });
+        if (!isBatchDissolvable(batch.status)) {
+          throw new Error(
+            `Cannot dissolve a batch with status ${batch.status}`
+          );
+        }
         const batchEvents = await trx
           .selectFrom("productionEvent")
           .select("id")
@@ -27194,4 +33425,1903 @@ export async function batchOperation(
   }
 
   return { success: true, ...result };
+}
+
+/**
+ * A job make method's corrections for the read-only Corrections card: each
+ * correction with its operations and materials (from its `definition`), the
+ * step results that suggest it, and its uses on this job (rework rows with the
+ * units sent into them). Two reads: the corrections with their triggers, then
+ * the uses of all of them in one `.in()`.
+ */
+export async function getJobCorrections(
+  client: SupabaseClient<Database>,
+  jobMakeMethodId: string,
+  companyId: string
+) {
+  const corrections = await client
+    .from("jobCorrection")
+    .select(
+      "id, name, description, returnTo, maxAttempts, order, definition, jobCorrectionTrigger(id, listValue, measurementCondition, jobOperationStep(id, name, jobOperation(id, description, order, reworkId)))"
+    )
+    .eq("jobMakeMethodId", jobMakeMethodId)
+    .eq("companyId", companyId)
+    .order("order", { ascending: true });
+
+  if (corrections.error) return { data: null, error: corrections.error };
+  if (corrections.data.length === 0) return { data: [], error: null };
+
+  const uses = await client
+    .from("rework")
+    .select(
+      "id, jobCorrectionId, reason, quantity, createdAt, jobOperation!jobOperation_reworkId_fkey(id, jobOperationTrackedEntity(trackedEntityId, trackedEntity(readableId)))"
+    )
+    .in(
+      "jobCorrectionId",
+      corrections.data.map((correction) => correction.id)
+    )
+    .eq("companyId", companyId)
+    .order("createdAt", { ascending: true });
+
+  if (uses.error) return { data: null, error: uses.error };
+
+  return {
+    data: corrections.data.map((correction) => {
+      const definition =
+        correction.definition as unknown as JobCorrectionDefinition | null;
+      return {
+        id: correction.id,
+        name: correction.name,
+        description: correction.description,
+        returnTo: correction.returnTo,
+        maxAttempts: correction.maxAttempts,
+        operations: (definition?.operations ?? []).map((entry) => ({
+          key: entry.key,
+          description: String(entry.operation.description ?? ""),
+          operationOrder: String(entry.operation.operationOrder ?? "")
+        })),
+        materials: (definition?.materials ?? [])
+          .slice()
+          .sort((a, b) => a.order - b.order)
+          .map((material) => ({
+            itemId: material.itemId,
+            description: material.description,
+            quantity: material.quantity,
+            unitOfMeasureCode: material.unitOfMeasureCode
+          })),
+        // A re-inspection copy carries the mappings of the operation it
+        // copies; list each mapping once, on the job's own routing.
+        triggers: correction.jobCorrectionTrigger
+          .filter(
+            (trigger) => !trigger.jobOperationStep?.jobOperation?.reworkId
+          )
+          .map((trigger) => ({
+            id: trigger.id,
+            operationDescription:
+              trigger.jobOperationStep?.jobOperation?.description ?? "",
+            operationOrder: trigger.jobOperationStep?.jobOperation?.order ?? 0,
+            stepName: trigger.jobOperationStep?.name ?? "",
+            listValue: trigger.listValue,
+            measurementCondition: trigger.measurementCondition
+          }))
+          .sort((a, b) => a.operationOrder - b.operationOrder),
+        uses: uses.data
+          .filter((use) => use.jobCorrectionId === correction.id)
+          .map((use) => ({
+            id: use.id,
+            reason: use.reason,
+            quantity: use.quantity,
+            createdAt: use.createdAt,
+            units: [
+              ...new Set(
+                use.jobOperation.flatMap((operation) =>
+                  operation.jobOperationTrackedEntity.map(
+                    (unit) =>
+                      unit.trackedEntity?.readableId ?? unit.trackedEntityId
+                  )
+                )
+              )
+            ]
+          }))
+      };
+    }),
+    error: null
+  };
+}
+
+// --- Demand projections -------------------------------------------------------
+
+/**
+ * The weeks the demand forecast forms show, in date order: the weeks of both
+ * forms (`demandProjectionFormSpan`). A week a write takes is one of these,
+ * and a delete clears them.
+ */
+export async function demandProjectionFormWeeks(
+  ctx: ServiceContext,
+  locationId: string
+) {
+  const [companyToday, locationToday, weekStartDay] = await Promise.all([
+    getCompanyTimeZone(ctx.asCaller.supabase, ctx.company.id).then((tz) =>
+      datetime.today(tz)
+    ),
+    getLocationTimeZone(ctx.asCaller.supabase, locationId, ctx.company.id).then(
+      (tz) => datetime.today(tz)
+    ),
+    getPlanningWeekStartDay(ctx.asSystem.pg, ctx.company.id)
+  ]);
+  const span = demandProjectionFormSpan(
+    companyToday,
+    locationToday,
+    weekStartDay
+  );
+  return getOrCreatePeriods(
+    ctx.asSystem.pg,
+    ctx.company.id,
+    span.from,
+    span.weeks,
+    weekStartDay
+  );
+}
+
+/**
+ * A demand projection write the plan refuses (`requireEntitlement` in
+ * `@carbon/ee/forecast.server`): the upgrade message the routes flashed.
+ */
+export function forecastEntitlementRefusal(ctx: ServiceContext, err: unknown) {
+  if (!(err instanceof EntitlementError)) throw err;
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(resolveRequirement({ feature: "FORECAST" }))
+  });
+}
+
+/**
+ * An item's demand projections at a location, each with its week's start
+ * date. Without `periodIds`, the weeks the forms show
+ * (`demandProjectionFormWeeks`).
+ */
+export async function getDemandProjectionWeeks(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string; periodIds?: string[] }
+) {
+  const client = ctx.asCaller.supabase;
+  const weeks = input.periodIds
+    ? await client
+        .from("period")
+        .select("id, startDate")
+        .in("id", input.periodIds)
+    : {
+        data: await demandProjectionFormWeeks(ctx, input.locationId),
+        error: null
+      };
+  if (weeks.error) return { data: null, error: weeks.error };
+  // Every projection read is of one of these weeks: the read takes their ids.
+  const weekStartById: Record<string, string> = Object.fromEntries(
+    weeks.data.map((week) => [week.id, week.startDate])
+  );
+  const projections = await getDemandProjections(client, {
+    itemId: input.itemId,
+    locationId: input.locationId,
+    companyId: ctx.company.id,
+    periodIds: weeks.data.map((week) => week.id)
+  });
+  if (projections.error) return { data: null, error: projections.error };
+  return {
+    data: projections.data
+      .map((row) => ({ ...row, weekStart: weekStartById[row.periodId] }))
+      .sort((a, b) => a.weekStart.localeCompare(b.weekStart)),
+    error: null
+  };
+}
+
+/** A refusal unless the item and the location are both the company's. */
+export async function refuseUnlessItemAndLocationOwned(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string }
+) {
+  const itemRefused = await refuseUnlessOwned(ctx, "item", {
+    id: input.itemId
+  });
+  if (itemRefused) return itemRefused;
+  return refuseUnlessOwned(ctx, "location", { id: input.locationId });
+}
+
+/**
+ * The demand projection rows a create or update writes, or its refusal: the
+ * item and the location must be the company's, and each week one the forms
+ * show (`demandProjectionRows`).
+ */
+export async function planDemandProjections(
+  ctx: ServiceContext,
+  input: {
+    itemId: string;
+    locationId: string;
+    weeks: { weekStart: string; quantity: number }[];
+  }
+): Promise<DemandProjectionRow[] | ServiceError> {
+  const refused = await refuseUnlessItemAndLocationOwned(ctx, input);
+  if (refused) return refused;
+  const planned = demandProjectionRows(
+    await demandProjectionFormWeeks(ctx, input.locationId),
+    input,
+    { companyId: ctx.company.id, userId: ctx.auditUserId }
+  );
+  if ("refusal" in planned)
+    return new ValidationRefusal({ message: planned.refusal });
+  return planned.rows;
+}
+
+/**
+ * The refusal of a demand projection write whose weeks are no longer the
+ * company's, else null: the planning week start day changed between the read
+ * of the form weeks and the write. Call it after the write. The read waits
+ * for a change in flight (`setPlanningWeekStartDay` holds the settings row),
+ * so a change either committed before it, and the weeks are the old day's, or
+ * starts after it, and moves the rows written. A row the write left on an
+ * old-day week is deleted: no screen and no MRP run reads it.
+ */
+export async function refuseDemandProjectionsOnOldWeeks(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string },
+  weeks: { periodId: string; weekStart: string }[]
+): Promise<ServiceError | null> {
+  const db = ctx.asSystem.pg;
+  // A key share waits for the change's row lock, not for MRP's write of the
+  // row's other columns.
+  const settings = await db
+    .selectFrom("companySettings")
+    .select("planningWeekStartDay")
+    .where("id", "=", ctx.company.id)
+    .forKeyShare()
+    .executeTakeFirst();
+  // A week of the other start day's grid, as every read of weeks by date
+  // leaves it out (`otherPlanningWeekIsoDay`).
+  const otherDay = otherPlanningWeekIsoDay(
+    settings?.planningWeekStartDay ?? "Sunday"
+  );
+  const stale = weeks.filter(
+    (week) =>
+      (getDayOfWeek(parseDate(week.weekStart), "en-US") || 7) === otherDay
+  );
+  if (stale.length === 0) return null;
+  await db
+    .deleteFrom("demandProjection")
+    .where("companyId", "=", ctx.company.id)
+    .where("itemId", "=", input.itemId)
+    .where("locationId", "=", input.locationId)
+    .where(
+      "periodId",
+      "in",
+      stale.map((week) => week.periodId)
+    )
+    .execute();
+  return new ConflictRefusal({
+    message:
+      "The planning week start day changed during the save. Reload the forecast and check its weeks."
+  });
+}
+
+/**
+ * Delete an item's demand projections at a location in `formWeeks`, in one
+ * DELETE; returns those weeks, each with a quantity of 0. The caller has
+ * checked that the item and the location are the company's.
+ */
+export async function clearDemandProjections(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string },
+  formWeeks: { id: string; startDate: string }[]
+) {
+  try {
+    const deleted = await deleteDemandProjections(ctx.asCaller.supabase, {
+      itemId: input.itemId,
+      locationId: input.locationId,
+      companyId: ctx.company.id,
+      futurePeriodIds: formWeeks.map((week) => week.id)
+    });
+    if (deleted.error) {
+      return new InternalFailure({
+        message: "Failed to delete demand forecasts",
+        cause: deleted.error
+      });
+    }
+    const weeks = formWeeks.map((week) => ({
+      weekStart: week.startDate,
+      periodId: week.id,
+      quantity: 0
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
+  } catch (err) {
+    return forecastEntitlementRefusal(ctx, err);
+  }
+}
+
+/** Write demand projection rows; returns the weeks written. */
+export async function writeDemandProjections(
+  ctx: ServiceContext,
+  input: { itemId: string; locationId: string },
+  rows: DemandProjectionRow[]
+) {
+  try {
+    const written = await upsertDemandProjections(
+      ctx.asCaller.supabase,
+      rows.map(({ weekStart: _weekStart, ...row }) => row)
+    );
+    if (written.error) {
+      return new InternalFailure({
+        message: "Failed to save demand forecasts",
+        cause: written.error
+      });
+    }
+    const weeks = rows.map((row) => ({
+      weekStart: row.weekStart,
+      periodId: row.periodId,
+      quantity: row.forecastQuantity
+    }));
+    return (
+      (await refuseDemandProjectionsOnOldWeeks(ctx, input, weeks)) ?? {
+        itemId: input.itemId,
+        locationId: input.locationId,
+        weeks
+      }
+    );
+  } catch (err) {
+    return forecastEntitlementRefusal(ctx, err);
+  }
+}
+
+/** The job a production record belongs to, or undefined when it is not the company's. */
+export async function getProductionRecordJob(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobId: string
+) {
+  return db
+    .selectFrom("job")
+    .select(["jobId", "status"])
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+}
+
+/** The jobs among `jobIds` with a production record, which keeps its job from being deleted. */
+export async function getJobIdsWithProductionRecord(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobIds: string[]
+): Promise<Set<string>> {
+  if (jobIds.length === 0) return new Set();
+  const rows = await db
+    .selectFrom("productionRecord")
+    .select("jobId")
+    .distinct()
+    .where("companyId", "=", companyId)
+    .where("jobId", "in", jobIds)
+    .execute();
+  return new Set(rows.map((row) => row.jobId));
+}
+
+export async function getProductionRecordVersions(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobId: string
+) {
+  const versions = await db
+    .selectFrom("productionRecord as pr")
+    .leftJoin("user as reviewer", "reviewer.id", "pr.reviewedBy")
+    .leftJoin("user as confirmer", "confirmer.id", "pr.confirmedBy")
+    .select([
+      "pr.id",
+      "pr.version",
+      "pr.status",
+      "pr.correctionReason",
+      "pr.snapshotHash",
+      "pr.factsHash",
+      "pr.reviewedAt",
+      "pr.confirmedAt",
+      "reviewer.fullName as reviewedByName",
+      "confirmer.fullName as confirmedByName"
+    ])
+    .where("pr.jobId", "=", jobId)
+    .where("pr.companyId", "=", companyId)
+    .orderBy("pr.version", "desc")
+    .execute();
+  return versions.map((version) => ({
+    ...version,
+    reviewedByName: version.reviewedByName?.trim() || null,
+    confirmedByName: version.confirmedByName?.trim() || null,
+    reviewedAt: toInstant(version.reviewedAt),
+    confirmedAt: version.confirmedAt ? toInstant(version.confirmedAt) : null
+  }));
+}
+
+/** A confirm supersedes the one Confirmed version, so it is the next version confirmed. */
+export function supersedingVersion(
+  versions: { version: number; confirmedAt: string | null }[],
+  selected: { version: number; status: ProductionRecordStatus } | null
+): { version: number; confirmedAt: string } | null {
+  if (selected?.status !== "Superseded") return null;
+  let next: { version: number; confirmedAt: string } | null = null;
+  for (const { version, confirmedAt } of versions) {
+    if (version <= selected.version || confirmedAt === null) continue;
+    if (!next || version < next.version) next = { version, confirmedAt };
+  }
+  return next;
+}
+
+export async function getProductionRecordSnapshot(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  recordId: string
+): Promise<ProductionRecordV1 | null> {
+  const row = await db
+    .selectFrom("productionRecord")
+    .select(["formatVersion", "snapshot"])
+    .where("id", "=", recordId)
+    .where("companyId", "=", companyId)
+    .executeTakeFirst();
+  // A snapshot of another format must not render through the v1 type.
+  if (!row || row.formatVersion !== PRODUCTION_RECORD_FORMAT_VERSION) {
+    return null;
+  }
+  return row.snapshot as unknown as ProductionRecordV1;
+}
+
+/** The record keeps readable ids only; links resolve them to today's receipts and POs. */
+export async function getProductionRecordPurchaseLinks(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  record: ProductionRecordV1
+): Promise<{
+  receipts: Record<string, string>;
+  purchaseOrders: Record<string, string>;
+}> {
+  const receiptIds = [
+    ...new Set(record.purchases.flatMap((p) => (p.receipt ? [p.receipt] : [])))
+  ];
+  const orderIds = [
+    ...new Set(
+      record.purchases.flatMap((p) =>
+        p.purchaseOrder ? [p.purchaseOrder] : []
+      )
+    )
+  ];
+  const [receipts, orders] = await Promise.all([
+    receiptIds.length === 0
+      ? []
+      : db
+          .selectFrom("receipt")
+          .select(["id", "receiptId"])
+          .where("companyId", "=", companyId)
+          .where("receiptId", "in", receiptIds)
+          .execute(),
+    orderIds.length === 0
+      ? []
+      : db
+          .selectFrom("purchaseOrder")
+          .select(["id", "purchaseOrderId"])
+          .where("companyId", "=", companyId)
+          .where("purchaseOrderId", "in", orderIds)
+          .execute()
+  ]);
+  return {
+    receipts: Object.fromEntries(receipts.map((r) => [r.receiptId, r.id])),
+    purchaseOrders: Object.fromEntries(
+      orders.map((o) => [o.purchaseOrderId, o.id])
+    )
+  };
+}
+
+/** A job's live production record, as its PDF prints it; null when the job is not the company's. */
+export async function getLiveProductionRecordPrintSource(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  jobId: string
+) {
+  const timeZone = await getCompanyTimeZone(db, companyId);
+  const [job, live] = await Promise.all([
+    getProductionRecordJob(db, companyId, jobId),
+    loadProductionRecord(db, companyId, jobId, { timeZone })
+  ]);
+  if (!job || !live) return null;
+  return {
+    jobId,
+    jobReadableId: job.jobId,
+    record: live.record,
+    selected: null,
+    supersededBy: null
+  };
+}
+
+/** Runs inside the caller's transaction: the Job row lock serialises two Review calls. */
+export async function reviewProductionRecordVersion(
+  ctx: ServiceContext,
+  args: {
+    jobId: string;
+    correctionReason: string | null;
+    timeZone: string;
+    now: string;
+  }
+): Promise<{ recordId: string; version: number } | ServiceError> {
+  const { jobId, timeZone, now } = args;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  const job = await db
+    .selectFrom("job")
+    .select(["id", "status"])
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (!job) {
+    return new NotFoundRefusal({ message: "The job could not be found." });
+  }
+  if (!isProductionRecordReviewable(job.status)) {
+    return new RuleRefusal({
+      message: "Review opens when the Job is completed."
+    });
+  }
+
+  const versions = await db
+    .selectFrom("productionRecord")
+    .select(["id", "version", "status", "correctionReason"])
+    .where("jobId", "=", jobId)
+    .where("companyId", "=", companyId)
+    .orderBy("version", "desc")
+    .execute();
+  const reviewed = versions.find((v) => v.status === "Reviewed");
+  const confirmed = versions.find((v) => v.status === "Confirmed");
+  const reason = args.correctionReason?.trim() || null;
+
+  if (!reviewed && confirmed && reason === null) {
+    return new ValidationRefusal({ message: "A correction needs a reason." });
+  }
+
+  const live = await loadProductionRecord(db, companyId, jobId, { timeZone });
+  if (!live) {
+    return new NotFoundRefusal({ message: "The job could not be found." });
+  }
+
+  if (reviewed) {
+    const updated = await db
+      .updateTable("productionRecord")
+      .set({
+        ...productionRecordSnapshotColumns(live),
+        reviewedBy: userId,
+        reviewedAt: now,
+        correctionReason:
+          reviewed.version === 1 ? null : (reason ?? reviewed.correctionReason),
+        updatedBy: userId,
+        updatedAt: now
+      })
+      .where("id", "=", reviewed.id)
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Reviewed")
+      .returning(["id"])
+      .executeTakeFirst();
+    if (!updated) {
+      return new ConflictRefusal({
+        message: "The production record changed. Reload the page."
+      });
+    }
+    return { recordId: reviewed.id, version: reviewed.version };
+  }
+
+  const version = (versions[0]?.version ?? 0) + 1;
+  const inserted = await insertProductionRecordVersion(db, {
+    companyId,
+    jobId,
+    version,
+    status: "Reviewed",
+    live,
+    correctionReason: version === 1 ? null : reason,
+    previousRecordId: confirmed?.id ?? null,
+    reviewedBy: userId,
+    reviewedAt: now,
+    createdBy: userId
+  });
+  return { recordId: inserted.id, version };
+}
+
+/**
+ * Runs inside the caller's transaction. Locks the Job, then the record.
+ * `expectedHash` is the snapshot the confirmer saw: a Review in between
+ * replaces it in place, so the final UPDATE also requires that hash.
+ */
+export async function confirmProductionRecordVersion(
+  ctx: ServiceContext,
+  args: {
+    jobId: string;
+    recordId: string;
+    expectedHash: string;
+    timeZone: string;
+    now: string;
+  }
+): Promise<{ recordId: string; version: number } | ServiceError> {
+  const { jobId, recordId, expectedHash, timeZone, now } = args;
+  const db = ctx.asSystem.pg;
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+
+  // Status is not a fact, so a Job reopened since the review must be refused here.
+  const job = await db
+    .selectFrom("job")
+    .select(["id", "status"])
+    .where("id", "=", jobId)
+    .where("companyId", "=", companyId)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (!job) {
+    return new NotFoundRefusal({ message: "The job could not be found." });
+  }
+  if (!isProductionRecordReviewable(job.status)) {
+    return new RuleRefusal({
+      message: "Confirm opens when the Job is completed."
+    });
+  }
+
+  const record = await db
+    .selectFrom("productionRecord")
+    .select(["id", "version", "status", "snapshotHash", "factsHash"])
+    .where("id", "=", recordId)
+    .where("jobId", "=", jobId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!record) {
+    return new NotFoundRefusal({
+      message: "The production record could not be found."
+    });
+  }
+  if (record.status !== "Reviewed") {
+    return new ConflictRefusal({
+      message: "Only a reviewed production record can be confirmed."
+    });
+  }
+  if (record.snapshotHash !== expectedHash) {
+    return new ConflictRefusal({
+      message:
+        "The production record changed since you opened it. Reload the page."
+    });
+  }
+
+  const live = await loadProductionRecord(db, companyId, jobId, { timeZone });
+  if (!live || productionRecordChanged(record, live)) {
+    return new ConflictRefusal({
+      message: "The Job changed since the review. Review it again."
+    });
+  }
+
+  await db
+    .updateTable("productionRecord")
+    .set({ status: "Superseded", updatedBy: userId, updatedAt: now })
+    .where("companyId", "=", companyId)
+    .where("jobId", "=", jobId)
+    // Never a Superseded row: the lock trigger refuses any change to one.
+    .where(
+      "status",
+      "in",
+      productionRecordStatus.from("Superseded", ["Confirmed"])
+    )
+    .returning(["id"])
+    .execute();
+
+  const confirmedRow = await db
+    .updateTable("productionRecord")
+    .set({
+      status: "Confirmed",
+      confirmedBy: userId,
+      confirmedAt: now,
+      updatedBy: userId,
+      updatedAt: now
+    })
+    .where("id", "=", recordId)
+    .where("companyId", "=", companyId)
+    .where(
+      "status",
+      "in",
+      productionRecordStatus.from("Confirmed", ["Reviewed"])
+    )
+    .where("snapshotHash", "=", expectedHash)
+    .returning(["id"])
+    .executeTakeFirst();
+  if (!confirmedRow) {
+    return new ConflictRefusal({
+      message: "The production record changed. Reload the page."
+    });
+  }
+  return { recordId, version: record.version };
+}
+
+// Correction groups
+
+type Edge = { operationId: string; dependsOnId: string };
+
+/**
+ * Groups a correction's operations as the routing runs them: an operation
+ * that is "After Previous" (or first) starts a group; "With Previous" joins
+ * the group before it.
+ */
+export function correctionOperationGroups(
+  operations: { id: string; operationOrder: string }[]
+): string[][] {
+  const groups: string[][] = [];
+  operations.forEach((operation, i) => {
+    if (i > 0 && operation.operationOrder === "With Previous") {
+      groups[groups.length - 1]!.push(operation.id);
+    } else {
+      groups.push([operation.id]);
+    }
+  });
+  return groups;
+}
+
+/**
+ * The status each new correction operation starts with: every operation of
+ * the first group is Ready, since nothing it depends on is inserted; the rest
+ * wait for the group before them.
+ */
+export function correctionInitialStatuses(
+  operations: { operationOrder: string }[]
+): ("Ready" | "Waiting")[] {
+  const groups = correctionOperationGroups(
+    operations.map((operation, i) => ({
+      id: String(i),
+      operationOrder: operation.operationOrder
+    }))
+  );
+  const firstGroup = new Set(groups[0] ?? []);
+  return operations.map((_, i) =>
+    firstGroup.has(String(i)) ? "Ready" : "Waiting"
+  );
+}
+
+/**
+ * The dependencies a correction adds: each group waits for the whole group
+ * before it; the re-inspection copy (when there is one) waits for the last
+ * group; and every operation that waited for the triggering operation also
+ * waits for where the correction converges (the copy, else the last group).
+ */
+export function correctionDependencyEdges(args: {
+  groups: string[][];
+  reinspectOperationId: string | null;
+  downstreamOperationIds: string[];
+}): Edge[] {
+  const { groups, reinspectOperationId } = args;
+  const edges: Edge[] = [];
+  for (let g = 1; g < groups.length; g++) {
+    for (const operationId of groups[g]!) {
+      for (const dependsOnId of groups[g - 1]!) {
+        edges.push({ operationId, dependsOnId });
+      }
+    }
+  }
+  const lastGroup = groups[groups.length - 1] ?? [];
+  if (reinspectOperationId) {
+    for (const dependsOnId of lastGroup) {
+      edges.push({ operationId: reinspectOperationId, dependsOnId });
+    }
+  }
+  const convergence = reinspectOperationId ? [reinspectOperationId] : lastGroup;
+  for (const operationId of args.downstreamOperationIds) {
+    for (const dependsOnId of convergence) {
+      edges.push({ operationId, dependsOnId });
+    }
+  }
+  return edges;
+}
+
+export type MatchableStep = {
+  id: string;
+  operationOrder: number;
+  name: string;
+  type: string;
+  sortOrder: number;
+};
+
+/**
+ * Pairs steps of two routings that have no link to each other (a quote's
+ * copy of a make method, or a routing copied over another item's): a step
+ * matches the step with the same operation order, name and type. Steps that
+ * share all three pair up in sort order; a step with no partner is left out.
+ * Returns source step id -> target step id.
+ */
+export function matchStepsByName(
+  source: MatchableStep[],
+  target: MatchableStep[]
+): Record<string, string> {
+  const keyOf = (step: MatchableStep) =>
+    [Number(step.operationOrder), step.name.trim(), step.type].join("\u001f");
+  const bySortOrder = (a: MatchableStep, b: MatchableStep) =>
+    a.sortOrder - b.sortOrder || a.id.localeCompare(b.id);
+  const targetsByKey = new Map<string, MatchableStep[]>();
+  for (const step of [...target].sort(bySortOrder)) {
+    const list = targetsByKey.get(keyOf(step)) ?? [];
+    list.push(step);
+    targetsByKey.set(keyOf(step), list);
+  }
+  const map: Record<string, string> = {};
+  for (const step of [...source].sort(bySortOrder)) {
+    const next = targetsByKey.get(keyOf(step))?.shift();
+    if (next) map[step.id] = next.id;
+  }
+  return map;
+}
+
+// Operation time analysis
+
+type TimeType = (typeof timeTypes)[number];
+
+export type TimeOutlier = {
+  jobId: string;
+  jobReadableId: string;
+  seconds: number;
+  endedAt: string;
+};
+
+/** A box of the plot: seconds per run for Setup, seconds per unit otherwise. */
+export type TimeDistribution = {
+  key: string;
+  label: string;
+  count: number;
+  excluded: number;
+  min: number;
+  q1: number;
+  median: number;
+  q3: number;
+  max: number;
+  mean: number;
+  /** The latest method version among the group's runs. */
+  version: number;
+  outliers: TimeOutlier[];
+};
+
+/**
+ * An item's operations, and the selected operation by method version and by
+ * operator. The last two are empty without a selected operation.
+ */
+export type TimeDistributions = Record<
+  "operations" | "versions" | "operators",
+  TimeDistribution[]
+>;
+
+/** One finished run of an operation, for plotting runs individually. */
+export type TimeRun = TimeOutlier & { version: number; outlier: boolean };
+
+type RunFilter = {
+  companyId: string;
+  itemId: string;
+  type: TimeType;
+  /** Runs that finished between these two instants. */
+  from: string;
+  to: string;
+  includeOutliers?: boolean;
+};
+
+// Fences need enough runs for the quartiles to mean something.
+const MIN_RUNS_FOR_FENCES = 5;
+
+/** An operation has no stable id across jobs, so it is its process and description. */
+export function operationKey(processId: string, description: string | null) {
+  return `${processId}:${description ?? ""}`;
+}
+
+function parseOperationKey(key: string) {
+  const split = key.indexOf(":");
+  return split < 0
+    ? { processId: key, description: "" }
+    : { processId: key.slice(0, split), description: key.slice(split + 1) };
+}
+
+// The driver hands a timestamptz back as a Date; every instant leaves as ISO text.
+const isoEndedAt = sql`to_char("endedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/**
+ * The `scored` CTE: one row per finished run, flagged `outlier` when it falls
+ * outside the 1.5 × IQR fences of its operation. A run is one job operation:
+ * its clocked time of the given type, per unit completed unless it is setup.
+ * `soloEmployeeId` is the one operator every event of the run names, if any.
+ * An operation whose middle half of runs is a single value has no fences:
+ * with no spread, every other run would be an outlier.
+ */
+function scoredRuns(args: RunFilter, operation?: string) {
+  const perUnit = args.type !== "Setup";
+  const only = operation ? parseOperationKey(operation) : null;
+  return sql`
+    WITH run AS (
+      SELECT
+        jo."jobId",
+        j."jobId" AS "jobReadableId",
+        jo."processId",
+        coalesce(jo.description, '') AS description,
+        jo."order",
+        jmm.version::float8 AS version,
+        max(pe."endTime") AS "endedAt",
+        CASE
+          WHEN count(DISTINCT pe."employeeId") = 1 AND count(pe."employeeId") = count(*)
+          THEN min(pe."employeeId")
+        END AS "soloEmployeeId",
+        (sum(pe.duration) / ${perUnit ? sql`jo."quantityComplete"` : sql`1`})::float8 AS seconds
+      FROM "jobMakeMethod" jmm
+      JOIN "jobOperation" jo ON jo."jobMakeMethodId" = jmm.id
+      JOIN "job" j ON j.id = jo."jobId"
+      JOIN "productionEvent" pe ON pe."jobOperationId" = jo.id
+      WHERE jmm."itemId" = ${args.itemId}
+        AND jmm."companyId" = ${args.companyId}
+        AND jo.status = 'Done'
+        AND jo."reworkId" IS NULL
+        AND pe.type = ${args.type}
+        AND pe."endTime" IS NOT NULL
+        ${perUnit ? sql`AND jo."quantityComplete" > 0` : sql``}
+        ${
+          only
+            ? sql`AND jo."processId" = ${only.processId}
+                  AND coalesce(jo.description, '') = ${only.description}`
+            : sql``
+        }
+      GROUP BY jo.id, j."jobId", jmm.version
+      HAVING max(pe."endTime") BETWEEN ${args.from}::timestamptz AND ${args.to}::timestamptz
+    ),
+    fence AS (
+      SELECT
+        "processId",
+        description,
+        percentile_cont(0.25) WITHIN GROUP (ORDER BY seconds) AS q1,
+        percentile_cont(0.75) WITHIN GROUP (ORDER BY seconds) AS q3
+      FROM run
+      GROUP BY "processId", description
+      HAVING count(*) >= ${MIN_RUNS_FOR_FENCES}
+    ),
+    scored AS (
+      SELECT
+        run.*,
+        run."processId" || ':' || run.description AS operation,
+        coalesce(
+          f.q3 > f.q1
+            AND run.seconds NOT BETWEEN f.q1 - 1.5 * (f.q3 - f.q1) AND f.q3 + 1.5 * (f.q3 - f.q1),
+          false
+        ) AS outlier
+      FROM run
+      LEFT JOIN fence f USING ("processId", description)
+    )
+  `;
+}
+
+/**
+ * How long finished runs of an item's operations took, as one distribution per
+ * operation and, for the selected `operation`, per method version and per
+ * operator, all from one scan. Outliers are listed on their operation and left
+ * out of the statistics unless `includeOutliers`. The operator distributions
+ * hold only runs one operator worked alone, since a shared run's time cannot
+ * be split between them.
+ */
+export async function getOperationTimeDistributions(
+  db: Kysely<KyselyDatabase>,
+  args: RunFilter & { operation?: string }
+): Promise<TimeDistributions> {
+  const keep = args.includeOutliers ? sql`true` : sql`NOT outlier`;
+  const selected = args.operation ?? null;
+
+  const { rows } = await sql<
+    TimeDistribution & { groupBy: keyof TimeDistributions }
+  >`
+    ${scoredRuns(args)},
+    member AS (
+      SELECT s.seconds, s.outlier, s.version, s."jobId", s."jobReadableId", s."endedAt", g.*
+      FROM scored s
+      JOIN "process" p ON p.id = s."processId"
+      LEFT JOIN "user" u ON u.id = s."soloEmployeeId"
+      CROSS JOIN LATERAL (VALUES
+        ('operations', s.operation, coalesce(nullif(s.description, ''), p.name), s."order"::float8, true),
+        ('versions', s.version::text, 'V' || s.version, s.version, s.operation = ${selected}),
+        (
+          'operators',
+          s."soloEmployeeId",
+          coalesce(u."fullName", s."soloEmployeeId"),
+          0,
+          s.operation = ${selected} AND s."soloEmployeeId" IS NOT NULL
+        )
+      ) AS g("groupBy", key, label, position, member)
+      WHERE g.member
+    )
+    SELECT
+      "groupBy",
+      key,
+      label,
+      (count(*) FILTER (WHERE ${keep}))::int AS count,
+      (count(*) FILTER (WHERE outlier AND NOT (${keep})))::int AS excluded,
+      min(seconds) FILTER (WHERE ${keep}) AS min,
+      percentile_cont(0.25) WITHIN GROUP (ORDER BY seconds) FILTER (WHERE ${keep}) AS q1,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds) FILTER (WHERE ${keep}) AS median,
+      percentile_cont(0.75) WITHIN GROUP (ORDER BY seconds) FILTER (WHERE ${keep}) AS q3,
+      max(seconds) FILTER (WHERE ${keep}) AS max,
+      avg(seconds) FILTER (WHERE ${keep}) AS mean,
+      max(version) AS version,
+      coalesce(
+        json_agg(
+          json_build_object(
+            'jobId', "jobId",
+            'jobReadableId', "jobReadableId",
+            'seconds', seconds,
+            'endedAt', ${isoEndedAt}
+          )
+          ORDER BY seconds DESC
+        ) FILTER (WHERE outlier AND "groupBy" = 'operations'),
+        '[]'
+      ) AS outliers
+    FROM member
+    GROUP BY "groupBy", key, label
+    HAVING count(*) FILTER (WHERE ${keep}) > 0
+    ORDER BY "groupBy", min(position), label
+  `.execute(db);
+
+  const groups: TimeDistributions = {
+    operations: [],
+    versions: [],
+    operators: []
+  };
+  for (const { groupBy, ...row } of rows) groups[groupBy].push(row);
+  return groups;
+}
+
+/**
+ * The latest `timeAnalysisRunLimit` runs of one operation, oldest first, without the
+ * outliers unless asked for.
+ */
+export async function getOperationRuns(
+  db: Kysely<KyselyDatabase>,
+  args: RunFilter & { operation: string }
+): Promise<TimeRun[]> {
+  const { rows } = await sql<TimeRun>`
+    ${scoredRuns(args, args.operation)},
+    latest AS (
+      SELECT "jobId", "jobReadableId", seconds, "endedAt", version, outlier
+      FROM scored
+      ${args.includeOutliers ? sql`` : sql`WHERE NOT outlier`}
+      ORDER BY "endedAt" DESC
+      LIMIT ${timeAnalysisRunLimit}
+    )
+    SELECT "jobId", "jobReadableId", seconds, ${isoEndedAt} AS "endedAt", version, outlier
+    FROM latest
+    ORDER BY latest."endedAt"
+  `.execute(db);
+  return rows;
+}
+
+// Planning action claims
+
+// The claim half of a set-based Apply, shared by the purchasing and the
+// production apply (purchasing.service.ts / production.service.ts). Both run
+// inside the caller's transaction, so a claim, its write and its release
+// commit together or not at all.
+
+type Handle = Kysely<KyselyDatabase> | Transaction<KyselyDatabase>;
+
+/**
+ * Flip every Open action of the batch to Actioned and return the ids that
+ * flipped. One that does not flip was applied by someone else since the page
+ * loaded, and the caller leaves its target alone — a stale page never
+ * overwrites a later manual edit. The conditional update is the lock.
+ */
+export type ClaimedPlanningAction = {
+  suggestedDate: string | null;
+  suggestedQuantity: number | null;
+};
+
+/**
+ * The claim RETURNS the suggestion as it is at the moment of the claim. The
+ * caller read the actions a request earlier, and an MRP run in between may
+ * have moved an Open action's quantity or date in place; applying the values
+ * from the page would write the stale suggestion. Apply what was claimed.
+ */
+export async function claimPlanningActions(
+  trx: Handle,
+  args: { ids: string[]; companyId: string; userId: string; now: string }
+): Promise<Map<string, ClaimedPlanningAction>> {
+  if (args.ids.length === 0) return new Map();
+  const rows = await trx
+    .updateTable("planningAction")
+    .set({ status: "Actioned", updatedBy: args.userId, updatedAt: args.now })
+    .where("id", "in", args.ids)
+    .where("companyId", "=", args.companyId)
+    .where("status", "in", planningActionStatus.from("Actioned", ["Open"]))
+    .returning(["id", "suggestedDate", "suggestedQuantity"])
+    .execute();
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        suggestedDate: row.suggestedDate ?? null,
+        suggestedQuantity:
+          row.suggestedQuantity === null || row.suggestedQuantity === undefined
+            ? null
+            : Number(row.suggestedQuantity)
+      }
+    ])
+  );
+}
+
+/**
+ * Give claimed actions back: to Open, so the planner can try again — or
+ * deleted, when an MRP run has meanwhile written a fresh Open row for the same
+ * need (the reopen would hit the natural-key unique index; that fresh row
+ * replaces this one). The same two steps `releasePlanningActionClaim` takes
+ * outside a transaction.
+ */
+export async function releasePlanningActionClaims(
+  trx: Handle,
+  args: { ids: string[]; companyId: string; userId: string; now: string }
+): Promise<void> {
+  if (args.ids.length === 0) return;
+  const reopened = await sql<{ id: string }>`
+    UPDATE "planningAction" AS a
+    SET "status" = 'Open', "updatedBy" = ${args.userId}, "updatedAt" = ${args.now}
+    WHERE a."id" IN (${sql.join(args.ids.map((id) => sql`${id}`))})
+      AND a."companyId" = ${args.companyId}
+      AND a."status"::text = ANY(${[...planningActionStatus.from("Open", ["Actioned"])]}::text[])
+      AND NOT EXISTS (
+        SELECT 1 FROM "planningAction" o
+        WHERE o."companyId" = a."companyId"
+          AND o."itemId" = a."itemId"
+          AND o."locationId" = a."locationId"
+          AND o."planningSegmentId" = a."planningSegmentId"
+          AND o."type" = a."type"
+          AND COALESCE(o."purchaseOrderLineId", o."jobId", o."plannedOrderId", o."periodId")
+            = COALESCE(a."purchaseOrderLineId", a."jobId", a."plannedOrderId", a."periodId")
+          AND COALESCE(o."fromProjectId", '') = COALESCE(a."fromProjectId", '')
+          AND COALESCE(o."toProjectId", '') = COALESCE(a."toProjectId", '')
+          AND o."status" <> 'Actioned'
+          AND o."id" <> a."id"
+      )
+    RETURNING a."id"
+  `.execute(trx);
+  const reopenedIds = new Set(reopened.rows.map((row) => row.id));
+  const toDelete = args.ids.filter((id) => !reopenedIds.has(id));
+  if (toDelete.length > 0) {
+    await trx
+      .deleteFrom("planningAction")
+      .where("id", "in", toDelete)
+      .where("companyId", "=", args.companyId)
+      .where("status", "=", "Actioned")
+      .execute();
+  }
+}
+
+/** The items of a planned-jobs call: each with its netting segment and orders. */
+type PlannedJobItem = {
+  id: string;
+  planningSegmentId: string;
+  orders: ProductionOrder[];
+};
+
+/**
+ * The body of `orderPlannedJobs`, shared with MRP's automatic creation
+ * (`createdByMrp`). Takes a context rather than gating one: a caller checks
+ * its own permission first.
+ */
+export async function createPlannedJobs(
+  ctx: ServiceContext,
+  {
+    locationId,
+    items,
+    createdByMrp
+  }: {
+    locationId: string;
+    items: PlannedJobItem[];
+    createdByMrp: boolean;
+  }
+) {
+  const companyId = ctx.company.id;
+  const userId = ctx.auditUserId;
+  const client = ctx.asSystem.supabase;
+  const db = ctx.asSystem.pg;
+
+  if (items.some((item) => item.orders.some((o) => o.existingId))) {
+    return new ValidationRefusal({
+      message: "Existing jobs are changed from the Open Jobs list"
+    });
+  }
+
+  // Every id comes from the caller and the writes use the service role.
+  const itemIds = [...new Set(items.map((item) => item.id))];
+  const [ownedLocation, ownedItems] = await Promise.all([
+    client
+      .from("location")
+      .select("id")
+      .eq("id", locationId)
+      .eq("companyId", companyId)
+      .maybeSingle(),
+    client
+      .from("item")
+      .select("id, readableId, readableIdWithRevision")
+      .in("id", itemIds)
+      .eq("companyId", companyId)
+  ]);
+  if (
+    ownedLocation.error ||
+    !ownedLocation.data ||
+    ownedItems.error ||
+    ownedItems.data.length !== itemIds.length
+  ) {
+    logger.error("Planning order references records outside the company", {
+      companyId,
+      locationId,
+      itemIds,
+      error: ownedLocation.error ?? ownedItems.error
+    });
+    return new NotFoundRefusal({ message: "Not found" });
+  }
+  const readableIdByItem = new Map(
+    ownedItems.data.map((item) => [
+      item.id,
+      item.readableIdWithRevision ?? item.readableId
+    ])
+  );
+  const readableIdOf = (itemId: string) =>
+    readableIdByItem.get(itemId) ?? itemId;
+  const today = datetime
+    .today(await getLocationTimeZone(client, locationId, companyId))
+    .toString();
+  const refusedOrders: RefusedPlanningOrder[] = [];
+
+  // A job in a project segment is charged to that project and receives
+  // its output into the project's stock. A job in a planning group
+  // segment is the group's: it carries the group and no project, and its
+  // output splits by the pegs. The segment must be a project of this
+  // company with project stock, or a planning group of this company.
+  const segments = await getPlanningSegmentOwners(
+    client,
+    companyId,
+    items.map((item) => item.planningSegmentId)
+  );
+  if (segments.error || segments.unknownIds.length > 0) {
+    logger.error("Planning order names an unknown segment", {
+      companyId,
+      locationId,
+      segmentIds: segments.unknownIds,
+      error: segments.error
+    });
+    return new NotFoundRefusal({ message: "Project not found" });
+  }
+
+  const createdJobs: { itemId: string; id: string; readableId: string }[] = [];
+  const itemsWithoutOrders: string[] = [];
+  const supplyByKey = new Map<
+    string,
+    {
+      itemId: string;
+      locationId: string;
+      sourceType: "Production Order";
+      forecastQuantity: number;
+      periodId: string;
+      planningSegmentId: string;
+      companyId: string;
+      createdBy: string;
+      updatedBy: string;
+    }
+  >();
+  // The (item, week, segment) of every order that became a job, so the
+  // Make suggestions it answers leave the worklist now, not at the next run.
+  const ordered: {
+    itemId: string;
+    periodId: string;
+    planningSegmentId: string;
+    jobId: string;
+    quantity: number;
+    dueDate: string | null;
+    planningActionId?: string;
+    plannedOrderId?: string;
+  }[] = [];
+  const errors: string[] = [];
+  // A job kept without its method: the planner must Get Method on it.
+  const warnings: string[] = [];
+
+  const manufacturingRows = await client
+    .from("itemReplenishment")
+    .select("itemId, manufacturingBlocked, requiresConfiguration, leadTime")
+    .in(
+      "itemId",
+      items.flatMap((item) => (item.orders.length > 0 ? [item.id] : []))
+    )
+    .eq("companyId", companyId);
+  const manufacturingByItem = new Map(
+    (manufacturingRows.data ?? []).map((row) => [row.itemId, row])
+  );
+
+  const unreleased = await getUnreleasedChangeOrderItems(client, {
+    itemIds: items.flatMap((item) => (item.orders.length > 0 ? [item.id] : [])),
+    companyId
+  });
+  if (unreleased.error)
+    return new InternalFailure({ message: unreleased.error });
+  const heldByChangeNotice = new Map(
+    unreleased.data.map((held) => [held.itemId, held])
+  );
+
+  for (const item of items) {
+    if (item.orders.length === 0) {
+      // Nothing to make: existing supply already covers demand.
+      itemsWithoutOrders.push(item.id);
+      continue;
+    }
+
+    const held = heldByChangeNotice.get(item.id);
+    if (held) {
+      errors.push(
+        `${unreleasedChangeOrderItemsMessage([held])} A job cannot be made for it.`
+      );
+      continue;
+    }
+
+    const manufacturing = manufacturingByItem.get(item.id);
+    if (manufacturingRows.error || !manufacturing) {
+      errors.push(
+        `Failed to retrieve manufacturing data for ${readableIdOf(item.id)}: ${
+          manufacturingRows.error?.message ?? "No replenishment record"
+        }`
+      );
+      continue;
+    }
+    if (manufacturing.manufacturingBlocked) {
+      errors.push(`Manufacturing is blocked for ${readableIdOf(item.id)}`);
+      continue;
+    }
+    if (manufacturing.requiresConfiguration) {
+      errors.push(
+        `Manufacturing requires configuration for ${readableIdOf(item.id)}`
+      );
+      continue;
+    }
+
+    const leadTime = manufacturing.leadTime;
+    const { invalid, past, placeable } = classifyPlanningOrders(
+      item.orders,
+      today,
+      leadTime
+    );
+    const readableId = readableIdOf(item.id);
+    if (invalid.length > 0) {
+      errors.push(invalidOrderDateMessage(readableId, invalid.length));
+    }
+    if (past.length > 0) {
+      refusedOrders.push(
+        ...past.map((index) => ({
+          itemId: item.id,
+          planningSegmentId: item.planningSegmentId,
+          index
+        }))
+      );
+    }
+
+    for (const index of placeable) {
+      const order = item.orders[index]!;
+      // One at a time: each job takes the next number of the job sequence.
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      const created = await insertJob(
+        client,
+        db,
+        {
+          itemId: item.id,
+          quantity: order.quantity,
+          startDate: planningOrderStart(order, leadTime) ?? undefined,
+          dueDate: order.dueDate ?? undefined,
+          deadlineType: order.isASAP ? "ASAP" : "Soft Deadline",
+          status: "Planned",
+          locationId,
+          companyId,
+          createdBy: userId,
+          unitOfMeasureCode: "EA",
+          ...(segments.planningGroupIds.has(item.planningSegmentId)
+            ? { planningGroupId: item.planningSegmentId }
+            : item.planningSegmentId
+              ? {
+                  projectId: item.planningSegmentId,
+                  receiveToProjectStock: true
+                }
+              : {})
+        },
+        {
+          skipMethod: true,
+          skipRecalculate: true,
+          source: "mrp",
+          createdByMrp
+        }
+      );
+      if (created.error || !created.data?.id) {
+        errors.push(
+          created.error
+            ? `Failed to create job for ${readableIdOf(item.id)}: ${created.error.message}`
+            : `Job was not returned after creation for ${readableIdOf(item.id)}`
+        );
+        continue;
+      }
+      const id = created.data.id;
+      const readableId = created.data.jobId ?? "";
+      createdJobs.push({ itemId: item.id, id, readableId });
+      // the job is supply from here on, with or without its method
+      ordered.push({
+        itemId: item.id,
+        periodId: order.periodId,
+        planningSegmentId: item.planningSegmentId,
+        jobId: id,
+        quantity: order.quantity,
+        dueDate: order.dueDate ?? null,
+        planningActionId: order.planningActionId,
+        plannedOrderId: order.plannedOrderId
+      });
+      const key = [item.id, order.periodId, item.planningSegmentId].join(
+        "\u001f"
+      );
+      const supply = supplyByKey.get(key);
+      if (supply) supply.forecastQuantity += order.quantity;
+      else {
+        supplyByKey.set(key, {
+          itemId: item.id,
+          locationId,
+          sourceType: "Production Order",
+          forecastQuantity: order.quantity,
+          periodId: order.periodId,
+          planningSegmentId: item.planningSegmentId,
+          companyId,
+          createdBy: userId,
+          updatedBy: userId
+        });
+      }
+    }
+  }
+
+  // Settled as soon as the jobs exist, before their methods, to keep short
+  // the window in which an MRP run could net a job and the settle then take
+  // it off the suggestion a second time. The same transaction converts the
+  // settled actions' planned orders to these jobs (`jobId` in `ordered`).
+  const settled = await settleNewSupplyPlanningActions(db, {
+    companyId,
+    locationId,
+    userId,
+    type: "Make",
+    asOf: today,
+    ordered
+  });
+  if (settled.error) {
+    // The jobs stand; the suggestions clear on the next MRP run.
+    logger.error("Failed to settle ordered planning actions", {
+      companyId,
+      locationId,
+      error: settled.error
+    });
+    warnings.push(
+      "The jobs were created, but their suggestions and planned orders were not updated. Recalculate before making them again, and unfirm any Firm planned order a new job replaces: MRP keeps Firm orders as supply."
+    );
+  } else if (segments.planningGroupIds.size > 0) {
+    // A grouped Make's pegs move to the jobs that answered it. A failure
+    // leaves them on the action; the next MRP run re-pegs.
+    await moveActionPegsToSupply(db, {
+      companyId,
+      userId,
+      moves: pegMovesForSettledActions(
+        settled.data ?? [],
+        ordered.map((entry) => ({
+          supplyId: entry.jobId,
+          quantity: entry.quantity,
+          dueDate: entry.dueDate
+        })),
+        "Job",
+        segments.planningGroupIds
+      )
+    });
+  }
+
+  // A job is made once it exists: one whose method fails stays, named in
+  // `warnings`, so a retry cannot make it a second time. This also
+  // recalculates each job's requirements.
+  for (const job of createdJobs) {
+    // One at a time: copying a method and recalculating a job is a heavy write.
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop
+    const method = await upsertJobMethod(client, db, "itemToJob", {
+      sourceId: job.itemId,
+      targetId: job.id,
+      companyId,
+      userId
+    });
+    if (method.error) {
+      logger.error("Failed to create a planned job's method", {
+        companyId,
+        jobId: job.id,
+        error: method.error
+      });
+      warnings.push(
+        `${job.readableId} was created, but its method or requirements could not be completed. Open it and use Get Method.`
+      );
+    }
+  }
+  const processedItems = new Set(createdJobs.map((job) => job.itemId)).size;
+  for (const reason of errors)
+    logger.error("Planning could not create a job: {reason}", {
+      reason,
+      companyId,
+      locationId
+    });
+
+  if (supplyByKey.size > 0) {
+    const forecasts = await client
+      .from("supplyForecast")
+      .upsert([...supplyByKey.values()], {
+        onConflict: "itemId,locationId,periodId,planningSegmentId",
+        ignoreDuplicates: false
+      });
+    if (forecasts.error) {
+      warnings.push(
+        `Failed to insert supply forecasts: ${forecasts.error.message}`
+      );
+    }
+  }
+
+  // A skipped item: a job already covers it, or there is nothing to make.
+  const alreadyPlannedItemIds = new Set<string>();
+  if (itemsWithoutOrders.length > 0) {
+    const openJobs = await client
+      .from("job")
+      .select("itemId")
+      .eq("companyId", companyId)
+      .eq("locationId", locationId)
+      .in("itemId", itemsWithoutOrders)
+      .in("status", ["Draft", "Planned", "Ready", "In Progress", "Paused"]);
+    // The jobs above are made already, so a failed read only costs the counts.
+    if (openJobs.error) {
+      logger.error("Failed to read open jobs for skipped items", {
+        companyId,
+        locationId,
+        error: openJobs.error
+      });
+    }
+    for (const job of openJobs.data ?? []) {
+      if (job.itemId) alreadyPlannedItemIds.add(job.itemId);
+    }
+  }
+
+  const problems = [
+    ...errors,
+    ...pastStartRefusalMessages(refusedOrders, readableIdOf, today)
+  ];
+  if (problems.length > 0 && processedItems === 0) {
+    return new RuleRefusal({
+      message: nothingOrderedMessage("jobs", problems, errors.length === 0)
+    });
+  }
+
+  return {
+    jobs: createdJobs.map(({ id, readableId }) => ({ id, readableId })),
+    alreadyPlannedItemCount: alreadyPlannedItemIds.size,
+    noDemandItemCount: itemsWithoutOrders.length - alreadyPlannedItemIds.size,
+    processedItems,
+    totalItems: items.length,
+    refusedOrders,
+    warnings,
+    errors
+  };
+}
+
+const AUTO_CREATE_ID_CHUNK_SIZE = 200;
+
+/** Items per `createPlannedJobs` call: each call settles before the next. */
+const AUTO_CREATE_ITEM_BATCH_SIZE = 25;
+
+const AUTO_CREATE_ACTION_COLUMNS =
+  "id, itemId, planningSegmentId, type, status, periodId, suggestedQuantity, suggestedDate, latestOrderDate, isASAP, supplierId, policyName, reason, triggerValues, jobId, plannedOrderId, purchaseOrderLineId";
+
+type AutoCreateSetting = {
+  itemId: string;
+  autoCreateJobs: "Create" | "Create and release";
+  reorderPoint: number;
+  reorderQuantity: number;
+  minimumOrderQuantity: number;
+  maximumOrderQuantity: number;
+  orderMultiple: number;
+};
+
+/** The planning action columns the automatic creation reads. */
+type AutoCreateActionRow = Pick<
+  Database["public"]["Tables"]["planningAction"]["Row"],
+  | "id"
+  | "itemId"
+  | "planningSegmentId"
+  | "type"
+  | "status"
+  | "periodId"
+  | "suggestedQuantity"
+  | "suggestedDate"
+  | "latestOrderDate"
+  | "isASAP"
+  | "supplierId"
+  | "policyName"
+  | "reason"
+  | "triggerValues"
+  | "jobId"
+  | "plannedOrderId"
+  | "purchaseOrderLineId"
+>;
+
+/** The locations where an item is set to make its own jobs. */
+export async function getAutoCreateLocationIds(ctx: ServiceContext) {
+  const rows = await ctx.asSystem.pg
+    .selectFrom("itemPlanning")
+    .select("locationId")
+    .distinct()
+    .where("companyId", "=", ctx.company.id)
+    .where("autoCreateJobs", "!=", "Off")
+    .execute();
+  return rows.map((row) => row.locationId);
+}
+
+/**
+ * Makes the Planned jobs MRP suggests at a location for the items set to make
+ * their own. Each item's open Make suggestions are sized as Create Jobs sizes
+ * them and made through `createPlannedJobs`, which settles the suggestions, so
+ * a run with nothing changed makes nothing. Returns the new jobs of the items
+ * set to create and release. Throws only on a failed read, before any write.
+ */
+export async function createAutoJobs(
+  ctx: ServiceContext,
+  { locationId }: { locationId: string }
+): Promise<{ releaseJobIds: string[] }> {
+  const companyId = ctx.company.id;
+  const client = ctx.asSystem.supabase;
+  const noJobs = { releaseJobIds: [] };
+
+  const planning = await fetchAllFromTable<AutoCreateSetting>(
+    client,
+    "itemPlanning",
+    "itemId, autoCreateJobs, reorderPoint, reorderQuantity, minimumOrderQuantity, maximumOrderQuantity, orderMultiple",
+    (query) =>
+      query
+        .eq("companyId", companyId)
+        .eq("locationId", locationId)
+        .neq("autoCreateJobs", "Off")
+  );
+  if (planning.error) throw planning.error;
+  if (planning.data.length === 0) return noJobs;
+
+  const settingByItem = new Map(planning.data.map((row) => [row.itemId, row]));
+  const itemIds = [...settingByItem.keys()];
+
+  const [replenishment, actions, plannedOrders, timeZone] = await Promise.all([
+    readInChunks<{ itemId: string; lotSize: number | null }>(
+      itemIds,
+      (chunk) => () =>
+        client
+          .from("itemReplenishment")
+          .select("itemId, lotSize")
+          .eq("companyId", companyId)
+          .in("itemId", chunk)
+          .order("itemId", { ascending: true })
+    ),
+    readInChunks<AutoCreateActionRow>(
+      itemIds,
+      (chunk) => () =>
+        client
+          .from("planningAction")
+          .select(AUTO_CREATE_ACTION_COLUMNS)
+          .eq("companyId", companyId)
+          .eq("locationId", locationId)
+          .neq("status", "Actioned")
+          .in("itemId", chunk)
+          .order("id", { ascending: true })
+    ),
+    getRowPlannedOrders(client, {
+      companyId,
+      locationId,
+      orderType: "Make",
+      itemIds
+    }),
+    getLocationTimeZone(client, locationId, companyId)
+  ]);
+  if (plannedOrders.error) throw plannedOrders.error;
+
+  const lotSizeByItem = new Map(
+    replenishment.map((row) => [row.itemId, row.lotSize ?? 0])
+  );
+  const today = datetime.today(timeZone);
+  const weeks = await getOrCreatePeriods(
+    ctx.asSystem.pg,
+    companyId,
+    today,
+    PLANNING_WEEKS
+  );
+
+  // The planning grid's rows: one per item and segment.
+  const rows = new Map<
+    string,
+    { itemId: string; segment: string; actions: AutoCreateActionRow[] }
+  >();
+  for (const action of actions) {
+    const key = `${action.itemId}\u001f${action.planningSegmentId}`;
+    const row = rows.get(key) ?? {
+      itemId: action.itemId,
+      segment: action.planningSegmentId,
+      actions: []
+    };
+    row.actions.push(action);
+    rows.set(key, row);
+  }
+
+  const plannedByItem = new Map<string, DrawerPlannedOrder[]>();
+  for (const order of plannedOrders.data) {
+    const list = plannedByItem.get(order.itemId) ?? [];
+    list.push(order);
+    plannedByItem.set(order.itemId, list);
+  }
+
+  const items: {
+    id: string;
+    planningSegmentId: string;
+    orders: ProductionOrder[];
+  }[] = [];
+  for (const row of rows.values()) {
+    const setting = settingByItem.get(row.itemId);
+    if (!setting) continue;
+    const open = openNewSupplyActions(row.actions, "Make");
+    if (open.length === 0) continue;
+
+    const orders = productionOrdersFromActions(open, {
+      item: { ...setting, lotSize: lotSizeByItem.get(row.itemId) ?? 0 },
+      todayDate: today.toString(),
+      // Planned orders exist in the common segment only.
+      plannedOrders:
+        row.segment === "" ? (plannedByItem.get(row.itemId) ?? []) : [],
+      rowActions: row.actions,
+      weeks
+    });
+    if (orders.length > 0) {
+      items.push({ id: row.itemId, planningSegmentId: row.segment, orders });
+    }
+  }
+  if (items.length === 0) return noJobs;
+
+  // In batches, each settled before the next is made: an interrupted step can
+  // make again only the batch in flight, and every id list stays short. A
+  // batch holds one release setting, so its jobs are all released or none.
+  const releaseJobIds: string[] = [];
+  for (const release of [false, true]) {
+    const group = items.filter(
+      (item) =>
+        (settingByItem.get(item.id)?.autoCreateJobs ===
+          "Create and release") ===
+        release
+    );
+    for (let i = 0; i < group.length; i += AUTO_CREATE_ITEM_BATCH_SIZE) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      const made = await createPlannedJobs(ctx, {
+        locationId,
+        items: group.slice(i, i + AUTO_CREATE_ITEM_BATCH_SIZE),
+        createdByMrp: true
+      });
+      if (isServiceError(made)) {
+        logger.info("MRP made no jobs for a batch of items", {
+          companyId,
+          locationId,
+          reason: made.message
+        });
+        continue;
+      }
+      // Logged here: `createPlannedJobs` reports them only when it made nothing.
+      for (const reason of pastStartRefusalMessages(
+        made.refusedOrders,
+        (itemId) => itemId,
+        today.toString()
+      )) {
+        logger.info("MRP made no job for a suggestion: {reason}", {
+          companyId,
+          locationId,
+          reason
+        });
+      }
+      if (release) releaseJobIds.push(...made.jobs.map((job) => job.id));
+    }
+  }
+  return { releaseJobIds };
+}
+
+/**
+ * The MRP-made jobs that pass the release checks, and the purchase order each
+ * supplier's outside operations go on. Follows the kanban card's release: there
+ * is no PO picker, so the supplier's newest Draft or Planned Outside
+ * Processing PO in its currency is reused, else a new one is made. A job that
+ * fails a check stays Planned, and its problems are logged. Returns null when
+ * no job is ready. Throws on a failed read, so a retry is safe.
+ */
+export async function planAutoReleases(
+  ctx: ServiceContext,
+  { jobIds }: { jobIds: string[] }
+): Promise<{
+  jobIds: string[];
+  purchaseOrdersBySupplierId: Record<string, string>;
+} | null> {
+  const companyId = ctx.company.id;
+  const readiness = await getJobReleaseReadiness(
+    ctx.asSystem.supabase,
+    jobIds,
+    companyId,
+    ctx.asSystem.supabase
+  );
+  if (readiness.error || !readiness.data) {
+    throw readiness.error ?? new Error("Job release readiness not returned");
+  }
+
+  // Only a job still Planned: a retried release skips the ones already done.
+  const ready = readiness.data.jobs.filter((job) => {
+    if (job.status !== "Planned") return false;
+    const problems = jobReleaseProblems(job);
+    if (problems.length > 0) {
+      logger.info("MRP-made job stays Planned", {
+        companyId,
+        jobId: job.jobId,
+        problems: problems.join("; ")
+      });
+    }
+    return problems.length === 0;
+  });
+  if (ready.length === 0) return null;
+
+  const supplierIds = new Set(ready.flatMap((job) => job.supplierIds));
+  const purchaseOrdersBySupplierId = Object.fromEntries(
+    readiness.data.suppliers
+      .filter((supplier) => supplierIds.has(supplier.supplierId))
+      .map((supplier) => [
+        supplier.supplierId,
+        [...supplier.draftPurchaseOrders].sort((a, b) =>
+          b.purchaseOrderId.localeCompare(a.purchaseOrderId)
+        )[0]?.id ?? "new"
+      ])
+  );
+
+  return { jobIds: ready.map((job) => job.id), purchaseOrdersBySupplierId };
+}
+
+/**
+ * Reads the rows of `ids` in chunks, every page of each chunk. `build` returns
+ * a fresh query for a page (`fetchAll` pages by calling it again), so the query
+ * must end in a stable order.
+ */
+async function readInChunks<T>(
+  ids: string[],
+  build: (chunk: string[]) => () => unknown
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let i = 0; i < ids.length; i += AUTO_CREATE_ID_CHUNK_SIZE) {
+    const page = await fetchAll<T>(
+      build(ids.slice(i, i + AUTO_CREATE_ID_CHUNK_SIZE))
+    );
+    if (page.error) throw page.error;
+    rows.push(...(page.data ?? []));
+  }
+  return rows;
+}
+
+/**
+ * Queues the issue of the untracked parts a recorded step owns (the
+ * `step-record-backflush` job). The record has committed: a failed send is
+ * logged and never fails it, and the parts stay manually issuable.
+ */
+export async function queueStepRecordBackflush(
+  ctx: ServiceContext,
+  jobOperationStepId: string
+) {
+  try {
+    await trigger("step-record-backflush", {
+      jobOperationStepId,
+      companyId: ctx.company.id,
+      userId: ctx.auditUserId
+    });
+  } catch (error) {
+    logger.error("Queueing the step record backflush failed", {
+      jobOperationStepId,
+      error
+    });
+  }
 }

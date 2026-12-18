@@ -20,8 +20,8 @@ import { useState } from "react";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Combobox, DatePicker, Submit } from "~/components/Form";
+import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { useCurrencyFormatter } from "~/hooks/useCurrencyFormatter";
 import { fixedAssetCapitalizeCipValidator } from "../../accounting.models";
 
 type FixedAssetCapitalizeCipFormProps = {
@@ -30,6 +30,7 @@ type FixedAssetCapitalizeCipFormProps = {
   // Σ fixedAssetCipCost.amount — what the capitalization journal moves.
   totalCost: number;
   cipClassName: string;
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -38,22 +39,20 @@ const FixedAssetCapitalizeCipForm = ({
   assetClasses,
   totalCost,
   cipClassName,
+  open = true,
   onClose
 }: FixedAssetCapitalizeCipFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const fetcher = useFetcher();
   const { company } = useUser();
-  const currencyFormatter = useCurrencyFormatter({
-    currency: company.baseCurrencyCode
-  });
   const [toClassId, setToClassId] = useState(initialValues.toClassId);
   const targetClass = assetClasses.find((c) => c.id === toClassId);
 
   return (
     <ModalDrawerProvider type="modal">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose?.();
         }}
@@ -76,7 +75,10 @@ const FixedAssetCapitalizeCipForm = ({
                 <div className="text-sm text-muted-foreground">
                   <Trans>Total Construction Cost:</Trans>{" "}
                   <span className="font-medium text-foreground tabular-nums">
-                    {currencyFormatter.format(totalCost)}
+                    <Money
+                      value={totalCost}
+                      currency={company.baseCurrencyCode}
+                    />
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
@@ -105,7 +107,10 @@ const FixedAssetCapitalizeCipForm = ({
                     {targetClass?.name ?? t`the selected class`} ·{" "}
                     <Trans>Credit</Trans> {cipClassName} ·{" "}
                     <span className="tabular-nums">
-                      {currencyFormatter.format(totalCost)}
+                      <Money
+                        value={totalCost}
+                        currency={company.baseCurrencyCode}
+                      />
                     </span>
                   </p>
                 </div>
@@ -113,7 +118,11 @@ const FixedAssetCapitalizeCipForm = ({
             </ModalDrawerBody>
             <ModalDrawerFooter>
               <HStack>
-                <Submit isDisabled={!permissions.can("create", "accounting")}>
+                <Submit
+                  isDisabled={
+                    !permissions.has({ "accounting.assets": "Create" })
+                  }
+                >
                   <Trans>Capitalize</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={() => onClose?.()}>

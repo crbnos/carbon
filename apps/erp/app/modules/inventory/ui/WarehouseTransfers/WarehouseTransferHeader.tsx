@@ -65,7 +65,7 @@ const WarehouseTransferHeader = () => {
   const status = warehouseTransfer.status;
   const isDraft = status === "Draft";
   const isLocked = isWarehouseTransferLocked(status);
-  const canUpdate = permissions.can("update", "inventory");
+  const canUpdate = permissions.has({ "inventory.warehouseTransfers": "Edit" });
   const isChangingStatus = statusFetcher.state !== "idle";
   const pendingStatus = statusFetcher.formData?.get("status");
 
@@ -145,7 +145,7 @@ const WarehouseTransferHeader = () => {
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
                 isLocked ||
-                !permissions.can("delete", "inventory") ||
+                !permissions.has({ "inventory.warehouseTransfers": "Full" }) ||
                 !permissions.is("employee")
               }
               destructive
@@ -204,17 +204,15 @@ const WarehouseTransferHeader = () => {
         }
       />
 
-      <statusRules.ViolationModal />
-      {deleteDisclosure.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteWarehouseTransfer(transferId)}
-          isOpen={deleteDisclosure.isOpen}
-          name={warehouseTransfer.transferId ?? "warehouse transfer"}
-          text={t`Are you sure you want to delete ${warehouseTransfer.transferId}? This cannot be undone.`}
-          onCancel={deleteDisclosure.onClose}
-          onSubmit={deleteDisclosure.onClose}
-        />
-      )}
+      {statusRules.violationModal}
+      <ConfirmDelete
+        action={path.to.deleteWarehouseTransfer(transferId)}
+        isOpen={deleteDisclosure.isOpen}
+        name={warehouseTransfer.transferId ?? "warehouse transfer"}
+        text={t`Are you sure you want to delete ${warehouseTransfer.transferId}? This cannot be undone.`}
+        onCancel={deleteDisclosure.onClose}
+        onSubmit={deleteDisclosure.onClose}
+      />
     </>
   );
 };

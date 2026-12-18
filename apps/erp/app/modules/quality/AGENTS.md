@@ -1,119 +1,83 @@
 # Quality Module
 
-Non-conformances (issues/NCRs), corrective/preventive actions (CAPAs), gauge management and calibration, quality documents, inspection documents with balloon annotations, inspections (source-generic: receipts and job operations) with AQL sampling plans, and risk registers.
+Issues (NCRs) and their dispositions, inspection plans and inspection lots, gauges and calibration records, quality documents, and the risk register.
 
-## Key Domain Concepts
-
-- **Issue (NCR)** — non-conformance record. Statuses: Registered → In Progress → Closed. `isIssueLocked(status)` returns true for Closed. Has 12 association types (items, customers, suppliers, job operations, PO/SO lines, shipment/receipt lines, tracked entities, inspections, RMA lines, supplier return lines).
-- **Issue Workflow** — configurable multi-step workflow with action tasks (`nonConformanceActionTask`) and approval tasks (`nonConformanceApprovalTask`). Required actions have `systemType` (Containment, Corrective, Preventive, Verification, Communication) — system actions are protected by trigger.
-- **Inspection Document** — PDF-based drawing with balloon annotations linking to inspection features (dimensions with nominal/tolerance values, optional per-feature sampling rules). Used for FAI, in-process inspection, and — via the item's Receipt-usage assignment — inbound inspection. MUST use `saveInspectionDocumentAtomic` RPC for atomic saves. A plan can also be made from a STEP model's PMI (`modelUploadId` set, no PDF; features carry `pmiItemId`) by the `pmi-inspection-plan` job — see `.claude/rules/inspection-system.md`.
-- **Inspection** — source-document-generic inspection (`sourceDocument`: Receipt or Job Operation; filterable in the list). Receipt-sourced lots are created on receipt posting for items that have a Receipt-usage inspection-document assignment (`itemInspectionDocumentAssignment`); Job Operation lots are created lazily by the MES inspection view (`/x/inspection/{jobOperationId}` in apps/mes) for operations with `operationType = 'Inspection'`, keyed to the operation's `inspectionDocumentId` FK. Uses AQL-based sampling plans (ANSI Z1.4 / ISO 2859-1), resolved **per feature**: feature rule → the inspection document's default rule → All (the per-item sampling plan tier was removed 2026-07-26; sampling is authored entirely in the document editor). Executed full-screen at `/x/inspection/{id}` (list at `/x/quality/inspections`; the document *editor* moved to `/x/inspection-document/{id}`): document-driven lots record measurements in a features × samples grid beside the ballooned drawing (sample status is derived, no override); lots without a document keep manual per-sample Pass/Fail. Tracked entities post as `On Hold` until released by measurement/sample results or disposition. All three terminal statuses (Passed/Failed/Partial) are hard-terminal (2026-07-27): the engine refuses sample/measurement writes on closed lots, and a sample whose verdict already drove a linked `productionQuantity` posting (MES job-op completion) is locked until the ERP deletes that row. **Job Operation lots are verdict-only in the ERP** — their physical outcome (complete / scrap / rework allocation) is orchestrated by the MES disposition route, which closes the lot one-shot (`dispositionInspection` `requireOpen`); receipt lots keep re-disposition (write-off retry) semantics. See `.claude/rules/inspection-system.md`.
-- **Gauge** — measurement instrument with calibration tracking. Statuses: Active/Inactive. Roles: Master/Standard.
-- **Disposition** — per-item outcome on an NCR. Values include Pending, Return to Supplier, Rework, Scrap, Use As Is (subset active in UI).
-- **Risk Register** — risks and opportunities tracked by source (Customer, Supplier, Item, Job, etc.). Severity and likelihood are independent 1–5 ratings with no computed score.
-
-## Safety
-
-### Always
-- MUST check `isIssueLocked(status)` before allowing edits — Closed issues are locked.
-- MUST use `deleteIssueAssociation` with the `type` parameter for managing NCR links — it handles 10+ association types via `nonConformanceAssociationType`.
-- MUST scope all queries by `companyId`.
-- MUST take `lockIssueDispositions` (`@carbon/database/quality`) first, inside the transaction, before inserting `nonConformanceItemTrackedEntity` / `nonConformanceInspection` rows or changing `nonConformanceItem.quantity` — the inline quantity edit's link and inspection checks rely on every such writer holding it. See `.claude/rules/issue-module.md`.
-- MUST use `saveInspectionDocumentAtomic` RPC for inspection document saves — it handles balloons and features atomically.
-
-### Ask First
-- Closing issues that have incomplete required actions or pending approval tasks.
-- Deleting inspection documents that have recorded measurements.
-- Deactivating gauges with active calibration records.
-
-### Never
-- Delete gauges with calibration records — deactivate instead (`deactivateGauge`).
-- Bypass workflow task/approval requirements when closing an issue.
-- Hard-delete issue workflows — use `deleteIssueWorkflow` which handles deactivation.
-- Introduce a `score` column on risk register — severity and likelihood are kept separate by design.
-
-## Validation Commands
+## The rules are the test titles
 
 ```bash
-pnpm exec turbo run typecheck --filter=erp --concurrency=1   # the package is "erp", not "@carbon/erp"
-pnpm --filter erp test
+# Integration tests: run on every pull request
+cd tests && pnpm exec vitest list integration/quality
+# Unit tests beside the code
+cd apps/erp && pnpm exec vitest list app/modules/quality
 ```
 
-## Key Data Model
+- Browser flows: `tests/e2e/quality/`; what a test can make and do: `tests/e2e/records/quality/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
+- The inspection engine is shared with the MES and tested with it: `packages/database/src/quality.test.ts`, `packages/database/src/inspection-verdict.test.ts`, `tests/integration/mes/inspection-outcome.test.ts`.
+- The database guards of the goods-in hold and of PMI plans: `tests/integration/sql/inspection-hold.test.sql`, `tests/integration/sql/pmi-inspection-plans.test.sql`.
 
-| Table / View | Purpose |
-|---|---|
-| `nonConformance` / `issues` (view) | Issue/NCR header: status, priority, source, type, assignee, containmentStatus |
-| `nonConformanceType` / `nonConformanceWorkflow` | Issue categories and workflow definitions |
-| `nonConformanceRequiredAction` | Actions required before closure (with `systemType`) |
-| `nonConformanceActionTask` / `nonConformanceApprovalTask` | Workflow task instances |
-| `nonConformanceItem` | Issue-to-item junction with `disposition` |
-| `nonConformanceCustomer` / `...Supplier` / `...JobOperation` / `...PurchaseOrderLine` / `...ReceiptLine` / `...ShipmentLine` / `...TrackedEntity` / `...Inspection` / `...SalesReturnOrderLine` / `...PurchaseReturnOrderLine` | Association tables (12 types). The purchase-return junction carries a `quantity` — per-quantity ownership for the supplier-return bridge |
-| `inspectionDocument` | PDF drawing with balloon overlay |
-| `inspection` / `inspectionSample` | Source-generic inspection lots with sampling; live `inspectionDocumentId` + `sourceDocument*` columns |
-| `inspectionSamplingPlan` / `inspectionMeasurement` | Per-inspection resolved feature plans (n/Ac/Re) and per sample × feature readings |
-| `itemInspectionDocumentAssignment` | Item × usage slot → inspection document (v1 usage: `Receipt`) |
-| `gauge` / `gaugeCalibrationRecord` / `gaugeType` | Measurement instrument tracking |
-| `qualityDocument` / `qualityDocumentStep` | Versioned SOPs. The document body is the editor content; `qualityDocumentStep` rows remain in the schema but have no authoring UI (the steps sidebar was removed) |
-| `riskRegister` / `riskRegisters` (view) | Risk/opportunity tracking by source |
+## Rules no test proves yet
 
-## Operations (`quality.server.ts`)
+- An issue does not close while a linked supplier return is Draft or To Ship (`closeIssue`).
+- A supplier return drafted from an issue leaves out the quantities a linked return already covers (`draftIssueSupplierReturn`).
+- A SCAR share link changes only the supplier's own tasks, and only while the issue is open (`scarTask`, `setScarTaskStatus`, `updateScarTaskNotes`).
+- Only an approver under the document's rule decides a quality document's approval (`decideQualityDocumentApproval`).
+- An issue task's supplier must be the company's (`setIssueTaskSupplier`).
+- A staged STEP model attaches only to a Draft plan with no PDF and no model (`attachInspectionDocumentModel`).
+- Activating or deactivating a gauge needs `quality.gauges` at Full (`activateGauge`, `deactivateGauge`).
 
-Each operation is one `defineServiceFn` const in `quality.server.ts`. A route calls it through `carbon(request)` as `api.quality.<name>(input)` and makes no other write; the API and MCP publish the ones tagged `@mcp` as `quality_<name>`. Every check the route used to make is in the function.
+## Where to start reading
 
-| Operation | Route | What it holds |
-|---|---|---|
-| `createIssue` | `x+/issue+/new.tsx` | Every referenced record (a `supplierId` included, written as the issue's `nonConformanceSupplier`) must be the company's; tracked entities from the query string are linked; a job-operation issue links the operation's lot to its disposition row; tasks are created (a failure deletes the issue); integrations are told; `changeOrderId` links the issue onto the change notice (a failed link is `warning`) |
-| `updateIssueField` | `x+/issue+/update.tsx` | Refused on a closed issue; `requiredActionIds` / `approvalRequirements` reconcile the tasks |
-| `setIssueStatus` / `completeIssue` | `$id.status.tsx`, `$id.close.tsx` | Start and reopen only (reopen refused once the dispositions posted inventory); the issue must be the company's, and the write is scoped to it; close is `closeIssue`, which posts the dispositions |
-| `draftIssueSupplierReturn` | `$id.supplier-return.tsx` | `purchasing` create; idempotent per covered quantity, deletes the draft on a part-way failure |
-| `createIssueAssociation` | `$id.association.new.tsx` | Refused on a closed issue or one of another company; an item, customer, supplier or tracked entity must be the company's; an inspection links its whole lot under the issue lock |
-| `updateIssueItemField` | `item+/update.tsx` | Disposition from the picker's subset; quantity is a compare-and-set |
-| `setIssueTaskStatus` / `setIssueTaskSupplier`, `setIssueActionDueDate` / `reorderIssueActionTasks` | `task.$id.status.tsx`, `task.supplier.tsx`, `action.$id.due-date.tsx`, `action-tasks.order.tsx` | The supplier must be the company's; a reorder takes the tasks of one issue and writes them with `updateSortOrder` |
-| `rejectInspection` | `x+/inspection+/$id.reject.tsx` | Receipt lots only; the non-tracked write-off posts before any issue opens; the issue's disposition row takes the lot as Scrap; the lot's `supplierId` becomes the issue's supplier |
-| `saveInspectionDocument` / `setInspectionDocumentDrawingNumber` | `x+/inspection-document+/$id.save.tsx`, `$id.update-name.tsx` | Legacy balloons need anchors; `pdfUrl` must be a safe key in the company's folder (its `/file/preview/private/` form or the bare key); the default sampling rule is saved before the atomic RPC |
-| `updateQualityDocumentField` / `decideQualityDocumentApproval` / `seedQualityDocuments` | `x+/quality-document+/update.tsx`, `$id.tsx`, `api+/quality.documents.seed.ts` | Activating opens approval requests when a rule applies; Archived / Draft withdraw a pending one |
-| `createRisk` / `updateRisk` | `x+/quality+/risks.new.tsx`, `risks.$id.tsx` | The assignee is notified; create is gated on company membership (the table's RLS limits it to employees) and is not published |
-| `setScarTaskStatus` / `updateScarTaskNotes` | `share+/scar.$id.tsx` | `system` only: the route builds the context from the share link (`scarLinkContext`); the issue must be open and the task the supplier's |
-| `updateIssueWorkflowField` | `x+/issue-workflow+/update.tsx` | Gated on `production` update, as the route was; not published |
+- Open an issue: `createIssue` (`quality.server.ts`). Close it and post its dispositions: `completeIssue` (`quality.server.ts`), which calls `closeIssue` (`quality.service.ts`).
+- Decide a receipt or manual lot: `acceptInspection`, `rejectInspection`, `partialInspection`. The engine under them: `dispositionInspection` in `packages/database/src/quality.ts`.
+- Save an inspection plan: `saveInspectionDocument`. Its versions: `createInspectionDocumentVersion`, `activateInspectionDocumentVersion` (`quality.server.ts`).
+- Save a calibration record and its gauge together: `saveGaugeCalibrationRecord` (`quality.service.ts`).
+- The lock every disposition writer takes first: `lockIssueDispositions` (`packages/database/src/quality.ts`).
 
-The building blocks they call (`updateIssueStatus`, `updateIssueTaskStatus`, `upsertRisk`) are in `quality.service.ts` and are never tools. The published `updateIssue`, `createQualityDocument` and `updateQualityDocument` write only their listed fields and never `status`: an issue moves through `setIssueStatus` / `completeIssue` (and `updateIssue` refuses a closed one), a quality document through its approvals (`updateQualityDocumentField`). Gauge activate / deactivate need `quality` update and delete, a calibration record or issue workflow update create and update (the old route's gate and the row's policy). `insertIssue` is its own published service function because a workflow action calls it (`quality_insertIssue`).
+## Domain terms
 
-## Key Service Functions
+- Issue — an NCR. The screens say Issue; the tables say `nonConformance`. A Closed issue is locked (`isIssueLocked`).
+- Disposition — what happens to each item on an issue, one per `nonConformanceItem` row. Closing the issue posts the inventory the dispositions move. It is not an inspection lot's decision.
+- Inspection plan — the screens' name for an `inspectionDocument`: a drawing or model with characteristics (`inspectionFeature`). Only a Draft version is edited; lots read the plan live.
+- Inspection lot — one `inspection` row. Its source is a Receipt, a Job Operation or Manual (`inspectionSourceDocuments`). Passed, Failed, Partial and Cancelled are final.
+- Job Operation lot — the ERP records its verdict only. The MES decides what happens to the parts (complete, scrap, rework).
+- Goods-in hold — a receipt lot holds its stock in its storage unit until the lot is decided. See `apps/erp/app/modules/quality/docs/inspection-system.md`.
+- Partial — part of a receipt lot is accepted. The rest stays held until the lot's NCR closes.
+- Sampling — resolved per characteristic: its own rule, else the plan's default rule, else inspect all.
+- SCAR — a supplier corrective action request. The supplier works their tasks from a share link, with no login.
+- Risk — severity and likelihood are two separate 1 to 5 ratings. There is no score.
 
-- `getIssue` / `getIssues` — NCR reads; `getIssues` reads `issues` view with computed `containmentStatus`
-- `getIssueAssociations` / `getIssueItems` / `getIssueReviewers` — NCR details and associations
-- `getIssueWorkflow` / `getIssueActionTasks` / `getIssueApprovalTasks` — workflow state
-- `updateIssueStatus` / `updateIssueTaskStatus` — the bare status writes under `setIssueStatus` / `setIssueTaskStatus`
-- `closeIssue` (`quality.service.ts`) — blocked while a linked supplier return is open; the 'Return to Supplier' write-off is reduced by shipped-via-return coverage (an inspection-rejected non-tracked lot was written off at the reject; its return shipment puts the units back before shipping them, so close posts nothing for it), and return-shipped entities stay Consumed (not flipped Rejected). `draftIssueSupplierReturn` drafts the linked `purchaseReturnOrder` (idempotent, supplier auto-resolution)
-- `getInspectionDocument` / `getBalloons` / `getInspectionFeatures` / `getInspectionPlan` — drawing-inspection reads (plan authoring: `getInspectionDocuments`, `getInspectionPlanParts` (the list, one row per part from the `inspectionPlanParts` view), `upsertInspectionDocument`, `deleteInspectionDocument`, `saveInspectionDocumentAtomic`; editor UI in `ui/InspectionDocument/`, list at `/x/quality/inspection-plans`; the editor autosaves — merge logic in `ui/InspectionDocument/autosave.ts`)
-- `getInspection` / `getInspections` (status + source filters) / `getInspectionTrackedEntities` — inspections
-- `getInspectionSamplingPlans` / `getInspectionMeasurements` — per-inspection feature plans and grid readings
-- `getItemInspectionDocumentAssignments` / `upsertItemInspectionDocumentAssignment` — Receipt-usage document assignment
-- `upsertInspectionMeasurement` / `reconcileInspectionSamplingPlans` / `changeInspectionDocument` (`quality.service.ts`) — measurement recording, lazy plan resolution, document swap; `valuateMeasurement` (pure valuation) comes from `@carbon/database/quality`. The transactional engine lives in `@carbon/database/quality` (shared with the MES inspection routes); the `quality.service.ts` wrappers take the caller's `db` (a route's `getDatabaseClient()`, a service function's `ctx.asSystem.pg`) and pass it to those engine calls, and also holds the plan editor's server-only helpers (legacy save-payload translation, the balloon-region vision call)
-- `getGauge` / `getGauges` / `getGaugeCalibrationRecords` — gauge management
-- `getRisk` / `getRisks` / `upsertRisk` — risk register (`upsertRisk` is the bare write under `createRisk` / `updateRisk`)
-- `getQualityDocument` / `getQualityDocumentSteps` — versioned SOPs
-- `getQualityActions` — corrective/preventive action reads
+## Never
 
-## Key Exports
+- Write `nonConformance.status` directly. Use `setIssueStatus` and `completeIssue`.
+- Insert `nonConformanceItemTrackedEntity` or `nonConformanceInspection` rows, or change `nonConformanceItem.quantity`, without `lockIssueDispositions` first in the same transaction.
+- Save a plan's balloons and characteristics with separate writes. Use `saveInspectionDocument`.
+- Release held stock by editing `inspection`, `trackedEntity` or a storage unit. Decide the lot.
+- Add a `score` column to the risk register.
 
-```typescript
-import { getIssue, getIssues, upsertRisk } from "~/modules/quality/quality.service";
-import { isIssueLocked, nonConformanceStatus, riskSource, disposition } from "~/modules/quality/quality.models";
-import { inspectionDocumentValidator, riskRegisterValidator } from "~/modules/quality/quality.models";
+## How it connects
+
+- inventory — posting a receipt opens the receipt lots; held units are On Hold until the lot is decided.
+- mes — the shop floor opens and decides Job Operation lots through the same engine (`@carbon/database/quality`).
+- purchasing — a Return to Supplier disposition drafts a purchase return order; receipt and PO lines link to issues.
+- sales — shipment, sales order and RMA lines link to issues.
+- items — an item's Receipt assignment (`itemInspectionDocumentAssignment`) names the plan its receipts are inspected against.
+- production — an Inspection operation names its plan; a job operation links to an issue.
+
+## Typecheck
+
+```bash
+pnpm exec turbo run typecheck --filter=erp
 ```
 
-## Related Modules
+## Design records
 
-- **inventory** — inbound inspections triggered on receipt; tracked entities linked to NCRs; `On Hold` status until disposition
-- **production** — job operations can be NCR associations; scrap reasons shared with production
-- **purchasing** — PO lines and receipt lines can be NCR associations; supplier NCRs
-- **sales** — SO lines and shipment lines can be NCR associations; customer NCRs
-- **items** — items linked to NCRs via `nonConformanceItem`; inbound inspection driven by the item's Receipt-usage inspection-document assignment; inspection documents reference parts
+- Issues: `apps/erp/app/modules/quality/docs/issue-module.md`
+- Inspections and the goods-in hold: `apps/erp/app/modules/quality/docs/inspection-system.md`, `.ai/specs/implemented/2026-11-03-goods-in-inspection-hold.md`
+- PMI plans: `.ai/specs/implemented/2026-10-27-pmi-inspection-plans.md`
+- Risk register: `apps/erp/app/modules/quality/docs/risk-register-module.md`
 
-## Rules References
+## Feature guides
 
-- `.claude/rules/issue-module.md` — NCR status lifecycle, workflow tasks, associations, and route structure
-- `.claude/rules/risk-register-module.md` — risk register schema, enums, and entity integration
-- `.claude/rules/inspection-system.md` — inspection execution flow, sampling engine, and disposition
+- `apps/erp/app/modules/quality/docs/inspection-system.md`: Inspection System
+- `apps/erp/app/modules/quality/docs/issue-module.md`: Issues (non-conformance)
+- `apps/erp/app/modules/quality/docs/risk-register-module.md`: Risk Register

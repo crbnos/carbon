@@ -60,6 +60,7 @@ export type OpenItemType =
   | "Reimbursement"
   | "Unapplied Credit"
   | "Customer Deposit"
+  | "Supplier Prepayment"
   | "Received Not Invoiced"
   | "Invoiced Not Received"
   | "Work in Progress"
@@ -338,6 +339,18 @@ export function migrationClearingByAccount(
   return { rows, total: total === 0 ? 0 : total };
 }
 
+/** Required control balances reconcile independently of offsetting differences. */
+export function migrationReconciliationBlockers(
+  rows: MigrationClearingRow[],
+  requiredAccountIds: ReadonlySet<string>
+): MigrationClearingRow[] {
+  return rows.filter(
+    (row) =>
+      requiredAccountIds.has(row.accountId) &&
+      !isMigrationClearingZero(row.difference)
+  );
+}
+
 /**
  * An open item the user may ignore on Migration Clearing: a sales or purchase
  * invoice. Before the cutover another system kept the books, so an invoice
@@ -575,22 +588,21 @@ export function recostOutbound(
     "outbound" in event ? [event.outbound] : []
   );
   const { costByKey, remainingById, layerCostById } = replayReliefs({
-    events: events.map(
-      (event): ReliefEvent =>
-        "layer" in event
-          ? {
-              kind: "layer",
-              itemId: event.layer.itemId,
-              layer: event.layer,
-              costOf: event.costOf
-            }
-          : {
-              kind: "relief",
-              key: event.outbound.costLedgerId,
-              itemId: event.outbound.itemId,
-              quantity: event.outbound.quantity,
-              trackedEntityIds: event.outbound.trackedEntityIds
-            }
+    events: events.map((event): ReliefEvent =>
+      "layer" in event
+        ? {
+            kind: "layer",
+            itemId: event.layer.itemId,
+            layer: event.layer,
+            costOf: event.costOf
+          }
+        : {
+            kind: "relief",
+            key: event.outbound.costLedgerId,
+            itemId: event.outbound.itemId,
+            quantity: event.outbound.quantity,
+            trackedEntityIds: event.outbound.trackedEntityIds
+          }
     ),
     methodByItem,
     fallbackUnitCostByItem

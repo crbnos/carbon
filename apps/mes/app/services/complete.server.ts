@@ -1,0 +1,405 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+// A quantity completed at an operation (`x+/complete.tsx`): the Log completed
+// dialog of the operation view and the assembly view's completion. The route
+// authenticates and passes its clients in.
+
+import type { Permission } from "@carbon/auth";
+import { error, success } from "@carbon/auth";
+import { flash } from "@carbon/auth/session.server";
+import type { Database } from "@carbon/database";
+import { holdsGate } from "@carbon/database/access";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { validationError, validator } from "@carbon/form";
+import {
+  checkCompletion,
+  postTrackedCompletion
+} from "@carbon/lib/production/completion";
+import {
+  type FloorRefusal,
+  floorRefusal
+} from "@carbon/lib/production/refusal";
+import { getLogger } from "@carbon/logger";
+import { redirect } from "@carbon/utils/redirect";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { data } from "react-router";
+import type { erpPosting } from "#/services/erp";
+import {
+  completeQuantityValidator,
+  scrapQuantityValidator
+} from "#/services/models";
+import {
+  abilityBlockRefusal,
+  finishJobOperation,
+  insertProductionQuantity
+} from "#/services/operations.service";
+import { autoPrintOperationLabel } from "#/services/printing.server";
+import { checkStrictBackflush } from "#/services/quality.server";
+import { resolveWorkUnit } from "#/services/work-unit.server";
+import { readOrigin, withOrigin } from "#/utils/origin";
+import { path } from "#/utils/path";
+import { insertProductionQuantityIfCurrent } from "./production-quantity.server";
+
+const log = getLogger("mes");
+
+export type CompleteDeps = {
+  /** The caller's client. */
+  client: SupabaseClient<Database>;
+  serviceRole: SupabaseClient<Database>;
+  db: () => Kysely<KyselyDatabase>;
+  post: typeof erpPosting;
+};
+
+export async function completeOperationQuantity(
+  deps: CompleteDeps,
+  {
+    request,
+    companyId,
+    userId,
+    permissions
+  }: {
+    request: Request;
+    companyId: string;
+    userId: string;
+    permissions: Record<string, Permission>;
+  }
+) {
+  const { client, serviceRole } = deps;
+  const formData = await request.formData();
+  const validation = await validator(completeQuantityValidator).validate(
+    formData
+  );
+
+  if (validation.error) {
+    return validationError(validation.error);
+  }
+
+  // The page the operation was opened from; finishing returns there.
+  const origin = readOrigin(formData);
+
+  // A failure's cause is logged by `error`; a refusal the operator caused has none.
+  const refused = async (refusal: FloorRefusal) =>
+    data(
+      {},
+      await flash(request, {
+        ...error(refusal.cause ?? null, refusal.message, {
+          jobOperationId: validation.data.jobOperationId
+        }),
+        flash: "error"
+      })
+    );
+
+  const checked = await checkCompletion(serviceRole, {
+    companyId,
+    userId,
+    jobOperationId: validation.data.jobOperationId,
+    quantity: validation.data.quantity,
+    trackingType: validation.data.trackingType || undefined,
+    trackedEntityId: validation.data.trackedEntityId,
+    productionEventIds: [
+      validation.data.setupProductionEventId,
+      validation.data.laborProductionEventId,
+      validation.data.machineProductionEventId
+    ].filter((id): id is string => Boolean(id))
+  });
+  if (!checked.ok) return refused(checked);
+  const { operation, trackingType, trackedEntityId } = checked;
+
+  if (trackingType && trackedEntityId) {
+    const posted = await postTrackedCompletion(
+      {
+        post: (input) => deps.post("issue", { companyId, userId }, input),
+        finish: async (jobOperationId) => {
+          const finished = await finishJobOperation(serviceRole, {
+            jobOperationId,
+            userId,
+            companyId
+          });
+          return finished.error
+            ? floorRefusal("internal", "Failed to finish operation", {
+                cause: finished.error
+              })
+            : { ok: true as const, warning: null };
+        },
+        // At the first or last operation (autoPrintOperationLabel decides).
+        printLabel: ({ trackedEntityId, operation }) =>
+          autoPrintOperationLabel({
+            serviceRole,
+            trackedEntityId,
+            jobOperationId: operation.id,
+            jobMakeMethodId: operation.jobMakeMethodId,
+            workCenterId: operation.workCenterId ?? undefined,
+            companyId,
+            userId
+          })
+      },
+      { ...checked, trackingType, trackedEntityId },
+      validation.data
+    );
+    if (!posted.ok) return refused(posted);
+
+    if (posted.done) {
+      return redirect(
+        origin ?? path.to.operations,
+        await flash(request, {
+          ...success("Operation finished successfully"),
+          flash: "success"
+        })
+      );
+    }
+
+    if (trackingType === "Serial") {
+      // Not finished: the client (useOperation for the operation view,
+      // AssemblyView for assembly ops) decides how to advance: the next unit
+      // on the first operation, or the scan/select picker on later ones.
+      // Returning data keeps the just-completed unit in the URL and
+      // revalidates the loader, so nothing races the client. `completed`
+      // tells AssemblyView a success from a failure (an empty `{}`).
+      return data(
+        { completed: true },
+        await flash(request, {
+          ...success("Completed"),
+          flash: "success"
+        })
+      );
+    }
+
+    const operationPath = path.to.operation(validation.data.jobOperationId);
+    return redirect(withOrigin(operationPath, origin));
+  } else {
+    const {
+      trackedEntityId: _unit,
+      trackingType: _trackingType,
+      expectedQuantityComplete,
+      ...d
+    } = validation.data;
+
+    const check = await checkStrictBackflush({
+      jobOperationId: validation.data.jobOperationId,
+      quantity: validation.data.quantity,
+      companyId,
+      userId
+    });
+
+    if (check.error) {
+      return data(
+        {},
+        await flash(request, {
+          ...error(check.error, check.message!),
+          flash: "error"
+        })
+      );
+    }
+
+    let recorded: unknown;
+    if (expectedQuantityComplete !== undefined) {
+      // The page sent the completed quantity it showed: record the unit only
+      // if no other request (a second tab, a resend) recorded it meanwhile.
+      if (!holdsGate(permissions, { "production.jobs": "Create" }, companyId)) {
+        return data(
+          {},
+          await flash(request, {
+            ...error(null, "You do not have permission to record production"),
+            flash: "error"
+          })
+        );
+      }
+      let inserted: { id: string } | null;
+      try {
+        inserted = await insertProductionQuantityIfCurrent(
+          deps.db(),
+          { ...d, companyId, createdBy: userId },
+          expectedQuantityComplete
+        );
+      } catch (err) {
+        log.error("Failed to record production quantity", {
+          companyId,
+          jobOperationId: operation.id,
+          error: err
+        });
+        return data(
+          {},
+          await flash(request, {
+            ...error(err, "Failed to record production quantity"),
+            flash: "error"
+          })
+        );
+      }
+      if (!inserted) {
+        log.info("Completion skipped: the unit is already recorded", {
+          companyId,
+          jobOperationId: operation.id,
+          expectedQuantityComplete
+        });
+        return data({ alreadyRecorded: true });
+      }
+      recorded = [inserted];
+    } else {
+      const insertProduction = await insertProductionQuantity(client, {
+        ...d,
+        companyId,
+        createdBy: userId
+      });
+
+      if (insertProduction.error) {
+        return data(
+          {},
+          await flash(request, {
+            ...error(
+              insertProduction.error,
+              "Failed to record production quantity"
+            ),
+            flash: "error"
+          })
+        );
+      }
+      recorded = insertProduction.data;
+    }
+
+    const issued = await deps.post(
+      "issue",
+      { companyId, userId },
+      {
+        id: validation.data.jobOperationId,
+        type: "jobOperation",
+        quantity: validation.data.quantity
+      }
+    );
+
+    if (issued.error) {
+      return data(
+        {},
+        await flash(request, {
+          ...error(
+            issued.error,
+            `Units completed, but ${issued.error.message || "failed to issue materials"}`
+          ),
+          flash: "error"
+        })
+      );
+    }
+
+    if (checked.willFinish) {
+      const finishOperation = await finishJobOperation(serviceRole, {
+        jobOperationId: operation.id,
+        userId,
+        companyId
+      });
+
+      if (finishOperation.error) {
+        return data(
+          {},
+          await flash(request, {
+            ...error(finishOperation.error, "Failed to finish operation"),
+            flash: "error"
+          })
+        );
+      }
+
+      return redirect(
+        origin ?? path.to.operations,
+        await flash(request, {
+          ...success("Operation finished successfully"),
+          flash: "success"
+        })
+      );
+    }
+
+    return data(
+      recorded,
+      await flash(request, {
+        ...success("Successfully completed part"),
+        flash: "success"
+      })
+    );
+  }
+}
+
+/** A scrap quantity at an operation (`x+/scrap.tsx`). The route authenticates. */
+export async function scrapOperationQuantity(
+  deps: { client: SupabaseClient<Database>; post: typeof erpPosting },
+  {
+    request,
+    companyId,
+    userId
+  }: { request: Request; companyId: string; userId: string }
+) {
+  const formData = await request.formData();
+  const validation = await validator(scrapQuantityValidator).validate(formData);
+
+  if (validation.error) {
+    return validationError(validation.error);
+  }
+
+  const {
+    trackedEntityId,
+    jobOperationId,
+    quantity,
+    scrapReasonId,
+    notes,
+    setupProductionEventId,
+    laborProductionEventId,
+    machineProductionEventId
+  } = validation.data;
+
+  const serviceRole = deps.client;
+  // A serial scrap names the unit the operator scanned or picked, open here.
+  const work = await resolveWorkUnit({
+    client: serviceRole,
+    companyId,
+    operationId: jobOperationId,
+    requestedUnitId: trackedEntityId,
+    mode: "require"
+  });
+  if (work.kind === "refuse") {
+    return data({}, await flash(request, error(null, work.message)));
+  }
+
+  const refusal = await abilityBlockRefusal(serviceRole, {
+    operationId: jobOperationId,
+    employeeId: userId,
+    companyId
+  });
+  if (refusal) {
+    return data({}, await flash(request, error(null, refusal)));
+  }
+
+  // One transactional posting: Scrap productionQuantity row, BOM
+  // backflush, tracked-entity terminal status + replacement serial spawn
+  // (serial parents), Done-operation reopen / capacity top-up beyond the
+  // planned allowance, and the WIP→scrap journal.
+  const issued = await deps.post(
+    "issue",
+    { companyId, userId },
+    {
+      type: "jobOperationScrap",
+      jobOperationId,
+      quantity,
+      scrapReasonId,
+      notes,
+      setupProductionEventId,
+      laborProductionEventId,
+      machineProductionEventId,
+      trackedEntityId: work.kind === "unit" ? work.unitId : undefined
+    }
+  );
+
+  if (issued.error) {
+    return data(
+      {},
+      await flash(
+        request,
+        error(issued.error, "Failed to record scrap quantity")
+      )
+    );
+  }
+
+  // The client (useOperation / AssemblyView) advances to the spawned
+  // replacement serial the same way the complete flow does.
+  return data(
+    { scrapped: true, newTrackedEntityId: issued.data?.newTrackedEntityId },
+    await flash(request, success("Scrap quantity recorded successfully"))
+  );
+}

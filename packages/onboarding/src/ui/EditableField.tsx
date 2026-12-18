@@ -8,10 +8,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useCanEdit, useHubActions } from "./state";
 
-// A fill-in field: editable by Carbon staff, read-only for the customer. The
-// value is the per-company override (fieldValue) or the code default. Saves on
-// blur via the hub store — this is how a hub gets tailored per account. canEdit
-// and the save path come from the store, so callers pass only the field itself.
+/**
+ * A fill-in field: editable by Carbon staff, read-only for the customer. The
+ * value is the per-company override (fieldValue) or the code default. Saves on
+ * blur via the hub store — this is how a hub gets tailored per account. canEdit
+ * and the save path come from the store, so callers pass only the field itself.
+ */
 export function EditableField({
   fieldKey,
   value,
@@ -44,9 +46,9 @@ export function EditableField({
   // while focused, so a concurrent revalidation can't clobber live typing.
   // Depend on the resolved string (not the raw descriptor object, whose identity
   // changes every render) so the effect doesn't re-fire on every render.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on external value change only
   useEffect(() => {
     if (!focused.current) setDraft(resolved);
+    // oxlint-disable-next-line react/exhaustive-deps -- reset on external value change only
   }, [value, resolvedDefault]);
 
   if (!canEdit) {

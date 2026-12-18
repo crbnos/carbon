@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Color } from "@carbon/utils";
-import { getColor, getColorByValue } from "@carbon/utils";
+import type { Color } from "@carbon/utils/color";
+import { getColor, getColorByValue } from "@carbon/utils/color";
 import { createContext, useContext } from "react";
 import type { BadgeProps } from "./Badge";
 import { Badge } from "./Badge";

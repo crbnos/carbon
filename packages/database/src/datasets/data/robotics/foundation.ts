@@ -106,8 +106,10 @@ export const WORK_CENTERS = [
   }
 ];
 
-// Link work centers to processes. Most cells are capable of several — the
-// integration cell in particular absorbs subassembly work when it is idle.
+/**
+ * Link work centers to processes. Most cells are capable of several — the
+ * integration cell in particular absorbs subassembly work when it is idle.
+ */
 export const WORK_CENTER_PROCESS_LINKS: Array<[string, string]> = [
   ["CNC Mill Cell", "CNC Machining"],
   ["CNC Mill Cell", "Sheet Metal Fabrication"],
@@ -156,8 +158,10 @@ export const PLANT: PlantSpec = {
   timezone: "America/New_York"
 };
 
-// Three shifts — an automation shop running near-continuous cells, unlike the
-// two-shift aerospace story.
+/**
+ * Three shifts — an automation shop running near-continuous cells, unlike the
+ * two-shift aerospace story.
+ */
 export const SHIFTS: ShiftSpec[] = [
   {
     name: "First Shift",
@@ -202,8 +206,10 @@ export const WAREHOUSES: WarehouseSpec[] = [
 
 export const STORAGE_TYPES = ["Shelf", "Bin", "Rack", "Quarantine"];
 
-// Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
-// error, so the racking rows are listed rather than generated.
+/**
+ * Names here are the contract for OPENING_STOCK[].shelf — a mismatch is a hard
+ * error, so the racking rows are listed rather than generated.
+ */
 export const SHELVES: ShelfSpec[] = [
   { name: "Aisle-A", warehouse: "Main", storageType: "Rack" },
   { name: "A1-L1", warehouse: "Main", storageType: "Bin", parent: "Aisle-A" },
@@ -219,7 +225,9 @@ export const SHELVES: ShelfSpec[] = [
   { name: "ESD-Cage", warehouse: "Main", storageType: "Shelf" },
   // Non-nettable (its storage type is): stock held here pending a quality
   // decision is not planned against or picked.
-  { name: "MRB-Hold", warehouse: "Main", storageType: "Quarantine" }
+  { name: "MRB-Hold", warehouse: "Main", storageType: "Quarantine" },
+  // Non-nettable: inspected goods-in receipts wait here for their lot's decision.
+  { name: "QC-Inspection", warehouse: "QC", storageType: "Quarantine" }
 ];
 
 export const PRINTER_ROUTE: PrinterRouteSpec = {
@@ -228,8 +236,10 @@ export const PRINTER_ROUTE: PrinterRouteSpec = {
   printerUrl: "http://192.168.10.42:9100"
 };
 
-// Contractors are individuals who reference a supplierContact for their
-// identity, so they need an agency supplier to hang off.
+/**
+ * Contractors are individuals who reference a supplierContact for their
+ * identity, so they need an agency supplier to hang off.
+ */
 export const CONTRACTOR_AGENCY: ContractorAgencySpec = {
   name: "Keystone Technical Staffing",
   type: "Services",
@@ -258,28 +268,33 @@ export const CUSTOMERS = [
     type: "Automotive",
     status: "Active",
     phone: "+1-313-555-0100",
-    website: "https://lakeshoreauto.com"
+    website: "https://lakeshoreauto.com",
+    taxCode: "PA – Allegheny",
+    partNumberDisplay: "Theirs First" as const
   },
   {
     name: "Cascade Integration Group",
     type: "System Integrator",
     status: "Active",
     phone: "+1-503-555-0200",
-    website: "https://cascadeintegration.com"
+    website: "https://cascadeintegration.com",
+    taxCode: "PA – Allegheny"
   },
   {
     name: "Northwind Electronics",
     type: "Electronics",
     status: "Active",
     phone: "+1-408-555-0300",
-    website: "https://northwindelectronics.com"
+    website: "https://northwindelectronics.com",
+    taxCode: "PA – Allegheny"
   },
   {
     name: "Alpine Research Institute",
     type: "Research",
     status: "Lead",
     phone: "+1-608-555-0400",
-    website: "https://alpineresearch.edu"
+    website: "https://alpineresearch.edu",
+    taxCode: "PA – Allegheny"
   }
 ];
 
@@ -311,48 +326,64 @@ export const CUSTOMER_CONTACTS = [
     lastName: "Rahn",
     email: "erahn@alpineresearch.edu",
     title: "Principal Investigator"
+  },
+  {
+    customer: "Alpine Research Institute",
+    firstName: "Tomas",
+    lastName: "Weber",
+    email: "tweber@alpineresearch.edu",
+    title: "Robotics Lab Supervisor",
+    sharesLocation: true as const
   }
 ];
 
 export const SUPPLIERS = [
   {
     name: "Kestrel Motion",
+    stage: "Production" as const,
     type: "Motion Control",
     phone: "+1-508-555-0500",
     website: "https://kestrelmotion.com"
   },
   {
     name: "Torqline Gearing",
+    stage: "Production" as const,
     type: "Motion Control",
     phone: "+1-847-555-0600",
-    website: "https://torqline.com"
+    website: "https://torqline.com",
+    partNumberDisplay: "Ours First" as const
   },
   {
     name: "Northgate Electronics",
+    stage: "Qualified" as const,
     type: "Electronics",
     phone: "+1-408-555-0700",
     website: "https://northgateelec.com"
   },
   {
     name: "Ironbark Metals",
+    stage: "Production" as const,
     type: "Materials",
     phone: "+1-216-555-0800",
     website: "https://ironbarkmetals.com"
   },
   {
     name: "Precision Fasteners Co",
+    stage: "Production" as const,
     type: "Hardware",
     phone: "+1-630-555-0900",
     website: "https://precisionfasteners.com"
   },
   {
     name: "Kappa Contract Machining",
+    stage: "Qualified" as const,
     type: "Contract Manufacturer",
     phone: "+1-414-555-1000",
     website: "https://kappamachining.com"
   },
   {
     name: "Vertex Calibration Services",
+    stage: "Production" as const,
     type: "Services",
     phone: "+1-919-555-1100",
     website: "https://vertexcal.com"
@@ -368,6 +399,7 @@ export const SUPPLIERS = [
   },
   {
     name: "Voltaic Drive Systems",
+    stage: "Sampling" as const,
     type: "Electronics",
     phone: "+1-614-555-1300",
     website: "https://voltaicdrives.com",
@@ -375,6 +407,7 @@ export const SUPPLIERS = [
   },
   {
     name: "Discount Servo Supply",
+    stage: "Prospect" as const,
     type: "Motion Control",
     phone: "+1-216-555-1400",
     website: "https://discountservo.com",
@@ -382,6 +415,7 @@ export const SUPPLIERS = [
   },
   {
     name: "Schwarzwald Antriebstechnik GmbH",
+    stage: "Production" as const,
     type: "Motion Control",
     phone: "+49-761-555-1500",
     website: "https://schwarzwald-antrieb.de",
@@ -470,7 +504,7 @@ export const SUPPLIER_CONTACTS = [
   }
 ];
 
-// Supplier processes for the contract manufacturer
+/** Supplier processes for the contract manufacturer */
 export const SUPPLIER_PROCESSES = [
   { supplier: "Kappa Contract Machining", process: "CNC Machining" },
   {
@@ -699,7 +733,13 @@ export const PROCEDURES: ProcedureSpec[] = [
             type: "Inspection",
             instruction:
               "Inspect harness dress points, cover seams and gearbox output seals for heat or vibration damage. Photograph any finding.",
-            required: false
+            required: false,
+            // Optional: the seeded records of finished jobs carry no photos.
+            photoCaptures: [
+              { label: "Harness dress points", required: false },
+              { label: "Cover seams", required: false },
+              { label: "Gearbox output seal", required: false }
+            ]
           }
         ]
       }
@@ -743,7 +783,7 @@ export const NO_QUOTE_REASONS = [
   "Strategic Hold"
 ];
 
-// Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date).
+/** Offsets are positive (upcoming) and distinct — holiday has UNIQUE (date). */
 export const HOLIDAYS: HolidaySpec[] = [
   { name: "Founders Day", dateOffset: 40 },
   { name: "Automation Expo Shutdown", dateOffset: 100 },
@@ -758,8 +798,10 @@ export const TAGS: TagSpec[] = [
   { name: "Calibrated", table: "tool" }
 ];
 
-// Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
-// Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+/**
+ * Names deliberately avoid the GLOBAL substances/forms migrations seed (Steel,
+ * Aluminum, Sheet, Plate, …) so the settings screens don't show duplicates.
+ */
 export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
   substances: [
     { name: "Polyoxymethylene", code: "POM" },
@@ -805,6 +847,15 @@ export const MATERIAL_TAXONOMY: MaterialTaxonomySpec = {
 
 export const roboticsFoundation: FoundationData = {
   departments: DEPT_NAMES,
+  roles: [
+    {
+      name: "Buyer",
+      grants: [
+        { module: "Purchasing", level: "Edit" },
+        { module: "Inventory", level: "View" }
+      ]
+    }
+  ],
   abilities: ABILITIES,
   processes: PROCESSES,
   workCenters: WORK_CENTERS,
@@ -821,6 +872,56 @@ export const roboticsFoundation: FoundationData = {
   workCenterProcessLinks: WORK_CENTER_PROCESS_LINKS,
   customerTypes: CUSTOMER_TYPES,
   supplierTypes: SUPPLIER_TYPES,
+  taxAuthorities: [
+    { name: "Pennsylvania Department of Revenue" },
+    { name: "Allegheny County" }
+  ],
+  taxCodes: [
+    {
+      name: "PA – Allegheny",
+      countryCode: "US",
+      state: "PA",
+      components: [
+        {
+          name: "Pennsylvania State",
+          authority: "Pennsylvania Department of Revenue",
+          taxPercent: 6
+        },
+        {
+          name: "Allegheny County",
+          authority: "Allegheny County",
+          taxPercent: 1
+        }
+      ]
+    },
+    {
+      name: "Out of State – Exempt",
+      reportingCategory: "Exempt",
+      invoiceMessage: "Exempt from Pennsylvania sales tax",
+      countryCode: "US",
+      components: [
+        {
+          name: "Exempt",
+          authority: "Pennsylvania Department of Revenue",
+          taxPercent: 0
+        }
+      ]
+    },
+    {
+      name: "Use Tax 7%",
+      calculationType: "Reverse Charge",
+      reportingCategory: "Reverse Charge",
+      countryCode: "US",
+      state: "PA",
+      components: [
+        {
+          name: "Pennsylvania Use Tax",
+          authority: "Pennsylvania Department of Revenue",
+          taxPercent: 7
+        }
+      ]
+    }
+  ],
   costCenters: COST_CENTERS,
   noQuoteReasons: NO_QUOTE_REASONS,
   contractors: CONTRACTORS,
@@ -833,6 +934,8 @@ export const roboticsFoundation: FoundationData = {
   storageTypes: STORAGE_TYPES,
   nonNettableStorageTypes: ["Quarantine"],
   shelves: SHELVES,
+  inspectionShelf: "QC-Inspection",
+  rejectedShelf: "MRB-Hold",
   printerRoute: PRINTER_ROUTE,
   holidays: HOLIDAYS,
   tags: TAGS,

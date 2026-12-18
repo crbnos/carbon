@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { KyselyTx } from "@carbon/database/client";
+import { getLogger } from "@carbon/logger";
 import {
   buildDimensionValueMappingEntityId,
   buildDimensionValueMappingLookup,
@@ -30,8 +31,10 @@ import {
   type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
+  type RemoteUpsertOutcome,
   type ShouldSyncContext,
-  type SyncResult
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseQboDate, type Qbo, type QboCreatePayload } from "../models";
@@ -40,13 +43,16 @@ import {
   QBO_DIMENSION_TARGET_CLASS,
   QBO_DIMENSION_TARGET_DEPARTMENT,
   QBO_FAULT_CODES,
-  type QboProvider
+  type QboProvider,
+  qboCreateRetry
 } from "../provider";
 import {
   buildQboDocNumberFields,
   loadQboAccountRefsById,
   type QboWriteOmit
 } from "./shared";
+
+const logger = getLogger("ee", "accounting", "quickbooks");
 
 /**
  * QboJournalEntrySyncer — pushes Posted Carbon journals (`journal` +
@@ -383,13 +389,21 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
         resolveDimensionValueLabels(this.database, { values }),
       createExternalValue: async (slot, label) => {
         if (slot.target === QBO_DIMENSION_TARGET_CLASS) {
-          const created = await this.qboProvider.createClass({ Name: label });
+          const created = await this.qboProvider.createClass(
+            { Name: label },
+            this.createKey(label, "class"),
+            (deletedId) =>
+              this.createKey(`${label}:replacing:${deletedId}`, "class")
+          );
           return created.Id;
         }
         if (slot.target === QBO_DIMENSION_TARGET_DEPARTMENT) {
-          const created = await this.qboProvider.createDepartment({
-            Name: label
-          });
+          const created = await this.qboProvider.createDepartment(
+            { Name: label },
+            this.createKey(label, "department"),
+            (deletedId) =>
+              this.createKey(`${label}:replacing:${deletedId}`, "department")
+          );
           return created.Id;
         }
         throw new Error(
@@ -535,7 +549,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
   // 5. SHOULD SYNC (skip-reason gate)
   // =================================================================
 
-  protected async shouldSync(
+  protected override async shouldSync(
     context: ShouldSyncContext<Accounting.JournalEntry, Qbo.JournalEntry>
   ): Promise<boolean | string> {
     if (context.direction === "pull") {
@@ -662,13 +676,10 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     if (preflight.droppedDimensionValues?.length) {
       // "drop" policy: pushed without these dimensions. The drain has no
       // success-metadata channel yet, so the record lives in the logs.
-      console.warn(
-        "[QboJournalEntrySyncer] dropped unmapped dimension values",
-        {
-          journalId: local.id,
-          droppedDimensionValues: preflight.droppedDimensionValues
-        }
-      );
+      logger.warning("Journal entry push dropped unmapped dimension values", {
+        journalId: local.id,
+        droppedDimensionValues: preflight.droppedDimensionValues
+      });
     }
 
     return mapJournalEntryToQboJournalEntry({
@@ -725,7 +736,12 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     // hard-skips already-mapped ids, so the SyncToken update path never
     // applies here
     try {
-      const created = await this.qboProvider.createJournalEntry(data);
+      const created = await this.qboProvider.createJournalEntry(
+        data,
+        this.createKey(localId),
+        // A posted journal does not change, so a replay is already current.
+        qboCreateRetry(this.attemptCreateKey(localId), { refresh: false })
+      );
       return created.Id;
     } catch (error) {
       // Closed-books backstop: the manual lock date can be stale (the QBO
@@ -740,20 +756,18 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     }
   }
 
+  /**
+   * One journal per POST keeps each journal's idempotency its own; journal
+   * volumes per drain are small (claim limit 20). Unused while
+   * `pushBatchToAccounting` pushes journals one at a time.
+   */
   protected async upsertRemoteBatch(
     data: Array<{
       localId: string;
       payload: QboCreatePayload<Qbo.JournalEntry>;
     }>
-  ): Promise<Map<string, string>> {
-    const result = new Map<string, string>();
-    // One journal per POST keeps per-journal idempotency simple; journal
-    // volumes per drain are small (claim limit 20)
-    for (const { localId, payload } of data) {
-      const remoteId = await this.upsertRemote(payload, localId);
-      result.set(localId, remoteId);
-    }
-    return result;
+  ): Promise<Map<string, RemoteUpsertOutcome>> {
+    return this.upsertRemoteEach(data);
   }
 
   // =================================================================
@@ -768,7 +782,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
    * lastSyncedAt bailout with a hard skip-when-mapped: posted journals are
    * immutable, so an existing mapping means the push already happened.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -838,8 +852,9 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
-        console.error("[QboJournalEntrySyncer] pre-flight failure", {
+        logger.error("Journal entry pre-flight failure", {
           entityId,
           ...err.failure
         });
@@ -851,7 +866,7 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
         };
       }
 
-      console.error("[QboJournalEntrySyncer] push failed", { entityId, err });
+      logger.error("Journal entry push failed", { entityId, error: err });
       return {
         status: "error",
         action: "none",
@@ -869,26 +884,17 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
    * posting sync). Journals arrive in claim-sized batches (≤20), so a
    * sequential loop costs nothing.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    return this.pushEach(entityIds);
   }
 
   // =================================================================
   // 10. PULL WORKFLOW - Not supported (push-only)
   // =================================================================
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -898,7 +904,9 @@ export class QboJournalEntrySyncer extends BaseEntitySyncer<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error",
       action: "none",

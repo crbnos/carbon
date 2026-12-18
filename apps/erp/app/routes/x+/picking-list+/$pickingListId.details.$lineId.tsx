@@ -3,24 +3,25 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { NonNettableBadge } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useNavigate, useParams } from "react-router";
-import { getPickingListLine } from "~/modules/inventory/inventory.service";
+import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "inventory"
+  const { api } = await authorize(request, {
+    "inventory.pickingLists": "View"
   });
 
   const { pickingListId, lineId } = params;
   if (!pickingListId) throw new Error("pickingListId not found");
   if (!lineId) throw new Error("lineId not found");
 
-  const pickingListLine = await getPickingListLine(client, lineId);
+  const pickingListLine = await api.inventory.getPickingListLine({ lineId });
 
   if (pickingListLine.error) {
     throw redirect(
@@ -43,6 +44,7 @@ export default function PickingListLineDetailRoute() {
 
   const { pickingListLine } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const nonNettable = useNonNettableStorageUnits();
 
   if (!pickingListLine) return null;
 
@@ -100,8 +102,12 @@ export default function PickingListLineDetailRoute() {
           </div>
           <div>
             <span className="text-muted-foreground">Storage Unit</span>
-            <p className="font-medium">
+            <p className="flex items-center gap-2 font-medium">
               {pickingListLine.storageUnit?.name ?? "N/A"}
+              {pickingListLine.storageUnitId &&
+                nonNettable.has(pickingListLine.storageUnitId) && (
+                  <NonNettableBadge />
+                )}
             </p>
           </div>
           <div>

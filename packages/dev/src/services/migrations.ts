@@ -4,36 +4,26 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Task } from "@clack/prompts";
 import { log } from "@clack/prompts";
 import { execa } from "execa";
 import { join } from "pathe";
 import pg from "pg";
-import { waitForPort } from "../helpers.js";
-import { readStackMode, type StackMode, stackDatabase } from "../worktree.js";
+import { waitForPort, waitUntil } from "../helpers.js";
+import { type DbTarget, dbUrl } from "../stack.js";
+import type { StackHosts, StackMode } from "../topology.js";
+import { readDevJwt } from "../worktree.js";
 import { syncWorktreeCron } from "./shared-db.js";
 
-// Where a host-side client connects: the slot's private Postgres, or the
-// shared one and the worktree database.
-export type DbTarget = { port: number; database: string };
-
-// ---------------------------------------------------------------------------
-// Readiness gates
-// ---------------------------------------------------------------------------
-
-// Block until each tcp:<port> accepts on 127.0.0.1. `onProgress` fires once
-// per port as it opens — caller streams these into a spinner subtitle so a
-// stuck service (e.g. inngest pulling its container) is visible instead of a
-// 60s silent hang.
+/**
+ * Block until each port accepts on 127.0.0.1. `onProgress` fires as each
+ * opens, so a stuck service (Inngest pulling its image) shows instead of a
+ * silent minute.
+ */
 export async function waitForTcp(
-  targets: string[],
+  ports: number[],
   opts: { onProgress?: (line: string) => void } = {}
 ) {
-  const ports = targets.map((t) => {
-    const m = t.match(/^tcp:(\d+)$/);
-    if (!m)
-      throw new Error(`waitForTcp: bad target "${t}" (expected tcp:<port>)`);
-    return Number(m[1]);
-  });
   const total = ports.length;
   let opened = 0;
   await Promise.all(
@@ -45,33 +35,37 @@ export async function waitForTcp(
   );
 }
 
-// Block until postgres accepts queries (TCP-open ≠ ready — init scripts run
-// after the port opens).
+/**
+ * Block until postgres accepts queries (TCP-open ≠ ready — init scripts run
+ * after the port opens).
+ */
 export async function waitForPostgres(db: DbTarget, timeoutMs = 60_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      await withClient(db, (c) => c.query("SELECT 1"));
-      return;
-    } catch {
-      // postgres still initializing — retry until deadline
-    }
-    await sleep(1000);
-  }
+  const ready = () =>
+    withClient(db, (c) => c.query("SELECT 1")).then(
+      () => true,
+      () => false
+    );
+  if (await waitUntil(ready, { timeoutMs, intervalMs: 1000 })) return;
   throw new Error(`postgres did not accept queries within ${timeoutMs}ms`);
 }
 
-// Block until Kong answers for both PostgREST and GoTrue. After a hibernated
-// stack is started again the ports open well before these two can serve, and
-// the request that woke the stack is waiting on exactly them.
+/**
+ * Block until Kong answers for both PostgREST and GoTrue (or PostgREST alone,
+ * in a stack with no GoTrue), and for Storage when `storage` is set. After a
+ * hibernated stack is started again the ports open well before these can
+ * serve, and the request that woke the stack is waiting on exactly them.
+ */
 export async function waitForApi(
   port: number,
   // The service key: the gateway serves bare /rest/v1/ (the OpenAPI document)
   // to the service role only, as the hosted platform does.
   serviceKey: string,
-  timeoutMs = 60_000
+  {
+    timeoutMs = 60_000,
+    auth = true,
+    storage = false
+  }: { timeoutMs?: number; auth?: boolean; storage?: boolean } = {}
 ) {
-  const deadline = Date.now() + timeoutMs;
   const up = async (path: string) => {
     try {
       const res = await fetch(`http://127.0.0.1:${port}${path}`, {
@@ -83,10 +77,11 @@ export async function waitForApi(
       return false;
     }
   };
-  while (Date.now() < deadline) {
-    if ((await up("/rest/v1/")) && (await up("/auth/v1/health"))) return;
-    await sleep(500);
-  }
+  const serving = async () =>
+    (await up("/rest/v1/")) &&
+    (!auth || (await up("/auth/v1/health"))) &&
+    (!storage || (await up("/storage/v1/status")));
+  if (await waitUntil(serving, { timeoutMs, intervalMs: 500 })) return;
   throw new Error(`the API did not answer within ${timeoutMs}ms`);
 }
 
@@ -136,16 +131,18 @@ export async function waitForStorageReady(
   throw new Error("storage.buckets did not appear within 180s");
 }
 
-// Re-apply `packages/dev/docker/init.sql` as the cluster superuser role.
-// Docker's `docker-entrypoint-initdb.d` only runs on a fresh pgdata volume —
-// a worktree with a pre-existing volume from before init.sql evolved keeps the
-// old role passwords forever, so storage-api / gotrue / postgrest auth-fail on
-// every boot. Re-applying is idempotent (`ALTER USER ... PASSWORD`, `CREATE
-// SCHEMA IF NOT EXISTS`).
-//
-// Connect as `supabase_admin` (not `postgres`): current supabase/postgres
-// images treat `supabase_admin` as a reserved role; only a superuser may
-// `ALTER` it, and the host TCP `postgres` role is no longer sufficient.
+/**
+ * Re-apply `packages/dev/docker/init.sql` as the cluster superuser role.
+ * Docker's `docker-entrypoint-initdb.d` only runs on a fresh pgdata volume —
+ * a worktree with a pre-existing volume from before init.sql evolved keeps the
+ * old role passwords forever, so storage-api / gotrue / postgrest auth-fail on
+ * every boot. Re-applying is idempotent (`ALTER USER ... PASSWORD`, `CREATE
+ * SCHEMA IF NOT EXISTS`).
+ *
+ * Connect as `supabase_admin` (not `postgres`): current supabase/postgres
+ * images treat `supabase_admin` as a reserved role; only a superuser may
+ * `ALTER` it, and the host TCP `postgres` role is no longer sufficient.
+ */
 export async function applyBootstrapSql(root: string, db: DbTarget) {
   const sql = readFileSync(join(root, "packages/dev/docker/init.sql"), "utf8");
   await withClient(db, (c) => c.query(sql), {
@@ -154,29 +151,70 @@ export async function applyBootstrapSql(root: string, db: DbTarget) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Schema migrations
-// ---------------------------------------------------------------------------
-
-// --include-all: supabase bootstrap inserts a sentinel into schema_migrations
-// that makes earlier-timestamp migrations look "out of order" without it.
-// Returns `applied: true` when at least one migration ran — callers gate
-// type/swagger regen on this so a re-run against an up-to-date DB stays cheap.
-//
-// Use `supabase_admin`, not `postgres`: current supabase/postgres images mark
-// `session_authorization=postgres` as non-superuser (`is_superuser=off`), so
-// the CLI cannot INSERT migration bookkeeping rows into
-// `supabase_migrations.schema_migrations` as `postgres`.
+/**
+ * --include-all: supabase bootstrap inserts a sentinel into schema_migrations
+ * that makes earlier-timestamp migrations look "out of order" without it.
+ * Returns `applied: true` when at least one migration ran — callers gate
+ * type/swagger regen on this so a re-run against an up-to-date DB stays cheap.
+ *
+ * Use `supabase_admin`, not `postgres`: current supabase/postgres images mark
+ * `session_authorization=postgres` as non-superuser (`is_superuser=off`), so
+ * the CLI cannot INSERT migration bookkeeping rows into
+ * `supabase_migrations.schema_migrations` as `postgres`.
+ */
 export async function applyMigrations(
   root: string,
   db: DbTarget
 ): Promise<{ applied: boolean }> {
-  const dbUrl = `postgresql://supabase_admin:postgres@localhost:${db.port}/${db.database}`;
-  const args = ["migration", "up", "--include-all", "--db-url", dbUrl];
+  const result = await migrateUp(root, db);
+  await grantQueueAccess(db);
+  return result;
+}
+
+/**
+ * The migrations run as `supabase_admin`, so `pgmq.create` makes it the
+ * owner of every queue table, and unlike `public` the `pgmq` schema has no
+ * default grants to `postgres`. The jobs connect as `postgres`: without these
+ * grants `pgmq.read` fails with "permission denied" and no queued event is
+ * ever processed. Hosted Supabase migrates as `postgres`, which owns its
+ * queues. Runs on every migrate, so a database migrated before this heals.
+ */
+const QUEUE_GRANTS_SQL = `
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'pgmq') THEN
+    GRANT USAGE ON SCHEMA pgmq TO postgres;
+    GRANT ALL ON ALL TABLES IN SCHEMA pgmq TO postgres;
+    GRANT ALL ON ALL SEQUENCES IN SCHEMA pgmq TO postgres;
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA pgmq
+      GRANT ALL ON TABLES TO postgres;
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA pgmq
+      GRANT ALL ON SEQUENCES TO postgres;
+  END IF;
+END $$;`;
+
+async function grantQueueAccess(db: DbTarget) {
+  await withClient(db, (c) => c.query(QUEUE_GRANTS_SQL), {
+    user: "supabase_admin",
+    password: "postgres"
+  });
+}
+
+async function migrateUp(
+  root: string,
+  db: DbTarget
+): Promise<{ applied: boolean }> {
+  const args = [
+    "migration",
+    "up",
+    "--include-all",
+    "--db-url",
+    dbUrl(db, "supabase_admin")
+  ];
   const cwd = join(root, "packages/database");
 
-  // Retry up to 3 times on deadlock — background services (PostgREST,
-  // Realtime) hold catalog locks that race with CREATE POLICY / ALTER TABLE.
+  // Background services (PostgREST, Realtime) hold catalog locks that race
+  // with CREATE POLICY / ALTER TABLE, so a deadlock is retried.
   const MAX_RETRIES = 3;
   const execOpts = { cwd, reject: false, preferLocal: true };
   // Inferred from the call so `r` is the string-encoded result (not execa's
@@ -205,7 +243,7 @@ export async function applyMigrations(
           preferLocal: true
         });
         if (retry.exitCode === 0) {
-          return afterMigrations(db, didApplyMigrations(retry));
+          return { applied: didApplyMigrations(retry) };
         }
         process.stderr.write(retry.stderr?.toString() ?? "");
         process.stdout.write(retry.stdout?.toString() ?? "");
@@ -218,22 +256,94 @@ export async function applyMigrations(
     process.stdout.write(r.stdout?.toString() ?? "");
     throw new Error(`supabase ${args.join(" ")} failed (exit ${r.exitCode})`);
   }
-  return afterMigrations(db, didApplyMigrations(r));
+  return { applied: didApplyMigrations(r) };
 }
 
-// Also when none applied: a restore loads cron.job with triggers off.
-async function afterMigrations(
-  db: DbTarget,
-  applied: boolean
-): Promise<{ applied: boolean }> {
-  if (modeOf(db) === "shared") await syncWorktreeCron(db.database, db.port);
-  return { applied };
+/**
+ * The steps that bring a worktree database in line with this branch, in
+ * order: migrations, the cron forwarding, the config row, generated types,
+ * then the RLS policies. Every command that changes a database runs these.
+ */
+export function databaseTasks(
+  stack: { root: string; db: DbTarget; mode: StackMode; hosts: StackHosts },
+  opts: {
+    migrate: boolean;
+    regen: boolean;
+    /** Swagger reads the running API: `crbn up`, a running stack, or `startApi`. */
+    swagger: boolean;
+    /** Boots the API for swagger when none runs. Called after the migrations,
+     *  so PostgREST's first schema cache is the migrated schema. */
+    startApi?: () => Promise<void>;
+    /** Default: with `migrate`. A restore sets it: its database has the
+     *  table whether it migrates or not, and `--mode prod` keeps the source's. */
+    configRow?: boolean;
+  }
+): Task[] {
+  const { root, db } = stack;
+  let applied = false;
+  return [
+    {
+      title: "Apply database migrations",
+      enabled: opts.migrate,
+      task: async () => {
+        applied = (await applyMigrations(root, db)).applied;
+        return applied ? "migrations applied" : "schema already up to date";
+      }
+    },
+    {
+      // Also when none applied: a restore loads cron.job with triggers off.
+      title: "Forward the worktree's cron jobs",
+      enabled: stack.mode === "shared",
+      task: async () => {
+        await syncWorktreeCron(db.database);
+        return "cron jobs forwarded";
+      }
+    },
+    {
+      // Needs the "config" table, which a fresh database has only once
+      // migrations ran.
+      title: "Seed pg_net config row",
+      enabled: opts.configRow ?? opts.migrate,
+      task: async () => {
+        await ensureConfigRow(db, readDevJwt().anonKey, stack.hosts);
+        return "config row upserted";
+      }
+    },
+    {
+      title: opts.swagger ? "Regenerate types & swagger" : "Regenerate types",
+      enabled: opts.regen,
+      task: async () => {
+        // Always: the checked-in types can lag a database that is already
+        // migrated (a branch switch, a stash-pop, reverted generated files).
+        await execa("pnpm", ["db:types"], { cwd: root });
+        if (!opts.swagger || !applied) return "types refreshed";
+        // A re-run finds nothing to apply and skips swagger, so the failure
+        // names the command that finishes it.
+        try {
+          await opts.startApi?.();
+          await execa("pnpm", ["generate:swagger"], { cwd: root });
+        } catch (err) {
+          throw new Error(
+            `swagger not regenerated: ${(err as Error).message}\nWith the stack up (crbn up), run pnpm generate:swagger.`
+          );
+        }
+        return "types + swagger refreshed";
+      }
+    },
+    {
+      title: "Sync RLS policies with the authz manifest",
+      enabled: opts.migrate,
+      task: () => syncAuthz(root, db)
+    }
+  ];
 }
 
-// Make every table's RLS policies match packages/database/src/authz/manifest.ts — the
-// one place policies are authored; migrations only create tables. Callers run it after
-// migrations (which create the tables) and after type regen, so a manifest problem
-// fails loudly without leaving the generated types stale.
+/**
+ * Make every table's RLS policies match packages/database/src/authz/manifest.ts — the
+ * one place policies are authored; migrations only create tables. Callers run it after
+ * migrations (which create the tables) and after type regen, so a manifest problem
+ * fails loudly without leaving the generated types stale.
+ */
 export async function syncAuthz(root: string, db: DbTarget): Promise<string> {
   const r = await execa(
     "pnpm",
@@ -243,7 +353,7 @@ export async function syncAuthz(root: string, db: DbTarget): Promise<string> {
       reject: false,
       env: {
         ...process.env,
-        SUPABASE_DB_URL: `postgresql://supabase_admin:postgres@localhost:${db.port}/${db.database}`,
+        SUPABASE_DB_URL: dbUrl(db, "supabase_admin"),
         // The pooler logs in as postgres; this connection is supabase_admin.
         SUPABASE_DB_POOLER_URL: ""
       }
@@ -310,10 +420,6 @@ async function repairStaleMigrations(
   return stale.length;
 }
 
-// ---------------------------------------------------------------------------
-// Config row (pg_net push targets)
-// ---------------------------------------------------------------------------
-
 /**
  * Whether the Supabase service schemas are initialized, not just present.
  *
@@ -350,57 +456,28 @@ export async function serviceSchemasReady(db: DbTarget): Promise<boolean> {
   });
 }
 
-// Carbon's migrations write into schemas GoTrue, Storage and Realtime build on
-// their first boot, so a fresh volume can't be migrated until all three have.
+/**
+ * Carbon's migrations write into schemas GoTrue, Storage and Realtime build on
+ * their first boot, so a fresh volume can't be migrated until all three have.
+ */
 export async function waitForServiceSchemas(db: DbTarget, timeoutMs = 90_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (await serviceSchemasReady(db).catch(() => false)) return;
-    await sleep(1000);
-  }
+  const ready = () => serviceSchemasReady(db).catch(() => false);
+  if (await waitUntil(ready, { timeoutMs, intervalMs: 1000 })) return;
   throw new Error(
     `auth / storage / realtime schemas not ready within ${timeoutMs}ms — check the gotrue, storage and realtime containers`
   );
 }
 
-// The singleton "config" row (the API URL and anon key some database
-// functions read), and the Vault `inngest_event_url` that
-// util.send_inngest_event posts database events to. Without the URL the
-// event-queue wake never fires in dev — and since webhooks ride the event
-// system, they don't either. Both URLs are in-network (the API gateway,
-// Inngest): pg_net requests leave from inside Docker, which can't reach host
-// ports. `hosts` names the gateway and Inngest on that network: `kong` and
-// `inngest` on a private stack, the worktree's aliases on the carbon-shared network.
-// The gateway and Inngest on a private stack's own compose network.
-export const PRIVATE_HOSTS = { api: "kong", inngest: "inngest" };
-
-export function stackHosts(mode: StackMode, stackSlug: string) {
-  return mode === "shared"
-    ? { api: `${stackSlug}-api-gw`, inngest: `${stackSlug}-inngest` }
-    : PRIVATE_HOSTS;
-}
-
 /**
- * The worktree's database on `port`: the one its .env.local's SUPABASE_DB_URL
- * names (every crbn version writes it), so a stack an older crbn started is
- * migrated where it runs. Without one, the recorded mode decides.
+ * The singleton "config" row (the API URL and anon key some database
+ * functions read), and the Vault `inngest_event_url` that
+ * util.send_inngest_event posts database events to. Without the URL the
+ * event-queue wake never fires in dev — and since webhooks ride the event
+ * system, they don't either. Both URLs are in-network (the API gateway,
+ * Inngest): pg_net requests leave from inside Docker, which can't reach host
+ * ports. `hosts` names the gateway and Inngest on that network: `kong` and
+ * `inngest` on a private stack, the worktree's aliases on the carbon-shared network.
  */
-export function worktreeDbTarget(
-  slug: string,
-  port: number,
-  dbUrl = process.env.SUPABASE_DB_URL
-): DbTarget {
-  const fromEnv = dbUrl ? new URL(dbUrl).pathname.slice(1) : "";
-  return {
-    port,
-    database: fromEnv || stackDatabase(slug, readStackMode(slug))
-  };
-}
-
-/** The mode a database target belongs to: a private stack uses `postgres`. */
-export const modeOf = (db: DbTarget): StackMode =>
-  db.database === "postgres" ? "isolated" : "shared";
-
 export async function ensureConfigRow(
   db: DbTarget,
   anonKey: string,
@@ -415,7 +492,6 @@ export async function ensureConfigRow(
       [anonKey, `http://${hosts.api}:8000`]
     )
   );
-  // Postgres sends its Inngest events to the dev server.
   await withClient(db, (c) =>
     c.query(`SELECT public.set_inngest_event_url($1)`, [
       `http://${hosts.inngest}:8288/e/NO_EVENT_KEY_SET`
@@ -423,28 +499,33 @@ export async function ensureConfigRow(
   );
 }
 
-// ---------------------------------------------------------------------------
-// Smoke-test user
-// ---------------------------------------------------------------------------
-
 const SMOKE_TEST_EMAIL = "test@carbon.ms";
+// The seed's second Admin (`devSecondAdminEmail` in @carbon/database), which
+// the dev login's bypass accepts as an alias of DEV_BYPASS_EMAIL.
+const SMOKE_TEST_SECOND_ADMIN_EMAIL = "test+admin2@carbon.ms";
 
+/**
+ * Seeds test@carbon.ms's company when the user is missing, and adds its second
+ * Admin to a stack seeded before there was one (without touching its data).
+ */
 export async function ensureSmokeTestUser(
   root: string,
   db: DbTarget,
   apiPort: number
-): Promise<{ seeded: boolean }> {
-  const exists = await withClient(db, async (c) => {
-    const r = await c.query<{ count: string }>(
-      `SELECT count(*)::text FROM "user" WHERE email = $1`,
-      [SMOKE_TEST_EMAIL]
+): Promise<{ seeded: "company" | "second admin" | null }> {
+  const existing = await withClient(db, async (c) => {
+    const r = await c.query<{ email: string }>(
+      `SELECT email FROM "user" WHERE email = ANY($1)`,
+      [[SMOKE_TEST_EMAIL, SMOKE_TEST_SECOND_ADMIN_EMAIL]]
     );
-    return Number(r.rows[0]?.count) > 0;
+    return new Set(r.rows.map((row) => row.email));
   });
 
-  if (exists) return { seeded: false };
+  const hasUser = existing.has(SMOKE_TEST_EMAIL);
+  if (hasUser && existing.has(SMOKE_TEST_SECOND_ADMIN_EMAIL)) {
+    return { seeded: null };
+  }
 
-  const dbUrl = `postgresql://postgres:postgres@localhost:${db.port}/${db.database}`;
   const supabaseUrl = `http://localhost:${apiPort}`;
   await execa(
     "pnpm",
@@ -452,7 +533,7 @@ export async function ensureSmokeTestUser(
       "--filter",
       "@carbon/database",
       "run",
-      "db:seed:dev",
+      hasUser ? "db:seed:dev:admin" : "db:seed:dev",
       "--",
       "--email",
       SMOKE_TEST_EMAIL
@@ -461,7 +542,7 @@ export async function ensureSmokeTestUser(
       cwd: root,
       env: {
         ...process.env,
-        SUPABASE_DB_URL: dbUrl,
+        SUPABASE_DB_URL: dbUrl(db),
         SUPABASE_URL: supabaseUrl,
         NODE_TLS_REJECT_UNAUTHORIZED: "0"
       },
@@ -469,12 +550,13 @@ export async function ensureSmokeTestUser(
     }
   );
 
-  return { seeded: true };
-}
+  // A database loaded a moment ago has no statistics until autovacuum reaches
+  // it, and the planner guesses: the picking schedule took over 8 s on a new
+  // CI database (the statement timeout) and 130 ms on an analyzed one.
+  if (!hasUser) await withClient(db, (client) => client.query("ANALYZE"));
 
-// ---------------------------------------------------------------------------
-// Private helpers
-// ---------------------------------------------------------------------------
+  return { seeded: hasUser ? "second admin" : "company" };
+}
 
 type HostPgOpts = {
   user?: string;
@@ -482,8 +564,7 @@ type HostPgOpts = {
   database?: string;
 };
 
-// Host-side Postgres connection. `pg` avoids a host `psql` install —
-// previously a hidden requirement that bit at least one engineer.
+// Host-side Postgres connection through `pg`, so no host `psql` is needed.
 async function withClient<T>(
   db: DbTarget,
   fn: (c: pg.Client) => Promise<T>,
@@ -504,13 +585,11 @@ async function withClient<T>(
   }
 }
 
-async function pollBuckets(db: DbTarget, deadline: number): Promise<boolean> {
-  while (Date.now() < deadline) {
-    if (await storageBucketsExists(db)) return true;
-    await sleep(1000);
-  }
-  return false;
-}
+const pollBuckets = (db: DbTarget, deadline: number) =>
+  waitUntil(() => storageBucketsExists(db), {
+    timeoutMs: deadline - Date.now(),
+    intervalMs: 1000
+  });
 
 async function storageBucketsExists(db: DbTarget): Promise<boolean> {
   try {

@@ -18,10 +18,11 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { LuPlus, LuTrash } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Table } from "~/components";
@@ -44,7 +45,7 @@ import {
   setupGridHeight,
   useCellSave
 } from "~/components/Setup";
-import { useCurrencyDecimals, usePermissions } from "~/hooks";
+import { useCurrencyDecimals, useDrawerItem, usePermissions } from "~/hooks";
 import { path } from "~/utils/path";
 import { leaseLineValidator } from "../../purchasing.models";
 import type { Lease, LeaseLine } from "./types";
@@ -76,12 +77,15 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
   const currencyCode = lease.currencyCode ?? "";
   const currencyDecimals = useCurrencyDecimals(currencyCode);
   const canEdit =
-    lease.status === "Draft" && permissions.can("update", "purchasing");
+    lease.status === "Draft" &&
+    permissions.has({ "purchasing.leases": "Edit" });
   const canAdd =
-    lease.status === "Draft" && permissions.can("create", "purchasing");
+    lease.status === "Draft" &&
+    permissions.has({ "purchasing.leases": "Create" });
 
   const addAsset = useDisclosure();
-  const [deleting, setDeleting] = useState<AssetRow | null>(null);
+  const deleting = useDrawerItem<AssetRow>();
+  const openDeleting = deleting.open;
 
   const locationName = useMemo(
     () =>
@@ -152,10 +156,7 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         header: t`Payment`,
         cell: ({ row }) =>
           row.original.paymentAmount > 0 ? (
-            <Money
-              value={row.original.paymentAmount}
-              currencyCode={currencyCode}
-            />
+            <Money value={row.original.paymentAmount} currency={currencyCode} />
           ) : (
             <span className="text-red-500">
               <Trans>No payment</Trans>
@@ -190,15 +191,16 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         destructive
         disabled={
-          lease.status !== "Draft" || !permissions.can("delete", "purchasing")
+          lease.status !== "Draft" ||
+          !permissions.has({ "purchasing.leases": "Full" })
         }
-        onClick={() => setDeleting(row)}
+        onClick={() => openDeleting(row)}
       >
         <MenuIcon icon={<LuTrash />} />
         <Trans>Remove Asset</Trans>
       </MenuItem>
     ),
-    [lease.status, permissions]
+    [lease.status, permissions, openDeleting]
   );
 
   const gridColumns = useMemo(
@@ -260,22 +262,22 @@ const LeaseAssetsGrid = ({ lease, lines }: LeaseAssetsGridProps) => {
         </>
       )}
 
-      {addAsset.isOpen && (
-        <LeaseAddAssetModal
-          leaseId={leaseId}
-          currencyCode={currencyCode}
-          currencyDecimals={currencyDecimals}
-          onClose={addAsset.onClose}
-        />
-      )}
+      <LeaseAddAssetModal
+        leaseId={leaseId}
+        currencyCode={currencyCode}
+        currencyDecimals={currencyDecimals}
+        open={addAsset.isOpen}
+        onClose={addAsset.onClose}
+      />
 
-      {deleting && (
+      {deleting.item && (
         <ConfirmDelete
-          action={path.to.leaseLineDelete(leaseId, deleting.id)}
-          name={deleting.description}
-          text={t`Are you sure you want to remove ${deleting.description} and its payment rows from this lease?`}
-          onCancel={() => setDeleting(null)}
-          onSubmit={() => setDeleting(null)}
+          action={path.to.leaseLineDelete(leaseId, deleting.item.id)}
+          name={deleting.item.description}
+          text={t`Are you sure you want to remove ${deleting.item.description} and its payment rows from this lease?`}
+          isOpen={deleting.isOpen}
+          onCancel={deleting.close}
+          onSubmit={deleting.close}
         />
       )}
     </div>
@@ -288,11 +290,13 @@ const LeaseAddAssetModal = ({
   leaseId,
   currencyCode,
   currencyDecimals,
+  open = true,
   onClose
 }: {
   leaseId: string;
   currencyCode: string;
   currencyDecimals: number;
+  open?: boolean;
   onClose: () => void;
 }) => {
   const { t } = useLingui();
@@ -309,13 +313,14 @@ const LeaseAddAssetModal = ({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
       <ModalContent>
         <ValidatedForm
+          data-testid={getTestId("form", "lease.asset")}
           validator={leaseLineValidator}
           method="post"
           action={path.to.leaseLinesNew(leaseId)}

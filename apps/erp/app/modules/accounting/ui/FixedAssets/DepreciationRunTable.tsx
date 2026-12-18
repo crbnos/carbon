@@ -100,7 +100,7 @@ const DepreciationRunTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.view}
-            disabled={!permissions.can("view", "accounting")}
+            disabled={!permissions.has({ "accounting.depreciation": "View" })}
             onClick={() => navigate(path.to.depreciationRun(row.id))}
           >
             <MenuIcon icon={<LuEye />} />
@@ -109,7 +109,7 @@ const DepreciationRunTable = memo(
           {row.status === "Draft" && (
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
-              disabled={!permissions.can("delete", "accounting")}
+              disabled={!permissions.has({ "accounting.depreciation": "Full" })}
               destructive
               onClick={() => {
                 setSelectedRun(row);
@@ -144,11 +144,9 @@ const DepreciationRunTable = memo(
             text={t`Are you sure you want to delete ${selectedRun.depreciationRunId}? This cannot be undone.`}
             onCancel={() => {
               deleteModal.onClose();
-              setSelectedRun(null);
             }}
             onSubmit={() => {
               deleteModal.onClose();
-              setSelectedRun(null);
             }}
           />
         )}

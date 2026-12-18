@@ -2,16 +2,28 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { formatDate, formatPercent } from "@carbon/utils";
-import type { LineMergeToken, MergeToken } from "../../../template";
+import { formatPercent } from "@carbon/utils/format";
+import type { MergeToken, RowVars } from "../../../template";
+import {
+  formatDocumentDate,
+  formatDocumentQuantity,
+  numberLocale
+} from "../../../utils/formats";
 import {
   getLineDescription,
   getLineDescriptionDetails,
   getLineTaxableSubtotal,
   getLineTotal,
-  getTotal
+  getTotal,
+  lineCustomerPart
 } from "../../../utils/sales-order";
-import { addressVars, companyVars, incotermText, str } from "../textVars";
+import {
+  addressVars,
+  companyVars,
+  incotermText,
+  linePartNumberVars,
+  str
+} from "../textVars";
 import type { SalesOrderData } from "./types";
 
 /**
@@ -26,7 +38,7 @@ export function buildSalesOrderVars(
     | "salesOrderLocations"
     | "company"
     | "currencyCode"
-    | "locale"
+    | "formats"
     | "paymentTerms"
     | "shippingMethods"
     | "numberFormatter"
@@ -37,7 +49,7 @@ export function buildSalesOrderVars(
   const loc = data.salesOrderLocations;
   const money = (v: number) => data.numberFormatter.format(v);
   const date = (v: string | null | undefined) =>
-    formatDate(v, undefined, data.locale);
+    formatDocumentDate(v, data.formats);
 
   const hasAddOns = lines.some(
     (line) =>
@@ -109,6 +121,15 @@ export function buildSalesOrderVars(
       postalCode: loc?.paymentPostalCode,
       country: loc?.paymentCountryName
     }),
+    ...addressVars("shipTo", {
+      name: loc?.shipToCustomerName,
+      addressLine1: loc?.shipToAddressLine1,
+      addressLine2: loc?.shipToAddressLine2,
+      city: loc?.shipToCity,
+      stateProvince: loc?.shipToStateProvince,
+      postalCode: loc?.shipToPostalCode,
+      country: loc?.shipToCountryName
+    }),
 
     ...companyVars(data.company)
   };
@@ -118,14 +139,26 @@ export function buildSalesOrderVars(
 export function buildSalesOrderLineVars(
   line: SalesOrderData["salesOrderLines"][number],
   rowNumber: number,
-  data: Pick<SalesOrderData, "numberFormatter" | "rateFormatter" | "locale">
-): Record<LineMergeToken<"salesOrder">, string> {
+  data: Pick<
+    SalesOrderData,
+    "numberFormatter" | "rateFormatter" | "formats" | "partNumberDisplayDraft"
+  >
+): RowVars<"salesOrder", "line"> {
   const money = (v: number) => data.numberFormatter.format(v);
   const positive = (v: number) => (v > 0 ? money(v) : "");
   const taxPercent = line.taxPercent ?? 0;
+  const customerPart = lineCustomerPart(line);
   const common = {
-    "line.description": str(getLineDescription(line)),
-    "line.details": str(getLineDescriptionDetails(line))
+    // The part numbers per the line's display choice.
+    "line.description": str(
+      getLineDescription(line, data.partNumberDisplayDraft, customerPart)
+    ),
+    "line.details": str(getLineDescriptionDetails(line)),
+    ...linePartNumberVars({
+      ours: line.itemReadableId,
+      theirs: customerPart.id,
+      theirsRevision: customerPart.revision
+    })
   };
 
   if (line.salesOrderLineType === "Comment") {
@@ -147,7 +180,7 @@ export function buildSalesOrderLineVars(
   return {
     ...common,
     "line.number": String(rowNumber),
-    "line.quantity": str(line.saleQuantity),
+    "line.quantity": formatDocumentQuantity(line.saleQuantity, data.formats),
     "line.unit": line.unitOfMeasureCode ?? "EA",
     "line.unitPrice": data.rateFormatter.format(line.convertedUnitPrice ?? 0),
     "line.total": money(getLineTotal(line)),
@@ -155,7 +188,9 @@ export function buildSalesOrderLineVars(
     "line.addOn": positive(line.convertedAddOnCost ?? 0),
     "line.nonTaxableAddOn": positive(line.convertedNonTaxableAddOnCost ?? 0),
     "line.taxPercent":
-      taxPercent > 0 ? formatPercent(taxPercent, data.locale) : "",
+      taxPercent > 0
+        ? formatPercent(taxPercent, numberLocale(data.formats))
+        : "",
     "line.taxAmount":
       taxPercent > 0 ? money(getLineTaxableSubtotal(line) * taxPercent) : ""
   };

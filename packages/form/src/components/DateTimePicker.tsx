@@ -11,13 +11,13 @@ import {
   FormLabel,
   LabelWithHelp
 } from "@carbon/react";
-import { formatDateTime } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDateTime } from "@carbon/utils/date";
 import type { CalendarDateTime } from "@internationalized/date";
 import {
   getLocalTimeZone,
   parseAbsolute,
-  toCalendarDateTime,
-  toZoned
+  toCalendarDateTime
 } from "@internationalized/date";
 import { useLocale } from "@react-aria/i18n";
 import { useState } from "react";
@@ -25,6 +25,7 @@ import { flushSync } from "react-dom";
 import { useField } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useInlineField } from "../internal/inlineField";
+import { submittedInstant } from "../internal/submittedInstant";
 
 type DateTimePickerProps = {
   name: string;
@@ -97,8 +98,7 @@ const DateTimePicker = ({
     }
   };
 
-  // Convert the wall-clock time in `timeZone` to a UTC instant for storage
-  const utcValue = date ? toZoned(date, timeZone).toAbsoluteString() : "";
+  const utcValue = submittedInstant(defaultValue, date, timeZone);
   const inlineField = useInlineField({
     inline,
     label,
@@ -113,7 +113,7 @@ const DateTimePicker = ({
   );
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && inlineField.showLabel && (
         <FormLabel htmlFor={name} isOptional={fieldIsOptional ?? false}>
           <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

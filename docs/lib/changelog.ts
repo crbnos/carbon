@@ -17,7 +17,7 @@ const MONTHS = [
   "September",
   "October",
   "November",
-  "December",
+  "December"
 ] as const;
 
 /** "2026-09-04" → "September 4, 2026". */

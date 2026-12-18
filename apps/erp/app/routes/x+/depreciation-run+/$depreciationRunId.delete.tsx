@@ -3,28 +3,27 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  deleteDepreciationRun,
-  getDepreciationRun
-} from "~/modules/accounting/accounting.service";
+import { deleteDepreciationRun } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { api } = await authorize(request, {
+    "accounting.depreciation": "View"
   });
 
   const { depreciationRunId } = params;
   if (!depreciationRunId) throw notFound("depreciationRunId not found");
 
-  const run = await getDepreciationRun(client, depreciationRunId);
+  const run = await api.accounting.getDepreciationRun({
+    id: depreciationRunId
+  });
   if (run.error) {
     throw redirect(
       path.to.depreciationRuns,
@@ -36,8 +35,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "accounting"
+  const { client } = await authorize(request, {
+    "accounting.depreciation": "Full"
   });
 
   const { depreciationRunId } = params;
@@ -71,19 +70,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function DeleteDepreciationRunRoute() {
   const { depreciationRunId } = useParams();
   const { run } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.depreciationRun(depreciationRunId!));
 
   if (!run) return null;
   if (!depreciationRunId) throw new Error("depreciationRunId is not found");
-
-  const onCancel = () => navigate(path.to.depreciationRun(depreciationRunId));
 
   return (
     <ConfirmDelete
       action={path.to.deleteDepreciationRun(depreciationRunId)}
       name={run.depreciationRunId}
       text={`Are you sure you want to delete ${run.depreciationRunId}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

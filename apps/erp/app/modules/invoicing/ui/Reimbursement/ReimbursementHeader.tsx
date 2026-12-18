@@ -54,7 +54,7 @@ const ReimbursementHeader = () => {
 
   const status = reimbursement.status;
   const balanceDue = routeData?.balanceDue ?? 0;
-  const canUpdate = permissions.can("update", "invoicing");
+  const canUpdate = permissions.has({ "invoicing.reimbursements": "Edit" });
   const isDraft = status === "Draft";
   const isPosted = status === "Posted";
   const canPost = isDraft && canUpdate;
@@ -62,7 +62,9 @@ const ReimbursementHeader = () => {
   // Posted and still owed. `balanceDue` comes from the settlement rows, so a
   // fully paid reimbursement simply stops offering the action.
   const canPay =
-    isPosted && balanceDue > 0 && permissions.can("create", "invoicing");
+    isPosted &&
+    balanceDue > 0 &&
+    permissions.has({ "invoicing.reimbursements": "Create" });
 
   const postAction = path.to.reimbursementPost(reimbursement.id);
 
@@ -157,20 +159,21 @@ const ReimbursementHeader = () => {
         }
       />
 
-      {canPay && payModal.isOpen && (
+      {canPay && (
         <PayExpenseModal
+          open={payModal.isOpen}
           id={reimbursement.id}
           displayId={reimbursement.reimbursementId}
           currencyCode={reimbursement.currencyCode}
           balanceDue={balanceDue}
           defaultBankAccount={routeData?.defaultBankAccount ?? ""}
-          open={payModal.isOpen}
           onClose={payModal.onClose}
         />
       )}
 
-      {canVoid && voidModal.isOpen && (
+      {canVoid && (
         <Confirm
+          isOpen={voidModal.isOpen}
           action={path.to.reimbursementVoid(reimbursement.id)}
           title={t`Void Reimbursement`}
           text={t`Are you sure you want to void ${reimbursement.reimbursementId}? This posts a reversing journal entry and cannot be undone.`}

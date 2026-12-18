@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@carbon/react";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuTriangleAlert } from "react-icons/lu";
-import type { AccountImportCsvError } from "../../account-import-csv";
+import type { AccountImportCsvError } from "../../accounting.utils";
 
 /** Why an uploaded chart or default accounts file could not be read. */
 export default function AccountImportCsvErrors({

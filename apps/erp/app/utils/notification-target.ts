@@ -24,11 +24,14 @@ export type NotificationTarget = {
   path: string;
   /** A file download: a resource route that needs a full page request. */
   download: boolean;
+  /** An absolute URL on another Carbon app (the MES), not a path on this one. */
+  external: boolean;
 };
 
 const page = (to: string): NotificationTarget => ({
   path: to,
-  download: false
+  download: false,
+  external: !to.startsWith("/")
 });
 
 /**
@@ -47,6 +50,42 @@ export function notificationTarget(
     case NotificationEvent.ApprovalRequested:
       // Approvals started with purchase orders, so a notification without a
       // document type is one.
+      if (documentType === "purchaseOrderForceDelete") {
+        // "<purchaseOrderId>:<requestId>". An approved force delete deleted
+        // the order, so its notice opens the order list.
+        const [purchaseOrderId] = documentId.split(":");
+        return page(
+          purchaseOrderId && event !== NotificationEvent.ApprovalApproved
+            ? path.to.purchaseOrderDetails(purchaseOrderId)
+            : path.to.purchaseOrders
+        );
+      }
+      if (documentType === "documentForceDelete") {
+        // "<documentType>:<documentId>:<requestId>". An approved force delete
+        // deleted the document, so its notice opens the document's list.
+        const [type, id] = documentId.split(":");
+        const deleted = event === NotificationEvent.ApprovalApproved || !id;
+        switch (type) {
+          case "purchaseInvoice":
+            return page(
+              deleted
+                ? path.to.invoicingPurchasing
+                : path.to.purchaseInvoiceDetails(id)
+            );
+          case "salesInvoice":
+            return page(
+              deleted ? path.to.invoicingSales : path.to.salesInvoiceDetails(id)
+            );
+          case "receipt":
+            return page(
+              deleted ? path.to.receipts : path.to.receiptDetails(id)
+            );
+          case "payment":
+            return page(deleted ? path.to.payments : path.to.payment(id));
+          default:
+            return null;
+        }
+      }
       if (documentType === "projectChangeRequest") {
         // "<projectId>:<changeRequestId>"
         const [projectId, changeRequestId] = documentId.split(":");
@@ -98,7 +137,8 @@ export function notificationTarget(
         ? null
         : {
             path: `${path.to.api.tableExport}/${encodeURIComponent(documentId)}`,
-            download: true
+            download: true,
+            external: false
           };
     case NotificationEvent.TableBulkAction:
       // documentId is the run id, not a record; the title has the counts.
@@ -154,6 +194,7 @@ export function notificationTarget(
     case NotificationEvent.SalesRfqReady:
       return page(path.to.salesRfq(documentId));
     case NotificationEvent.SalesOrderAssignment:
+    case NotificationEvent.SalesOrderNotEmailed:
       return page(path.to.salesOrderDetails(documentId));
     case NotificationEvent.StockTransferAssignment:
       return page(path.to.stockTransfer(documentId));

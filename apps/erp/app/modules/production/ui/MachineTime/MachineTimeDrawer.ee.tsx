@@ -20,7 +20,7 @@ import {
   useShortcutKeys,
   VStack
 } from "@carbon/react";
-import { formatDateTimeInZone } from "@carbon/utils";
+import { formatDateTimeInZone } from "@carbon/utils/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";
 import type { ReactNode } from "react";
@@ -37,11 +37,11 @@ import { usePermissions } from "~/hooks";
 import { MACHINE_TIME_REVIEW_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
 import type { getUnattributedMachineTime } from "../../production.service";
+import type { MachineTimeSuggestion } from "./machine-time-suggestions.ee";
 import {
   MachineTimeInstant,
   useMachineTimeDuration
 } from "./MachineTimeTable.ee";
-import type { MachineTimeSuggestion } from "./machine-time-suggestions.ee";
 
 type JobOperationStatus = Database["public"]["Enums"]["jobOperationStatus"];
 
@@ -90,7 +90,8 @@ const MachineTimeDrawer = ({
 
   const isRunning = !machineTime.endTime;
   const isBusy = fetcher.state !== "idle";
-  const canAnswer = permissions.can("update", "production") && !isRunning;
+  const canAnswer =
+    permissions.has({ "production.unattributedTime": "Edit" }) && !isRunning;
   const pendingOperationId = fetcher.formData?.get("jobOperationId");
   const isDismissing = fetcher.formData?.get("intent") === "dismiss";
   const workCenterName =
@@ -181,7 +182,7 @@ const MachineTimeDrawer = ({
     >
       {/* No autofocus: it would ring the Previous button on every row. */}
       <DrawerContent onOpenAutoFocus={(event) => event.preventDefault()}>
-        <DrawerHeader className="flex-row items-center justify-between gap-4 pr-14">
+        <DrawerHeader className="flex-row items-center justify-between gap-4 pr-14 max-md:justify-between max-md:pl-4 max-md:text-left">
           <div className="flex min-w-0 flex-col gap-1">
             <DrawerTitle>{workCenterName}</DrawerTitle>
             <DrawerDescription>
@@ -309,9 +310,11 @@ const MachineTimeDrawer = ({
                         <Badge variant="gray" className="shrink-0">
                           {suggestion.blockedBy === "Locked"
                             ? t`Job locked`
-                            : suggestion.blockedBy === "Done"
-                              ? t`Done`
-                              : t`Canceled`}
+                            : suggestion.blockedBy === "Paused"
+                              ? t`Job paused`
+                              : suggestion.blockedBy === "Done"
+                                ? t`Done`
+                                : t`Canceled`}
                         </Badge>
                       ) : suggestion.overlaps ? (
                         <Badge variant="green" className="shrink-0">

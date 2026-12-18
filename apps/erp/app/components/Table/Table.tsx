@@ -23,12 +23,12 @@ import {
   Tr,
   useEscape,
   useIsomorphicLayoutEffect,
-  useMount,
   useOutsideClick,
+  useRouteData,
   useViewport,
   VStack
 } from "@carbon/react";
-import { clamp } from "@carbon/utils";
+import { clamp } from "@carbon/utils/math";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import type {
@@ -57,15 +57,17 @@ import {
   LuTrendingUpDown,
   LuTriangleAlert
 } from "react-icons/lu";
-import { useNavigation } from "react-router";
+import { useLocation, useNavigate, useNavigation } from "react-router";
 import { useSpinDelay } from "spin-delay";
 import type {
   EditableTableCellComponent,
   Position
 } from "~/components/Editable";
-import { useUrlParams } from "~/hooks";
+import Money from "~/components/Money";
+import { useCurrencyFormatter, useUrlParams } from "~/hooks";
 import { useSavedViews } from "~/hooks/useSavedViews";
-import type { fieldMappings } from "~/modules/shared/imports.models";
+import type { fieldMappings } from "~/modules/shared/shared.models";
+import { path } from "~/utils/path";
 import { Row, TableHeader, useSort } from "./components";
 import { CompactList } from "./components/Compact";
 import { CompactToolbar } from "./components/Compact/CompactToolbar";
@@ -84,12 +86,24 @@ import {
 } from "./components/SyntheticColumns";
 import { TableLoadingSkeleton } from "./components/TableLoadingSkeleton";
 import { readRowId } from "./infiniteRowsStore";
+import {
+  columnsDiffer,
+  columnsForTable,
+  isPresetNavigation,
+  parseRememberedTableState,
+  queryToRemember,
+  type RememberedTableState,
+  rememberedQuery,
+  type TableColumnsState,
+  tableStateKey
+} from "./rememberedState";
 import { applyRowEdits, pruneRowEdits, type RowEdits, tick } from "./rowEdits";
 import type {
   BulkActionScope,
   ColumnSizeMap,
   InfiniteOptions,
-  InfiniteRows
+  InfiniteRows,
+  ServerExportLinks
 } from "./types";
 import { useExactCount } from "./useExactCount";
 import { useGrowOnlyColumnWidths } from "./useGrowOnlyColumnWidths";
@@ -102,7 +116,9 @@ import {
   getAccessorKey,
   getColumnLabel,
   hasUniqueRowIds,
-  isServerSortable
+  isServerSortable,
+  selectExportColumns,
+  serverExportLinks
 } from "./utils";
 
 // A column's held width, as a header `min-width`. A body cell is at most
@@ -161,6 +177,13 @@ interface TableProps<T extends object> {
   forceEditMode?: boolean;
   withPagination?: boolean;
   withSavedView?: boolean;
+  // The page keeps its own saved views (a report's private and company
+  // views), in place of the Table's: the columns of the one that is open, and
+  // the menu, which gets the columns on screen to save.
+  pageViews?: {
+    current: (TableColumnsState & { id: string; name: string }) | null;
+    renderMenu: (columns: TableColumnsState) => ReactNode;
+  };
   withSearch?: boolean;
   withSelectableRows?: boolean;
   // Forwarded to TableHeader — hide the app-sidebar toggle when this Table is
@@ -170,6 +193,10 @@ interface TableProps<T extends object> {
   // the column picker and CSV download; both default on.
   withColumnOrdering?: boolean;
   withCsvExport?: boolean;
+  /** Direct download route for a CSV assembled by the server. */
+  csvExportHref?: string;
+  /** Direct CSV and workbook download routes for this table. */
+  serverExport?: ServerExportLinks;
   withSimpleSorting?: boolean;
   sort?: ReactNode;
   getRowId?: (originalRow: T, index: number) => string;
@@ -274,9 +301,12 @@ function aggregateForCol<TData extends RowData>(
   aggregateFn: AggregateFunction = "sum"
 ): number {
   const rows = table.getFilteredRowModel().rows;
+  const totalValue = table.getColumn(columnId)?.columnDef.meta?.totalValue;
 
   const values = rows
-    .map((r) => numeric(r.getValue(columnId)))
+    .map((r) =>
+      numeric(totalValue ? totalValue(r.original) : r.getValue(columnId))
+    )
     .filter((v): v is number => v !== null);
 
   if (!values.length) return 0;
@@ -312,6 +342,7 @@ interface AggregateSelectorProps {
   formatter?: (
     val: number | bigint | `${number}` | "Infinity" | "-Infinity" | "+Infinity"
   ) => string;
+  currency?: string;
 }
 
 const AggregateSelector = ({
@@ -319,18 +350,24 @@ const AggregateSelector = ({
   columnLabel,
   aggregateFunction,
   onAggregateFunctionChange,
-  formatter
+  formatter,
+  currency
 }: AggregateSelectorProps) => {
   const { t } = useLingui();
   const numberFormatter = useNumberFormatter();
+  const currencyFormatter = useCurrencyFormatter({ currency });
   const currentFunction = aggregateFunctions.find(
     (fn) => fn.value === aggregateFunction
   );
 
-  const formattedValue =
-    aggregateFunction === "count" || !formatter
-      ? numberFormatter.format(value)
-      : formatter(value);
+  const isAmount = aggregateFunction !== "count";
+  const formattedValue = !isAmount
+    ? numberFormatter.format(value)
+    : currency
+      ? currencyFormatter.format(value)
+      : formatter
+        ? formatter(value)
+        : numberFormatter.format(value);
 
   const functionLabel = currentFunction?.label ?? "";
   // The trigger shows only an icon and a number: name the total by its
@@ -350,7 +387,13 @@ const AggregateSelector = ({
           <span aria-hidden="true" className="text-muted-foreground">
             {currentFunction?.icon}
           </span>
-          <span className="font-medium">{formattedValue}</span>
+          <span className="font-medium">
+            {currency && isAmount ? (
+              <Money value={value} currency={currency} />
+            ) : (
+              formattedValue
+            )}
+          </span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
@@ -392,11 +435,14 @@ const Table = <T extends object>({
   forceEditMode = false,
   withPagination = true,
   withSavedView = false,
+  pageViews,
   withSearch = true,
   withSelectableRows = false,
   withSidebarTrigger = true,
   withColumnOrdering = true,
   withCsvExport = true,
+  csvExportHref,
+  serverExport,
   withSimpleSorting = true,
   sort,
   getRowId,
@@ -423,6 +469,18 @@ const Table = <T extends object>({
   autoHeight = false
 }: TableProps<T>) => {
   const { t } = useLingui();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const navigation = useNavigation();
+  const [params] = useUrlParams();
+  const identity = useRouteData<{
+    user?: { id?: string };
+    company?: { id?: string };
+  }>(path.to.authenticatedRoot);
+  const storageKey =
+    tableName && identity?.user?.id && identity?.company?.id
+      ? tableStateKey(identity.user.id, identity.company.id, tableName)
+      : null;
   const tableContainerRef = useRef<HTMLDivElement>(null);
   // Visible width of the scroll container, for `pinExpandedRows` and the
   // `groupRowsBy` header rows: both stay in view as the table scrolls sideways.
@@ -442,7 +500,9 @@ const Table = <T extends object>({
     return () => observer.disconnect();
   }, [measureContainer]);
 
-  const { currentView, view } = useSavedViews();
+  const shellViews = useSavedViews();
+  const currentView = pageViews ? pageViews.current : shellViews.currentView;
+  const view = pageViews ? (pageViews.current?.id ?? null) : shellViews.view;
 
   /* Expandable Rows (keyed by row id): the rows the user toggled, over
      `expandRowsFor` */
@@ -545,16 +605,6 @@ const Table = <T extends object>({
   // Anchor row (by id) for shift-click range selection.
   const selectionAnchorRef = useRef<string | null>(null);
 
-  /* Column Visibility */
-  const [columnVisibility, setColumnVisibility] = useState(
-    currentView?.columnVisibility ?? defaultColumnVisibility ?? {}
-  );
-
-  /* Column Ordering */
-  const [columnOrder, setColumnOrder] = useState<ColumnOrderState>(
-    currentView?.columnOrder ?? defaultColumnOrder ?? []
-  );
-
   // The synthetic columns first (left) and last (right), then the caller's
   // default pins.
   const getDefaultColumnPinning = (): ColumnPinningState => ({
@@ -572,9 +622,186 @@ const Table = <T extends object>({
         : [])
     ]
   });
-  const [columnPinning, setColumnPinning] = useState<ColumnPinningState>(
-    () => currentView?.columnPinning ?? getDefaultColumnPinning()
+  const inferredColumnOrder = columns.map(
+    (column) =>
+      column.id ??
+      getAccessorKey(column) ??
+      (typeof column.header === "string" ? column.header : undefined)
   );
+  const naturalColumnOrder = inferredColumnOrder.every(
+    (id): id is string => !!id
+  )
+    ? [
+        ...(tableName && renderExpandedRow ? ["Expand"] : []),
+        ...(tableName && withSelectableRows ? ["Select"] : []),
+        ...inferredColumnOrder,
+        ...(tableName && renderContextMenu ? ["Actions"] : [])
+      ]
+    : [];
+  const defaultColumnsSignature = JSON.stringify({
+    columnVisibility: defaultColumnVisibility ?? {},
+    columnOrder: defaultColumnOrder ?? naturalColumnOrder,
+    columnPinning: getDefaultColumnPinning()
+  });
+  const defaultColumns = useMemo<TableColumnsState>(
+    () => JSON.parse(defaultColumnsSignature),
+    [defaultColumnsSignature]
+  );
+  const [columnVisibility, setColumnVisibility] = useState(
+    currentView?.columnVisibility ?? defaultColumns.columnVisibility
+  );
+  const [columnOrder, setColumnOrder] = useState<ColumnOrderState>(
+    currentView?.columnOrder ?? defaultColumns.columnOrder
+  );
+  const [columnPinning, setColumnPinning] = useState<ColumnPinningState>(
+    () => currentView?.columnPinning ?? defaultColumns.columnPinning
+  );
+  const remembered = useRef<RememberedTableState | null>(null);
+  const applyingColumns = useRef<typeof defaultColumns | null>(null);
+  const previousQuery = useRef<{ search: string; view: string | null } | null>(
+    null
+  );
+  const restoringQuery = useRef<string | null>(null);
+  const resetting = useRef(false);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
+
+  // Read only after hydration. The server and first client render use the
+  // same defaults, then the browser's preference replaces them.
+  useEffect(() => {
+    let saved: RememberedTableState | null = null;
+    if (storageKey) {
+      try {
+        saved = parseRememberedTableState(
+          window.localStorage.getItem(storageKey)
+        );
+      } catch {
+        // Storage may be disabled.
+      }
+    }
+    remembered.current = saved;
+    previousQuery.current = null;
+    restoringQuery.current = null;
+    const columns = columnsForTable(currentView, saved, defaultColumns);
+    applyingColumns.current = columns;
+    setColumnVisibility(columns.columnVisibility);
+    setColumnOrder(columns.columnOrder);
+    setColumnPinning(columns.columnPinning);
+    setHydratedKey(storageKey);
+    // oxlint-disable-next-line react/exhaustive-deps -- defaults are caller literals and view is the saved-view identity
+  }, [storageKey, view]);
+
+  // A list's loader reads URL filters. Restore them by replacing the bare
+  // navigation before writing any empty URL state back to localStorage.
+  useEffect(() => {
+    if (!storageKey || hydratedKey !== storageKey) return;
+    if (restoringQuery.current) {
+      if (location.search !== restoringQuery.current) {
+        if (navigation.state !== "idle") return;
+        // A newer navigation superseded restoration. Try from the settled URL
+        // rather than leaving future preference writes blocked.
+        previousQuery.current = null;
+      }
+      restoringQuery.current = null;
+    }
+    if (resetting.current) {
+      if (view || params.has("filter") || params.has("sort")) return;
+      resetting.current = false;
+    }
+    const previous = previousQuery.current;
+    if (view) {
+      previousQuery.current = { search: location.search, view };
+      return;
+    }
+    const preset = isPresetNavigation(
+      params,
+      !!location.state?.restoreRememberedTable
+    );
+    if (
+      !preset &&
+      (!previous || previous.view || location.state?.restoreRememberedTable)
+    ) {
+      const next = rememberedQuery(params, remembered.current, false);
+      if (next) {
+        const search = `?${next}`;
+        previousQuery.current = { search, view: null };
+        restoringQuery.current = search;
+        navigate({ search }, { replace: true });
+        return;
+      }
+    }
+    previousQuery.current = { search: location.search, view: null };
+    const applying = applyingColumns.current;
+    if (applying) {
+      if (
+        columnVisibility !== applying.columnVisibility ||
+        JSON.stringify(columnOrder) !== JSON.stringify(applying.columnOrder) ||
+        columnPinning !== applying.columnPinning
+      ) {
+        return;
+      }
+      applyingColumns.current = null;
+    }
+    const state: RememberedTableState = {
+      columnVisibility,
+      columnOrder,
+      columnPinning,
+      ...queryToRemember(params, remembered.current, preset)
+    };
+    try {
+      if (
+        !columnsDiffer(state, defaultColumns) &&
+        !state.filters.length &&
+        !state.sorts.length
+      ) {
+        window.localStorage.removeItem(storageKey);
+      } else {
+        window.localStorage.setItem(storageKey, JSON.stringify(state));
+      }
+      remembered.current = state;
+    } catch {
+      // The table still works if storage is unavailable.
+    }
+  }, [
+    storageKey,
+    hydratedKey,
+    view,
+    location.search,
+    location.state?.restoreRememberedTable,
+    params,
+    navigate,
+    navigation.state,
+    columnVisibility,
+    columnOrder,
+    columnPinning,
+    defaultColumns
+  ]);
+
+  const resetRememberedState = useCallback(() => {
+    resetting.current = true;
+    remembered.current = null;
+    try {
+      if (storageKey) window.localStorage.removeItem(storageKey);
+    } catch {
+      // The on-screen reset still works if storage is unavailable.
+    }
+    setColumnVisibility(defaultColumns.columnVisibility);
+    setColumnOrder(defaultColumns.columnOrder);
+    setColumnPinning(defaultColumns.columnPinning);
+    const next = new URLSearchParams(params);
+    next.delete("view");
+    next.delete("filter");
+    next.delete("sort");
+    navigate({ search: next.toString() ? `?${next}` : "" }, { replace: true });
+  }, [storageKey, params, navigate, defaultColumns]);
+
+  const hasRememberedChanges =
+    !!view ||
+    columnsDiffer(
+      { columnVisibility, columnOrder, columnPinning },
+      defaultColumns
+    ) ||
+    params.has("filter") ||
+    params.has("sort");
 
   // "Expand" stays first on the left whenever rows can expand: a list can
   // turn expansion on after mount (a search), and a saved view from before
@@ -586,19 +813,6 @@ const Table = <T extends object>({
       left: renderExpandedRow ? ["Expand", ...left] : left
     };
   }, [columnPinning, renderExpandedRow]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
-  useEffect(() => {
-    if (currentView) {
-      setColumnVisibility(currentView.columnVisibility);
-      setColumnOrder(currentView.columnOrder);
-      setColumnPinning(currentView.columnPinning);
-    } else {
-      setColumnVisibility(defaultColumnVisibility ?? {});
-      setColumnOrder(defaultColumnOrder ?? []);
-      setColumnPinning(getDefaultColumnPinning());
-    }
-  }, [view]);
 
   /* Sorting */
   const { isSorted, toggleSortByAscending, toggleSortByDescending } = useSort();
@@ -705,11 +919,11 @@ const Table = <T extends object>({
     ? table.getSelectedRowModel().flatRows.map((row) => row.original)
     : [];
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (typeof onSelectedRowsChange === "function") {
       onSelectedRowsChange(selectedRows);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [rowSelection, onSelectedRowsChange]);
 
   const selectAllBar = (
@@ -749,7 +963,6 @@ const Table = <T extends object>({
     Record<string, AggregateFunction>
   >({});
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const focusOnSelectedCell = useCallback(() => {
     if (selectedCell == null) return;
     const cell = tableContainerRef.current?.querySelector(
@@ -850,7 +1063,6 @@ const Table = <T extends object>({
   // keys are handled before the cell editor sees them (react-aria's
   // NumberField swallows Enter without propagation and steps the value on
   // ArrowUp/Down — capture lets the table own those keys while editing).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       if (!selectedCell) return;
@@ -1006,14 +1218,10 @@ const Table = <T extends object>({
     ]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (selectedCell) setSelectedCell(null);
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [editMode]);
-
-  useMount(() => {
-    setColumnOrder(table.getAllLeafColumns().map((column) => column.id));
-  });
 
   const filters = useMemo(
     () =>
@@ -1099,7 +1307,6 @@ const Table = <T extends object>({
 
   // Where each data row's group header, row and expanded row sit among the
   // drawn body rows, so every one of them gets its own `aria-rowindex`.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: isGroupCollapsed and isRowExpandable read only the listed values
   const bodyRows = useMemo(
     () =>
       bodyRowPositions(
@@ -1113,6 +1320,7 @@ const Table = <T extends object>({
           };
         })
       ),
+    // oxlint-disable-next-line react/exhaustive-deps -- isGroupCollapsed and isRowExpandable read only the listed values
     [
       rows,
       groupHeaders,
@@ -1131,7 +1339,6 @@ const Table = <T extends object>({
   const hasRows = rows.length > 0;
   const theadRef = useRef<HTMLTableSectionElement>(null);
   const [headerHeight, setHeaderHeight] = useState(ESTIMATED_HEADER_HEIGHT);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the header mounts with the first row
   useEffect(() => {
     const el = theadRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -1165,10 +1372,10 @@ const Table = <T extends object>({
     });
 
   // Keyboard moves in edit mode can leave the view: follow the selected row.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the selected row only
   useEffect(() => {
     if (!editMode || selectedRowIndex === undefined || isPhoneList) return;
     rowVirtualizer.scrollToIndex(selectedRowIndex, { align: "auto" });
+    // oxlint-disable-next-line react/exhaustive-deps -- follows the selected row only
   }, [editMode, selectedRowIndex]);
 
   /* Infinite scroll (a sentinel after the rows), the scroll offset for Back,
@@ -1202,7 +1409,6 @@ const Table = <T extends object>({
   );
   const [columnSizeMap, setColumnSizeMap] = useState<ColumnSizeMap>(new Map());
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     const calculateColumnWidths = () => {
       const tableWrapperEl = getTableWrapperEl();
@@ -1294,7 +1500,6 @@ const Table = <T extends object>({
   // the body: `tableRef` is null on first mount (the table only renders once
   // there are rows), so the observer must be re-registered when the structure
   // changes, or the overflow is never detected.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-attach triggers
   useEffect(() => {
     const el = tableContainerRef.current;
     if (!el) return;
@@ -1377,8 +1582,6 @@ const Table = <T extends object>({
     };
   };
 
-  const navigation = useNavigation();
-  const [params] = useUrlParams();
   const { hasFilters, clearFilters } = useFilters();
   const isLoading = useSpinDelay(navigation.state === "loading", {
     delay: 300
@@ -1396,10 +1599,11 @@ const Table = <T extends object>({
     !params.get("search")?.trim();
 
   // Phones export from the toolbar's ⋯ (list and grid alike); desktop keeps
-  // the toolbar's Download button. Both export the table's current rows; an
-  // infinite list first loads the rest (or hands a big export to a job).
+  // the toolbar's Download button. A route URL downloads its server response;
+  // otherwise the table exports its rows or starts a large background export.
   const csvExport = withCsvExport
     ? {
+        href: csvExportHref,
         data: tableData,
         columnAccessors,
         exportValues,
@@ -1418,6 +1622,25 @@ const Table = <T extends object>({
       }
     : undefined;
 
+  const directExport = serverExport
+    ? serverExportLinks({
+        search: location.search,
+        urls: serverExport,
+        columns: selectExportColumns({
+          columnAccessors,
+          columnOrder,
+          columnVisibility,
+          exportOnlyColumns
+        }).map((key) => ({ key, label: columnAccessors[key] }))
+      })
+    : undefined;
+
+  const viewMenu = pageViews?.renderMenu({
+    columnOrder,
+    columnPinning,
+    columnVisibility
+  });
+
   if (isPhoneList) {
     return (
       <CompactList
@@ -1429,6 +1652,7 @@ const Table = <T extends object>({
         tableName={tableName}
         filters={filters}
         sortKeyToLabel={sortKeyToLabel}
+        serverExport={directExport}
         withSearch={withSearch}
         withSort={sort !== null}
         withPagination={withPagination}
@@ -1436,7 +1660,16 @@ const Table = <T extends object>({
         isTruncated={isTruncated && !isInfinite}
         rowLimitNote={rowLimitNote}
         withSelectableRows={withSelectableRows}
-        headerActions={headerActions}
+        headerActions={
+          viewMenu ? (
+            <>
+              {headerActions}
+              {viewMenu}
+            </>
+          ) : (
+            headerActions
+          )
+        }
         primaryAction={primaryAction}
         mobileMenuItems={mobileMenuItems}
         emptyState={emptyState}
@@ -1444,6 +1677,8 @@ const Table = <T extends object>({
         isTableEmpty={isTableEmpty}
         hasFilters={hasFilters}
         clearFilters={clearFilters}
+        hasRememberedChanges={hasRememberedChanges}
+        onResetRememberedState={resetRememberedState}
         csvExport={csvExport}
         importCSV={importCSV}
         renderContextMenu={renderContextMenu}
@@ -1466,7 +1701,8 @@ const Table = <T extends object>({
                 ? column.columnDef.header
                 : (column.columnDef.meta?.filterHeader ?? column.id),
             value: aggregateForCol(table, column.id, "sum"),
-            formatter: column.columnDef.meta?.formatter
+            formatter: column.columnDef.meta?.formatter,
+            currency: column.columnDef.meta?.totalCurrency
           }))}
       />
     );
@@ -1547,12 +1783,16 @@ const Table = <T extends object>({
             <>
               {headerPrimaryAction}
               {headerActions}
+              {viewMenu}
             </>
           }
           csvExport={csvExport}
+          serverExport={directExport}
           titleBadge={titleBadge}
           importCSV={importCSV}
-          hideControls={isTableEmpty}
+          hideControls={isTableEmpty && !hasRememberedChanges}
+          hasRememberedChanges={hasRememberedChanges}
+          onResetRememberedState={resetRememberedState}
         />
       ) : (
         <TableHeader
@@ -1567,6 +1807,8 @@ const Table = <T extends object>({
           compact={compact}
           data={tableData}
           infiniteExport={csvExport?.infinite}
+          csvExportHref={csvExportHref}
+          serverExport={directExport}
           editMode={editMode}
           filters={filters}
           isEmpty={isTableEmpty}
@@ -1578,6 +1820,8 @@ const Table = <T extends object>({
           renderActions={scopedRenderActions}
           selectedRows={selectedRows}
           selectedCount={allMatching?.count ?? selectedRows.length}
+          hasRememberedChanges={hasRememberedChanges}
+          onResetRememberedState={resetRememberedState}
           setColumnOrder={setColumnOrder}
           setEditMode={setEditMode}
           table={tableName}
@@ -1587,6 +1831,7 @@ const Table = <T extends object>({
           forceEditMode={forceEditMode}
           withPagination={withPagination}
           withSavedView={withSavedView}
+          viewMenu={viewMenu}
           withSearch={withSearch}
           withSelectableRows={withSelectableRows}
           withSidebarTrigger={withSidebarTrigger}
@@ -2002,6 +2247,9 @@ const Table = <T extends object>({
                                   }}
                                   formatter={
                                     footer.column.columnDef.meta?.formatter
+                                  }
+                                  currency={
+                                    footer.column.columnDef.meta?.totalCurrency
                                   }
                                 />
                               ) : footer.column.columnDef.footer ? (

@@ -15,6 +15,9 @@ import type {
   Company,
   CompanySettings
 } from "../../../types";
+import type { DocumentFormats } from "../../../utils/formats";
+import type { PartNumberDisplay } from "../../../utils/part-number";
+import type { TaxSummaryEntry } from "../../../utils/tax-summary";
 
 export type SalesOrderLocations =
   Database["public"]["Views"]["salesOrderLocations"]["Row"] & {
@@ -26,7 +29,7 @@ export type SalesOrderLocations =
 export interface SalesOrderData {
   company: Company;
   companySettings?: CompanySettings | null;
-  locale: string;
+  formats: DocumentFormats;
   salesOrder: Database["public"]["Views"]["salesOrders"]["Row"];
   salesOrderLines: Database["public"]["Views"]["salesOrderLines"]["Row"][];
   salesOrderLocations: SalesOrderLocations;
@@ -44,10 +47,17 @@ export interface SalesOrderData {
   vars: Record<string, string>;
   values: DocumentValues;
   headerOptions: HeaderOptions;
+  /** Tax per component and rate; printed in place of the tax row when two or more. */
+  taxSummary: TaxSummaryEntry[];
   /** The printed document title, from the template's document texts. */
   documentTitle: string;
   /** The printed document number, from the template's document texts. */
   documentNumber?: string;
+  /**
+   * The Edit document modal's unsaved display choice for every line, on a
+   * preview or download. Absent: each line prints its own choice.
+   */
+  partNumberDisplayDraft?: PartNumberDisplay;
 }
 
 export type BlockRenderer = (args: {

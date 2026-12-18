@@ -11,8 +11,10 @@ import {
   SMTP_USER
 } from "@carbon/env";
 import { getLogger } from "@carbon/logger";
+import { isConsoleOperatorEmail } from "@carbon/utils/const";
 import type { Transporter } from "nodemailer";
 import nodemailer from "nodemailer";
+import addressparser from "nodemailer/lib/addressparser";
 
 const log = getLogger("lib", "email");
 
@@ -71,31 +73,21 @@ let transporter: Transporter | null | undefined;
 const getTransporter = (): Transporter | null => {
   if (transporter !== undefined) return transporter;
 
-  if (SMTP_HOST) {
-    transporter = createSmtpTransport({
-      host: SMTP_HOST,
-      port: SMTP_PORT,
-      secure: SMTP_PORT === 465,
-      user: SMTP_USER,
-      pass: SMTP_PASSWORD
-    });
-  } else if (process.env.RESEND_API_KEY) {
-    // Legacy fallback so existing deployments keep sending with zero config
-    // change: Resend's SMTP interface accepts the API key as the password.
+  const settings = mailSettings({
+    SMTP_HOST,
+    SMTP_PASSWORD,
+    SMTP_PORT,
+    SMTP_USER,
+    RESEND_API_KEY: process.env.RESEND_API_KEY
+  });
+  if (!settings) {
+    log.info("SMTP not configured — email disabled");
+  } else if (!SMTP_HOST) {
     log.info(
       "SMTP_* not set — falling back to RESEND_API_KEY via smtp.resend.com; migrate to SMTP_* vars"
     );
-    transporter = createSmtpTransport({
-      host: "smtp.resend.com",
-      port: 465,
-      secure: true,
-      user: "resend",
-      pass: process.env.RESEND_API_KEY
-    });
-  } else {
-    log.info("SMTP not configured — email disabled");
-    transporter = null;
   }
+  transporter = settings && createSmtpTransport(settings);
 
   return transporter;
 };
@@ -109,19 +101,55 @@ export type SmtpTransportConfig = {
   pass?: string;
 };
 
-export function createSmtpTransport(config: SmtpTransportConfig): Transporter {
+/** The server's own mail: its SMTP settings, else the legacy Resend account,
+ *  else none. */
+export function mailSettings(env: {
+  SMTP_HOST?: string;
+  SMTP_PASSWORD?: string;
+  SMTP_PORT: number;
+  SMTP_USER?: string;
+  RESEND_API_KEY?: string;
+}): SmtpTransportConfig | null {
+  if (env.SMTP_HOST) {
+    return {
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
+      user: env.SMTP_USER,
+      pass: env.SMTP_PASSWORD
+    };
+  }
+  if (env.RESEND_API_KEY) {
+    // Legacy fallback so existing deployments keep sending with zero config
+    // change: Resend's SMTP interface accepts the API key as the password.
+    return {
+      host: "smtp.resend.com",
+      port: 465,
+      secure: true,
+      user: "resend",
+      pass: env.RESEND_API_KEY
+    };
+  }
+  return null;
+}
+
+export function smtpOptions(config: SmtpTransportConfig) {
   const auth =
     config.user && config.pass
       ? { user: config.user, pass: config.pass }
       : undefined;
-  return nodemailer.createTransport({
+  return {
     host: config.host,
     port: config.port,
     secure: config.secure,
     // Never send credentials in plaintext if the relay skips STARTTLS.
     requireTLS: !config.secure && Boolean(auth),
     auth
-  });
+  };
+}
+
+export function createSmtpTransport(config: SmtpTransportConfig): Transporter {
+  return nodemailer.createTransport(smtpOptions(config));
 }
 
 /** Never throws: a failure is the result's `error`. */
@@ -157,9 +185,64 @@ export const deliverEmail = async (
   }
 };
 
+type Recipients = Pick<SendEmailPayload, "to" | "cc" | "bcc">;
+
+const recipientList = (value: string | string[] | undefined) =>
+  value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+/**
+ * The entry without Console Operator addresses (synthetic: no mail server
+ * accepts them). The transports split an entry such as "a@x.co, Op <b@y.co>"
+ * into the addresses inside it, so each is judged; an entry that loses one
+ * is replaced by its other addresses, bare.
+ */
+const deliverableEntries = (entry: string): string[] => {
+  const mailboxes = addressparser(entry, { flatten: true });
+  const kept = mailboxes.filter(
+    ({ address }) => !isConsoleOperatorEmail(address)
+  );
+  if (kept.length === mailboxes.length) return [entry];
+  return kept.map(({ address }) => address).filter(Boolean);
+};
+
+/**
+ * The payload without recipients that can never receive mail, or null when
+ * none are left. Each one only bounces, and enough bounces get the sending
+ * account suspended. If no `to` is left, the `cc` moves up, else a lone `bcc`.
+ * Several bcc recipients stay in `bcc` with an empty `to`: moved up, each
+ * would see the others.
+ */
+export function withDeliverableRecipients<T extends Recipients>(
+  payload: T
+): T | null {
+  const deliverable = (value: string | string[] | undefined) =>
+    recipientList(value).flatMap(deliverableEntries);
+  const to = deliverable(payload.to);
+  const cc = deliverable(payload.cc);
+  const bcc = deliverable(payload.bcc);
+  const orNone = (list: string[]) => (list.length > 0 ? list : undefined);
+  if (to.length > 0) {
+    return { ...payload, to, cc: orNone(cc), bcc: orNone(bcc) };
+  }
+  if (cc.length > 0) {
+    return { ...payload, to: cc, cc: undefined, bcc: orNone(bcc) };
+  }
+  if (bcc.length === 0) return null;
+  return bcc.length === 1
+    ? { ...payload, to: bcc, cc: undefined, bcc: undefined }
+    : { ...payload, to: [], cc: undefined, bcc };
+}
+
 export const sendEmail = async (
-  payload: SendEmailPayload
+  message: SendEmailPayload
 ): Promise<SendEmailResult> => {
+  const payload = withDeliverableRecipients(message);
+  if (!payload) {
+    log.info("Email send skipped (no deliverable recipient)", {
+      subject: message.subject
+    });
+    return { data: null, error: null };
+  }
   const transport = getTransporter();
 
   if (!transport) {

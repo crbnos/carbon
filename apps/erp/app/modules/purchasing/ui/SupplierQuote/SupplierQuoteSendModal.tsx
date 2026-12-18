@@ -9,7 +9,6 @@ import {
   Input,
   InputGroup,
   InputRightElement,
-  Label,
   Modal,
   ModalBody,
   ModalContent,
@@ -22,11 +21,7 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import type { FetcherWithComponents } from "react-router";
-import {
-  EmailRecipients,
-  SelectControlled,
-  SupplierContact
-} from "~/components/Form";
+import { Recipients, SupplierContact } from "~/components/Form";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { path } from "~/utils/path";
 import { supplierQuoteFinalizeValidator } from "../../purchasing.models";
@@ -34,6 +29,7 @@ import type { SupplierQuote, SupplierQuoteLine } from "../../types";
 import SupplierFilesPicker from "./SupplierFilesPicker";
 
 type SupplierQuoteSendModalProps = {
+  open?: boolean;
   onClose: () => void;
   quote?: SupplierQuote;
   lines: SupplierQuoteLine[];
@@ -43,13 +39,32 @@ type SupplierQuoteSendModalProps = {
 };
 
 const SupplierQuoteSendModal = ({
+  open = true,
+  onClose,
+  ...props
+}: SupplierQuoteSendModalProps) => (
+  <Modal
+    open={open}
+    onOpenChange={(open) => {
+      if (!open) {
+        onClose();
+      }
+    }}
+  >
+    <ModalContent>
+      <SupplierQuoteSendBody onClose={onClose} {...props} />
+    </ModalContent>
+  </Modal>
+);
+
+const SupplierQuoteSendBody = ({
   quote,
   lines,
   onClose,
   fetcher,
   externalLinkId,
   defaultCc = []
-}: SupplierQuoteSendModalProps) => {
+}: Omit<SupplierQuoteSendModalProps, "open">) => {
   const { t } = useLingui();
   const integrations = useIntegrations();
   const canEmail = integrations.has("email");
@@ -68,154 +83,123 @@ const SupplierQuoteSendModal = ({
 
   if (!canEmail) {
     return (
-      <Modal
-        open
-        onOpenChange={(open) => {
-          if (!open) {
-            onClose();
-          }
-        }}
-      >
-        <ModalContent>
-          <ModalHeader>
-            <ModalTitle>Send {quote?.supplierQuoteId}</ModalTitle>
-            <ModalDescription>
-              Copy this link to share the quote with a supplier
-            </ModalDescription>
-          </ModalHeader>
-          <ModalBody>
-            <InputGroup>
-              <Input
-                aria-label={t`Share link`}
-                value={digitalQuoteUrl}
-                isReadOnly
-              />
-              <InputRightElement>
-                <Copy text={digitalQuoteUrl} />
-              </InputRightElement>
-            </InputGroup>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" onClick={onClose}>
-              <Trans>Close</Trans>
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <>
+        <ModalHeader>
+          <ModalTitle>Send {quote?.supplierQuoteId}</ModalTitle>
+          <ModalDescription>
+            Copy this link to share the quote with a supplier
+          </ModalDescription>
+        </ModalHeader>
+        <ModalBody>
+          <InputGroup>
+            <Input
+              aria-label={t`Share link`}
+              value={digitalQuoteUrl}
+              isReadOnly
+            />
+            <InputRightElement>
+              <Copy text={digitalQuoteUrl} />
+            </InputRightElement>
+          </InputGroup>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Close</Trans>
+          </Button>
+        </ModalFooter>
+      </>
     );
   }
 
   return (
-    <Modal
-      open
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
+    <ValidatedForm
+      method="post"
+      validator={supplierQuoteFinalizeValidator}
+      action={path.to.supplierQuoteSend(quote?.id || "")}
+      onSubmit={onClose}
+      defaultValues={{
+        notification: notificationType as "Email" | "Share",
+        supplierContact: quote?.supplierContactId ?? undefined,
+        cc: defaultCc
       }}
+      fetcher={fetcher}
     >
-      <ModalContent>
-        <ValidatedForm
-          method="post"
-          validator={supplierQuoteFinalizeValidator}
-          action={path.to.supplierQuoteSend(quote?.id || "")}
-          onSubmit={onClose}
-          defaultValues={{
-            notification: notificationType as "Email" | "Share",
-            supplierContact: quote?.supplierContactId ?? undefined,
-            cc: defaultCc
-          }}
-          fetcher={fetcher}
-        >
-          <ModalHeader>
-            <ModalTitle>Send {quote?.supplierQuoteId}</ModalTitle>
-            <ModalDescription>
-              Share the supplier quote via link or email.
-            </ModalDescription>
-          </ModalHeader>
-          <ModalBody>
-            <VStack spacing={4}>
-              {canEmail && (
-                <SelectControlled
-                  label={t`Send Via`}
-                  name="notification"
-                  options={[
-                    {
-                      label: t`Share Link`,
-                      value: "Share"
-                    },
-                    {
-                      label: t`Email`,
-                      value: "Email"
-                    }
-                  ]}
-                  value={notificationType}
-                  onChange={(t) => {
-                    if (t) setNotificationType(t.value);
-                  }}
-                />
-              )}
-              {notificationType === "Share" && (
-                <VStack spacing={2} className="w-full items-start">
-                  <Label htmlFor="digitalQuoteUrl">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Share Link
-                    </span>
-                  </Label>
-                  <InputGroup>
-                    <Input
-                      id="digitalQuoteUrl"
-                      value={digitalQuoteUrl}
-                      isReadOnly
-                    />
-                    <InputRightElement>
-                      <Copy text={digitalQuoteUrl} />
-                    </InputRightElement>
-                  </InputGroup>
-                </VStack>
-              )}
-              {notificationType === "Email" && (
-                <>
-                  <SupplierContact
-                    name="supplierContact"
-                    supplier={quote?.supplierId ?? undefined}
-                    warnIfNoEmail
-                    onMissingEmailChange={setContactMissingEmail}
+      <ModalHeader>
+        <ModalTitle>Send {quote?.supplierQuoteId}</ModalTitle>
+        <ModalDescription>
+          Share the supplier quote via link or email.
+        </ModalDescription>
+      </ModalHeader>
+      <ModalBody>
+        <VStack spacing={4}>
+          {/* Share always; Email where it's set up. */}
+          <Recipients.Send
+            aria-label={t`Send the supplier quote`}
+            value={notificationType}
+            onChange={setNotificationType}
+            options={[
+              { value: "Share", label: t`Share link` },
+              ...(canEmail ? [{ value: "Email", label: t`Email` }] : [])
+            ]}
+            hasDefaultCc={defaultCc.length > 0}
+            search={{ type: "employee" }}
+            note={
+              notificationType === "Share" ? (
+                <InputGroup>
+                  <Input
+                    id="digitalQuoteUrl"
+                    aria-label={t`Share link`}
+                    value={digitalQuoteUrl}
+                    isReadOnly
                   />
-                  <EmailRecipients name="cc" label={t`CC`} type="employee" />
-                  <SupplierFilesPicker
-                    lines={lines}
-                    onLoadingChange={setFilesLoading}
-                  />
-                </>
-              )}
-            </VStack>
-          </ModalBody>
-          <ModalFooter>
-            {notificationType === "Share" ? (
-              <Button variant="secondary" onClick={onClose}>
-                <Trans>Close</Trans>
-              </Button>
-            ) : (
-              <>
-                <Button variant="secondary" onClick={onClose}>
-                  <Trans>Cancel</Trans>
-                </Button>
-                <Button
-                  type="submit"
-                  isDisabled={
-                    notificationType === "Email" &&
-                    (contactMissingEmail || filesLoading)
-                  }
-                >
-                  <Trans>Send</Trans>
-                </Button>
-              </>
-            )}
-          </ModalFooter>
-        </ValidatedForm>
-      </ModalContent>
-    </Modal>
+                  <InputRightElement>
+                    <Copy text={digitalQuoteUrl} />
+                  </InputRightElement>
+                </InputGroup>
+              ) : undefined
+            }
+            to={
+              <SupplierContact
+                name="supplierContact"
+                label=""
+                aria-label={t`To`}
+                supplier={quote?.supplierId ?? undefined}
+                warnIfNoEmail={notificationType === "Email"}
+                onMissingEmailChange={setContactMissingEmail}
+              />
+            }
+          />
+          {notificationType === "Email" && (
+            <SupplierFilesPicker
+              lines={lines}
+              onLoadingChange={setFilesLoading}
+            />
+          )}
+        </VStack>
+      </ModalBody>
+      <ModalFooter>
+        {notificationType === "Share" ? (
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Close</Trans>
+          </Button>
+        ) : (
+          <>
+            <Button variant="secondary" onClick={onClose}>
+              <Trans>Cancel</Trans>
+            </Button>
+            <Button
+              type="submit"
+              isDisabled={
+                notificationType === "Email" &&
+                (contactMissingEmail || filesLoading)
+              }
+            >
+              <Trans>Send</Trans>
+            </Button>
+          </>
+        )}
+      </ModalFooter>
+    </ValidatedForm>
   );
 };
 

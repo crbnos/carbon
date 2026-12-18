@@ -12,7 +12,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { endOfMonth, parseDate } from "@internationalized/date";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
@@ -80,7 +80,8 @@ export default function DepreciationRunsRoute() {
   const periodEnd = pickedPeriodEnd ?? nextPeriodEnd;
 
   const canCreate =
-    permissions.can("create", "accounting") && !hasDraftBlocking;
+    permissions.has({ "accounting.depreciation": "Create" }) &&
+    !hasDraftBlocking;
 
   return (
     <VStack spacing={0} className="h-full">
@@ -89,7 +90,7 @@ export default function DepreciationRunsRoute() {
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.can("create", "accounting") && (
+          permissions.has({ "accounting.depreciation": "Create" }) && (
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -119,7 +120,7 @@ export default function DepreciationRunsRoute() {
         action={path.to.newDepreciationRun}
         isOpen={confirmModal.isOpen}
         title={t`New Run`}
-        text={t`This will create a draft depreciation run for the period ending ${formatDate(periodEnd)}. All active assets will be calculated automatically.`}
+        text={t`This will create a draft depreciation run for the period ending ${formatDate(periodEnd)}. Every active asset placed in service is calculated automatically.`}
         confirmText={t`Create Run`}
         onCancel={confirmModal.onClose}
         onSubmit={() => {

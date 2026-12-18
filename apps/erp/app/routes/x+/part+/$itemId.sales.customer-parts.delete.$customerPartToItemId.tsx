@@ -3,12 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
 import {
   deleteItemCustomerPart,
@@ -17,8 +18,8 @@ import {
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    delete: "parts"
+  const { client, companyId } = await authorize(request, {
+    "parts.parts": "Full"
   });
   const { itemId, customerPartToItemId } = params;
   if (!itemId) throw notFound("itemId not found");
@@ -43,8 +44,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    delete: "parts"
+  const { client, companyId } = await authorize(request, {
+    "parts.parts": "Full"
   });
 
   const { itemId, customerPartToItemId } = params;
@@ -77,14 +78,13 @@ export default function DeleteCustomerPartRoute() {
   const { t } = useLingui();
   const { itemId, customerPartToItemId } = useParams();
   const { customerPart } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+
+  if (!itemId) throw notFound("Could not find itemId");
+  const dialog = useRouteDialog(path.to.partSales(itemId));
 
   if (!customerPart) return null;
-  if (!itemId) throw notFound("Could not find itemId");
   if (!customerPartToItemId)
     throw notFound("Could not find customerPartToItemId");
-
-  const onCancel = () => navigate(path.to.partSales(itemId));
 
   return (
     <ConfirmDelete
@@ -93,7 +93,8 @@ export default function DeleteCustomerPartRoute() {
       text={t`Are you sure you want to delete the customer part for ${
         customerPart?.customer?.name ?? ""
       }? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

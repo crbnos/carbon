@@ -2,27 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
+import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
 import { riskRegisterValidator } from "~/modules/quality/quality.models";
-import { getRisk } from "~/modules/quality/quality.service";
 import RiskRegisterForm from "~/modules/quality/ui/RiskRegister/RiskRegisterForm";
 import { getParams, path } from "~/utils/path";
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const { client } = await requirePermissions(request, {
-    view: "quality",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "quality.risks": "View" });
   const { id } = params;
   invariant(id, "id is required");
 
-  const risk = await getRisk(client, id);
+  const risk = await api.quality.getRisk({ riskId: id });
   if (risk.error || !risk.data) {
     throw new Response("Not Found", { status: 404 });
   }
@@ -36,7 +32,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { id: _, severity, likelihood, ...risk } = input.data;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.quality.updateRisk({
     ...risk,
     id: input.params.id,
@@ -54,14 +50,11 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function EditRiskRoute() {
   const { risk } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
-  const onClose = () => {
-    closeRoute();
-  };
+  const dialog = useRouteDialog();
 
   return (
     <RiskRegisterForm
-      open
+      open={dialog.open}
       // @ts-expect-error TS2322 - TODO: fix type
       initialValues={{
         ...risk,
@@ -77,7 +70,7 @@ export default function EditRiskRoute() {
         sourceId: risk.sourceId ?? undefined,
         type: risk.type ?? "Risk"
       }}
-      onClose={onClose}
+      onClose={dialog.close}
     />
   );
 }

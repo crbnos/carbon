@@ -52,8 +52,6 @@ export {
   assignStepPhases,
   buildAssemblyStepGroups,
   CURRENT_PLAN_VERSION,
-  type PlannedMotion,
-  planMotionForComponents,
   type StepPhase
 } from "./plan";
 export {
@@ -96,11 +94,7 @@ export {
   usableSubAssemblies,
   validateSubAssemblies
 } from "./subassembly";
-export {
-  motionDuration,
-  motionTravelDistance,
-  stepClipTiming
-} from "./timing";
+export { motionDuration, motionTravelDistance, stepClipTiming } from "./timing";
 export type {
   AssemblyGraph,
   AssemblyGraphNode,

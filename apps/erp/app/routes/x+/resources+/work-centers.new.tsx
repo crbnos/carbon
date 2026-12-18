@@ -2,10 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
+import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs } from "react-router";
-import { useNavigate } from "react-router";
 import { useUser } from "~/hooks";
 import {
   withoutOperatingHours,
@@ -18,7 +19,7 @@ import { path } from "~/utils/path";
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(workCenterFormValidator).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.resources.createWorkCenter({
     ...withoutOperatingHours(input.data),
     customFields: input.formData && setCustomFields(input.formData)
@@ -29,12 +30,12 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function NewWorkCenterRoute() {
-  const navigate = useNavigate();
-  const onClose = () => navigate(path.to.workCenters);
+  const dialog = useRouteDialog(path.to.workCenters);
   const { defaults } = useUser();
 
   const initialValues = {
     alwaysOn: false,
+    oneJobAtATime: false,
     defaultStandardFactor: "Minutes/Piece" as "Minutes/Piece",
     departmentId: undefined as string | undefined,
     description: "",
@@ -49,5 +50,11 @@ export default function NewWorkCenterRoute() {
     minimumBatchQuantity: undefined as number | undefined
   };
 
-  return <WorkCenterForm onClose={onClose} initialValues={initialValues} />;
+  return (
+    <WorkCenterForm
+      open={dialog.open}
+      onClose={dialog.close}
+      initialValues={initialValues}
+    />
+  );
 }

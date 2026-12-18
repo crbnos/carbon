@@ -15,6 +15,7 @@ import {
   TooltipTrigger,
   useShortcutKeys
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { AnimatePresence, motion } from "motion/react";
 import type { ComponentProps, MouseEvent, ReactNode } from "react";
@@ -37,21 +38,24 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
-import { useMesBottomBar } from "~/components/MesBottomBar";
-import type { productionEventType } from "~/services/models";
-import { productionEventValidator } from "~/services/models";
+import { useMesBottomBar } from "#/components/MesBottomBar";
+import type { OutOfOrderRefusal, productionEventType } from "#/services/models";
+import { productionEventValidator } from "#/services/models";
 import type {
   Job,
   OperationWithDetails,
   ProductionEvent
-} from "~/services/types";
-import { START_STOP_SHORTCUT } from "~/shortcuts";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { START_STOP_SHORTCUT } from "#/shortcuts";
+import { path } from "#/utils/path";
+import { useTimerGate } from "../hooks/useTimerGate";
 
-// The operation's action panel. One mounted instance, laid out by CSS: a
-// full-height dock column from lg (collapsible to an icon rail), a pinned
-// bottom action bar below it — never rendered twice, since it owns the
-// start/stop form and the modal triggers.
+/**
+ * The operation's action panel. One mounted instance, laid out by CSS: a
+ * full-height dock column from lg (collapsible to an icon rail), a pinned
+ * bottom action bar below it — never rendered twice, since it owns the
+ * start/stop form and the modal triggers.
+ */
 export function Controls({
   children,
   className,
@@ -201,7 +205,11 @@ export function WorkTypeToggle({
       value={value}
       type="single"
       aria-label={t`Time type`}
-      onValueChange={onChange}
+      onValueChange={(type) => {
+        // Clicking the selected choice again does not clear it.
+        if (!type) return;
+        onChange(type);
+      }}
       disabled={!!value && count <= 1}
       className={cn(
         "grid w-full lg:group-data-[collapsed=true]/dock:grid-cols-1",
@@ -276,8 +284,8 @@ export function StartStopButton({
   machineProductionEvent,
   isTrackedActivity,
   trackedEntityId,
-  batchId,
   startDisabled = false,
+  requirePauseReason = false,
   ...props
 }: ComponentProps<"button"> & {
   eventType: (typeof productionEventType)[number];
@@ -288,15 +296,14 @@ export function StartStopButton({
   machineProductionEvent: ProductionEvent | undefined;
   isTrackedActivity: boolean;
   trackedEntityId: string | undefined;
-  // When set, the start/stop event is tagged as part of this batch — sliced per
-  // member at batch completion, and cost posting is deferred until then.
-  batchId?: string;
   // Starting is refused (ability policy 'block'); a running timer can still
   // be paused.
   startDisabled?: boolean;
+  /** Pause opens the pause reason dialog instead of submitting. */
+  requirePauseReason?: boolean;
 }) {
   const { t } = useLingui();
-  const fetcher = useFetcher<ProductionEvent>();
+  const fetcher = useFetcher<ProductionEvent | OutOfOrderRefusal>();
   // Names the timer the button runs: "Start Labor", not just "Start".
   const workTypeLabel = {
     Setup: t`Setup`,
@@ -385,49 +392,65 @@ export function StartStopButton({
     machineProductionEvent
   ]);
 
-  return (
-    <ValidatedForm
-      id={startStopFormId}
-      action={path.to.productionEvent}
-      method="post"
-      validator={productionEventValidator}
-      defaultValues={{
-        id,
-        jobOperationId: operation.id,
-        action: isActive ? "End" : "Start",
-        type: eventType,
-        workCenterId: operation.workCenterId ?? undefined
-      }}
-      fetcher={fetcher}
-    >
-      <Hidden name="id" value={id} />
-      {isTrackedActivity && (
-        <Hidden name="trackedEntityId" value={trackedEntityId} />
-      )}
-      {batchId && <Hidden name="jobOperationBatchId" value={batchId} />}
-      <Hidden name="jobOperationId" value={operation.id} />
+  // No `exclusive`: this view runs each work type's timer on its own.
+  const fields = {
+    id,
+    ...(isTrackedActivity ? { trackedEntityId } : {}),
+    jobOperationId: operation.id,
+    action: isActive ? "End" : "Start",
+    type: eventType,
+    workCenterId: operation.workCenterId ?? undefined
+  };
+  const gate = useTimerGate({
+    fetcher,
+    fields,
+    openEventId: id,
+    requirePauseReason
+  });
 
-      <Hidden name="action" value={isActive ? "End" : "Start"} />
-      <Hidden name="type" value={eventType} />
-      <Hidden name="workCenterId" value={operation.workCenterId ?? undefined} />
-      {isActive ? (
-        <PauseButton
-          ref={startStopRef}
-          workType={workTypeLabel}
-          disabled={fetcher.state !== "idle"}
-          type="submit"
-          onClick={rememberFocus}
-        />
-      ) : (
-        <PlayButton
-          ref={startStopRef}
-          workType={workTypeLabel}
-          disabled={startDisabled || fetcher.state !== "idle"}
-          type="submit"
-          onClick={rememberFocus}
-        />
-      )}
-    </ValidatedForm>
+  return (
+    <>
+      <ValidatedForm
+        id={startStopFormId}
+        action={path.to.productionEvent}
+        method="post"
+        validator={productionEventValidator}
+        defaultValues={{
+          id,
+          jobOperationId: operation.id,
+          action: isActive ? "End" : "Start",
+          type: eventType,
+          workCenterId: operation.workCenterId ?? undefined
+        }}
+        fetcher={fetcher}
+      >
+        {Object.entries(fields).map(([name, value]) => (
+          <Hidden key={name} name={name} value={value} />
+        ))}
+        {isActive ? (
+          <PauseButton
+            ref={startStopRef}
+            workType={workTypeLabel}
+            disabled={fetcher.state !== "idle"}
+            type={gate.asksPauseReason ? "button" : "submit"}
+            onClick={(event) => {
+              rememberFocus(event);
+              gate.onPress();
+            }}
+          />
+        ) : (
+          <PlayButton
+            data-testid={getTestId("action", "operation.start")}
+            ref={startStopRef}
+            workType={workTypeLabel}
+            disabled={startDisabled || fetcher.state !== "idle"}
+            type="submit"
+            onClick={rememberFocus}
+          />
+        )}
+      </ValidatedForm>
+      {gate.dialogs}
+    </>
   );
 }
 
@@ -443,7 +466,7 @@ export const PauseButton = forwardRef<
       {...props}
       tooltip={workType ? t`Pause ${workType}` : t`Pause`}
       className={cn(
-        "group size-14 text-2xl lg:size-24 lg:text-4xl lg:tall:size-32 lg:group-data-[collapsed=true]/dock:!size-14 lg:group-data-[collapsed=true]/dock:!text-2xl shrink-0 flex flex-row items-center gap-2 justify-center bg-red-500 rounded-full shadow-lg hover:cursor-pointer hover:bg-red-600 transition-[color,background-color,transform] text-accent disabled:bg-muted disabled:text-muted-foreground/80 border-b-4 border-red-700 active:border-b-0 active:translate-y-1 disabled:bg-gray-500 disabled:hover:bg-gray-600 disabled:border-gray-700 disabled:text-white",
+        "group size-14 text-2xl lg:size-24 lg:text-4xl lg:tall:size-32 lg:group-data-[collapsed=true]/dock:!size-14 lg:group-data-[collapsed=true]/dock:!text-2xl shrink-0 flex flex-row items-center gap-2 justify-center bg-red-500 rounded-full shadow-lg hover:cursor-pointer hover:bg-red-600 transition-[color,background-color,translate] text-accent disabled:bg-muted disabled:text-muted-foreground/80 border-b-4 border-red-700 active:border-b-0 active:translate-y-1 disabled:bg-gray-500 disabled:hover:bg-gray-600 disabled:border-gray-700 disabled:text-white",
         className
       )}
     >
@@ -465,7 +488,7 @@ export const PlayButton = forwardRef<
       {...props}
       tooltip={workType ? t`Start ${workType}` : t`Start`}
       className={cn(
-        "group size-14 text-2xl lg:size-24 lg:text-4xl lg:tall:size-32 lg:group-data-[collapsed=true]/dock:!size-14 lg:group-data-[collapsed=true]/dock:!text-2xl shrink-0 flex flex-row items-center gap-2 justify-center bg-emerald-500 rounded-full shadow-lg hover:cursor-pointer hover:bg-emerald-600 transition-[color,background-color,transform] text-accent disabled:bg-muted disabled:text-muted-foreground/80 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 disabled:bg-gray-500 disabled:hover:bg-gray-600 disabled:border-gray-700 disabled:text-white",
+        "group size-14 text-2xl lg:size-24 lg:text-4xl lg:tall:size-32 lg:group-data-[collapsed=true]/dock:!size-14 lg:group-data-[collapsed=true]/dock:!text-2xl shrink-0 flex flex-row items-center gap-2 justify-center bg-emerald-500 rounded-full shadow-lg hover:cursor-pointer hover:bg-emerald-600 transition-[color,background-color,translate] text-accent disabled:bg-muted disabled:text-muted-foreground/80 border-b-4 border-emerald-700 active:border-b-0 active:translate-y-1 disabled:bg-gray-500 disabled:hover:bg-gray-600 disabled:border-gray-700 disabled:text-white",
         className
       )}
     >
@@ -520,7 +543,7 @@ export function FloatingActionMenu({ items }: { items: FABItem[] }) {
         type="button"
         onClick={toggle}
         className={cn(
-          "size-16 text-xl lg:text-lg lg:size-[8dvh] flex items-center justify-center rounded-full shadow-lg transition-[transform,background-color] duration-200 active:scale-[0.96]",
+          "size-16 text-xl lg:text-lg lg:size-[8dvh] flex items-center justify-center rounded-full shadow-lg transition-[scale,background-color] duration-200 active:scale-[0.96]",
           isOpen
             ? "bg-muted-foreground text-background"
             : "bg-accent text-accent-foreground hover:bg-accent/80"

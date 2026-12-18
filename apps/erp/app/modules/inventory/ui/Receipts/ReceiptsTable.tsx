@@ -18,6 +18,8 @@ import {
   LuCalendar,
   LuCheck,
   LuCirclePlus,
+  LuClipboardCheck,
+  LuClipboardX,
   LuClock,
   LuFileText,
   LuHash,
@@ -40,6 +42,7 @@ import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import {
+  receiptInspectionStatusType,
   receiptSourceDocumentType,
   receiptStatusType
 } from "~/modules/inventory/inventory.models";
@@ -47,6 +50,7 @@ import type { Receipt } from "~/modules/inventory/types";
 import { ReceiptStatus } from "~/modules/inventory/ui";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
+import ReceiptInspectionStatus from "./ReceiptInspectionStatus";
 
 function NewReceipt() {
   const fetcher = useFetcher();
@@ -196,6 +200,48 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
           },
           pluralHeader: t`Statuses`,
           icon: <LuClock />
+        }
+      },
+      {
+        accessorKey: "inspectionStatus",
+        header: t`Inspection`,
+        cell: (item) => (
+          <ReceiptInspectionStatus
+            status={item.getValue<
+              (typeof receiptInspectionStatusType)[number]
+            >()}
+          />
+        ),
+        meta: {
+          filter: {
+            type: "static",
+            options: receiptInspectionStatusType.map((status) => ({
+              value: status,
+              label: <ReceiptInspectionStatus status={status} showNotRequired />
+            }))
+          },
+          pluralHeader: t`Inspection Statuses`,
+          icon: <LuClipboardCheck />
+        }
+      },
+      {
+        accessorKey: "rejectedAtInspection",
+        header: t`Rejected at Inspection`,
+        cell: (item) => (
+          <Checkbox
+            aria-label={t`Rejected at Inspection`}
+            isChecked={item.getValue<boolean>()}
+          />
+        ),
+        meta: {
+          filter: {
+            type: "static",
+            options: [
+              { value: "true", label: t`Yes` },
+              { value: "false", label: t`No` }
+            ]
+          },
+          icon: <LuClipboardX />
         }
       },
       {
@@ -368,7 +414,7 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
                 ? MENU_ITEM_SHORTCUTS.view
                 : MENU_ITEM_SHORTCUTS.edit
             }
-            disabled={!permissions.can("update", "inventory")}
+            disabled={!permissions.has({ "inventory.receipts": "Edit" })}
             onClick={() => {
               navigate(
                 `${path.to.receiptDetails(row.id!)}?${params.toString()}`
@@ -381,7 +427,7 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.can("delete", "inventory") ||
+              !permissions.has({ "inventory.receipts": "Full" }) ||
               !!row.postingDate ||
               row.status === "Pending"
             }
@@ -413,11 +459,14 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
         }}
         defaultColumnVisibility={{
           createdAt: false,
+          rejectedAtInspection: false,
           createdBy: false,
           updatedAt: false,
           updatedBy: false
         }}
-        primaryAction={permissions.can("create", "inventory") && <NewReceipt />}
+        primaryAction={
+          permissions.has({ "inventory.receipts": "Create" }) && <NewReceipt />
+        }
         renderContextMenu={renderContextMenu}
         title={t`Receipts`}
         table="receipt"
@@ -431,11 +480,9 @@ const ReceiptsTable = memo((props: ReceiptsTableProps) => {
           text={`Are you sure you want to delete ${selectedReceipt.receiptId!}? This cannot be undone.`}
           onCancel={() => {
             deleteReceiptModal.onClose();
-            setSelectedReceipt(null);
           }}
           onSubmit={() => {
             deleteReceiptModal.onClose();
-            setSelectedReceipt(null);
           }}
         />
       )}

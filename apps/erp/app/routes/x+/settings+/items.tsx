@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { Hidden, Select, Submit, ValidatedForm, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -20,11 +19,10 @@ import {
   HStack,
   RecordOutlet,
   ScrollArea,
-  Switch,
   toast,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
@@ -34,15 +32,17 @@ import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import {
+  SettingToggle,
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import {
   plmReleaseControlValidator,
   settingsToggle
 } from "~/modules/settings/settings.models";
-import {
-  getCompanySettings,
-  getStrictBackflushGapCounts
-} from "~/modules/settings/settings.service";
+import { getStrictBackflushGapCounts } from "~/modules/settings/settings.service";
 import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -55,11 +55,11 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { api, companyId } = await authorize(request, {
+    "settings.items": "View"
   });
 
-  const companySettings = await getCompanySettings(client, companyId);
+  const companySettings = await api.settings.getCompanySettings({});
   if (!companySettings.data)
     throw redirect(
       path.to.settings,
@@ -108,7 +108,7 @@ const itemsSettingsForm = z.discriminatedUnion("intent", [
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(itemsSettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updateItemsSettings(input.data);
 }
 
@@ -219,138 +219,51 @@ export default function ItemsSettingsRoute() {
           <Trans>Identifiers</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Material IDs</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Generate material IDs`}
+            description={
               <Trans>
-                Generate material IDs and descriptions based on the properties
-                of the material.
+                Builds raw material IDs and descriptions from the material's
+                properties.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {companySettings.materialGeneratedIds ? (
-                    <Trans>Generated IDs are enabled</Trans>
-                  ) : (
-                    <Trans>Generated IDs are disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {companySettings.materialGeneratedIds ? (
-                    <Trans>
-                      IDs and descriptions are generated for raw materials.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to generate IDs and descriptions for raw materials.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Generated material IDs`}
-                checked={companySettings.materialGeneratedIds ?? false}
-                onCheckedChange={handleMaterialIdsToggle}
-                disabled={isToggling}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Item IDs</Trans>
-            </CardTitle>
-            <CardDescription>
+            }
+            checked={companySettings.materialGeneratedIds ?? false}
+            onCheckedChange={handleMaterialIdsToggle}
+            disabled={isToggling}
+          />
+          <SettingToggleRow
+            label={t`Allow lowercase item IDs`}
+            description={
               <Trans>
-                Control whether item IDs (parts, materials, consumables, tools,
-                and services) may contain lowercase characters.
+                Item IDs keep the casing you type. When off, they are changed to
+                uppercase.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {companySettings.allowLowercaseItemIds ? (
-                    <Trans>Lowercase item IDs are allowed</Trans>
-                  ) : (
-                    <Trans>Item IDs are forced to uppercase</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {companySettings.allowLowercaseItemIds ? (
-                    <Trans>Item IDs keep the casing you type.</Trans>
-                  ) : (
-                    <Trans>
-                      Enable to allow lowercase characters in item IDs.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Allow lowercase item IDs`}
-                checked={companySettings.allowLowercaseItemIds ?? false}
-                onCheckedChange={handleLowercaseItemIdsToggle}
-                disabled={isToggling}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            checked={companySettings.allowLowercaseItemIds ?? false}
+            onCheckedChange={handleLowercaseItemIdsToggle}
+            disabled={isToggling}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Bill of Materials</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>BoM Explorer</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Show item IDs on lines`}
+            description={
               <Trans>
-                Choose whether the bill of material explorer on items, quotes,
-                and jobs labels each line with its description or its item ID.
+                Lines in the bill of materials explorer on items, quotes and
+                jobs show their item ID and revision instead of the description.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {companySettings.showBomExplorerReadableId ? (
-                    <Trans>Lines show item IDs</Trans>
-                  ) : (
-                    <Trans>Lines show descriptions</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {companySettings.showBomExplorerReadableId ? (
-                    <Trans>Each line shows its item ID and revision.</Trans>
-                  ) : (
-                    <Trans>
-                      Enable to show the item ID and revision instead of the
-                      description.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Show item IDs on BoM Explorer lines`}
-                checked={companySettings.showBomExplorerReadableId ?? false}
-                onCheckedChange={handleBomExplorerReadableIdToggle}
-                disabled={isToggling}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            checked={companySettings.showBomExplorerReadableId ?? false}
+            onCheckedChange={handleBomExplorerReadableIdToggle}
+            disabled={isToggling}
+          />
+        </SettingToggleGroup>
 
         <Card>
           <CardHeader>
@@ -366,66 +279,27 @@ export default function ItemsSettingsRoute() {
           </CardHeader>
           <CardContent>
             <VStack spacing={4}>
-              <HStack className="justify-between items-center w-full">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    {companySettings.requireBackflushStorageUnit ? (
-                      <Trans>Strict backflush is on</Trans>
-                    ) : (
-                      <Trans>Strict backflush is off</Trans>
-                    )}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {companySettings.requireBackflushStorageUnit ? (
-                      <Trans>
-                        A method version needs a Pull From storage unit on each
-                        pulled material before it can be made active.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        A short storage unit falls back to another storage unit
-                        with stock.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  aria-label={t`Strict backflush`}
-                  checked={companySettings.requireBackflushStorageUnit ?? false}
-                  onCheckedChange={handleStrictBackflushToggle}
-                  disabled={isToggling}
-                />
-              </HStack>
-              <HStack className="justify-between items-center w-full border-t pt-4">
-                <VStack className="items-start" spacing={1}>
-                  <span className="font-medium">
-                    <Trans>Prevent negative stock</Trans>
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {!companySettings.requireBackflushStorageUnit ? (
-                      <Trans>Applies when strict backflush is on.</Trans>
-                    ) : companySettings.preventNegativeBackflush ? (
-                      <Trans>
-                        An operation or job that would take its storage unit
-                        below zero is stopped until the stock is there.
-                      </Trans>
-                    ) : (
-                      <Trans>
-                        A short storage unit goes below zero, and the operation
-                        or job still completes.
-                      </Trans>
-                    )}
-                  </span>
-                </VStack>
-                <Switch
-                  aria-label={t`Prevent negative stock`}
+              <SettingToggle
+                label={t`Use strict backflush`}
+                help={t`When on, each material is taken only from the storage unit on its line, and every pulled material needs one before a method can be made active. When off, a short storage unit falls back to another with stock.`}
+                checked={companySettings.requireBackflushStorageUnit ?? false}
+                onCheckedChange={handleStrictBackflushToggle}
+                disabled={isToggling}
+              />
+              <VStack className="w-full border-t pt-4" spacing={1}>
+                <SettingToggle
+                  label={t`Prevent negative stock`}
+                  help={t`When on, an operation or job that would take its storage unit below zero stops until the stock is there. When off, the storage unit goes below zero and the work still completes.`}
                   checked={companySettings.preventNegativeBackflush}
                   onCheckedChange={handlePreventNegativeBackflushToggle}
                   disabled={
                     isToggling || !companySettings.requireBackflushStorageUnit
                   }
                 />
-              </HStack>
+                <span className="text-sm text-muted-foreground">
+                  <Trans>Works only when strict backflush is on.</Trans>
+                </span>
+              </VStack>
               {gapsError && (
                 <p className="w-full border-t pt-4 text-sm text-destructive">
                   <Trans>
@@ -477,44 +351,17 @@ export default function ItemsSettingsRoute() {
           <Trans>Units</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Metric</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>Use metric system for default material dimensions.</Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {(companySettings as any).useMetric ? (
-                    <Trans>Metric units are enabled</Trans>
-                  ) : (
-                    <Trans>Metric units are disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {(companySettings as any).useMetric ? (
-                    <Trans>Material dimensions use metric units.</Trans>
-                  ) : (
-                    <Trans>
-                      Enable to use metric units for material dimensions.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Metric units`}
-                checked={(companySettings as any).useMetric ?? false}
-                onCheckedChange={handleMetricToggle}
-                disabled={isToggling}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Use metric units`}
+            description={
+              <Trans>New material dimensions use metric units.</Trans>
+            }
+            checked={(companySettings as any).useMetric ?? false}
+            onCheckedChange={handleMetricToggle}
+            disabled={isToggling}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Revisions</Trans>

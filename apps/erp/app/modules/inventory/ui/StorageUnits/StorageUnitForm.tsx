@@ -21,6 +21,7 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { z } from "zod";
 import { PrintButton } from "~/components";
@@ -74,8 +75,8 @@ const StorageUnitForm = ({
   const permissions = usePermissions();
   const isEditing = !!initialValues?.id;
   const isDisabled = isEditing
-    ? !permissions.can("update", "parts")
-    : !permissions.can("create", "parts");
+    ? !permissions.has({ "inventory.storageUnits": "Edit" })
+    : !permissions.has({ "inventory.storageUnits": "Create" });
 
   // Phones, edit only: a full-height sheet with Save in its header.
   const { isPhone } = useViewport();
@@ -113,6 +114,7 @@ const StorageUnitForm = ({
       >
         <ModalDrawerContent size={isPhoneEdit ? "full" : undefined}>
           <ValidatedForm
+            data-testid={getTestId("form", "storageUnit")}
             validator={storageUnitValidator}
             method="post"
             action={
@@ -200,6 +202,12 @@ const StorageUnitForm = ({
                         ? t`Already non-nettable through its parent ${sourceName}`
                         : t`MRP and picking ignore the stock in this unit and the units inside it. Use it for quarantine and hold areas.`
                   }
+                />
+                <Boolean
+                  name="kitRack"
+                  label={t`Kit rack`}
+                  bordered
+                  description={t`Holds built kits, which wait here until a station needs them. A kit rack cannot be lineside.`}
                 />
               </VStack>
             </ModalDrawerBody>

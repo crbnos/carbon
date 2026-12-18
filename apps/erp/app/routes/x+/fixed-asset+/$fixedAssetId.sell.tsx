@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { ValidatedForm, validator } from "@carbon/form";
 import {
@@ -16,15 +16,14 @@ import {
   ModalFooter,
   ModalHeader,
   ModalTitle,
-  useCloseRoute,
+  useRouteDialog,
   VStack
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
 import { Customer, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { getFixedAsset } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
 
 const sellAssetValidator = z.object({
@@ -32,14 +31,12 @@ const sellAssetValidator = z.object({
 });
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting"
-  });
+  const { api } = await authorize(request, { "accounting.assets": "View" });
 
   const { fixedAssetId } = params;
   if (!fixedAssetId) throw notFound("fixedAssetId not found");
 
-  const asset = await getFixedAsset(client, fixedAssetId, companyId);
+  const asset = await api.accounting.getFixedAsset({ id: fixedAssetId });
   if (asset.error) {
     throw redirect(
       path.to.fixedAssets,
@@ -63,7 +60,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { fixedAssetId } = input.params;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.accounting.sellFixedAsset({
     fixedAssetId,
     customerId: input.data.customerId
@@ -77,14 +74,14 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function SellFixedAssetRoute() {
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
   const permissions = usePermissions();
 
   return (
     <Modal
-      open
+      open={dialog.open}
       onOpenChange={(open) => {
-        if (!open) closeRoute();
+        if (!open) dialog.close();
       }}
     >
       <ModalContent>
@@ -99,10 +96,12 @@ export default function SellFixedAssetRoute() {
           </ModalBody>
           <ModalFooter>
             <HStack>
-              <Submit isDisabled={!permissions.can("create", "sales")}>
+              <Submit
+                isDisabled={!permissions.has({ "sales.salesOrders": "Create" })}
+              >
                 Create Sales Order
               </Submit>
-              <Button size="md" variant="solid" onClick={() => closeRoute()}>
+              <Button size="md" variant="solid" onClick={dialog.close}>
                 Cancel
               </Button>
             </HStack>

@@ -20,10 +20,13 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { OeeProviderUnavailableError } from "@carbon/ee/oee";
 import { getOeeProvider, postEndedMachineEvents } from "@carbon/ee/oee.server";
+import { getLogger } from "@carbon/logger";
 import { parseAbsolute } from "@internationalized/date";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 import { syncOeeDevice } from "./oee-sync-device";
+
+const logger = getLogger("jobs", "oee-sync");
 
 const MAX_ERROR_LENGTH = 500;
 
@@ -40,7 +43,7 @@ const COMPANY_CONCURRENCY = {
 
 type Recheck = { externalDeviceId: string; at: string };
 
-async function syncDevices({
+export async function syncDevices({
   companyId,
   integrationId,
   externalDeviceId
@@ -110,10 +113,12 @@ async function syncDevices({
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.error(
-        `[OEE SYNC] ${companyId}/${integrationId}: device ${device.id} failed`,
+      logger.error("OEE device sync failed", {
+        companyId,
+        integrationId,
+        deviceId: device.id,
         error
-      );
+      });
       failed.push(device.id);
       await db
         .updateTable("workCenterDevice")
@@ -122,10 +127,11 @@ async function syncDevices({
         .where("companyId", "=", companyId)
         .execute()
         .catch((writeError) =>
-          console.error(
-            `[OEE SYNC] ${companyId}: could not record the error on ${device.id}`,
-            writeError
-          )
+          logger.error("Could not record the OEE device sync error", {
+            companyId,
+            deviceId: device.id,
+            error: writeError
+          })
         );
       // The provider is down: every other device would fail the same way.
       if (error instanceof OeeProviderUnavailableError) {
@@ -175,9 +181,9 @@ export const oeeSyncFunction = inngest.createFunction(
     singleton: {
       key: "event.data.companyId + '-' + event.data.integrationId",
       mode: "skip"
-    }
+    },
+    triggers: { event: "carbon/oee-sync" }
   },
-  { event: "carbon/oee-sync" },
   async ({ event, step }) => {
     const { companyId, integrationId } = event.data as {
       companyId: string;
@@ -203,9 +209,9 @@ export const oeeDeviceSyncFunction = inngest.createFunction(
     retries: 2,
     // No `debounce`: the local Inngest dev server cannot run it. Each run reads
     // only what its device's cursor has not seen, so a repeat costs one read.
-    concurrency: [COMPANY_CONCURRENCY]
+    concurrency: [COMPANY_CONCURRENCY],
+    triggers: { event: "carbon/oee-device-sync" }
   },
-  { event: "carbon/oee-device-sync" },
   async ({ event, step }) => {
     const { companyId, integrationId, externalDeviceId } = event.data as {
       companyId: string;

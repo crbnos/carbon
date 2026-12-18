@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { dataOrThrow, respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { getCompanyTimeZone } from "@carbon/database";
@@ -12,16 +12,15 @@ import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import {
   canApproveRequest,
   canCancelRequest,
+  getAdminApprovers,
   getLatestApprovalRequestForDocument
 } from "@carbon/ee/approvals.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
-import {
-  getPreferenceHeaders,
-  isOwnSignaturePath,
-  redirect
-} from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
+import { isOwnSignaturePath } from "@carbon/utils/signature";
 import { msg } from "@lingui/core/macro";
 import type { FileObject } from "@supabase/storage-js";
 import type {
@@ -35,21 +34,20 @@ import { getCurrencyByCode } from "~/modules/accounting/accounting.service";
 import { purchaseOrderApprovalValidator } from "~/modules/purchasing/purchasing.models";
 import {
   getDefaultAttachmentsForPO,
-  getPurchaseOrder,
+  getPendingPurchaseOrderForceDeleteRequest,
   getPurchaseOrderApproval,
-  getPurchaseOrderDelivery,
-  getPurchaseOrderLines,
-  getSupplier,
-  getSupplierInteraction,
   getSupplierInteractionDocuments,
   withoutStoredPurchaseOrderPdfs
 } from "~/modules/purchasing/purchasing.service";
 import {
   PurchaseOrderExplorer,
+  PurchaseOrderForceDeleteBanner,
   PurchaseOrderHeader,
   PurchaseOrderProperties
 } from "~/modules/purchasing/ui/PurchaseOrder";
 import { getCompanySettings } from "~/modules/settings/settings.service";
+import { forceDeleteApproval } from "~/modules/shared/shared.models";
+import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
@@ -81,8 +79,7 @@ export const handle: Handle = {
   breadcrumb: detailBreadcrumb(
     { breadcrumb: msg`Orders`, to: path.to.purchaseOrders },
     (data) => data?.purchaseOrder?.purchaseOrderId
-  ),
-  module: "purchasing"
+  )
 };
 
 export async function action(args: ActionFunctionArgs) {
@@ -91,11 +88,10 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { orderId } = input.params;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.purchasing.decidePurchaseOrderApproval({
     ...input.data,
-    purchaseOrderId: orderId,
-    locale: getPreferenceHeaders(args.request).locale
+    purchaseOrderId: orderId
   });
   // A rejection whose approved version could not be put back still stands;
   // it is flashed as a failure so the approver sees the order needs fixing.
@@ -103,7 +99,7 @@ export async function action(args: ActionFunctionArgs) {
   return respond(
     args.request,
     warning ? { error: { message: warning } } : result
-  ).redirect(path.to.purchaseOrder(orderId), {
+  ).redirect(path.to.purchaseOrderDetails(orderId), {
     message: `Approval request ${input.data.decision.toLowerCase()} successfully`
   });
 }
@@ -123,19 +119,19 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(getPurchaseOrderDisplayId(data?.purchaseOrder), "Purchase Order");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, userId } =
-    await requirePermissions(request, {
-      view: "purchasing",
-      bypassRls: true
-    });
+  const { client, companyId, companyGroupId, userId, api } = await authorize(
+    request,
+    { "purchasing.purchaseOrders": "View" },
+    { bypassRls: true }
+  );
 
   const { orderId } = params;
   if (!orderId) throw new Error("Could not find orderId");
 
   const [purchaseOrder, lines, purchaseOrderDelivery] = await Promise.all([
-    getPurchaseOrder(client, orderId),
-    getPurchaseOrderLines(client, orderId),
-    getPurchaseOrderDelivery(client, orderId)
+    api.purchasing.getPurchaseOrder({ purchaseOrderId: orderId }),
+    api.purchasing.getPurchaseOrderLines({ purchaseOrderId: orderId }),
+    api.purchasing.getPurchaseOrderDelivery({ purchaseOrderId: orderId })
   ]);
 
   if (purchaseOrder.data?.companyId !== companyId) {
@@ -163,18 +159,32 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const serviceRole = getCarbonServiceRole();
+  // The tax a new line takes: the supplier's code (or bare percent), on the
+  // order's date.
+  const taxDate =
+    purchaseOrder.data?.orderDate ??
+    datetime.today(await getCompanyTimeZone(client, companyId)).toString();
+  const db = getDatabaseClient();
   const [
     supplier,
     interaction,
     approvalRequest,
     companySettings,
     approval,
-    currency
+    currency,
+    adminApprovers,
+    forceDeleteRequest,
+    forceDeleteReceipts,
+    resolvedTax
   ] = await Promise.all([
     purchaseOrder.data?.supplierId
-      ? getSupplier(client, purchaseOrder.data.supplierId)
+      ? api.purchasing.getSupplier({
+          supplierId: purchaseOrder.data.supplierId
+        })
       : null,
-    getSupplierInteraction(client, purchaseOrder.data.supplierInteractionId),
+    api.purchasing.getSupplierInteraction({
+      opportunityId: purchaseOrder.data.supplierInteractionId
+    }),
     // Only fetch approval request if status is "Needs Approval"
     purchaseOrder.data?.status === "Needs Approval"
       ? getLatestApprovalRequestForDocument(
@@ -198,7 +208,25 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           companyGroupId,
           purchaseOrder.data.currencyCode
         )
-      : null
+      : null,
+    // The Admin force-delete override (`$orderId.force-delete.tsx`).
+    getAdminApprovers(serviceRole, companyId, userId).catch(() => ({
+      isAdmin: false,
+      names: new Map<string, string>()
+    })),
+    getPendingPurchaseOrderForceDeleteRequest(db, {
+      companyId,
+      purchaseOrderId: orderId
+    }),
+    // The receipts a force delete reverses, named in its modal and banner.
+    api.purchasing.getPurchaseOrderForceDeleteReceipts({
+      purchaseOrderId: orderId
+    }),
+    api.accounting.resolveLineTaxes({
+      source: "purchase",
+      supplierId: purchaseOrder.data?.supplierId,
+      date: taxDate
+    })
   ]);
 
   const defaultCc = supplier?.data?.defaultCc?.length
@@ -325,8 +353,22 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     approvalNeedsSignature,
     canReopen,
     canDelete,
+    isAdmin: adminApprovers.isAdmin,
+    forceDeleteApproval: forceDeleteApproval(
+      adminApprovers.names,
+      forceDeleteRequest?.requestedBy ?? userId,
+      userId,
+      forceDeleteRequest?.approverId
+    ),
+    forceDeleteRequest,
+    // A failed read must not show an Admin "no receipts to reverse".
+    forceDeleteReceipts: dataOrThrow(forceDeleteReceipts).map(
+      (receipt) => receipt.readableId
+    ),
     defaultCc,
-    resolvedAttachments
+    resolvedAttachments,
+    resolvedTax: resolvedTax.data,
+    taxDate
   };
 }
 
@@ -346,6 +388,7 @@ export default function PurchaseOrderRoute() {
               content={
                 <div className="bg-card h-[calc(100dvh-var(--topbar-height)-var(--header-height)-var(--content-inset))] overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-accent w-full">
                   <VStack spacing={4} className="p-4">
+                    <PurchaseOrderForceDeleteBanner />
                     <RecordOutlet />
                   </VStack>
                 </div>

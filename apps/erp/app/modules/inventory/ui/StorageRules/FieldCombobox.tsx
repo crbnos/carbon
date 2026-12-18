@@ -24,10 +24,12 @@ import {
 import {
   FIELD_REGISTRY,
   type FieldDef,
-  getFieldDef,
+  getFieldDef
+} from "@carbon/utils/field-registry";
+import {
   getFieldsForTargetTypeAndSurfaces,
   type TransactionSurface
-} from "@carbon/utils";
+} from "@carbon/utils/rules";
 import { useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import {

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import {
   getEntityAuditLog,
   isAuditLogEnabled,
@@ -19,8 +19,8 @@ const DOWNLOAD_PAGE_SIZE = 500;
 const DOWNLOAD_MAX_ENTRIES = 10_000;
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { client, companyId } = await authorize(request, {
+    "settings.auditLogs": "View"
   });
 
   const url = new URL(request.url);
@@ -36,7 +36,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     );
   }
 
-  // Check if audit log is enabled for this company
   try {
     const enabled = await isAuditLogEnabled(client, companyId);
     if (!enabled) {
@@ -47,15 +46,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
     // are captured for companies that enabled audit logging before they existed.
     try {
       await syncAuditSubscriptions(client, companyId);
-    } catch {
+    } catch (error) {
       // Non-critical: return whatever history already exists.
+      logger.warning("Failed to sync audit log subscriptions", { error });
     }
   } catch {
     // Table might not exist yet
     return Response.json({ entries: [] });
   }
 
-  // Get audit log entries for this entity
   try {
     if (!all) {
       const entries = await getEntityAuditLog(

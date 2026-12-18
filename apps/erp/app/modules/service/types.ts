@@ -36,9 +36,10 @@ export type ServiceJob = NonNullable<
   Awaited<ReturnType<typeof getServiceJobs>>["data"]
 >[number];
 
+/** A job as `getServiceJob` (the service function) returns it. */
 export type ServiceJobDetail = NonNullable<
   Awaited<ReturnType<typeof getServiceJob>>["data"]
->;
+> & { rentalAgreement: { id: string; rentalAgreementId: string } | null };
 
 export type ServiceJobTime = NonNullable<
   Awaited<ReturnType<typeof getServiceJobTime>>["data"]

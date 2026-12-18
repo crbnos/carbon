@@ -3,29 +3,24 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { Confirm } from "~/components/Modals";
-import {
-  getProcess,
-  processDeactivate
-} from "~/modules/resources/resources.service";
+import { processDeactivate } from "~/modules/resources/resources.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "resources",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "resources.processes": "View" });
 
   const { processId } = params;
   if (!processId) throw notFound("processId not found");
 
-  const process = await getProcess(client, processId);
+  const process = await api.resources.getProcess({ processId });
   if (process.error) {
     throw redirect(
       path.to.processes,
@@ -39,8 +34,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "resources"
+  const { client } = await authorize(request, {
+    "resources.processes": "Full"
   });
 
   const { processId } = params;
@@ -74,13 +69,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function DeactivateProcessRoute() {
   const { processId } = useParams();
   const { process } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.processes);
   const { t } = useLingui();
 
   if (!process) return null;
   if (!processId) throw new Error("processId is not found");
 
-  const onCancel = () => navigate(path.to.processes);
   const name = process.name;
   return (
     <Confirm
@@ -88,9 +82,9 @@ export default function DeactivateProcessRoute() {
       title={t`Deactivate ${name}`}
       text={t`Are you sure you want to deactivate the process: ${name}? It will no longer appear in dropdowns.`}
       confirmText={t`Deactivate`}
-      isOpen={true}
-      onCancel={onCancel}
-      onSubmit={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
+      onSubmit={dialog.close}
     />
   );
 }

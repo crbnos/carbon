@@ -3,14 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { classify } from "@carbon/database/database-error";
 import type { RealtimeTable } from "@carbon/database/realtime-tables";
 import { getLogger } from "@carbon/logger";
 import { useCarbon } from "@carbon/react";
-import { chunkArray } from "@carbon/utils";
+import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import {
+  CATCH_UP_RETRY_MS,
   type Cursor,
   expiredStoredKeys,
   type LoggedChanges,
@@ -21,7 +23,8 @@ import {
   storedAtKey,
   storedListKey,
   storedListKeys,
-  upsertRows
+  upsertRows,
+  withRetries
 } from "./liveList";
 import type { BroadcastChange } from "./useRealtime";
 import { useTableChanges } from "./useRealtime";
@@ -99,8 +102,6 @@ const BACKGROUND_CHECK_MS = 60 * 60 * 1000;
 
 const forget = (idb: LiveListStorage, key: string) =>
   Promise.all([idb.removeItem(key), idb.removeItem(storedAtKey(key))]);
-// What Postgres answers when `table_changes_since` refuses the caller.
-const NOT_A_MEMBER = "42501";
 
 // A copy written before lists had a cursor is a bare array (or carries a
 // checksum instead): its rows are still good to show, with no cursor.
@@ -248,7 +249,7 @@ export function LiveLists({
         // An absolute instant, only ever compared with another one.
         await idb.setItem(storedAtKey(key), Date.now());
       } catch (error) {
-        logger.warn("live list not stored", { list: list.name, error });
+        logger.warning("live list not stored", { list: list.name, error });
       }
     },
     [queryClient, storage, companyId, userId]
@@ -302,10 +303,11 @@ export function LiveLists({
         p_epoch: since?.epoch,
         p_at: since?.at
       });
-      if (error?.code === NOT_A_MEMBER) {
+      // `table_changes_since` refused the caller.
+      if (classify(error)?.kind === "forbidden") {
         // The user left this company while the page was open: nothing of its
         // lists stays in memory or on the device.
-        logger.warn("live lists dropped: no longer a member", { companyId });
+        logger.warning("live lists dropped: no longer a member", { companyId });
         // Memory first, and without storage: a blocked or failing IndexedDB
         // must not leave the company's rows on the page.
         for (const list of lists) {
@@ -320,7 +322,7 @@ export function LiveLists({
             )
           );
         } catch (error) {
-          logger.warn("stored live lists not removed", { companyId, error });
+          logger.warning("stored live lists not removed", { companyId, error });
         }
         return;
       }
@@ -401,6 +403,31 @@ export function LiveLists({
     [lists, userId, companyId]
   );
 
+  // True while the last catch-up failed every try: the lists may miss rows.
+  const behind = useRef(false);
+  // A failed request (a server blip) is tried again in a few seconds, not at
+  // the hourly check: until then a picker lacks every row added elsewhere.
+  const catchUp = useCallback(
+    async (stopped: () => boolean) => {
+      try {
+        await withRetries(() => sync(lists), {
+          delays: CATCH_UP_RETRY_MS,
+          stopped,
+          onRetry: (attempt, error) =>
+            logger.warning("live list catch-up failed; trying again", {
+              attempt,
+              error
+            })
+        });
+        behind.current = false;
+      } catch (error) {
+        behind.current = true;
+        throw error;
+      }
+    },
+    [lists, sync]
+  );
+
   // Cold load: IndexedDB first so pickers have options at once, then the log.
   useEffect(() => {
     let cancelled = false;
@@ -426,10 +453,10 @@ export function LiveLists({
           })
         );
       } catch (error) {
-        logger.warn("stored live lists not read", { error });
+        logger.warning("stored live lists not read", { error });
       }
       if (cancelled || !ready) return;
-      await sync(lists);
+      await catchUp(() => cancelled || active.current !== companyId);
     })().catch((error) => logger.error("live list load failed", { error }));
     return () => {
       cancelled = true;
@@ -442,7 +469,7 @@ export function LiveLists({
     storage,
     queryClient,
     rowsOf,
-    sync,
+    catchUp,
     prune
   ]);
 
@@ -458,15 +485,36 @@ export function LiveLists({
         try {
           await prune(await storage());
         } catch (error) {
-          logger.warn("stored live lists not pruned", { error });
+          logger.warning("stored live lists not pruned", { error });
         }
         if (document.visibilityState === "visible") await sync(lists);
       })().catch((error) =>
-        logger.warn("live list background check failed", { error })
+        logger.warning("live list background check failed", { error })
       );
     }, BACKGROUND_CHECK_MS);
     return () => clearInterval(timer);
   }, [ready, lists, storage, sync, prune]);
+
+  // A catch-up that failed every try runs again when the network or the tab
+  // comes back, not an hour later.
+  useEffect(() => {
+    if (!ready) return;
+    const companyAtStart = companyId;
+    const tryAgain = () => {
+      if (!behind.current || document.visibilityState !== "visible") return;
+      // One run at a time: a failed run sets it again.
+      behind.current = false;
+      catchUp(() => active.current !== companyAtStart).catch((error) =>
+        logger.error("live list catch-up failed", { error })
+      );
+    };
+    window.addEventListener("online", tryAgain);
+    document.addEventListener("visibilitychange", tryAgain);
+    return () => {
+      window.removeEventListener("online", tryAgain);
+      document.removeEventListener("visibilitychange", tryAgain);
+    };
+  }, [ready, companyId, catchUp]);
 
   // Every (list, table) pair has its own topic, and so its own channel.
   const topicCount = lists.reduce(

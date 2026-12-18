@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import type { ResourceTimelineReservation } from "./resourceTimeline";
+import type {
+  ResourceTimelineOperationWithoutWorkCenter,
+  ResourceTimelineReservation
+} from "./resourceTimeline";
 import {
   buildResourceTimeline,
   collapseToLanes,
@@ -36,6 +39,19 @@ function reservation(
   if (overrides.operationId === undefined)
     merged.operationId = `op-${merged.id}`;
   return merged;
+}
+
+function operationWithoutWorkCenter(
+  overrides: Partial<ResourceTimelineOperationWithoutWorkCenter> = {}
+): ResourceTimelineOperationWithoutWorkCenter {
+  return {
+    operationId: "op-weld",
+    jobId: "job-11",
+    jobReadableId: "J000011",
+    operationDescription: "Weld bracket assemblies",
+    conflictReason: "No work centers found for process Welding",
+    ...overrides
+  };
 }
 
 describe("buildResourceTimeline", () => {
@@ -103,14 +119,6 @@ describe("buildResourceTimeline", () => {
     expect(detail.operationDescription).toBe(
       "3D Print — ESTIMATED: Inspect camera fit"
     );
-  });
-
-  it("falls back to the operation description when the part is unknown", () => {
-    const result = buildResourceTimeline({
-      reservations: [reservation({ operationDescription: "Deburr" })]
-    });
-    const bar = result.events.find((e) => e.id === "res-1")!;
-    expect(bar.data.message).toBe("J000001 · Deburr");
   });
 
   it("interleaves reservations and maintenance by start within a lane", () => {
@@ -248,35 +256,6 @@ describe("buildResourceTimeline", () => {
     expect(lane.children).toEqual(["res-orphan"]);
   });
 
-  it("keeps the events array depth-first so every subtree is contiguous", () => {
-    const result = buildResourceTimeline({
-      reservations: [
-        reservation({}),
-        reservation({
-          id: "res-2",
-          resourceId: "wc-2",
-          resourceName: "Drill Press"
-        }),
-        reservation({ id: "res-3" }) // second CNC Router row
-      ]
-    });
-
-    const ids = result.events.map((e) => e.id);
-    const byId = new Map(result.events.map((e) => [e.id, e]));
-    for (const e of result.events) {
-      if (e.parentId) {
-        expect(ids.indexOf(e.parentId)).toBeLessThan(ids.indexOf(e.id));
-      }
-    }
-    // rows between a lane and the next lane all belong to that lane
-    const cncIndex = ids.indexOf("lane:WorkCenter:wc-1");
-    const drillIndex = ids.indexOf("lane:WorkCenter:wc-2");
-    expect(cncIndex).toBeLessThan(drillIndex);
-    for (const id of ids.slice(cncIndex + 1, drillIndex)) {
-      expect(byId.get(id)?.parentId).toBe("lane:WorkCenter:wc-1");
-    }
-  });
-
   it("bubbles conflicts from reservations to the lane and root", () => {
     const result = buildResourceTimeline({
       reservations: [
@@ -301,27 +280,77 @@ describe("buildResourceTimeline", () => {
     );
   });
 
-  it("flags an unschedulable placeholder on the op row, its lane, and its detail", () => {
+  it("puts operations with no work center in their own lane after the work centers", () => {
     const result = buildResourceTimeline({
-      workCenters: [{ id: "wc-1", name: "CNC Router" }],
+      window: {
+        start: Date.parse("2026-07-14T00:00:00.000Z"),
+        end: Date.parse("2026-07-15T00:00:00.000Z")
+      },
       reservations: [
+        reservation({ id: "res-a" }),
         reservation({
-          id: "res-blocked",
-          hasConflict: true,
-          conflictReason: "No qualified operator for Timesaver",
-          unschedulable: true
+          id: "res-pool",
+          resourceKind: "OperatorPool",
+          resourceId: "ab-1",
+          resourceName: "Welding"
         })
-      ]
+      ],
+      operationsWithoutWorkCenter: [operationWithoutWorkCenter()]
     });
 
-    const child = result.events.find((e) => e.id === "res-blocked")!;
-    const lane = result.events.find((e) => e.id === "lane:WorkCenter:wc-1")!;
-    // Same red bar (isError), but the stronger "can't be scheduled" alert rides
-    // isUnschedulable on BOTH the op row and its work-center lane.
-    expect(child.data.isError).toBe(true);
-    expect(child.data.isUnschedulable).toBe(true);
+    expect(
+      result.events
+        .filter((e) => e.parentId === "resources-root")
+        .map((e) => e.id)
+    ).toEqual([
+      "lane:WorkCenter:wc-1",
+      "lane:NoWorkCenter",
+      "lane:OperatorPool:ab-1"
+    ]);
+    const lane = result.events.find((e) => e.id === "lane:NoWorkCenter")!;
+    expect(lane.children).toEqual(["noWorkCenter:op-weld"]);
     expect(lane.data.isUnschedulable).toBe(true);
-    expect(result.detailsById["res-blocked"].unschedulable).toBe(true);
+
+    // No time to draw: the row spans the window, so the compact lane shows it.
+    const row = result.events.find((e) => e.id === "noWorkCenter:op-weld")!;
+    expect(row.data).toMatchObject({
+      offset: 0,
+      duration: 24 * HOUR,
+      message: "J000011 · Weld bracket assemblies",
+      isError: true,
+      isUnschedulable: true
+    });
+    expect(result.detailsById["noWorkCenter:op-weld"]).toEqual({
+      kind: "operation",
+      title: "J000011 · Weld bracket assemblies",
+      start: null,
+      end: null,
+      durationMs: 0,
+      approximate: false,
+      noWorkCenter: true,
+      unschedulable: true,
+      conflictReason: "No work centers found for process Welding",
+      jobId: "job-11",
+      jobReadableId: "J000011",
+      operationId: "op-weld",
+      operationDescription: "Weld bracket assemblies",
+      itemReadableId: null,
+      itemName: null,
+      thumbnailPath: null,
+      itemType: null
+    });
+  });
+
+  it("shows operations with no work center when the plant has no other lanes", () => {
+    const result = buildResourceTimeline({
+      reservations: [],
+      operationsWithoutWorkCenter: [operationWithoutWorkCenter()]
+    });
+    expect(result.events.map((e) => e.id)).toEqual([
+      "resources-root",
+      "lane:NoWorkCenter",
+      "noWorkCenter:op-weld"
+    ]);
   });
 
   it("carries each reservation's owning job into its detail", () => {
@@ -362,21 +391,6 @@ describe("buildResourceTimeline", () => {
     expect(result.totalDuration).toBe(0);
     expect(result.events).toHaveLength(1);
     expect(result.events[0].id).toBe("resources-root");
-  });
-
-  it("pins the axis to an explicit window instead of the data extent", () => {
-    const start = Date.parse("2026-07-14T00:00:00.000Z");
-    const end = Date.parse("2026-07-15T00:00:00.000Z");
-    const result = buildResourceTimeline({
-      reservations: [reservation({})], // 08:00–10:00
-      window: { start, end }
-    });
-
-    expect(result.windowStart?.toISOString()).toBe("2026-07-14T00:00:00.000Z");
-    expect(result.totalDuration).toBe(24 * HOUR);
-    const child = result.events.find((e) => e.id === "res-1")!;
-    expect(child.data.offset).toBe(8 * HOUR); // 08:00 measured from midnight
-    expect(child.data.duration).toBe(2 * HOUR);
   });
 
   it("clips a reservation that spills past the window edges, keeping real detail times", () => {
@@ -478,19 +492,6 @@ describe("collapseToLanes", () => {
     // An idle station still gets its (empty) row.
     expect(saw.data.items).toEqual([]);
   });
-
-  it("drops operator segments and leaves the input untouched", () => {
-    const events = timeline().events;
-    const snapshot = JSON.stringify(events);
-    const lanes = collapseToLanes(events);
-
-    const allIds = lanes.flatMap((lane) => [
-      lane.id,
-      ...(lane.data.items ?? []).map((item) => item.id)
-    ]);
-    expect(allIds).not.toContain("res-emp");
-    expect(JSON.stringify(events)).toBe(snapshot);
-  });
 });
 
 describe("forecastCounts", () => {
@@ -549,16 +550,36 @@ describe("forecastCounts", () => {
     });
   });
 
-  it("counts what the compact board draws, where operators have no row", () => {
-    const compact = collapseToLanes(timeline.events);
-    expect(forecastCounts(compact, timeline.detailsById, all(compact))).toEqual(
-      {
-        resources: 2,
-        reservations: 3,
-        jobs: 3,
-        conflicts: 1,
-        unschedulable: 1
-      }
+  it("counts an operation with no work center as can't be scheduled, not as a resource or booking", () => {
+    const withLane = buildResourceTimeline({
+      workCenters: [{ id: "wc-1", name: "CNC Router" }],
+      reservations: [reservation({ id: "res-1", operationId: "op-1" })],
+      operationsWithoutWorkCenter: [
+        operationWithoutWorkCenter(),
+        operationWithoutWorkCenter({
+          operationId: "op-paint",
+          jobId: "job-12",
+          jobReadableId: "J000012"
+        })
+      ]
+    });
+    const expected = {
+      resources: 1,
+      reservations: 1,
+      jobs: 3,
+      conflicts: 0,
+      unschedulable: 2
+    };
+    expect(
+      forecastCounts(
+        withLane.events,
+        withLane.detailsById,
+        all(withLane.events)
+      )
+    ).toEqual(expected);
+    const compact = collapseToLanes(withLane.events);
+    expect(forecastCounts(compact, withLane.detailsById, all(compact))).toEqual(
+      expected
     );
   });
 

@@ -9,15 +9,24 @@ import {
   toleranceLimits,
   valuateMeasurement
 } from "@carbon/database/inspection-verdict";
+import { getLogger } from "@carbon/logger";
+import type {
+  InspectionParameter,
+  InspectionPlanTab,
+  JSONContent
+} from "@carbon/react";
 import {
   Badge,
   cn,
   IconButton,
+  InspectionPlanInstructions,
+  InspectionPlanParameters,
+  InspectionPlanTabs,
   ToggleGroup,
   ToggleGroupItem,
   toast
 } from "@carbon/react";
-import type { InspectionGridLayout } from "@carbon/utils";
+import type { InspectionGridLayout } from "@carbon/utils/inspection-entry";
 import {
   compareSamplesByCreation,
   defaultInspectionGridLayout,
@@ -33,7 +42,7 @@ import {
   passAllTargets,
   placeSamples,
   planPaste
-} from "@carbon/utils";
+} from "@carbon/utils/inspection-entry";
 import { useLingui } from "@lingui/react/macro";
 import type { MutableRefObject, ReactNode } from "react";
 import {
@@ -56,13 +65,18 @@ import type {
   InspectionMeasurement,
   InspectionSample,
   InspectionSamplingPlan
-} from "~/services/types";
-import { path } from "~/utils/path";
+} from "#/services/types";
+import { path } from "#/utils/path";
 import InspectionGaugePicker from "./InspectionGaugePicker";
+import { FAIL_TONE, PASS_TONE } from "./PassFail";
 
-// A cell save's response payload (the measurement action returns it so the
-// matrix can update without a revalidation roundtrip). Same contract as the
-// ERP quality module's InspectionMeasurementGrid.
+const logger = getLogger("mes", "inspection");
+
+/**
+ * A cell save's response payload (the measurement action returns it so the
+ * matrix can update without a revalidation roundtrip). Same contract as the
+ * ERP quality module's InspectionMeasurementGrid.
+ */
 export type MeasurementSaveResult = {
   sampleId: string;
   measurementId: string;
@@ -76,9 +90,11 @@ export type MeasurementSaveResult = {
 
 type Verdict = "Pending" | "Passed" | "Failed";
 
-// Synthetic feature id for the single pass/fail row shown when the lot has no
-// inspection document. Its cells write the sample's status directly (via the
-// sample route) rather than a per-feature measurement.
+/**
+ * Synthetic feature id for the single pass/fail row shown when the lot has no
+ * inspection document. Its cells write the sample's status directly (via the
+ * sample route) rather than a per-feature measurement.
+ */
 export const OVERALL_ROW_ID = "__overall__";
 
 // Mirrors RECENT_INSPECTION_GAUGE_LIMIT in packages/database/src/quality.ts
@@ -129,6 +145,13 @@ type InspectionMeasurementMatrixProps = {
   onMeasurementSaved: (result: MeasurementSaveResult) => void;
   // Buttons for the toolbar's end: the drawing and collapse toggles.
   toolbarActions?: ReactNode;
+  // The plan's parameters (setup to read before measuring), on a Parameters
+  // tab beside the characteristics. Passed only when the lot has a plan, so
+  // the tab is always there to find, empty or not.
+  parameters?: InspectionParameter[];
+  // The plan's work instructions, on an Instructions tab. Passed with
+  // `parameters`, only when the lot has a plan.
+  workInstruction?: JSONContent | null;
   // Matrix position -> sample id, owned by the view so it survives a remount
   // (Hide / Show drawing). A save still running in the old matrix writes
   // here, so the new matrix's next save reuses that sample.
@@ -152,7 +175,7 @@ function verdictFill(status: string | undefined) {
 // large batches. Implements the same per-cell quiet POST contract as the ERP
 // grid (measurement route for feature cells, sample route for the "Overall
 // result" row) with plain touch-sized cells instead of the ERP Table.
-// Spec: .ai/specs/2026-11-05-inspection-entry-ergonomics.md.
+// Spec: .ai/specs/implemented/2026-11-05-inspection-entry-ergonomics.md.
 const InspectionMeasurementMatrix = ({
   inspectionId,
   isReadOnly,
@@ -170,9 +193,12 @@ const InspectionMeasurementMatrix = ({
   onActiveFeatureChange,
   onMeasurementSaved,
   toolbarActions,
+  parameters,
+  workInstruction,
   placementRef,
   onBusyChange
 }: InspectionMeasurementMatrixProps) => {
+  const [tab, setTab] = useState<InspectionPlanTab>("characteristics");
   const { t } = useLingui();
 
   // The matrix ignores plan rows whose live feature was deleted from the document.
@@ -258,6 +284,14 @@ const InspectionMeasurementMatrix = ({
     () => new Map(samples.map((sample) => [sample.id, sample])),
     [samples]
   );
+  // The position each anonymous sample was first saved at, so every page agrees.
+  const storedPositions = useMemo(() => {
+    const stored = new Map<string, number>();
+    for (const sample of samples) {
+      if (sample.position != null) stored.set(sample.id, sample.position);
+    }
+    return stored;
+  }, [samples]);
 
   // Matrix position (column by characteristic, row by part) -> sample id. A
   // sample keeps its position across reloads (`placeSamples`); a position no
@@ -271,7 +305,7 @@ const InspectionMeasurementMatrix = ({
     const placed = placeSamples(
       sampleIdRef.current,
       samples.map((sample) => sample.id),
-      { dropMissing: isSerial }
+      { dropMissing: isSerial, stored: storedPositions }
     );
     sampleIdRef.current = placed;
     return placed;
@@ -281,12 +315,15 @@ const InspectionMeasurementMatrix = ({
       const next = placeSamples(
         prev,
         samples.map((sample) => sample.id),
-        { dropMissing: isSerial }
+        {
+          dropMissing: isSerial,
+          stored: storedPositions
+        }
       );
       sampleIdRef.current = next;
       return next;
     });
-  }, [samples, sampleIdRef, isSerial]);
+  }, [samples, storedPositions, sampleIdRef, isSerial]);
   const sampleAt = useCallback(
     (sampleIndex: number) => {
       const id = sampleIdByColumn[sampleIndex];
@@ -436,6 +473,7 @@ const InspectionMeasurementMatrix = ({
       formData.set("inspectionId", inspectionId);
       const sampleId = sampleIdRef.current[sampleIndex];
       if (sampleId) formData.set("sampleId", sampleId);
+      else formData.set("position", String(sampleIndex));
       formData.set("inspectionFeatureId", characteristic.featureId);
       if (payload.value !== undefined) formData.set("value", payload.value);
       if (payload.passed !== undefined) formData.set("passed", payload.passed);
@@ -443,7 +481,13 @@ const InspectionMeasurementMatrix = ({
       const response = await fetch(
         path.to.inspectionMeasurement(inspectionId),
         { method: "post", body: formData }
-      ).catch(() => null);
+      ).catch((error) => {
+        logger.warning("Failed to send the measurement", {
+          inspectionId,
+          error
+        });
+        return null;
+      });
       const body = (await response?.json().catch(() => null)) as {
         data?: {
           sampleId: string;
@@ -491,6 +535,7 @@ const InspectionMeasurementMatrix = ({
       formData.set("quiet", "true");
       const sampleId = sampleIdRef.current[sampleIndex];
       if (sampleId) formData.set("sampleId", sampleId);
+      else formData.set("position", String(sampleIndex));
       const trackedEntityId = sampleId
         ? sampleById.get(sampleId)?.trackedEntityId
         : undefined;
@@ -499,7 +544,10 @@ const InspectionMeasurementMatrix = ({
       const response = await fetch(path.to.inspectionSample(inspectionId), {
         method: "post",
         body: formData
-      }).catch(() => null);
+      }).catch((error) => {
+        logger.warning("Failed to send the sample", { inspectionId, error });
+        return null;
+      });
       const body = (await response?.json().catch(() => null)) as {
         sampleId?: string;
         error?: { message: string } | null;
@@ -981,7 +1029,14 @@ const InspectionMeasurementMatrix = ({
           const response = await fetch(path.to.inspectionGauge(inspectionId), {
             method: "post",
             body: formData
-          }).catch(() => null);
+          }).catch((error) => {
+            logger.warning("Failed to send the gauge", {
+              inspectionId,
+              featureId,
+              error
+            });
+            return null;
+          });
           const body = (await response?.json().catch(() => null)) as {
             error?: { message: string } | null;
           } | null;
@@ -1275,14 +1330,28 @@ const InspectionMeasurementMatrix = ({
   }, [isBusy, onBusyChange]);
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
 
+  const characteristicsTitle = hasFeatures
+    ? `${t`Characteristics`} (${characteristics.length})`
+    : t`Result`;
+  const showingParameters = parameters !== undefined && tab === "parameters";
+  const showingInstructions =
+    parameters !== undefined && tab === "instructions";
+
   const toolbar = (
     <div className="flex min-h-10 flex-shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
       <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate text-sm font-medium text-foreground">
-          {hasFeatures
-            ? `${t`Characteristics`} (${characteristics.length})`
-            : t`Result`}
-        </span>
+        {parameters !== undefined ? (
+          <InspectionPlanTabs
+            value={tab}
+            onValueChange={setTab}
+            characteristicsLabel={characteristicsTitle}
+            className="max-md:w-auto max-md:px-0"
+          />
+        ) : (
+          <span className="truncate text-sm font-medium text-foreground">
+            {characteristicsTitle}
+          </span>
+        )}
         {failedReadings > 0 && (
           <Badge variant="red" className="tabular-nums">
             {t`${failedReadings} failed`}
@@ -1295,7 +1364,7 @@ const InspectionMeasurementMatrix = ({
         )}
       </span>
       <span className="flex items-center gap-1">
-        {columnCount > 0 && (
+        {columnCount > 0 && !showingParameters && !showingInstructions && (
           <ToggleGroup
             type="single"
             size="sm"
@@ -1317,6 +1386,27 @@ const InspectionMeasurementMatrix = ({
       </span>
     </div>
   );
+
+  if (showingInstructions) {
+    return (
+      <>
+        {toolbar}
+        <InspectionPlanInstructions
+          workInstruction={workInstruction}
+          size="lg"
+        />
+      </>
+    );
+  }
+
+  if (showingParameters) {
+    return (
+      <>
+        {toolbar}
+        <InspectionPlanParameters parameters={parameters} size="lg" />
+      </>
+    );
+  }
 
   if (columnCount === 0) {
     return (
@@ -1413,7 +1503,7 @@ const InspectionMeasurementMatrix = ({
                       {characteristicHeader(characteristic)}
                       {hasFeatures ? (
                         // The click must not toggle the active column.
-                        // biome-ignore lint/a11y/noStaticElementInteractions: only stops the gauge picker's clicks from toggling the column; the picker inside is the control
+                        // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops the gauge picker's clicks from toggling the column; the picker inside is the control
                         <div
                           className="-mx-3 -mb-2 mt-2 min-w-0 border-t border-border [&>*]:min-w-0"
                           onClick={(event) => event.stopPropagation()}
@@ -1537,7 +1627,7 @@ const InspectionMeasurementMatrix = ({
                       {hasFeatures ? (
                         // Phones: the gauge sits under the characteristic.
                         // The click must not toggle the active row.
-                        // biome-ignore lint/a11y/noStaticElementInteractions: only stops the gauge picker's clicks from toggling the row; the picker inside is the control
+                        // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops the gauge picker's clicks from toggling the row; the picker inside is the control
                         <div
                           className="-mx-2 -mb-2 mt-2 hidden min-w-0 border-t border-border max-md:block [&>*]:min-w-0"
                           onClick={(event) => event.stopPropagation()}
@@ -1753,7 +1843,7 @@ function PassFailCell({
         className={cn(
           "flex flex-1 items-center justify-center border-r border-border transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           status === "Passed"
-            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+            ? PASS_TONE
             : "text-muted-foreground hover:bg-accent"
         )}
       >
@@ -1769,7 +1859,7 @@ function PassFailCell({
         className={cn(
           "flex flex-1 items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40",
           status === "Failed"
-            ? "bg-red-500/15 text-red-600 dark:text-red-400"
+            ? FAIL_TONE
             : "text-muted-foreground hover:bg-accent"
         )}
       >

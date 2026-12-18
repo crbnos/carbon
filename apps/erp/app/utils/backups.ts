@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { IS_LOCAL_DEV } from "@carbon/auth";
-import { isInternalEmail } from "@carbon/utils";
+import { isInternalEmail } from "@carbon/utils/const";
 
 /**
  * The internal-staff / local-dev escape hatch for backups. Backups are a

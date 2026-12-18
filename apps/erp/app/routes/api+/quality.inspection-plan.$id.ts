@@ -2,13 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
-import {
-  getInspectionDocument,
-  getInspectionPlan
-} from "~/modules/quality/quality.service";
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (error instanceof Error) return error.message;
@@ -24,8 +20,8 @@ function getErrorMessage(error: unknown, fallback: string) {
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "quality"
+  const { companyId, api } = await authorize(request, {
+    "quality.inspectionPlans": "View"
   });
 
   const { id } = params;
@@ -36,7 +32,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const documentResult = await getInspectionDocument(client, id, companyId);
+  const documentResult = await api.quality.getInspectionDocument({ id });
   if (documentResult.error) {
     return data(
       {
@@ -56,7 +52,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const planResult = await getInspectionPlan(client, id);
+  const planResult = await api.quality.getInspectionPlan({
+    inspectionDocumentId: id
+  });
   if (planResult.error) {
     return data(
       {
@@ -74,7 +72,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     success: true,
     documentId: id,
     itemId: documentResult.data.partId ?? null,
-    drawingNumber: documentResult.data.content?.drawingNumber ?? null,
+    name: documentResult.data.content?.name ?? null,
     /** Each row: `id` / `featureId` = inspectionFeature id; `balloonId` = balloon when placed. */
     measurements: planResult.data ?? []
   });

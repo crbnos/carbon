@@ -21,11 +21,10 @@ import {
   ModalHeader,
   ModalTitle,
   useDisclosure,
-  useMount,
   VStack
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LuCircleCheck,
   LuCircleX,
@@ -42,6 +41,7 @@ import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { salesRfqToQuotePermission } from "~/modules/shared/shared.utils";
 import { path } from "~/utils/path";
 import { isSalesRfqLocked } from "../../sales.models";
 import type { Opportunity, SalesRFQ, SalesRFQLine } from "../../types";
@@ -84,7 +84,7 @@ const SalesRFQHeader = () => {
           routeData?.rfqSummary?.status === "Draft" ||
           (routeData?.opportunity?.quotes.length ?? 0) > 0 ||
           statusFetcher.state !== "idle" ||
-          !permissions.can("update", "sales")
+          !permissions.has({ "sales.rfqs": "Edit" })
         }
         onClick={() => {
           statusFetcher.submit(
@@ -103,7 +103,7 @@ const SalesRFQHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.can("delete", "sales") ||
+          !permissions.has({ "sales.rfqs": "Full" }) ||
           !permissions.is("employee")
         }
         destructive
@@ -138,7 +138,7 @@ const SalesRFQHeader = () => {
                     isDisabled={
                       status !== "Draft" ||
                       routeData?.lines?.length === 0 ||
-                      !permissions.can("update", "sales")
+                      !permissions.has({ "sales.rfqs": "Edit" })
                     }
                     isLoading={
                       statusFetcher.state !== "idle" &&
@@ -159,7 +159,7 @@ const SalesRFQHeader = () => {
                   isDisabled={
                     status !== "Ready for Quote" ||
                     routeData?.lines?.length === 0 ||
-                    !permissions.can("update", "sales")
+                    !permissions.has({ "sales.rfqs": "Edit" })
                   }
                   leftIcon={<LuCircleCheck />}
                   variant={status === "Draft" ? "primary" : "secondary"}
@@ -176,7 +176,7 @@ const SalesRFQHeader = () => {
                 isDisabled={
                   status !== "Ready for Quote" ||
                   routeData?.lines?.length === 0 ||
-                  !permissions.can("create", "sales")
+                  !permissions.has(salesRfqToQuotePermission)
                 }
                 leftIcon={<RiProgress4Line />}
                 type="submit"
@@ -195,7 +195,7 @@ const SalesRFQHeader = () => {
             isDisabled={
               status !== "Ready for Quote" ||
               statusFetcher.state !== "idle" ||
-              !permissions.can("update", "sales")
+              !permissions.has({ "sales.rfqs": "Edit" })
             }
             isLoading={
               statusFetcher.state !== "idle" &&
@@ -218,7 +218,7 @@ const SalesRFQHeader = () => {
                 isDisabled={
                   status !== "Ready for Quote" ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.can("update", "sales")
+                  !permissions.has({ "sales.rfqs": "Edit" })
                 }
                 isLoading={
                   statusFetcher.state !== "idle" &&
@@ -237,38 +237,36 @@ const SalesRFQHeader = () => {
           </>
         }
       />
-      {convertToQuoteModal.isOpen && (
-        <ConvertToQuoteModal
-          lines={routeData?.lines ?? []}
-          rfqId={rfqId}
-          onClose={convertToQuoteModal.onClose}
-        />
-      )}
-      {requiresCustomerAlert.isOpen && (
-        <RequiresCustomerAlert onClose={requiresCustomerAlert.onClose} />
-      )}
-      {noQuoteReasonModal.isOpen && (
-        <NoQuoteReasonModal
-          fetcher={statusFetcher}
-          rfqId={rfqId}
-          onClose={noQuoteReasonModal.onClose}
-        />
-      )}
-      {deleteRFQModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteSalesRfq(rfqId)}
-          isOpen={deleteRFQModal.isOpen}
-          name={routeData?.rfqSummary?.rfqId!}
-          text={t`Are you sure you want to delete ${routeData?.rfqSummary
-            ?.rfqId!}? This cannot be undone.`}
-          onCancel={() => {
-            deleteRFQModal.onClose();
-          }}
-          onSubmit={() => {
-            deleteRFQModal.onClose();
-          }}
-        />
-      )}
+      <ConvertToQuoteModal
+        open={convertToQuoteModal.isOpen}
+        lines={routeData?.lines ?? []}
+        rfqId={rfqId}
+        onClose={convertToQuoteModal.onClose}
+      />
+      <RequiresCustomerAlert
+        open={requiresCustomerAlert.isOpen}
+        onClose={requiresCustomerAlert.onClose}
+      />
+      <NoQuoteReasonModal
+        open={noQuoteReasonModal.isOpen}
+        fetcher={statusFetcher}
+        rfqId={rfqId}
+        onClose={noQuoteReasonModal.onClose}
+      />
+      <ConfirmDelete
+        action={path.to.deleteSalesRfq(rfqId)}
+        isOpen={deleteRFQModal.isOpen}
+        name={routeData?.rfqSummary?.rfqId!}
+        text={t`Are you sure you want to delete ${
+          routeData?.rfqSummary?.rfqId!
+        }? This cannot be undone.`}
+        onCancel={() => {
+          deleteRFQModal.onClose();
+        }}
+        onSubmit={() => {
+          deleteRFQModal.onClose();
+        }}
+      />
     </>
   );
 };
@@ -281,10 +279,12 @@ const rfqNoQuoteReasonValidator = z.object({
 });
 
 function NoQuoteReasonModal({
+  open,
   fetcher,
   rfqId,
   onClose
 }: {
+  open: boolean;
   fetcher: FetcherWithComponents<{}>;
   rfqId: string;
   onClose: () => void;
@@ -310,12 +310,13 @@ function NoQuoteReasonModal({
     );
   };
 
-  useMount(() => {
-    fetchReasons();
-  });
+  useEffect(() => {
+    if (open) fetchReasons();
+    // oxlint-disable-next-line react/exhaustive-deps -- load the reasons each time the modal opens
+  }, [open]);
 
   return (
-    <Modal open onOpenChange={(open) => !open && onClose()}>
+    <Modal open={open} onOpenChange={(open) => !open && onClose()}>
       <ModalContent>
         <ValidatedForm
           method="post"
@@ -358,9 +359,15 @@ function NoQuoteReasonModal({
   );
 }
 
-function RequiresCustomerAlert({ onClose }: { onClose: () => void }) {
+function RequiresCustomerAlert({
+  open,
+  onClose
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   return (
-    <Modal open onOpenChange={(open) => !open && onClose()}>
+    <Modal open={open} onOpenChange={(open) => !open && onClose()}>
       <ModalContent>
         <ModalHeader>
           <ModalTitle>
@@ -392,10 +399,12 @@ function RequiresCustomerAlert({ onClose }: { onClose: () => void }) {
 }
 
 function ConvertToQuoteModal({
+  open,
   lines,
   rfqId,
   onClose
 }: {
+  open: boolean;
   lines: SalesRFQLine[];
   rfqId: string;
   onClose: () => void;
@@ -428,7 +437,7 @@ function ConvertToQuoteModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) {
           onClose();
@@ -508,7 +517,7 @@ function ConvertToQuoteModal({
           </fetcher.Form>
         </ModalFooter>
       </ModalContent>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </Modal>
   );
 }

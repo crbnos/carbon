@@ -13,9 +13,10 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
-  useCloseRoute,
+  useRouteDialog,
   VStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import {
@@ -48,7 +49,7 @@ const CreateEmployeeModal = ({ invitable }: CreateEmployeeModalProps) => {
   // plan. When gated (Community / Starter), every invite defaults to the seeded
   // Admin type — "everyone is an admin".
   const { isGated: permissionsGated } = usePlanGate({ feature: "PERMISSIONS" });
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
   const formFetcher = useFetcher<Result>();
   const employeeTypeFetcher = useLoaderQuery<
     Awaited<ReturnType<typeof getEmployeeTypes>>
@@ -69,14 +70,15 @@ const CreateEmployeeModal = ({ invitable }: CreateEmployeeModalProps) => {
 
   return (
     <Modal
-      open
+      open={dialog.open}
       onOpenChange={(open) => {
-        if (!open) closeRoute();
+        if (!open) dialog.close();
       }}
     >
       <ModalOverlay />
       <ModalContent>
         <ValidatedForm
+          data-testid={getTestId("form", "employee")}
           method="post"
           action={path.to.newEmployee}
           validator={createEmployeeValidator}

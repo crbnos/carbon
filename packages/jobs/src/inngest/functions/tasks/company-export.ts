@@ -11,7 +11,7 @@ import { sql } from "kysely";
 import { listBucketFilesRecursive } from "../../../backups/storage";
 import { getJobDatabaseClient, type JobDatabase } from "../../../db";
 import { inngest } from "../../client";
-import type { Manifest } from "./company-backup";
+import type { ColumnInfo, Manifest } from "./company-backup";
 import {
   BACKUP_INTEGRATION,
   BACKUP_KIND,
@@ -48,6 +48,13 @@ const MAX_STORAGE_TOTAL_BYTES = 1024 * 1024 * 1024;
 const TABLE_CONCURRENCY = 6;
 
 type ServiceRole = ReturnType<typeof getCarbonServiceRole>;
+
+/** A timestamp as text: a JS Date keeps no microseconds, and shifts a timestamp
+ *  that has no time zone by the process's own. */
+const backupColumn = (column: ColumnInfo) =>
+  column.udtName === "timestamp" || column.udtName === "timestamptz"
+    ? sql`${sql.id(column.name)}::text AS ${sql.id(column.name)}`
+    : sql.id(column.name);
 
 /**
  * Build a company backup as a folder of small objects under `exports/<name>/`:
@@ -154,7 +161,7 @@ export async function buildCompanyBackup(
       const shared = exclusions.summary.filter(
         (e) => byName.get(e.table)?.scopeColumn === "companyGroupId"
       );
-      log.warn("Company export skipping out-of-scope rows", {
+      log.warning("Company export skipping out-of-scope rows", {
         companyId,
         excludedRows: exclusions.summary,
         ...(shared.length > 0
@@ -192,7 +199,7 @@ export async function buildCompanyBackup(
     // transitively-scoped child tables (contacts, line prices, …) filter through
     // their parent FK — see buildScopeFilter.
     const result = await sql<Record<string, unknown>>`
-      SELECT ${sql.join(columns.map((c) => sql.id(c.name)))}
+      SELECT ${sql.join(columns.map(backupColumn))}
       FROM ${sql.id(table.name)}
       WHERE ${buildScopeFilter(table, byName, companyId, companyGroupId)}${ledgerFilter}${exclusionFilter}
     `.execute(db);
@@ -353,9 +360,9 @@ export const companyExportFunction = inngest.createFunction(
   {
     id: "company-export",
     retries: 1,
-    concurrency: { key: "event.data.companyId", limit: 1 }
+    concurrency: { key: "event.data.companyId", limit: 1 },
+    triggers: { event: "carbon/company-export" }
   },
-  { event: "carbon/company-export" },
   async ({ event, step, logger }) => {
     const { companyId, userId, label, includeStorage, skipCorrupted } =
       event.data;

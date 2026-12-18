@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
 import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { path } from "~/utils/path";
 
@@ -24,7 +25,7 @@ export async function loader({ request, params }: ActionFunctionArgs) {
     throw redirect(path.to.stockTransferScan(id, lineId));
   }
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const [lines, stockTransfer] = await Promise.all([
     api.inventory.getStockTransferLines({ stockTransferId: id }),
     api.inventory.getStockTransfer({ stockTransferId: id })

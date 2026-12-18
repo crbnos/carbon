@@ -9,20 +9,28 @@ vi.hoisted(() => {
   vi.stubEnv("SUPABASE_ANON_KEY", "sb_publishable_anon");
   vi.stubEnv("SUPABASE_INTERNAL_URL", "http://supabase.internal.test");
   vi.stubEnv("SUPABASE_URL", "http://supabase.test");
+  vi.stubEnv("SUPABASE_JWT_SECRET", "test-jwt-secret-at-least-32-characters");
 });
 
 afterAll(() => vi.unstubAllEnvs());
 
 const waitEnded = vi.fn();
 const startSpan = vi.fn((_name: string, _attributes: object) => waitEnded);
-vi.mock("@carbon/logger/tracing.server", () => ({ startSpan }));
+vi.mock("@carbon/logger/span", async (original) => ({
+  ...(await original<typeof import("@carbon/logger/span")>()),
+  startSpan
+}));
 
-const { getCarbonAPIKeyClient, getCarbonClient, storageReadFetch } =
-  await import("./client");
-const { requestFetch } = await import("./client.server");
-const { requestContextMiddleware } = await import(
-  "@carbon/logger/middleware.server"
-);
+const {
+  getCarbonAPIKeyClient,
+  getCarbonClient,
+  headersWithin,
+  storageReadFetch
+} = await import("./client");
+const { getCarbonAsUserForRequest, requestFetch } =
+  await import("./client.server");
+const { requestContextMiddleware } =
+  await import("@carbon/logger/context.server");
 const { RouterContextProvider } = await import("react-router");
 
 // A loader's client carries its request's signal: once the browser has gone,
@@ -50,6 +58,9 @@ describe("a client bound to a request", () => {
         })
     );
 
+  // A Request's signal follows the one it was built with only while the
+  // Request is alive (undici holds the link weakly), as the framework keeps it
+  // for the whole request. A test that aborts later must hold the Request too.
   const pageLoad = (controller: AbortController, method = "GET") =>
     new Request("http://erp.test/x/part/1", {
       method,
@@ -60,11 +71,8 @@ describe("a client bound to a request", () => {
     const fetchMock = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
-    const client = getCarbonClient(
-      "anon",
-      "user-jwt",
-      requestFetch(pageLoad(controller))
-    );
+    const request = pageLoad(controller);
+    const client = getCarbonClient("anon", "user-jwt", requestFetch(request));
 
     const calls = Array.from({ length: 12 }, () =>
       client.from("item").select("id")
@@ -81,6 +89,7 @@ describe("a client bound to a request", () => {
     controller.abort();
     await Promise.all(calls);
     expect(waitEnded).toHaveBeenCalledTimes(4);
+    expect(request.signal.aborted).toBe(true);
   });
 
   it("shares the limit between every client built during the request", async () => {
@@ -118,11 +127,8 @@ describe("a client bound to a request", () => {
     const fetchMock = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
     const controller = new AbortController();
-    const client = getCarbonClient(
-      "anon",
-      "user-jwt",
-      requestFetch(pageLoad(controller))
-    );
+    const request = pageLoad(controller);
+    const client = getCarbonClient("anon", "user-jwt", requestFetch(request));
 
     const pending = client.from("item").select("id");
     setTimeout(() => controller.abort(), 5);
@@ -132,6 +138,7 @@ describe("a client bound to a request", () => {
 
     const second = await client.from("job").select("id");
     expect(second.error?.message).toContain("AbortError");
+    expect(request.signal.aborted).toBe(true);
   });
 
   it("leaves RPCs, table writes, auth and edge function calls alone, and every call of an action", async () => {
@@ -217,6 +224,36 @@ describe("Edge Function calls carry the Authorization bearer", () => {
   });
 });
 
+describe("a server client on a cluster with an internal address", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["a user or service-role client", () => getCarbonClient("service")],
+    ["an API-key client", () => getCarbonAPIKeyClient("crbn_key")]
+  ])(
+    "%s signs links on the public address and calls the internal one",
+    async (_, client) => {
+      const fetchMock = vi.fn(
+        async (_input: RequestInfo | URL, _init?: RequestInit) =>
+          Response.json({ signedURL: "/object/sign/co/a.pdf?token=t" })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { data, error } = await client()
+        .storage.from("private")
+        .createSignedUrl("co/a.pdf", 60);
+
+      expect(error).toBeNull();
+      expect(data?.signedUrl).toBe(
+        "http://supabase.test/storage/v1/object/sign/co/a.pdf?token=t"
+      );
+      expect(String(fetchMock.mock.calls[0]![0])).toBe(
+        "http://supabase.internal.test/storage/v1/object/sign/private/co/a.pdf"
+      );
+    }
+  );
+});
+
 describe("storage reads are retried, everything else passes through", () => {
   const storage = "http://supabase.internal.test/storage/v1";
 
@@ -285,5 +322,137 @@ describe("storage reads are retried, everything else passes through", () => {
       method: "GET"
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a deadline for the response headers", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  /** A server that never answers, and the signal each call came with. */
+  const silent = () => {
+    const signals: AbortSignal[] = [];
+    const fetch: typeof globalThis.fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        if (init?.signal) signals.push(init.signal);
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("This operation was aborted", "AbortError"))
+        );
+      });
+    return { fetch, signals };
+  };
+
+  it("gives up with an AbortError when no headers come in time", async () => {
+    await expect(
+      headersWithin(20, silent().fetch, "http://supabase.test/rest/v1/item")
+    ).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("never cuts off a body once the headers have come", async () => {
+    let signal: AbortSignal | null | undefined;
+    const answering: typeof globalThis.fetch = async (_input, init) => {
+      signal = init?.signal;
+      return new Response("{}");
+    };
+    await headersWithin(20, answering, "http://supabase.test/rest/v1/item");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(signal?.aborted).toBe(false);
+  });
+
+  // A test skips waits on a fake clock; it must never time a request out.
+  it("is not brought closer by a fake clock", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { fetch, signals } = silent();
+    void headersWithin(60_000, fetch, "http://supabase.test/rest/v1/item");
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+  });
+
+  it("bounds a server client's database calls, not its uploads", async () => {
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response("[]")
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = getCarbonClient("sb_publishable_anon", "user-jwt");
+    await client.from("item").select("id");
+    await client.storage.from("private").upload("co_1/a.pdf", "bytes");
+    const signalOf = (path: string) =>
+      fetchMock.mock.calls.find(([input]) => String(input).includes(path))?.[1]
+        ?.signal;
+    expect(signalOf("/rest/v1/item")).toBeInstanceOf(AbortSignal);
+    expect(signalOf("/storage/v1/object/private")).toBeFalsy();
+  });
+});
+
+// On a console terminal the session token is the terminal account's; the
+// pinned operator's writes must reach RLS as the operator.
+describe("a client that acts as another user", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("signs in as that user, for five minutes", async () => {
+    const authorization: (string | null)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        authorization.push(
+          new Request(input, init).headers.get("Authorization")
+        );
+        return Response.json([]);
+      }
+    );
+    const client = await getCarbonAsUserForRequest(
+      "operator",
+      new Request("http://mes.test/x/event", { method: "POST" })
+    );
+    await client.from("productionEvent").select("id");
+
+    const token = authorization[0]?.replace("Bearer ", "") ?? "";
+    const claims = JSON.parse(
+      Buffer.from(token.split(".")[1] ?? "", "base64url").toString()
+    );
+    expect(claims).toMatchObject({
+      sub: "operator",
+      role: "authenticated",
+      aud: "authenticated"
+    });
+    expect(claims.exp - claims.iat).toBe(300);
+  });
+
+  it("is built once per request", async () => {
+    await requestContextMiddleware(
+      {
+        request: new Request("http://mes.test/x/event", { method: "POST" }),
+        context: new RouterContextProvider(),
+        params: {},
+        unstable_pattern: ""
+      } as never,
+      async () => {
+        const request = new Request("http://mes.test/x/event");
+        expect(await getCarbonAsUserForRequest("operator", request)).toBe(
+          await getCarbonAsUserForRequest("operator", request)
+        );
+        return new Response();
+      }
+    );
+  });
+});
+
+// auth-js's default auto-refresh starts an interval outside a browser and
+// never clears it, so a client built per request would never be collected.
+describe("a server client starts no timer", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ["an API key", () => getCarbonAPIKeyClient("crbn_key")],
+    ["a user", () => getCarbonClient("sb_publishable_anon", "user-jwt")]
+  ])("for %s", async (_caller, build) => {
+    const setInterval = vi.spyOn(globalThis, "setInterval");
+    const client = build();
+    // Settles once auth-js has finished initializing.
+    await client.auth.getSession();
+    expect(setInterval).not.toHaveBeenCalled();
   });
 });

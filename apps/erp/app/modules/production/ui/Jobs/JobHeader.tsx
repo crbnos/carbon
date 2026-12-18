@@ -3,8 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
-import { useAction } from "@carbon/query";
+import { cachedApiQuery, useAction } from "@carbon/query";
 import {
   Alert,
   AlertDescription,
@@ -37,14 +38,15 @@ import {
   useViewport,
   VStack
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { formatDate } from "@carbon/utils/date";
 import {
   getLocalTimeZone,
   isSameDay,
   parseDate,
   today
 } from "@internationalized/date";
-import { Trans, useLingui } from "@lingui/react/macro";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -56,9 +58,12 @@ import {
   LuCirclePlay,
   LuCircleStop,
   LuClipboardList,
+  LuGauge,
   LuClock,
+  LuFileCheck,
   LuFolderKanban,
   LuList,
+  LuListChecks,
   LuLoaderCircle,
   LuQrCode,
   LuSettings,
@@ -74,6 +79,7 @@ import {
 import { RiProgress8Line } from "react-icons/ri";
 import type { FetcherWithComponents } from "react-router";
 import { Link, useFetcher, useNavigate, useParams } from "react-router";
+import { DateTime, EmployeeAvatar } from "~/components";
 import { useAuditLog } from "~/components/AuditLog";
 import {
   EditDocumentMenuItem,
@@ -87,6 +93,7 @@ import Select from "~/components/Select";
 import SupplierAvatar from "~/components/SupplierAvatar";
 import { flattenTree } from "~/components/TreeView";
 import {
+  useBaseCurrency,
   useOptimisticLocation,
   usePermissions,
   useRouteData,
@@ -108,18 +115,19 @@ import {
 import type { JobProjectCharge } from "../../production.service";
 import { getJobMethodTree } from "../../production.utils";
 import type { Job } from "../../types";
-import JobStatus from "./JobStatus";
 import {
-  getDefaultSerialCompleteQuantity,
-  getFinishedUnreceivedQuantity,
-  getSerialCompleteChoice,
+  getReceiptConfirmation,
+  getTrackedReceiptQuantity,
+  isSerialReceiptBlockedByHolds,
   type JobReceiptSnapshot,
+  receiptHasTrackedOutput,
   type SerialCompleteChoice
 } from "./job-complete-logic";
 import {
   makeMethodsMissingOperations,
   materialsWithoutStorageUnit
 } from "./job-release-logic";
+import JobStatus from "./JobStatus";
 import { type JobRelease, useJobRelease } from "./useJobRelease";
 
 const JobHeader = () => {
@@ -135,10 +143,14 @@ const JobHeader = () => {
         return "Workflow";
       case "step-records":
         return t`Step Records`;
+      case "inspection-results":
+        return t`Inspection Results`;
       case "events":
         return t`Production Events`;
       case "quantities":
         return t`Production Quantities`;
+      case "record":
+        return t`Production Record`;
       default:
         return t`Job`;
     }
@@ -166,7 +178,9 @@ const JobHeader = () => {
   const expediteModal = useDisclosure();
   const routeData = useRouteData<{
     job: Job;
+    receiptHolds: JobReceiptSnapshot["holds"];
     projectCharge?: JobProjectCharge | null;
+    pickingLists?: { id: string; pickingListId: string }[];
     unbatchedBatchableOperations?: number;
   }>(path.to.job(jobId));
   const projectCharge = routeData?.projectCharge;
@@ -188,6 +202,24 @@ const JobHeader = () => {
       if (data?.warning) toast.error(data.warning);
     }
   });
+  // A pause stops the job's running timers: the first press returns them, so
+  // the person pausing sees whose work stops before confirming.
+  const pauseModal = useDisclosure();
+  const pause = useAction<typeof statusAction>({
+    onSuccess: (result) => {
+      if ("runningTimers" in result) {
+        pauseModal.onOpen();
+        return;
+      }
+      pauseModal.onClose();
+      toast.success(t`Job paused`);
+      if (result.data && "warning" in result.data && result.data.warning) {
+        toast.error(result.data.warning);
+      }
+    }
+  });
+  const runningTimers =
+    pause.data && "runningTimers" in pause.data ? pause.data.runningTimers : [];
   const expediteFetcher = useFetcher<{
     expedite: {
       projectedCompletionAt: string | null;
@@ -205,10 +237,14 @@ const JobHeader = () => {
       return "operations";
     if (location.pathname.includes(path.to.jobOperationStepRecords(jobId)))
       return "step-records";
+    if (location.pathname.includes(path.to.jobInspectionResults(jobId)))
+      return "inspection-results";
     if (location.pathname.includes(path.to.jobProductionEvents(jobId)))
       return "events";
     if (location.pathname.includes(path.to.jobProductionQuantities(jobId)))
       return "quantities";
+    if (location.pathname.includes(path.to.jobProductionRecord(jobId)))
+      return "record";
     if (location.pathname.includes(path.to.jobDag(jobId))) return "dag";
     return "details";
   };
@@ -267,7 +303,7 @@ const JobHeader = () => {
         disabled={
           !["Ready", "In Progress", "Paused"].includes(status ?? "") ||
           expediteFetcher.state !== "idle" ||
-          !permissions.can("view", "production")
+          !permissions.has({ "production.jobs": "View" })
         }
         onClick={() => {
           expediteModal.onOpen();
@@ -285,7 +321,8 @@ const JobHeader = () => {
         disabled={
           !["Cancelled", "Completed"].includes(routeData?.job?.status ?? "") ||
           statusFetcher.state !== "idle" ||
-          !permissions.can("update", "production")
+          pause.state !== "idle" ||
+          !permissions.has({ "production.jobs": "Edit" })
         }
         onClick={() => {
           statusFetcher.submit(
@@ -306,7 +343,7 @@ const JobHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.can("delete", "production") ||
+          !permissions.has({ "production.jobs": "Full" }) ||
           !permissions.is("employee") ||
           !isJobDeletable(routeData?.job?.status)
         }
@@ -459,6 +496,15 @@ const JobHeader = () => {
                       <Trans>Job Traveler</Trans>
                     </a>
                   </DropdownMenuItem>
+                  {permissions.has({ "inventory.pickingLists": "View" }) &&
+                    routeData?.pickingLists?.map((list) => (
+                      <DropdownMenuItem asChild key={list.id}>
+                        <Link to={path.to.pickingList(list.id)}>
+                          <DropdownMenuIcon icon={<LuListChecks />} />
+                          <Trans>Pick List</Trans> {list.pickingListId}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
                   {documentEdit.canEdit && (
                     <EditDocumentMenuItem onSelect={documentEdit.openEditor} />
                   )}
@@ -486,7 +532,13 @@ const JobHeader = () => {
                       </DropdownMenuRadioItem>
                     ))}
                     <DropdownMenuSeparator />
-                    {["events", "quantities", "step-records"].map((i) => (
+                    {[
+                      "events",
+                      "quantities",
+                      "step-records",
+                      "inspection-results",
+                      "record"
+                    ].map((i) => (
                       <DropdownMenuRadioItem value={i} key={i}>
                         <DropdownMenuIcon icon={getExplorerMenuIcon(i)} />
                         {getExplorerLabel(i)}
@@ -502,28 +554,27 @@ const JobHeader = () => {
               isPhone &&
               !["Ready", "In Progress"].includes(status ?? "") ? null : (
                 <RecordAction slot="secondary">
-                  <statusFetcher.Form
-                    method="post"
-                    action={path.to.jobStatus(jobId)}
+                  {/* `pause.submit`, not a form: its answer always reaches
+                      onSuccess, which opens the confirmation. */}
+                  <Button
+                    isLoading={pause.state !== "idle"}
+                    isDisabled={
+                      !["Ready", "In Progress"].includes(status ?? "") ||
+                      pause.state !== "idle" ||
+                      statusFetcher.state !== "idle" ||
+                      !permissions.has({ "production.jobs": "Edit" })
+                    }
+                    leftIcon={<LuCirclePause />}
+                    onClick={() =>
+                      pause.submit(
+                        { status: "Paused" },
+                        { method: "post", action: path.to.jobStatus(jobId) }
+                      )
+                    }
+                    variant="secondary"
                   >
-                    <input type="hidden" name="status" value="Paused" />
-                    <Button
-                      isLoading={
-                        statusFetcher.state !== "idle" &&
-                        statusFetcher.formData?.get("status") === "Paused"
-                      }
-                      isDisabled={
-                        !["Ready", "In Progress"].includes(status ?? "") ||
-                        statusFetcher.state !== "idle" ||
-                        !permissions.can("update", "production")
-                      }
-                      leftIcon={<LuCirclePause />}
-                      type="submit"
-                      variant="secondary"
-                    >
-                      <Trans>Pause</Trans>
-                    </Button>
-                  </statusFetcher.Form>
+                    <Trans>Pause</Trans>
+                  </Button>
                 </RecordAction>
               )
             ) : (
@@ -540,7 +591,8 @@ const JobHeader = () => {
                     }
                     isDisabled={
                       statusFetcher.state !== "idle" ||
-                      !permissions.can("update", "production")
+                      pause.state !== "idle" ||
+                      !permissions.has({ "production.jobs": "Edit" })
                     }
                     leftIcon={<LuCirclePlay />}
                     type="submit"
@@ -553,13 +605,15 @@ const JobHeader = () => {
 
             <RecordAction slot={isReleasable ? "primary" : "overflow"}>
               <SplitButton
+                data-testid={getTestId("action", "job.release")}
                 onClick={releaseModal.onOpen}
                 isLoading={release.isPending}
                 isDisabled={
                   !isReleasable ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   release.isPending ||
-                  !permissions.can("update", "production") ||
+                  !permissions.has({ "production.jobs": "Edit" }) ||
                   (routeData?.job?.quantity === 0 &&
                     routeData?.job?.scrapQuantity === 0)
                 }
@@ -579,12 +633,14 @@ const JobHeader = () => {
 
             <RecordAction slot={isReleasable ? "overflow" : "primary"}>
               <Button
+                data-testid={getTestId("action", "job.complete")}
                 onClick={completeModal.onOpen}
                 isLoading={complete.isPending}
                 isDisabled={
                   ["Completed", "Cancelled"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.can("update", "production")
+                  pause.state !== "idle" ||
+                  !permissions.has({ "production.jobs": "Edit" })
                 }
                 leftIcon={<LuCircleCheck />}
                 variant={status === "Completed" ? "primary" : "secondary"}
@@ -594,13 +650,15 @@ const JobHeader = () => {
             </RecordAction>
             <RecordAction slot="overflow">
               <Button
+                data-testid={getTestId("action", "job.cancel")}
                 onClick={cancelModal.onOpen}
                 isLoading={cancel.isPending}
                 isDisabled={
                   ["Cancelled", "Completed"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
+                  pause.state !== "idle" ||
                   cancel.isPending ||
-                  !permissions.can("update", "production")
+                  !permissions.has({ "production.jobs": "Edit" })
                 }
                 leftIcon={<LuCircleStop />}
                 variant="secondary"
@@ -611,49 +669,73 @@ const JobHeader = () => {
           </>
         }
       />
-      {releaseModal.isOpen && (
+      {!!routeData?.receiptHolds.length && (
+        <Alert variant="warning" className="max-h-40 overflow-y-auto">
+          <LuTriangleAlert />
+          <AlertTitle>
+            {t`Received ${routeData.job.quantityReceivedToInventory ?? 0} of ${routeData.job.quantity ?? 0}`}
+          </AlertTitle>
+          <AlertDescription>
+            <ReceiptHoldList holds={routeData.receiptHolds} />
+            {routeData.receiptHolds.some((unit) => !unit.rejected) && (
+              <Trans>
+                After Quality releases a unit, reopen the job to receive it.
+              </Trans>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {releaseModal.openCount > 0 && (
         <JobStartModal
+          key={`releaseModal-${releaseModal.openCount}`}
+          open={releaseModal.isOpen}
           job={routeData?.job}
           onClose={releaseModal.onClose}
           release={release}
         />
       )}
-      {cancelModal.isOpen && (
-        <JobCancelModal
-          job={routeData?.job}
-          onClose={cancelModal.onClose}
-          cancel={cancel}
-        />
-      )}
-      {completeModal.isOpen && (
+      <JobCancelModal
+        open={cancelModal.isOpen}
+        job={routeData?.job}
+        onClose={cancelModal.onClose}
+        cancel={cancel}
+      />
+      <JobPauseModal
+        open={pauseModal.isOpen && runningTimers.length > 0}
+        job={routeData?.job}
+        timers={runningTimers}
+        onClose={pauseModal.onClose}
+        pause={pause}
+      />
+      {completeModal.openCount > 0 && (
         <JobCompleteModal
+          key={`completeModal-${completeModal.openCount}`}
+          open={completeModal.isOpen}
           job={routeData?.job}
           onClose={completeModal.onClose}
           fetcher={complete}
         />
       )}
-      {expediteModal.isOpen && (
-        <JobExpediteModal
-          job={routeData?.job}
-          onClose={expediteModal.onClose}
-          fetcher={expediteFetcher}
-        />
-      )}
-      {deleteJobModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteJob(jobId)}
-          isOpen={deleteJobModal.isOpen}
-          name={routeData?.job?.jobId!}
-          text={`Are you sure you want to delete ${routeData?.job
-            ?.jobId!}? This cannot be undone.`}
-          onCancel={() => {
-            deleteJobModal.onClose();
-          }}
-          onSubmit={() => {
-            deleteJobModal.onClose();
-          }}
-        />
-      )}
+      <JobExpediteModal
+        open={expediteModal.isOpen}
+        job={routeData?.job}
+        onClose={expediteModal.onClose}
+        fetcher={expediteFetcher}
+      />
+      <ConfirmDelete
+        action={path.to.deleteJob(jobId)}
+        isOpen={deleteJobModal.isOpen}
+        name={routeData?.job?.jobId!}
+        text={`Are you sure you want to delete ${
+          routeData?.job?.jobId!
+        }? This cannot be undone.`}
+        onCancel={() => {
+          deleteJobModal.onClose();
+        }}
+        onSubmit={() => {
+          deleteJobModal.onClose();
+        }}
+      />
       {auditLogDrawer}
       {documentEdit.modal}
     </>
@@ -672,10 +754,14 @@ function getExplorerMenuIcon(type: string) {
       return <LuWorkflow />;
     case "step-records":
       return <LuClipboardList />;
+    case "inspection-results":
+      return <LuGauge />;
     case "events":
       return <LuClock />;
     case "quantities":
       return <LuSquareSigma />;
+    case "record":
+      return <LuFileCheck />;
     default:
       return <LuCirclePlay />;
   }
@@ -691,26 +777,33 @@ const getExplorePath = (jobId: string, type: string) => {
       return path.to.jobDag(jobId);
     case "step-records":
       return path.to.jobOperationStepRecords(jobId);
+    case "inspection-results":
+      return path.to.jobInspectionResults(jobId);
     case "events":
       return path.to.jobProductionEvents(jobId);
     case "quantities":
       return path.to.jobProductionQuantities(jobId);
+    case "record":
+      return path.to.jobProductionRecord(jobId);
     default:
       return path.to.jobDetails(jobId);
   }
 };
 
 export function JobStartModal({
+  open = true,
   job,
   onClose,
   release
 }: {
+  open?: boolean;
   job?: Job;
   release: JobRelease;
   onClose: () => void;
 }) {
   const { t } = useLingui();
   const { carbon } = useCarbon();
+  const baseCurrency = useBaseCurrency();
   const [suppliers] = useSuppliers();
   const companySettings = useCompanySettings();
   const strictBackflush = companySettings?.requireBackflushStorageUnit === true;
@@ -790,6 +883,11 @@ export function JobStartModal({
       operations.data?.filter(
         (op) => op.operationType === "Outside Processing"
       ) || [];
+    // Started here, so it runs alongside the reads below. It never rejects.
+    const supplierCurrenciesRead =
+      outsideOperations.length > 0
+        ? getJobSupplierCurrencies(job.id!)
+        : Promise.resolve([]);
     const existingPurchaseOrderLines =
       outsideOperations.length > 0
         ? await carbon
@@ -926,23 +1024,44 @@ export function JobStartModal({
     setSelectedSupplierProcessByOperationId(resolvedSupplierChoice);
 
     if (uniqueSupplierIds.size) {
-      const draftPurchaseOrders = await carbon
-        .from("purchaseOrder")
-        .select("id, purchaseOrderId, supplierId")
-        .eq("status", "Draft")
-        .in("supplierId", Array.from(uniqueSupplierIds));
+      // Only an order release can add to: a Draft or Planned Outside
+      // Processing order of the supplier, in the supplier's currency.
+      const [draftPurchaseOrders, supplierCurrencies] = await Promise.all([
+        carbon
+          .from("purchaseOrder")
+          .select("id, purchaseOrderId, supplierId, currencyCode")
+          .eq("companyId", job.companyId!)
+          .eq("purchaseOrderType", "Outside Processing")
+          .in("status", [...purchaseOrderStatus.sets.staging])
+          .in("supplierId", Array.from(uniqueSupplierIds)),
+        supplierCurrenciesRead
+      ]);
+      const currencyOf = new Map(
+        (supplierCurrencies ?? []).map((supplier) => [
+          supplier.id,
+          supplier.currencyCode ?? baseCurrency
+        ])
+      );
 
       setExistingPurchaseOrdersBySupplierId(
-        draftPurchaseOrders.data?.reduce<
-          Record<string, { id: string; purchaseOrderId: string }[]>
-        >((acc, po) => {
-          acc[po.supplierId] = acc[po.supplierId] || [];
-          acc[po.supplierId].push({
-            id: po.id,
-            purchaseOrderId: po.purchaseOrderId
-          });
-          return acc;
-        }, {}) ?? {}
+        (draftPurchaseOrders.error ? [] : (draftPurchaseOrders.data ?? []))
+          .filter(
+            (po) =>
+              supplierCurrencies !== null &&
+              (po.currencyCode ?? baseCurrency) ===
+                currencyOf.get(po.supplierId)
+          )
+          .reduce<Record<string, { id: string; purchaseOrderId: string }[]>>(
+            (acc, po) => {
+              acc[po.supplierId] = acc[po.supplierId] || [];
+              acc[po.supplierId].push({
+                id: po.id,
+                purchaseOrderId: po.purchaseOrderId
+              });
+              return acc;
+            },
+            {}
+          )
       );
     }
 
@@ -1009,14 +1128,14 @@ export function JobStartModal({
   };
 
   useMount(() => {
-    validate();
+    if (open) validate();
   });
 
   if (!job) return null;
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) {
           onClose();
@@ -1024,6 +1143,7 @@ export function JobStartModal({
       }}
     >
       <ModalContent
+        data-testid={getTestId("dialog", "job.release")}
         size={
           hasOutsideOperations && eachOutsideOperationHasASupplier
             ? "large"
@@ -1254,6 +1374,7 @@ export function JobStartModal({
                 <Trans>Cancel</Trans>
               </Button>
               <Button
+                data-testid={getTestId("action", "submit")}
                 isLoading={release.isPending}
                 isDisabled={
                   release.isPending ||
@@ -1283,10 +1404,12 @@ export function JobStartModal({
 }
 
 function JobCancelModal({
+  open = true,
   job,
   onClose,
   cancel
 }: {
+  open?: boolean;
   job?: Job;
   cancel: ReturnType<typeof useAction<typeof cancelAction>>;
   onClose: () => void;
@@ -1295,14 +1418,14 @@ function JobCancelModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) {
           onClose();
         }
       }}
     >
-      <ModalContent>
+      <ModalContent data-testid={getTestId("dialog", "job.cancel")}>
         <ModalHeader>
           <ModalTitle>
             <Trans>Cancel</Trans> {job?.jobId}
@@ -1319,6 +1442,7 @@ function JobCancelModal({
             <Trans>Don't Cancel</Trans>
           </Button>
           <Button
+            data-testid={getTestId("action", "submit")}
             variant="destructive"
             isLoading={cancel.isPending}
             isDisabled={cancel.isPending}
@@ -1338,11 +1462,170 @@ function JobCancelModal({
   );
 }
 
+type RunningTimers = Extract<
+  Awaited<ReturnType<typeof statusAction>>,
+  { runningTimers: unknown }
+>["runningTimers"];
+
+function JobPauseModal({
+  open,
+  job,
+  timers,
+  onClose,
+  pause
+}: {
+  open: boolean;
+  job?: Job;
+  timers: RunningTimers;
+  onClose: () => void;
+  pause: ReturnType<typeof useAction<typeof statusAction>>;
+}) {
+  if (!job) return null;
+  // A batch's shared timer covers other jobs' operations: the pause leaves it.
+  const stopping = timers.filter((timer) => !timer.jobOperationBatchId);
+  const batched = timers.filter((timer) => timer.jobOperationBatchId);
+  const stoppingCount = stopping.length;
+  const sensorStopping = stopping.some(isSensorTimer);
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Pause</Trans> {job.jobId}
+          </ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <VStack spacing={2}>
+            {stoppingCount > 0 && (
+              <Alert variant="warning">
+                <LuTriangleAlert />
+                <AlertTitle>
+                  <Plural
+                    value={stoppingCount}
+                    one="# running timer will stop"
+                    other="# running timers will stop"
+                  />
+                </AlertTitle>
+                <AlertDescription>
+                  <Trans>
+                    Time logged so far will be saved. Operators won't be able to
+                    log more time on this job until it's resumed.
+                  </Trans>
+                  {sensorStopping && (
+                    <>
+                      {" "}
+                      <Trans>
+                        While the job is paused, the machine's run time will go
+                        to Unattributed Time.
+                      </Trans>
+                    </>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
+            {stopping.map((timer) => (
+              <RunningTimerRow key={timer.id} timer={timer} />
+            ))}
+            {batched.length > 0 && (
+              <>
+                <p className="text-sm text-muted-foreground pt-2">
+                  <Trans>
+                    Batch timers will keep running: a batch covers other jobs
+                    too.
+                  </Trans>
+                </p>
+                {batched.map((timer) => (
+                  <RunningTimerRow key={timer.id} timer={timer} />
+                ))}
+              </>
+            )}
+          </VStack>
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Don't Pause</Trans>
+          </Button>
+          <Button
+            isLoading={pause.state !== "idle"}
+            isDisabled={pause.state !== "idle"}
+            onClick={() => {
+              pause.submit(
+                { status: "Paused", stopRunningTimers: "true" },
+                { method: "post", action: path.to.jobStatus(job.id!) }
+              );
+            }}
+          >
+            <Trans>Pause Job</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function RunningTimerRow({ timer }: { timer: RunningTimers[number] }) {
+  const { t } = useLingui();
+  const typeLabel =
+    timer.type === "Setup"
+      ? t`Setup`
+      : timer.type === "Machine"
+        ? t`Machine`
+        : t`Labor`;
+  return (
+    <HStack
+      className="w-full justify-between rounded-md border border-border px-3 py-2"
+      spacing={4}
+    >
+      <VStack spacing={0} className="min-w-0">
+        {/* A new tab, so the confirmation stays open. */}
+        <a
+          href={path.to.external.mesJobOperation(timer.jobOperationId)}
+          target="_blank"
+          rel="noreferrer"
+          className="text-sm font-medium truncate hover:underline"
+        >
+          {timer.jobOperation?.description}
+        </a>
+        <span className="text-xs text-muted-foreground truncate">
+          {typeLabel}
+          {timer.workCenter?.name ? ` · ${timer.workCenter.name}` : null}
+          {" · "}
+          <DateTime value={timer.startTime} />
+        </span>
+      </VStack>
+      <div className="shrink-0">
+        {isSensorTimer(timer) ? (
+          <span className="text-xs text-muted-foreground">
+            <Trans>Sensor</Trans>
+          </span>
+        ) : (
+          <EmployeeAvatar employeeId={timer.employeeId} />
+        )}
+      </div>
+    </HStack>
+  );
+}
+
+/** A machine sensor's time: the OEE sync writes it as the system user. */
+function isSensorTimer(timer: RunningTimers[number]) {
+  return timer.type === "Machine" && timer.createdBy === "system";
+}
+
 function JobExpediteModal({
+  open = true,
   job,
   onClose,
   fetcher
 }: {
+  open?: boolean;
   job?: Job;
   fetcher: FetcherWithComponents<{
     expedite: {
@@ -1368,7 +1651,7 @@ function JobExpediteModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) {
           onClose();
@@ -1439,35 +1722,76 @@ function JobExpediteModal({
   );
 }
 
-// What the job has received as of now, from api+/production.job.$jobId.receipts.
-// Null when it cannot be read; the dialog then keeps the quantity locked rather
-// than offering units it cannot prove are unreceived.
-async function getJobReceipts(
+/**
+ * The currency of each supplier the job's outside operations can go to, or
+ * null when the read fails. The server reads them: viewing a supplier takes
+ * Purchasing, and a planner who sees the orders through Receipts or Purchase
+ * Invoices may not have it. Cached by URL, so picking another supplier in the
+ * dialog does not read them again.
+ */
+async function getJobSupplierCurrencies(
   jobId: string
-): Promise<JobReceiptSnapshot | null> {
+): Promise<{ id: string; currencyCode: string | null }[] | null> {
   try {
-    const response = await fetch(path.to.api.jobReceipts(jobId));
-    if (!response.ok) return null;
-    const body = (await response.json()) as {
-      receipts: JobReceiptSnapshot | null;
-    };
-    return body.receipts;
+    const body = await cachedApiQuery<{
+      currencies: { id: string; currencyCode: string | null }[];
+    }>(path.to.api.jobSupplierCurrencies(jobId));
+    return body.currencies;
   } catch {
     return null;
   }
 }
 
+// What the job has received as of now, from api+/production.job.$jobId.receipts.
+// A failed or incomplete read disables submission until the dialog reopens.
+async function getJobReceipts(
+  jobId: string
+): Promise<JobReceiptSnapshot | null> {
+  try {
+    const response = await fetch(path.to.api.jobReceipts(jobId), {
+      cache: "no-store"
+    });
+    if (!response.ok) return null;
+    const body = (await response.json()) as {
+      receipts: JobReceiptSnapshot | null;
+    };
+    return body.receipts?.tracking && body.receipts.receiptPreview
+      ? body.receipts
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function ReceiptHoldList({ holds }: { holds: JobReceiptSnapshot["holds"] }) {
+  return (
+    <div>
+      <span>
+        <Trans>On Hold</Trans>
+      </span>
+      <ul>
+        {holds.map((unit) => (
+          <li key={unit.id}>
+            {unit.serial || unit.id} · {unit.issues.join(", ")}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function JobCompleteModal({
+  open = true,
   job,
   onClose,
   fetcher
 }: {
+  open?: boolean;
   job?: Job;
   fetcher: FetcherWithComponents<unknown>;
   onClose: () => void;
 }) {
   const { carbon } = useCarbon();
-  const { company } = useUser();
   const [loading, setLoading] = useState(true);
   const { t } = useLingui();
   const [defaultStorageUnitId, setDefaultStorageUnitId] = useState<
@@ -1480,6 +1804,9 @@ function JobCompleteModal({
   const [hasTrackedQuantity, setHasTrackedQuantity] = useState<boolean>(false);
   // How the quantity is chosen for a serial job: the serials a completion
   // takes, units numbered as they are received, or locked.
+  const [receiptSnapshot, setReceiptSnapshot] =
+    useState<JobReceiptSnapshot | null>(null);
+  const unitsOnHold = receiptSnapshot?.holds ?? [];
   const [serialChoice, setSerialChoice] = useState<SerialCompleteChoice>({
     mode: "locked"
   });
@@ -1496,9 +1823,15 @@ function JobCompleteModal({
   const [priorReceivedQuantity, setPriorReceivedQuantity] = useState<number>(
     job?.quantityReceivedToInventory ?? 0
   );
-  // complete_job_to_inventory refuses a stocked job below what it received.
+  const previewUnits = receivableSerials?.slice(
+    0,
+    Math.max(quantityComplete - priorReceivedQuantity, 0)
+  );
+  const tracking = receiptSnapshot?.tracking;
+  const receivesOutput = receiptHasTrackedOutput(tracking);
+  const confirmation = getReceiptConfirmation(receiptSnapshot, previewUnits);
   const minimumQuantityComplete =
-    job?.itemTrackingType !== "Non-Inventory" ? priorReceivedQuantity : 0;
+    tracking?.itemTrackingType !== "Non-Inventory" ? priorReceivedQuantity : 0;
 
   // Leftover handling state
   const [leftoverAction, setLeftoverAction] = useState<
@@ -1508,13 +1841,14 @@ function JobCompleteModal({
   const [leftoverReceiveQuantity, setLeftoverReceiveQuantity] =
     useState<number>(0);
 
-  const makeToOrder = !!job?.salesOrderId && !!job?.salesOrderLineId;
-  // Make to Asset: the completion capitalises the job (class) or sweeps its
-  // cost onto an asset under construction, so nothing is received to a bin
-  // and the location pickers are meaningless. The hidden inputs stay so
-  // jobCompleteValidator still sees both fields.
-  const completesToFixedAsset = !!(job?.fixedAssetClassId || job?.fixedAssetId);
-  const leftoverQuantity = Math.max(0, quantityComplete - (job?.quantity ?? 0));
+  const makeToOrder = !!tracking?.salesOrderId && !!tracking.salesOrderLineId;
+  const completesToFixedAsset = !!(
+    tracking?.fixedAssetClassId || tracking?.fixedAssetId
+  );
+  const receivesToInventory =
+    receivesOutput && !completesToFixedAsset && !makeToOrder;
+  const jobQuantity = tracking?.quantity ?? 0;
+  const leftoverQuantity = Math.max(0, quantityComplete - jobQuantity);
   const hasLeftover = leftoverQuantity > 0;
   // Serial units are received one at a time; the database refuses a fraction.
   const hasFractionalSerialQuantity =
@@ -1524,111 +1858,33 @@ function JobCompleteModal({
 
   const getJobData = async () => {
     if (!carbon) return;
-
-    const [pickMethod, makeMethod, receipts, serialSequence] =
-      await Promise.all([
-        carbon
+    const receipts = await getJobReceipts(job?.id!);
+    const tracking = receipts?.tracking;
+    const pickMethod = tracking?.locationId
+      ? await carbon
           .from("pickMethod")
-          .select("*")
-          .eq("locationId", job?.locationId!)
-          .eq("itemId", job?.itemId!)
-          .single(),
-        carbon
-          .from("jobMakeMethod")
-          .select("*")
-          .eq("jobId", job?.id!)
-          .eq("companyId", company.id)
-          .is("parentMaterialId", null)
-          .single(),
-        getJobReceipts(job?.id!),
-        carbon
-          .from("itemSerialSequence")
-          .select("id")
-          .eq("itemId", job?.itemId!)
-          .eq("companyId", company.id)
+          .select("defaultStorageUnitId")
+          .eq("locationId", tracking.locationId)
+          .eq("itemId", tracking.itemId)
           .maybeSingle()
-      ]);
-
-    // Read now rather than from the job route: a receipt may have been made
-    // since the page loaded. When the read fails, fall back to the route's job
-    // and leave the quantity locked below — offering units that may already be
-    // received is the one thing this must not do. complete_job_to_inventory
-    // enforces both regardless.
+      : null;
+    setReceiptSnapshot(receipts);
     const currentReceivedQuantity =
       receipts?.quantityReceivedToInventory ??
       job?.quantityReceivedToInventory ??
       0;
-
-    if (
-      makeMethod.data?.requiresSerialTracking ||
-      makeMethod.data?.requiresBatchTracking
-    ) {
-      const trackedEntities = await carbon
-        .from("trackedEntity")
-        .select("*")
-        .eq("attributes->>Job Make Method", makeMethod.data?.id!)
-        .eq("companyId", company.id)
-        // Unit-axis order — see getTrackedEntitiesByMakeMethodId.
-        .order("createdAt", { ascending: true })
-        .order("readableId", { ascending: true })
-        .order("id", { ascending: true });
-
-      if (trackedEntities.data?.length) {
-        const availableQuantity = trackedEntities.data.reduce((acc, curr) => {
-          if (curr.status === "Available") {
-            return acc + curr.quantity;
-          }
-          return acc;
-        }, 0);
-
-        const receivedEntityIds = new Set(receipts?.trackedEntityIds ?? []);
-        // Only unlock the quantity when the receipts are known: without them
-        // the dialog could offer a unit the job already received.
-        const choice = makeMethod.data?.requiresSerialTracking
-          ? getSerialCompleteChoice({
-              trackedEntities: trackedEntities.data,
-              receivedEntityIds: receipts ? receivedEntityIds : null,
-              // complete_job_to_inventory numbers what the completion takes
-              // whenever the item has a sequence. A failed read keeps the
-              // quantity locked.
-              hasSerialSequence: !serialSequence.error && !!serialSequence.data,
-              jobQuantity: job?.quantity ?? 0
-            })
-          : ({ mode: "locked" } as const);
-
-        setSerialChoice(choice);
-        if (choice.mode !== "locked") {
-          // Every unit is a numbered serial, or the completion numbers the
-          // units it receives: either way the quantity can be chosen here even
-          // when nothing was finished on the shop floor.
-          const receivableCount =
-            choice.mode === "serials"
-              ? choice.serials.length
-              : choice.receivableCount;
-          setHasTrackedQuantity(false);
-          setQuantityComplete(
-            getDefaultSerialCompleteQuantity({
-              finishedUnreceivedQuantity: getFinishedUnreceivedQuantity(
-                trackedEntities.data,
-                receivedEntityIds
-              ),
-              jobQuantity: job?.quantity ?? 0,
-              priorReceivedQuantity: currentReceivedQuantity,
-              receivableSerialCount: receivableCount
-            })
-          );
-        } else {
-          setQuantityComplete(availableQuantity);
-          setHasTrackedQuantity(true);
-        }
-      }
+    const completion = receipts && getTrackedReceiptQuantity(receipts);
+    if (completion) {
+      setSerialChoice(completion.choice);
+      setHasTrackedQuantity(completion.choice.mode === "locked");
+      setQuantityComplete(completion.quantity);
     }
 
     setPriorReceivedQuantity(currentReceivedQuantity);
 
     flushSync(() => {
       setDefaultStorageUnitId(
-        pickMethod.data?.defaultStorageUnitId ?? undefined
+        pickMethod?.data?.defaultStorageUnitId ?? undefined
       );
     });
 
@@ -1636,7 +1892,7 @@ function JobCompleteModal({
   };
 
   useMount(() => {
-    if (!job) return;
+    if (!job || !open) return;
     getJobData();
   });
 
@@ -1665,7 +1921,7 @@ function JobCompleteModal({
   if (!job) return null;
 
   return (
-    <Modal open onOpenChange={onClose}>
+    <Modal open={open} onOpenChange={onClose}>
       <ModalContent size={hasLeftover ? "large" : "medium"}>
         {loading ? (
           <ModalBody>
@@ -1675,17 +1931,18 @@ function JobCompleteModal({
           </ModalBody>
         ) : (
           <ValidatedForm
+            data-testid={getTestId("form", "job.complete")}
             method="post"
             action={path.to.jobComplete(job.id!)}
             validator={jobCompleteValidator}
             onSubmit={onClose}
             defaultValues={{
-              quantityComplete: job.quantity ?? 0,
-              salesOrderId: job.salesOrderId ?? undefined,
-              salesOrderLineId: job.salesOrderLineId ?? undefined,
-              locationId: job.locationId ?? undefined,
+              quantityComplete: jobQuantity,
+              salesOrderId: tracking?.salesOrderId ?? undefined,
+              salesOrderLineId: tracking?.salesOrderLineId ?? undefined,
+              locationId: tracking?.locationId ?? undefined,
               storageUnitId:
-                job.storageUnitId ?? defaultStorageUnitId ?? undefined
+                tracking?.storageUnitId ?? defaultStorageUnitId ?? undefined
             }}
             fetcher={fetcher}
           >
@@ -1693,16 +1950,30 @@ function JobCompleteModal({
               {/* A job that completes to a fixed asset never enters
                   inventory, so it reads like a make to order job. */}
               <ModalTitle>
-                {makeToOrder || completesToFixedAsset
+                {!receivesToInventory
                   ? t`Complete Job`
                   : t`Receive ${job.jobId} to Inventory`}
               </ModalTitle>
               <ModalDescription>
-                {makeToOrder || completesToFixedAsset
+                {!receivesToInventory
                   ? t`This job will no longer be available on the shop floor.`
                   : t`This job will be received to inventory. It will no longer be available on the shop floor.`}
               </ModalDescription>
             </ModalHeader>
+            {confirmation && (
+              <>
+                <Hidden
+                  name="expectedReceiptPreview"
+                  value={confirmation.expectedReceiptPreview}
+                />
+                {confirmation.expectedUnitIds && (
+                  <Hidden
+                    name="expectedUnitIds"
+                    value={JSON.stringify(confirmation.expectedUnitIds)}
+                  />
+                )}
+              </>
+            )}
             <Hidden name="salesOrderId" />
             <Hidden name="salesOrderLineId" />
             <Hidden name="leftoverAction" value={leftoverAction} />
@@ -1714,7 +1985,7 @@ function JobCompleteModal({
               name="leftoverReceiveQuantity"
               value={leftoverReceiveQuantity.toString()}
             />
-            {(makeToOrder || completesToFixedAsset) && (
+            {!receivesToInventory && (
               <>
                 <Hidden name="locationId" />
                 <Hidden name="storageUnitId" />
@@ -1722,14 +1993,25 @@ function JobCompleteModal({
             )}
             <ModalBody>
               <VStack spacing={4}>
+                {!receiptSnapshot && (
+                  <Alert variant="warning">
+                    <LuTriangleAlert />
+                    <AlertTitle>
+                      <Trans>
+                        Could not load the receipt preview. Reopen the Complete
+                        dialog to try again.
+                      </Trans>
+                    </AlertTitle>
+                  </Alert>
+                )}
                 {completesToFixedAsset ? (
                   <p className="text-sm text-muted-foreground">
-                    {job.fixedAssetClassId
-                      ? t`Completes to fixed asset class ${job.fixedAssetClassId}`
-                      : t`Sweeps cost to asset ${job.fixedAssetId ?? ""}`}
+                    {tracking?.fixedAssetClassId
+                      ? t`Completes to fixed asset class ${tracking?.fixedAssetClassId}`
+                      : t`Sweeps cost to asset ${tracking?.fixedAssetId ?? ""}`}
                   </p>
                 ) : (
-                  !makeToOrder && (
+                  receivesToInventory && (
                     <>
                       <Location
                         name="locationId"
@@ -1738,7 +2020,7 @@ function JobCompleteModal({
                       />
                       <StorageUnit
                         name="storageUnitId"
-                        locationId={job.locationId ?? undefined}
+                        locationId={tracking?.locationId ?? undefined}
                         label={t`Storage Unit`}
                       />
                     </>
@@ -1765,23 +2047,26 @@ function JobCompleteModal({
                   }
                 />
 
-                {hasTrackedQuantity && !(quantityComplete > 0) && (
-                  <Alert variant="warning">
-                    <LuTriangleAlert />
-                    <AlertTitle>
-                      <Trans>Nothing completed in MES yet</Trans>
-                    </AlertTitle>
-                    <AlertDescription>
-                      <Trans>
-                        Complete serials/batches in MES before completing this
-                        job, or mark every operation Done to complete it
-                        automatically.
-                      </Trans>
-                    </AlertDescription>
-                  </Alert>
-                )}
+                {hasTrackedQuantity &&
+                  !(quantityComplete > 0) &&
+                  unitsOnHold.length === 0 && (
+                    <Alert variant="warning">
+                      <LuTriangleAlert />
+                      <AlertTitle>
+                        <Trans>Nothing completed in MES yet</Trans>
+                      </AlertTitle>
+                      <AlertDescription>
+                        <Trans>
+                          Complete serials/batches in MES before completing this
+                          job, or mark every operation Done to complete it
+                          automatically.
+                        </Trans>
+                      </AlertDescription>
+                    </Alert>
+                  )}
 
-                {serialChoice.mode === "numberOnReceipt" &&
+                {receivesOutput &&
+                  serialChoice.mode === "numberOnReceipt" &&
                   quantityComplete > priorReceivedQuantity &&
                   !hasFractionalSerialQuantity && (
                     <span className="text-sm text-muted-foreground w-full">
@@ -1791,7 +2076,20 @@ function JobCompleteModal({
                     </span>
                   )}
 
-                {receivableSerials &&
+                {unitsOnHold.length > 0 && (
+                  <Alert variant="warning">
+                    <LuTriangleAlert />
+                    <AlertTitle>
+                      <Trans>Units excluded from this receipt</Trans>
+                    </AlertTitle>
+                    <AlertDescription>
+                      <ReceiptHoldList holds={unitsOnHold} />
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                {receivesOutput &&
+                  receivableSerials &&
                   quantityComplete > priorReceivedQuantity &&
                   !hasFractionalSerialQuantity && (
                     <VStack spacing={1} className="w-full">
@@ -1799,14 +2097,8 @@ function JobCompleteModal({
                         <Trans>Serial numbers received</Trans>
                       </span>
                       <span className="text-sm">
-                        {receivableSerials
-                          .slice(
-                            0,
-                            Math.max(
-                              quantityComplete - priorReceivedQuantity,
-                              0
-                            )
-                          )
+                        {previewUnits
+                          ?.map((unit) => unit.readableId)
                           .join(", ")}
                       </span>
                     </VStack>
@@ -1822,7 +2114,7 @@ function JobCompleteModal({
                       <AlertDescription>
                         {t`You completed ${leftoverQuantity} more 
                         ${leftoverQuantity === 1 ? "part" : "parts"} than the
-                        ordered quantity of ${job.quantity}. What would you like
+                        ordered quantity of ${jobQuantity}. What would you like
                         to do with the extra parts?`}
                       </AlertDescription>
                     </Alert>
@@ -1951,12 +2243,15 @@ function JobCompleteModal({
               </Button>
 
               <Button
+                data-testid={getTestId("action", "submit")}
                 type="submit"
                 isDisabled={
+                  !receiptSnapshot ||
+                  isSerialReceiptBlockedByHolds(receiptSnapshot.tracking) ||
                   (hasLeftover && !leftoverAction) ||
                   // Completing a stocked item at zero receives nothing and
                   // consumes nothing; the database refuses it as well.
-                  (job.itemTrackingType !== "Non-Inventory" &&
+                  (tracking?.itemTrackingType !== "Non-Inventory" &&
                     !(quantityComplete > 0)) ||
                   hasFractionalSerialQuantity
                 }

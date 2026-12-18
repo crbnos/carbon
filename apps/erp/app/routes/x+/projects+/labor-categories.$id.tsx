@@ -2,54 +2,43 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { useCloseRoute } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import {
   laborCategoryRateValidator,
   laborCategoryValidator
 } from "~/modules/projects/projects.models";
-import {
-  getLaborCategory,
-  getLaborCategoryRates
-} from "~/modules/projects/projects.service";
 import LaborCategoryForm from "~/modules/projects/ui/LaborCategories/LaborCategoryForm";
 import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "labor-category");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "projects",
-    role: "employee"
+  const { api, companyId } = await authorize(request, {
+    "projects.laborCategories": "View"
   });
 
   const { id } = params;
   if (!id) throw notFound("Labor category ID was not found");
 
   const [category, rates] = await Promise.all([
-    getLaborCategory(client, id, companyId),
-    getLaborCategoryRates(client, id, companyId)
+    api.projects.getLaborCategory({ id }),
+    api.projects.getLaborCategoryRates({ laborCategoryId: id })
   ]);
 
   if (category.error) {
-    logger.error("Failed to load a labor category", {
-      companyId,
-      id,
-      error: category.error
-    });
     throw redirect(
       path.to.laborCategories,
       await flash(
         request,
-        error(category.error, "Failed to load the labor category")
+        error(category.error, "Failed to load the labor category", { id })
       )
     );
   }
@@ -69,7 +58,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { id } = params;
   if (!id) throw notFound("Labor category ID was not found");
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const formData = await request.formData();
 
   if (formData.get("intent") === "rate") {
@@ -132,7 +121,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
 export default function LaborCategoryRoute() {
   const { category, rates } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   return (
     <LaborCategoryForm
@@ -145,7 +134,8 @@ export default function LaborCategoryRoute() {
         active: category.active
       }}
       rates={rates}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

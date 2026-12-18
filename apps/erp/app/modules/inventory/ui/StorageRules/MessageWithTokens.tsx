@@ -18,14 +18,14 @@ import {
   FormLabel,
   HStack
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import {
-  type Condition,
   FIELD_REGISTRY,
   type FieldDef,
   getFieldDef,
-  getFieldsForTargetType,
-  type RuleSurface
-} from "@carbon/utils";
+  getFieldsForTargetType
+} from "@carbon/utils/field-registry";
+import type { Condition, RuleSurface } from "@carbon/utils/rules";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { MouseEvent, ReactNode, TextareaHTMLAttributes } from "react";
 import { useCallback, useMemo, useRef } from "react";
@@ -347,7 +347,7 @@ export default function MessageWithTokens({
   );
 
   return (
-    <FormControl isInvalid={!!error}>
+    <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
       {label && <FormLabel htmlFor={name}>{label}</FormLabel>}
       <div className="relative w-full">
         <div

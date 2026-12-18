@@ -3,23 +3,37 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { ApprovalDocumentType, ApprovalRule } from "@carbon/ee/approvals";
-import { cn, HStack, VStack } from "@carbon/react";
+import {
+  Alert,
+  AlertDescription,
+  cn,
+  HStack,
+  MoneyText,
+  VStack
+} from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { memo } from "react";
 import {
   LuCalendar,
   LuCircleCheck,
   LuDollarSign,
+  LuTriangleAlert,
   LuUser,
   LuUsers
 } from "react-icons/lu";
 import { DateTime, EmployeeAvatar } from "~/components";
 import { UserSelect } from "~/components/Selectors";
 
+export type ApproversWhoCannotApprove = {
+  inactive: string[];
+  consoleOperators: string[];
+};
+
 type ApprovalRuleDetailsProps = {
   rule: ApprovalRule & { approverGroupNames?: string[] };
   documentType: ApprovalDocumentType;
   currencyFormatter: Intl.NumberFormat;
+  cannotApprove?: ApproversWhoCannotApprove;
 };
 
 type FieldItemProps = {
@@ -48,15 +62,42 @@ const FieldItem = memo(
 FieldItem.displayName = "FieldItem";
 
 const ApprovalRuleDetails = memo(
-  ({ rule, documentType, currencyFormatter }: ApprovalRuleDetailsProps) => {
+  ({
+    rule,
+    documentType,
+    currencyFormatter,
+    cannotApprove
+  }: ApprovalRuleDetailsProps) => {
     const { t } = useLingui();
+    const inactiveNames = cannotApprove?.inactive.join(", ") ?? "";
+    const consoleOperatorNames =
+      cannotApprove?.consoleOperators.join(", ") ?? "";
     return (
       <VStack spacing={4} className="w-full">
+        {(inactiveNames || consoleOperatorNames) && (
+          <Alert variant="warning">
+            <LuTriangleAlert className="h-4 w-4" />
+            <AlertDescription>
+              {inactiveNames && (
+                <p>{t`Not an active employee: ${inactiveNames}`}</p>
+              )}
+              {consoleOperatorNames && (
+                <p>
+                  {t`Console Operator accounts cannot approve: ${consoleOperatorNames}`}
+                </p>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
           {documentType === "purchaseOrder" && (
             <FieldItem icon={LuDollarSign} label={t`Minimum Amount`}>
               <p className="text-sm font-semibold text-foreground leading-relaxed">
-                {currencyFormatter.format(rule.lowerBoundAmount ?? 0)}
+                <MoneyText
+                  value={rule.lowerBoundAmount ?? 0}
+                  formatter={currencyFormatter}
+                  compact
+                />
               </p>
             </FieldItem>
           )}

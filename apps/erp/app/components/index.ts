@@ -8,6 +8,7 @@ import Avatar from "./Avatar";
 import AvatarMenu from "./AvatarMenu";
 import { BreadcrumbItem, BreadcrumbLink, Breadcrumbs } from "./Breadcrumb";
 import CadModel from "./CadModel";
+import { ChartSeriesLegend, useHiddenSeries } from "./ChartSeriesLegend";
 import Contact from "./Contact";
 import CustomerAvatar from "./CustomerAvatar";
 import { DateSelect } from "./DateSelect";
@@ -43,7 +44,6 @@ import LinkValue from "./LinkValue";
 import Location from "./Location";
 import MetricCard from "./MetricCard";
 import { ModelOptimizedIndicator } from "./ModelOptimizedIndicator";
-import MotionMoney from "./MotionMoney";
 import New from "./New";
 import {
   OnboardingCard,
@@ -71,6 +71,7 @@ export {
   BreadcrumbLink,
   Breadcrumbs,
   CadModel,
+  ChartSeriesLegend,
   Contact,
   CustomerAvatar,
   DateSelect,
@@ -100,7 +101,6 @@ export {
   MetricCard,
   ModelOptimizedIndicator,
   ModuleIcon,
-  MotionMoney,
   New,
   OnboardingCard,
   OnboardingCardContent,
@@ -123,6 +123,7 @@ export {
   Table,
   TimeTypeIcon,
   TrackingTypeIcon,
+  useHiddenSeries,
   useOptimisticAssignment,
   VersionMenu
 };

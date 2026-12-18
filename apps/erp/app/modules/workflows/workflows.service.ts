@@ -2,17 +2,24 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { EntitlementRefusal } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database, Json } from "@carbon/database";
 import { fetchAllByIds } from "@carbon/database";
-import { fkDisplayRegistry } from "@carbon/database/audit.config";
+import type { Gate } from "@carbon/database/access";
+import {
+  type FkDisplayTable,
+  fkDisplayRegistry,
+  isFkDisplayTable
+} from "@carbon/database/audit.config";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import {
   needsReconnect,
   readConnections,
   usableConnections
 } from "@carbon/ee/integrations/connections";
+import { isCompanyAdmin } from "@carbon/ee/permissions.server";
 import { defaultUpgradeMessage, resolveRequirement } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import type { CompanyLock, WorkflowIssue } from "@carbon/ee/workflows";
@@ -33,10 +40,11 @@ import {
   resolvePieceAuth
 } from "@carbon/jobs/integrations";
 import { getLogger } from "@carbon/logger";
-import { datetime, requireAffected } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { requireAffected } from "@carbon/utils/require-affected";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
-import type { z } from "zod";
+import { z } from "zod";
 import { path } from "~/utils/path";
 import type { Filter, GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
@@ -51,7 +59,7 @@ export const WORKFLOWS_PAGING: Paging = {
 export async function getWorkflows(
   client: SupabaseClient<Database>,
   companyId: string,
-  args?: GenericQueryFilters & { search: string | null }
+  args?: GenericQueryFilters & { search?: string | null }
 ) {
   let query = client
     .from("workflow")
@@ -124,8 +132,10 @@ export async function getWorkflowVersions(
     .order("versionNumber", { ascending: false });
 }
 
-// Flat lookup instead of a nested embed on `getWorkflows` — joined selects across
-// workflow + workflowVersion are the shape that trips TS2589 in this app.
+/**
+ * Flat lookup instead of a nested embed on `getWorkflows` — joined selects across
+ * workflow + workflowVersion are the shape that trips TS2589 in this app.
+ */
 export async function getWorkflowVersionNumbers(
   client: SupabaseClient<Database>,
   versionIds: string[],
@@ -205,8 +215,8 @@ export async function insertWorkflowVersion(
     workflowId: string;
     companyId: string;
     versionNumber: number;
-    nodes: Json;
-    edges: Json;
+    nodes: NonNullable<Json>;
+    edges: NonNullable<Json>;
     formatVersion: number;
     createdBy: string;
   }
@@ -231,8 +241,8 @@ export async function updateWorkflowDefinition(
   definition: {
     versionId: string;
     companyId: string;
-    nodes: Json;
-    edges: Json;
+    nodes: NonNullable<Json>;
+    edges: NonNullable<Json>;
     formatVersion: number;
     updatedBy: string;
   }
@@ -302,15 +312,17 @@ export async function updateWorkflowNodePositions(
   return requireAffected(
     client
       .from("workflowVersion")
-      .update({ nodes: nodes as unknown as Json })
+      .update({ nodes: nodes as unknown as NonNullable<Json> })
       .eq("id", versionId)
       .eq("companyId", companyId)
       .select("id")
   );
 }
 
-// No audit bump: panning the canvas is not an edit to the workflow, and stamping
-// `updatedAt` here would reorder the list on every scroll.
+/**
+ * No audit bump: panning the canvas is not an edit to the workflow, and stamping
+ * `updatedAt` here would reorder the list on every scroll.
+ */
 export async function updateWorkflowCanvasState(
   client: SupabaseClient<Database>,
   {
@@ -434,9 +446,7 @@ export async function getWorkflowLastRuns(
   );
 }
 
-/** Tables in `fkDisplayRegistry` that have no `companyId` column; the resolver
- * skips the tenant filter for these. */
-const CROSS_COMPANY_TABLES = new Set<string>(["user"]);
+const recordRowsSchema = z.array(z.record(z.string(), z.unknown()));
 
 /** Resolves record ids to the name a person recognises. Keyed `${table}:${id}`.
  * Tables absent from `fkDisplayRegistry` resolve to nothing and keep their raw id —
@@ -449,15 +459,9 @@ export async function getWorkflowRunRecordNames(
   const names: Record<string, string> = {};
   if (refs.length === 0) return names;
 
-  const registry = fkDisplayRegistry as Record<
-    string,
-    readonly string[] | undefined
-  >;
-
-  const byTable = new Map<string, Set<string>>();
+  const byTable = new Map<FkDisplayTable, Set<string>>();
   for (const ref of refs) {
-    if (!ref.table || !ref.id) continue;
-    if (registry[ref.table] === undefined) continue;
+    if (!ref.table || !ref.id || !isFkDisplayTable(ref.table)) continue;
     const ids = byTable.get(ref.table) ?? new Set<string>();
     ids.add(ref.id);
     byTable.set(ref.table, ids);
@@ -466,20 +470,23 @@ export async function getWorkflowRunRecordNames(
 
   await Promise.all(
     [...byTable.entries()].map(async ([table, ids]) => {
-      const columns = registry[table];
-      if (columns === undefined || columns.length === 0) return;
-      // Table names come only from `fkDisplayRegistry`, never from user input.
-      const baseQuery = client
-        .from(table as never)
-        .select(["id", ...columns].join(", "))
-        .in("id", [...ids]);
-      const rows = CROSS_COMPANY_TABLES.has(table)
-        ? await baseQuery
-        : await baseQuery.eq("companyId", companyId);
+      const columns: readonly string[] = fkDisplayRegistry[table];
+      if (columns.length === 0) return;
+      const select = ["id", ...columns].join(", ");
+      // These tables have no `companyId`; RLS scopes them.
+      const rows =
+        table === "user" || table === "account" || table === "company"
+          ? await client
+              .from(table)
+              .select(select)
+              .in("id", [...ids])
+          : await client
+              .from(table)
+              .select(select)
+              .in("id", [...ids])
+              .eq("companyId", companyId);
 
-      for (const row of (rows.data ?? []) as unknown as Array<
-        Record<string, unknown>
-      >) {
+      for (const row of recordRowsSchema.parse(rows.data ?? [])) {
         const id = row.id;
         if (typeof id !== "string") continue;
         const display = columns
@@ -579,6 +586,12 @@ export async function checkWorkflowVersionLock(
     : { ok: true };
 }
 
+export const OWNER_ONLY_PUBLISH_MESSAGE =
+  "Only the owner of this workflow can publish it";
+
+export const OWNER_ONLY_UNPUBLISH_MESSAGE =
+  "Only the owner of this workflow or an Admin can unpublish it";
+
 export type WorkflowSyncResult =
   | { ok: false; issues: WorkflowIssue[]; message?: string }
   | { ok: true; issues: never[]; scheduled: boolean };
@@ -598,7 +611,7 @@ const lockCompany: CompanyLock = (trx, companyId) =>
  * than waiting for the hourly backstop.
  *
  * DANGER: `syncWorkflowTriggers` uses Kysely and bypasses RLS entirely, so the
- * calling route's `requirePermissions` is the only authorization gate on it.
+ * calling route's `authorize` is the only authorization gate on it.
  */
 async function syncAndWake(
   db: Kysely<KyselyDatabase>,
@@ -643,6 +656,21 @@ export async function publishWorkflowVersion(
   // strippable `requireFeature` UX gate). Throws `EntitlementError` on a
   // non-entitled company.
   await requireWorkflowsEntitlement(client, companyId);
+
+  // A published workflow runs as its owner, so only the owner may publish it, as only the
+  // owner may test it ($id.test-run.tsx). The database refuses any API change of ownerId.
+  const workflow = await client
+    .from("workflow")
+    .select("ownerId")
+    .eq("id", workflowId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (workflow.error || !workflow.data) {
+    return { ok: false, issues: [], message: "Workflow not found" };
+  }
+  if (workflow.data.ownerId !== userId) {
+    return { ok: false, issues: [], message: OWNER_ONLY_PUBLISH_MESSAGE };
+  }
 
   const version = await getWorkflowVersion(client, versionId, companyId);
   if (
@@ -702,6 +730,23 @@ export async function unpublishWorkflow(
     userId: string;
   }
 ): Promise<WorkflowSyncResult> {
+  // Switching a workflow off is the owner's call; an Admin may too, to stop one that misbehaves.
+  const workflow = await client
+    .from("workflow")
+    .select("ownerId")
+    .eq("id", workflowId)
+    .eq("companyId", companyId)
+    .maybeSingle();
+  if (workflow.error || !workflow.data) {
+    return { ok: false, issues: [], message: "Workflow not found" };
+  }
+  if (
+    workflow.data.ownerId !== userId &&
+    !(await isCompanyAdmin(db, companyId, userId))
+  ) {
+    return { ok: false, issues: [], message: OWNER_ONLY_UNPUBLISH_MESSAGE };
+  }
+
   const updated = await requireAffected(
     client
       .from("workflow")
@@ -761,10 +806,9 @@ export async function refuseUnlessWorkflowsEnabled(ctx: ServiceContext) {
     { feature: "WORKFLOWS" }
   );
   if (enabled) return null;
-  return ctx.error(
-    "entitlement",
-    defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
-  );
+  return new EntitlementRefusal({
+    message: defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
+  });
 }
 
 const optionsLogger = getLogger("erp", "workflows", "options");
@@ -797,9 +841,9 @@ export type OptionsProviderResult = {
 
 export type OptionsProvider = {
   /** Checked before the provider runs, so a provider can never be a way around a
-   * permission the equivalent action carries. Module per action, e.g.
-   * `{ update: "workflows" }`. */
-  permission: Partial<Record<"view" | "create" | "update" | "delete", string>>;
+   * permission the equivalent action carries. A page gate, e.g.
+   * `{ "workflows.workflows": "Edit" }`. */
+  permission: Gate;
   resolve: (context: OptionsProviderContext) => Promise<OptionsProviderResult>;
 };
 
@@ -807,18 +851,18 @@ export type OptionsProvider = {
  * The company's connections for one piece. Non-secret fields only.
  *
  * Read through the SERVICE role, then scoped to `companyId` here. The row's RLS
- * SELECT policy demands `settings_view`, but this provider is gated on
- * `workflows_view` — a workflow author who cannot administer Settings would
+ * SELECT policy demands Settings → Integrations, but this provider is gated on
+ * Workflows at View — a workflow author who cannot administer Settings would
  * otherwise get an empty list and be told the app "isn't connected yet", with
  * nothing anywhere reporting that the rows had been filtered away. The company
- * scope is not weakened: `requirePermissions` resolved `companyId` for this
+ * scope is not weakened: `authorize` resolved `companyId` for this
  * request, and only non-secret columns leave here.
  *
  * Only USABLE accounts are offered. A revoked account in a dropdown is a trap —
  * picking it builds a workflow that cannot run.
  */
 const connectionProvider: OptionsProvider = {
-  permission: { view: "workflows" },
+  permission: { "workflows.workflows": "View" },
   resolve: async ({ companyId, params }) => {
     const piece = params.piece;
     if (!piece) return { options: [] };
@@ -853,21 +897,21 @@ const connectionProvider: OptionsProvider = {
 
 /**
  * One piece property's own `options()`, run against a chosen connection — "pick a
- * calendar". Gated on `workflows_update`, the same permission the action carries,
+ * calendar". Gated on Workflows at Edit, the same permission the action carries,
  * so it cannot reach a vendor a user could not otherwise call.
  */
 const propertyProvider: OptionsProvider = {
-  permission: { update: "workflows" },
+  permission: { "workflows.workflows": "Edit" },
   resolve: async ({ companyId, params, values }) => {
     const { piece, action: actionName, prop } = params;
     const connectionId = values[INTEGRATION_CONNECTION_INPUT];
     if (!piece || !actionName || !prop || !connectionId) return { options: [] };
 
     // Read through the SERVICE role for the same reason `connectionProvider` does:
-    // the row's RLS demands `settings_view`, this provider is gated on
-    // `workflows_update`, and a workflow author without Settings access would
+    // the row's RLS demands Settings → Integrations, this provider is gated on
+    // Workflows at Edit, and a workflow author without Settings access would
     // otherwise see every dependent list come back empty. `companyId` came from
-    // `requirePermissions`, and scopes every read the resolver makes.
+    // `authorize`, and scopes every read the resolver makes.
     const auth = await resolvePieceAuth(
       getCarbonServiceRole(),
       companyId,
@@ -898,13 +942,10 @@ const propertyProvider: OptionsProvider = {
         // difference between "reconnect" and "fix the server's OAuth config".
         case "misconfigured":
           optionsLogger.error(
-            "Could not build the refresh config for {piece}: {cause}",
+            "Could not build the refresh config for {piece}",
             {
               piece,
-              cause:
-                auth.cause instanceof Error
-                  ? auth.cause.message
-                  : String(auth.cause)
+              error: auth.cause
             }
           );
           return { options: [], errorCode: "failed" };

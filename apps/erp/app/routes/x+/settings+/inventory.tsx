@@ -2,9 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   Hidden,
@@ -24,16 +23,13 @@ import {
   CardHeader,
   CardTitle,
   ChoiceSelect,
-  HStack,
   ScrollArea,
-  Switch,
-  toast,
-  VStack
+  toast
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback } from "react";
 import {
   LuLayers,
   LuPackageCheck,
@@ -48,6 +44,10 @@ import { useLoaderData } from "react-router";
 import { z } from "zod";
 import { SettingsPage, SettingsPageHeading } from "~/components/SettingsPage";
 import SettingsSectionHeader from "~/components/SettingsSectionHeader";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
   incompletePickingListPolicyValidator,
@@ -58,7 +58,6 @@ import {
   settingsToggle,
   shelfLifeSettingsValidator
 } from "~/modules/settings/settings.models";
-import { getCompanySettings } from "~/modules/settings/settings.service";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -73,11 +72,9 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "settings"
-  });
+  const { api } = await authorize(request, { "settings.inventory": "View" });
 
-  const companySettings = await getCompanySettings(client, companyId);
+  const companySettings = await api.settings.getCompanySettings({});
   if (!companySettings.data)
     throw redirect(
       path.to.settings,
@@ -107,13 +104,20 @@ const inventorySettingsForm = z.discriminatedUnion("intent", [
   returnPickedMaterialTimingValidator.extend({
     intent: z.literal("returnPickedMaterialTiming")
   }),
-  settingsToggle("receiptQuantitiesStartAtZero", "receiptQuantitiesStartAtZero")
+  settingsToggle(
+    "receiptQuantitiesStartAtZero",
+    "receiptQuantitiesStartAtZero"
+  ),
+  settingsToggle(
+    "receiptBatchNumbersFromPurchaseOrder",
+    "receiptBatchNumbersFromPurchaseOrder"
+  )
 ]);
 
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(inventorySettingsForm).request(args);
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.settings.updateInventorySettings(input.data);
 }
 
@@ -137,33 +141,6 @@ export default function InventorySettingsRoute() {
       else toast.success(t`Material return timing updated`);
     }
   });
-
-  const toggleFetcher = useAction<typeof action>({
-    onSuccess: ({ data }) => {
-      if (data?.receiptQuantitiesStartAtZero === undefined) return;
-      toast.success(
-        data.receiptQuantitiesStartAtZero
-          ? t`Receipt quantities now start at zero`
-          : t`Receipt quantities now start at the quantity to receive`
-      );
-    }
-  });
-
-  const receiptQuantitiesStartAtZero = useSavedToggle(
-    toggleFetcher,
-    "receiptQuantitiesStartAtZero",
-    companySettings.receiptQuantitiesStartAtZero
-  );
-
-  const handleReceiptQuantitiesStartAtZeroToggle = useCallback(
-    (checked: boolean) => {
-      toggleFetcher.submit(
-        { intent: "receiptQuantitiesStartAtZero", enabled: checked.toString() },
-        { method: "POST" }
-      );
-    },
-    [toggleFetcher]
-  );
 
   return (
     <ScrollArea className="w-full h-[calc(100dvh-var(--topbar-height)-var(--content-inset))]">
@@ -225,54 +202,24 @@ export default function InventorySettingsRoute() {
           <Trans>Receiving</Trans>
         </SettingsSectionHeader>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Start Receipt Quantities at Zero</Trans>
-            </CardTitle>
-            <CardDescription>
-              <Trans>
-                Choose what a new receipt fills in as each line's received
-                quantity: what is still to receive, or zero so the receiver
-                enters what actually arrived.
-              </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {receiptQuantitiesStartAtZero ? (
-                    <Trans>Received quantities start at zero</Trans>
-                  ) : (
-                    <Trans>
-                      Received quantities start at the quantity to receive
-                    </Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {receiptQuantitiesStartAtZero ? (
-                    <Trans>
-                      Enter the quantity on each line that arrived. A line left
-                      at zero is not received when the receipt is posted.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to make receivers enter the quantity on each line
-                      instead of confirming the quantity still to receive.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Start Receipt Quantities at Zero`}
-                checked={receiptQuantitiesStartAtZero}
-                onCheckedChange={handleReceiptQuantitiesStartAtZeroToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+        <SettingToggleGroup>
+          <ReceivingToggle
+            intent="receiptQuantitiesStartAtZero"
+            saved={companySettings.receiptQuantitiesStartAtZero}
+            label={t`Start received quantities at zero`}
+            description={t`Receivers type the quantity that arrived on each line, and a line left at zero is not received. When off, each line starts at the quantity still to receive.`}
+            onSaved={t`Receipt quantities now start at zero`}
+            offSaved={t`Receipt quantities now start at the quantity to receive`}
+          />
+          <ReceivingToggle
+            intent="receiptBatchNumbersFromPurchaseOrder"
+            saved={companySettings.receiptBatchNumbersFromPurchaseOrder}
+            label={t`Generate batch numbers`}
+            description={t`Batches received on a purchase order are numbered from the order and the day, such as PO000123-20261116. A second delivery that day gets -2. Receivers can still change them.`}
+            onSaved={t`Receipt batch numbers are now generated`}
+            offSaved={t`Receipt batch numbers are now entered by hand`}
+          />
+        </SettingToggleGroup>
 
         <SettingsSectionHeader>
           <Trans>Traceability</Trans>
@@ -342,6 +289,10 @@ export default function InventorySettingsRoute() {
           <ValidatedForm
             method="post"
             validator={incompletePickingListPolicyValidator}
+            data-testid={getTestId(
+              "form",
+              "settings.incompletePickingListPolicy"
+            )}
             defaultValues={{
               incompletePickingListPolicy:
                 (companySettings.incompletePickingListPolicy as
@@ -380,6 +331,10 @@ export default function InventorySettingsRoute() {
           <ValidatedForm
             method="post"
             validator={returnPickedMaterialTimingValidator}
+            data-testid={getTestId(
+              "form",
+              "settings.returnPickedMaterialTiming"
+            )}
             defaultValues={{
               returnPickedMaterialTiming:
                 (companySettings.returnPickedMaterialTiming as
@@ -415,6 +370,49 @@ export default function InventorySettingsRoute() {
         </Card>
       </SettingsPage>
     </ScrollArea>
+  );
+}
+
+// A receiving switch saved on change. Each has its own fetcher, so saving one
+// never disables another.
+function ReceivingToggle({
+  intent,
+  saved,
+  label,
+  description,
+  onSaved,
+  offSaved
+}: {
+  intent:
+    | "receiptQuantitiesStartAtZero"
+    | "receiptBatchNumbersFromPurchaseOrder";
+  saved: boolean;
+  label: string;
+  description: string;
+  onSaved: string;
+  offSaved: string;
+}) {
+  const fetcher = useAction<typeof action>({
+    onSuccess: ({ data }) => {
+      const value = data?.[intent];
+      if (value !== undefined) toast.success(value ? onSaved : offSaved);
+    }
+  });
+  const enabled = useSavedToggle(fetcher, intent, saved);
+
+  return (
+    <SettingToggleRow
+      label={label}
+      description={description}
+      checked={enabled}
+      onCheckedChange={(checked) =>
+        fetcher.submit(
+          { intent, enabled: checked.toString() },
+          { method: "POST" }
+        )
+      }
+      disabled={fetcher.state !== "idle"}
+    />
   );
 }
 

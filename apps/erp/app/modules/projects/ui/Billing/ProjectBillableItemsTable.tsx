@@ -12,19 +12,22 @@ import {
   MenuIcon,
   MenuItem
 } from "@carbon/react";
-import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils";
+import { BILLABLE_REASON_FUNDING_LIMIT } from "@carbon/utils/project-billing";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode } from "react";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { LuBan, LuCirclePause, LuCirclePlay, LuPencil } from "react-icons/lu";
 import { Hyperlink, Table } from "~/components";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
   usePermissions,
-  useQuantityFormatter
+  useQuantityFormatter,
+  useBaseCurrency
 } from "~/hooks";
+import { useDrawerItem } from "~/hooks/useDrawerItem";
+import { withContractRead } from "~/modules/sales/sales.models";
 import { BillableItemStatus } from "~/modules/service/ui/ServiceStatus";
 import { path } from "~/utils/path";
 import type {
@@ -63,15 +66,17 @@ const ProjectBillableItemsTable = memo(
   }) => {
     const { t } = useLingui();
     const permissions = usePermissions();
-    const formatCurrency = useCurrencyFormatter();
-    const formatRate = useCurrencyFormatter({ rate: true });
+    const baseCurrency = useBaseCurrency();
     const formatQuantity = useQuantityFormatter();
     const { formatDate } = useDateFormatter();
-    const canUpdate = permissions.can("update", "projects");
-    const [acting, setActing] = useState<{
+    const canUpdate = permissions.has(
+      withContractRead({ "projects.approvals": "Edit" })
+    );
+    const acting = useDrawerItem<{
       action: BillableItemAction;
       items: ContractBillableItem[];
-    } | null>(null);
+    }>();
+    const { open: openActing } = acting;
 
     const columns = useMemo<ColumnDef<ContractBillableItem>[]>(() => {
       const costTypeLabels: Record<ProjectCostType, string> = {
@@ -201,7 +206,11 @@ const ProjectBillableItemsTable = memo(
           header: t`Unit Price`,
           cell: ({ row }) => (
             <span className="tabular-nums">
-              {formatRate.format(Number(row.original.unitPrice))}
+              <Money
+                value={Number(row.original.unitPrice)}
+                currency={baseCurrency}
+                rate
+              />
             </span>
           )
         },
@@ -210,7 +219,10 @@ const ProjectBillableItemsTable = memo(
           header: t`Amount`,
           cell: ({ row }) => (
             <span className="tabular-nums">
-              {formatCurrency.format(Number(row.original.amount))}
+              <Money
+                value={Number(row.original.amount)}
+                currency={baseCurrency}
+              />
             </span>
           )
         },
@@ -249,20 +261,12 @@ const ProjectBillableItemsTable = memo(
             )
         }
       ];
-    }, [
-      t,
-      projects,
-      lines,
-      formatDate,
-      formatQuantity,
-      formatRate,
-      formatCurrency
-    ]);
+    }, [t, projects, lines, formatDate, formatQuantity, baseCurrency]);
 
     const open = useCallback(
       (action: BillableItemAction, items: ContractBillableItem[]) =>
-        setActing({ action, items }),
-      []
+        openActing({ action, items }),
+      [openActing]
     );
 
     const renderActions = useCallback(
@@ -374,11 +378,12 @@ const ProjectBillableItemsTable = memo(
           renderContextMenu={renderContextMenu}
           withSelectableRows={canUpdate}
         />
-        {acting && (
+        {acting.item && (
           <BillableItemActionModal
-            action={acting.action}
-            items={acting.items}
-            onClose={() => setActing(null)}
+            open={acting.isOpen}
+            action={acting.item.action}
+            items={acting.item.items}
+            onClose={acting.close}
           />
         )}
       </>

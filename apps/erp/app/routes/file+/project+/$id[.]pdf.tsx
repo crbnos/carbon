@@ -2,15 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import {
   ensureFont,
   ProjectReaderPDF,
   type ProjectReaderSection
 } from "@carbon/documents/pdf";
+import { numberLocale } from "@carbon/documents/utils";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
-import { formatQuantity, getPreferenceHeaders } from "@carbon/utils";
+import { formatQuantity } from "@carbon/utils/format";
 import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
 import {
@@ -23,13 +25,7 @@ import {
   type TestCaseVerdict,
   type VerificationElement
 } from "~/modules/projects/projects.models";
-import {
-  getProject,
-  getProjectElementDescriptions,
-  getProjectElements,
-  getProjectVerification
-} from "~/modules/projects/projects.service";
-import { getCompany } from "~/modules/settings/settings.service";
+import { getProjectVerification } from "~/modules/projects/projects.service";
 
 const logger = getLogger("erp", "project-reader", "pdf");
 
@@ -60,8 +56,8 @@ const VERDICT_LABELS: Record<TestCaseVerdict, string> = {
  * query string, in tree order, one section each.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "projects"
+  const { api, client, companyId } = await authorize(request, {
+    "projects.projects": "View"
   });
 
   const { id } = params;
@@ -70,12 +66,15 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const searchParams = new URL(request.url).searchParams;
   const { filters, isFiltered } = parseElementFilters(searchParams);
 
-  const [company, project, elements, descriptions] = await Promise.all([
-    getCompany(client, companyId),
-    getProject(client, companyId, id),
-    getProjectElements(client, id, companyId, filters),
-    getProjectElementDescriptions(client, id, companyId)
-  ]);
+  const [company, formats, project, elements, descriptions] = await Promise.all(
+    [
+      api.settings.getCompany({}),
+      getCompanyFormats(client, companyId),
+      api.projects.getProject({ projectId: id }),
+      api.projects.getProjectElements({ projectId: id, ...filters }),
+      api.projects.getProjectElementDescriptions({ projectId: id })
+    ]
+  );
 
   const error =
     company.error ?? project.error ?? elements.error ?? descriptions.error;
@@ -130,7 +129,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     (descriptions.data ?? []).map((row) => [row.id, row.description])
   );
 
-  const { locale } = getPreferenceHeaders(request);
+  const locale = numberLocale(formats);
   const { verification: byElement, requirementStatus } = verification.data;
 
   const sections: ProjectReaderSection[] = buildReaderOutline(

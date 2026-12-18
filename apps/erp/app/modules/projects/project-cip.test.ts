@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { assetCostIncrements, buildProjectCipRow } from "./project-cip";
+import { assetCostIncrements, buildProjectCipRow } from "./projects.service";
 
 const base = {
   companyId: "co-1",
@@ -43,15 +43,6 @@ describe("buildProjectCipRow", () => {
       journalId: "jr-1",
       postCapitalization: false
     });
-  });
-
-  it("flags a late cost on an Active asset", () => {
-    expect(
-      buildProjectCipRow({
-        ...base,
-        resolved: { fixedAssetId: "fa-1", postCapitalization: true }
-      })?.postCapitalization
-    ).toBe(true);
   });
 });
 

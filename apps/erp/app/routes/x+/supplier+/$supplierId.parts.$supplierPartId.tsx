@@ -3,19 +3,20 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { SupplierPartForm } from "~/modules/items/ui/Item";
 import { isSupplierPartItemType } from "~/modules/items/ui/Item/SupplierPartForm";
 import { getCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "purchasing"
+  const { client, companyId } = await authorize(request, {
+    "purchasing.suppliers": "View"
   });
 
   const { supplierId, supplierPartId } = params;
@@ -93,8 +94,7 @@ export default function SupplierEditSupplierPartRoute() {
     purchasingHistory
   } = useLoaderData<typeof loader>();
 
-  const navigate = useNavigate();
-  const onClose = () => navigate(path.to.supplierParts(supplierId));
+  const dialog = useRouteDialog(path.to.supplierParts(supplierId));
 
   const initialValues = {
     id: supplierPart.id,
@@ -117,7 +117,8 @@ export default function SupplierEditSupplierPartRoute() {
       unitOfMeasureCode={unitOfMeasureCode}
       priceBreaks={priceBreaks}
       purchasingHistory={purchasingHistory}
-      onClose={onClose}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

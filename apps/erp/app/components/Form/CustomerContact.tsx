@@ -4,15 +4,15 @@
 
 import type { ComboboxProps } from "@carbon/form";
 import { CreatableCombobox, useControlField } from "@carbon/form";
+import { isEmailableContact } from "@carbon/lib/party-contact";
 import { useLoaderQuery } from "@carbon/query";
-import { Avatar, HStack, useDisclosure } from "@carbon/react";
+import { Avatar, HStack } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useCompanySettings } from "~/hooks";
+import { useEffect, useMemo, useRef } from "react";
+import { useCompanySettings, useDrawerItem } from "~/hooks";
 import type { getCustomerContacts } from "~/modules/sales/sales.service";
 import type { CustomerContact as CustomerContactType } from "~/modules/sales/types";
 import CustomerContactForm from "~/modules/sales/ui/Customer/CustomerContactForm";
-import { isEmailableContact } from "~/modules/settings/party-contact";
 import { path } from "~/utils/path";
 import { useEmptyState } from "./emptyStates";
 
@@ -29,6 +29,8 @@ type CustomerContactSelectProps = Omit<
   warnIfNoEmail?: boolean;
   /** Called when the "selected contact has no email" state changes. */
   onMissingEmailChange?: (missing: boolean) => void;
+  /** Builds a note shown under the field, e.g. who an email goes to. */
+  emailNotice?: (contactName: string) => string;
 };
 
 const CustomerContactPreview = (
@@ -53,15 +55,15 @@ const CustomerContact = ({
   customer,
   warnIfNoEmail,
   onMissingEmailChange,
+  emailNotice,
   ...props
 }: CustomerContactSelectProps) => {
   const { t } = useLingui();
   const companySettings = useCompanySettings();
-  const newContactModal = useDisclosure();
-  const [created, setCreated] = useState<string>("");
+  const create = useDrawerItem<string>();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const [firstName, ...lastName] = created.split(" ");
+  const [firstName, ...lastName] = (create.item ?? "").split(" ");
 
   const { options, data, reload } = useCustomerContacts(customer);
 
@@ -90,7 +92,7 @@ const CustomerContact = ({
 
   const emptyMessage = useEmptyState(
     "customerContact",
-    customer ? { onCreate: () => newContactModal.onOpen() } : undefined
+    customer ? { onCreate: () => create.open("") } : undefined
   );
 
   return (
@@ -105,8 +107,7 @@ const CustomerContact = ({
         emptyMessage={emptyMessage}
         onChange={onChange}
         onCreateOption={(option) => {
-          newContactModal.onOpen();
-          setCreated(option);
+          create.open(option);
         }}
       />
       {missingEmail && (
@@ -114,18 +115,26 @@ const CustomerContact = ({
           {t`This contact has no email address.`}
         </p>
       )}
-      {newContactModal.isOpen && (
+      {emailNotice && selected && !missingEmail && (
+        <p className="text-sm text-muted-foreground">
+          {emailNotice(
+            selected.contact?.fullName || selected.contact?.email || ""
+          )}
+        </p>
+      )}
+      {create.item !== null && (
         <CustomerContactForm
+          key={create.key}
+          open={create.isOpen}
           customerId={customer!}
           type="modal"
           requireEmail={!!companySettings?.requireCustomerContactEmail}
           onClose={() => {
-            setCreated("");
-            newContactModal.onClose();
+            create.close();
             // The options come from a per-customer fetcher that only loads once;
             // reload it so a just-created contact shows up in the list.
             reload();
-            triggerRef.current?.click();
+            create.afterClose(() => triggerRef.current?.click());
           }}
           initialValues={{
             email: "",

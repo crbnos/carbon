@@ -26,10 +26,12 @@ interface Props {
   setupUrl: string;
 }
 
-// Sent to every active employee of a company when an admin turns on the
-// two-factor requirement. It goes to people who already have an authenticator
-// app as well as those who don't — the copy covers both so enrollment status
-// never has to be resolved per recipient.
+/**
+ * Sent to every active employee of a company when an admin turns on the
+ * two-factor requirement. It goes to people who already have an authenticator
+ * app as well as those who don't — the copy covers both so enrollment status
+ * never has to be resolved per recipient.
+ */
 export const MfaRequiredEmail = ({
   recipientName = "there",
   companyName,

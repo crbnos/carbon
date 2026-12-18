@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { assertIsPost, error } from "@carbon/auth";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -20,23 +20,21 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!crId) throw new Error("Could not find crId");
 
   const formData = await request.formData();
-  const targetTable = formData.get("targetTable");
+  const targetTable = projectPlanTables.find(
+    (table) => table === formData.get("targetTable")
+  );
   const targetId = formData.get("targetId");
-  if (
-    typeof targetId !== "string" ||
-    !targetId ||
-    !projectPlanTables.includes(targetTable as never)
-  ) {
+  if (typeof targetId !== "string" || !targetId || !targetTable) {
     return data(
       { success: false },
       await flash(request, error(null, "Choose a row"))
     );
   }
 
-  const api = await carbon(request);
+  const { api } = await authorize(request);
   const result = await api.projects.updateProjectChangeRequestView({
     changeRequestId: crId,
-    targetTable: targetTable as (typeof projectPlanTables)[number],
+    targetTable,
     targetId,
     viewed: formData.get("viewed") === "true"
   });

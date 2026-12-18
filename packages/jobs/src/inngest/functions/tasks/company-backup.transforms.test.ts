@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { rewriteDocumentEditRowKeys } from "./company-backup.transforms";
+import {
+  rewriteDocumentEditRowKeys,
+  rewriteIds,
+  rewritePhotoCaptureImages
+} from "./company-backup.transforms";
 
 describe("rewriteDocumentEditRowKeys", () => {
   const rewrite = new Map([["old", "new"]]);
@@ -44,5 +48,74 @@ describe("rewriteDocumentEditRowKeys", () => {
     const plain = { text: { title: "Order" } };
     expect(rewriteDocumentEditRowKeys(plain, rewrite)).toBe(plain);
     expect(rewriteDocumentEditRowKeys(null, rewrite)).toBeNull();
+  });
+});
+
+describe("rewriteIds", () => {
+  const rewrite = new Map([
+    ["old-receipt", "new-receipt"],
+    ["old-line", "new-line"]
+  ]);
+
+  it("rewrites an id as a value, inside a key and deeper down, and nothing else", () => {
+    expect(
+      rewriteIds(
+        {
+          Receipt: "old-receipt",
+          "Operation old-line": { at: "2026-01-01", lines: ["old-line"] },
+          Job: "other-job",
+          Unit: 3,
+          Supplier: null
+        },
+        rewrite
+      )
+    ).toEqual({
+      Receipt: "new-receipt",
+      "Operation new-line": { at: "2026-01-01", lines: ["new-line"] },
+      Job: "other-job",
+      Unit: 3,
+      Supplier: null
+    });
+  });
+});
+
+describe("rewritePhotoCaptureImages", () => {
+  const photoCaptures = {
+    keepFullResolution: false,
+    items: [
+      {
+        id: "a",
+        label: "Front",
+        required: true,
+        referenceImagePath: "co_1/parts/x.jpg"
+      },
+      { id: "b", label: "Top", required: false, referenceImagePath: null }
+    ]
+  };
+  const moveCompany = (path: string) => path.replace(/^co_1\//, "co_2/");
+
+  it("moves each reference image to the restored company", () => {
+    expect(rewritePhotoCaptureImages(photoCaptures, moveCompany)).toEqual({
+      ...photoCaptures,
+      items: [
+        { ...photoCaptures.items[0], referenceImagePath: "co_2/parts/x.jpg" },
+        photoCaptures.items[1]
+      ]
+    });
+  });
+
+  it("keeps the shape it was given: a backup holds JSON as text", () => {
+    const text = rewritePhotoCaptureImages(
+      JSON.stringify(photoCaptures),
+      moveCompany
+    );
+    expect(typeof text).toBe("string");
+    expect(JSON.parse(text as string).items[0].referenceImagePath).toBe(
+      "co_2/parts/x.jpg"
+    );
+  });
+
+  it("leaves a step with no photo captures alone", () => {
+    expect(rewritePhotoCaptureImages(null, moveCompany)).toBeNull();
   });
 });

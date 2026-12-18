@@ -50,13 +50,23 @@ const defaultProps = {
   selectionsMaxHeight: 400,
   showAvatars: false,
   usersOnly: false,
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: suppressed due to migration
+  // oxlint-disable-next-line no-empty-function -- suppressed due to migration
   onCancel: () => {}
 };
 
 const logger = getLogger("erp", "user-select");
 
 const PAGE_SIZE = 25;
+
+function isOffered(
+  filters: UserSelectionGenericQueryFilters | undefined,
+  userId: string
+): boolean {
+  if (filters?.allowedIds?.length && !filters.allowedIds.includes(userId)) {
+    return false;
+  }
+  return !filters?.excludedIds?.includes(userId);
+}
 
 export default function useUserSelect(props: UserSelectProps) {
   /* Inner Props */
@@ -152,7 +162,6 @@ export default function useUserSelect(props: UserSelectProps) {
     [innerProps.type]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset + first page on type change only
   useEffect(() => {
     setTopLevelGroups([]);
     setHasMore(false);
@@ -160,6 +169,7 @@ export default function useUserSelect(props: UserSelectProps) {
     setExpandedUids(new Set());
     setSearchResults(null);
     loadPage(0, false);
+    // oxlint-disable-next-line react/exhaustive-deps -- reset + first page on type change only
   }, [innerProps.type]);
 
   const loadMore = useCallback(() => {
@@ -201,7 +211,6 @@ export default function useUserSelect(props: UserSelectProps) {
   const viewModel = useMemo<UserSelectViewModel>(() => {
     uidToGroupId.current = {};
     const { usersOnly, queryFilters } = innerProps;
-    const allowedIds = queryFilters?.allowedIds;
 
     const toUserOption = (user: User, parentUid: string): UserWithOptions => ({
       ...user,
@@ -222,7 +231,7 @@ export default function useUserSelect(props: UserSelectProps) {
             label: g.name || ""
           }));
       const users = searchResults.users
-        .filter((u) => !allowedIds?.length || allowedIds.includes(u.id))
+        .filter((u) => isOffered(queryFilters, u.id))
         .map((u) => toUserOption(u, "search"));
       return { mode: "search", groups, users, searching };
     }
@@ -248,7 +257,7 @@ export default function useUserSelect(props: UserSelectProps) {
             .filter(isVisibleGroup)
             .map((cg) => buildNode(cg, uid, nextAncestry)),
           users: raw.users
-            .filter((u) => !allowedIds?.length || allowedIds.includes(u.id))
+            .filter((u) => isOffered(queryFilters, u.id))
             .map((u) => toUserOption(u, uid))
         };
       }
@@ -347,7 +356,6 @@ export default function useUserSelect(props: UserSelectProps) {
 
   /* Event Handlers */
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const commit = useCallback(() => {
     dropdown.onClose();
     setFocusedId(null);
@@ -452,7 +460,6 @@ export default function useUserSelect(props: UserSelectProps) {
     [getLastNode, resetFocus]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const hasParent = useCallback(
     (id: string) => {
       const { parentId } = focusableNodes.current[id];
@@ -512,7 +519,6 @@ export default function useUserSelect(props: UserSelectProps) {
     [viewModel]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const setFocus = useCallback(
     (command: string) => {
       let nextFocusedId = focusedId;
@@ -627,7 +633,6 @@ export default function useUserSelect(props: UserSelectProps) {
     [innerProps]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onSelect = useCallback(
     (selectionItem?: IndividualOrGroup) => {
       if (selectionItem === undefined) return;
@@ -661,7 +666,6 @@ export default function useUserSelect(props: UserSelectProps) {
     ]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onDeselect = useCallback(
     (selectionItem: IndividualOrGroup) => {
       if (selectionItem === undefined) return;
@@ -671,7 +675,6 @@ export default function useUserSelect(props: UserSelectProps) {
       resolveRequested.current.add(id);
       setSelectionItemsById((previousSelections) => {
         if (id in previousSelections) {
-          // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
           const { [id]: removed, ...newSelectionCodes } = previousSelections;
 
           onChange(Object.values(newSelectionCodes));
@@ -725,7 +728,6 @@ export default function useUserSelect(props: UserSelectProps) {
     }
   }, [clear, innerProps.isMulti, removeSelections]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onInputChange = useCallback(
     ({ target }: ChangeEvent<HTMLInputElement>): void => {
       setControlledValue(target.value);
@@ -750,7 +752,6 @@ export default function useUserSelect(props: UserSelectProps) {
    * Replace a selected group with its direct members (users + child groups).
    * Members are fetched on demand if not already loaded.
    */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onExplode = useCallback(
     (selectionItem: IndividualOrGroup) => {
       if (!("users" in selectionItem)) return;
@@ -766,15 +767,13 @@ export default function useUserSelect(props: UserSelectProps) {
         const members = membersById[id] ?? (await fetchMembers(id));
         if (!members) return;
 
-        const allowedIds = queryFilters?.allowedIds;
-        const users = members.users.filter(
-          (u) => !allowedIds?.length || allowedIds.includes(u.id)
+        const users = members.users.filter((u) =>
+          isOffered(queryFilters, u.id)
         );
 
         setSelectionItemsById((prevSelectionItems) => {
           if (!(id in prevSelectionItems)) return prevSelectionItems;
 
-          // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
           const { [id]: removed, ...newSelectionItems } = prevSelectionItems;
 
           users.forEach((user) => {
@@ -1050,7 +1049,7 @@ function makeSelectionItemsById(
   isMulti: boolean
 ): SelectionItemsById {
   const result: SelectionItemsById = {};
-  // biome-ignore lint/suspicious/useIterableCallbackReturn: suppressed due to migration
+  // oxlint-disable-next-line array-callback-return -- suppressed due to migration
   input.forEach((item) => {
     if (!(item.id in result)) {
       result[item.id] = checked(item);

@@ -8,7 +8,10 @@ import {
   DropdownMenuContent,
   DropdownMenuIcon,
   DropdownMenuItem,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
 } from "@carbon/react";
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useMemo, useState } from "react";
@@ -19,10 +22,11 @@ import {
   LuTimer
 } from "react-icons/lu";
 import { useNavigate } from "react-router";
+import Money from "~/components/Money";
 import {
-  useCurrencyFormatter,
   useDateFormatter,
-  useQuantityFormatter
+  useQuantityFormatter,
+  useBaseCurrency
 } from "~/hooks";
 import { useItems, usePeople } from "~/stores";
 import { path } from "~/utils/path";
@@ -35,13 +39,6 @@ import type {
   ElementOpenTimeRow
 } from "../../projects.service";
 import {
-  CostCard,
-  CostToolbar,
-  FigureSeparator,
-  NoMatchingCosts,
-  useCostTypeLabels
-} from "./CostCards";
-import {
   type ActualSort,
   type CostTypeFilter,
   type FoldedLedgerEntry,
@@ -50,6 +47,13 @@ import {
   matchesSearch,
   sortActualCards
 } from "./cost-cards";
+import {
+  CostCard,
+  CostToolbar,
+  FigureSeparator,
+  NoMatchingCosts,
+  useCostTypeLabels
+} from "./CostCards";
 import { OpenTimeAction } from "./OpenTimeAction";
 import type { PlanLineType } from "./plan-rows";
 import { TimesheetEntryStatus } from "./TimesheetEntryStatus";
@@ -68,6 +72,44 @@ type ActualCard = {
 };
 
 /**
+ * The Charge cost item of a charge menu. With `disabledReason` it shows
+ * disabled, with the reason as its tooltip.
+ */
+export function ChargeCostMenuItem({
+  onClick,
+  isDisabled,
+  disabledReason
+}: {
+  onClick?: () => void;
+  isDisabled?: boolean;
+  disabledReason?: string | null;
+}) {
+  const item = (
+    <DropdownMenuItem
+      disabled={isDisabled || Boolean(disabledReason)}
+      onClick={onClick}
+    >
+      <DropdownMenuIcon icon={<LuReceipt />} />
+      <Trans>Charge cost</Trans>
+    </DropdownMenuItem>
+  );
+  if (!disabledReason) return item;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* A disabled item fires no pointer events: the span does. */}
+        <span tabIndex={0} className="block">
+          {item}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="left" className="max-w-72">
+        {disabledReason}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
  * What has been charged to an element and every element below it, as
  * cards: the project ledger rows, then the timesheet entries that are not
  * Posted yet (Posted time is in the ledger), each with its next step. A
@@ -81,7 +123,8 @@ export function ElementTimeAndMaterials({
   laborCategories,
   onIssue,
   onLogTime,
-  onCharge
+  onCharge,
+  chargeDisabledReason
 }: {
   ledger: ElementLedgerRow[];
   openTime: ElementOpenTimeRow[];
@@ -91,10 +134,12 @@ export function ElementTimeAndMaterials({
   onIssue?: () => void;
   onLogTime?: () => void;
   onCharge?: () => void;
+  /** Why Charge cost is off: the item shows disabled, with it as its tooltip. */
+  chargeDisabledReason?: string | null;
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const formatMoney = useCurrencyFormatter();
+  const baseCurrency = useBaseCurrency();
   const formatQuantity = useQuantityFormatter();
   const { formatDate } = useDateFormatter();
   const typeLabels = useCostTypeLabels();
@@ -216,7 +261,9 @@ export function ElementTimeAndMaterials({
     [t]
   );
 
-  const hasActions = Boolean(onIssue || onLogTime || onCharge);
+  const hasActions = Boolean(
+    onIssue || onLogTime || onCharge || chargeDisabledReason
+  );
   const chargeMenu = hasActions ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -237,11 +284,11 @@ export function ElementTimeAndMaterials({
             <Trans>Log time</Trans>
           </DropdownMenuItem>
         )}
-        {onCharge && (
-          <DropdownMenuItem onClick={onCharge}>
-            <DropdownMenuIcon icon={<LuReceipt />} />
-            <Trans>Charge cost</Trans>
-          </DropdownMenuItem>
+        {(onCharge || chargeDisabledReason) && (
+          <ChargeCostMenuItem
+            onClick={onCharge}
+            disabledReason={chargeDisabledReason}
+          />
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -301,7 +348,7 @@ export function ElementTimeAndMaterials({
         ])}
         actions={
           <span className="px-1 text-sm font-medium tabular-nums">
-            {formatMoney.format(row.amount)}
+            <Money value={row.amount} currency={baseCurrency} />
           </span>
         }
       />
@@ -337,7 +384,7 @@ export function ElementTimeAndMaterials({
         ])}
         actions={
           <span className="px-1 text-sm font-medium tabular-nums">
-            {formatMoney.format(job.amount)}
+            <Money value={job.amount} currency={baseCurrency} />
           </span>
         }
         onOpen={() => navigate(path.to.job(job.jobId))}

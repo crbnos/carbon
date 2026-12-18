@@ -65,9 +65,10 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
   const id = contract.id!;
   const readableId = contract.customerContractId ?? "";
   const status = contract.status;
-  const canUpdate = permissions.can("update", "sales");
+  const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
   // Invoicing now drafts sales invoices, as the route requires.
-  const canInvoice = canUpdate && permissions.can("create", "invoicing");
+  const canInvoice =
+    canUpdate && permissions.has({ "invoicing.salesInvoices": "Create" });
 
   const isDraft = status === "Draft";
   const isActive = status === "Active";
@@ -156,7 +157,10 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
               <DropdownMenuContent>
                 <DropdownMenuItem
                   destructive
-                  disabled={!isDraft || !permissions.can("delete", "sales")}
+                  disabled={
+                    !isDraft ||
+                    !permissions.has({ "sales.serviceContracts": "Full" })
+                  }
                   onClick={deleteDisclosure.onOpen}
                 >
                   <DropdownMenuIcon icon={<LuTrash />} />
@@ -164,7 +168,9 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <ContractStatus status={status} />
+            <HStack role="group" aria-label={t`Status`}>
+              <ContractStatus status={status} />
+            </HStack>
             {isCancelled && contract.endDate && (
               <Badge variant="orange" className="whitespace-nowrap">
                 <Trans>Ends {formatDate(contract.endDate)}</Trans>
@@ -238,9 +244,10 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
         </HStack>
       </div>
 
-      {current && confirm.isOpen && (
+      {current && (
         <Confirm
           action={current.action}
+          isOpen={confirm.isOpen}
           title={current.title}
           text={current.text}
           confirmText={current.confirmText}
@@ -249,40 +256,35 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
         />
       )}
 
-      {confirmContract.isOpen && (
-        <ContractConfirmModal
-          contract={contract}
-          onClose={confirmContract.onClose}
-        />
-      )}
+      <ContractConfirmModal
+        contract={contract}
+        open={confirmContract.isOpen}
+        onClose={confirmContract.onClose}
+      />
 
-      {amendDisclosure.isOpen && (
-        <ContractAmendModal
-          contract={contract}
-          lines={lines}
-          action={path.to.contractAmend(id)}
-          onClose={amendDisclosure.onClose}
-        />
-      )}
+      <ContractAmendModal
+        contract={contract}
+        lines={lines}
+        action={path.to.contractAmend(id)}
+        open={amendDisclosure.isOpen}
+        onClose={amendDisclosure.onClose}
+      />
 
-      {cancelDisclosure.isOpen && (
-        <ContractCancelModal
-          contract={contract}
-          action={path.to.contractCancel(id)}
-          onClose={cancelDisclosure.onClose}
-        />
-      )}
+      <ContractCancelModal
+        contract={contract}
+        action={path.to.contractCancel(id)}
+        open={cancelDisclosure.isOpen}
+        onClose={cancelDisclosure.onClose}
+      />
 
-      {deleteDisclosure.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteContract(id)}
-          isOpen={deleteDisclosure.isOpen}
-          name={readableId}
-          text={t`Are you sure you want to delete ${readableId}? This cannot be undone.`}
-          onCancel={deleteDisclosure.onClose}
-          onSubmit={deleteDisclosure.onClose}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.deleteContract(id)}
+        isOpen={deleteDisclosure.isOpen}
+        name={readableId}
+        text={t`Are you sure you want to delete ${readableId}? This cannot be undone.`}
+        onCancel={deleteDisclosure.onClose}
+        onSubmit={deleteDisclosure.onClose}
+      />
     </>
   );
 };

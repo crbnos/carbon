@@ -64,7 +64,7 @@ export function stripPerTenantTables(source: string): string {
       continue;
     }
     if (skipping) {
-      if (line === "      }") skipping = false;
+      if (line === "      }" || line === "      };") skipping = false;
       continue;
     }
     lines.push(line);
@@ -87,7 +87,8 @@ export function sortRelationships(source: string): string {
     const indent = line.match(/^\s*/)?.[0] ?? "";
     const entries: string[][] = [];
     let j = i + 1;
-    while (j < lines.length && lines[j] !== `${indent}]`) {
+    const ends = [`${indent}]`, `${indent}];`];
+    while (j < lines.length && !ends.includes(lines[j] ?? "")) {
       if (lines[j] === `${indent}  {`) {
         const entry = [lines[j] ?? ""];
         j++;
@@ -154,6 +155,19 @@ export function splitConstants(source: string): {
   };
 }
 
+function describeFailure(result: {
+  error?: Error;
+  stderr?: Buffer | string | null;
+}): string {
+  if (result.error) return ` ${result.error.message}`;
+  const text = (result.stderr ?? "").toString().trim();
+  if (!text) return "";
+  const redacted = text.replace(/postgres(ql)?:\/\/[^\s"']+/g, "<db-url>");
+  const lines = redacted.split("\n");
+  const tail = lines.slice(-12).join("\n");
+  return `\n${lines.length > 12 ? "…\n" : ""}${tail}`;
+}
+
 export function generateDatabaseTypes(databaseUrl: string | undefined): void {
   const dbUrl = validateDatabaseUrl(databaseUrl);
   const target = resolve("packages/database/src/types.ts");
@@ -180,19 +194,43 @@ export function generateDatabaseTypes(databaseUrl: string | undefined): void {
           "--schema",
           "graphql_public"
         ],
-        { stdio: ["ignore", out, "pipe"] }
+        {
+          stdio: ["ignore", out, "pipe"],
+          env: {
+            ...process.env,
+            // The Supabase CLI classifies 127.0.0.1:54322 as its own
+            // `supabase start` database and looks for a container we do not
+            // run. The explicit --db-url is Carbon's Compose database; give
+            // the CLI a different local default so it uses that URL directly.
+            SUPABASE_DB_PORT: "1",
+            // The CLI pulls postgres-meta from public.ecr.aws by default, whose
+            // anonymous pulls share a data quota per IP (CI runners, cloud
+            // containers); Docker Hub serves the same image.
+            SUPABASE_INTERNAL_IMAGE_REGISTRY:
+              process.env.SUPABASE_INTERNAL_IMAGE_REGISTRY ?? "docker.io"
+          }
+        }
       );
       if (result.error || result.status !== 0) {
         const status =
           result.status === null
             ? "could not complete"
             : `exited ${result.status}`;
+        const detail = describeFailure(result);
         throw new Error(
-          `Supabase type generation ${status}; the existing type file was preserved.`
+          `Supabase type generation ${status}; the existing type file was preserved.${detail}`
         );
       }
     } finally {
       closeSync(out);
+    }
+    // The CLI's output is compact and its layout varies by version; the passes
+    // below read lines, so they run on oxfmt's layout of it.
+    const formatted = spawnSync("oxfmt", [candidate], { stdio: ["ignore", "ignore", "pipe"] });
+    if (formatted.error || formatted.status !== 0) {
+      throw new Error(
+        `Formatting the generated types failed; the existing type file was preserved.${describeFailure(formatted)}`
+      );
     }
     const normalized = sortRelationships(
       stripPerTenantTables(readFileSync(candidate, "utf8"))

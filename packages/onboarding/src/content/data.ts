@@ -20,9 +20,11 @@ export interface DataGroup {
   rows: DataRow[];
 }
 
-// Three load groups, in order: foundation first, then master records, then open
-// transactions last (at cutover, so they're current). Module-tagged rows drop
-// out when their modules are excluded.
+/**
+ * Three load groups, in order: foundation first, then master records, then open
+ * transactions last (at cutover, so they're current). Module-tagged rows drop
+ * out when their modules are excluded.
+ */
 export const DATA_GROUPS: DataGroup[] = [
   {
     n: 1,

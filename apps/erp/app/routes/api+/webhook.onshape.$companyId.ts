@@ -5,14 +5,18 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   getOnshapeIntegration,
+  isOnshapeAssetSyncOn,
   ONSHAPE_INTEGRATION_IDS
 } from "@carbon/ee/onshape";
-import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape/integration-id";
+import { ONSHAPE_PANEL_INTEGRATION_IDS } from "@carbon/ee/onshape/integration-id";
 import { trigger } from "@carbon/jobs";
 import { inngest } from "@carbon/lib/inngest";
+import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
+
+const logger = getLogger("erp", "webhook", "onshape");
 
 // Inbound receiver for Onshape lifecycle webhooks (mirrors
 // webhook.jira.$companyId.ts / webhook.linear.$companyId.ts).
@@ -79,7 +83,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   try {
     body = await request.json();
   } catch (parseError) {
-    console.error("Onshape webhook: body is not valid JSON", parseError);
+    logger.error("Onshape webhook body is not valid JSON", {
+      companyId,
+      error: parseError
+    });
     return data(
       { success: false, error: "Invalid JSON body" },
       { status: 400 }
@@ -104,15 +111,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const connection = await serviceRole
       .from("companyIntegration")
       .select("id")
-      .in("id", [...ONSHAPE_INTEGRATION_IDS, ONSHAPE_V2_INTEGRATION_ID])
+      .in("id", [...ONSHAPE_INTEGRATION_IDS, ...ONSHAPE_PANEL_INTEGRATION_IDS])
       .eq("companyId", companyId)
       .eq("active", true)
       .limit(1);
     if (connection.error) {
-      console.error(
-        "Onshape webhook: integration query failed",
-        connection.error
-      );
+      logger.error("Onshape webhook integration query failed", {
+        error: connection.error
+      });
       return data(
         { success: false, error: "Integration query failed" },
         { status: 400 }
@@ -137,10 +143,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const integration = await getOnshapeIntegration(serviceRole, companyId);
 
   if (integration.error) {
-    console.error(
-      "Onshape webhook: integration query failed",
-      integration.error
-    );
+    logger.error("Onshape webhook integration query failed", {
+      companyId,
+      error: integration.error
+    });
     return data(
       { success: false, error: "Integration query failed" },
       { status: 400 }
@@ -164,12 +170,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // Defense-in-depth: only process events while asset sync is enabled. If a
   // deregister failed when the toggle was turned off, the subscription can
   // linger — drop (ack 200 so Onshape doesn't retry) rather than dispatch.
-  const integrationMetadata = (integration.data.metadata ?? {}) as Record<
-    string,
-    unknown
-  >;
-  if (integrationMetadata.assetSyncEnabled !== true) {
-    console.log("Onshape webhook: asset sync disabled; ignoring event", {
+  if (!isOnshapeAssetSyncOn(integration.data)) {
+    logger.info("Onshape webhook ignored: asset sync is off", {
       companyId
     });
     return { success: true };
@@ -186,7 +188,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     revisionId
   } = parsed.data;
 
-  console.log("Onshape webhook received", {
+  logger.info("Onshape webhook received", {
     companyId,
     event,
     messageId,
@@ -215,8 +217,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
         !elementId ||
         typeof elementType !== "number"
       ) {
-        console.warn(
-          "Onshape webhook: revision.created missing required fields; skipping dispatch",
+        logger.warning(
+          "Onshape revision.created is missing required fields; not dispatched",
           { companyId, messageId, partNumber }
         );
         break;

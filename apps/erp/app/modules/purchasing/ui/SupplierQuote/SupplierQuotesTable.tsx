@@ -256,7 +256,7 @@ const SupplierQuotesTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "purchasing")}
+            disabled={!permissions.has({ "purchasing.supplierQuotes": "Full" })}
             onClick={() => {
               setSelectedSupplierQuote(row);
               deleteSupplierQuoteModal.onOpen();
@@ -289,7 +289,7 @@ const SupplierQuotesTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.can("create", "purchasing") && (
+            permissions.has({ "purchasing.supplierQuotes": "Create" }) && (
               <New label={t`Supplier Quote`} to={path.to.newSupplierQuote} />
             )
           }
@@ -306,11 +306,9 @@ const SupplierQuotesTable = memo(
             text={`Are you sure you want to delete ${selectedSupplierQuote.supplierQuoteId!}? This cannot be undone.`}
             onCancel={() => {
               deleteSupplierQuoteModal.onClose();
-              setSelectedSupplierQuote(null);
             }}
             onSubmit={() => {
               deleteSupplierQuoteModal.onClose();
-              setSelectedSupplierQuote(null);
             }}
           />
         )}

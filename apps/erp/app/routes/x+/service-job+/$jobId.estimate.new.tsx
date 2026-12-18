@@ -2,11 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { isServiceJobLocked } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { isServiceJobLocked } from "@carbon/utils/service-job";
 import type { ActionFunctionArgs } from "react-router";
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useRouteData } from "~/hooks";
 import { serviceJobEstimateLineValidator } from "~/modules/service/service.models";
 import type { ServiceJobDetail } from "~/modules/service/types";
@@ -18,7 +19,7 @@ export async function action(args: ActionFunctionArgs) {
     params: ["jobId"]
   });
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request, { "service.jobs": "Edit" });
   return api.service.upsertServiceJobEstimateLine({
     ...input.data,
     id: undefined,
@@ -29,7 +30,7 @@ export async function action(args: ActionFunctionArgs) {
 export default function NewServiceJobEstimateLineRoute() {
   const { jobId } = useParams();
   if (!jobId) throw new Error("Could not find jobId");
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.serviceJob(jobId));
   const routeData = useRouteData<{ job: ServiceJobDetail }>(
     path.to.serviceJob(jobId)
   );
@@ -50,7 +51,8 @@ export default function NewServiceJobEstimateLineRoute() {
         job?.estimateStatus === "Sent" ||
         job?.estimateStatus === "Accepted"
       }
-      onClose={() => navigate(path.to.serviceJob(jobId))}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

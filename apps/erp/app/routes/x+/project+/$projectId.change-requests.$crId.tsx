@@ -3,15 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import {
   canApproveRequest,
   getLatestApprovalRequestForDocument
 } from "@carbon/ee/approvals.server";
-import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import {
   type LoaderFunctionArgs,
   useLoaderData,
@@ -23,11 +22,9 @@ import ChangeRequestReview from "~/modules/projects/ui/ChangeRequests/ChangeRequ
 import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "project-change-request");
-
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "projects"
+  const { client, companyId, userId } = await authorize(request, {
+    "projects.projects": "View"
   });
 
   const { projectId, crId } = params;
@@ -48,23 +45,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     )
   ]);
   if (review.error || !review.data) {
-    logger.error("Failed to load the change request", {
-      companyId,
-      projectId,
-      changeRequestId: crId,
-      error: review.error
-    });
     throw redirect(
       path.to.projectChangeRequests(projectId),
       await flash(
         request,
-        error(review.error, "Failed to load the change request")
+        error(review.error, "Failed to load the change request", {
+          projectId,
+          changeRequestId: crId
+        })
       )
     );
   }
 
   // With a pending approval request, only its approvers decide. Without one,
-  // a user with `update: projects` decides (the page reads the permission).
+  // a user with Edit on Projects decides (the page reads the permission).
   const pending =
     latest.data && latest.data.companyId === companyId ? latest.data : null;
   const pendingApprover = pending
@@ -88,7 +82,7 @@ export default function ProjectChangeRequestRoute() {
 
   const { review, pendingApprover } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
-  const canUpdate = permissions.can("update", "projects");
+  const canUpdate = permissions.has({ "projects.projects": "Edit" });
 
   return (
     <ChangeRequestReview

@@ -15,7 +15,7 @@ import {
   ModalDrawerTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import type { z } from "zod";
@@ -33,6 +33,7 @@ type LeasePaymentFormProps = {
   /** The lease's assets: a row belongs to one of them. */
   assets: { id: string; description: string }[];
   currencyCode: string;
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -43,6 +44,7 @@ const LeasePaymentForm = ({
   initialValues,
   assets,
   currencyCode,
+  open = true,
   onClose
 }: LeasePaymentFormProps) => {
   const { t } = useLingui();
@@ -56,7 +58,7 @@ const LeasePaymentForm = ({
   return (
     <ModalDrawerProvider type="modal">
       <ModalDrawer
-        open
+        open={open}
         onOpenChange={(open) => {
           if (!open) onClose();
         }}
@@ -117,7 +119,9 @@ const LeasePaymentForm = ({
             </ModalDrawerBody>
             <ModalDrawerFooter>
               <HStack>
-                <Submit isDisabled={!permissions.can("update", "purchasing")}>
+                <Submit
+                  isDisabled={!permissions.has({ "purchasing.leases": "Edit" })}
+                >
                   <Trans>Save</Trans>
                 </Submit>
                 <Button size="md" variant="solid" onClick={onClose}>

@@ -8,8 +8,11 @@ import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
 
 export const postTransactionFunction = inngest.createFunction(
-  { id: "post-transactions", retries: 3 },
-  { event: "carbon/post-transaction" },
+  {
+    id: "post-transactions",
+    retries: 3,
+    triggers: { event: "carbon/post-transaction" }
+  },
   async ({ event, step, logger }) => {
     const serviceRole = getCarbonServiceRole();
     const payload = event.data;
@@ -132,7 +135,7 @@ export const postTransactionFunction = inngest.createFunction(
         logger.error("Admin action failed", {
           type: payload.type,
           documentId: payload.documentId,
-          message: result.message
+          reason: result.message
         });
       }
 

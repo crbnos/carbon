@@ -3,21 +3,18 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getLogger } from "@carbon/logger";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { deleteLeaseLine } from "~/modules/purchasing/purchasing.service";
 import { path, requestReferrer } from "~/utils/path";
 
-const logger = getLogger("erp", "lease-line-delete");
-
 /** Removes an asset, with its payment rows, from a Draft lease. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await requirePermissions(request, {
-    delete: "purchasing"
+  const { client, companyId } = await authorize(request, {
+    "purchasing.leases": "Full"
   });
 
   const { id, lineId } = params;
@@ -33,17 +30,14 @@ export async function action({ request, params }: ActionFunctionArgs) {
     companyId
   });
   if (result.error) {
-    logger.error("lease asset was not removed", {
-      companyId,
-      leaseId: id,
-      leaseLineId: lineId,
-      error: result.error
-    });
     throw redirect(
       back,
       await flash(
         request,
-        error(result.error, result.error.message || "Failed to remove asset")
+        error(result.error, "Failed to remove asset", {
+          leaseId: id,
+          leaseLineId: lineId
+        })
       )
     );
   }

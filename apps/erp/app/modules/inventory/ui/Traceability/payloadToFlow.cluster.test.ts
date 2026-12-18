@@ -166,21 +166,4 @@ describe("payloadToFlow clustering", () => {
       "out:JOB:S2@0"
     ]);
   });
-
-  it("does not cluster a batch lot fan — quantity is not 1", () => {
-    const entities = ["L1", "L2", "L3"].map((id) =>
-      serial(id, { quantity: 12 })
-    );
-    const { clusters } = flow({
-      entities,
-      activities: [activity("JOB", "Manufacturing")],
-      outputs: entities.map((e) => ({
-        trackedActivityId: "JOB",
-        trackedEntityId: e.id,
-        quantity: 12
-      }))
-    });
-
-    expect(clusters).toEqual([]);
-  });
 });

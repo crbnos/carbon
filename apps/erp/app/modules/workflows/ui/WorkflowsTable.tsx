@@ -13,7 +13,7 @@ import {
   TooltipTrigger,
   useDisclosure
 } from "@carbon/react";
-import { formatDate, formatRelativeTime } from "@carbon/utils";
+import { formatDate, formatRelativeTime } from "@carbon/utils/date";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -42,8 +42,8 @@ import { path } from "~/utils/path";
 import type { Workflow, WorkflowLastRun } from "../workflows.service";
 import { ConfirmUnpublishWorkflow } from "./ConfirmUnpublishWorkflow";
 import { RunStatus } from "./Runs/RunStatus";
-import WorkflowForm from "./WorkflowForm";
 import { WORKFLOW_LIST_EXPORT_VALUES } from "./workflow-list-export";
+import WorkflowForm from "./WorkflowForm";
 
 // A row of the list, with the values the loader adds per page.
 type WorkflowRow = Workflow & {
@@ -125,8 +125,7 @@ const WorkflowsTable = memo(
                 { value: "Draft", label: t`Draft` }
               ]
             },
-            exportValue: (row: WorkflowRow) =>
-              row.publishedVersionId ? "Published" : "Draft"
+            exportValue: WORKFLOW_LIST_EXPORT_VALUES.status
           }
         },
         {
@@ -211,7 +210,7 @@ const WorkflowsTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.rename}
-            disabled={!permissions.can("update", "workflows")}
+            disabled={!permissions.has({ "workflows.workflows": "Edit" })}
             onClick={() => {
               flushSync(() => setSelectedWorkflow(row));
               renameDisclosure.onOpen();
@@ -222,7 +221,8 @@ const WorkflowsTable = memo(
           </MenuItem>
           <MenuItem
             disabled={
-              !permissions.can("update", "workflows") || !row.publishedVersionId
+              !permissions.has({ "workflows.workflows": "Edit" }) ||
+              !row.publishedVersionId
             }
             onClick={() => {
               flushSync(() => setSelectedWorkflow(row));
@@ -235,7 +235,7 @@ const WorkflowsTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "workflows")}
+            disabled={!permissions.has({ "workflows.workflows": "Full" })}
             onClick={() => {
               flushSync(() => setSelectedWorkflow(row));
               deleteDisclosure.onOpen();
@@ -264,7 +264,7 @@ const WorkflowsTable = memo(
           columns={columns}
           count={count}
           primaryAction={
-            permissions.can("create", "workflows") && (
+            permissions.has({ "workflows.workflows": "Create" }) && (
               <NewAction label={t`New Workflow`} onClick={newDisclosure.onOpen}>
                 <Button
                   leftIcon={<LuCirclePlus />}
@@ -280,50 +280,37 @@ const WorkflowsTable = memo(
           table="workflow"
           withSavedView
         />
-        {newDisclosure.isOpen && (
-          <WorkflowForm
-            initialValues={{ name: "", description: "" }}
-            onClose={newDisclosure.onClose}
-          />
-        )}
-        {renameDisclosure.isOpen && selectedWorkflow && (
-          <WorkflowForm
-            initialValues={{
-              id: selectedWorkflow.id,
-              name: selectedWorkflow.name,
-              description: selectedWorkflow.description ?? ""
-            }}
-            onClose={() => {
-              setSelectedWorkflow(null);
-              renameDisclosure.onClose();
-            }}
-          />
-        )}
-        {unpublishDisclosure.isOpen && selectedWorkflow && (
-          <ConfirmUnpublishWorkflow
-            workflowId={selectedWorkflow.id}
-            name={selectedWorkflow.name}
-            onClose={() => {
-              setSelectedWorkflow(null);
-              unpublishDisclosure.onClose();
-            }}
-          />
-        )}
-        {deleteDisclosure.isOpen && selectedWorkflow && (
-          <ConfirmDelete
-            action={path.to.workflowDelete(selectedWorkflow.id)}
-            isOpen
-            onCancel={() => {
-              setSelectedWorkflow(null);
-              deleteDisclosure.onClose();
-            }}
-            onSubmit={() => {
-              setSelectedWorkflow(null);
-              deleteDisclosure.onClose();
-            }}
-            name={selectedWorkflow.name}
-            text={t`Are you sure you want to delete this workflow? Its versions and run history go with it.`}
-          />
+        <WorkflowForm
+          open={newDisclosure.isOpen}
+          initialValues={{ name: "", description: "" }}
+          onClose={newDisclosure.onClose}
+        />
+        {selectedWorkflow && (
+          <>
+            <WorkflowForm
+              open={renameDisclosure.isOpen}
+              initialValues={{
+                id: selectedWorkflow.id,
+                name: selectedWorkflow.name,
+                description: selectedWorkflow.description ?? ""
+              }}
+              onClose={renameDisclosure.onClose}
+            />
+            <ConfirmUnpublishWorkflow
+              open={unpublishDisclosure.isOpen}
+              workflowId={selectedWorkflow.id}
+              name={selectedWorkflow.name}
+              onClose={unpublishDisclosure.onClose}
+            />
+            <ConfirmDelete
+              action={path.to.workflowDelete(selectedWorkflow.id)}
+              isOpen={deleteDisclosure.isOpen}
+              onCancel={deleteDisclosure.onClose}
+              onSubmit={deleteDisclosure.onClose}
+              name={selectedWorkflow.name}
+              text={t`Are you sure you want to delete this workflow? Its versions and run history go with it.`}
+            />
+          </>
         )}
       </>
     );

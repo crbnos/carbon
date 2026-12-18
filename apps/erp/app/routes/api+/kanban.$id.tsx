@@ -3,11 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { rejectCrossSiteNavigation } from "@carbon/auth/middleware/security.server";
 import { flash } from "@carbon/auth/session.server";
 import { Loading } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Suspense } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Await, useLoaderData } from "react-router";
@@ -39,7 +39,7 @@ function destination(kanbanId: string, scan: KanbanScan): string {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Writes on GET: a link on another site must not trigger it.
   rejectCrossSiteNavigation(request);
-  const auth = await requirePermissions(request, { role: "employee" });
+  const auth = await authorize(request, {});
 
   const { id } = params;
   if (!id) throw notFound("id not found");
@@ -47,15 +47,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const scan = await scanKanban(serviceContext(auth), { kanbanId: id });
   // A redirect, not data(): the root's flash middleware clears a flash set on
   // this request.
-  if (scan.data?.type === "job" && scan.data.message) {
+  if (scan.isErr()) return { data: null, error: scan.error.message };
+  if (scan.value.type === "job" && scan.value.message) {
     throw redirect(
-      path.to.job(scan.data.jobId),
-      await flash(request, error(null, scan.data.message))
+      path.to.job(scan.value.jobId),
+      await flash(request, error(null, scan.value.message))
     );
   }
-  return scan.error
-    ? { data: null, error: scan.error.message }
-    : { data: destination(id, scan.data), error: null };
+  return { data: destination(id, scan.value), error: null };
 }
 
 export default function KanbanRedirectRoute() {

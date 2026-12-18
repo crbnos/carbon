@@ -4,7 +4,8 @@
 
 import { readWorkflowVersion } from "@carbon/ee/workflows";
 import { Alert, AlertDescription, AlertTitle, Badge, cn } from "@carbon/react";
-import { formatDateTime, formatDurationMilliseconds } from "@carbon/utils";
+import { formatDateTime } from "@carbon/utils/date";
+import { formatDurationMilliseconds } from "@carbon/utils/duration";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuCircleAlert, LuCircleSlash, LuTriangle } from "react-icons/lu";
@@ -18,8 +19,8 @@ import type {
 import { useWorkflowEventLabel } from "../Builder/catalog";
 import { EntityRecordLink } from "./EntityRecordLink";
 import { RunLiveUpdates } from "./RunLiveUpdates";
-import { RunStatus, TestRunBadge } from "./RunStatus";
 import { runOutcome } from "./runOutcome";
+import { RunStatus, TestRunBadge } from "./RunStatus";
 import { useNodeLabel } from "./useNodeLabel";
 import { WorkflowRunSteps } from "./WorkflowRunSteps";
 
@@ -35,13 +36,15 @@ type WorkflowRunDetailProps = {
 
 function HeaderRow({
   label,
+  className,
   children
 }: {
   label: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className={cn("flex min-w-0 flex-col gap-0.5", className)}>
       <span className="text-xs text-muted-foreground">{label}</span>
       <div className="text-sm">{children}</div>
     </div>
@@ -178,7 +181,7 @@ export function WorkflowRunDetail({
           {eventLabel && <HeaderRow label={t`Trigger`}>{eventLabel}</HeaderRow>}
 
           {run.triggerTable && run.triggerRecordId && (
-            <HeaderRow label={t`Record`}>
+            <HeaderRow label={t`Record`} className="col-span-2">
               <EntityRecordLink
                 table={run.triggerTable}
                 id={run.triggerRecordId}

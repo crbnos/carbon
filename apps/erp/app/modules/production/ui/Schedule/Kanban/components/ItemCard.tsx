@@ -23,7 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { parseDate } from "@internationalized/date";
@@ -104,8 +104,10 @@ type ItemCardProps = {
   progressByItemId: Record<string, Progress>;
 };
 
-// Batch items render via BatchItemCard (an explicit variant); this guard keeps
-// the union out of the hook-bearing body so field access stays narrowed.
+/**
+ * Batch items render via BatchItemCard (an explicit variant); this guard keeps
+ * the union out of the hook-bearing body so field access stays narrowed.
+ */
 export function ItemCard({ item, ...rest }: ItemCardProps) {
   if (isBatchItem(item)) return null;
   return <OperationCard item={item} {...rest} />;
@@ -323,8 +325,14 @@ const OperationCardBody = memo(function OperationCardBody({
           Number(item?.duration) >= 0 && (
             <HStack>
               <BarProgress
-                gradient
-                invertGradient
+                activeClassName={
+                  // @ts-expect-error TS2339 - TODO: fix type
+                  progress > (item.duration ?? 0)
+                    ? "bg-red-500"
+                    : status === "Paused"
+                      ? "bg-yellow-500"
+                      : "bg-emerald-500"
+                }
                 progress={Math.min(
                   // @ts-expect-error TS2339 - TODO: fix type
                   progress && item.duration

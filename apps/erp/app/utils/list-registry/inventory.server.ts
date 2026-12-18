@@ -2,7 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { storageTypesGate } from "~/modules/inventory/inventory.models";
 import {
+  getBatchPropertyColumns,
   getInventoryCounts,
   getPickingLists,
   getReceipts,
@@ -22,7 +24,8 @@ import {
   TRACKED_ENTITIES_PAGING,
   WAREHOUSE_TRANSFERS_PAGING
 } from "~/modules/inventory/inventory.service";
-import type { ListDefinition } from "./index.server";
+import { batchPropertyExportValue } from "~/modules/inventory/inventory.utils";
+import type { ListDefinition, ListRowsContext } from "./index.server";
 import { searchList } from "./index.server";
 
 // The inventory lists. Each entry follows `sales.server.ts`. The quantities,
@@ -32,64 +35,106 @@ import { searchList } from "./index.server";
 
 export const inventoryCountsList = searchList({
   key: "inventory-counts",
-  permission: { view: "inventory" },
+  gate: { "inventory.inventoryCount": "View" },
   paging: INVENTORY_COUNTS_PAGING,
   service: getInventoryCounts
 });
 
 export const pickingListsList = searchList({
   key: "picking-lists",
-  permission: { view: "inventory" },
+  gate: { "inventory.pickingLists": "View" },
   paging: PICKING_LISTS_PAGING,
   service: getPickingLists,
-  params: { status: "status", assignee: "assignee", locationId: () => null }
+  params: { status: "status", assignee: "assignee", locationId: () => null },
+  exportValues: {
+    assignee: (row) => row.assigneeName,
+    location: (row) => row.locationName
+  }
 });
 
 export const receiptsList = searchList({
   key: "receipts",
-  permission: { view: "inventory" },
+  gate: { "inventory.receipts": "View" },
   paging: RECEIPTS_PAGING,
   service: getReceipts
 });
 
 export const shipmentsList = searchList({
   key: "shipments",
-  permission: { view: "inventory" },
+  gate: { "inventory.shipments": "View" },
   paging: SHIPMENTS_PAGING,
   service: getShipments
 });
 
 export const shippingMethodsList = searchList({
   key: "shipping-methods",
-  permission: { view: "inventory", role: "employee" },
+  gate: { "inventory.shippingMethods": "View" },
   paging: SHIPPING_METHODS_PAGING,
   service: getShippingMethods
 });
 
 export const stockMovementsList = searchList({
   key: "stock-movements",
-  permission: { view: "inventory" },
+  gate: { "inventory.movements": "View" },
   paging: STOCK_MOVEMENTS_PAGING,
-  service: getStockMovements
+  service: getStockMovements,
+  exportValues: {
+    itemName: (row) => row.itemDescription ?? null,
+    isCorrection: (row) => row.correctionOfItemLedgerId ?? ""
+  }
 });
 
 export const storageTypesList = searchList({
   key: "storage-types",
-  permission: { view: "parts", role: "employee" },
+  gate: storageTypesGate("View"),
   paging: STORAGE_TYPES_PAGING,
-  service: getStorageTypes
+  service: getStorageTypes,
+  // The column is "Non-nettable".
+  exportValues: { nettable: (row) => !row.nettable }
 });
+
+type TrackedEntityRow = NonNullable<
+  Awaited<ReturnType<typeof getTrackedEntities>>["data"]
+>[number];
+
+/**
+ * Each row's batch property values under their column keys
+ * (`property.<label slug>`), as the columns' `meta.exportValue` computes
+ * them. The columns are the company's own, so they cannot be a static
+ * `exportValues` entry; the background export writes `row[key]`.
+ */
+async function withBatchPropertyValues(
+  rows: TrackedEntityRow[],
+  { client, companyId }: ListRowsContext
+): Promise<TrackedEntityRow[]> {
+  if (rows.length === 0) return rows;
+  const columns = await getBatchPropertyColumns(client, companyId);
+  if (columns.error) throw columns.error;
+  if (columns.data.length === 0) return rows;
+  return rows.map((row) => ({
+    ...row,
+    ...Object.fromEntries(
+      columns.data.map((column) => [
+        column.key,
+        batchPropertyExportValue(column, row)
+      ])
+    )
+  }));
+}
 
 export const trackedEntitiesList = searchList({
   key: "tracked-entities",
-  permission: { view: "inventory", role: "employee" },
+  gate: { "inventory.trackedEntities": "View" },
   paging: TRACKED_ENTITIES_PAGING,
-  service: getTrackedEntities
+  service: getTrackedEntities,
+  rows: withBatchPropertyValues,
+  // The Entity column shows the item's number, not its name.
+  exportNames: { itemId: "item" }
 });
 
 export const warehouseTransfersList = searchList({
   key: "warehouse-transfers",
-  permission: { view: "inventory" },
+  gate: { "inventory.warehouseTransfers": "View" },
   paging: WAREHOUSE_TRANSFERS_PAGING,
   service: getWarehouseTransfers
 });

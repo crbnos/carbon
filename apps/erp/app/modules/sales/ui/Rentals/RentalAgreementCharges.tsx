@@ -17,20 +17,24 @@ import {
   Td,
   Th,
   Thead,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
   Tr
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuPlus, LuTrash } from "react-icons/lu";
-import { DateTime, Hyperlink } from "~/components";
+import { DateTime } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
-import { useCompanyToday, usePercentFormatter, usePermissions } from "~/hooks";
+import Money from "~/components/Money";
+import {
+  useCompanyToday,
+  useDrawerItem,
+  usePercentFormatter,
+  usePermissions,
+  useBaseCurrency
+} from "~/hooks";
+import SalesInvoiceLink from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceLink";
 import { path } from "~/utils/path";
 import RentalAgreementChargeForm from "./RentalAgreementChargeForm";
-import RentalMoney from "./RentalMoney";
 import type {
   RentalAgreement,
   RentalAgreementCharge,
@@ -55,11 +59,17 @@ const RentalAgreementCharges = ({
   invoiceLinks,
   lineId
 }: RentalAgreementChargesProps) => {
+  const baseCurrency = useBaseCurrency();
   const { t } = useLingui();
   const permissions = usePermissions();
   const percentFormatter = usePercentFormatter();
   const companyToday = useCompanyToday();
-  const [deleting, setDeleting] = useState<RentalAgreementCharge | null>(null);
+  const {
+    item: deleting,
+    isOpen: isDeleting,
+    open: openDelete,
+    close: closeDelete
+  } = useDrawerItem<RentalAgreementCharge>();
   const [adding, setAdding] = useState(false);
 
   const charges = lineId
@@ -99,9 +109,6 @@ const RentalAgreementCharges = ({
                     <Trans>Date</Trans>
                   </Th>
                   <Th>
-                    <Trans>Unit</Trans>
-                  </Th>
-                  <Th>
                     <Trans>Description</Trans>
                   </Th>
                   <Th className="text-right">
@@ -121,29 +128,36 @@ const RentalAgreementCharges = ({
                   const invoice = charge.salesInvoiceLineId
                     ? invoiceLinks[charge.salesInvoiceLineId]
                     : undefined;
+                  const unitId =
+                    charge.rentalAgreementLine?.fixedAsset?.fixedAssetId;
                   return (
-                    <Tr key={charge.id}>
+                    <Tr key={charge.id} className="whitespace-nowrap">
                       <Td>
                         <DateTime value={charge.chargeDate} variant="date" />
                       </Td>
-                      <Td>
-                        {charge.rentalAgreementLine?.fixedAsset?.fixedAssetId ??
-                          "—"}
-                      </Td>
-                      <Td>
-                        <HStack spacing={2}>
-                          <span>{charge.description}</span>
+                      <Td className="max-w-96">
+                        <HStack spacing={2} className="min-w-0">
+                          <span className="truncate" title={charge.description}>
+                            {charge.description}
+                          </span>
+                          {unitId && (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {unitId}
+                            </span>
+                          )}
                           {charge.invoiceSeparately && (
-                            <Badge variant="secondary">
+                            <Badge variant="secondary" className="shrink-0">
                               <Trans>Invoiced separately</Trans>
                             </Badge>
                           )}
                         </HStack>
                       </Td>
                       <Td className="text-right">
-                        <RentalMoney
+                        <Money
                           value={charge.amount}
-                          currencyCode={rentalAgreement.currencyCode}
+                          currency={
+                            rentalAgreement.currencyCode ?? baseCurrency
+                          }
                         />
                       </Td>
                       <Td className="text-right tabular-nums">
@@ -151,26 +165,7 @@ const RentalAgreementCharges = ({
                       </Td>
                       <Td>
                         {invoice ? (
-                          <HStack spacing={2}>
-                            <Hyperlink
-                              to={path.to.salesInvoiceDetails(invoice.id)}
-                            >
-                              {invoice.invoiceId ?? t`Invoice`}
-                            </Hyperlink>
-                            {invoice.status === "Draft" &&
-                              invoice.automationHoldReason && (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Badge variant="orange">
-                                      <Trans>Needs Review</Trans>
-                                    </Badge>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    {invoice.automationHoldReason}
-                                  </TooltipContent>
-                                </Tooltip>
-                              )}
-                          </HStack>
+                          <SalesInvoiceLink invoice={invoice} />
                         ) : charge.salesInvoiceLineId ? (
                           <Trans>Invoiced</Trans>
                         ) : (
@@ -186,8 +181,12 @@ const RentalAgreementCharges = ({
                             icon={<LuTrash />}
                             variant="ghost"
                             size="sm"
-                            isDisabled={!permissions.can("delete", "sales")}
-                            onClick={() => setDeleting(charge)}
+                            isDisabled={
+                              !permissions.has({
+                                "sales.rentalAgreements": "Full"
+                              })
+                            }
+                            onClick={() => openDelete(charge)}
                           />
                         )}
                       </Td>
@@ -203,7 +202,10 @@ const RentalAgreementCharges = ({
             <Button
               variant="secondary"
               leftIcon={<LuPlus />}
-              isDisabled={!hasLines || !permissions.can("create", "sales")}
+              isDisabled={
+                !hasLines ||
+                !permissions.has({ "sales.rentalAgreements": "Create" })
+              }
               onClick={() => setAdding(true)}
             >
               <Trans>Add Charge</Trans>
@@ -212,32 +214,32 @@ const RentalAgreementCharges = ({
         )}
       </Card>
 
-      {adding && (
-        <RentalAgreementChargeForm
-          action={path.to.newRentalAgreementCharge(id)}
-          initialValues={{
-            rentalAgreementLineId:
-              lineId ?? (lines.length === 1 ? lines[0].id : ""),
-            chargeDate: companyToday,
-            description: "",
-            amount: 0,
-            taxPercent: rentalAgreement.taxPercent ?? 0,
-            invoiceSeparately: false
-          }}
-          currencyCode={rentalAgreement.currencyCode ?? ""}
-          lineOptions={lineOptions}
-          onClose={() => setAdding(false)}
-        />
-      )}
+      <RentalAgreementChargeForm
+        open={adding}
+        action={path.to.newRentalAgreementCharge(id)}
+        initialValues={{
+          rentalAgreementLineId:
+            lineId ?? (lines.length === 1 ? lines[0].id : ""),
+          chargeDate: companyToday,
+          description: "",
+          amount: 0,
+          taxPercent: rentalAgreement.taxPercent ?? 0,
+          taxCodeId: rentalAgreement.taxCodeId ?? undefined,
+          invoiceSeparately: false
+        }}
+        currencyCode={rentalAgreement.currencyCode ?? ""}
+        lineOptions={lineOptions}
+        onClose={() => setAdding(false)}
+      />
 
       {deleting && (
         <ConfirmDelete
           action={path.to.deleteRentalAgreementCharge(id, deleting.id)}
-          isOpen
+          isOpen={isDeleting}
           name={deleting.description}
           text={t`Are you sure you want to delete the charge "${deleting.description}"?`}
-          onCancel={() => setDeleting(null)}
-          onSubmit={() => setDeleting(null)}
+          onCancel={closeDelete}
+          onSubmit={closeDelete}
         />
       )}
     </>

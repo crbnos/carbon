@@ -43,9 +43,9 @@ const ProcedureHeader = () => {
   const newVersionDisclosure = useDisclosure();
   const deleteDisclosure = useDisclosure();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     newVersionDisclosure.onClose();
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [id]);
 
   const versionBadge = (
@@ -56,7 +56,8 @@ const ProcedureHeader = () => {
     <DropdownMenuItem
       shortcut={MENU_ITEM_SHORTCUTS.delete}
       disabled={
-        !permissions.can("delete", "production") || !permissions.is("employee")
+        !permissions.has({ "production.procedures": "Full" }) ||
+        !permissions.is("employee")
       }
       destructive
       onClick={deleteDisclosure.onOpen}
@@ -105,7 +106,7 @@ const ProcedureHeader = () => {
                           <ProcedureStatus status={v.status} />
                         )}
                         onNewVersion={
-                          permissions.can("create", "production")
+                          permissions.has({ "production.procedures": "Create" })
                             ? newVersionDisclosure.onOpen
                             : undefined
                         }
@@ -118,34 +119,30 @@ const ProcedureHeader = () => {
           </>
         }
       />
-      {newVersionDisclosure.isOpen && (
-        <ProcedureForm
-          type="copy"
-          initialValues={{
-            name: routeData?.procedure?.name ?? "",
-            version: (routeData?.procedure?.version ?? 0) + 1,
-            processId: routeData?.procedure?.processId ?? "",
-            content: JSON.stringify(routeData?.procedure?.content) ?? "",
-            copyFromId: routeData?.procedure?.id ?? ""
-          }}
-          open={newVersionDisclosure.isOpen}
-          onClose={newVersionDisclosure.onClose}
-        />
-      )}
-      {deleteDisclosure.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteProcedure(id)}
-          isOpen={deleteDisclosure.isOpen}
-          name={routeData?.procedure?.name ?? "procedure"}
-          text={t`Are you sure you want to delete ${routeData?.procedure?.name}? This cannot be undone.`}
-          onCancel={() => {
-            deleteDisclosure.onClose();
-          }}
-          onSubmit={() => {
-            deleteDisclosure.onClose();
-          }}
-        />
-      )}
+      <ProcedureForm
+        type="copy"
+        initialValues={{
+          name: routeData?.procedure?.name ?? "",
+          version: (routeData?.procedure?.version ?? 0) + 1,
+          processId: routeData?.procedure?.processId ?? "",
+          content: JSON.stringify(routeData?.procedure?.content) ?? "",
+          copyFromId: routeData?.procedure?.id ?? ""
+        }}
+        open={newVersionDisclosure.isOpen}
+        onClose={newVersionDisclosure.onClose}
+      />
+      <ConfirmDelete
+        action={path.to.deleteProcedure(id)}
+        isOpen={deleteDisclosure.isOpen}
+        name={routeData?.procedure?.name ?? "procedure"}
+        text={t`Are you sure you want to delete ${routeData?.procedure?.name}? This cannot be undone.`}
+        onCancel={() => {
+          deleteDisclosure.onClose();
+        }}
+        onSubmit={() => {
+          deleteDisclosure.onClose();
+        }}
+      />
     </>
   );
 };

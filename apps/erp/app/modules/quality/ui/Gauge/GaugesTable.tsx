@@ -85,11 +85,11 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         header: t`ID`,
         cell: ({ row }) => (
           <Hyperlink to={path.to.gauge(row.original.id!)}>
-            <div className="flex flex-col gap-0">
-              <span className="text-sm font-medium">
+            <div className="flex min-w-0 flex-col gap-0">
+              <span className="truncate text-sm font-medium">
                 {row.original.gaugeId}
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="truncate text-xs text-muted-foreground">
                 {row.original.description}
               </span>
             </div>
@@ -134,11 +134,12 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         }
       },
       {
-        accessorKey: "gaugeCalibrationStatus",
+        // The view's status turns Out-of-Calibration once the due date passes.
+        accessorKey: "gaugeCalibrationStatusWithDueDate",
         header: t`Calibration Status`,
         cell: ({ row }) => (
           <GaugeCalibrationStatus
-            status={row.original.gaugeCalibrationStatus}
+            status={row.original.gaugeCalibrationStatusWithDueDate}
           />
         ),
         meta: {
@@ -314,7 +315,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.can("update", "quality")}
+            disabled={!permissions.has({ "quality.gauges": "Edit" })}
             onClick={() => {
               navigate(`${path.to.gauge(row.id!)}?${params?.toString()}`);
             }}
@@ -325,7 +326,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
           {row.gaugeStatus === "Active" ? (
             <MenuItem
               destructive
-              disabled={!permissions.can("update", "quality")}
+              disabled={!permissions.has({ "quality.gauges": "Edit" })}
               onClick={() => {
                 flushSync(() => {
                   setSelectedGauge(row);
@@ -338,7 +339,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
             </MenuItem>
           ) : (
             <MenuItem
-              disabled={!permissions.can("update", "quality")}
+              disabled={!permissions.has({ "quality.gauges": "Edit" })}
               onClick={() => {
                 flushSync(() => {
                   setSelectedGauge(row);
@@ -353,7 +354,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.can("delete", "quality")}
+            disabled={!permissions.has({ "quality.gauges": "Full" })}
             onClick={() => {
               flushSync(() => {
                 setSelectedGauge(row);
@@ -386,7 +387,7 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         count={count}
         defaultColumnVisibility={defaultColumnVisibility}
         primaryAction={
-          permissions.can("create", "quality") && (
+          permissions.has({ "quality.gauges": "Create" }) && (
             <New
               label={t`Gauge`}
               to={`${path.to.newGauge}?${params?.toString()}`}
@@ -398,67 +399,33 @@ const GaugesTable = memo((props: GaugesTableProps) => {
         table="gauge"
         withSavedView
       />
-      {deleteDisclosure.isOpen && selectedGauge && (
+      {selectedGauge && (
         <ConfirmDelete
           action={path.to.deleteGauge(selectedGauge.id!)}
-          isOpen
-          onCancel={() => {
-            setSelectedGauge(null);
-            deleteDisclosure.onClose();
-          }}
-          onSubmit={() => {
-            setSelectedGauge(null);
-            deleteDisclosure.onClose();
-          }}
+          isOpen={deleteDisclosure.isOpen}
+          onCancel={deleteDisclosure.onClose}
+          onSubmit={deleteDisclosure.onClose}
           name={selectedGauge.gaugeId ?? "gauge"}
           text={t`Are you sure you want to delete this gauge?`}
         />
       )}
-      {deleteDisclosure.isOpen && selectedGauge && (
-        <ConfirmDelete
-          action={path.to.deleteGauge(selectedGauge.id!)}
-          isOpen
-          onCancel={() => {
-            setSelectedGauge(null);
-            deleteDisclosure.onClose();
-          }}
-          onSubmit={() => {
-            setSelectedGauge(null);
-            deleteDisclosure.onClose();
-          }}
-          name={selectedGauge.gaugeId ?? "gauge"}
-          text={t`Are you sure you want to delete this gauge?`}
-        />
-      )}
-      {activateDisclosure.isOpen && selectedGauge && (
+      {selectedGauge && (
         <Confirm
           action={path.to.activateGauge(selectedGauge.id!)}
-          isOpen
-          onCancel={() => {
-            setSelectedGauge(null);
-            activateDisclosure.onClose();
-          }}
-          onSubmit={() => {
-            setSelectedGauge(null);
-            activateDisclosure.onClose();
-          }}
+          isOpen={activateDisclosure.isOpen}
+          onCancel={activateDisclosure.onClose}
+          onSubmit={activateDisclosure.onClose}
           text={t`Are you sure you want to activate this gauge?.`}
           title={`Activate ${selectedGauge.gaugeId}`}
           confirmText={t`Activate`}
         />
       )}
-      {deactivateDisclosure.isOpen && selectedGauge && (
+      {selectedGauge && (
         <Confirm
           action={path.to.gaugeDeactivate(selectedGauge.id!)}
-          isOpen
-          onCancel={() => {
-            setSelectedGauge(null);
-            deactivateDisclosure.onClose();
-          }}
-          onSubmit={() => {
-            setSelectedGauge(null);
-            deactivateDisclosure.onClose();
-          }}
+          isOpen={deactivateDisclosure.isOpen}
+          onCancel={deactivateDisclosure.onClose}
+          onSubmit={deactivateDisclosure.onClose}
           text={t`Are you sure you want to deactivate this gauge?.`}
           title={`Deactivate ${selectedGauge.gaugeId}`}
           confirmText={t`Deactivate`}

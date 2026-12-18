@@ -19,7 +19,7 @@
  * Read-only. Every call is a GET.
  *
  * Usage:
- *   pnpm exec tsx scripts/ramp-connection-probe.ts <companyId>
+ *   pnpm exec oxnode scripts/ramp-connection-probe.ts <companyId>
  */
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";

@@ -6,7 +6,7 @@ import { postingOrThrow } from "@carbon/api/postings.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { parseDate } from "@internationalized/date";
 import type { Kysely } from "kysely";
 import { getJobDatabaseClient } from "../../../db";
@@ -42,18 +42,19 @@ export function companiesToPropose(db: Kysely<KyselyDatabase>) {
 }
 
 export const revenueRecognitionProposalFunction = inngest.createFunction(
-  { id: "revenue-recognition-proposal", retries: 2 },
-  // Noon UTC on the 1st: every inhabited zone (UTC-11 … UTC+14) is already on
-  // the 1st or 2nd, so priorMonthEnd() names the month that just closed. At
-  // 06:00 UTC a Pacific-time company would still be on the last day of the
-  // prior month and be proposed a run for the month before that.
-  { cron: "0 12 1 * *" },
+  {
+    id: "revenue-recognition-proposal",
+    retries: 2,
+    // Noon UTC on the 1st: every inhabited zone (UTC-11 … UTC+14) is already on
+    // the 1st or 2nd, so priorMonthEnd() names the month that just closed. At
+    // 06:00 UTC a Pacific-time company would still be on the last day of the
+    // prior month and be proposed a run for the month before that.
+    triggers: { cron: "0 12 1 * *" }
+  },
   async ({ step, logger }) => {
     const serviceRole = getCarbonServiceRole();
     const scheduled = await step.run("find-companies", async () => {
-      logger.info(
-        `Scheduled revenue recognition proposal started: ${datetime.timestamp()}`
-      );
+      logger.info("Scheduled revenue recognition proposal started");
 
       const proposing = await companiesToPropose(getJobDatabaseClient())
         .execute()
@@ -105,7 +106,13 @@ export const revenueRecognitionProposalFunction = inngest.createFunction(
 
             if (existing) {
               logger.info(
-                `Skipped ${company.name}: a draft ${type} run for ${periodEnd} already exists (${existing.id})`
+                "Skipped: a draft run for the period already exists",
+                {
+                  companyId: company.id,
+                  type,
+                  periodEnd,
+                  runId: existing.id
+                }
               );
               return;
             }
@@ -120,11 +127,19 @@ export const revenueRecognitionProposalFunction = inngest.createFunction(
               }
             );
 
-            logger.info(
-              proposal
-                ? `Proposed ${proposal.runId} (${proposal.lineCount} lines) for ${company.name}`
-                : `Nothing to post in a ${type} run for ${company.name}`
-            );
+            if (proposal) {
+              logger.info("Proposed a run", {
+                companyId: company.id,
+                type,
+                runId: proposal.runId,
+                lineCount: proposal.lineCount
+              });
+            } else {
+              logger.info("Nothing to post in the run", {
+                companyId: company.id,
+                type
+              });
+            }
           });
         } catch (error) {
           logger.error("Failed to propose a {type} run for company {company}", {

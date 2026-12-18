@@ -19,12 +19,12 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link } from "react-router";
 import { Hyperlink } from "~/components";
+import Money from "~/components/Money";
 import { useDateFormatter } from "~/hooks";
 import type { ProjectContractRevenue } from "~/modules/projects/projects.service";
 import { path } from "~/utils/path";
 import { isProjectBillingMethod } from "../../sales.models";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
-import ContractMoney from "./ContractMoney";
 import FundingBar, { type ContractLineFundingPosition } from "./FundingBar";
 import type { ContractLine } from "./types";
 
@@ -126,27 +126,24 @@ export default function ContractProjectBilling({
                       {billingLabels[line.billingMethod]}
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <ContractMoney
-                        value={position.billed}
-                        currencyCode={currencyCode}
-                      />
+                      <Money value={position.billed} currency={currencyCode} />
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <ContractMoney
+                      <Money
                         value={position.unbilled}
-                        currencyCode={currencyCode}
+                        currency={currencyCode}
                       />
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <ContractMoney
+                      <Money
                         value={line.fundedAmount}
-                        currencyCode={currencyCode}
+                        currency={currencyCode}
                       />
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <ContractMoney
+                      <Money
                         value={revenue[line.id]?.recognizedToDate ?? 0}
-                        currencyCode={currencyCode}
+                        currency={currencyCode}
                       />
                     </Td>
                     <Td>
@@ -200,10 +197,7 @@ export default function ContractProjectBilling({
                         : "—"}
                     </Td>
                     <Td className="text-right whitespace-nowrap">
-                      <ContractMoney
-                        value={invoice.amount}
-                        currencyCode={currencyCode}
-                      />
+                      <Money value={invoice.amount} currency={currencyCode} />
                     </Td>
                     <Td className="whitespace-nowrap">
                       <Link

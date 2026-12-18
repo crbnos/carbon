@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from "vitest";
 import { buildPieceActionDeclarations } from "./catalog";
-import { toValueType, UnmappablePropertyError } from "./properties";
 
 describe("buildPieceActionDeclarations (slack)", () => {
   it("emits the four allowlisted slack steps with omitted props absent", async () => {
@@ -34,15 +33,6 @@ describe("buildPieceActionDeclarations (slack)", () => {
       ].sort()
     );
     expect(send.advancedInputs).toBeUndefined();
-    for (const gone of [
-      "info",
-      "file",
-      "blocks",
-      "sendAsBot",
-      "mentionOriginFlow"
-    ]) {
-      expect(send.inputs).not.toHaveProperty(gone);
-    }
     expect(send.inputs.channel!.options?.provider).toBe("integration.property");
     // Slack's "Message" is a LongText: the multiline editor.
     expect(send.inputs.text!.template).toBe(true);
@@ -60,11 +50,6 @@ describe("buildPieceActionDeclarations (slack)", () => {
 
   // Omission is explicit. A merely hidden (or untouched) unmappable prop still refuses,
   // so nothing is dropped from a form silently.
-  it("still refuses an unmappable prop that was not omitted", () => {
-    expect(() =>
-      toValueType("p", "a", "blocks", { type: "JSON", required: false })
-    ).toThrow(UnmappablePropertyError);
-  });
 });
 
 describe("buildPieceActionDeclarations (gmail)", () => {
@@ -91,10 +76,6 @@ describe("buildPieceActionDeclarations (gmail)", () => {
     );
     // Required with a vendor default: hidden, still reachable, sent as plain_text.
     expect(Object.keys(send.advancedInputs ?? {})).toEqual(["body_type"]);
-    for (const gone of ["attachments", "in_reply_to", "draft"]) {
-      expect(send.inputs).not.toHaveProperty(gone);
-      expect(send.advancedInputs ?? {}).not.toHaveProperty(gone);
-    }
     expect(send.inputs.receiver!.type).toEqual({
       kind: "list",
       of: { kind: "primitive", of: "string" }

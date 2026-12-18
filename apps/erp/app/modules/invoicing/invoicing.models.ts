@@ -2,6 +2,17 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { Database } from "@carbon/database";
+import { type PageId, pageOfTable } from "@carbon/database/access";
+import { toBaseAmount } from "@carbon/database/accounting-currency";
+import { SALES_INVOICE_SEND_VIAS } from "@carbon/database/invoice-automation";
+import {
+  purchaseInvoiceStatus,
+  reimbursementStatus,
+  salesInvoiceStatus
+} from "@carbon/database/lifecycle";
+import { round } from "@carbon/database/precision";
+import { moneyFormatOptions } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -9,6 +20,16 @@ import { zfd } from "zod-form-data";
 // which also re-exports shared.service/shared.server — those transitively pull in
 // `@carbon/auth`'s Lingui-macro glossary and break plain unit tests of this module.
 import { incoterms, itemType, methodType } from "../shared/shared.models";
+
+/** The classes a purchase or purchase order G/L Account line may be coded to.
+ *  Revenue is left out: a supplier's credit belongs on a credit memo, not a
+ *  debit to sales. */
+export const purchaseLineAccountClasses = [
+  "Asset",
+  "Liability",
+  "Equity",
+  "Expense"
+] as const;
 
 export const purchaseInvoiceLineType = [
   "Part",
@@ -42,7 +63,7 @@ export const purchaseInvoiceStatusType = [
 export function isPurchaseInvoiceLocked(
   status: (typeof purchaseInvoiceStatusType)[number] | string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return purchaseInvoiceStatus.is("locked", status);
 }
 
 export const salesInvoiceLineType = [
@@ -75,7 +96,7 @@ export const salesInvoiceStatusType = [
 export function isSalesInvoiceLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return salesInvoiceStatus.is("locked", status);
 }
 
 type InvoiceCurrency = { currencyCode: string; exchangeRate: number };
@@ -180,6 +201,7 @@ export const purchaseInvoiceLineValidator = z
     supplierUnitPrice: zfd.numeric(z.number().optional()),
     supplierShippingCost: zfd.numeric(z.number().optional().default(0)),
     supplierTaxAmount: zfd.numeric(z.number().optional().default(0)),
+    taxCodeId: zfd.text(z.string().optional()),
     taxPercent: zfd.numeric(z.number().min(0).max(1).optional().default(0)),
     requiredDate: zfd.text(z.string().optional()),
     locationId: zfd.text(z.string().optional()),
@@ -281,11 +303,12 @@ export const stripeCustomerChoiceValidator = z.object({
   )
 });
 
-export const salesInvoicePostValidator = z
+export const salesInvoicePostOptionsValidator = z
   .object({
-    notification: z.enum(["Email", "Stripe", "None"]).optional(),
+    notification: z.enum([...SALES_INVOICE_SEND_VIAS, "None"]).optional(),
     customerContact: zfd.text(z.string().optional()),
     cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional(),
     // What the user agreed to do with the connected account's customer list.
     stripeCustomerAction: z.enum(stripeCustomerActions).optional(),
     // The customer to link to, when the user picked one Stripe already had.
@@ -329,6 +352,27 @@ export const salesInvoicePostValidator = z
       path: ["stripeCustomerId"]
     }
   );
+
+/** The invoice's Send: the dialog's email to a contact and who else gets a
+ *  copy, or Stripe's Send, which names no one. */
+export const salesInvoiceSendValidator = z
+  .object({
+    via: z.enum(SALES_INVOICE_SEND_VIAS),
+    customerContact: zfd.text(z.string().optional()),
+    cc: z.array(z.string()).optional(),
+    bcc: z.array(z.string()).optional()
+  })
+  .refine((data) => data.via === "Stripe" || data.customerContact, {
+    message: "Customer contact is required",
+    path: ["customerContact"]
+  });
+
+/** The screen requires a chosen date. API and MCP callers may omit it. */
+export const salesInvoicePostValidator =
+  salesInvoicePostOptionsValidator.safeExtend({
+    postingDate: z.iso.date({ message: "Choose an invoice date" }),
+    expectedDueDate: z.iso.date({ message: "Review the invoice due date" })
+  });
 
 export const salesInvoiceShipmentValidator = z.object({
   id: z.string(),
@@ -430,6 +474,7 @@ export const salesInvoiceLineValidator = z
     discountPercent: zfd.numeric(z.number().min(0).max(100).optional()),
     shippingCost: zfd.numeric(z.number().optional().default(0)),
     taxPercent: zfd.numeric(z.number().optional().default(0)),
+    taxCodeId: zfd.text(z.string().optional()),
     locationId: zfd.text(z.string().optional()),
     storageUnitId: zfd.text(z.string().optional()),
     exchangeRate: zfd.numeric(z.number().optional()),
@@ -533,13 +578,34 @@ export const memoValidator = z
     memoDate: z.string().min(1, { message: "Date is required" }),
     currencyCode: z.string().min(1, { message: "Currency is required" }),
     exchangeRate: zfd.numeric(z.number().positive().default(1)),
-    amount: zfd.numeric(z.number().positive({ message: "Amount must be > 0" })),
+    // The memo form enters the NET and a tax code; `upsertMemo` computes the
+    // tax forward from the code's rate on the memo date and stores
+    // amount = net + tax (spec "Memo tax"). A caller that sends `amount` and
+    // no `netAmount` keeps the old meaning: a gross with no tax — refused on
+    // an update of a memo that carries tax (`resolveMemoTaxAmounts` in invoicing.utils).
+    netAmount: zfd.numeric(
+      z.number().positive({ message: "Net amount must be > 0" }).optional()
+    ),
+    taxCodeId: zfd.text(z.string().optional()),
+    amount: zfd.numeric(
+      z.number().positive({ message: "Amount must be > 0" }).optional()
+    ),
     reference: zfd.text(z.string().optional()),
     notes: zfd.text(z.string().optional())
   })
   .refine((d) => Boolean(d.customerId) !== Boolean(d.supplierId), {
     message: "A memo is for exactly one party (customer or supplier)",
     path: ["customerId"]
+  })
+  .refine((d) => d.netAmount !== undefined || d.amount !== undefined, {
+    message: "Net amount is required",
+    path: ["netAmount"]
+  })
+  // A tax code is applied to a net. Taken with only a gross, the tax would
+  // have to be worked out backwards from it, which posting never does.
+  .refine((d) => !d.taxCodeId || d.netAmount !== undefined, {
+    message: "A tax code needs a net amount",
+    path: ["taxCodeId"]
   });
 
 // ----------------------------------------------------------------------
@@ -555,6 +621,10 @@ export type PaymentStatusType = (typeof paymentStatus)[number];
 export function isPaymentLocked(status: string | null | undefined): boolean {
   return status !== null && status !== undefined && status !== "Draft";
 }
+
+/** The account type a supplier payment may be paid from besides an Asset. */
+export const CARD_ACCOUNT_TYPE =
+  "Credit Card" satisfies Database["public"]["Enums"]["accountType"];
 
 export const paymentValidator = z
   .object({
@@ -587,7 +657,11 @@ export const paymentValidator = z
     rentalAgreementId: zfd.text(z.string().optional()),
     // A contract deposit: how a progress or performance-based payment is
     // received (contract financing).
-    customerContractId: zfd.text(z.string().optional())
+    customerContractId: zfd.text(z.string().optional()),
+    // A supplier prepayment names the purchase order it is held against;
+    // post-payment books its unapplied cash on the supplier prepayment
+    // account (an asset) instead of inside payables.
+    purchaseOrderId: zfd.text(z.string().optional())
   })
   .refine(
     (d) =>
@@ -600,12 +674,15 @@ export const paymentValidator = z
   )
   .refine(
     (d) =>
-      [d.salesOrderId, d.rentalAgreementId, d.customerContractId].filter(
-        Boolean
-      ).length <= 1,
+      [
+        d.salesOrderId,
+        d.rentalAgreementId,
+        d.customerContractId,
+        d.purchaseOrderId
+      ].filter(Boolean).length <= 1,
     {
       message:
-        "A deposit is held against one sales order, rental agreement or contract",
+        "A deposit is held against one sales order, rental agreement, contract or purchase order",
       path: ["rentalAgreementId"]
     }
   )
@@ -617,22 +694,31 @@ export const paymentValidator = z
       message: "Only a customer payment can be a deposit",
       path: ["rentalAgreementId"]
     }
-  );
+  )
+  .refine((d) => Boolean(d.supplierId) || !d.purchaseOrderId, {
+    message: "Only a supplier payment can be a prepayment",
+    path: ["purchaseOrderId"]
+  });
 
-// A sales order or rental agreement a customer payment can be a deposit for
-// (a Receipt) or a refund of (a Disbursement), as the payment form's "Deposit
-// for" picker lists them. Loaded company-wide with the customer on each row —
-// the form narrows to the selected customer, which can change before the
-// payment is saved. `open` is whether a NEW deposit may be taken against it
-// (an open order / a Draft or Active agreement); a refund can name any document
-// that already holds a deposit, closed or not.
+/**
+ * A document a payment can be a deposit for or a refund of, as the payment
+ * form's "Deposit for" / "Prepayment for" picker lists them: a sales order,
+ * rental agreement or contract of a customer, or a purchase order of a
+ * supplier. Loaded company-wide with the party on each row — the form narrows
+ * to the selected party, which can change before the payment is saved. `open`
+ * is whether a NEW deposit may be taken against it (an open order / a Draft or
+ * Active agreement); a refund can name any document that already holds a
+ * deposit, closed or not.
+ */
 export type DepositDocument = {
   id: string;
   readableId: string;
-  customerId: string;
-  kind: "salesOrder" | "rentalAgreement" | "customerContract";
+  /** The customer, or for a purchase order the supplier. */
+  partyId: string;
+  kind: "salesOrder" | "rentalAgreement" | "customerContract" | "purchaseOrder";
   status: string;
   open: boolean;
+  refundableCurrencyCodes?: string[];
 };
 
 // ----------------------------------------------------------------------
@@ -656,16 +742,16 @@ export type ChargeStatusType = (typeof chargeStatus)[number];
 // then editable in Carbon while Draft; never hand-created)
 // ----------------------------------------------------------------------
 
-export const reimbursementStatus = ["Draft", "Posted", "Voided"] as const;
-export type ReimbursementStatusType = (typeof reimbursementStatus)[number];
+export const reimbursementStatuses = ["Draft", "Posted", "Voided"] as const;
+export type ReimbursementStatusType = (typeof reimbursementStatuses)[number];
 
 export function isReimbursementLocked(
   status: string | null | undefined
 ): boolean {
-  return status !== null && status !== undefined && status !== "Draft";
+  return reimbursementStatus.is("locked", status);
 }
 
-// Header edit. No create counterpart by design.
+/** Header edit. No create counterpart by design. */
 export const reimbursementUpdateValidator = z.object({
   id: z.string().min(1),
   reimbursementDate: z
@@ -680,13 +766,15 @@ export const reimbursementUpdateValidator = z.object({
   notes: zfd.text(z.string().optional())
 });
 
-// One coding line. The five stored columns mirror chargeLine, plus the
-// generic dimension pairs DimensionSelector works in. Do NOT add a field per
-// dimension concept — that is what `dimensions` is.
-//
-// These lines arrive as parsed JSON from a hidden field, not as form data,
-// so this validator is plain zod (no zfd coercion) — zfd.numeric expects a
-// FormData string and would reject an already-numeric amount.
+/**
+ * One coding line. The five stored columns mirror chargeLine, plus the
+ * generic dimension pairs DimensionSelector works in. Do NOT add a field per
+ * dimension concept — that is what `dimensions` is.
+ *
+ * These lines arrive as parsed JSON from a hidden field, not as form data,
+ * so this validator is plain zod (no zfd coercion) — zfd.numeric expects a
+ * FormData string and would reject an already-numeric amount.
+ */
 export const reimbursementLineDimensionValidator = z.object({
   dimensionId: z.string().min(1),
   valueId: z.string().min(1)
@@ -711,19 +799,23 @@ export const reimbursementLineValidator = z
     path: ["projectElementId"]
   });
 
-// The editor submits the whole line set as ONE hidden JSON field, so the
-// route parses that string and runs it through this array.
+/**
+ * The editor submits the whole line set as ONE hidden JSON field, so the
+ * route parses that string and runs it through this array.
+ */
 export const reimbursementLinesValidator = z
   .array(reimbursementLineValidator)
   .min(1, { message: "A reimbursement needs at least one line" });
 
-// The "Pay expense" modal. Exactly three fields, and deliberately no more: they
-// are a 1:1 match for Rillet's `POST /reimbursements/{id}/payments`
-// (`{amount, date, account_code}`), which is what lets the payout sync across
-// with no impedance. The amount is in the reimbursement's DOCUMENT currency and
-// may be LESS than the balance — a partial payout is supported — so it is not
-// pinned to the balance here; the balance ceiling is enforced server-side by
-// `replaceInvoiceSettlements`.
+/**
+ * The "Pay expense" modal. Exactly three fields, and deliberately no more: they
+ * are a 1:1 match for Rillet's `POST /reimbursements/{id}/payments`
+ * (`{amount, date, account_code}`), which is what lets the payout sync across
+ * with no impedance. The amount is in the reimbursement's DOCUMENT currency and
+ * may be LESS than the balance — a partial payout is supported — so it is not
+ * pinned to the balance here; the balance ceiling is enforced server-side by
+ * `replaceInvoiceSettlements`.
+ */
 export const reimbursementPaymentValidator = z.object({
   amount: zfd.numeric(
     z.number().positive({ message: "Amount must be greater than zero" })
@@ -732,10 +824,12 @@ export const reimbursementPaymentValidator = z.object({
   bankAccount: z.string().min(1, { message: "Bank account is required" })
 });
 
-// The raw object schema (no refinements). Routes that need to `.omit()` a source
-// key before injecting it from the URL use THIS — peeling `.refine()` layers off
-// the refined validator below with `.innerType()` is brittle (it breaks whenever
-// a refinement is added/removed).
+/**
+ * The raw object schema (no refinements). Routes that need to `.omit()` a source
+ * key before injecting it from the URL use THIS — peeling `.refine()` layers off
+ * the refined validator below with `.innerType()` is brittle (it breaks whenever
+ * a refinement is added/removed).
+ */
 export const invoiceSettlementBase = z.object({
   id: zfd.text(z.string().optional()),
   // Source: exactly one of a payment or a memo settles the target.
@@ -792,8 +886,10 @@ export const invoiceSettlementValidator = invoiceSettlementBase
     }
   );
 
-// The balance views preserve any remaining document minor unit, even when its
-// base equivalent is smaller than a base currency cent.
+/**
+ * The balance views preserve any remaining document minor unit, even when its
+ * base equivalent is smaller than a base currency cent.
+ */
 export function isInvoicePayable(
   status: string | null | undefined,
   balance: number | null | undefined
@@ -804,3 +900,169 @@ export function isInvoicePayable(
     Number(balance ?? 0) > 0
   );
 }
+
+/** Who a memo is with: a supplier (a Supplier Credit) or a customer (a Credit Memo). */
+export type MemoParty = "supplier" | "customer";
+
+/**
+ * The page that owns a memo, by its party (the registry's `where` on `memo`):
+ * Supplier Credits with a supplier, Credit Memos with a customer.
+ */
+export function memoPage(
+  memo: { supplierId?: string | null; customerId?: string | null } | MemoParty
+): PageId {
+  const row = typeof memo === "string" ? { [`${memo}Id`]: memo } : memo;
+  return pageOfTable("memo", row);
+}
+
+/**
+ * The lines that take a payment's journal from `before` to `after`: per
+ * account, description, target and role, what changed. Pure.
+ */
+export function paymentJournalDifference<
+  T extends {
+    accountId: string;
+    description: string;
+    amount: number;
+    documentLineReference?: string | null;
+    journalLineReference?: string | null;
+    accountDefaultRole?: string | null;
+  }
+>(before: T[], after: T[]): T[] {
+  const key = (line: T) =>
+    [
+      line.accountId,
+      line.description,
+      line.documentLineReference ?? "",
+      // journalLineReference is new on every build: not part of the key.
+      line.accountDefaultRole ?? ""
+    ].join("|");
+  const net = new Map<string, { line: T; amount: number }>();
+  for (const [lines, sign] of [
+    [after, 1],
+    [before, -1]
+  ] as const) {
+    for (const line of lines) {
+      const entry = net.get(key(line)) ?? { line, amount: 0 };
+      entry.amount = toBaseAmount(entry.amount + sign * Number(line.amount), 1);
+      net.set(key(line), entry);
+    }
+  }
+  return [...net.values()]
+    .filter((entry) => entry.amount !== 0)
+    .map((entry) => ({ ...entry.line, amount: entry.amount }));
+}
+
+export const invoiceLineAccountValidator = z.object({
+  accountId: z.string().min(1, { message: "Account is required" })
+});
+
+export const purchaseInvoiceRoundingValidator = z.object({
+  targetTotal: zfd.numeric(z.number({ error: "Amount to match is required" }))
+});
+
+/** Linking a posted purchase invoice to the Ramp bill it is. */
+export const purchaseInvoiceRampBillValidator = z.object({
+  rampBill: z
+    .string()
+    .trim()
+    .min(1, { message: "Ramp bill link or ID is required" })
+});
+
+/** Voiding a payment: the day its reversal posts on, today when left out. */
+export const paymentVoidValidator = z.object({
+  postingDate: z.union([z.iso.date(), z.literal("")]).optional()
+});
+
+/** Moving a posted purchase invoice to another posting date. */
+export const purchaseInvoicePostingDateValidator = z.object({
+  postingDate: z.iso.date({ message: "Posting date is required" })
+});
+
+/** Posting a purchase invoice: the day it posts on, and whether its receipt
+ *  waits for serial or batch numbers. */
+export const purchaseInvoicePostValidator = z.object({
+  postingDate: z.iso.date({ message: "Choose a posting date" }),
+  skipReceiptPost: zfd.checkbox({ trueValue: "true" })
+});
+
+/** Posting a pre-cutover purchase invoice to the GL: the journal's date and,
+ *  when part of it is already in the opening balance, the offset account. */
+export const purchaseInvoicePostToLedgerValidator = z.object({
+  postingDate: z.string().min(1, { message: "Posting date is required" }),
+  openingOffsetAccountId: zfd.text(z.string().optional())
+});
+
+/** A rounding adjustment never exceeds 100 minor units (1.00 USD, 100 JPY). */
+export const MAX_ROUNDING_MINOR_UNITS = 100;
+
+/** The rounding line amount that brings an invoice whose other lines total
+ *  `totalWithoutRounding` to `targetTotal`, or a refusal when the gap is too
+ *  large to be rounding. Amounts are in the invoice's currency. */
+export function purchaseInvoiceRoundingAmount(
+  totalWithoutRounding: number,
+  targetTotal: number,
+  decimals: number
+): { amount: number } | { refusal: string } {
+  // Against the total as the invoice shows it (rounded half away from zero,
+  // like the view), or a half-unit remainder tips the new total one unit over.
+  const amount = round(
+    targetTotal - round(totalWithoutRounding, decimals),
+    decimals
+  );
+  const max = round(MAX_ROUNDING_MINOR_UNITS / 10 ** decimals, decimals);
+  if (Math.abs(amount) > max) {
+    const format = new Intl.NumberFormat("en-US", moneyFormatOptions(decimals))
+      .format;
+    return {
+      refusal: `The difference of ${format(amount)} is more than ${format(max)}, too large for a rounding adjustment. Correct the invoice lines instead.`
+    };
+  }
+  return { amount };
+}
+
+// --- Payment requests ---------------------------------------------------------
+// Spec: .ai/specs/implemented/2026-11-23-supplier-payment-requests.md
+
+export {
+  canTransitionPaymentRequest,
+  EDITABLE_PAYMENT_REQUEST_STATUSES,
+  OPEN_PAYMENT_REQUEST_STATUSES,
+  type PaymentRequestStatus,
+  paymentRequestStatusTypes,
+  paymentRequestTransitions
+} from "@carbon/database/payment-request-lifecycle";
+
+const optionalIsoDate = zfd.text(
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { message: "Enter a date" })
+    .optional()
+);
+
+/** Marks a request Paid by a Posted payment the person entered by hand. */
+export const paymentRequestPaidValidator = z.object({
+  id: zfd.text(z.string()),
+  paymentId: zfd.text(z.string({ message: "Choose a payment" }))
+});
+
+export const paymentRequestValidator = z
+  .object({
+    id: zfd.text(z.string().optional()),
+    purchaseInvoiceId: zfd.text(z.string().optional()),
+    purchaseOrderId: zfd.text(z.string().optional()),
+    amount: zfd.numeric(
+      z.number().positive({ message: "Enter an amount above 0" }).optional()
+    ),
+    dueDate: optionalIsoDate,
+    description: zfd.text(z.string().max(500).optional()),
+    status: z.enum(["Planned", "Ready"]).default("Planned"),
+    idempotencyKey: zfd.text(z.string().max(100).optional())
+  })
+  .refine((d) => Boolean(d.purchaseInvoiceId) !== Boolean(d.purchaseOrderId), {
+    message: "A request belongs to one invoice or one purchase order"
+  })
+  .refine((d) => d.status === "Planned" || (d.amount && d.dueDate), {
+    message: "A Ready request needs an amount and a due date",
+    path: ["status"]
+  });

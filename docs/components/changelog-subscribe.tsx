@@ -8,7 +8,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DEFAULT_APP_ORIGIN } from "./api/config-constants";
-import { ApiConfigProvider, appOrigin, useApiConfig } from "./api/config-context";
+import {
+  ApiConfigProvider,
+  appOrigin,
+  useApiConfig
+} from "./api/config-context";
 
 const FEED_URL = "https://docs.carbon.ms/changelog/rss.xml";
 const SLACK_COMMAND = `/feed subscribe ${FEED_URL}`;
@@ -86,7 +90,10 @@ function SubscribePopover() {
         aria-expanded={open}
         className="group relative inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97]"
       >
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-lg cta-btn-dark" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-lg cta-btn-dark"
+        />
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-lg btn-dark-hover opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100"

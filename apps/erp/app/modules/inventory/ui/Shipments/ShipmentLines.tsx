@@ -41,10 +41,10 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
-import type { TrackedEntityAttributes } from "@carbon/utils";
-import { distinctItemText, getItemReadableId } from "@carbon/utils";
+import { distinctItemText, getItemReadableId } from "@carbon/utils/items";
+import type { TrackedEntityAttributes } from "@carbon/utils/types";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   LuCheck,
   LuCircleAlert,
@@ -108,7 +108,6 @@ const ShipmentLines = () => {
   }>(path.to.shipment(shipmentId));
 
   const shipmentsById = new Map<string, ShipmentLine>(
-    // @ts-expect-error
     (routeData?.shipmentLines ?? []).map((line) => [line.id, line])
   );
   const pendingShipmentLines = usePendingShipmentLines();
@@ -163,7 +162,6 @@ const ShipmentLines = () => {
     }, {});
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     setSerialNumbersByLineId(
       shipmentLines.reduce((acc, line) => {
@@ -199,9 +197,9 @@ const ShipmentLines = () => {
         };
       }, {})
     );
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [routeData?.shipment?.sourceDocumentId, routeData?.shipmentLines?.length]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   const onUpdateShipmentLine = useCallback(
     async ({
       lineId,
@@ -229,6 +227,7 @@ const ShipmentLines = () => {
       });
     },
 
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
     []
   );
 
@@ -779,25 +778,28 @@ function ShipmentLineItem({
           onSerialNumbersChange={onSerialNumbersChange}
         />
       )}
-      {splitDisclosure.isOpen && (
-        <SplitShipmentLineModal line={line} onClose={splitDisclosure.onClose} />
-      )}
-      {deleteDisclosure.isOpen && (
-        <ConfirmDelete
-          name="Shipment Line"
-          text="Are you sure you want to delete this shipment line?"
-          action={path.to.shipmentLineDelete(line.id!)}
-          onCancel={deleteDisclosure.onClose}
-          onSubmit={deleteDisclosure.onClose}
-        />
-      )}
+      <SplitShipmentLineModal
+        open={splitDisclosure.isOpen}
+        line={line}
+        onClose={splitDisclosure.onClose}
+      />
+      <ConfirmDelete
+        isOpen={deleteDisclosure.isOpen}
+        name="Shipment Line"
+        text="Are you sure you want to delete this shipment line?"
+        action={path.to.shipmentLineDelete(line.id!)}
+        onCancel={deleteDisclosure.onClose}
+        onSubmit={deleteDisclosure.onClose}
+      />
     </div>
   );
 }
 
-// The statuses lines.tracking accepts for this shipment's source: On Hold
-// returned stock on a sales return, Available or Rejected units on a supplier
-// return, Available stock otherwise.
+/**
+ * The statuses lines.tracking accepts for this shipment's source: On Hold
+ * returned stock or an Available serviced unit on a sales return, Available
+ * or Rejected units on a supplier return, Available stock otherwise.
+ */
 export function isShippable(
   shipment: Pick<Shipment, "sourceDocument"> | undefined,
   status: unknown
@@ -864,6 +866,9 @@ function BatchForm({
 
   const { data: batchNumbers } = useBatchNumbers(line.itemId!);
   const [error, setError] = useState<string | null>(null);
+  // A number left before the item's batches arrived (a scanner is faster than
+  // the list) is checked, and saved, once they do: it is not "not found".
+  const unchecked = useRef<typeof values | null>(null);
   const { carbon } = useCarbon();
 
   // Check if the batch number is valid and in the list
@@ -875,7 +880,6 @@ function BatchForm({
     isShippable(shipment, resolvedBatch?.status);
 
   // Verify batch quantity is sufficient for the shipped quantity
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (
       values.number &&
@@ -900,6 +904,7 @@ function BatchForm({
         });
       }
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [line.shippedQuantity]);
 
   const getStorageUnitFromBatchNumber = async (trackedEntityId: string) => {
@@ -922,7 +927,6 @@ function BatchForm({
   };
 
   // Fetch the latest storage unit for the selected batch number
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (values.number && values.number.trim()) {
       const resolved = resolveTrackedEntity(
@@ -933,100 +937,114 @@ function BatchForm({
         getStorageUnitFromBatchNumber(resolved.id);
       }
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [values.number]);
 
-  const updateBatchNumber = async (newValues: typeof values, isNew = false) => {
-    if (!shipment?.id || !newValues.number.trim()) return;
+  const updateBatchNumber = useCallback(
+    async (newValues: typeof values, isNew = false) => {
+      if (!shipment?.id || !newValues.number.trim()) return;
+      if (!batchNumbers?.data) {
+        unchecked.current = newValues;
+        return;
+      }
 
-    let batchMatch = null;
-    if (isNew && tracking) {
-      batchMatch = tracking.readableId;
-    }
+      let batchMatch = null;
+      if (isNew && tracking) {
+        batchMatch = tracking.readableId;
+      }
 
-    let valuesToSubmit = newValues;
+      let valuesToSubmit = newValues;
 
-    if (batchMatch) {
-      const attributes = tracking?.attributes as TrackedEntityAttributes;
-      valuesToSubmit = {
-        ...newValues,
-        properties: Object.entries(attributes)
-          .filter(([key]) => !["Receipt Line"].includes(key))
-          .reduce((acc, [key, value]) => ({ ...acc, [key]: value || "" }), {})
-      };
+      if (batchMatch) {
+        const attributes = tracking?.attributes as TrackedEntityAttributes;
+        valuesToSubmit = {
+          ...newValues,
+          properties: Object.entries(attributes)
+            .filter(([key]) => !["Receipt Line"].includes(key))
+            .reduce((acc, [key, value]) => ({ ...acc, [key]: value || "" }), {})
+        };
 
-      // Just update the local state without triggering another database write
-      setValues(valuesToSubmit);
-    }
+        // Just update the local state without triggering another database write
+        setValues(valuesToSubmit);
+      }
 
-    // Check if batch number is available (by id or readableId)
-    const batchNumber = resolveTrackedEntity(
-      valuesToSubmit.number.trim(),
-      batchNumbers?.data ?? []
-    );
-
-    // @ts-expect-error TS2339 - TODO: fix type
-    if (batchNumber && !isShippable(shipment, batchNumber.status)) {
-      // @ts-expect-error TS2339 - TODO: fix type
-      setError(`Batch number is ${batchNumber.status}`);
-      setValues({
-        ...valuesToSubmit,
-        number: ""
-      });
-      return;
-    } else if (!batchNumber && valuesToSubmit.number.trim()) {
-      // If batch number is not in the list, don't proceed with the network request
-      setError("Batch number not found");
-      return;
-    } else {
-      setError(null);
-    }
-
-    // Check if the shipped quantity exceeds the batch quantity
-    // @ts-expect-error TS2339 - TODO: fix type
-    if (batchNumber && (line.shippedQuantity || 0) > batchNumber.quantity) {
-      setError(
-        // @ts-expect-error TS2339 - TODO: fix type
-        `Shipped quantity exceeds batch quantity (${batchNumber.quantity})`
+      // Check if batch number is available (by id or readableId)
+      const batchNumber = resolveTrackedEntity(
+        valuesToSubmit.number.trim(),
+        batchNumbers?.data ?? []
       );
-      setValues({
-        ...valuesToSubmit,
-        number: ""
-      });
-      return;
-    }
 
-    // @ts-expect-error TS2339 - TODO: fix type
-    if (batchNumber && batchNumber.attributes) {
       // @ts-expect-error TS2339 - TODO: fix type
-      const attributes = batchNumber.attributes as TrackedEntityAttributes;
-      if (
-        attributes["Shipment Line"] &&
-        attributes["Shipment Line"] !== line.id &&
-        // biome-ignore lint/complexity/useLiteralKeys: suppressed due to migration
-        attributes["Shipment"] === shipment?.id
-      ) {
-        setError("Batch number is already used on another shipment line");
+      if (batchNumber && !isShippable(shipment, batchNumber.status)) {
+        // @ts-expect-error TS2339 - TODO: fix type
+        setError(`Batch number is ${batchNumber.status}`);
         setValues({
           ...valuesToSubmit,
           number: ""
         });
+        return;
+      } else if (!batchNumber && valuesToSubmit.number.trim()) {
+        // If batch number is not in the list, don't proceed with the network request
+        setError("Batch number not found");
+        return;
+      } else {
+        setError(null);
       }
-    }
 
-    const formData = new FormData();
-    formData.append("itemId", line.itemId!);
-    formData.append("shipmentId", shipment.id);
-    formData.append("shipmentLineId", line.id!);
-    formData.append("trackingType", "batch");
-    formData.append("trackedEntityId", batchNumber!.id);
-    formData.append("properties", JSON.stringify(valuesToSubmit.properties));
-    formData.append("quantity", (line.shippedQuantity || 0).toString());
+      // Check if the shipped quantity exceeds the batch quantity
+      // @ts-expect-error TS2339 - TODO: fix type
+      if (batchNumber && (line.shippedQuantity || 0) > batchNumber.quantity) {
+        setError(
+          // @ts-expect-error TS2339 - TODO: fix type
+          `Shipped quantity exceeds batch quantity (${batchNumber.quantity})`
+        );
+        setValues({
+          ...valuesToSubmit,
+          number: ""
+        });
+        return;
+      }
 
-    assign.submit(formData, {
-      method: "post",
-      action: path.to.shipmentLinesTracking(shipment.id)
-    });
-  };
+      // @ts-expect-error TS2339 - TODO: fix type
+      if (batchNumber && batchNumber.attributes) {
+        // @ts-expect-error TS2339 - TODO: fix type
+        const attributes = batchNumber.attributes as TrackedEntityAttributes;
+        if (
+          attributes["Shipment Line"] &&
+          attributes["Shipment Line"] !== line.id &&
+          attributes["Shipment"] === shipment?.id
+        ) {
+          setError("Batch number is already used on another shipment line");
+          setValues({
+            ...valuesToSubmit,
+            number: ""
+          });
+        }
+      }
+
+      const formData = new FormData();
+      formData.append("itemId", line.itemId!);
+      formData.append("shipmentId", shipment.id);
+      formData.append("shipmentLineId", line.id!);
+      formData.append("trackingType", "batch");
+      formData.append("trackedEntityId", batchNumber!.id);
+      formData.append("properties", JSON.stringify(valuesToSubmit.properties));
+      formData.append("quantity", (line.shippedQuantity || 0).toString());
+
+      assign.submit(formData, {
+        method: "post",
+        action: path.to.shipmentLinesTracking(shipment.id)
+      });
+    },
+    [shipment, tracking, batchNumbers?.data, line, assign]
+  );
+
+  useEffect(() => {
+    const waiting = unchecked.current;
+    if (!waiting || !batchNumbers?.data) return;
+    unchecked.current = null;
+    updateBatchNumber(waiting, true);
+  }, [batchNumbers?.data, updateBatchNumber]);
 
   // Same discoverability fix as SerialForm: the input stays free-text for
   // scanners, and the QR affordance opens the list of batches this line accepts.
@@ -1184,6 +1202,9 @@ function SerialForm({
     line.itemId!,
     isReadOnly
   );
+  // Numbers left before the item's serials arrived are checked, and saved,
+  // once they do: they are not "not found".
+  const unchecked = useRef<{ index: number; id: string }[]>([]);
 
   // Check for duplicates within the current form
   const validateSerialNumber = useCallback(
@@ -1237,6 +1258,15 @@ function SerialForm({
   const updateSerialNumber = useCallback(
     async (serialNumber: { index: number; id: string }) => {
       if (!shipment?.id || !serialNumber.id) return;
+      if (!serialNumbersData?.data) {
+        unchecked.current = [
+          ...unchecked.current.filter(
+            (other) => other.index !== serialNumber.index
+          ),
+          serialNumber
+        ];
+        return;
+      }
 
       const error = validateSerialNumber(serialNumber.id, serialNumber.index);
       if (error) {
@@ -1334,6 +1364,13 @@ function SerialForm({
       onSerialNumbersChange
     ]
   );
+
+  useEffect(() => {
+    const waiting = unchecked.current;
+    if (!waiting.length || !serialNumbersData?.data) return;
+    unchecked.current = [];
+    for (const serialNumber of waiting) updateSerialNumber(serialNumber);
+  }, [serialNumbersData?.data, updateSerialNumber]);
 
   // The input stays free-text so a barcode scanner can drive it, but that left
   // no way to discover a valid number without the physical label in hand. The
@@ -1509,52 +1546,61 @@ function SerialForm({
   );
 }
 
+type SplitShipmentLineModalProps = {
+  line: ShipmentLine;
+  open: boolean;
+  onClose: () => void;
+};
+
 function SplitShipmentLineModal({
+  open,
+  onClose,
+  ...props
+}: SplitShipmentLineModalProps) {
+  return (
+    <Modal open={open} onOpenChange={onClose}>
+      <ModalContent>
+        <SplitShipmentLineBody onClose={onClose} {...props} />
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function SplitShipmentLineBody({
   line,
   onClose
-}: {
-  line: ShipmentLine;
-  onClose: () => void;
-}) {
+}: Omit<SplitShipmentLineModalProps, "open">) {
   const { t } = useLingui();
   const fetcher = useAction<typeof shipmentLinesSplitAction>({
     onSuccess: onClose
   });
   return (
-    <Modal open onOpenChange={onClose}>
-      <ModalContent>
-        <ValidatedForm
-          method="post"
-          action={path.to.shipmentLineSplit}
-          validator={splitValidator}
-          fetcher={fetcher}
-        >
-          <ModalHeader>
-            <ModalTitle>Split Shipment Line</ModalTitle>
-            <ModalDescription>
-              Select the quantity that you'd like to split into a new line.
-            </ModalDescription>
-          </ModalHeader>
+    <ValidatedForm
+      method="post"
+      action={path.to.shipmentLineSplit}
+      validator={splitValidator}
+      fetcher={fetcher}
+    >
+      <ModalHeader>
+        <ModalTitle>Split Shipment Line</ModalTitle>
+        <ModalDescription>
+          Select the quantity that you'd like to split into a new line.
+        </ModalDescription>
+      </ModalHeader>
 
-          <ModalBody>
-            <input type="hidden" name="documentId" value={line.shipmentId!} />
-            <input type="hidden" name="documentLineId" value={line.id!} />
-            <input
-              type="hidden"
-              name="locationId"
-              value={line.locationId ?? ""}
-            />
-            <Number name="quantity" label={t`Quantity`} minValue={0.0001} />
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Submit>Split Line</Submit>
-          </ModalFooter>
-        </ValidatedForm>
-      </ModalContent>
-    </Modal>
+      <ModalBody>
+        <input type="hidden" name="documentId" value={line.shipmentId!} />
+        <input type="hidden" name="documentLineId" value={line.id!} />
+        <input type="hidden" name="locationId" value={line.locationId ?? ""} />
+        <Number name="quantity" label={t`Quantity`} minValue={0.0001} />
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Submit>Split Line</Submit>
+      </ModalFooter>
+    </ValidatedForm>
   );
 }
 

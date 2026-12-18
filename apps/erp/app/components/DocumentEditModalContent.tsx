@@ -6,7 +6,10 @@ import type {
   DocumentEditType,
   DocumentSettings
 } from "@carbon/documents/template";
-import { applyDocumentEdit } from "@carbon/documents/template";
+import {
+  applyDocumentEdit,
+  documentEditTemplateType
+} from "@carbon/documents/template";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -29,6 +32,7 @@ import { path } from "~/utils/path";
 import { EditorPanes } from "./DocumentTemplateEditor";
 import {
   changedNotes,
+  changedPartNumberDisplay,
   DocumentTemplateProvider,
   useDocumentTemplate,
   useEditorStore,
@@ -44,16 +48,18 @@ type DocumentEditor = NonNullable<
 
 /**
  * "Edit document": how one record's document prints (its words, hidden fields
- * and blocks, Terms and Notes), on top of the company template. Any page opens
- * it with the record's document type and id.
+ * and blocks, language and formats, Terms and Notes), on top of the company
+ * template. Any page opens it with the record's document type and id.
  */
 export default function DocumentEditModal({
   documentType,
   documentId,
+  open = true,
   onClose
 }: {
   documentType: DocumentEditType;
   documentId: string;
+  open?: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -61,18 +67,20 @@ export default function DocumentEditModal({
   const actionPath = path.to.api.documentEdit(documentType, documentId);
   const { editor, error } = useDocumentEditor(actionPath);
   // The record's page keeps its own copy of the notes and saves it on the next
-  // keystroke, which would overwrite these. Reloading is the one way that works on
+  // keystroke, and an open line form keeps the line's part number choice; either
+  // would overwrite what was saved here. Reloading is the one way that works on
   // every record's page.
-  const notesSaved = useRef(false);
+  const reloadOnClose = useRef(false);
   const close = () => {
-    if (notesSaved.current) navigate(0);
+    if (reloadOnClose.current) navigate(0);
     else onClose();
   };
   const printed = editor && applyDocumentEdit(editor.template, editor.edit);
+  const templateType = documentEditTemplateType(documentType);
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -102,7 +110,7 @@ export default function DocumentEditModal({
         ) : (
           <DocumentTemplateProvider
             key={`${documentType}:${documentId}`}
-            documentType={documentType}
+            documentType={templateType}
             actionPath={actionPath}
             initialBlocks={printed.blocks}
             initialTheme={editor.template.theme}
@@ -110,12 +118,13 @@ export default function DocumentEditModal({
             initialHeaderSectionId={editor.template.headerSectionId ?? null}
             initialFooterSectionId={editor.template.footerSectionId ?? null}
             sections={editor.sections}
-            customFields={[]}
+            customFields={editor.customFields}
             previewEntities={[]}
             termsSeed={
               (editor.termsSeed ?? undefined) as JSONContent | undefined
             }
             hasWatermark={false}
+            companyFormats={editor.companyFormats}
             document={{
               id: documentId,
               label: editor.label,
@@ -125,11 +134,19 @@ export default function DocumentEditModal({
               template: {
                 blocks: editor.template.blocks,
                 settings: editor.template.settings as DocumentSettings
-              }
+              },
+              partNumberParty: editor.partNumbersShown
+                ? (DOCUMENT_EDIT_RECORDS[documentType].partNumberLines?.party ??
+                  null)
+                : null,
+              partNumbersLocked: editor.partNumbersLocked,
+              partNumberLineCount: editor.partNumberLineCount,
+              editType: documentType
             }}
             initialNotes={editor.notes as JSONContent | null}
-            onSaved={({ notesChanged, stillEditing }) => {
-              notesSaved.current ||= notesChanged;
+            initialPartNumberDisplay={editor.partNumberDisplay}
+            onSaved={({ notesChanged, partNumbersChanged, stillEditing }) => {
+              reloadOnClose.current ||= notesChanged || partNumbersChanged;
               if (!stillEditing) close();
             }}
           >
@@ -153,7 +170,7 @@ export default function DocumentEditModal({
   );
 }
 
-/** Reads the record's own values once, for the pencils and the preview's clicks. */
+/** Reads the record's own values, for the pencils and the preview's clicks. */
 function DocumentValuesLoader({ path: valuesPath }: { path: string }) {
   useLoadPrintedValues(valuesPath);
   return null;
@@ -208,6 +225,7 @@ function DocumentEditBar({
   const isDirty = useIsDirty();
   const document = useEditorStore((s) => s.document);
   const notes = useEditorStore(changedNotes);
+  const partNumberDisplay = useEditorStore(changedPartNumberDisplay);
   const resetToTemplate = useEditorStore((s) => s.resetToTemplate);
   const [isDownloading, setIsDownloading] = useState(false);
   if (!document) return null;
@@ -223,6 +241,9 @@ function DocumentEditBar({
       formData.append("settings", JSON.stringify(settings));
       formData.append("intent", "download");
       if (notes !== undefined) formData.append("notes", notes);
+      if (partNumberDisplay !== undefined) {
+        formData.append("partNumberDisplay", partNumberDisplay);
+      }
       const response = await fetch(previewPath, {
         method: "post",
         body: formData

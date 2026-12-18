@@ -2,27 +2,36 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { useCurrencyFormatter } from "~/hooks";
+import { MoneyText } from "@carbon/react";
+import {
+  type CurrencyFormatterOptions,
+  useCurrencyFormatter
+} from "~/hooks/useCurrencyFormatter";
 
-type MoneyProps = {
+type MoneyProps = Omit<CurrencyFormatterOptions, "currency"> & {
   value: number | null | undefined;
-  currencyCode?: string | null;
-  /** A per-unit rate (a price, a day / week / month tier) rather than a
-   *  settled amount: it keeps the digits past the currency's own. */
-  rate?: boolean;
+  /** Required, so no amount takes the base currency by accident: a base
+   *  amount passes the base currency (`useBaseCurrency`) explicitly. */
+  currency: string;
+  className?: string;
 };
 
-/** An amount in a document's own currency, "—" when there is none. A
- *  component rather than a formatter call so table cells in different
- *  currencies can each use the hook. */
-const Money = ({ value, currencyCode, rate }: MoneyProps) => {
-  const formatter = useCurrencyFormatter({
-    currency: currencyCode ?? undefined,
-    rate
-  });
-  if (value === null || value === undefined) return <span>—</span>;
+/** An amount on screen, in the currency it is in: dimmed decimals, tabular
+ *  digits, the true minus sign (see MoneyText), "—" when there is no amount.
+ *  Takes the same kinds as useCurrencyFormatter, whose formatted string is for
+ *  where JSX cannot go: aria-labels, toasts, sentences, chart axes, exports. */
+const Money = ({ value, className, ...options }: MoneyProps) => {
+  const formatter = useCurrencyFormatter(options);
+  if (value === null || value === undefined)
+    return <span className={className}>—</span>;
   return (
-    <span className="tabular-nums">{formatter.format(Number(value))}</span>
+    <MoneyText
+      value={value}
+      formatter={formatter}
+      rate={options.rate}
+      compact={options.compact}
+      className={className}
+    />
   );
 };
 

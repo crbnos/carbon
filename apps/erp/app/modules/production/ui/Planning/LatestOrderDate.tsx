@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { cn, Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
-import { formatDate } from "@carbon/utils";
+import { formatDate } from "@carbon/utils/date";
 import { parseDate } from "@internationalized/date";
 import { Plural, Trans } from "@lingui/react/macro";
 import { useLocale } from "@react-aria/i18n";

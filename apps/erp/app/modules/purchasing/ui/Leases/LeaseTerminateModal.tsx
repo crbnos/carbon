@@ -15,7 +15,7 @@ import {
   ModalTitle,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { useFetcher } from "react-router";
@@ -47,6 +47,7 @@ type LeaseTerminateModalProps = {
   line: LeaseLine;
   payments: LeasePayment[];
   schedule: LeaseScheduleLine[];
+  open?: boolean;
   onClose: () => void;
 };
 
@@ -59,6 +60,7 @@ const LeaseTerminateModal = ({
   line,
   payments,
   schedule,
+  open = true,
   onClose
 }: LeaseTerminateModalProps) => {
   const { t } = useLingui();
@@ -98,7 +100,7 @@ const LeaseTerminateModal = ({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -176,7 +178,7 @@ const LeaseTerminateModal = ({
             </Button>
             <Submit
               variant="destructive"
-              isDisabled={!permissions.can("update", "purchasing")}
+              isDisabled={!permissions.has({ "purchasing.leases": "Edit" })}
             >
               <Trans>Terminate Asset</Trans>
             </Submit>

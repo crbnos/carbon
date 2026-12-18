@@ -8,14 +8,14 @@ import {
   POSTHOG_PROJECT_PUBLIC_KEY
 } from "@carbon/auth";
 import { getLogger } from "@carbon/logger";
-import { ensureLoggingConfigured } from "@carbon/logger/config.client";
+import { keepRoutesParamOutOfPageUrl } from "@carbon/utils/redirect";
 import posthog from "posthog-js";
 import { startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
-import { preloadCatalog } from "~/services/lingui";
+import { preloadCatalog } from "#/services/lingui";
 
-ensureLoggingConfigured();
+const logger = getLogger("mes", "service-worker");
 
 // Initialized at module scope, before hydration, rather than from an effect:
 // the authenticated layout calls identify()/register()/group() from its own
@@ -66,13 +66,13 @@ if ("serviceWorker" in navigator) {
   const register = () => {
     navigator.serviceWorker
       .register("/service-worker.js", { scope: "/" })
-      .catch((error) =>
-        getLogger("mes", "service-worker").warn("not registered", { error })
-      );
+      .catch((error) => logger.warning("not registered", { error }));
   };
   if (document.readyState === "complete") register();
   else window.addEventListener("load", register, { once: true });
 }
+
+keepRoutesParamOutOfPageUrl();
 
 // The catalog is no longer in loader data, so fetch the active language's
 // chunk before hydrating — otherwise a non-en page hydrates against an empty

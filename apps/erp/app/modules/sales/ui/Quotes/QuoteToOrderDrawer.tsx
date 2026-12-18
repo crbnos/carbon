@@ -5,7 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { getDocumentType } from "@carbon/files";
-import { SelectControlled, ValidatedForm } from "@carbon/form";
+import { ValidatedForm } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import {
   Button,
@@ -35,14 +35,13 @@ import {
   TruncatedTooltipText,
   toast,
   toastError,
-  VStack
+  VStack,
+  MoneyText
 } from "@carbon/react";
-import {
-  distinctItemText,
-  INPUT_FORMAT,
-  pluralize,
-  requireAffected
-} from "@carbon/utils";
+import { INPUT_FORMAT } from "@carbon/utils/format";
+import { distinctItemText } from "@carbon/utils/items";
+import { requireAffected } from "@carbon/utils/require-affected";
+import { pluralize } from "@carbon/utils/string";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -50,7 +49,6 @@ import { flushSync } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import {
   LuBan,
-  LuBell,
   LuChevronDown,
   LuCreditCard,
   LuImage,
@@ -63,7 +61,7 @@ import { useParams } from "react-router";
 import type { z } from "zod";
 import { CustomerAvatar, DateTime } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
-import { CustomerContact, EmailRecipients } from "~/components/Form";
+import { CustomerContact, Recipients } from "~/components/Form";
 import { usePaymentTerm } from "~/components/Form/PaymentTerm";
 import { useShippingMethod } from "~/components/Form/ShippingMethod";
 import { useCurrencyDecimals, useRouteData, useUser } from "~/hooks";
@@ -80,6 +78,8 @@ import type {
   QuotationShipment
 } from "../../types";
 import { useOpportunityDocuments } from "../Opportunity/OpportunityDocuments";
+import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
+import { useQuoteDeliveryDateCheck } from "./useQuoteDeliveryDateCheck";
 
 const logger = getLogger("erp", "quotetoorderdrawer");
 
@@ -113,7 +113,12 @@ const QuoteToOrderDrawer = ({
 
   const quoteData = useRouteData<{
     opportunity: { id: string };
+    sendViaEmail: boolean;
   }>(path.to.quote(quoteId));
+  // Starts from the way of sending picked at finalize.
+  const canEmail = useIntegrations().has("email");
+  const defaultNotification: "Email" | "None" =
+    canEmail && quoteData?.sendViaEmail ? "Email" : "None";
   const { deleteAttachment, getPath, upload } = useOpportunityDocuments({
     opportunityId: quoteData?.opportunity.id!,
     type: "Quote",
@@ -159,14 +164,15 @@ const QuoteToOrderDrawer = ({
       );
 
       if (error) {
-        logger.error("Error updating opportunity:", error);
+        logger.error("Failed to update the opportunity", { error });
         toastError(t`Failed to update opportunity with purchase order`, error);
       } else {
+        // Stays on this step: the PO number was filled from the file name and
+        // is checked or corrected here before Next.
         setTimeout(() => {
           setPurchaseOrder(file);
           setUploading(false);
         }, 2000);
-        setStep(1);
       }
     }
   };
@@ -322,6 +328,7 @@ const QuoteToOrderDrawer = ({
             <ShippingDetailsForm />
             <NotificationOptionsForm
               quote={quote}
+              defaultNotification={defaultNotification}
               onEmailBlockedChange={setEmailBlocked}
             />
           </VStack>
@@ -341,10 +348,6 @@ const QuoteToOrderDrawer = ({
   });
   const isSubmitting = ruleViolations.fetcher.state !== "idle";
   const [emailBlocked, setEmailBlocked] = useState(false);
-  // Must match the Send Via value NotificationOptionsForm starts with: a
-  // default that differs makes the select change value on mount, and Radix
-  // then clears it to "" (its native <select> has no options yet).
-  const defaultNotification = useIntegrations().has("email") ? "Email" : "None";
 
   const isNextButtonDisabled =
     step === 1 && Object.keys(selectedLines).length === 0;
@@ -416,7 +419,7 @@ const QuoteToOrderDrawer = ({
           </>
         )}
       </DrawerContent>
-      <ruleViolations.ViolationModal />
+      {ruleViolations.violationModal}
     </Drawer>
   );
 };
@@ -482,7 +485,7 @@ const LinePricingForm = ({
                 on a flex item resolves against the row's full width and
                 ignores the thumbnail beside it, pushing the description past
                 the card edge. min-w-0 is what lets truncate bite. */}
-            <VStack spacing={0} className="flex-1 min-w-0">
+            <VStack spacing={0} className="flex-1 min-w-0 [&>*]:max-w-full">
               <Heading className="min-w-0">{line.itemReadableId}</Heading>
               {distinctItemText(line.itemReadableId, line.description) && (
                 <TruncatedTooltipText
@@ -531,6 +534,17 @@ const LinePricingOptions = ({
   const { t } = useLingui();
   const [selectedValue, setSelectedValue] = useState("");
   const currencyDecimals = useCurrencyDecimals(quoteCurrency);
+  // Each break at its saved lead time, the one the conversion promises. Sent
+  // in the URL, so a lead time changed since the last check is asked again.
+  const delivery = useQuoteDeliveryDateCheck({
+    quoteId: line.quoteId ?? "",
+    entries: (options ?? []).map((option) => ({
+      quoteLineId: line.id!,
+      quantity: option.quantity,
+      leadTime: option.leadTime
+    })),
+    enabled: Boolean(line.id && line.quoteId)
+  });
   const [showOverride, setShowOverride] = useState(false);
   const [overridePricing, setOverridePricing] = useState<SelectedLine>({
     quantity: 1,
@@ -543,7 +557,6 @@ const LinePricingOptions = ({
     convertedShippingCost: 0
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (selectedValue === "custom") {
       setSelectedLines((prev) => ({
@@ -708,27 +721,68 @@ const LinePricingOptions = ({
                       </Td>
                       <Td>{option.quantity}</Td>
                       <Td>
-                        {formatter.format(option.convertedNetUnitPrice ?? 0)}
+                        <MoneyText
+                          value={option.convertedNetUnitPrice ?? 0}
+                          formatter={formatter}
+                        />
                       </Td>
                       <Td>
-                        {formatter.format(option.convertedShippingCost ?? 0)}
+                        <MoneyText
+                          value={option.convertedShippingCost ?? 0}
+                          formatter={formatter}
+                        />
                       </Td>
                       <Td>
-                        {formatter.format(
-                          convertedAdditionalChargesByQuantity[option.quantity]
-                        )}
+                        <MoneyText
+                          value={
+                            convertedAdditionalChargesByQuantity[
+                              option.quantity
+                            ]
+                          }
+                          formatter={formatter}
+                        />
                       </Td>
                       <Td>
-                        {option.leadTime} {pluralize(option.leadTime, "day")}
+                        {/* Stacked under the days, so the badge widens the
+                            column as little as it can. */}
+                        <div className="flex flex-col items-start gap-1 whitespace-nowrap">
+                          <span>
+                            {option.leadTime}{" "}
+                            {pluralize(option.leadTime, "day")}
+                          </span>
+                          {delivery.failed ? (
+                            <span className="text-xs text-muted-foreground">
+                              <Trans>Couldn't check the delivery date.</Trans>
+                            </span>
+                          ) : delivery.isChecked ? (
+                            <QuoteDeliveryDateBadge
+                              check={delivery.checkFor(
+                                line.id!,
+                                option.quantity
+                              )}
+                              isUpdating={delivery.isUpdating}
+                            />
+                          ) : (
+                            delivery.showSpinner && (
+                              <Spinner
+                                className="h-3 w-3"
+                                aria-label={t`Checking the delivery date`}
+                              />
+                            )
+                          )}
+                        </div>
                       </Td>
                       <Td>
-                        {formatter.format(
-                          (option.convertedNetExtendedPrice ?? 0) +
+                        <MoneyText
+                          value={
+                            (option.convertedNetExtendedPrice ?? 0) +
                             (option.convertedShippingCost ?? 0) +
                             convertedAdditionalChargesByQuantity[
                               option.quantity
                             ]
-                        )}
+                          }
+                          formatter={formatter}
+                        />
                       </Td>
                     </Tr>
                   )
@@ -877,17 +931,20 @@ const LinePricingOptions = ({
                   </NumberField>
                 </Td>
                 <Td>
-                  {formatter.format(
-                    shouldConvertCurrency
-                      ? overridePricing.convertedNetUnitPrice *
-                          overridePricing.quantity +
+                  <MoneyText
+                    value={
+                      shouldConvertCurrency
+                        ? overridePricing.convertedNetUnitPrice *
+                            overridePricing.quantity +
                           (overridePricing.convertedShippingCost ?? 0) +
                           (overridePricing.convertedAddOn ?? 0)
-                      : overridePricing.netUnitPrice *
-                          overridePricing.quantity +
+                        : overridePricing.netUnitPrice *
+                            overridePricing.quantity +
                           (overridePricing.shippingCost ?? 0) +
                           (overridePricing.addOn ?? 0)
-                  )}
+                    }
+                    formatter={formatter}
+                  />
                 </Td>
               </Tr>
             )}
@@ -1089,19 +1146,19 @@ function ShippingDetailsForm() {
 
 function NotificationOptionsForm({
   quote,
+  defaultNotification,
   onEmailBlockedChange
 }: {
   quote: Quotation;
+  defaultNotification: "Email" | "None";
   /** Called when an Email send is blocked by a contact with no email. */
   onEmailBlockedChange: (blocked: boolean) => void;
 }) {
   const { t } = useLingui();
-  const [isExpanded, setIsExpanded] = useState(true);
   const integrations = useIntegrations();
   const canEmail = integrations.has("email");
-  const [notificationType, setNotificationType] = useState(
-    canEmail ? "Email" : "None"
-  );
+  const [notificationType, setNotificationType] =
+    useState<string>(defaultNotification);
   const [contactMissingEmail, setContactMissingEmail] = useState(false);
   const emailBlocked = notificationType === "Email" && contactMissingEmail;
 
@@ -1112,47 +1169,26 @@ function NotificationOptionsForm({
   if (!canEmail) return null;
 
   return (
-    <div className="border border-border rounded-md shadow-sm p-4 flex flex-col gap-4 w-full">
-      <HStack
-        className="w-full justify-between cursor-pointer"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <HStack>
-          <LuBell />
-          <Label>
-            <Trans>Notification</Trans>
-          </Label>
-        </HStack>
-        <LuChevronDown
-          className={`transition-transform ${isExpanded ? "rotate-180" : ""}`}
+    <Recipients.Send
+      aria-label={t`Send the sales order`}
+      value={notificationType}
+      onChange={setNotificationType}
+      options={[
+        { value: "Email", label: t`Email` },
+        { value: "None", label: t`Don't send` }
+      ]}
+      search={{ customerId: quote.customerId ?? undefined }}
+      to={
+        <CustomerContact
+          name="customerContact"
+          label=""
+          aria-label={t`To`}
+          customer={quote.customerId ?? undefined}
+          warnIfNoEmail={notificationType === "Email"}
+          onMissingEmailChange={setContactMissingEmail}
+          emailNotice={(name) => t`This will email the sales order to ${name}.`}
         />
-      </HStack>
-      {/* Hidden, not unmounted, so collapsing keeps the field values. */}
-      <VStack spacing={4} className={isExpanded ? undefined : "hidden"}>
-        <SelectControlled
-          label={t`Send Via`}
-          name="notification"
-          options={[
-            { label: "None", value: "None" },
-            { label: "Email", value: "Email" }
-          ]}
-          value={notificationType}
-          onChange={(t) => {
-            if (t) setNotificationType(t.value);
-          }}
-        />
-        {notificationType === "Email" && (
-          <>
-            <CustomerContact
-              name="customerContact"
-              customer={quote.customerId ?? undefined}
-              warnIfNoEmail
-              onMissingEmailChange={setContactMissingEmail}
-            />
-            <EmailRecipients name="cc" label={t`CC`} type="employee" />
-          </>
-        )}
-      </VStack>
-    </div>
+      }
+    />
   );
 }

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { NO_ORIGIN } from "@carbon/api/service-fn.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   functions,
@@ -10,29 +11,28 @@ import {
   setWorkflowDispatch
 } from "@carbon/jobs/inngest";
 import { getLogger } from "@carbon/logger";
-import { describeRequest } from "@carbon/logger/middleware.server";
-import {
-  annotateRequestSpan,
-  nameRequestSpan
-} from "@carbon/logger/tracing.server";
+import { describeRequest } from "@carbon/logger/context.server";
+import { annotateRequestSpan } from "@carbon/logger/span";
 import { serve } from "inngest/remix";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { mrpAutoCreateJobsFunction } from "~/utils/mrp-auto-create.server";
 import { tableJobHandlers } from "~/utils/table-jobs.server";
-import { scopesFromPermissions } from "./v1+/lib/base.server";
 
 const logger = getLogger("erp", "inngest");
 
+// The functions that need the ERP's own services (job creation) live here, not
+// in packages/jobs, which cannot import them.
+const allFunctions = [...functions, mrpAutoCreateJobsFunction];
+
 const handler = serve({
   client: inngest,
-  functions,
-  // Enable streaming for long-running functions on Vercel
-  streaming: "allow",
-  serveHost: process.env.INNGEST_SERVE_HOST || process.env.ERP_URL
+  functions: allFunctions,
+  serveOrigin: process.env.INNGEST_SERVE_HOST || process.env.ERP_URL
 });
 
 // As Inngest addresses them: `<app>-<function>`, plus the failure handler's.
 const functionIds = new Set(
-  functions.flatMap((fn) => {
+  allFunctions.flatMap((fn) => {
     const id = fn.id(inngest.id);
     return [id, `${id}-failure`];
   })
@@ -59,7 +59,11 @@ function wireWorkflowDispatch() {
       {
         ...context,
         authKind: "session",
-        scopes: scopesFromPermissions(permissions, context.companyId)
+        permissions,
+        // A workflow acts only as an owner who is an employee
+        // (`readOwnerPermissions`).
+        role: "employee",
+        origin: NO_ORIGIN
       },
       args
     );
@@ -115,7 +119,6 @@ export async function action(args: ActionFunctionArgs) {
   // Inngest only calls functions it registered, but the query string is the
   // caller's: an id that is not ours stays out of the span name.
   if (functionId && functionIds.has(functionId)) {
-    nameRequestSpan(`${args.request.method} /api/inngest ${functionId}`);
     describeRequest(functionId);
   }
   return handler(args);

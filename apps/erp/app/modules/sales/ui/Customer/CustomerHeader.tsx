@@ -26,6 +26,7 @@ import {
   useDisclosure,
   VStack
 } from "@carbon/react";
+import { asColor } from "@carbon/utils/color";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback } from "react";
 import { LuEllipsisVertical, LuKeySquare, LuTrash } from "react-icons/lu";
@@ -76,9 +77,10 @@ const CustomerHeader = () => {
   const sharedCustomerData = useRouteData<{
     customerStatuses: CustomerStatus[];
   }>(path.to.customerRoot);
-  const customerStatus = sharedCustomerData?.customerStatuses?.find(
+  const status = sharedCustomerData?.customerStatuses?.find(
     (status) => status.id === routeData?.customer?.customerStatusId
-  )?.name;
+  );
+  const customerStatus = status?.name;
 
   const onUpdateTags = useCallback(
     (value: string[]) => {
@@ -106,7 +108,7 @@ const CustomerHeader = () => {
       <DropdownMenuSeparator />
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
-        disabled={!permissions.can("delete", "sales")}
+        disabled={!permissions.has({ "sales.customers": "Full" })}
         destructive
         onClick={deleteModal.onOpen}
       >
@@ -157,7 +159,14 @@ const CustomerHeader = () => {
                   <Trans>Status</Trans>
                 </CardAttributeLabel>
                 <CardAttributeValue>
-                  {customerStatus ? <Enumerable value={customerStatus} /> : "-"}
+                  {customerStatus ? (
+                    <Enumerable
+                      value={customerStatus}
+                      color={asColor(status?.color)}
+                    />
+                  ) : (
+                    "-"
+                  )}
                 </CardAttributeValue>
               </CardAttribute>
               <CardAttribute>
@@ -224,7 +233,7 @@ const CustomerHeader = () => {
                     id={customerId}
                     table="customer"
                     value={assignee ?? ""}
-                    isReadOnly={!permissions.can("update", "sales")}
+                    isReadOnly={!permissions.has({ "sales.customers": "Edit" })}
                   />
                 </CardAttributeValue>
               </CardAttribute>
@@ -233,16 +242,14 @@ const CustomerHeader = () => {
           </CardContent>
         </Card>
       </VStack>
-      {deleteModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteCustomer(customerId)}
-          isOpen={deleteModal.isOpen}
-          name={routeData?.customer?.name!}
-          text={t`Are you sure you want to delete ${routeData?.customer?.name!}? This cannot be undone.`}
-          onCancel={deleteModal.onClose}
-          onSubmit={deleteModal.onClose}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.deleteCustomer(customerId)}
+        isOpen={deleteModal.isOpen}
+        name={routeData?.customer?.name!}
+        text={t`Are you sure you want to delete ${routeData?.customer?.name!}? This cannot be undone.`}
+        onCancel={deleteModal.onClose}
+        onSubmit={deleteModal.onClose}
+      />
       {auditLogDrawer}
     </>
   );

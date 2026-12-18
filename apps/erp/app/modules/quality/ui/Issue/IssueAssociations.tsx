@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { anyOf } from "@carbon/database/access";
 import { Combobox, Hidden, Number, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -34,7 +35,8 @@ import {
   useMount,
   VStack
 } from "@carbon/react";
-import { getItemReadableId } from "@carbon/utils";
+import { getTestId } from "@carbon/testing";
+import { getItemReadableId } from "@carbon/utils/items";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { flushSync } from "react-dom";
@@ -106,7 +108,6 @@ export function IssueAssociationsTree({
   };
 
   const onDeleteCancel = () => {
-    setSelectedChild(null);
     deleteDisclosure.onClose();
   };
 
@@ -151,7 +152,7 @@ export function IssueAssociationsTree({
             ))}
         </VStack>
       </VStack>
-      {deleteDisclosure.isOpen && selectedChild?.id && (
+      {selectedChild?.id && (
         <ConfirmDelete
           action={path.to.deleteIssueAssociation(
             nonConformanceId,
@@ -189,7 +190,7 @@ export function IssueAssociationItem({
   const { t } = useLingui();
   const permissions = usePermissions();
 
-  if (!permissions.can("view", node.module)) {
+  if (!permissions.has(anyOf(node.pages, "View"))) {
     return null;
   }
 
@@ -221,9 +222,9 @@ export function IssueAssociationItem({
             )}
           </div>
         </button>
-        {!node.readOnly && permissions.can("create", node.module) && (
+        {!node.readOnly && permissions.has(anyOf(node.pages, "Create")) && (
           <IconButton
-            aria-label={t`Add`}
+            aria-label={t`Add ${node.pluralName}`}
             size="sm"
             variant="ghost"
             icon={<LuCirclePlus />}
@@ -276,37 +277,38 @@ export function IssueAssociationItem({
                     )}
                   </div>
                 </Link>
-                {!node.readOnly && permissions.can("delete", node.module) && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <IconButton
-                        aria-label={t`Options`}
-                        icon={<LuEllipsisVertical />}
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-1 top-1 flex-shrink-0 md:opacity-0 group-hover/association:opacity-100 group-focus-within/association:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-foreground/70 hover:text-foreground"
-                      />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem
-                        shortcut={MENU_ITEM_SHORTCUTS.delete}
-                        destructive
-                        onSelect={() => {
-                          onDelete(child);
-                        }}
-                      >
-                        <DropdownMenuIcon icon={<LuTrash />} />
-                        <Trans>Delete Association</Trans>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
+                {!node.readOnly &&
+                  permissions.has(anyOf(node.pages, "Full")) && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <IconButton
+                          aria-label={t`Options`}
+                          icon={<LuEllipsisVertical />}
+                          variant="ghost"
+                          size="sm"
+                          className="absolute right-1 top-1 flex-shrink-0 md:opacity-0 group-hover/association:opacity-100 group-focus-within/association:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-foreground/70 hover:text-foreground"
+                        />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem
+                          shortcut={MENU_ITEM_SHORTCUTS.delete}
+                          destructive
+                          onSelect={() => {
+                            onDelete(child);
+                          }}
+                        >
+                          <DropdownMenuIcon icon={<LuTrash />} />
+                          <Trans>Delete Association</Trans>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
               </div>
             ))
           )}
         </div>
       )}
-      {newAssociationModal.isOpen && !node.readOnly && (
+      {!node.readOnly && (
         <NewAssociationModal
           open={newAssociationModal.isOpen}
           onClose={newAssociationModal.onClose}
@@ -1190,19 +1192,41 @@ function NewInspectionAssociation() {
   );
 }
 
-function NewAssociationModal({
-  open,
-  onClose,
-  type,
-  name,
-  items
-}: {
+type NewAssociationModalProps = {
   open: boolean;
   onClose: () => void;
   type: IssueAssociationKey;
   name: string;
   items?: string[];
-}) {
+};
+
+function NewAssociationModal({
+  open,
+  onClose,
+  ...props
+}: NewAssociationModalProps) {
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    >
+      <ModalContent>
+        <NewAssociationBody onClose={onClose} {...props} />
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function NewAssociationBody({
+  onClose,
+  type,
+  name,
+  items
+}: Omit<NewAssociationModalProps, "open">) {
   const { id } = useParams();
   if (!id) throw new Error("No issue ID found");
 
@@ -1240,39 +1264,29 @@ function NewAssociationModal({
   }
 
   return (
-    <Modal
-      open={open}
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
+    <ValidatedForm
+      data-testid={getTestId("form", "issue.association")}
+      method="post"
+      action={path.to.newIssueAssociation(id)}
+      validator={issueAssociationValidator}
+      fetcher={fetcher}
     >
-      <ModalContent>
-        <ValidatedForm
-          method="post"
-          action={path.to.newIssueAssociation(id)}
-          validator={issueAssociationValidator}
-          fetcher={fetcher}
-        >
-          <ModalHeader>
-            <ModalTitle>New {name}</ModalTitle>
-          </ModalHeader>
-          <ModalBody>
-            <Hidden name="type" value={type} />
-            <VStack spacing={4}>{renderFields(type)}</VStack>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" onClick={onClose}>
-              <Trans>Cancel</Trans>
-            </Button>
-            <Submit>
-              <Trans>Add</Trans>
-            </Submit>
-          </ModalFooter>
-        </ValidatedForm>
-      </ModalContent>
-    </Modal>
+      <ModalHeader>
+        <ModalTitle>New {name}</ModalTitle>
+      </ModalHeader>
+      <ModalBody>
+        <Hidden name="type" value={type} />
+        <VStack spacing={4}>{renderFields(type)}</VStack>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </Button>
+        <Submit>
+          <Trans>Add</Trans>
+        </Submit>
+      </ModalFooter>
+    </ValidatedForm>
   );
 }
 

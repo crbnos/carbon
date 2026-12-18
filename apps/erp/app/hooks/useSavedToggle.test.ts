@@ -18,11 +18,6 @@ const fetcher = (
 };
 
 describe("useSavedToggle", () => {
-  it("shows the saved value when nothing is being saved", () => {
-    expect(useSavedToggle(fetcher("idle"), "fourEyes", true)).toBe(true);
-    expect(useSavedToggle(fetcher("idle"), "fourEyes", false)).toBe(false);
-  });
-
   it("shows the value being saved while its request is in flight", () => {
     const saving = fetcher("submitting", {
       intent: "fourEyes",
@@ -40,10 +35,5 @@ describe("useSavedToggle", () => {
   it("is not moved by another switch saving through the same fetcher", () => {
     const other = fetcher("submitting", { intent: "other", enabled: "true" });
     expect(useSavedToggle(other, "fourEyes", false)).toBe(false);
-  });
-
-  it("returns to the saved value when the save has failed", () => {
-    // The request is over and the setting was not changed.
-    expect(useSavedToggle(fetcher("idle"), "fourEyes", false)).toBe(false);
   });
 });

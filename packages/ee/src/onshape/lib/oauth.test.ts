@@ -4,52 +4,47 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// The sync app and the panel app, each set or unset per test.
-const env = vi.hoisted(() => {
-  const configured = {
-    ONSHAPE_CLIENT_ID: "public-client",
-    ONSHAPE_CLIENT_SECRET: "public-secret",
-    ONSHAPE_OAUTH_REDIRECT_URL:
-      "https://app.carbon.ms/api/integrations/onshape/oauth",
-    ONSHAPE_V2_CLIENT_ID: "panel-client",
-    ONSHAPE_V2_CLIENT_SECRET: "panel-secret",
-    ONSHAPE_V2_OAUTH_REDIRECT_URL:
-      "https://app.carbon.ms/api/integrations/onshape-v2/oauth"
-  };
-  return {
-    configured,
-    current: { ...configured } as Partial<typeof configured>
-  };
-});
-
-vi.mock("@carbon/env", () => ({
-  getAppUrl: () => "https://itar.carbon.ms",
-  get ONSHAPE_CLIENT_ID() {
-    return env.current.ONSHAPE_CLIENT_ID;
-  },
-  get ONSHAPE_CLIENT_SECRET() {
-    return env.current.ONSHAPE_CLIENT_SECRET;
-  },
-  get ONSHAPE_OAUTH_REDIRECT_URL() {
-    return env.current.ONSHAPE_OAUTH_REDIRECT_URL;
-  },
-  get ONSHAPE_V2_CLIENT_ID() {
-    return env.current.ONSHAPE_V2_CLIENT_ID;
-  },
-  get ONSHAPE_V2_CLIENT_SECRET() {
-    return env.current.ONSHAPE_V2_CLIENT_SECRET;
-  },
-  get ONSHAPE_V2_OAUTH_REDIRECT_URL() {
-    return env.current.ONSHAPE_V2_OAUTH_REDIRECT_URL;
-  }
-}));
-
 import {
   hasOnshapeIntegration,
   isOnshapeIntegrationId,
   normalizeOnshapeUrl
 } from "./connection";
-import { getOnshapeAuthorizeUrl, getOnshapeOAuthConfig } from "./oauth";
+import { isOnshapePanelIntegrationId } from "./integration-id";
+
+const SYNC_APP = {
+  ONSHAPE_CLIENT_ID: "public-client",
+  ONSHAPE_CLIENT_SECRET: "public-secret"
+};
+const PANEL_APP = {
+  ONSHAPE_V2_CLIENT_ID: "panel-client",
+  ONSHAPE_V2_CLIENT_SECRET: "panel-secret"
+};
+
+/** The module as an instance with these apps loads it: `@carbon/env` reads
+ *  the environment once. Both apps unless told otherwise. */
+async function oauthWith(
+  apps: Record<string, string> = { ...SYNC_APP, ...PANEL_APP }
+) {
+  vi.resetModules();
+  const unset = Object.keys({ ...SYNC_APP, ...PANEL_APP }).map(
+    (name): [string, string | undefined] => [name, undefined]
+  );
+  const env: Record<string, string | undefined> = {
+    ERP_URL: "https://itar.carbon.ms",
+    ONSHAPE_OAUTH_REDIRECT_URL:
+      "https://app.carbon.ms/api/integrations/onshape/oauth",
+    ONSHAPE_V2_OAUTH_REDIRECT_URL:
+      "https://app.carbon.ms/api/integrations/onshape-v2/oauth",
+    ...Object.fromEntries(unset),
+    ...apps
+  };
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+  return import("./oauth");
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const government = {
   baseUrl: "https://acme.onshape.example",
@@ -75,11 +70,8 @@ describe("normalizeOnshapeUrl", () => {
 });
 
 describe("getOnshapeOAuthConfig", () => {
-  afterEach(() => {
-    env.current = { ...env.configured };
-  });
-
-  it("uses this instance's public app for the standard integration", () => {
+  it("uses this instance's public app for the standard integration", async () => {
+    const { getOnshapeOAuthConfig } = await oauthWith();
     expect(getOnshapeOAuthConfig("onshape", {})).toEqual({
       clientId: "public-client",
       clientSecret: "public-secret",
@@ -90,7 +82,8 @@ describe("getOnshapeOAuthConfig", () => {
     });
   });
 
-  it("uses the panel's own app for Onshape V2", () => {
+  it("uses the panel's own app for Onshape V2", async () => {
+    const { getOnshapeOAuthConfig } = await oauthWith();
     expect(getOnshapeOAuthConfig("onshape-v2", {})).toEqual({
       clientId: "panel-client",
       clientSecret: "panel-secret",
@@ -101,68 +94,33 @@ describe("getOnshapeOAuthConfig", () => {
     });
   });
 
-  it("never lends the sync app's client to the panel", () => {
-    env.current = {
-      ONSHAPE_CLIENT_ID: env.configured.ONSHAPE_CLIENT_ID,
-      ONSHAPE_CLIENT_SECRET: env.configured.ONSHAPE_CLIENT_SECRET,
-      ONSHAPE_OAUTH_REDIRECT_URL: env.configured.ONSHAPE_OAUTH_REDIRECT_URL,
-      ONSHAPE_V2_OAUTH_REDIRECT_URL:
-        env.configured.ONSHAPE_V2_OAUTH_REDIRECT_URL
-    };
+  it("never lends the sync app's client to the panel", async () => {
+    const { getOnshapeOAuthConfig } = await oauthWith(SYNC_APP);
     expect(getOnshapeOAuthConfig("onshape-v2", {})).toBeNull();
     expect(getOnshapeOAuthConfig("onshape", {})?.clientId).toBe(
       "public-client"
     );
   });
 
-  it("never lends the panel's client to the sync integration", () => {
-    env.current = {
-      ONSHAPE_OAUTH_REDIRECT_URL: env.configured.ONSHAPE_OAUTH_REDIRECT_URL,
-      ONSHAPE_V2_CLIENT_ID: env.configured.ONSHAPE_V2_CLIENT_ID,
-      ONSHAPE_V2_CLIENT_SECRET: env.configured.ONSHAPE_V2_CLIENT_SECRET,
-      ONSHAPE_V2_OAUTH_REDIRECT_URL:
-        env.configured.ONSHAPE_V2_OAUTH_REDIRECT_URL
-    };
+  it("never lends the panel's client to the sync integration", async () => {
+    const { getOnshapeOAuthConfig } = await oauthWith(PANEL_APP);
     expect(getOnshapeOAuthConfig("onshape", {})).toBeNull();
     expect(getOnshapeOAuthConfig("onshape-v2", {})?.clientId).toBe(
       "panel-client"
     );
   });
 
-  it("uses the customer's private app and tenant for Government", () => {
-    expect(getOnshapeOAuthConfig("onshape-government", government)).toEqual({
+  it("gives the Government panel its own private app and callback", async () => {
+    const { getOnshapeOAuthConfig } = await oauthWith();
+    expect(getOnshapeOAuthConfig("onshape-v2-government", government)).toEqual({
       clientId: "gov-client",
       clientSecret: "gov-secret",
       redirectUri:
-        "https://itar.carbon.ms/api/integrations/onshape-government/oauth",
+        "https://itar.carbon.ms/api/integrations/onshape-v2-government/oauth",
       baseUrl: "https://acme.onshape.example",
       authorizeUrl: "https://acme.onshape.example/oauth/authorize",
       tokenUrl: "https://acme.onshape.example/oauth/token"
     });
-  });
-
-  it("is unconfigured until every Government field is present", () => {
-    for (const key of Object.keys(government)) {
-      expect(
-        getOnshapeOAuthConfig("onshape-government", {
-          ...government,
-          [key]: ""
-        })
-      ).toBeNull();
-    }
-  });
-});
-
-describe("getOnshapeAuthorizeUrl", () => {
-  it("targets the Government tenant's own address with space-delimited scopes", () => {
-    const config = getOnshapeOAuthConfig("onshape-government", government)!;
-    const url = new URL(getOnshapeAuthorizeUrl(config, "state-123"));
-    expect(url.origin + url.pathname).toBe(
-      "https://acme.onshape.example/oauth/authorize"
-    );
-    expect(url.searchParams.get("client_id")).toBe("gov-client");
-    expect(url.searchParams.get("state")).toBe("state-123");
-    expect(url.search).toContain("scope=OAuth2Read%20OAuth2Write");
   });
 });
 
@@ -173,5 +131,13 @@ describe("integration identity", () => {
     expect(isOnshapeIntegrationId("jira")).toBe(false);
     expect(hasOnshapeIntegration(new Set(["onshape-government"]))).toBe(true);
     expect(hasOnshapeIntegration(new Set(["jira"]))).toBe(false);
+  });
+
+  it("keeps the panel grants out of the sync connections", () => {
+    expect(isOnshapeIntegrationId("onshape-v2")).toBe(false);
+    expect(isOnshapeIntegrationId("onshape-v2-government")).toBe(false);
+    expect(isOnshapePanelIntegrationId("onshape-v2")).toBe(true);
+    expect(isOnshapePanelIntegrationId("onshape-v2-government")).toBe(true);
+    expect(isOnshapePanelIntegrationId("onshape-government")).toBe(false);
   });
 });

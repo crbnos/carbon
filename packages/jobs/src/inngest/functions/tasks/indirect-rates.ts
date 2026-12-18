@@ -19,9 +19,9 @@ export const indirectRatesFunction = inngest.createFunction(
   {
     id: "indirect-rates",
     concurrency: { key: "event.data.companyId", limit: 1 },
-    retries: 2
+    retries: 2,
+    triggers: { event: "carbon/indirect-rates.compute" }
   },
-  { event: "carbon/indirect-rates.compute" },
   async ({ event, step, logger }) => {
     const { companyId, accountingPeriodId, userId } = event.data;
 
@@ -54,7 +54,7 @@ export const indirectRatesFunction = inngest.createFunction(
         logger.error("Indirect rate run failed for {companyId}", {
           companyId,
           accountingPeriodId,
-          message: result.error.message
+          error: result.error
         });
       }
       return result;

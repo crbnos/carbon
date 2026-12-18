@@ -24,8 +24,10 @@ export function registerDocumentFonts(): void {
   }
 }
 
-// Back-compat: routes await ensureFont(family) before render, but fonts are now all
-// registered up front, so the arg is ignored.
+/**
+ * Back-compat: routes await ensureFont(family) before render, but fonts are now all
+ * registered up front, so the arg is ignored.
+ */
 export async function ensureFont(_family?: string): Promise<void> {
   registerDocumentFonts();
 }
@@ -34,12 +36,14 @@ export async function ensureFont(_family?: string): Promise<void> {
 // "<family> Latin Ext" face (see scripts/generate-fonts.mjs).
 const LATIN_EXT_SUFFIX = " Latin Ext";
 
-// The font stack for a body font: react-pdf picks the first font with a glyph for
-// each character, so "Przemyśl" draws "ś" from the Latin Ext face. Inter closes
-// the stack because not every face covers Latin Ext (the built-in PDF fonts have
-// none of it, Lato only a few letters). Only registered names enter the stack,
-// and an unregistered family falls back to Helvetica, so react-pdf never throws
-// "Font family not registered".
+/**
+ * The font stack for a body font: react-pdf picks the first font with a glyph for
+ * each character, so "Przemyśl" draws "ś" from the Latin Ext face. Inter closes
+ * the stack because not every face covers Latin Ext (the built-in PDF fonts have
+ * none of it, Lato only a few letters). Only registered names enter the stack,
+ * and an unregistered family falls back to Helvetica, so react-pdf never throws
+ * "Font family not registered".
+ */
 export function getSafeFontFamily(family: string | undefined | null): string[] {
   registerDocumentFonts();
   const registered = Font.getRegisteredFontFamilies();

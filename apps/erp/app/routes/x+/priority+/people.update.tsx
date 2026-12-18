@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -18,6 +18,7 @@ import {
   peopleMoveCellValidator,
   peopleMoveValidator,
   peopleOvertimeBulkValidator,
+  peopleRestoreValidator,
   peopleWeekAssignValidator,
   peopleWeekMoveValidator,
   peopleWeekUnassignValidator
@@ -30,6 +31,7 @@ const id = z.string().min(1);
 const peopleForm = z.discriminatedUnion("intent", [
   peopleAssignmentValidator.extend({ intent: z.literal("assign") }),
   z.object({ intent: z.literal("unassign"), id }),
+  peopleRestoreValidator.extend({ intent: z.literal("restore") }),
   peopleAbsenceValidator.extend({ intent: z.literal("absent") }),
   z.object({
     intent: z.literal("clear-absence"),
@@ -57,13 +59,15 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(peopleForm).request(args);
   if ("invalid" in input) return input.invalid;
   const form = input.data;
-  const people = (await carbon(args.request)).production;
+  const people = (await authorize(args.request)).api.production;
 
   switch (form.intent) {
     case "assign":
       return people.assignPerson(form);
     case "unassign":
       return people.unassignPerson(form);
+    case "restore":
+      return people.restorePersonAssignments(form);
     case "absent":
       return people.markPersonAbsent(form);
     case "clear-absence":

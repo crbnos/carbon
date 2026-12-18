@@ -9,7 +9,7 @@ import type {
   NodeDetail
 } from "@carbon/ee/workflows";
 import { Subheading } from "@carbon/react";
-import { OPERATOR_LABELS } from "@carbon/utils";
+import { OPERATOR_LABELS } from "@carbon/utils/rules";
 import { Trans } from "@lingui/react/macro";
 import { LuCheck, LuX } from "react-icons/lu";
 import { humanizeField } from "../Builder/nodes/meta";

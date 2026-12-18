@@ -3,13 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { data, useNavigate, useParams } from "react-router";
+import { data, useParams } from "react-router";
 import { useCompanySettings } from "~/hooks";
 import {
   SUPPLIER_CONTACT_EMAIL_REQUIRED,
@@ -24,8 +25,8 @@ import { path } from "~/utils/path";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId } = await requirePermissions(request, {
-    create: "purchasing"
+  const { companyId } = await authorize(request, {
+    "purchasing.suppliers": "Create"
   });
 
   const client = getCarbonServiceRole();
@@ -44,7 +45,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     return validationError(validation.error);
   }
 
-  // biome-ignore lint/correctness/noUnusedVariables: suppressed due to migration
   const { id, contactId, supplierLocationId, ...contact } = validation.data;
 
   // The contact is written through the service role: the supplier in the URL
@@ -106,9 +106,9 @@ export async function action({ request, params }: ActionFunctionArgs) {
 }
 
 export default function SupplierContactsNewRoute() {
-  const navigate = useNavigate();
   const { supplierId } = useParams();
   if (!supplierId) throw new Error("supplierId not found");
+  const dialog = useRouteDialog(path.to.supplierContacts(supplierId));
   const companySettings = useCompanySettings();
 
   const initialValues = {
@@ -122,7 +122,8 @@ export default function SupplierContactsNewRoute() {
       requireEmail={!!companySettings?.requireSupplierContactEmail}
       supplierId={supplierId}
       initialValues={initialValues}
-      onClose={() => navigate(path.to.supplierContacts(supplierId))}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

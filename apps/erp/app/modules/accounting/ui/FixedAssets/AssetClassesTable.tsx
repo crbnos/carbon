@@ -127,7 +127,7 @@ const AssetClassesTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.can("update", "accounting")}
+            disabled={!permissions.has({ "accounting.assetClasses": "Edit" })}
             onClick={() => navigate(path.to.assetClass(row.id))}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -135,7 +135,7 @@ const AssetClassesTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.can("delete", "accounting")}
+            disabled={!permissions.has({ "accounting.assetClasses": "Full" })}
             destructive
             onClick={() => {
               setSelectedClass(row);
@@ -169,11 +169,9 @@ const AssetClassesTable = memo(
             text={t`Are you sure you want to delete the asset class: ${selectedClass.name}? This cannot be undone.`}
             onCancel={() => {
               deleteModal.onClose();
-              setSelectedClass(null);
             }}
             onSubmit={() => {
               deleteModal.onClose();
-              setSelectedClass(null);
             }}
           />
         )}

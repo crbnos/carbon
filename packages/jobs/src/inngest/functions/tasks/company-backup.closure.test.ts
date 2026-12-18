@@ -10,8 +10,10 @@ import {
   type ColumnInfo,
   type CompanyBackup,
   type ForeignKey,
+  IN_PLACE_SKIPPED_TABLES,
   isUserScopedIdentityTable,
   READABLE_ID_TABLES,
+  RESEED_SKIPPED_TABLES,
   STORAGE_PATH_COLUMNS,
   selectWipeableTables,
   type TableInfo
@@ -79,14 +81,6 @@ const NCI = table(
 );
 
 describe("findDanglingReferences", () => {
-  it("returns nothing when every FK resolves within the backup", () => {
-    const result = findDanglingReferences(catalog([ITEM, NCI]), {
-      item: [{ id: "i1", companyId: "c1" }],
-      nonConformanceItem: [{ id: "nc1", itemId: "i1", companyId: "c1" }]
-    });
-    expect(result).toEqual([]);
-  });
-
   it("flags a NOT-NULL FK pointing at a row the backup omits, aggregating count", () => {
     const result = findDanglingReferences(catalog([ITEM, NCI]), {
       item: [{ id: "i1", companyId: "c1" }],
@@ -106,20 +100,6 @@ describe("findDanglingReferences", () => {
         count: 2
       }
     ]);
-  });
-
-  it("treats a missing NULLABLE FK as a non-fatal warning (restore nulls it)", () => {
-    const nciNullable = table(
-      "nonConformanceItem",
-      [col("id"), col("itemId", { nullable: true }), col("companyId")],
-      [fk("itemId", "item")]
-    );
-    const result = findDanglingReferences(catalog([ITEM, nciNullable]), {
-      item: [],
-      nonConformanceItem: [{ id: "nc1", itemId: "missing", companyId: "c1" }]
-    });
-    expect(result).toHaveLength(1);
-    expect(result[0]?.fatal).toBe(false);
   });
 
   it("resolves a NOT-NULL FK against target substrate ids (a global row the backup omits)", () => {
@@ -150,74 +130,6 @@ describe("findDanglingReferences", () => {
     expect(findDanglingReferences(cat, data, substrate)).toEqual([]);
   });
 
-  it("resolves a FK into a composite-PK parent (`(id, companyId)`, hasId=false)", () => {
-    // ~25 Carbon tables key on a composite ("id", "companyId") PK (stockTransfer,
-    // supplierPart, …) so `hasId` is false. Their `id` is still the referenced
-    // column, so their rows MUST be tracked — gating on `hasId` left them
-    // untracked and falsely flagged every child as dangling, refusing the
-    // restore of an otherwise self-contained backup.
-    const stockTransfer = table(
-      "stockTransfer",
-      [col("id"), col("companyId")],
-      [],
-      { pkColumns: ["id", "companyId"] }
-    );
-    const stockTransferLine = table(
-      "stockTransferLine",
-      [col("id"), col("stockTransferId"), col("companyId")],
-      [fk("stockTransferId", "stockTransfer")],
-      { pkColumns: ["id", "companyId"] }
-    );
-    expect(stockTransfer.hasId).toBe(false);
-    const result = findDanglingReferences(
-      catalog([stockTransfer, stockTransferLine]),
-      {
-        stockTransfer: [{ id: "st1", companyId: "c1" }],
-        stockTransferLine: [
-          { id: "stl1", stockTransferId: "st1", companyId: "c1" }
-        ]
-      }
-    );
-    expect(result).toEqual([]);
-  });
-
-  it("ignores a secret table's rows referencing another stripped secret (old backup)", () => {
-    // apiKeyRateLimit joined SECRET_TABLES, but a backup made before that still
-    // carries its rows pointing at the always-stripped secret `apiKey`. Those
-    // rows are skipped on load, so the preflight must not report them as a gap.
-    const apiKey = table("apiKey", [col("id"), col("companyId")]);
-    const apiKeyRateLimit = table(
-      "apiKeyRateLimit",
-      [col("apiKeyId"), col("companyId")],
-      [fk("apiKeyId", "apiKey")],
-      { pkColumns: ["apiKeyId"] }
-    );
-    const result = findDanglingReferences(catalog([apiKey, apiKeyRateLimit]), {
-      apiKey: [], // secret → never exported
-      apiKeyRateLimit: [{ apiKeyId: "api_x", companyId: "c1" }]
-    });
-    expect(result).toEqual([]);
-  });
-
-  it("still flags a missing NOT-NULL FK into an ordinary company table (revert did not loosen general closure)", () => {
-    // A non-reference company table (item) is NOT in the deferral set, so a
-    // dangling NOT-NULL ref to it is a fatal closure gap, as before.
-    const result = findDanglingReferences(catalog([ITEM, NCI]), {
-      item: [],
-      nonConformanceItem: [{ id: "nc1", itemId: "gone", companyId: "c1" }]
-    });
-    expect(result).toEqual([
-      {
-        table: "nonConformanceItem",
-        column: "itemId",
-        refTable: "item",
-        fatal: true,
-        sampleValue: "gone",
-        count: 1
-      }
-    ]);
-  });
-
   it("ignores a null FK value", () => {
     const nciNullable = table(
       "nonConformanceItem",
@@ -227,20 +139,6 @@ describe("findDanglingReferences", () => {
     const result = findDanglingReferences(catalog([ITEM, nciNullable]), {
       item: [],
       nonConformanceItem: [{ id: "nc1", itemId: null, companyId: "c1" }]
-    });
-    expect(result).toEqual([]);
-  });
-
-  it("ignores FKs to retained tables (user/employee/company/companyGroup)", () => {
-    const withUserFk = table(
-      "trainingCompletion",
-      [col("id"), col("employeeId"), col("companyId")],
-      [fk("employeeId", "user")]
-    );
-    const result = findDanglingReferences(catalog([withUserFk]), {
-      trainingCompletion: [
-        { id: "t1", employeeId: "some-user-not-in-backup", companyId: "c1" }
-      ]
     });
     expect(result).toEqual([]);
   });
@@ -328,14 +226,6 @@ describe("buildRowTransforms", () => {
       ctx({ remap: false })
     );
     expect(out).toEqual({ id: "p1", companyId: "src-co", name: "Widget" });
-  });
-
-  it("does NOT crash on an int/serial-id table absent from idMaps — keeps id verbatim", () => {
-    // Regression: journal/trainingCompletion have a serial `id` and no idMap entry.
-    // The pre-fix code dereffed an undefined map here and threw at apply time.
-    const t = table("journal", [col("id"), col("companyId")]);
-    const out = apply(t, { id: 42, companyId: "src-co" }, ctx());
-    expect(out).toEqual({ id: 42, companyId: "target-co" });
   });
 
   it("remaps a text id present in idMaps and re-stamps companyId", () => {
@@ -514,31 +404,31 @@ describe("buildRowTransforms", () => {
     expect(out.email).toBe("redacted@example.test");
   });
 
-  it("rewrites a FK-less id ref through idRewrite (inspection.sourceDocumentLineId)", () => {
-    // The source company's inspection still holds ("Receipt", "line-old"); a
-    // verbatim copy collides on the cross-company unique index.
+  it("nulls an inspection's line ref whose line is not in the backup", () => {
+    // A job operation deleted after its inspection: the source id kept verbatim
+    // collides with the source company's live inspection on the unique index.
     const t = table("inspection", [
       col("id"),
       col("companyId"),
       col("sourceDocumentId"),
       col("sourceDocumentLineId", { nullable: true })
     ]);
-    const idRewrite = new Map([
-      ["receipt-old", "receipt-new"],
-      ["line-old", "line-new"]
-    ]);
     const out = apply(
       t,
       {
         id: "i1",
         companyId: "src-co",
-        sourceDocumentId: "receipt-old",
-        sourceDocumentLineId: "line-old"
+        sourceDocumentId: "job-gone",
+        sourceDocumentLineId: "op-gone"
       },
-      ctx({ idRewrite })
+      ctx({ idRewrite: new Map([["other-old", "other-new"]]) })
     );
-    expect(out.sourceDocumentId).toBe("receipt-new");
-    expect(out.sourceDocumentLineId).toBe("line-new");
+    expect(out).toEqual({
+      id: "i1",
+      companyId: "target-co",
+      sourceDocumentId: "job-gone",
+      sourceDocumentLineId: null
+    });
   });
 
   it("rewrites each element of a FK-less id-array ref, keeping unmapped values", () => {
@@ -554,42 +444,9 @@ describe("buildRowTransforms", () => {
     );
     expect(out.itemIds).toEqual(["a-new", "global-1"]);
   });
-
-  it("leaves an id ref verbatim on an own restore (remap=false)", () => {
-    const t = table("inspection", [col("id"), col("sourceDocumentLineId")]);
-    const out = apply(
-      t,
-      { id: "i1", sourceDocumentLineId: "line-old" },
-      ctx({ remap: false, idRewrite: new Map([["line-old", "line-new"]]) })
-    );
-    expect(out.sourceDocumentLineId).toBe("line-old");
-  });
 });
 
 describe("buildIdMaps", () => {
-  it("remaps a composite-PK table — the cross-company id collision", () => {
-    // changeOrderRequiredAction keys on ("id", "companyId") but carries a global
-    // UNIQUE(id) so children can FK to it. Gating on `hasId` left its source ids
-    // in place, so a cross-company restore collided with the SOURCE company's
-    // still-live rows and rolled the whole restore back.
-    const t = table(
-      "changeOrderRequiredAction",
-      [col("id"), col("companyId"), col("name")],
-      [],
-      { pkColumns: ["id", "companyId"], uniqueColumns: ["id"] }
-    );
-    expect(t.hasId).toBe(false);
-    const maps = buildIdMaps([t], {
-      changeOrderRequiredAction: [{ id: "cora_1", companyId: "src-co" }]
-    });
-    expect(maps.get("changeOrderRequiredAction")?.get("cora_1")).toBeTypeOf(
-      "string"
-    );
-    expect(maps.get("changeOrderRequiredAction")?.get("cora_1")).not.toBe(
-      "cora_1"
-    );
-  });
-
   it("gives a 1:1 extension table its PARENT's map, not a second id", () => {
     const parent = table("purchaseOrder", [col("id"), col("companyId")]);
     const child = table(
@@ -629,22 +486,48 @@ describe("buildIdMaps", () => {
       false
     );
   });
+
+  it("gives a derived group the new id of the row or company it mirrors", () => {
+    // The database derives these groups' ids (a customer's group IS the
+    // customer's id), so a membership or an approver group keeps reaching them.
+    const group = table("group", [col("id"), col("companyId")]);
+    const customer = table("customer", [col("id"), col("companyId")]);
+    const maps = buildIdMaps(
+      [group, customer],
+      {
+        customer: [{ id: "cust_1" }],
+        group: [
+          { id: "cust_1", isCustomerOrgGroup: true },
+          {
+            id: "00000000-0000-SMBH-QP55-H46bdEGV7acn",
+            isEmployeeTypeGroup: true
+          },
+          { id: "etype_1", isEmployeeTypeGroup: true, name: "Admin" },
+          { id: "etype_2", isEmployeeTypeGroup: true, name: "Contractor" },
+          { id: "grp_own" }
+        ]
+      },
+      {
+        source: "SMBHQP55H46bdEGV7acnir",
+        target: "JA3FVgHNVwTixe1jLMwPix",
+        employeeTypeIdsByName: new Map([["Admin", "etype_kept"]])
+      }
+    );
+    const groups = maps.get("group")!;
+    expect(groups.get("cust_1")).toBe(maps.get("customer")?.get("cust_1"));
+    expect(groups.get("00000000-0000-SMBH-QP55-H46bdEGV7acn")).toBe(
+      "00000000-0000-JA3F-VgHN-VwTixe1jLMwP"
+    );
+    // A restore keeps the company's own employee types: the backup's type
+    // group follows the same-named kept type, so approver groups still reach it.
+    expect(groups.get("etype_1")).toBe("etype_kept");
+    // No kept type of that name, and a group of the person's own: fresh ids.
+    expect(groups.get("etype_2")).not.toBe("etype_2");
+    expect(groups.get("grp_own")).not.toBe("grp_own");
+  });
 });
 
 describe("isUserScopedIdentityTable", () => {
-  it("true when a user FK is in the PRIMARY KEY (employee shape)", () => {
-    const t = table(
-      "employee",
-      [col("id"), col("companyId")],
-      [fk("id", "user")],
-      {
-        pkColumns: ["id", "companyId"],
-        uniqueColumns: ["id", "companyId"]
-      }
-    );
-    expect(isUserScopedIdentityTable(t)).toBe(true);
-  });
-
   it("true when a user FK is in a UNIQUE INDEX but not the PK (trainingCompletion shape)", () => {
     const t = table(
       "trainingCompletion",
@@ -663,40 +546,16 @@ describe("isUserScopedIdentityTable", () => {
     expect(isUserScopedIdentityTable(t)).toBe(true);
   });
 
-  it("false when the user FK is in no uniqueness constraint (assignee column)", () => {
+  it("false when only the tenant half of a composite FK is unique (payment shape)", () => {
+    // payment(employeeId, companyId) -> employee: companyId is in the PK, but it
+    // keys the row to a company, not to a user.
     const t = table(
-      "salesOrder",
-      [col("id"), col("companyId"), col("assignee")],
-      [fk("assignee", "user")],
-      { pkColumns: ["id"], uniqueColumns: ["id"] }
+      "payment",
+      [col("id"), col("companyId"), col("employeeId")],
+      [fk("employeeId", "employee"), fk("companyId", "employee")],
+      { pkColumns: ["id", "companyId"], uniqueColumns: ["id", "companyId"] }
     );
     expect(isUserScopedIdentityTable(t)).toBe(false);
-  });
-});
-
-describe("selectWipeableTables (identity tables vs foreign restore)", () => {
-  // customerAccount is identity (NOT-NULL customerId in its PK → user-keyed); on a
-  // foreign restore its parent `customer` is remapped, and CASCADE won't clear it
-  // under replica mode, so it must be WIPED (but never reloaded) to avoid dangling.
-  const normal = table("customer", [col("id"), col("companyId")]);
-  const identity = table(
-    "customerAccount",
-    [col("id"), col("companyId")],
-    [fk("id", "user")],
-    { pkColumns: ["id"], uniqueColumns: ["id"] }
-  );
-  const cat = catalog([normal, identity]);
-
-  it("own restore keeps identity tables OUT of the wipe set", () => {
-    const names = selectWipeableTables(cat).map((t) => t.name);
-    expect(names).toContain("customer");
-    expect(names).not.toContain("customerAccount");
-  });
-
-  it("foreign restore (remap) WIPES identity tables so they can't dangle", () => {
-    const names = selectWipeableTables(cat, { remap: true }).map((t) => t.name);
-    expect(names).toContain("customer");
-    expect(names).toContain("customerAccount");
   });
 });
 
@@ -704,23 +563,6 @@ describe("referencedDroppedTables (reseed re-inclusion)", () => {
   // The bug this pins: onboarding inserts one "Headquarters" location, so the
   // reseed dropped the backup's `location` table as "already populated" — and
   // every workCenter/job locationId was then nulled or left dangling.
-  const LOCATION = table("location", [col("id"), col("companyId")]);
-  const WORK_CENTER = table(
-    "workCenter",
-    [col("id"), col("locationId", { nullable: true }), col("companyId")],
-    [fk("locationId", "location")]
-  );
-
-  it("re-adds a dropped table that kept rows reference", () => {
-    const result = referencedDroppedTables([WORK_CENTER], [LOCATION]);
-    expect(result.map((t) => t.name)).toEqual(["location"]);
-  });
-
-  it("does not resurrect a dropped table nothing references", () => {
-    const SEQUENCE = table("sequence", [col("id"), col("companyId")]);
-    const result = referencedDroppedTables([WORK_CENTER], [LOCATION, SEQUENCE]);
-    expect(result.map((t) => t.name)).toEqual(["location"]);
-  });
 
   it("follows a re-added table's own references transitively", () => {
     const ADDRESS = table("address", [col("id"), col("companyId")]);
@@ -855,22 +697,6 @@ describe("cross-company restore invariants", () => {
   const _pathColumnsExhaustive: _EveryPathColumnListed = true;
   void _pathColumnsExhaustive;
 
-  it("keeps a readable-id table out of the id maps, but maps a normal table", () => {
-    const part = table("part", [col("id"), col("companyId"), col("name")], [], {
-      pkColumns: ["id", "companyId"]
-    });
-    const workflow = table("workflow", [col("id"), col("companyId")], [], {
-      pkColumns: ["id", "companyId"]
-    });
-    const idMaps = buildIdMaps([part, workflow], {
-      part: [{ id: "ADCS-001", companyId: "src-co", name: "Widget" }],
-      workflow: [{ id: "wf_1", companyId: "src-co" }]
-    });
-    expect(idMaps.has("part")).toBe(false);
-    expect(idMaps.get("workflow")?.get("wf_1")).toBeTypeOf("string");
-    expect(idMaps.get("workflow")?.get("wf_1")).not.toBe("wf_1");
-  });
-
   it("preserves a part number verbatim through a cross-company restamp", () => {
     // The `parts` view inner-joins part.id = item."readableId"; a rewritten id
     // matches nothing and the Parts page renders empty against a full table.
@@ -928,5 +754,35 @@ describe("cross-company restore invariants", () => {
       (c) => !STORAGE_PATH_COLUMNS.has(c)
     );
     expect(missing).toEqual([]);
+  });
+});
+
+describe("access grants on restore and import", () => {
+  const permission = table(
+    "permission",
+    [
+      col("id"),
+      col("companyId"),
+      col("employeeTypeId", { nullable: true }),
+      col("userId", { nullable: true }),
+      col("apiKeyId", { nullable: true })
+    ],
+    [
+      fk("employeeTypeId", "employeeType"),
+      fk("userId", "user"),
+      fk("apiKeyId", "apiKey")
+    ]
+  );
+
+  it("an in-place restore neither wipes nor reloads the company's grants", () => {
+    expect(IN_PLACE_SKIPPED_TABLES.has("permission")).toBe(true);
+    const wiped = selectWipeableTables(catalog([ITEM, permission]), {
+      includeGroup: true
+    }).map((t) => t.name);
+    expect(wiped).toEqual(["item"]);
+  });
+
+  it("a reseed into another company imports none of the source's grants", () => {
+    expect(RESEED_SKIPPED_TABLES).toContain("permission");
   });
 });

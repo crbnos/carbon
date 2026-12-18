@@ -2,30 +2,30 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon, respond } from "@carbon/api/carbon.server";
+import { respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { useCloseRoute } from "@carbon/react";
+import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { shippingMethodValidator } from "~/modules/inventory/inventory.models";
-import { getShippingMethod } from "~/modules/inventory/inventory.service";
 import type { ShippingCarrier } from "~/modules/inventory/types";
 import { ShippingMethodForm } from "~/modules/inventory/ui";
 import { getCustomFields, setCustomFields } from "~/utils/form";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "inventory",
-    role: "employee"
+  const { api } = await authorize(request, {
+    "inventory.shippingMethods": "View"
   });
 
   const { shippingMethodId } = params;
   if (!shippingMethodId) throw notFound("shippingMethodId not found");
 
-  const shippingMethod = await getShippingMethod(client, shippingMethodId);
+  const shippingMethod = await api.inventory.getShippingMethod({
+    shippingMethodId
+  });
 
   return {
     shippingMethod: shippingMethod?.data ?? null
@@ -38,7 +38,7 @@ export async function action(args: ActionFunctionArgs) {
   });
   if ("invalid" in input) return input.invalid;
   const { id: _, ...shippingMethod } = input.data;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   const result = await api.inventory.updateShippingMethod({
     ...shippingMethod,
     id: input.params.shippingMethodId,
@@ -54,7 +54,7 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function EditShippingMethodsRoute() {
   const { shippingMethod } = useLoaderData<typeof loader>();
-  const closeRoute = useCloseRoute();
+  const dialog = useRouteDialog();
 
   const initialValues = {
     id: shippingMethod?.id ?? undefined,
@@ -69,7 +69,8 @@ export default function EditShippingMethodsRoute() {
     <ShippingMethodForm
       key={initialValues.id}
       initialValues={initialValues}
-      onClose={() => closeRoute()}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

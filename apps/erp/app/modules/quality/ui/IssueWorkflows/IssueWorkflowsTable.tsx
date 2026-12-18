@@ -98,7 +98,7 @@ const IssueWorkflowsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.can("update", "quality")}
+              disabled={!permissions.has({ "quality.issueWorkflows": "Edit" })}
               onClick={() => {
                 navigate(`${path.to.issueWorkflow(row.id!)}`);
               }}
@@ -109,7 +109,7 @@ const IssueWorkflowsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.can("delete", "quality")}
+              disabled={!permissions.has({ "quality.issueWorkflows": "Full" })}
               onClick={() => {
                 flushSync(() => {
                   setSelectedIssueWorkflow(row);
@@ -134,7 +134,7 @@ const IssueWorkflowsTable = memo(
           columns={columns}
           count={count}
           primaryAction={
-            permissions.can("create", "quality") && (
+            permissions.has({ "quality.issueWorkflows": "Create" }) && (
               <New label={t`Issue Workflow`} to={path.to.newIssueWorkflow} />
             )
           }
@@ -143,18 +143,12 @@ const IssueWorkflowsTable = memo(
           table="nonConformanceWorkflow"
           withSavedView
         />
-        {deleteDisclosure.isOpen && selectedIssueWorkflow && (
+        {selectedIssueWorkflow && (
           <ConfirmDelete
             action={path.to.deleteIssueWorkflow(selectedIssueWorkflow.id!)}
-            isOpen
-            onCancel={() => {
-              setSelectedIssueWorkflow(null);
-              deleteDisclosure.onClose();
-            }}
-            onSubmit={() => {
-              setSelectedIssueWorkflow(null);
-              deleteDisclosure.onClose();
-            }}
+            isOpen={deleteDisclosure.isOpen}
+            onCancel={deleteDisclosure.onClose}
+            onSubmit={deleteDisclosure.onClose}
             name={selectedIssueWorkflow.name ?? "issue workflow"}
             text={t`Are you sure you want to delete this issue workflow?`}
           />

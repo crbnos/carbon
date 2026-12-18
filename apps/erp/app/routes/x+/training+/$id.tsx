@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { getLogger } from "@carbon/logger";
 import { toastServiceError } from "@carbon/query";
@@ -26,7 +26,7 @@ import {
   VStack
 } from "@carbon/react";
 import { Editor } from "@carbon/react/Editor";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
@@ -35,7 +35,6 @@ import { useLoaderData, useParams } from "react-router";
 import { PanelProvider, ResizablePanels } from "~/components/Layout/Panels";
 import { Confirm } from "~/components/Modals";
 import { useImageUpload, usePermissions } from "~/hooks";
-import { getTraining } from "~/modules/resources/resources.service";
 import {
   TrainingExplorer,
   TrainingGuide,
@@ -43,7 +42,6 @@ import {
   TrainingProperties,
   TrainingVideo
 } from "~/modules/resources/ui";
-import { getTagsList } from "~/modules/shared/shared.service";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
@@ -54,25 +52,25 @@ export const handle: Handle = {
   breadcrumb: detailBreadcrumb(
     { breadcrumb: msg`Training`, to: path.to.trainings },
     (data) => data?.training?.name
-  ),
-  module: "resources"
+  )
 };
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.training?.name, "Training");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "resources",
-    bypassRls: true
-  });
+  const { companyId, api } = await authorize(
+    request,
+    { "resources.training": "View" },
+    { bypassRls: true }
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
 
   const [training, tags] = await Promise.all([
-    getTraining(client, id),
-    getTagsList(client, companyId, "training")
+    api.resources.getTraining({ id }),
+    api.shared.getTagsList({ table: "training" })
   ]);
 
   if (training.error) {
@@ -157,7 +155,10 @@ function TrainingContent() {
       const response = await fetch(path.to.bulkUpdateTraining, {
         method: "post",
         body: formData
-      }).catch(() => null);
+      }).catch((error) => {
+        logger.warning("Failed to save the training content", { id, error });
+        return null;
+      });
       const body = (await response?.json().catch(() => null)) as {
         error?: { message: string } | null;
       } | null;
@@ -174,8 +175,7 @@ function TrainingContent() {
   const onUploadImage = useImageUpload("training");
 
   const canEdit =
-    permissions.can("update", "people") &&
-    permissions.can("update", "resources") &&
+    permissions.has({ "resources.training": "Edit" }) &&
     loaderData?.training?.status === "Draft";
 
   const guidePath = loaderData?.training?.guidePath ?? null;
@@ -190,6 +190,7 @@ function TrainingContent() {
       : null;
   const [chosenType, setChosenType] = useState<ContentType>("write");
   const [switchTo, setSwitchTo] = useState<ContentType | null>(null);
+  const [isSwitchOpen, setIsSwitchOpen] = useState(false);
   const contentType = savedType ?? chosenType;
 
   return (
@@ -210,8 +211,10 @@ function TrainingContent() {
             disabled={!canEdit}
             onValueChange={(value) => {
               if (!isContentType(value) || value === contentType) return;
-              if (savedType) setSwitchTo(value);
-              else setChosenType(value);
+              if (savedType) {
+                setSwitchTo(value);
+                setIsSwitchOpen(true);
+              } else setChosenType(value);
             }}
           >
             <ToggleGroupItem size="sm" value="write">
@@ -287,10 +290,11 @@ function TrainingContent() {
           }
           confirmText={savedType === "pdf" ? t`Remove PDF` : t`Remove Video`}
           confirmVariant="destructive"
-          onCancel={() => setSwitchTo(null)}
+          isOpen={isSwitchOpen}
+          onCancel={() => setIsSwitchOpen(false)}
           onSubmit={() => {
             setChosenType(switchTo);
-            setSwitchTo(null);
+            setIsSwitchOpen(false);
           }}
         >
           <input type="hidden" name="ids" value={id} />

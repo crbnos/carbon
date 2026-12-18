@@ -2,34 +2,29 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validator } from "@carbon/form";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate } from "react-router";
+import { useLoaderData } from "react-router";
 import { moveAccountValidator } from "~/modules/accounting/accounting.models";
-import {
-  getAccount,
-  getGroupAccounts
-} from "~/modules/accounting/accounting.service";
 import { MoveAccountForm } from "~/modules/accounting/ui/ChartOfAccounts";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyGroupId } = await requirePermissions(request, {
-    view: "accounting",
-    role: "employee"
+  const { client, companyGroupId, api } = await authorize(request, {
+    "accounting.chartOfAccounts": "View"
   });
 
   const { accountId } = params;
   if (!accountId) throw notFound("accountId not found");
 
   const [account, allGroupAccounts] = await Promise.all([
-    getAccount(client, accountId),
-    getGroupAccounts(client, companyGroupId)
+    api.accounting.getAccount({ accountId }),
+    api.accounting.getGroupAccounts({})
   ]);
 
   if (account.error || !account.data) {
@@ -85,7 +80,7 @@ export async function action(args: ActionFunctionArgs) {
     params: ["accountId"]
   });
   if ("invalid" in input) return input.invalid;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
   return api.accounting.moveAccount({
     accountId: input.params.accountId,
     parentId: input.data.parentId || undefined
@@ -94,7 +89,7 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function MoveAccountRoute() {
   const { account, groupAccounts } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.chartOfAccounts);
 
   return (
     <MoveAccountForm
@@ -102,7 +97,8 @@ export default function MoveAccountRoute() {
       accountName={account.name}
       groupAccounts={groupAccounts}
       currentParentId={account.parentId}
-      onClose={() => navigate(path.to.chartOfAccounts)}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

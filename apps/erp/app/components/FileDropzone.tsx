@@ -19,20 +19,28 @@ import { useUser } from "~/hooks";
 
 interface FileDropzoneProps {
   onDrop: (acceptedFiles: File[]) => void;
+  label?: string;
   accept?: Record<string, string[]>;
   multiple?: boolean;
   /** Disable dropping/clicking (e.g. while a file is being processed). */
   disabled?: boolean;
   /** Override the wrapper classes (e.g. drop the default top margin). */
   className?: string;
+  /**
+   * The phone Upload button's variant. Pass `primary` where the dropzone is
+   * the only way to fill an empty slot; keep `secondary` beside a list.
+   */
+  phoneButtonVariant?: "primary" | "secondary";
 }
 
 const FileDropzone: React.FC<FileDropzoneProps> = ({
   onDrop,
+  label,
   accept,
   multiple = true,
   disabled = false,
-  className = "mt-4"
+  className = "mt-4",
+  phoneButtonVariant = "secondary"
 }) => {
   const { t } = useLingui();
   const { isPhone } = useViewport();
@@ -80,14 +88,14 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({
       <div className={className}>
         <input {...getInputProps()} />
         <Button
-          variant="secondary"
+          variant={phoneButtonVariant}
           size="lg"
           leftIcon={<LuCloudUpload />}
           isDisabled={isDisabled}
           className="w-full"
           onClick={() => open()}
         >
-          <Trans>Upload</Trans>
+          {label ?? <Trans>Upload</Trans>}
         </Button>
       </div>
     );
@@ -95,7 +103,7 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({
 
   return (
     <div
-      {...getRootProps()}
+      {...getRootProps(label ? { role: "button", "aria-label": label } : {})}
       className={cn(
         "border-2 border-dashed rounded-md p-6 text-center transition-colors",
         isDisabled
@@ -109,6 +117,7 @@ const FileDropzone: React.FC<FileDropzoneProps> = ({
     >
       <input {...getInputProps()} />
       <LuCloudUpload className="mx-auto h-12 w-12 text-muted-foreground" />
+      {label && <p className="mt-2 text-sm font-medium">{label}</p>}
       <p className="mt-2 text-sm text-muted-foreground">
         {multiple
           ? "Drag and drop some files here, or click to select files"

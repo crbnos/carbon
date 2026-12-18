@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { escapeLike } from "@carbon/utils";
+import { escapeLike } from "@carbon/utils/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import { RAMP } from "./connection";
@@ -131,7 +131,7 @@ async function ensureSupplierTypeId(
  * then an exact-name match to an EXISTING supplier (a merchant that is already a
  * real vendor), then the single "Card Merchant" house supplier. It NEVER creates
  * a supplier per merchant — that polluted the vendor master with hundreds of
- * one-off rows (see `.ai/specs/2026-09-19-ramp-integration.md`).
+ * one-off rows (see `.ai/specs/implemented/2026-09-19-ramp-integration.md`).
  * Merchant identity is preserved on `charge.merchantName` and pushed
  * onto the provider charge line description.
  */

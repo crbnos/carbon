@@ -5,6 +5,7 @@
 "use client";
 
 import {
+  afterDialogCloses,
   BottomSheet,
   BottomSheetBody,
   BottomSheetContent,
@@ -26,6 +27,7 @@ import {
   ModalHeader,
   ModalOverlay,
   ModalTitle,
+  useDisclosure,
   useViewport
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -140,7 +142,7 @@ function SortableListItem<T>({
   const { t } = useLingui();
   const { isPhone } = useViewport();
   const [isDragging, setIsDragging] = useState(false);
-  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const deleteModal = useDisclosure();
   const isDraggable = !isExpanded && !isReadOnly;
   const dragControls = useDragControls();
   const itemRef = useRef<HTMLDivElement>(null);
@@ -218,7 +220,7 @@ function SortableListItem<T>({
     // Phones: a flat row. Tapping it opens the editor in a sheet, holding it
     // opens its menu, and only the grip reorders — a drag anywhere on the
     // card would fight the page's scroll.
-    const onDelete = isReadOnly ? undefined : () => setIsConfirmingDelete(true);
+    const onDelete = isReadOnly ? undefined : deleteModal.onOpen;
     return (
       <Reorder.Item
         as="div"
@@ -271,7 +273,7 @@ function SortableListItem<T>({
                 {item.details}
                 {item.footer && (
                   // The footer's own controls act in place.
-                  // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: only stops the footer's own controls from also selecting the row; not a control
+                  // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only stops the footer's own controls from also selecting the row; not a control
                   <div
                     className="-ml-1 flex flex-wrap items-center gap-1"
                     onClick={(event) => event.stopPropagation()}
@@ -341,45 +343,42 @@ function SortableListItem<T>({
         >
           {renderExtra?.(item)}
         </PhoneRowContext.Provider>
-        {isConfirmingDelete && (
-          <Modal
-            open
-            onOpenChange={(open) => {
-              if (!open) setIsConfirmingDelete(false);
-            }}
-          >
-            <ModalOverlay />
-            <ModalContent>
-              <ModalHeader>
-                <ModalTitle>
-                  <Trans>Delete this line?</Trans>
-                </ModalTitle>
-              </ModalHeader>
-              <ModalBody>
-                <p className="text-sm text-muted-foreground">
-                  <Trans>This cannot be undone.</Trans>
-                </p>
-              </ModalBody>
-              <ModalFooter>
-                <Button
-                  variant="secondary"
-                  onClick={() => setIsConfirmingDelete(false)}
-                >
-                  <Trans>Cancel</Trans>
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    setIsConfirmingDelete(false);
-                    onRemoveItem(item.id);
-                  }}
-                >
-                  <Trans>Delete</Trans>
-                </Button>
-              </ModalFooter>
-            </ModalContent>
-          </Modal>
-        )}
+        <Modal
+          open={deleteModal.isOpen}
+          onOpenChange={(open) => {
+            if (!open) deleteModal.onClose();
+          }}
+        >
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>
+              <ModalTitle>
+                <Trans>Delete this line?</Trans>
+              </ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <p className="text-sm text-muted-foreground">
+                <Trans>This cannot be undone.</Trans>
+              </p>
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="secondary" onClick={deleteModal.onClose}>
+                <Trans>Cancel</Trans>
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  deleteModal.onClose();
+                  // Removing the row unmounts this modal: wait until it has
+                  // animated closed.
+                  afterDialogCloses(() => onRemoveItem(item.id));
+                }}
+              >
+                <Trans>Delete</Trans>
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
       </Reorder.Item>
     );
   }
@@ -434,7 +433,7 @@ function SortableListItem<T>({
                     >
                       <HStack
                         className={cn(
-                          "w-full justify-between pr-8 max-md:flex-wrap max-md:gap-y-1",
+                          "w-full flex-wrap justify-between gap-y-1 pr-8",
                           !isReadOnly && "cursor-grab"
                         )}
                       >
@@ -468,7 +467,9 @@ function SortableListItem<T>({
                           // buttons sit above it.
                           <div
                             className={cn(
-                              "relative min-w-0 flex-1",
+                              // The floor wraps the details under a narrow title
+                              // instead of squeezing the title to nothing.
+                              "relative min-w-[min(10rem,100%)] flex-1",
                               item.checked && "text-red-400"
                             )}
                           >
@@ -498,7 +499,7 @@ function SortableListItem<T>({
                         )}
 
                         {item.details && (
-                          <div className="flex flex-shrink-0 max-md:basis-full max-md:flex-wrap max-md:[&>*]:flex-wrap">
+                          <div className="flex max-w-full flex-shrink-0 flex-wrap [&>*]:flex-wrap max-md:basis-full">
                             {item.details}
                           </div>
                         )}
@@ -675,7 +676,7 @@ export function SortableListItemPanel({
           initial={{ height: 0, opacity: 0 }}
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+          transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
           className="flex w-full flex-col overflow-hidden"
         >
           <div className="w-full p-2">{children}</div>
@@ -739,7 +740,7 @@ function SortableList<T extends Item>({
           <Reorder.Group
             axis="y"
             values={items}
-            // biome-ignore lint/suspicious/noEmptyBlockStatements: suppressed due to migration
+            // oxlint-disable-next-line no-empty-function -- suppressed due to migration
             onReorder={isReadOnly ? () => {} : onReorder}
             className={cn(
               "flex flex-col gap-2",

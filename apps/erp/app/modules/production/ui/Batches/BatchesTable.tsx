@@ -15,11 +15,11 @@ import {
   Status,
   toast
 } from "@carbon/react";
-import { BATCH_STATUS_COLOR_MAP } from "@carbon/utils";
+import { BATCH_STATUS_COLOR_MAP } from "@carbon/utils/status-colors";
 import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import {
   LuCalendar,
   LuCirclePlay,
@@ -42,6 +42,7 @@ import {
   useBulkStartToast
 } from "~/hooks/useBulkAction";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { useDrawerItem } from "~/hooks/useDrawerItem";
 import type { action as releaseBatchesAction } from "~/routes/x+/production+/batches.release";
 import {
   bulkSelectionBody,
@@ -51,8 +52,8 @@ import { path } from "~/utils/path";
 import { ALL_MATCHING_RELEASE_LIMIT } from "~/utils/table-jobs";
 import { isBatchDissolvable, isBatchReleasable } from "../../production.models";
 import type { JobOperationBatch } from "../../types";
-import { BatchReleaseModal } from "./BatchReleaseModal";
 import { BATCH_LIST_EXPORT_VALUES } from "./batch-list-export";
+import { BatchReleaseModal } from "./BatchReleaseModal";
 import { useBatchRelease } from "./useBatchRelease";
 
 type BatchesTableProps = {
@@ -68,12 +69,14 @@ const BATCH_STATUSES = [
   "Completed"
 ] as const;
 
-// The ONE status → badge map for batches: the list, its filter options, and the
-// detail drawer all render through it. Colors come from the shared
-// BATCH_STATUS_COLOR_MAP (same source-of-truth convention as JobStatus), so a
-// batch reads with the same color language as the jobs it dispatches. The stored
-// `Active` value is DISPLAYED as "Released" (exactly like jobs display `Ready` as
-// "Released"); `Planned` is the pre-floor state — composed, not yet dispatched.
+/**
+ * The ONE status → badge map for batches: the list, its filter options, and the
+ * detail drawer all render through it. Colors come from the shared
+ * BATCH_STATUS_COLOR_MAP (same source-of-truth convention as JobStatus), so a
+ * batch reads with the same color language as the jobs it dispatches. The stored
+ * `Active` value is DISPLAYED as "Released" (exactly like jobs display `Ready` as
+ * "Released"); `Planned` is the pre-floor state — composed, not yet dispatched.
+ */
 export function BatchStatus({ status }: { status: string | null }) {
   if (!status) return null;
   const color =
@@ -119,17 +122,15 @@ const BatchesTable = memo(({ data, count, infinite }: BatchesTableProps) => {
   );
   const permissions = usePermissions();
   const navigate = useNavigate();
-  const canUpdate = permissions.can("update", "production");
+  const canUpdate = permissions.has({ "production.batches": "Edit" });
 
   // Release (Planned → Active) / Unrelease (Active → Planned) post to the
   // batching action; a refusal lands in the toast.
   const { submit: submitBatchIntent } = useBatchRelease();
   // The row action opens the Release dialog (member-job checks + PO choice)
   // instead of releasing straight away.
-  const [releaseTarget, setReleaseTarget] = useState<{
-    id: string;
-    readableId: string;
-  } | null>(null);
+  const releaseTarget = useDrawerItem<{ id: string; readableId: string }>();
+  const { open: openReleaseTarget } = releaseTarget;
 
   // "Delete" is the server fn's dissolve — offered while the batch is Planned or
   // Active (a started batch must be completed; Completed batches are history).
@@ -150,7 +151,7 @@ const BatchesTable = memo(({ data, count, infinite }: BatchesTableProps) => {
           <MenuItem
             disabled={!canUpdate}
             onClick={() =>
-              setReleaseTarget({ id: row.id, readableId: row.readableId })
+              openReleaseTarget({ id: row.id, readableId: row.readableId })
             }
           >
             <MenuIcon icon={<LuCirclePlay />} />
@@ -178,7 +179,7 @@ const BatchesTable = memo(({ data, count, infinite }: BatchesTableProps) => {
         </MenuItem>
       </>
     ),
-    [navigate, canUpdate, submitBatchIntent, t]
+    [navigate, canUpdate, submitBatchIntent, openReleaseTarget, t]
   );
 
   // Bulk dissolve for the selected rows — Planned/Active batches only (a
@@ -519,7 +520,7 @@ const BatchesTable = memo(({ data, count, infinite }: BatchesTableProps) => {
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.can("create", "production") && (
+          permissions.has({ "production.batches": "Create" }) && (
             <New label={t`Batch`} to={path.to.newOperationBatch} />
           )
         }
@@ -531,15 +532,21 @@ const BatchesTable = memo(({ data, count, infinite }: BatchesTableProps) => {
         getRowId={(row) => row.id}
         title={t`Batches`}
       />
-      {releaseTarget && (
+      {releaseTarget.item && (
         <BatchReleaseModal
-          target={{ batchId: releaseTarget.id }}
-          title={t`Release batch ${releaseTarget.readableId}`}
+          key={releaseTarget.key}
+          open={releaseTarget.isOpen}
+          target={{ batchId: releaseTarget.item.id }}
+          title={t`Release batch ${releaseTarget.item.readableId}`}
           confirmLabel={t`Release Batch`}
-          onClose={() => setReleaseTarget(null)}
+          onClose={releaseTarget.close}
           onConfirm={(purchaseOrders) => {
-            submitBatchIntent("release", releaseTarget.id, purchaseOrders);
-            setReleaseTarget(null);
+            submitBatchIntent(
+              "release",
+              releaseTarget.item!.id,
+              purchaseOrders
+            );
+            releaseTarget.close();
           }}
         />
       )}

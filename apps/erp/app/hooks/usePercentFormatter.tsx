@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { PERCENT_FORMAT, PROGRESS_FORMAT } from "@carbon/utils";
+import { PERCENT_FORMAT, PROGRESS_FORMAT } from "@carbon/utils/format";
 import { useLocale } from "@react-aria/i18n";
 import { useMemo } from "react";
 

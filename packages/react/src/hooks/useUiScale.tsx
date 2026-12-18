@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { UiScale } from "@carbon/utils";
-import { asDensity, asTextSize, DENSITIES } from "@carbon/utils";
+import type { UiScale } from "@carbon/utils/ui-scale";
+import { asDensity, asTextSize, DENSITIES } from "@carbon/utils/ui-scale";
 import { useFetchers } from "react-router";
 import { useRouteData } from "./useRouteData";
 

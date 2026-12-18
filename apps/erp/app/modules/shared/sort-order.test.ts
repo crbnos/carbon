@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { parseSortOrderUpdates, updateSortOrder } from "./sort-order";
+import { parseSortOrderUpdates, updateSortOrder } from "./shared.service";
 
 describe("updateSortOrder", () => {
   // Both guards return before any statement, so no database is needed.

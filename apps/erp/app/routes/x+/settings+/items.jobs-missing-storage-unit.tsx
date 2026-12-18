@@ -3,9 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getLogger } from "@carbon/logger";
 import {
   Drawer,
   DrawerBody,
@@ -13,7 +12,7 @@ import {
   DrawerHeader,
   DrawerTitle
 } from "@carbon/react";
-import { redirect } from "@carbon/utils";
+import { redirect } from "@carbon/utils/redirect";
 import { Trans } from "@lingui/react/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useNavigate } from "react-router";
@@ -23,11 +22,9 @@ import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 import { pageInMemory } from "~/utils/query";
 
-const logger = getLogger("erp", "settings-items");
-
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId } = await requirePermissions(request, {
-    view: "settings"
+  const { companyId } = await authorize(request, {
+    "settings.items": "View"
   });
 
   const jobs = await getOpenJobsMissingStorageUnit(
@@ -35,10 +32,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     companyId
   );
   if (jobs.error) {
-    logger.error("Failed to read open jobs missing a storage unit", {
-      companyId,
-      error: jobs.error
-    });
     // An empty table would read as "nothing to fix".
     throw redirect(
       path.to.itemsSettings,

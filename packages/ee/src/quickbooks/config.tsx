@@ -10,7 +10,7 @@ import { pieceLogo } from "../integrations/piece-logo";
 export const QuickBooks = defineIntegration({
   name: "QuickBooks Online",
   id: "quickbooks",
-  active: false,
+  active: true,
   category: "Accounting",
   providerRole: "accounting" as const,
   logo: pieceLogo("quickbooks"),

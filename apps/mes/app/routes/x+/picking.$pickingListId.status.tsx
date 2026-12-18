@@ -3,26 +3,27 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
-import { userContext } from "~/context";
-import { getCompanySettings } from "~/services/inventory.service";
-import { isPickingListLocked, pickingListStatus } from "~/services/models";
+import { userContext } from "#/context";
+import { getCompanySettings } from "#/services/inventory.service";
+import { isPickingListLocked, pickingListStatuses } from "#/services/models";
 import {
   getUnresolvedPickingListLines,
   updatePickingListStatus
-} from "~/services/picking.service";
+} from "#/services/picking.service";
+import { printTravelersOnStart } from "#/services/printing.server";
 
-type PickingListStatus = (typeof pickingListStatus)[number];
+type PickingListStatus = (typeof pickingListStatuses)[number];
 
 const logger = getLogger("mes", "picking-status");
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await requirePermissions(request, {});
+  const { userId, companyId } = await authorize(request, {});
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();
 
@@ -33,7 +34,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   if (!pickingListId) {
     return { success: false, message: "Missing pickingListId" };
   }
-  if (!pickingListStatus.includes(status as PickingListStatus)) {
+  if (!pickingListStatuses.includes(status as PickingListStatus)) {
     return { success: false, message: "Invalid status" };
   }
 
@@ -45,7 +46,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
     .eq("companyId", companyId)
     .maybeSingle();
   if (current.error || !current.data) {
-    logger.warn("Picking list not found for company", {
+    logger.warning("Picking list not found for company", {
       companyId,
       pickingListId,
       error: current.error
@@ -143,6 +144,14 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
       { discriminator: finalStatus }
     );
 
+    // A Draft list finished at once has started too: print its travelers.
+    await printTravelersOnStart({
+      serviceRole,
+      pickingListId,
+      companyId,
+      userId: effectiveUserId
+    });
+
     return { success: true };
   }
 
@@ -157,6 +166,14 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   if (result.error) {
     return { success: false, message: "Failed to update picking list status" };
   }
+
+  // After the status write, so a print failure never blocks the change.
+  await printTravelersOnStart({
+    serviceRole,
+    pickingListId,
+    companyId,
+    userId: effectiveUserId
+  });
 
   return { success: true };
 }

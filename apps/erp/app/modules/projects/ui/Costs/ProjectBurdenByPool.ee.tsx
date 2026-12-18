@@ -4,7 +4,8 @@
 
 import { LabelWithHelp } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import { useCurrencyFormatter } from "~/hooks";
+import Money from "~/components/Money";
+import { useBaseCurrency } from "~/hooks";
 
 export type ProjectBurdenPoolRow = {
   indirectPoolId: string;
@@ -25,8 +26,7 @@ export default function ProjectBurdenByPool({
 }: {
   rows: ProjectBurdenPoolRow[];
 }) {
-  const formatMoney = useCurrencyFormatter();
-
+  const baseCurrency = useBaseCurrency();
   if (rows.length === 0) return null;
 
   return (
@@ -64,13 +64,16 @@ export default function ProjectBurdenByPool({
           >
             <div className="min-w-0 flex-1 truncate px-4">{row.poolName}</div>
             <span className={FIGURE_CELL}>
-              {formatMoney.format(row.allowable)}
+              <Money value={row.allowable} currency={baseCurrency} />
             </span>
             <span className={FIGURE_CELL}>
-              {formatMoney.format(row.unallowable)}
+              <Money value={row.unallowable} currency={baseCurrency} />
             </span>
             <span className={FIGURE_CELL}>
-              {formatMoney.format(row.allowable + row.unallowable)}
+              <Money
+                value={row.allowable + row.unallowable}
+                currency={baseCurrency}
+              />
             </span>
           </div>
         ))}

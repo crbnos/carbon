@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { indexBy, indexByMapped, pluckUnique } from "@carbon/utils";
+import { indexBy, indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import {
   getLeases,
   getPurchaseOrders,
@@ -10,6 +10,7 @@ import {
   getPurchasingRFQs,
   getSupplierQuotes,
   getSupplierReportContacts,
+  getSupplierStages,
   getSuppliers,
   getSupplierTypes,
   LEASES_PAGING,
@@ -17,11 +18,12 @@ import {
   PURCHASE_RETURN_ORDERS_PAGING,
   PURCHASING_RFQS_PAGING,
   SUPPLIER_QUOTES_PAGING,
+  SUPPLIER_STAGES_PAGING,
   SUPPLIER_TYPES_PAGING,
   SUPPLIERS_PAGING
 } from "~/modules/purchasing/purchasing.service";
 import type { SupplierReportContacts } from "~/modules/purchasing/types";
-import { SUPPLIER_CONTACT_VALUES } from "~/modules/purchasing/ui/Supplier/supplier-list-export";
+import { SUPPLIER_EXPORT_VALUES } from "~/modules/purchasing/ui/Supplier/supplier-list-export";
 import type { ListDefinition, ListRowsContext } from "./index.server";
 import { searchList } from "./index.server";
 
@@ -31,37 +33,62 @@ import { searchList } from "./index.server";
 
 export const purchaseOrdersList = searchList({
   key: "purchase-orders",
-  permission: { view: "purchasing" },
+  gate: { "purchasing.purchaseOrders": "View" },
   paging: PURCHASE_ORDERS_PAGING,
   service: getPurchaseOrders,
-  params: { status: "status", supplierId: "supplierId" }
+  params: { status: "status", supplierId: "supplierId" },
+  exportNames: {
+    shippingMethodId: "shippingMethod",
+    paymentTermId: "paymentTerm",
+    updatedBy: "person"
+  },
+  exportValues: {
+    received: (row) =>
+      (row.receivableQuantity ?? 0) > 0
+        ? `${row.receivedQuantity ?? 0}/${row.receivableQuantity}`
+        : null,
+    assignee: (row) => row.assigneeFullName,
+    createdBy: (row) => row.createdByFullName
+  }
 });
 
 export const supplierQuotesList = searchList({
   key: "supplier-quotes",
-  permission: { view: "purchasing" },
+  gate: { "purchasing.supplierQuotes": "View" },
   paging: SUPPLIER_QUOTES_PAGING,
   service: getSupplierQuotes
 });
 
 export const purchasingRfqsList = searchList({
   key: "purchasing-rfqs",
-  permission: { view: "purchasing" },
+  gate: { "purchasing.rfqs": "View" },
   paging: PURCHASING_RFQS_PAGING,
   service: getPurchasingRFQs
 });
 
 export const purchaseReturnOrdersList = searchList({
   key: "purchase-return-orders",
-  permission: { view: "purchasing" },
+  gate: { "purchasing.returns": "View" },
   paging: PURCHASE_RETURN_ORDERS_PAGING,
   service: getPurchaseReturnOrders,
-  params: { status: "status", supplierId: "supplierId" }
+  params: { status: "status", supplierId: "supplierId" },
+  exportNames: { assignee: "person" },
+  exportValues: {
+    quantityShipped: (row) =>
+      `${row.quantityShipped ?? 0} / ${row.quantityAuthorized ?? 0}`
+  }
+});
+
+export const supplierStagesList = searchList({
+  key: "supplier-stages",
+  gate: { "purchasing.supplierStages": "View" },
+  paging: SUPPLIER_STAGES_PAGING,
+  service: getSupplierStages
 });
 
 export const supplierTypesList = {
   key: "supplier-types",
-  permission: { view: "purchasing", role: "employee" },
+  gate: { "purchasing.types": "View" },
   ...SUPPLIER_TYPES_PAGING,
   // The list has no column filters: the loader never passed them.
   query: (client, companyId, { params, limit, cursor, exactCount, sorts }) =>
@@ -108,17 +135,17 @@ export async function withSupplierReportContacts<
 
 export const suppliersList = searchList({
   key: "suppliers",
-  permission: { view: "purchasing" },
+  gate: { "purchasing.suppliers": "View" },
   paging: SUPPLIERS_PAGING,
   service: getSuppliers,
   params: { type: "type", status: "status" },
   rows: withSupplierReportContacts,
-  exportValues: SUPPLIER_CONTACT_VALUES
+  exportValues: SUPPLIER_EXPORT_VALUES
 });
 
 export const leasesList = searchList({
   key: "leases",
-  permission: { view: "purchasing" },
+  gate: { "purchasing.leases": "View" },
   paging: LEASES_PAGING,
   service: getLeases
 });
@@ -128,6 +155,7 @@ export const purchasingLists: Record<string, ListDefinition> = {
   [supplierQuotesList.key]: supplierQuotesList,
   [purchasingRfqsList.key]: purchasingRfqsList,
   [purchaseReturnOrdersList.key]: purchaseReturnOrdersList,
+  [supplierStagesList.key]: supplierStagesList,
   [supplierTypesList.key]: supplierTypesList,
   [suppliersList.key]: suppliersList,
   [leasesList.key]: leasesList

@@ -24,23 +24,25 @@ import { attributeCategoryValidator } from "../../people.models";
 
 type AttributeCategoryFormProps = {
   initialValues: z.infer<typeof attributeCategoryValidator>;
+  open?: boolean;
   onClose: () => void;
 };
 
 const AttributeCategoryForm = ({
   initialValues,
+  open = true,
   onClose
 }: AttributeCategoryFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.can("update", "people")
-    : !permissions.can("create", "people");
+    ? !permissions.has({ "people.attributes": "Edit" })
+    : !permissions.has({ "people.attributes": "Create" });
 
   return (
     <Drawer
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

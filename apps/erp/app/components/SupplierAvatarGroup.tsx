@@ -11,7 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from "@carbon/react";
-import { getFaviconUrl } from "@carbon/utils";
+import { getFaviconUrl } from "@carbon/utils/url";
 import { useLingui } from "@lingui/react/macro";
 import { useSuppliers } from "~/stores";
 import Avatar from "./Avatar";

@@ -2,330 +2,217 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
-import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-
 import {
-  getInvoiceSettlements,
-  getInvoiceSettlementsForInvoice,
-  getMemoApplications
+  type InvoiceSettlementRow,
+  type MemoSettlementRow,
+  invoiceSettlementsBySource,
+  memoApplicationsFrom
 } from "./invoicing.service";
 
-type Row = Record<string, unknown>;
-function cappedClient(tables: Record<string, Row[]>, failOffset?: number) {
-  const requests: URL[] = [];
-  const client = createClient<Database>("http://history.test", "test-key", {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: async (input) => {
-        const url = new URL(String(input));
-        requests.push(url);
-        const table = url.pathname.split("/").at(-1)!;
-        const offset = Number(url.searchParams.get("offset") ?? 0);
-        if (table === "invoiceSettlement" && offset === failOffset) {
-          return Response.json(
-            { message: "Later history page failed", code: "XX000" },
-            { status: 500 }
-          );
-        }
-        let rows = tables[table] ?? [];
-        for (const [key, value] of url.searchParams) {
-          if (value.startsWith("eq."))
-            rows = rows.filter((row) => String(row[key]) === value.slice(3));
-          if (value.startsWith("in.(")) {
-            const values = value.slice(4, -1).split(",");
-            rows = rows.filter((row) => values.includes(String(row[key])));
-          }
-        }
-        const limit = Math.min(
-          Number(url.searchParams.get("limit") ?? 1000),
-          1000
-        );
-        return Response.json(rows.slice(offset, offset + limit), {
-          headers: {
-            "content-range": `${offset}-${Math.min(offset + limit, rows.length) - 1}/${rows.length}`
-          }
-        });
-      }
-    }
+// Which company's history is read is in
+// `tests/integration/invoicing/invoice-settlements.test.ts`.
+
+type Payment = NonNullable<InvoiceSettlementRow["payment"]>;
+type Memo = NonNullable<InvoiceSettlementRow["memo"]>;
+
+const payment = (
+  id = "cash",
+  status: Payment["status"] = "Posted"
+): Payment => ({
+  id,
+  paymentId: `PAY-${id}`,
+  status,
+  paymentDate: "2026-09-09",
+  currencyCode: "USD"
+});
+
+const memo = (id = "memo", status: Memo["status"] = "Posted"): Memo => ({
+  id,
+  memoId: `MEMO-${id}`,
+  status,
+  postingDate: "2026-09-09",
+  memoDate: "2026-09-09",
+  currencyCode: "USD",
+  direction: "Credit"
+});
+
+const settlement = (
+  n: number,
+  overrides: Partial<InvoiceSettlementRow> = {}
+): InvoiceSettlementRow => ({
+  id: `application-${n}`,
+  paymentId: "cash",
+  memoId: null,
+  appliedViaPaymentId: null,
+  sourceAmount: 1,
+  appliedAmount: 1,
+  discountAmount: 0,
+  writeOffAmount: 0,
+  fxGainLossAmount: 0,
+  targetExchangeRate: 1,
+  sourceExchangeRate: 1,
+  appliedDate: "2026-09-09",
+  payment: payment(),
+  memo: null,
+  appliedViaPayment: null,
+  ...overrides
+});
+
+const viaMemo = (n: number, via: string | null, status = "Posted") =>
+  settlement(n, {
+    paymentId: null,
+    payment: null,
+    memoId: "memo",
+    memo: memo(),
+    appliedViaPaymentId: via,
+    appliedViaPayment: via ? { status } : null
   });
-  return { client, requests };
-}
 
-function payment(id = "cash", status = "Posted") {
-  return {
-    id,
-    companyId: "co",
-    paymentId: `PAY-${id}`,
-    status,
-    paymentDate: "2026-09-09",
-    currencyCode: "USD"
-  };
-}
-function settlement(n: number, extra: Row = {}): Row {
-  return {
-    id: `application-${String(n).padStart(4, "0")}`,
-    companyId: "co",
-    paymentId: "cash",
-    memoId: null,
-    appliedViaPaymentId: null,
-    targetSalesInvoiceId: "invoice",
-    targetPurchaseInvoiceId: "invoice",
-    sourceAmount: 1,
-    appliedAmount: 1,
-    discountAmount: 0,
-    writeOffAmount: 0,
-    fxGainLossAmount: 0,
-    targetExchangeRate: 1,
-    sourceExchangeRate: 1,
-    appliedDate: "2026-09-09",
-    payment: payment(),
-    memo: null,
-    appliedViaPayment: null,
-    salesInvoice: { invoiceId: "AR-1" },
-    purchaseInvoice: { invoiceId: "AP-1" },
-    targetMemo: { memoId: "MEMO-1" },
-    ...extra
-  };
-}
-
-const rows = Array.from({ length: 1105 }, (_, index) => settlement(index));
-
-describe("complete payment application history", () => {
-  it("returns all 1,105 applications and refund target labels under the API cap", async () => {
-    const { client } = cappedClient({
-      invoiceSettlement: [...rows, settlement(1200, { companyId: "other" })]
-    });
-    const result = await getInvoiceSettlements(client, "co", "cash");
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(1105);
+describe("an invoice's application history", () => {
+  it("shows a source's allocations as one row with their totals", () => {
     expect(
-      result.data?.reduce((sum, row) => sum + Number(row.sourceAmount), 0)
-    ).toBe(1105);
-    expect(result.data?.at(-1)?.targetMemo).toEqual({ memoId: "MEMO-1" });
+      invoiceSettlementsBySource([settlement(0), settlement(1), settlement(2)])
+    ).toEqual([
+      {
+        id: "application-0",
+        sourceAmount: 3,
+        appliedAmount: 3,
+        discountAmount: 0,
+        writeOffAmount: 0,
+        fxGainLossAmount: 0,
+        targetExchangeRate: 1,
+        sourceExchangeRate: 1,
+        appliedDate: "2026-09-09",
+        source: {
+          type: "payment",
+          id: "cash",
+          readableId: "PAY-cash",
+          status: "Posted",
+          date: "2026-09-09",
+          currencyCode: "USD"
+        },
+        pending: false
+      }
+    ]);
   });
 
-  it("refuses a partial payment total if a later application page fails", async () => {
-    const { client } = cappedClient({ invoiceSettlement: rows }, 1000);
-    const result = await getInvoiceSettlements(client, "co", "cash");
-    expect(result.data).toBeNull();
-    expect(result.error?.message).toBe("Later history page failed");
+  it("rounds the fractional principal it adds up", () => {
+    // 0.1 + 0.2 is 0.30000000000000004 in floating point.
+    const [row] = invoiceSettlementsBySource(
+      [0.1, 0.2].map((amount, n) =>
+        settlement(n, { sourceAmount: amount, appliedAmount: amount })
+      )
+    );
+    expect([row?.sourceAmount, row?.appliedAmount]).toEqual([0.3, 0.3]);
+  });
+
+  it("shows posted cash, posted memos and memos applied through a posted payment, and marks a Draft payment's as pending", () => {
+    const statuses = ["Posted", "Draft", "Voided"] as const;
+    const rows = invoiceSettlementsBySource([
+      settlement(0),
+      ...statuses.map((status, n) =>
+        settlement(n + 1, {
+          paymentId: `via-${status}`,
+          payment: payment(`via-${status}`, status)
+        })
+      ),
+      viaMemo(4, null),
+      ...statuses.map((status, n) => viaMemo(n + 5, `via-${status}`, status)),
+      settlement(8, {
+        paymentId: null,
+        payment: null,
+        memoId: "draft-memo",
+        memo: memo("draft-memo", "Draft")
+      })
+    ]);
+
+    expect(
+      rows.map((row) => [
+        row.source.type,
+        row.source.id,
+        row.appliedAmount,
+        row.pending
+      ])
+    ).toEqual([
+      ["payment", "cash", 1, false],
+      ["payment", "via-Posted", 1, false],
+      ["payment", "via-Draft", 1, true],
+      ["memo", "memo", 2, false],
+      ["memo", "memo", 1, true]
+    ]);
   });
 });
 
-describe.each(["sales", "purchase"] as const)(
-  "%s invoice application history",
-  (side) => {
-    it("aggregates all source allocations before displaying the applied total", async () => {
-      const { client } = cappedClient({
-        invoiceSettlement: rows,
-        payment: [payment()]
-      });
-      const result = await getInvoiceSettlementsForInvoice(
-        client,
-        "co",
-        side,
-        "invoice"
-      );
-      expect(result.error).toBeNull();
-      expect(result.data).toHaveLength(1);
-      expect(result.data?.[0]).toMatchObject({
-        sourceAmount: 1105,
-        appliedAmount: 1105
-      });
-    });
+const memoSettlement = (
+  n: number,
+  overrides: Partial<MemoSettlementRow> = {}
+): MemoSettlementRow => ({
+  id: `memo-application-${n}`,
+  appliedAmount: 1,
+  appliedDate: "2026-09-09",
+  appliedViaPaymentId: null,
+  targetSalesInvoiceId: null,
+  targetPurchaseInvoiceId: null,
+  targetMemoId: null,
+  targetReimbursementId: null,
+  salesInvoice: null,
+  purchaseInvoice: null,
+  targetMemo: null,
+  targetReimbursement: null,
+  ...overrides
+});
 
-    it("retains more than 1,000 distinct sources without an oversized ID lookup", async () => {
-      const payments = Array.from({ length: 1105 }, (_, index) =>
-        payment(`cash-${index}`)
-      );
-      const distinctRows = payments.map((p, index) =>
-        settlement(index, { paymentId: p.id, payment: p })
-      );
-      const { client, requests } = cappedClient({
-        invoiceSettlement: distinctRows,
-        payment: payments
-      });
-      const result = await getInvoiceSettlementsForInvoice(
-        client,
-        "co",
-        side,
-        "invoice"
-      );
-      expect(result.error).toBeNull();
-      expect(result.data).toHaveLength(1105);
-      expect(
-        Math.max(...requests.map((url) => url.toString().length))
-      ).toBeLessThan(8000);
-    });
-
-    it("rejects a later page failure instead of returning the first applied total", async () => {
-      const { client } = cappedClient(
-        { invoiceSettlement: rows, payment: [payment()] },
-        1000
-      );
-      const result = await getInvoiceSettlementsForInvoice(
-        client,
-        "co",
-        side,
-        "invoice"
-      );
-      expect(result.data).toBeNull();
-      expect(result.error).toMatchObject({
-        message: "Later history page failed"
-      });
-    });
-
-    it("includes only posted cash, posted direct memos, and memos consumed through posted payments", async () => {
-      const memo = {
-        id: "memo",
-        memoId: "MEMO-1",
-        companyId: "co",
-        status: "Posted",
-        postingDate: "2026-09-09",
-        memoDate: "2026-09-09",
-        currencyCode: "USD",
-        direction: "Credit"
-      };
-      const statuses = ["Posted", "Draft", "Voided"];
-      const applications = [
-        settlement(0),
-        ...statuses.map((status, index) =>
-          settlement(index + 1, {
-            paymentId: `via-${status}`,
-            payment: payment(`via-${status}`, status)
-          })
-        ),
-        settlement(4, { paymentId: null, payment: null, memoId: "memo", memo }),
-        ...statuses.map((status, index) =>
-          settlement(index + 5, {
-            paymentId: null,
-            payment: null,
-            memoId: "memo",
-            memo,
-            appliedViaPaymentId: `via-${status}`,
-            appliedViaPayment: { status }
-          })
-        ),
-        settlement(9, {
-          paymentId: null,
-          payment: null,
-          memoId: "draft-memo",
-          memo: { ...memo, id: "draft-memo", status: "Draft" }
-        })
-      ];
-      const { client } = cappedClient({
-        invoiceSettlement: applications,
-        payment: [payment(), ...statuses.map((s) => payment(`via-${s}`, s))],
-        memo: [memo, { ...memo, id: "draft-memo", status: "Draft" }]
-      });
-      const result = await getInvoiceSettlementsForInvoice(
-        client,
-        "co",
-        side,
-        "invoice"
-      );
-      expect(result.error).toBeNull();
-      expect(
-        result.data?.reduce((sum, row) => sum + row.appliedAmount, 0)
-      ).toBe(4);
-      expect(
-        result.data?.find((row) => row.source.type === "memo")?.appliedAmount
-      ).toBe(2);
-    });
-  }
-);
-
-// A memo's "Applied To" card. `memoId` reaches the reader as a bare xid from the
-// URL, so the tenant filter — not the id — is what bounds the read; RLS admits
-// every company the caller is an employee of.
-function memoApplication(n: number, extra: Row = {}): Row {
-  return {
-    id: `memo-application-${String(n).padStart(4, "0")}`,
-    companyId: "co",
-    paymentId: null,
-    memoId: "memo",
-    appliedViaPaymentId: null,
-    targetSalesInvoiceId: "invoice",
-    targetPurchaseInvoiceId: null,
-    targetMemoId: null,
-    targetReimbursementId: null,
-    appliedAmount: 1,
-    appliedDate: "2026-09-09",
-    salesInvoice: { invoiceId: "AR-1" },
-    purchaseInvoice: null,
-    targetMemo: null,
-    targetReimbursement: null,
-    ...extra
-  };
-}
-
-describe("memo application history", () => {
-  it("scopes the read to the caller's company", async () => {
-    const { client, requests } = cappedClient({
-      invoiceSettlement: [
-        memoApplication(0),
-        memoApplication(1, { companyId: "other" })
-      ]
-    });
-    const result = await getMemoApplications(client, "co", "memo");
-    expect(result.error).toBeNull();
-    expect(result.data).toHaveLength(1);
-    expect(result.data?.[0]?.id).toBe("memo-application-0000");
-    // The filter must be on the wire, not applied after the fact.
-    expect(
-      requests.some((url) => url.searchParams.get("companyId") === "eq.co")
-    ).toBe(true);
-  });
-
-  it("scopes the posted-via-payment lookup to the caller's company too", async () => {
-    const { client } = cappedClient({
-      invoiceSettlement: [
-        memoApplication(0, { appliedViaPaymentId: "via" }),
-        memoApplication(1, { appliedViaPaymentId: "via-other" })
-      ],
-      payment: [payment("via"), { ...payment("via-other"), companyId: "other" }]
-    });
-    const result = await getMemoApplications(client, "co", "memo");
-    expect(result.error).toBeNull();
-    // Only the payment visible in "co" counts the credit as applied; the row
-    // whose via-payment belongs to another company is staged, not applied.
-    expect(result.data).toHaveLength(1);
-    expect(result.data?.[0]?.id).toBe("memo-application-0000");
-  });
-
-  it("labels every target kind the union covers", async () => {
-    const { client } = cappedClient({
-      invoiceSettlement: [
-        memoApplication(0),
-        memoApplication(1, {
-          targetSalesInvoiceId: null,
-          salesInvoice: null,
+describe("where a memo was applied", () => {
+  it("names every kind of target", () => {
+    const applications = memoApplicationsFrom(
+      [
+        memoSettlement(0, {
+          targetSalesInvoiceId: "invoice",
+          salesInvoice: { invoiceId: "AR-1" }
+        }),
+        memoSettlement(1, {
           targetPurchaseInvoiceId: "ap-invoice",
           purchaseInvoice: { invoiceId: "AP-1" }
         }),
-        memoApplication(2, {
-          targetSalesInvoiceId: null,
-          salesInvoice: null,
+        memoSettlement(2, {
           targetMemoId: "other-memo",
           targetMemo: { memoId: "MEMO-2" }
         }),
-        memoApplication(3, {
-          targetSalesInvoiceId: null,
-          salesInvoice: null,
+        memoSettlement(3, {
           targetReimbursementId: "reimb",
           targetReimbursement: { reimbursementId: "REIMB-1" }
         })
-      ]
-    });
-    const result = await getMemoApplications(client, "co", "memo");
-    expect(result.error).toBeNull();
-    expect(result.data?.map((row) => row.target)).toEqual([
+      ],
+      new Set()
+    );
+
+    expect(applications.map((row) => row.target)).toEqual([
       { type: "salesInvoice", id: "invoice", readableId: "AR-1" },
       { type: "purchaseInvoice", id: "ap-invoice", readableId: "AP-1" },
       { type: "memo", id: "other-memo", readableId: "MEMO-2" },
       { type: "reimbursement", id: "reimb", readableId: "REIMB-1" }
+    ]);
+  });
+
+  it("leaves out a credit staged on a payment that has not posted", () => {
+    const applications = memoApplicationsFrom(
+      ["posted", "draft"].map((via, n) =>
+        memoSettlement(n, {
+          appliedViaPaymentId: via,
+          targetSalesInvoiceId: "invoice"
+        })
+      ),
+      new Set(["posted"])
+    );
+
+    expect(applications).toEqual([
+      {
+        id: "memo-application-0",
+        appliedAmount: 1,
+        appliedDate: "2026-09-09",
+        target: { type: "salesInvoice", id: "invoice", readableId: "invoice" }
+      }
     ]);
   });
 });

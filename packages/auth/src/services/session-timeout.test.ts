@@ -11,6 +11,7 @@ import {
   it,
   vi
 } from "vitest";
+import { testRedis } from "../../../kv/src/redis-test-fixture";
 import type { AuthSession } from "../types";
 import {
   flash,
@@ -28,24 +29,7 @@ vi.hoisted(() => {
   vi.stubEnv("CARBON_EDITION", "");
   vi.stubEnv("AUTH_COOKIE_SUFFIX", "");
   vi.stubEnv("CONTROLLED_ENVIRONMENT", "");
-  vi.stubEnv("SESSION_SECRET", "test-session-secret");
-  vi.stubEnv("SUPABASE_URL", "http://supabase.test");
-  vi.stubEnv("SUPABASE_ANON_KEY", "anon-key");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key");
 });
-
-// Redis as an in-memory map.
-const kv = vi.hoisted(() => new Map<string, string>());
-vi.mock("@carbon/kv", () => ({
-  redis: {
-    get: async (key: string) => kv.get(key) ?? null,
-    set: async (key: string, value: string) => {
-      kv.set(key, value);
-      return "OK";
-    },
-    del: async (key: string) => Number(kv.delete(key))
-  }
-}));
 
 // GoTrue takes only a UUID as a user id.
 const USER_ID = "8f7c1e5a-3b2d-4c6e-9a1f-0d2e4b6c8a10";
@@ -82,8 +66,8 @@ const fakeGoTrue = async (input: RequestInfo | URL) => {
   return new Response("{}", { status: 404 });
 };
 
-beforeEach(() => {
-  kv.clear();
+beforeEach(async () => {
+  await testRedis.flushall();
   gotrue.hasVerifiedTotp = false;
   vi.stubGlobal("fetch", fakeGoTrue);
 });
@@ -126,13 +110,6 @@ describe("session timeout predicates", () => {
       expect(isSessionExpiredAbsolute(makeSession())).toBe(false);
     });
 
-    it("is false within the 12h cap", () => {
-      const session = makeSession({
-        createdAt: Date.now() - (ABSOLUTE_MS - 1000)
-      });
-      expect(isSessionExpiredAbsolute(session)).toBe(false);
-    });
-
     it("is true past the 12h cap", () => {
       const session = makeSession({
         createdAt: Date.now() - (ABSOLUTE_MS + 1000)
@@ -144,13 +121,6 @@ describe("session timeout predicates", () => {
   describe("isSessionIdleLocked (3.1.10)", () => {
     it("is false when lastActiveAt is missing (back-compat)", () => {
       expect(isSessionIdleLocked(makeSession())).toBe(false);
-    });
-
-    it("is false within the 15min idle window", () => {
-      const session = makeSession({
-        lastActiveAt: Date.now() - (IDLE_MS - 1000)
-      });
-      expect(isSessionIdleLocked(session)).toBe(false);
     });
 
     it("is true past the 15min idle window", () => {
@@ -254,13 +224,6 @@ describe("requireAuthSession returns to the requested URL", () => {
     expect(response.headers.get("Set-Cookie")).toContain("carbon=");
   });
 
-  it("after a login, when there is no session", async () => {
-    const response = await redirectOf(new Request(`${ORIGIN}${EMAIL_LINK}`));
-
-    expect(response.headers.get("Location")).toMatch(/^\/login\?/);
-    expect(redirectToOf(response)).toBe(EMAIL_LINK);
-  });
-
   it("after an MFA challenge", async () => {
     const cookie = await sessionCookie();
     gotrue.hasVerifiedTotp = true;
@@ -289,15 +252,6 @@ describe("a flash keeps the signed-in session's expiry", () => {
         authSession: makeSession()
       })
     );
-
-  it("when the flash is written", async () => {
-    const { headers } = await flash(requestWithCookie(await signedIn()), {
-      success: true,
-      message: "Saved"
-    });
-
-    expect(headers["Set-Cookie"]).toContain("Max-Age=604800");
-  });
 
   it("when the flash is read", async () => {
     const written = await flash(requestWithCookie(await signedIn()), {

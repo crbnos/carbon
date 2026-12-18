@@ -3,13 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { z } from "zod";
-import { getListDefinition } from "~/utils/list-registry/index.server";
+import {
+  getListDefinition,
+  uncoveredExportColumns
+} from "~/utils/list-registry/index.server";
 import { newTableExportId, type TableJobRefusal } from "~/utils/table-jobs";
 import { startTableJob } from "~/utils/table-jobs.server";
 
@@ -23,7 +26,13 @@ const exportRequestValidator = z.object({
   listKey: z.string().min(1),
   search: z.string().max(10_000),
   columns: z
-    .array(z.object({ key: z.string().min(1), label: z.string() }))
+    .array(
+      z.object({
+        key: z.string().min(1),
+        label: z.string(),
+        computed: z.boolean().optional()
+      })
+    )
     .min(1)
     .max(500)
 });
@@ -65,10 +74,28 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  const { companyId, userId } = await requirePermissions(request, {
-    ...definition.permission,
-    role: "employee"
-  });
+  const { companyId, userId, caller } = await authorize(
+    request,
+    definition.gate
+  );
+  const uncovered = uncoveredExportColumns(definition, columns);
+  if (uncovered.length > 0) {
+    // The file still goes out, with the raw value in these columns.
+    logger.warning("Background export has columns its list cannot compute", {
+      listKey,
+      columns: uncovered
+    });
+  }
+  // The job reads as a person (an API key's would be its creator, with the creator's rights).
+  if (caller === "apiKey") {
+    return data(
+      {
+        error: "An API key cannot start a background export",
+        refusal: { code: "not-supported" } satisfies TableJobRefusal
+      },
+      { status: 403 }
+    );
+  }
 
   const exportId = newTableExportId(listKey);
   const refused = await startTableJob(
@@ -81,7 +108,7 @@ export async function action({ request }: ActionFunctionArgs) {
         exportId,
         listKey,
         search,
-        columns
+        columns: columns.map(({ key, label }) => ({ key, label }))
       })
   );
   if (refused) {

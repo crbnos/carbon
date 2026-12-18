@@ -25,7 +25,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
 
   // Changelog (the feed page + one permalink per entry)
-  out.push({ url: abs("/changelog"), changeFrequency: "weekly", priority: 0.7 });
+  out.push({
+    url: abs("/changelog"),
+    changeFrequency: "weekly",
+    priority: 0.7
+  });
   for (const page of changelogSource.getPages()) {
     out.push({ url: abs(page.url), changeFrequency: "yearly", priority: 0.5 });
   }
@@ -38,7 +42,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     changeFrequency: "yearly",
     priority: 0.5
   });
-  out.push({ url: abs("/api/sdks"), changeFrequency: "monthly", priority: 0.5 });
+  out.push({
+    url: abs("/api/sdks"),
+    changeFrequency: "monthly",
+    priority: 0.5
+  });
   for (const { tool } of allToolParams()) {
     out.push({
       url: abs(`/api/operations/${tool}`),

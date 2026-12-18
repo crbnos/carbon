@@ -5,7 +5,8 @@
 import {
   type ApprovalDocumentType,
   type ApprovalRule,
-  approvalDocumentTypesWithAmounts
+  approvalDocumentTypesWithAmounts,
+  listedPersonCanApprove
 } from "@carbon/ee/approvals";
 import {
   Accordion,
@@ -23,16 +24,47 @@ import {
   IconButton,
   MENU_ITEM_SHORTCUTS,
   Status,
-  useDisclosure
+  useDisclosure,
+  MoneyText
 } from "@carbon/react";
-import { Trans, useLingui } from "@lingui/react/macro";
-import { memo, useCallback } from "react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { memo, useCallback, useId, useMemo } from "react";
 import { LuEllipsisVertical, LuPencil, LuTrash } from "react-icons/lu";
 import { useNavigate } from "react-router";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { useCurrencyFormatter, usePermissions, useUrlParams } from "~/hooks";
+import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import ApprovalRuleDetails from "./ApprovalRuleDetails.ee";
+import ApprovalRuleDetails, {
+  type ApproversWhoCannotApprove
+} from "./ApprovalRuleDetails.ee";
+
+/**
+ * The people a rule names, as an approver or its default approver, who cannot
+ * approve today (`listedPersonCanApprove`): a rule saved before they were
+ * deactivated, or before the save refused them, still names them.
+ */
+function useApproversWhoCannotApprove({
+  approverGroupIds,
+  defaultApproverId
+}: Pick<
+  ApprovalRule,
+  "approverGroupIds" | "defaultApproverId"
+>): ApproversWhoCannotApprove {
+  const [people] = usePeople();
+  return useMemo(() => {
+    const named = new Set(approverGroupIds ?? []);
+    if (defaultApproverId) named.add(defaultApproverId);
+    const inactive: string[] = [];
+    const consoleOperators: string[] = [];
+    for (const person of people) {
+      if (!named.has(person.id) || listedPersonCanApprove(person)) continue;
+      if (person.active === false) inactive.push(person.name);
+      else consoleOperators.push(person.name);
+    }
+    return { inactive, consoleOperators };
+  }, [people, approverGroupIds, defaultApproverId]);
+}
 
 type ApprovalRuleCardProps = {
   rule: ApprovalRule & { approverGroupNames?: string[] };
@@ -47,20 +79,26 @@ const ApprovalRuleCard = memo(
     const navigate = useNavigate();
     const permissions = usePermissions();
     const currencyFormatter = useCurrencyFormatter({ compact: true });
+    const headingId = useId();
     const deleteDisclosure = useDisclosure();
+    const cannotApprove = useApproversWhoCannotApprove(rule);
+    const cannotApproveCount =
+      cannotApprove.inactive.length + cannotApprove.consoleOperators.length;
 
     const documentTypeLabels: Record<ApprovalDocumentType, string> = {
       purchaseOrder: t`Purchase Order`,
       qualityDocument: t`Quality Document`,
       supplier: t`Supplier`,
       changeOrder: t`Change Notice`,
-      projectChangeRequest: t`Project Change Request`
+      projectChangeRequest: t`Project Change Request`,
+      purchaseOrderForceDelete: t`Purchase Order Force Delete`,
+      documentForceDelete: t`Force Delete`
     };
     const documentTypeLabel = documentTypeLabels[documentType];
 
-    const canEdit = permissions.can("update", "settings");
+    const canEdit = permissions.has({ "settings.approvalRules": "Edit" });
     // The delete route needs settings delete; offer it only to those who hold it.
-    const canDelete = permissions.can("delete", "settings");
+    const canDelete = permissions.has({ "settings.approvalRules": "Full" });
 
     const handleEdit = useCallback(() => {
       if (!rule.id) return;
@@ -79,13 +117,16 @@ const ApprovalRuleCard = memo(
 
     return (
       <>
-        <Card className="p-0 border">
+        {/* A rule's own part of the page, named by its heading, which says
+            what it covers ("Purchase Order over $5.00K"). */}
+        <Card className="p-0 border" role="group" aria-labelledby={headingId}>
           <Accordion type="multiple" className="w-full">
             <AccordionItem value={rule.id} className="border-none">
               <div className="relative">
                 <AccordionTrigger className="px-6 py-8 hover:no-underline w-full max-md:px-4 max-md:py-4">
                   <HStack spacing={4} className="flex-1 justify-between pr-12">
                     <Heading
+                      id={headingId}
                       size="h4"
                       as="h3"
                       className="max-md:text-left max-md:min-w-0"
@@ -94,20 +135,56 @@ const ApprovalRuleCard = memo(
                       {approvalDocumentTypesWithAmounts.includes(
                         documentType
                       ) &&
-                        (upperBound != null
-                          ? ` ${currencyFormatter.format(rule.lowerBoundAmount ?? 0)} – ${currencyFormatter.format(upperBound)}`
-                          : ` over ${currencyFormatter.format(rule.lowerBoundAmount ?? 0)}`)}
+                        (upperBound != null ? (
+                          <>
+                            {" "}
+                            <MoneyText
+                              value={rule.lowerBoundAmount ?? 0}
+                              formatter={currencyFormatter}
+                              compact
+                            />
+                            {" – "}
+                            <MoneyText
+                              value={upperBound}
+                              formatter={currencyFormatter}
+                              compact
+                            />
+                          </>
+                        ) : (
+                          <>
+                            {" "}
+                            <Trans>
+                              over{" "}
+                              <MoneyText
+                                value={rule.lowerBoundAmount ?? 0}
+                                formatter={currencyFormatter}
+                                compact
+                              />
+                            </Trans>
+                          </>
+                        ))}
                     </Heading>
-                    <Status
-                      color={rule.enabled ? "green" : "gray"}
-                      className="text-xs font-medium max-md:shrink-0"
-                    >
-                      {rule.enabled ? (
-                        <Trans>Enabled</Trans>
-                      ) : (
-                        <Trans>Disabled</Trans>
+                    <HStack spacing={2} className="max-md:shrink-0">
+                      {cannotApproveCount > 0 && (
+                        <Status color="orange" className="text-xs font-medium">
+                          <Plural
+                            value={cannotApproveCount}
+                            one="# approver cannot approve"
+                            other="# approvers cannot approve"
+                          />
+                        </Status>
                       )}
-                    </Status>
+                      <Status
+                        color={rule.enabled ? "green" : "gray"}
+                        className="text-xs font-medium"
+                      >
+                        {rule.enabled ? (
+                          <Trans>Enabled</Trans>
+                        ) : (
+                          <Trans>Disabled</Trans>
+                        )}
+                      </Status>
+                    </HStack>
                   </HStack>
                 </AccordionTrigger>
                 <div className="absolute right-12 top-1/2 -translate-y-1/2 z-10">
@@ -154,6 +231,7 @@ const ApprovalRuleCard = memo(
                   rule={rule}
                   documentType={documentType}
                   currencyFormatter={currencyFormatter}
+                  cannotApprove={cannotApprove}
                 />
               </AccordionContent>
             </AccordionItem>

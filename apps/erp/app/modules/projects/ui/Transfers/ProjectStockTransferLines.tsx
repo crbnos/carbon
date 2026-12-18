@@ -34,7 +34,7 @@ import {
   Tr,
   VStack
 } from "@carbon/react";
-import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils";
+import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -53,7 +53,9 @@ import {
   StorageUnit,
   Submit
 } from "~/components/Form";
-import { useCurrencyFormatter, usePermissions, useUser } from "~/hooks";
+import Money from "~/components/Money";
+import { usePermissions, useUser, useBaseCurrency } from "~/hooks";
+import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
@@ -131,15 +133,29 @@ type EditingLine = {
   quantity: number;
 };
 
-function LineModal({
-  transfer,
-  initialValues,
-  onClose
-}: {
+type LineModalProps = {
+  open?: boolean;
   transfer: ProjectStockTransfer;
   initialValues: EditingLine;
   onClose: () => void;
-}) {
+};
+
+function LineModal({ open = true, onClose, ...props }: LineModalProps) {
+  return (
+    <Modal open={open} onOpenChange={(open) => !open && onClose()}>
+      <ModalOverlay />
+      <ModalContent>
+        <LineBody onClose={onClose} {...props} />
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function LineBody({
+  transfer,
+  initialValues,
+  onClose
+}: Omit<LineModalProps, "open">) {
   const { t } = useLingui();
   const [items] = useItems();
   const formatQuantity = useQuantityFormatter();
@@ -198,83 +214,76 @@ function LineModal({
     : undefined;
 
   return (
-    <Modal open onOpenChange={(open) => !open && onClose()}>
-      <ModalOverlay />
-      <ModalContent>
-        <ValidatedForm
-          validator={projectStockTransferLineValidator}
-          method="post"
-          action={path.to.projectStockTransferLines(transfer.id)}
-          fetcher={fetcher}
-          defaultValues={initialValues}
-        >
-          <ModalHeader>
-            <ModalTitle>
-              {initialValues.id ? (
-                <Trans>Edit Line</Trans>
-              ) : (
-                <Trans>Add Line</Trans>
-              )}
-            </ModalTitle>
-          </ModalHeader>
-          <ModalBody>
-            <Hidden name="id" />
-            <Hidden name="intent" value="save" />
-            <VStack spacing={4}>
-              <Item
-                name="itemId"
-                label={t`Item`}
-                type="Item"
-                whitelist={stockedItemIds}
-                onChange={(option) => {
-                  setItemId(option?.value ?? null);
-                  setTrackedEntityId(null);
-                }}
-              />
-              <StorageUnit
-                name="storageUnitId"
-                label={t`Storage Unit`}
-                locationId={transfer.locationId}
-                itemId={itemId ?? undefined}
-                isOptional
-                allowCreate={false}
-                onChange={(unit) => setStorageUnitId(unit?.id ?? null)}
-              />
-              {isTracked && (
-                <Select
-                  name="trackedEntityId"
-                  label={
-                    item?.itemTrackingType === "Serial"
-                      ? t`Serial Number`
-                      : t`Batch Number`
-                  }
-                  options={lotOptions}
-                  onChange={(option) =>
-                    setTrackedEntityId(option?.value ?? null)
-                  }
-                />
-              )}
-              <NumberField
-                name="quantity"
-                label={t`Quantity`}
-                minValue={0}
-                formatOptions={INPUT_FORMAT.quantity}
-                step={INPUT_STEP.quantity}
-                helperText={availableText}
-              />
-            </VStack>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" onClick={onClose}>
-              <Trans>Cancel</Trans>
-            </Button>
-            <Submit withBlocker={false}>
-              <Trans>Save</Trans>
-            </Submit>
-          </ModalFooter>
-        </ValidatedForm>
-      </ModalContent>
-    </Modal>
+    <ValidatedForm
+      validator={projectStockTransferLineValidator}
+      method="post"
+      action={path.to.projectStockTransferLines(transfer.id)}
+      fetcher={fetcher}
+      defaultValues={initialValues}
+    >
+      <ModalHeader>
+        <ModalTitle>
+          {initialValues.id ? (
+            <Trans>Edit Line</Trans>
+          ) : (
+            <Trans>Add Line</Trans>
+          )}
+        </ModalTitle>
+      </ModalHeader>
+      <ModalBody>
+        <Hidden name="id" />
+        <Hidden name="intent" value="save" />
+        <VStack spacing={4}>
+          <Item
+            name="itemId"
+            label={t`Item`}
+            type="Item"
+            whitelist={stockedItemIds}
+            onChange={(option) => {
+              setItemId(option?.value ?? null);
+              setTrackedEntityId(null);
+            }}
+          />
+          <StorageUnit
+            name="storageUnitId"
+            label={t`Storage Unit`}
+            locationId={transfer.locationId}
+            itemId={itemId ?? undefined}
+            isOptional
+            allowCreate={false}
+            onChange={(unit) => setStorageUnitId(unit?.id ?? null)}
+          />
+          {isTracked && (
+            <Select
+              name="trackedEntityId"
+              label={
+                item?.itemTrackingType === "Serial"
+                  ? t`Serial Number`
+                  : t`Batch Number`
+              }
+              options={lotOptions}
+              onChange={(option) => setTrackedEntityId(option?.value ?? null)}
+            />
+          )}
+          <NumberField
+            name="quantity"
+            label={t`Quantity`}
+            minValue={0}
+            formatOptions={INPUT_FORMAT.quantity}
+            step={INPUT_STEP.quantity}
+            helperText={availableText}
+          />
+        </VStack>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </Button>
+        <Submit withBlocker={false}>
+          <Trans>Save</Trans>
+        </Submit>
+      </ModalFooter>
+    </ValidatedForm>
   );
 }
 
@@ -296,12 +305,13 @@ export default function ProjectStockTransferLines({
   const permissions = usePermissions();
   const [items] = useItems();
   const formatQuantity = useQuantityFormatter();
-  const formatCost = useCurrencyFormatter({ rate: true });
+  const baseCurrency = useBaseCurrency();
   const deleteFetcher = useFetcher<{}>();
-  const [editing, setEditing] = useState<EditingLine | null>(null);
+  const editing = useDrawerItem<EditingLine>();
 
   const isEditable =
-    transfer.status === "Draft" && permissions.can("update", "projects");
+    transfer.status === "Draft" &&
+    permissions.has({ "projects.projects": "Edit" });
   const isPosted = transfer.status === "Posted";
 
   return (
@@ -322,7 +332,7 @@ export default function ProjectStockTransferLines({
               variant="secondary"
               leftIcon={<LuCirclePlus />}
               isDisabled={!isEditable}
-              onClick={() => setEditing({ itemId: "", quantity: 1 })}
+              onClick={() => editing.open({ itemId: "", quantity: 1 })}
             >
               <Trans>Add Line</Trans>
             </Button>
@@ -386,9 +396,15 @@ export default function ProjectStockTransferLines({
                       </Td>
                       {isPosted && (
                         <Td className="tabular-nums">
-                          {line.unitCost === null
-                            ? ""
-                            : formatCost.format(Number(line.unitCost))}
+                          {line.unitCost === null ? (
+                            ""
+                          ) : (
+                            <Money
+                              value={Number(line.unitCost)}
+                              currency={baseCurrency}
+                              rate
+                            />
+                          )}
                         </Td>
                       )}
                       <Td>
@@ -405,7 +421,7 @@ export default function ProjectStockTransferLines({
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem
                               onClick={() =>
-                                setEditing({
+                                editing.open({
                                   id: line.id,
                                   itemId: line.itemId,
                                   storageUnitId:
@@ -447,11 +463,12 @@ export default function ProjectStockTransferLines({
           )}
         </CardContent>
       </Card>
-      {editing && (
+      {editing.item && (
         <LineModal
+          open={editing.isOpen}
           transfer={transfer}
-          initialValues={editing}
-          onClose={() => setEditing(null)}
+          initialValues={editing.item}
+          onClose={editing.close}
         />
       )}
     </>

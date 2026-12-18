@@ -2,82 +2,81 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ReactElement, ReactNode } from "react";
-import { Children, isValidElement } from "react";
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import { documentValues } from "../../../template";
+import { getDefaultTemplate } from "../../../template";
+import { DEFAULT_DOCUMENT_FORMATS } from "../../../utils/formats";
 import { SAMPLE_JOB_TRAVELER } from "../../jobTraveler.samples";
-import { OperationsBlock } from "./OperationsBlock";
+import JobTravelerPDF from "../../JobTravelerPDF";
+import { printed } from "../../printed-test-fixture";
 
-type Rendered = { texts: string[]; images: number };
-
-/** Every text and image the block draws for one operation. */
-function render(operation: Record<string, unknown>): Rendered {
-  const tree = OperationsBlock({
-    block: { type: "operations", showWorkInstructions: false },
-    data: {
-      values: documentValues(),
+/** What a traveler with one operation prints. */
+const traveler = (operation: Record<string, unknown>, template?: unknown) =>
+  printed(
+    createElement(JobTravelerPDF, {
       ...SAMPLE_JOB_TRAVELER,
-      jobOperations: [{ ...SAMPLE_JOB_TRAVELER.jobOperations[0], ...operation }]
-    }
-  } as never) as ReactElement;
-  const rendered: Rendered = { texts: [], images: 0 };
-  const walk = (node: ReactNode) =>
-    Children.forEach(node, (child) => {
-      if (typeof child === "string" || typeof child === "number") {
-        rendered.texts.push(String(child));
-        return;
-      }
-      if (!isValidElement(child)) return;
-      const props = child.props as { src?: string; children?: ReactNode };
-      if (props.src) rendered.images += 1;
-      walk(props.children);
-    });
-  walk(tree);
-  return rendered;
-}
+      formats: DEFAULT_DOCUMENT_FORMATS,
+      jobOperations: [
+        { ...SAMPLE_JOB_TRAVELER.jobOperations[0], ...operation }
+      ],
+      template
+    } as never)
+  );
+
+/** The default template with "Show QR codes" turned off. */
+const withoutQrCodes = (() => {
+  const template = getDefaultTemplate("jobTraveler");
+  return {
+    ...template,
+    blocks: template.blocks.map((block) =>
+      block.type === "operations" ? { ...block, showQrCodes: false } : block
+    )
+  };
+})();
 
 describe("Job traveler operations", () => {
-  it("print start and complete codes on an operation in no batch", () => {
-    const { texts, images } = render({ jobOperationBatch: null });
-    expect(texts).toEqual(
-      expect.arrayContaining([
-        "Actions",
-        "Setup",
-        "Labor",
-        "Machine",
-        "Complete"
-      ])
+  it("print start and complete codes on an operation in no batch", async () => {
+    const { lines, images } = await traveler({ jobOperationBatch: null });
+    expect(lines).toEqual(
+      expect.arrayContaining(["ACTIONS", "Setup Labor Machine Complete"])
     );
     expect(images).toBe(4);
-  });
+  }, 30000);
 
-  it("print the batch, its notes and one open code on a batched operation", () => {
-    const { texts, images } = render({
-      jobOperationBatch: {
-        readableId: "BAT000012",
-        notes: "Furnace 2, program 7.\nTop rack first."
+  it("print the codes from a template saved before the QR codes switch existed", async () => {
+    const template = getDefaultTemplate("jobTraveler");
+    const { images } = await traveler(
+      { jobOperationBatch: null },
+      {
+        ...template,
+        blocks: template.blocks.map((block) => {
+          if (block.type !== "operations") return block;
+          const { showQrCodes: _, ...saved } = block;
+          return saved;
+        })
       }
-    });
-    expect(texts).toEqual(
-      expect.arrayContaining([
-        "Batch BAT000012",
-        "Open in MES",
-        "Batch Notes",
-        "Furnace 2, program 7.\nTop rack first."
-      ])
     );
-    expect(texts).not.toContain("Actions");
-    expect(texts).not.toContain("Complete");
-    expect(texts).not.toContain("Labor");
-    expect(images).toBe(1);
-  });
+    expect(images).toBe(4);
+  }, 30000);
 
-  it("leave out an empty notes block", () => {
-    const { texts } = render({
-      jobOperationBatch: { readableId: "BAT000012", notes: "  " }
-    });
-    expect(texts).toContain("Batch BAT000012");
-    expect(texts).not.toContain("Batch Notes");
-  });
+  it("print no codes and no Actions row when the template hides QR codes", async () => {
+    const { lines, images } = await traveler(
+      { jobOperationBatch: null },
+      withoutQrCodes
+    );
+    expect(lines).not.toContain("ACTIONS");
+    expect(lines).not.toContain("Setup Labor Machine Complete");
+    expect(images).toBe(0);
+  }, 30000);
+
+  it("keep a batched operation's batch and instruction, without its Open in MES code, when the template hides QR codes", async () => {
+    const { lines, images } = await traveler(
+      { jobOperationBatch: { readableId: "BAT-000112", notes: null } },
+      withoutQrCodes
+    );
+    expect(lines.join(" ")).toContain("BAT-000112");
+    expect(lines.join(" ")).toContain("Start and complete it from the batch");
+    expect(lines.join(" ")).not.toContain("Open in MES");
+    expect(images).toBe(0);
+  }, 30000);
 });

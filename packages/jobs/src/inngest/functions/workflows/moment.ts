@@ -22,15 +22,15 @@ export const workflowMomentFunction = inngest.createFunction(
   {
     id: "workflow-moment",
     retries: 3,
-    idempotency: "event.data.momentId"
+    idempotency: "event.data.momentId",
+    triggers: { event: "carbon/workflow-moment.raised" }
   },
-  { event: "carbon/workflow-moment.raised" },
   async ({ event, step, logger }) => {
     const payload = momentPayloadSchema.parse(event.data);
 
     const match = WORKFLOW_EVENTS[payload.moment]?.match;
     if (!match || !("moment" in match)) {
-      logger.warn(`Unknown workflow moment: ${payload.moment}`);
+      logger.warn("Unknown workflow moment", { moment: payload.moment });
       return { queued: 0, blocked: 0 };
     }
 

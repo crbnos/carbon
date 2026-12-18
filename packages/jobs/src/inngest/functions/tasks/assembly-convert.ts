@@ -6,7 +6,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Json } from "@carbon/database";
 import { toJson } from "@carbon/database/json";
 import { storage } from "@carbon/files";
-import { datetime } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
 import { NonRetriableError } from "inngest";
 import { inngest } from "../../client";
 import {
@@ -53,9 +53,9 @@ export const assemblyConvertFunction = inngest.createFunction(
         { modelUploadId, kind: "convert", statuses: ["Processing"] },
         { status: "Failed", error }
       );
-    }
+    },
+    triggers: { event: "carbon/assembly-convert" }
   },
-  { event: "carbon/assembly-convert" },
   async ({ event, step, logger }) => {
     const { modelUploadId, companyId, userId } = event.data;
 
@@ -128,8 +128,12 @@ export const assemblyConvertFunction = inngest.createFunction(
           if (!info.error && etag) {
             contentHash = `${etag}-${info.data?.size ?? 0}`;
           }
-        } catch {
+        } catch (error) {
           // optimization only
+          logger.warn(
+            "Could not read the source file info; converting without a content hash",
+            { jobId: job.id, companyId, error }
+          );
         }
 
         return {

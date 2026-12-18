@@ -2,27 +2,24 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
-import { redirect } from "@carbon/utils";
+import type { JSONContent } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useLoaderData } from "react-router";
 import invariant from "tiny-invariant";
 import {
   getBalloons,
-  getInspection,
   getInspectionDocument,
-  getInspectionGauges,
+  getInspectionDocumentParameters,
   getInspectionIssues,
-  getInspectionMeasurements,
-  getInspectionSamplingPlans,
-  getInspectionTrackedEntities,
-  getIssueTypesList,
-  getRecentInspectionGauges,
-  reconcileInspectionSamplingPlans
+  getManualInspectionTrackedEntities,
+  getRecentInspectionGauges
 } from "~/modules/quality/quality.service";
 import type {
   InspectionGauge,
@@ -35,7 +32,6 @@ import type {
   IssueTypeListItem
 } from "~/modules/quality/types";
 import InspectionView from "~/modules/quality/ui/Inspections/InspectionView";
-import { getCompanySettings } from "~/modules/settings/settings.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { detailBreadcrumb, type Handle } from "~/utils/handle";
 import { recordMeta } from "~/utils/meta";
@@ -49,25 +45,27 @@ export const handle: Handle = {
   breadcrumb: detailBreadcrumb(
     { breadcrumb: msg`Inspections`, to: path.to.inspections },
     (data) => data?.inspection?.inspectionId
-  ),
-  module: "quality"
+  )
 };
 
 export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.inspection?.inspectionId, "Inspection");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await requirePermissions(request, {
-    view: "quality",
-    role: "employee"
+  const { client, companyId, userId, api } = await authorize(request, {
+    "quality.inspections": "View"
   });
   const { id } = params;
   invariant(id, "id is required");
 
   const [inspection, settings, issueTypes] = await Promise.all([
-    getInspection(client, id),
-    getCompanySettings(client, companyId),
-    getIssueTypesList(client, companyId)
+    // Before the lot is read: its embed carries the samples this adds.
+    api.quality
+      .prepareInspection({ id })
+      .then(() => api.quality.getInspection({ id }))
+      .then(dataOrThrow),
+    api.settings.getCompanySettings({}),
+    api.quality.getIssueTypesList({})
   ]);
 
   if (inspection.error || !inspection.data) {
@@ -92,12 +90,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     throw redirect(path.to.inspections);
   }
 
-  // The lot references its inspection document live — resolve per-lot plan
-  // rows for any features added to the document after receipt.
-  if (insp.inspectionDocumentId) {
-    await reconcileInspectionSamplingPlans(getDatabaseClient(), id, companyId);
-  }
-
   const isReceiptSource = insp.sourceDocument === "Receipt";
   const serviceRole = getCarbonServiceRole();
   const [
@@ -109,22 +101,30 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     document,
     balloons,
     receipt,
-    issues
+    issues,
+    parameters
   ] = await Promise.all([
-    getInspectionSamplingPlans(client, id, companyId),
-    getInspectionMeasurements(client, id, companyId),
-    getInspectionGauges(client, companyId, id),
+    api.quality.getInspectionSamplingPlans({ inspectionId: id }),
+    api.quality.getInspectionMeasurements({ inspectionId: id }),
+    api.quality.getInspectionGauges({ inspectionId: id }),
     getRecentInspectionGauges(getDatabaseClient(), {
       inspectionId: id,
       companyId
     }),
     isReceiptSource && insp.sourceDocumentLineId
-      ? getInspectionTrackedEntities(
-          client,
-          insp.sourceDocumentLineId,
-          companyId
-        )
-      : Promise.resolve({ data: null, error: null }),
+      ? api.quality.getInspectionTrackedEntities({
+          receiptLineId: insp.sourceDocumentLineId
+        })
+      : insp.sourceDocument === "Manual"
+        ? getManualInspectionTrackedEntities(client, id, companyId).then(
+            (result) => ({
+              data: (result.data ?? [])
+                .map((row) => row.trackedEntity)
+                .filter(Boolean),
+              error: result.error
+            })
+          )
+        : Promise.resolve({ data: null, error: null }),
     insp.inspectionDocumentId
       ? getInspectionDocument(serviceRole, insp.inspectionDocumentId, companyId)
       : Promise.resolve({ data: null, error: null }),
@@ -140,13 +140,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           .eq("id", insp.sourceDocumentId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    getInspectionIssues(client, id, companyId)
+    getInspectionIssues(client, id, companyId),
+    insp.inspectionDocumentId
+      ? getInspectionDocumentParameters(
+          serviceRole,
+          insp.inspectionDocumentId,
+          companyId
+        )
+      : Promise.resolve({ data: null, error: null })
   ]);
 
   const doc = document.data as {
     name?: string | null;
     content?: { pdfUrl?: string | null };
     model?: { modelUploadId: string; modelPath: string | null } | null;
+    workInstruction?: JSONContent | null;
   } | null;
 
   return data({
@@ -174,6 +182,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       regionHeight: Number(b.regionHeight ?? 0)
     })),
     documentName: doc?.name ?? null,
+    parameters: parameters.data ?? [],
+    workInstruction: doc?.workInstruction ?? null,
     pdfUrl: doc?.content?.pdfUrl ?? null,
     model: doc?.model ?? null,
     lotEntities: (lotEntities.data ?? []) as InspectionTrackedEntity[],
@@ -206,6 +216,8 @@ export default function InspectionExecutionRoute() {
       recentGaugeIds={loaderData.recentGaugeIds}
       balloons={loaderData.balloons}
       documentName={loaderData.documentName}
+      parameters={loaderData.parameters}
+      workInstruction={loaderData.workInstruction as JSONContent | null}
       pdfUrl={loaderData.pdfUrl}
       model={loaderData.model}
       lotEntities={loaderData.lotEntities as InspectionTrackedEntity[]}

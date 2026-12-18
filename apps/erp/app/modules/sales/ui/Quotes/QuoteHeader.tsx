@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { quoteStatus } from "@carbon/database/lifecycle";
 import { getQuoteDisplayId } from "@carbon/documents/utils";
 import {
   Button,
@@ -57,6 +58,8 @@ import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { useCompanySettings } from "~/hooks/useCompanySettings";
+import { quoteToSalesOrderPermission } from "~/modules/shared/shared.utils";
 import { path } from "~/utils/path";
 import { isQuoteLocked } from "../../sales.models";
 import type {
@@ -96,6 +99,10 @@ const QuoteHeader = () => {
   const finalizeModal = useDisclosure();
   const convertToOrderModal = useDisclosure();
   const shareModal = useDisclosure();
+  // With Digital Quotes off the share link opens nothing, so it is not offered.
+  const externalLinkId = useCompanySettings()?.digitalQuoteEnabled
+    ? routeData?.quote.externalLinkId
+    : null;
   const createRevisionModal = useDisclosure();
   const deleteQuoteModal = useDisclosure();
   const [asRevision, setAsRevision] = useState(false);
@@ -121,11 +128,15 @@ const QuoteHeader = () => {
     routeData?.quote?.status === "Sent" ? "secondary" : "overflow";
   const isExpired = routeData?.quote?.status === "Expired";
   const { isPhone } = useViewport();
+  const nextStatuses: readonly NonNullable<Quotation["status"]>[] = routeData
+    ?.quote?.status
+    ? quoteStatus.next(routeData.quote.status)
+    : [];
   const isReopenDisabled =
-    isDraft ||
+    !nextStatuses.includes("Draft") ||
     (routeData?.opportunity?.salesOrders.length ?? 0) > 0 ||
     statusFetcher.state !== "idle" ||
-    !permissions.can("update", "sales");
+    !permissions.has({ "sales.quotes": "Edit" });
   const reopen = () => {
     statusFetcher.submit(
       { status: "Draft" },
@@ -165,7 +176,7 @@ const QuoteHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.can("delete", "sales") ||
+          !permissions.has({ "sales.quotes": "Full" }) ||
           !permissions.is("employee") ||
           isQuoteLocked(routeData?.quote?.status)
         }
@@ -205,8 +216,7 @@ const QuoteHeader = () => {
         onToggleProperties={toggleProperties}
         actions={
           <>
-            {routeData?.quote.externalLinkId &&
-            routeData?.quote.status === "Sent" ? (
+            {externalLinkId && routeData?.quote.status === "Sent" ? (
               <RecordAction slot="overflow">
                 <Button
                   onClick={shareModal.onOpen}
@@ -229,13 +239,11 @@ const QuoteHeader = () => {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
-                    {routeData?.quote.externalLinkId && (
+                    {externalLinkId && (
                       <DropdownMenuItem asChild>
                         <a
                           target="_blank"
-                          href={path.to.externalQuote(
-                            routeData.quote.externalLinkId
-                          )}
+                          href={path.to.externalQuote(externalLinkId)}
                           rel="noreferrer"
                         >
                           <DropdownMenuIcon icon={<LuExternalLink />} />
@@ -268,7 +276,7 @@ const QuoteHeader = () => {
                 onClick={finalizeModal.onOpen}
                 isDisabled={
                   routeData?.quote?.status !== "Draft" ||
-                  !permissions.can("update", "sales") ||
+                  !permissions.has({ "sales.quotes": "Edit" }) ||
                   !eligibleLines?.length
                 }
                 variant={isDraft ? "primary" : "secondary"}
@@ -282,7 +290,7 @@ const QuoteHeader = () => {
               <Button
                 isDisabled={
                   routeData?.quote?.status !== "Sent" ||
-                  !permissions.can("update", "sales")
+                  !permissions.has(quoteToSalesOrderPermission)
                 }
                 leftIcon={<LuTrophy />}
                 variant={isWinnable ? "primary" : "secondary"}
@@ -302,7 +310,7 @@ const QuoteHeader = () => {
                   isDisabled={
                     routeData?.quote?.status !== "Sent" ||
                     statusFetcher.state !== "idle" ||
-                    !permissions.can("update", "sales")
+                    !permissions.has({ "sales.quotes": "Edit" })
                   }
                   isLoading={
                     statusFetcher.state !== "idle" &&
@@ -331,7 +339,7 @@ const QuoteHeader = () => {
                   <Button
                     isDisabled={
                       statusFetcher.state !== "idle" ||
-                      !permissions.can("update", "sales")
+                      !permissions.has({ "sales.quotes": "Edit" })
                     }
                     isLoading={
                       statusFetcher.state !== "idle" &&
@@ -367,29 +375,26 @@ const QuoteHeader = () => {
           </>
         }
       />
-      {finalizeModal.isOpen && (
-        <QuoteFinalizeModal
-          quote={routeData?.quote}
-          shipment={routeData?.shipment ?? null}
-          onClose={finalizeModal.onClose}
-          // @ts-expect-error TS2339 - TODO: fix type
-          defaultCc={routeData?.defaultCc ?? []}
-        />
-      )}
-      {createRevisionModal.isOpen && (
-        <CreateRevisionModal
-          quote={routeData?.quote}
-          asRevision={asRevision}
-          onClose={createRevisionModal.onClose}
-        />
-      )}
-      {shareModal.isOpen && (
-        <ShareQuoteModal
-          id={quoteId}
-          externalLinkId={routeData?.quote.externalLinkId ?? undefined}
-          onClose={shareModal.onClose}
-        />
-      )}
+      <QuoteFinalizeModal
+        open={finalizeModal.isOpen}
+        quote={routeData?.quote}
+        shipment={routeData?.shipment ?? null}
+        onClose={finalizeModal.onClose}
+        // @ts-expect-error TS2339 - TODO: fix type
+        defaultCc={routeData?.defaultCc ?? []}
+      />
+      <CreateRevisionModal
+        open={createRevisionModal.isOpen}
+        quote={routeData?.quote}
+        asRevision={asRevision}
+        onClose={createRevisionModal.onClose}
+      />
+      <ShareQuoteModal
+        open={shareModal.isOpen}
+        id={quoteId}
+        externalLinkId={routeData?.quote.externalLinkId ?? undefined}
+        onClose={shareModal.onClose}
+      />
       {/* we use isOpen so we don't lose state */}
       <QuoteToOrderDrawer
         isOpen={convertToOrderModal.isOpen}
@@ -398,22 +403,20 @@ const QuoteHeader = () => {
         lines={eligibleLines ?? []}
         pricing={routeData?.prices ?? []}
       />
-      {deleteQuoteModal.isOpen && (
-        <ConfirmDelete
-          action={path.to.deleteQuote(quoteId)}
-          isOpen={deleteQuoteModal.isOpen}
-          name={getQuoteDisplayId(routeData?.quote)}
-          text={t`Are you sure you want to delete ${getQuoteDisplayId(
-            routeData?.quote
-          )}? This cannot be undone.`}
-          onCancel={() => {
-            deleteQuoteModal.onClose();
-          }}
-          onSubmit={() => {
-            deleteQuoteModal.onClose();
-          }}
-        />
-      )}
+      <ConfirmDelete
+        action={path.to.deleteQuote(quoteId)}
+        isOpen={deleteQuoteModal.isOpen}
+        name={getQuoteDisplayId(routeData?.quote)}
+        text={t`Are you sure you want to delete ${getQuoteDisplayId(
+          routeData?.quote
+        )}? This cannot be undone.`}
+        onCancel={() => {
+          deleteQuoteModal.onClose();
+        }}
+        onSubmit={() => {
+          deleteQuoteModal.onClose();
+        }}
+      />
       {auditLogDrawer}
       {documentEdit.modal}
     </>
@@ -423,11 +426,36 @@ const QuoteHeader = () => {
 export default QuoteHeader;
 
 function CreateRevisionModal({
+  open,
   quote,
   asRevision,
   onClose
 }: {
+  open: boolean;
   quote?: Quotation;
+  asRevision: boolean;
+  onClose: () => void;
+}) {
+  if (!quote) return null;
+  return (
+    <Modal open={open} onOpenChange={onClose}>
+      <ModalContent>
+        <CreateRevisionBody
+          quote={quote}
+          asRevision={asRevision}
+          onClose={onClose}
+        />
+      </ModalContent>
+    </Modal>
+  );
+}
+
+function CreateRevisionBody({
+  quote,
+  asRevision,
+  onClose
+}: {
+  quote: Quotation;
   asRevision: boolean;
   onClose: () => void;
 }) {
@@ -438,7 +466,6 @@ function CreateRevisionModal({
     | { success: true; data: { newQuoteId: string } }
   >();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: suppressed due to migration
   useEffect(() => {
     if (fetcher.data?.success === false) {
       toastError(fetcher.data.message, fetcher.data);
@@ -452,91 +479,91 @@ function CreateRevisionModal({
       );
       setNewQuoteId(fetcher.data?.data.newQuoteId ?? null);
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- suppressed due to migration
   }, [fetcher.data?.success, t]);
 
-  if (!quote) return null;
   return (
-    <Modal open onOpenChange={onClose}>
-      <ModalContent>
-        <ModalHeader>
-          <ModalTitle>
-            {asRevision ? (
-              <Trans>Create Quote Revision</Trans>
-            ) : (
-              <Trans>Copy Quote</Trans>
-            )}
-          </ModalTitle>
-          <ModalDescription>
-            {asRevision ? (
-              <Trans>The quote will be copied with a revision suffix</Trans>
-            ) : (
-              <Trans>Create a quote with a new quote ID</Trans>
-            )}
-          </ModalDescription>
-        </ModalHeader>
-        {newQuoteId ? (
-          <>
-            <ModalBody>
-              <div className="flex flex-col items-center justify-center py-8">
-                <div>
-                  <LuCheck className="w-16 h-16 text-green-500" />
-                </div>
-                <h2 className="animate-fade-in">
-                  <Trans>The quote has been created</Trans>
-                </h2>
+    <>
+      <ModalHeader>
+        <ModalTitle>
+          {asRevision ? (
+            <Trans>Create Quote Revision</Trans>
+          ) : (
+            <Trans>Copy Quote</Trans>
+          )}
+        </ModalTitle>
+        <ModalDescription>
+          {asRevision ? (
+            <Trans>The quote will be copied with a revision suffix</Trans>
+          ) : (
+            <Trans>Create a quote with a new quote ID</Trans>
+          )}
+        </ModalDescription>
+      </ModalHeader>
+      {newQuoteId ? (
+        <>
+          <ModalBody>
+            <div className="flex flex-col items-center justify-center py-8">
+              <div>
+                <LuCheck className="w-16 h-16 text-green-500" />
               </div>
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="secondary" onClick={onClose}>
-                <Trans>Cancel</Trans>
-              </Button>
-              <Button asChild>
-                <Link to={path.to.quoteDetails(newQuoteId)}>
-                  <Trans>Open</Trans>
-                </Link>
-              </Button>
-            </ModalFooter>
-          </>
-        ) : (
+              <h2 className="animate-fade-in">
+                <Trans>The quote has been created</Trans>
+              </h2>
+            </div>
+          </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={onClose}>
               <Trans>Cancel</Trans>
             </Button>
-            <fetcher.Form
-              method="post"
-              action={path.to.quoteDuplicate(quote.id!)}
-            >
-              <input type="hidden" name="quoteId" value={quote?.id ?? ""} />
-              <input
-                type="hidden"
-                name="asRevision"
-                value={asRevision ? "true" : "false"}
-              />
-              <Button
-                isLoading={fetcher.state !== "idle"}
-                isDisabled={fetcher.state !== "idle"}
-                variant="primary"
-                type="submit"
-              >
-                {asRevision ? (
-                  <Trans>Create Revision</Trans>
-                ) : (
-                  <Trans>Copy Quote</Trans>
-                )}
-              </Button>
-            </fetcher.Form>
+            <Button asChild>
+              <Link to={path.to.quoteDetails(newQuoteId)}>
+                <Trans>Open</Trans>
+              </Link>
+            </Button>
           </ModalFooter>
-        )}
-      </ModalContent>
-    </Modal>
+        </>
+      ) : (
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <fetcher.Form
+            method="post"
+            action={path.to.quoteDuplicate(quote.id!)}
+          >
+            <input type="hidden" name="quoteId" value={quote?.id ?? ""} />
+            <input
+              type="hidden"
+              name="asRevision"
+              value={asRevision ? "true" : "false"}
+            />
+            <Button
+              isLoading={fetcher.state !== "idle"}
+              isDisabled={fetcher.state !== "idle"}
+              variant="primary"
+              type="submit"
+            >
+              {asRevision ? (
+                <Trans>Create Revision</Trans>
+              ) : (
+                <Trans>Copy Quote</Trans>
+              )}
+            </Button>
+          </fetcher.Form>
+        </ModalFooter>
+      )}
+    </>
   );
 }
 
 function ShareQuoteModal({
+  open,
   id,
   externalLinkId,
   onClose
 }: {
+  open: boolean;
   id?: string;
   externalLinkId?: string;
   onClose: () => void;
@@ -550,7 +577,7 @@ function ShareQuoteModal({
   )}`;
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) {
           onClose();

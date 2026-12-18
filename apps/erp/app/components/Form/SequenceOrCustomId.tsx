@@ -16,6 +16,7 @@ import {
   Input,
   LabelWithHelp
 } from "@carbon/react";
+import { getTestId } from "@carbon/testing";
 import { useLingui } from "@lingui/react/macro";
 import { forwardRef, useState } from "react";
 import { LuToggleLeft, LuToggleRight } from "react-icons/lu";
@@ -58,7 +59,7 @@ const SequenceOrCustomId = forwardRef<
     const resolvedIsOptional = isOptional ?? fieldIsOptional ?? false;
 
     return (
-      <FormControl isInvalid={!!error}>
+      <FormControl data-testid={getTestId("field", name)} isInvalid={!!error}>
         {label && (
           <FormLabel htmlFor={name} isOptional={resolvedIsOptional}>
             <LabelWithHelp termId={termId}>{label}</LabelWithHelp>

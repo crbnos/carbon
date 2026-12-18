@@ -20,9 +20,9 @@ export const workflowSchedulerFunction = inngest.createFunction(
     retries: 3,
     // Never two wakes at once. Combined with the Redis chain token, a duplicate chain
     // converges back to one instead of multiplying.
-    singleton: { mode: "skip" }
+    singleton: { mode: "skip" },
+    triggers: { event: "carbon/workflow-scheduler.wake" }
   },
-  { event: "carbon/workflow-scheduler.wake" },
   async ({ event, step, logger }) => {
     const owns = await step.run("own-chain", () =>
       ownsChain(event.data.bookedFor ?? null)
@@ -79,8 +79,11 @@ export const workflowSchedulerFunction = inngest.createFunction(
 
 /** The only static timer we own. It does nothing but revive a chain that has gone quiet. */
 export const workflowSchedulerBackstopFunction = inngest.createFunction(
-  { id: "workflows-scheduler-backstop", retries: 2 },
-  { cron: "0 * * * *" },
+  {
+    id: "workflows-scheduler-backstop",
+    retries: 2,
+    triggers: { cron: "0 * * * *" }
+  },
   async ({ step, logger }) => {
     const stale = await step.run("check-chain", () => chainIsStale(new Date()));
     if (!stale) return { revived: false };

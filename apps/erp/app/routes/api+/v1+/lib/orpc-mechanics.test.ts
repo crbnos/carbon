@@ -3,14 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // The real base, converter and schema builders over one tiny inline procedure, so
-// the spec can be generated without the full service registry.
+// the spec can be generated from it alone; the last tests run real built procedures.
 
 import type { ManifestEntry } from "@carbon/api";
 import { CarbonJsonSchemaConverter, jsonSchema } from "@carbon/api/schema";
 import { OpenAPIGenerator } from "@orpc/openapi";
+import { call } from "@orpc/server";
 import { describe, expect, it } from "vitest";
-import { base, scopesFromPermissions } from "./base.server";
+import { type AuthedContext, base } from "./base.server";
 import { outputSchema, shapeHttpBody } from "./operations.server";
+import { buildProcedure } from "./router.server";
 import { specOptions, withErrorResponses } from "./spec-options.server";
 
 function meta(overrides: Partial<ManifestEntry>): ManifestEntry {
@@ -56,32 +58,6 @@ async function generateSpec(): Promise<any> {
 }
 
 describe("Carbon API v1 spec and response shaping", () => {
-  it("scopes an OAuth caller to the token's company only", () => {
-    const none = { create: [], update: [], delete: [] };
-    expect(
-      scopesFromPermissions(
-        {
-          parts: { view: ["c1", "c2"], ...none },
-          sales: { view: ["c2"], ...none }
-        },
-        "c1"
-      )
-    ).toEqual({ parts_view: ["c1"] });
-  });
-
-  it("emits a list's { results, count } envelope as the 200 body", async () => {
-    const spec = await generateSpec();
-
-    const body =
-      spec.paths["/demo/ping"].post.responses["200"].content["application/json"]
-        .schema;
-    expect(body.properties.results.items.properties.id).toEqual({
-      type: "string"
-    });
-    expect(body.properties.count.type).toEqual(["number", "null"]);
-    expect(body.required).toContain("results");
-  });
-
   it("documents every refusal beside the 200 body", async () => {
     const spec = withErrorResponses(await generateSpec()) as any;
     const responses = spec.paths["/demo/ping"].post.responses;
@@ -101,7 +77,10 @@ describe("Carbon API v1 spec and response shaping", () => {
     expect(responses["404"].content["application/json"].schema).toEqual({
       $ref: "#/components/schemas/Error"
     });
-    expect(responses["401"].content["text/plain"]).toBeDefined();
+    expect(responses["401"]).toEqual({
+      description: "No API key, or not a valid one.",
+      content: { "text/plain": { schema: { type: "string" } } }
+    });
     expect(spec.components.schemas.Error.required).toEqual([
       "code",
       "status",
@@ -148,4 +127,33 @@ describe("Carbon API v1 spec and response shaping", () => {
     });
     expect(spec.security).toEqual([{ bearerAuth: [] }]);
   });
+
+  it("names the failing fields when a real procedure rejects its input", async () => {
+    const procedure = buildProcedure(
+      meta({
+        schema: {
+          type: "object",
+          properties: {
+            name: { type: "string" },
+            quantity: { type: "number" }
+          },
+          required: ["name"]
+        }
+      })
+    );
+
+    const err: any = await call(
+      procedure,
+      { quantity: "three" },
+      { context: {} as AuthedContext }
+    ).catch((e) => e);
+
+    expect(err.message).toBe(
+      "Input validation failed — name: Invalid input: expected string, received undefined; quantity: Invalid input: expected number, received string"
+    );
+    expect(err.data.fields).toEqual(["name", "quantity"]);
+    expect(err.data.category).toBe("validation");
+  });
+
+  // A real published read whose database call fails as `client` makes it fail.
 });

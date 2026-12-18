@@ -23,16 +23,19 @@ import type {
   getSupplierQuoteLines,
   getSupplierQuotes,
   getSupplierReportContacts,
+  getSupplierStages,
   getSuppliers,
   getSupplierTypes
 } from "./purchasing.service";
 
 export type PurchaseOrderAttachment = FileObject; // TODO: remove
 
-// The `X`/`XListItem` pairs below are deliberately separate: `X` is the full
-// view row that detail screens read, `XListItem` is exactly what the list
-// query selects. Defining `X` from the list getter is what broke ~250 call
-// sites when the list selects were narrowed.
+/**
+ * The `X`/`XListItem` pairs below are deliberately separate: `X` is the full
+ * view row that detail screens read, `XListItem` is exactly what the list
+ * query selects. Defining `X` from the list getter is what broke ~250 call
+ * sites when the list selects were narrowed.
+ */
 export type PurchaseOrder =
   Database["public"]["Views"]["purchaseOrders"]["Row"];
 
@@ -151,6 +154,10 @@ export type SupplierQuoteLine = NonNullable<
 
 export type SupplierQuoteLinePrice = NonNullable<
   Awaited<ReturnType<typeof getSupplierQuoteLinePricesByQuoteId>>["data"]
+>[number];
+
+export type SupplierStage = NonNullable<
+  Awaited<ReturnType<typeof getSupplierStages>>["data"]
 >[number];
 
 export type SupplierType = NonNullable<

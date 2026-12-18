@@ -3,28 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getDatabaseErrorMessage, redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { getDatabaseErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  deleteIssueType,
-  getIssueType
-} from "~/modules/quality/quality.service";
+import { deleteIssueType } from "~/modules/quality/quality.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "quality",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "quality.issueTypes": "View" });
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  const nonConformanceType = await getIssueType(client, id);
+  const nonConformanceType = await api.quality.getIssueType({
+    nonConformanceTypeId: id
+  });
   if (nonConformanceType.error) {
     throw redirect(
       `${path.to.issueTypes}?${getParams(request)}`,
@@ -39,9 +37,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "quality"
-  });
+  const { client } = await authorize(request, { "quality.issueTypes": "Full" });
 
   const { id } = params;
   if (!id) {
@@ -74,19 +70,19 @@ export async function action({ request, params }: ActionFunctionArgs) {
 export default function DeleteIssueTypesRoute() {
   const { id } = useParams();
   const { nonConformanceType } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.issueTypes);
   const { t } = useLingui();
 
   if (!nonConformanceType) return null;
   if (!id) throw notFound("id not found");
 
-  const onCancel = () => navigate(path.to.issueTypes);
   return (
     <ConfirmDelete
       action={path.to.deleteIssueType(id)}
       name={nonConformanceType.name}
       text={t`Are you sure you want to delete the issue type: ${nonConformanceType.name}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

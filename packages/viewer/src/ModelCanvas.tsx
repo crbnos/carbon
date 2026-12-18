@@ -15,7 +15,7 @@ import {
 } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { AssemblyViewer } from "./AssemblyViewer";
-import { PmiLayer } from "./PmiLayer";
+import { disposeObject } from "./dispose";
 import {
   type PmiBounds,
   type PmiDisplayUnit,
@@ -24,6 +24,7 @@ import {
   pmiViewBounds,
   visibleItemIds
 } from "./pmi";
+import { PmiLayer } from "./PmiLayer";
 import { useAssembly } from "./useAssembly";
 import { cn } from "./utils";
 
@@ -219,17 +220,19 @@ function useLoadedObject(
     error: string | null;
   }>({ scene: null, isLoading: Boolean(loadObject), error: null });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey re-runs the load on retry without being read inside
   useEffect(() => {
     if (!loadObject) {
       setState({ scene: null, isLoading: false, error: null });
       return;
     }
     let cancelled = false;
+    let loaded: Object3D | null = null;
     setState({ scene: null, isLoading: true, error: null });
     loadObject().then(
       (scene) => {
-        if (!cancelled) setState({ scene, isLoading: false, error: null });
+        if (cancelled) return disposeObject(scene);
+        loaded = scene;
+        setState({ scene, isLoading: false, error: null });
       },
       (e: unknown) => {
         if (!cancelled) {
@@ -243,6 +246,7 @@ function useLoadedObject(
     );
     return () => {
       cancelled = true;
+      if (loaded) disposeObject(loaded);
     };
   }, [loadObject, reloadKey]);
 

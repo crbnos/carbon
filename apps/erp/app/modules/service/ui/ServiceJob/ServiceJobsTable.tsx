@@ -131,18 +131,8 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
         id: "serial",
         header: t`Asset`,
         enableSorting: false,
-        accessorFn: (row) => row.customerAsset?.trackedEntity?.readableId ?? "",
-        cell: ({ row }) => {
-          const asset = row.original.customerAsset;
-          if (!asset) return null;
-          return (
-            <Hyperlink to={path.to.customerAsset(asset.id)}>
-              <span className="whitespace-nowrap">
-                {asset.trackedEntity?.readableId}
-              </span>
-            </Hyperlink>
-          );
-        },
+        accessorFn: (row) => row.trackedEntity?.readableId ?? "",
+        cell: ({ row }) => <ServiceJobSerial job={row.original} />,
         meta: {
           icon: <LuServer />
         }
@@ -251,7 +241,7 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
         priority: false
       }}
       primaryAction={
-        permissions.can("create", "service") && (
+        permissions.has({ "service.jobs": "Create" }) && (
           <New
             label={t`Job`}
             to={`${path.to.newServiceJob}?${params.toString()}`}
@@ -268,3 +258,27 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
 
 ServiceJobsTable.displayName = "ServiceJobsTable";
 export default ServiceJobsTable;
+
+/**
+ * A job's serial, linked to the unit it is on: the customer asset, else the
+ * rental agreement. The rental line embed is empty without rental agreement
+ * access, so the serial then shows unlinked.
+ */
+function ServiceJobSerial({
+  job
+}: {
+  job: Pick<
+    ServiceJob,
+    "trackedEntity" | "customerAsset" | "rentalAgreementLine"
+  >;
+}) {
+  const serial = (
+    <span className="whitespace-nowrap">{job.trackedEntity?.readableId}</span>
+  );
+  const to = job.customerAsset
+    ? path.to.customerAsset(job.customerAsset.id)
+    : job.rentalAgreementLine
+      ? path.to.rentalAgreement(job.rentalAgreementLine.rentalAgreementId)
+      : null;
+  return to ? <Hyperlink to={to}>{serial}</Hyperlink> : serial;
+}

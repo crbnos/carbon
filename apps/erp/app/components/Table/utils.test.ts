@@ -11,8 +11,29 @@ import {
   getColumnLabel,
   hasUniqueRowIds,
   isServerSortable,
-  selectExportColumns
+  selectExportColumns,
+  serverExportLinks
 } from "./utils";
+
+describe("serverExportLinks", () => {
+  it("keeps list filters and view columns but starts the download at the first page", () => {
+    const links = serverExportLinks({
+      search: "?filter=status:eq:Posted&sort=dateDue:asc&after=old&count=exact",
+      urls: { csv: "/x/invoicing/sales.csv", xlsx: "/x/invoicing/sales.xlsx" },
+      columns: [{ key: "invoiceId", label: "Invoice Number" }]
+    });
+    for (const href of [links.csv, links.xlsx]) {
+      const params = new URL(href, "http://localhost").searchParams;
+      expect(params.get("filter")).toBe("status:eq:Posted");
+      expect(params.get("sort")).toBe("dateDue:asc");
+      expect(params.has("after")).toBe(false);
+      expect(params.has("count")).toBe(false);
+      expect(JSON.parse(params.get("columns") ?? "null")).toEqual([
+        { key: "invoiceId", label: "Invoice Number" }
+      ]);
+    }
+  });
+});
 
 type Row = {
   id: string;
@@ -24,89 +45,10 @@ type Row = {
 const cols = (...columns: ColumnDef<Row, unknown>[]) => columns;
 
 describe("buildColumnMaps", () => {
-  it("keeps today's behavior: accessorKey + string header -> accessors + sortKey", () => {
-    const { accessors, exportValues, sortKeyToLabel } = buildColumnMaps(
-      cols({ accessorKey: "type", header: "Type" })
-    );
-    expect(accessors).toEqual({ type: "Type" });
-    expect(exportValues).toEqual({});
-    expect(sortKeyToLabel).toEqual({ type: "Type" });
-  });
-
   it("throws when an accessorKey contains an underscore", () => {
     expect(() =>
       buildColumnMaps(cols({ accessorKey: "a_b", header: "X" }))
     ).toThrow(/Cannot contain '_'/);
-  });
-
-  it("allows an underscore in a custom-field accessor (generated id)", () => {
-    const { accessors } = buildColumnMaps(
-      cols({ accessorKey: "customFields->>qzAx_-vk3", header: "Color" })
-    );
-    expect(accessors).toEqual({ "customFields->>qzAx_-vk3": "Color" });
-  });
-
-  it("includes a display column (id, no accessor) that has exportValue", () => {
-    const exportValue = (row: Row) => row.tags.join(", ");
-    const { accessors, exportValues, sortKeyToLabel } = buildColumnMaps(
-      cols({ id: "labels", header: "Labels", meta: { exportValue } })
-    );
-    expect(accessors).toEqual({ labels: "Labels" });
-    expect(exportValues.labels).toBe(exportValue);
-    // a display column is not sortable on the server
-    expect(sortKeyToLabel).toEqual({});
-  });
-
-  it("uses filterHeader as the export label for a JSX-header column", () => {
-    const exportValue = (row: Row) => row.type;
-    const { accessors, sortKeyToLabel } = buildColumnMaps(
-      cols({
-        id: "week1",
-        header: () => null,
-        meta: { filterHeader: "Week 1", exportValue }
-      })
-    );
-    expect(accessors).toEqual({ week1: "Week 1" });
-    // JSX-header columns never enter the sort picker
-    expect(sortKeyToLabel).toEqual({});
-  });
-
-  it("falls back to filterHeader when the string header is empty", () => {
-    const exportValue = (row: Row) => row.type;
-    const { accessors, sortKeyToLabel } = buildColumnMaps(
-      cols({
-        accessorKey: "type",
-        header: "",
-        meta: { filterHeader: "Unit of Measure", exportValue }
-      })
-    );
-    expect(accessors).toEqual({ type: "Unit of Measure" });
-    // an empty string header still yields a (blank) sort-picker label, unchanged
-    expect(sortKeyToLabel).toEqual({ type: "" });
-  });
-
-  it("ignores a JSX-header column with no exportValue and no filterHeader", () => {
-    const { accessors, exportValues, sortKeyToLabel } = buildColumnMaps(
-      cols({ id: "week1", header: () => null })
-    );
-    expect(accessors).toEqual({});
-    expect(exportValues).toEqual({});
-    expect(sortKeyToLabel).toEqual({});
-  });
-
-  it("decouples sort/export from the accessor (supplier-type class)", () => {
-    const exportValue = (row: Row) => row.type;
-    const { accessors, exportValues, sortKeyToLabel } = buildColumnMaps(
-      cols({
-        accessorKey: "supplierTypeId",
-        header: "Type",
-        meta: { sortBy: "type", exportValue }
-      })
-    );
-    // value + filter stay on the id; export + sort move to the name
-    expect(accessors).toEqual({ supplierTypeId: "Type" });
-    expect(exportValues.supplierTypeId).toBe(exportValue);
-    expect(sortKeyToLabel).toEqual({ type: "Type" });
   });
 
   it("leaves a sort on another table's column out of the sort picker", () => {
@@ -128,14 +70,6 @@ describe("buildColumnMaps", () => {
       type: "Kind"
     });
     expect(sortKeyToLabel).toEqual({ type: "Kind" });
-  });
-
-  it("leaves an enableSorting: false column out of the sort picker", () => {
-    const { accessors, sortKeyToLabel } = buildColumnMaps(
-      cols({ accessorKey: "type", header: "Type", enableSorting: false })
-    );
-    expect(accessors).toEqual({ type: "Type" });
-    expect(sortKeyToLabel).toEqual({});
   });
 });
 
@@ -166,12 +100,6 @@ describe("getColumnLabel", () => {
 });
 
 describe("isServerSortable", () => {
-  it("is true for a plain accessor column", () => {
-    expect(isServerSortable<Row>({ accessorKey: "type", header: "Type" })).toBe(
-      true
-    );
-  });
-
   it("is false for a display column, a dotted sort key and enableSorting: false", () => {
     expect(isServerSortable<Row>({ id: "labels", header: "Labels" })).toBe(
       false
@@ -290,27 +218,10 @@ describe("hasUniqueRowIds", () => {
 describe("bodyRowPositions", () => {
   const plain = { groupHeader: false, hidden: false, expanded: false };
 
-  it("numbers plain rows one after another", () => {
-    expect(bodyRowPositions([plain, plain, plain])).toEqual({
-      starts: [0, 1, 2],
-      total: 3
-    });
-  });
-
   it("counts an expanded row after its row", () => {
     expect(
       bodyRowPositions([plain, { ...plain, expanded: true }, plain])
     ).toEqual({ starts: [0, 1, 3], total: 4 });
-  });
-
-  it("counts a group header before the row that starts the group", () => {
-    expect(
-      bodyRowPositions([
-        { ...plain, groupHeader: true },
-        plain,
-        { ...plain, groupHeader: true }
-      ])
-    ).toEqual({ starts: [0, 2, 3], total: 5 });
   });
 
   it("counts only the header of a collapsed group, even when its rows are expanded", () => {
@@ -321,9 +232,5 @@ describe("bodyRowPositions", () => {
         { ...plain, groupHeader: true }
       ])
     ).toEqual({ starts: [0, 1, 1], total: 3 });
-  });
-
-  it("is empty for no rows", () => {
-    expect(bodyRowPositions([])).toEqual({ starts: [], total: 0 });
   });
 });

@@ -3,15 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { upsertEnforcementRule } from "@carbon/ee/rules.server";
 import { validationError, validator } from "@carbon/form";
-import type { TargetType } from "@carbon/utils";
-import { redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { redirect } from "@carbon/utils/redirect";
+import type { TargetType } from "@carbon/utils/rules";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, useLoaderData, useNavigate } from "react-router";
+import { data, useLoaderData } from "react-router";
 import { storageRuleValidator } from "~/modules/inventory/inventory.models";
 import StorageRuleForm from "~/modules/inventory/ui/StorageRules/StorageRuleForm";
 import { getParams, path } from "~/utils/path";
@@ -20,7 +21,7 @@ const isTargetType = (value: string | null): value is TargetType =>
   value === "item" || value === "workCenter";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await requirePermissions(request, { create: "inventory" });
+  await authorize(request, { "inventory.storageRules": "Create" });
   const url = new URL(request.url);
   const raw = url.searchParams.get("targetType");
   return { targetType: isTargetType(raw) ? raw : ("item" as TargetType) };
@@ -28,8 +29,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await requirePermissions(request, {
-    create: "inventory"
+  const { client, companyId, userId } = await authorize(request, {
+    "inventory.storageRules": "Create"
   });
 
   await requireFeature({
@@ -62,14 +63,15 @@ export async function action({ request }: ActionFunctionArgs) {
 
 export default function NewStorageRuleRoute() {
   const { targetType } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.storageRules);
   // navigate(-1) breaks when the page was opened directly (no history entry
   // to pop). Always navigate forward to the parent list route — closes the
   // drawer regardless of how the user got here.
   return (
     <StorageRuleForm
       initialValues={{ targetType }}
-      onClose={() => navigate(path.to.storageRules)}
+      open={dialog.open}
+      onClose={dialog.close}
     />
   );
 }

@@ -17,28 +17,35 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
-import { scrapTrackedEntityValidator } from "~/services/models";
-import { path } from "~/utils/path";
+import { scrapTrackedEntityValidator } from "#/services/models";
+import { path } from "#/utils/path";
 import ScrapReason from "./ScrapReason";
 
-// Scrap an already-made / issued BOM entity from the Materials section (both
-// the operation and assembly views share this). Pull-from-inventory parts are
-// scrapped from stock (requirement stays open for a replacement pull);
-// Make-to-Order subassemblies flip to Scrapped and — when makeReplacement is
-// checked — reopen their routing and spawn a replacement unit.
+/**
+ * Scrap an already-made / issued BOM entity from the Materials section (both
+ * the operation and assembly views share this). Pull-from-inventory parts are
+ * scrapped from stock (requirement stays open for a replacement pull);
+ * Make-to-Order subassemblies flip to Scrapped and — when makeReplacement is
+ * checked — reopen their routing and spawn a replacement unit.
+ */
 export function ScrapEntityModal({
   materialId,
   trackedEntityId,
   readableId,
   parentId,
+  operationId,
   isMakeToOrder,
+  open = true,
   onClose
 }: {
   materialId: string;
   trackedEntityId: string;
   readableId?: string | null;
   parentId?: string;
+  /** The operation the scrap is made at; checks the parent is its unit. */
+  operationId?: string;
   isMakeToOrder: boolean;
+  open?: boolean;
   onClose: () => void;
 }) {
   const { t } = useLingui();
@@ -47,20 +54,27 @@ export function ScrapEntityModal({
 
   useEffect(() => {
     if (submitted.current && fetcher.state === "idle") {
+      // Reset, or the next open would close itself: the modal stays mounted.
+      submitted.current = false;
       onClose();
     }
   }, [fetcher.state, onClose]);
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
       <ModalContent>
         <ValidatedForm
-          action={path.to.scrapEntity(materialId, trackedEntityId, parentId)}
+          action={path.to.scrapEntity(
+            materialId,
+            trackedEntityId,
+            parentId,
+            operationId
+          )}
           method="post"
           validator={scrapTrackedEntityValidator}
           defaultValues={{

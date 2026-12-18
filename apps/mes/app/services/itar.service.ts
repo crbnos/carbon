@@ -10,7 +10,8 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import { getLogger } from "@carbon/logger";
-import { datetime, getClientIp } from "@carbon/utils";
+import { datetime } from "@carbon/utils/datetime";
+import { getClientIp } from "@carbon/utils/headers";
 import { parseAbsolute } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -156,7 +157,10 @@ export async function recordItarCertification({
       }
     ]);
   } catch (err) {
-    logger.warn(`[itar] audit write skipped for ${type} cert`, { error: err });
+    logger.error("Audit write skipped for a {type} certification", {
+      type,
+      error: err
+    });
   }
 
   return { error: null };

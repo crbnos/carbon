@@ -2,8 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { carbon } from "@carbon/api/carbon.server";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -35,12 +34,9 @@ import {
   Tr,
   toast
 } from "@carbon/react";
-import {
-  datetime,
-  fromLocalDateTime,
-  redirect,
-  toLocalDateTime
-} from "@carbon/utils";
+import { fromLocalDateTime, toLocalDateTime } from "@carbon/utils/date";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
 import type { CalendarDateTime } from "@internationalized/date";
 import {
   getDayOfWeek,
@@ -73,11 +69,6 @@ import {
   deleteTimeCardEntryValidator,
   updateTimeCardEntryValidator
 } from "~/modules/people/people.models";
-import {
-  getOpenClockEntry,
-  getTimeCardEntries
-} from "~/modules/people/people.service";
-import { getCompanySettings } from "~/modules/settings/settings.service";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
@@ -113,8 +104,8 @@ function formatDay(dateStr: string, locale: string) {
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "people"
+  const { client, companyId, api } = await authorize(request, {
+    "people.employees": "View"
   });
 
   const { personId } = params;
@@ -134,14 +125,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [entries, openEntry, companySettings, employeeShift] =
     await Promise.all([
-      getTimeCardEntries(client, {
+      api.people.getTimeCardEntries({
         employeeId: personId,
         companyId,
         from,
         to
       }),
-      getOpenClockEntry(client, personId, companyId),
-      getCompanySettings(client, companyId),
+      api.people.getOpenClockEntry({ employeeId: personId }),
+      api.settings.getCompanySettings({}),
       client
         .from("employeeJob")
         .select(
@@ -197,7 +188,7 @@ export async function action(args: ActionFunctionArgs) {
   if ("invalid" in input) return input.invalid;
   const { personId } = input.params;
   const form = input.data;
-  const api = await carbon(args.request);
+  const { api } = await authorize(args.request);
 
   switch (form.intent) {
     case "clockIn":
@@ -312,6 +303,7 @@ export default function PersonTimecardRoute() {
     id: string;
     clockIn: string;
   } | null>(null);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   // Update live durations every minute
   useEffect(() => {
@@ -395,10 +387,14 @@ export default function PersonTimecardRoute() {
         </HStack>
         {openEntry && (
           <Badge variant="green" className="w-fit">
-            <Trans>
-              Clocked in since{" "}
-              <DateTime value={openEntry.clockIn} variant="time" />
-            </Trans>
+            {/* One inline run: in the badge's flex box, text beside an element
+                loses its trailing space ("since7:38 AM"). */}
+            <span>
+              <Trans>
+                Clocked in since{" "}
+                <DateTime value={openEntry.clockIn} variant="time" />
+              </Trans>
+            </span>
           </Badge>
         )}
       </CardHeader>
@@ -447,9 +443,9 @@ export default function PersonTimecardRoute() {
         <TableBase className="table-fixed w-full max-md:table-auto max-md:min-w-[36rem]">
           <colgroup>
             <col className="w-[16%]" />
-            <col className="w-[28%]" />
-            <col className="w-[28%]" />
-            <col className="w-[12%]" />
+            <col className="w-[27%]" />
+            <col className="w-[27%]" />
+            <col className="w-[14%]" />
             <col className="w-[16%]" />
           </colgroup>
           <Thead>
@@ -658,7 +654,7 @@ export default function PersonTimecardRoute() {
                         </Badge>
                       )}
                     </Td>
-                    <Td className="text-center">
+                    <Td className="text-center whitespace-nowrap">
                       {formatDuration(entry.clockIn, entry.clockOut)}
                     </Td>
                     <Td className="text-right">
@@ -680,12 +676,13 @@ export default function PersonTimecardRoute() {
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             shortcut={MENU_ITEM_SHORTCUTS.delete}
-                            onClick={() =>
+                            onClick={() => {
                               setDeletingEntry({
                                 id: entry.id,
                                 clockIn: entry.clockIn
-                              })
-                            }
+                              });
+                              setIsDeleteOpen(true);
+                            }}
                             className="text-destructive"
                           >
                             <DropdownMenuIcon icon={<LuTrash />} />
@@ -711,13 +708,14 @@ export default function PersonTimecardRoute() {
         <ConfirmDelete
           name={`Timecard (${new Date(deletingEntry.clockIn).toLocaleString(locale)})`}
           text={t`Are you sure you want to delete this timecard? This cannot be undone.`}
-          onCancel={() => setDeletingEntry(null)}
+          isOpen={isDeleteOpen}
+          onCancel={() => setIsDeleteOpen(false)}
           onSubmit={() => {
             const formData = new FormData();
             formData.append("intent", "deleteEntry");
             formData.append("entryId", deletingEntry.id);
             fetcher.submit(formData, { method: "post" });
-            setDeletingEntry(null);
+            setIsDeleteOpen(false);
           }}
         />
       )}

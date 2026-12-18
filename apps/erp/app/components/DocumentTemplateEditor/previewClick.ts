@@ -6,6 +6,7 @@ import type { DocumentTemplateType } from "@carbon/documents/template";
 import {
   FOOTER_LINE_TEXT_KEYS,
   HEADER_TEXT_KEYS,
+  printsValuesAsRecorded,
   TOKEN_RE
 } from "@carbon/documents/template";
 import { normalize, type PrintedText } from "./previewText";
@@ -63,6 +64,9 @@ export function groupLines(
  * "ß" prints "SS").
  */
 const squash = (s: string) => s.replace(/\s+/g, "").toUpperCase();
+
+/** A text with a line break prints each of its lines on a line of the page. */
+const linesOf = (s: string) => s.split("\n").map(squash).filter(Boolean);
 
 function holdsWords(text: string, part: string) {
   const whole = text.toUpperCase();
@@ -123,14 +127,19 @@ function matcherOf(texts: PrintedText[]) {
       if (text.onlyValue && (text.of || printed.length < MIN_VALUE_LENGTH)) {
         continue;
       }
-      const words = squash(printed);
-      exact.set(words, [...(exact.get(words) ?? []), text]);
-    } else if (text.text.search(TOKEN_RE) < 0) {
-      const words = squash(text.text);
-      if (words) exact.set(words, [...(exact.get(words) ?? []), text]);
+      for (const words of linesOf(printed)) {
+        exact.set(words, [...(exact.get(words) ?? []), text]);
+      }
     } else {
-      const regex = wordsAround(text.text);
-      if (regex) patterns.push({ regex, text });
+      for (const textLine of text.text.split("\n")) {
+        if (textLine.search(TOKEN_RE) < 0) {
+          const words = squash(textLine);
+          if (words) exact.set(words, [...(exact.get(words) ?? []), text]);
+        } else {
+          const regex = wordsAround(textLine);
+          if (regex) patterns.push({ regex, text });
+        }
+      }
     }
   }
   return {
@@ -193,8 +202,7 @@ function titleLine(lines: PageRun[][], texts: PrintedText[]) {
         !text.isSection &&
         HEADER_TEXT_KEYS.includes(text.key)
     )
-    .map((text) => squash(text.printed?.[0] ?? text.text))
-    .filter(Boolean);
+    .flatMap((text) => linesOf(text.printed?.[0] ?? text.text));
   return lines.findIndex((runs, lineIndex) =>
     runs.some((run, first) => {
       if (!run.text.trim()) return false;
@@ -270,7 +278,7 @@ export function resolveClick(
   { lines, at, top, pageNumber }: PageClick,
   documentType: DocumentTemplateType,
   texts: PrintedText[]
-): { scope: string; key: string; exact: boolean } | null {
+): { scope: string; key: string; exact: boolean; recordedValue?: true } | null {
   // A section's paragraphs print above the line, so they are found as text.
   const isFooterLine = (text: PrintedText) =>
     text.scope === "document" &&
@@ -300,13 +308,30 @@ export function resolveClick(
     at,
     texts.filter((text) => !isFooterLine(text))
   );
-  return (
-    hit && {
-      scope: hit.scope,
-      key: hit.key,
-      exact: !hit.nearby && !hit.isSection
+  if (!hit) return null;
+  // Its values print from code, so a click that is not on a text's own words is on a value.
+  if (printsValuesAsRecorded(documentType)) {
+    const clicked = squash(lines[at.line]?.[at.run]?.text ?? "");
+    const ownWords = (hit.printed ?? [hit.text]).some((printed) => {
+      const words = squash(printed);
+      return (
+        words.length > 0 && (clicked.includes(words) || words.includes(clicked))
+      );
+    });
+    if (!ownWords) {
+      return {
+        scope: hit.scope,
+        key: hit.key,
+        exact: false,
+        recordedValue: true
+      };
     }
-  );
+  }
+  return {
+    scope: hit.scope,
+    key: hit.key,
+    exact: !hit.nearby && !hit.isSection
+  };
 }
 
 /**
@@ -371,7 +396,9 @@ export function findPrintedText(
   const piece = normalize(clickedRun.text);
   // Exactly what these runs print, or a stretch of a longer text that holds them.
   const printsExactly = (text: PrintedText) =>
-    text.printed?.some((printed) => windows.includes(squash(printed))) ?? false;
+    text.printed?.some((printed) =>
+      linesOf(printed).some((words) => windows.includes(words))
+    ) ?? false;
   const printsPiece = (text: PrintedText) =>
     text.printed?.some((printed) => {
       // A value too long for its cell prints cut short, or breaks inside a word.

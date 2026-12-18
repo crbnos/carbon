@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost, error, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
 import {
@@ -28,7 +28,8 @@ import {
 } from "@carbon/ee/accounting";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
-import { getErrorMessage, redirect } from "@carbon/utils";
+import { getErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -36,6 +37,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, useLoaderData } from "react-router";
 import { SetupBody, SetupSection } from "~/components/Setup";
 import {
+  accountingActivationGate,
   cutoverIgnoredInvoiceValidator,
   cutoverStepValidator,
   openingTrialBalanceImportValidator,
@@ -45,7 +47,7 @@ import { getActivationCutover } from "~/modules/accounting/accounting.service";
 import {
   mapTrialBalanceAccounts,
   parseTrialBalanceCsv
-} from "~/modules/accounting/trial-balance-csv";
+} from "~/modules/accounting/accounting.utils";
 import {
   ActivationFooter,
   ApplyCarbonButton,
@@ -59,7 +61,7 @@ import { getDatabaseClient } from "~/services/database.server";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "accounting/activation/trial-balance");
+const logger = getLogger("erp", "accounting", "activation", "trial-balance");
 
 /**
  * The company's active accounting integration, when it can provide a trial
@@ -98,9 +100,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "accounting"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    accountingActivationGate("View")
+  );
   const { cutoverDate } = await getActivationCutover(
     client,
     companyId,
@@ -160,8 +163,10 @@ function toClearingItem(
  */
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, companyGroupId, userId } =
-    await requirePermissions(request, { update: "accounting" });
+  const { client, companyId, companyGroupId, userId } = await authorize(
+    request,
+    accountingActivationGate("Edit")
+  );
 
   const formData = await request.formData();
   const intent = formData.get("intent");
@@ -194,16 +199,9 @@ export async function action({ request }: ActionFunctionArgs) {
         lines: validation.data.lines
       });
     } catch (err) {
-      logger.error("Failed to save the trial balance", {
-        companyId,
-        error: err
-      });
       return data(
         {},
-        await flash(
-          request,
-          error(err, getErrorMessage(err, "Failed to save the trial balance"))
-        )
+        await flash(request, error(err, "Failed to save the trial balance"))
       );
     }
     throw redirect(
@@ -264,11 +262,6 @@ export async function action({ request }: ActionFunctionArgs) {
         );
       }
     } catch (err) {
-      logger.error("Failed to pull the trial balance", {
-        companyId,
-        provider: provider.id,
-        error: err
-      });
       return data<TrialBalancePullResult>(
         {},
         await flash(
@@ -277,7 +270,8 @@ export async function action({ request }: ActionFunctionArgs) {
             err,
             isTrialBalancePullError(err)
               ? err.message
-              : getErrorMessage(err, "Failed to pull the trial balance")
+              : getErrorMessage(err, "Failed to pull the trial balance"),
+            { provider: provider.id }
           )
         )
       );
@@ -309,16 +303,13 @@ export async function action({ request }: ActionFunctionArgs) {
         ignored: validation.data.ignored
       });
     } catch (err) {
-      logger.error("Failed to ignore the invoice", {
-        companyId,
-        invoiceId: validation.data.invoiceId,
-        error: err
-      });
       return data(
         {},
         await flash(
           request,
-          error(err, getErrorMessage(err, "Failed to ignore the invoice"))
+          error(err, "Failed to ignore the invoice", {
+            invoiceId: validation.data.invoiceId
+          })
         )
       );
     }
@@ -348,16 +339,9 @@ export async function action({ request }: ActionFunctionArgs) {
         cutoverDate: validation.data.cutoverDate
       });
     } catch (err) {
-      logger.error("Failed to apply Carbon's totals to the trial balance", {
-        companyId,
-        error: err
-      });
       return data(
         {},
-        await flash(
-          request,
-          error(err, getErrorMessage(err, "Failed to update the trial balance"))
-        )
+        await flash(request, error(err, "Failed to update the trial balance"))
       );
     }
     throw redirect(
@@ -397,10 +381,6 @@ export async function action({ request }: ActionFunctionArgs) {
             .in("number", numbers)
         : { data: [], error: null };
     if (accounts.error) {
-      logger.error("Failed to read the chart of accounts", {
-        companyId,
-        error: accounts.error
-      });
       return data<TrialBalanceImportResult>(
         {},
         await flash(
@@ -432,16 +412,9 @@ export async function action({ request }: ActionFunctionArgs) {
         lines: mapped.lines
       });
     } catch (err) {
-      logger.error("Failed to save the imported trial balance", {
-        companyId,
-        error: err
-      });
       return data<TrialBalanceImportResult>(
         {},
-        await flash(
-          request,
-          error(err, getErrorMessage(err, "Failed to save the trial balance"))
-        )
+        await flash(request, error(err, "Failed to save the trial balance"))
       );
     }
     throw redirect(

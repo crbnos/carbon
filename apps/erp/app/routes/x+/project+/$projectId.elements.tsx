@@ -3,10 +3,13 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { getLogger } from "@carbon/logger";
-import { datetime, redirect, type WbsNode } from "@carbon/utils";
+import { useDisclosure } from "@carbon/react";
+import { datetime } from "@carbon/utils/datetime";
+import { redirect } from "@carbon/utils/redirect";
+import type { WbsNode } from "@carbon/utils/wbs";
 import { useLingui } from "@lingui/react/macro";
 import XYFlowStyle from "@xyflow/react/dist/style.css?url";
 import { useState } from "react";
@@ -22,6 +25,7 @@ import {
 import { EmployeeAvatar } from "~/components";
 import type { ColumnFilter } from "~/components/Table/components/Filter/types";
 import { usePermissions, useRouteData } from "~/hooks";
+import { useDrawerItem } from "~/hooks/useDrawerItem";
 import {
   type ChangeOperationMark,
   canonicalElementsParams,
@@ -39,8 +43,6 @@ import {
 import {
   type ChangeRequestOverlay,
   getProjectElementCommentCounts,
-  getProjectElementDescriptions,
-  getProjectElements,
   getProjectJobs,
   getProjectVerification,
   getProjectWbsNodes,
@@ -109,8 +111,8 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await requirePermissions(request, {
-    view: "projects"
+  const { api, client, companyId } = await authorize(request, {
+    "projects.projects": "View"
   });
 
   const { projectId } = params;
@@ -138,10 +140,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const isTree = layout === "tree";
   const [elements, descriptions, commentCounts, jobs, timeZone] =
     await Promise.all([
-      getProjectElements(client, projectId, companyId, queryFilters),
+      api.projects.getProjectElements({ projectId, ...queryFilters }),
       // Only the Reader shows descriptions; the list query leaves them out.
       layout === "reader"
-        ? getProjectElementDescriptions(client, projectId, companyId)
+        ? api.projects.getProjectElementDescriptions({ projectId })
         : Promise.resolve({ data: [], error: null }),
       // Only the Tree's cards show comment counts and job badges.
       isTree
@@ -202,14 +204,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   if (elements.error) {
-    logger.error("Failed to load project elements", {
-      companyId,
-      projectId,
-      error: elements.error
-    });
     throw redirect(
       path.to.projects,
-      await flash(request, error(elements.error, "Failed to load elements"))
+      await flash(
+        request,
+        error(elements.error, "Failed to load elements", { projectId })
+      )
     );
   }
   // Verification reads every element: a filter could hide an input.
@@ -303,7 +303,7 @@ export default function ProjectElementsRoute() {
   const { t } = useLingui();
   const { projectId } = useParams();
   if (!projectId) throw new Error("Could not find projectId");
-  const [buildingFromPart, setBuildingFromPart] = useState(false);
+  const buildFromPart = useDisclosure();
 
   const {
     elements,
@@ -445,22 +445,27 @@ export default function ProjectElementsRoute() {
   const planLocked =
     isProjectPlanLocked({ lockMilestone }) && changeRequest?.status !== "Draft";
 
-  const canUpdate = permissions.can("update", "projects") && !isClosed;
+  const canUpdate =
+    permissions.has({ "projects.projects": "Edit" }) && !isClosed;
   const canCreate =
-    permissions.can("create", "projects") && !isClosed && !planLocked;
+    permissions.has({ "projects.projects": "Create" }) &&
+    !isClosed &&
+    !planLocked;
   const canDelete =
-    permissions.can("delete", "projects") && !isClosed && !planLocked;
+    permissions.has({ "projects.projects": "Full" }) &&
+    !isClosed &&
+    !planLocked;
 
   // New Element opens the New element modal with the type, parent or state
   // it was asked for. The List highlights the new row; the other layouts
   // open its page, since they have no row to show.
-  const [creating, setCreating] = useState<NewElementDefaults | null>(null);
+  const creating = useDrawerItem<NewElementDefaults>();
   const [createdId, setCreatedId] = useState<string | null>(null);
   const createElement = (
     elementType?: ProjectElementType,
     parentId?: string,
     stateId?: string
-  ) => setCreating({ type: elementType, parentId, stateId });
+  ) => creating.open({ type: elementType, parentId, stateId });
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-card">
@@ -474,7 +479,7 @@ export default function ProjectElementsRoute() {
         layout={layout}
         filters={filters}
         onNew={(elementType) => createElement(elementType)}
-        onBuildFromPart={() => setBuildingFromPart(true)}
+        onBuildFromPart={buildFromPart.onOpen}
         canCreate={canCreate}
         exportHref={
           layout === "reader"
@@ -490,7 +495,9 @@ export default function ProjectElementsRoute() {
           <WbsMenu
             projectId={projectId}
             canUpdate={canUpdate}
-            canImport={canUpdate && permissions.can("create", "projects")}
+            canImport={
+              canUpdate && permissions.has({ "projects.projects": "Create" })
+            }
             repeatedCodes={repeatedCodes}
           />
         }
@@ -532,8 +539,10 @@ export default function ProjectElementsRoute() {
           />
         )}
       </div>
-      {creating && (
+      {creating.item && (
         <NewElementModal
+          key={`creating-${creating.key}`}
+          open={creating.isOpen}
           projectId={projectId}
           context={routeData?.project?.identifier ?? routeData?.project?.name}
           elements={elements}
@@ -541,7 +550,7 @@ export default function ProjectElementsRoute() {
           labels={labels}
           milestones={milestones}
           types={projectElementTypes}
-          defaults={creating}
+          defaults={creating.item}
           onCreated={(created, { createMore }) => {
             if (layout === "list" || createMore) setCreatedId(created.id);
             else {
@@ -550,17 +559,16 @@ export default function ProjectElementsRoute() {
               );
             }
           }}
-          onClose={() => setCreating(null)}
+          onClose={creating.close}
         />
       )}
-      {buildingFromPart && (
-        <BuildFromPartDrawer
-          projectId={projectId}
-          elements={elements}
-          defaultParentId={null}
-          onClose={() => setBuildingFromPart(false)}
-        />
-      )}
+      <BuildFromPartDrawer
+        open={buildFromPart.isOpen}
+        projectId={projectId}
+        elements={elements}
+        defaultParentId={null}
+        onClose={buildFromPart.onClose}
+      />
     </div>
   );
 }

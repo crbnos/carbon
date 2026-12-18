@@ -1,7 +1,9 @@
 import { NotificationEmail } from "../NotificationEmail";
 
-// Preview fixture — mirrors what getNotificationContent builds for the
-// GaugeCalibrationExpired event. Not shipped (not exported from index.ts).
+/**
+ * Preview fixture — mirrors what getNotificationContent builds for the
+ * GaugeCalibrationExpired event. Not shipped (not exported from index.ts).
+ */
 export default function GaugeCalibrationExpiredPreview() {
   return (
     <NotificationEmail

@@ -2,12 +2,12 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import {
   assertExchangeRate,
-  moneyFormatOptions,
   toDocumentAmount
-} from "@carbon/utils";
+} from "@carbon/database/accounting-currency";
+import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
+import { moneyFormatOptions } from "@carbon/utils/format";
 import { parseDate } from "@internationalized/date";
 import { getAccountMappings } from "../../../core/account-mapping";
 import {
@@ -34,7 +34,9 @@ import {
   type Accounting,
   BaseEntitySyncer,
   type BatchSyncResult,
-  type SyncResult
+  getPushedVersion,
+  type SyncResult,
+  stopsBatch
 } from "../../../core/types";
 import { withTriggersDisabled } from "../../../core/utils";
 import { parseRilletDate, type Rillet } from "../models";
@@ -660,7 +662,7 @@ export abstract class RilletEntitySyncer<
    * JournalEntrySyncError returns its structured failure on
    * `SyncResult.error` instead of a flattened string.
    */
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -732,7 +734,13 @@ export abstract class RilletEntitySyncer<
 
       // 6. Update mapping
       await withTriggersDisabled(this.database, async (tx) => {
-        await this.linkEntities(tx, entityId, remoteId);
+        await this.linkEntities(
+          tx,
+          entityId,
+          remoteId,
+          undefined,
+          getPushedVersion(localEntity)
+        );
       });
 
       return {
@@ -742,6 +750,7 @@ export abstract class RilletEntitySyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",
@@ -766,19 +775,10 @@ export abstract class RilletEntitySyncer<
    * so a sequential loop costs nothing — and Rillet has no bulk endpoint
    * to lose.
    */
-  async pushBatchToAccounting(entityIds: string[]): Promise<BatchSyncResult> {
-    const results: SyncResult[] = [];
-
-    for (const entityId of entityIds) {
-      results.push(await this.pushToAccounting(entityId));
-    }
-
-    return {
-      results,
-      successCount: results.filter((r) => r.status === "success").length,
-      errorCount: results.filter((r) => r.status === "error").length,
-      skippedCount: results.filter((r) => r.status === "skipped").length
-    };
+  override async pushBatchToAccounting(
+    entityIds: string[]
+  ): Promise<BatchSyncResult> {
+    return this.pushEach(entityIds);
   }
 }
 
@@ -817,7 +817,7 @@ export abstract class RilletPushOnlyEntitySyncer<
     );
   }
 
-  async pullFromAccounting(remoteId: string): Promise<SyncResult> {
+  override async pullFromAccounting(remoteId: string): Promise<SyncResult> {
     return {
       status: "error",
       action: "none",
@@ -826,7 +826,9 @@ export abstract class RilletPushOnlyEntitySyncer<
     };
   }
 
-  async pullBatchFromAccounting(remoteIds: string[]): Promise<BatchSyncResult> {
+  override async pullBatchFromAccounting(
+    remoteIds: string[]
+  ): Promise<BatchSyncResult> {
     const results: SyncResult[] = remoteIds.map((remoteId) => ({
       status: "error",
       action: "none",
@@ -1086,7 +1088,7 @@ export abstract class RilletTransactionSyncer<
     return { fieldIdByDimensionId, fieldValueIdsByValue };
   }
 
-  async pushToAccounting(entityId: string): Promise<SyncResult> {
+  override async pushToAccounting(entityId: string): Promise<SyncResult> {
     if (!this.config.enabled) {
       return {
         status: "skipped",
@@ -1182,6 +1184,7 @@ export abstract class RilletTransactionSyncer<
         remoteId
       };
     } catch (err) {
+      if (stopsBatch(err)) throw err;
       if (err instanceof JournalEntrySyncError) {
         return {
           status: "error",

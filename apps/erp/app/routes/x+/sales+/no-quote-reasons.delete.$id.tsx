@@ -3,28 +3,26 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { error, notFound, success } from "@carbon/auth";
-import { requirePermissions } from "@carbon/auth/auth.server";
+import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { getDatabaseErrorMessage, redirect } from "@carbon/utils";
+import { useRouteDialog } from "@carbon/react";
+import { getDatabaseErrorMessage } from "@carbon/utils/errors";
+import { redirect } from "@carbon/utils/redirect";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useNavigate, useParams } from "react-router";
+import { useLoaderData, useParams } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
-import {
-  deleteNoQuoteReason,
-  getNoQuoteReason
-} from "~/modules/sales/sales.service";
+import { deleteNoQuoteReason } from "~/modules/sales/sales.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    view: "sales",
-    role: "employee"
-  });
+  const { api } = await authorize(request, { "sales.noQuoteReasons": "View" });
   const { id } = params;
   if (!id) throw notFound("id not found");
 
-  const noQuoteReason = await getNoQuoteReason(client, id);
+  const noQuoteReason = await api.sales.getNoQuoteReason({
+    noQuoteReasonId: id
+  });
   if (noQuoteReason.error) {
     throw redirect(
       `${path.to.customerStatuses}?${getParams(request)}`,
@@ -39,8 +37,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client } = await requirePermissions(request, {
-    delete: "sales"
+  const { client } = await authorize(request, {
+    "sales.noQuoteReasons": "Full"
   });
 
   const { id } = params;
@@ -78,18 +76,18 @@ export default function DeleteNoQuoteReasonRoute() {
   const { t } = useLingui();
   const { id } = useParams();
   const { noQuoteReason } = useLoaderData<typeof loader>();
-  const navigate = useNavigate();
+  const dialog = useRouteDialog(path.to.noQuoteReasons);
 
   if (!noQuoteReason) return null;
   if (!id) throw notFound("id not found");
 
-  const onCancel = () => navigate(path.to.noQuoteReasons);
   return (
     <ConfirmDelete
       action={path.to.deleteNoQuoteReason(id)}
       name={noQuoteReason.name}
       text={t`Are you sure you want to delete the no quote reason: ${noQuoteReason.name}? This cannot be undone.`}
-      onCancel={onCancel}
+      isOpen={dialog.open}
+      onCancel={dialog.close}
     />
   );
 }

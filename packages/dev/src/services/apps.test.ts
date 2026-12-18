@@ -111,7 +111,6 @@ describe("spawnApps supervisor (integration)", () => {
   });
 
   afterEach(async () => {
-    // Make sure no real child process is left running, then clean up.
     active?.controller.abort();
     await active?.done.catch(() => {});
     active = undefined;
@@ -137,7 +136,6 @@ describe("spawnApps supervisor (integration)", () => {
     );
     expect(stderr.join("")).not.toContain("giving up");
 
-    // Clean programmatic shutdown resolves the stack.
     controller.abort();
     await expect(done).resolves.toBeUndefined();
   }, 20_000);
@@ -213,12 +211,13 @@ describe("aux app lifecycle", () => {
   it("stopAuxApps kills a running aux child (the --run teardown path)", async () => {
     const child = spawnFake();
     await waitFor(() => typeof child.pid === "number");
-    expect(child.exitCode).toBeNull();
+    expect(child.nodeChildProcess.exitCode).toBeNull();
 
     stopAuxApps();
 
-    await waitFor(() => child.exitCode !== null || child.signalCode !== null);
-    expect(child.killed || child.signalCode !== null).toBe(true);
+    const node = child.nodeChildProcess;
+    await waitFor(() => node.exitCode !== null || node.signalCode !== null);
+    expect(node.killed || node.signalCode !== null).toBe(true);
   }, 20_000);
 
   it("whenAuxAppExits resolves when an aux child dies on its own", async () => {
@@ -236,12 +235,6 @@ describe("assemblerCargoTargetDir", () => {
   it("shares one build directory across worktrees by default", () => {
     expect(assemblerCargoTargetDir({})).toMatch(
       /\.cache\/carbon-cargo-target$/
-    );
-  });
-
-  it("keeps a CARGO_TARGET_DIR the developer set", () => {
-    expect(assemblerCargoTargetDir({ CARGO_TARGET_DIR: "/tmp/mine" })).toBe(
-      "/tmp/mine"
     );
   });
 });

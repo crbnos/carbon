@@ -2,7 +2,14 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { Input, Select, Submit, ValidatedForm } from "@carbon/form";
+import {
+  Boolean as BooleanField,
+  Input,
+  Password,
+  Select,
+  Submit,
+  ValidatedForm
+} from "@carbon/form";
 import type { PrinterRoute } from "@carbon/printing";
 import { printerRouteValidator } from "@carbon/printing";
 import { useAction } from "@carbon/query";
@@ -31,7 +38,13 @@ import {
   toast,
   useDisclosure
 } from "@carbon/react";
-import { getLabelSizeLabel, labelSizes } from "@carbon/utils";
+import {
+  DEFAULT_LABEL_DPI,
+  getLabelSizeLabel,
+  type LabelDpi,
+  labelDpis,
+  labelSizes
+} from "@carbon/utils/labels";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import {
@@ -45,7 +58,12 @@ import { Empty } from "~/components";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { path } from "~/utils/path";
 
-function getMediaSizeLabel(mediaSizeId: string): string {
+/** A select's value is a string; `printerRouteValidator` reads it back as a dpi. */
+function dpiFieldValue(dpi: LabelDpi): LabelDpi {
+  return String(dpi) as unknown as LabelDpi;
+}
+
+export function getMediaSizeLabel(mediaSizeId: string): string {
   const size = labelSizes.find((s) => s.id === mediaSizeId);
   return size ? getLabelSizeLabel(size) : mediaSizeId;
 }
@@ -93,6 +111,10 @@ export function PrintersCard({
         .map((s) => ({ value: s.id, label: getLabelSizeLabel(s) })),
     [selectedFormat]
   );
+  const dpiOptions = labelDpis.map((dpi) => ({
+    value: String(dpi),
+    label: t`${dpi} dpi`
+  }));
 
   return (
     <>
@@ -135,6 +157,11 @@ export function PrintersCard({
                     {route.mediaSizeId && (
                       <span className="text-xs text-muted-foreground">
                         {getMediaSizeLabel(route.mediaSizeId)}
+                      </span>
+                    )}
+                    {route.format === "zpl" && (
+                      <span className="text-xs text-muted-foreground">
+                        <Trans>{route.dpi} dpi</Trans>
                       </span>
                     )}
                     <span className="text-xs text-muted-foreground font-mono truncate max-w-[300px]">
@@ -204,124 +231,139 @@ export function PrintersCard({
         </CardContent>
       </Card>
 
-      {printerDisclosure.isOpen && (
-        <Modal
-          open
-          onOpenChange={(open) => {
-            if (!open) printerDisclosure.onClose();
-          }}
-        >
-          <ModalContent size="large">
-            <ValidatedForm
-              method="post"
-              validator={printerRouteValidator}
-              fetcher={routeFetcher}
-              defaultValues={
-                printerToEdit
-                  ? {
-                      id: printerToEdit.id,
-                      locationId: printerToEdit.locationId ?? undefined,
-                      name: printerToEdit.name,
-                      format: printerToEdit.format,
-                      mediaSizeId: printerToEdit.mediaSizeId ?? undefined,
-                      printerUrl: printerToEdit.printerUrl,
-                      apiKey: printerToEdit.apiKey ?? undefined,
-                      templateId: printerToEdit.templateId ?? undefined
-                    }
-                  : { format: "zpl" }
-              }
-              className="flex flex-col h-full"
-            >
-              <input type="hidden" name="intent" value="upsertRoute" />
-              {printerToEdit && (
-                <>
-                  <input type="hidden" name="id" value={printerToEdit.id} />
-                  <input
-                    type="hidden"
-                    name="locationId"
-                    value={printerToEdit.locationId ?? ""}
+      <Modal
+        open={printerDisclosure.isOpen}
+        onOpenChange={(open) => {
+          if (!open) printerDisclosure.onClose();
+        }}
+      >
+        <ModalContent size="large">
+          <ValidatedForm
+            method="post"
+            validator={printerRouteValidator}
+            fetcher={routeFetcher}
+            defaultValues={
+              printerToEdit
+                ? {
+                    id: printerToEdit.id,
+                    locationId: printerToEdit.locationId ?? undefined,
+                    name: printerToEdit.name,
+                    format: printerToEdit.format,
+                    mediaSizeId: printerToEdit.mediaSizeId ?? undefined,
+                    dpi: dpiFieldValue(printerToEdit.dpi),
+                    printerUrl: printerToEdit.printerUrl
+                  }
+                : { format: "zpl", dpi: dpiFieldValue(DEFAULT_LABEL_DPI) }
+            }
+            className="flex flex-col h-full"
+          >
+            <input type="hidden" name="intent" value="upsertRoute" />
+            {printerToEdit && (
+              <>
+                <input type="hidden" name="id" value={printerToEdit.id} />
+                <input
+                  type="hidden"
+                  name="locationId"
+                  value={printerToEdit.locationId ?? ""}
+                />
+              </>
+            )}
+            <ModalHeader>
+              <ModalTitle>
+                {printerToEdit ? (
+                  <Trans>Edit Printer</Trans>
+                ) : (
+                  <Trans>Add Printer</Trans>
+                )}
+              </ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <div className="flex flex-col gap-4">
+                <div className="grid grid-cols-1 gap-4">
+                  <Input
+                    name="name"
+                    label={t`Name`}
+                    placeholder={t`e.g. Zebra 2x1`}
                   />
-                </>
-              )}
-              <ModalHeader>
-                <ModalTitle>
+                  <Select
+                    name="format"
+                    label={t`Format`}
+                    options={formatOptions}
+                    onChange={(option) => {
+                      if (option?.value === "zpl" || option?.value === "pdf") {
+                        setSelectedFormat(option.value);
+                      }
+                    }}
+                  />
+
+                  <Select
+                    name="mediaSizeId"
+                    label={t`Media Size`}
+                    options={mediaSizeOptions}
+                    isOptional={selectedFormat === "pdf"}
+                    placeholder={
+                      selectedFormat === "pdf"
+                        ? t`None (full page)`
+                        : t`Select a label size`
+                    }
+                  />
+                  {/* Left out for a PDF printer, so saving one keeps its dpi. */}
+                  {selectedFormat === "zpl" && (
+                    <Select
+                      name="dpi"
+                      label={t`DPI`}
+                      helperText={t`Dots per inch. Custom templates print at 203 dpi; QR codes can print smaller at 300 and 600 dpi.`}
+                      options={dpiOptions}
+                      isOptional={false}
+                    />
+                  )}
+                  <Input
+                    name="printerUrl"
+                    label={t`Printer URL`}
+                    placeholder="https://pbx-XXXX.pbxz.cloud/api/v1/print/..."
+                  />
+                  <Password
+                    name="apiKey"
+                    label={t`API Key`}
+                    placeholder={
+                      printerToEdit?.hasApiKey
+                        ? t`Saved. Leave blank to keep it`
+                        : t`Optional`
+                    }
+                    autoComplete="new-password"
+                  />
+                  {printerToEdit?.hasApiKey && (
+                    <BooleanField
+                      name="removeApiKey"
+                      label={t`Remove API key`}
+                    />
+                  )}
+                </div>
+              </div>
+            </ModalBody>
+            <ModalFooter>
+              <HStack>
+                <Button
+                  size="md"
+                  variant="solid"
+                  onClick={printerDisclosure.onClose}
+                >
+                  <Trans>Cancel</Trans>
+                </Button>
+                <Submit>
                   {printerToEdit ? (
-                    <Trans>Edit Printer</Trans>
+                    <Trans>Save</Trans>
                   ) : (
                     <Trans>Add Printer</Trans>
                   )}
-                </ModalTitle>
-              </ModalHeader>
-              <ModalBody>
-                <div className="flex flex-col gap-4">
-                  <div className="grid grid-cols-1 gap-4">
-                    <Input
-                      name="name"
-                      label={t`Name`}
-                      placeholder={t`e.g. Zebra 2x1`}
-                    />
-                    <Select
-                      name="format"
-                      label={t`Format`}
-                      options={formatOptions}
-                      onChange={(option) => {
-                        if (
-                          option?.value === "zpl" ||
-                          option?.value === "pdf"
-                        ) {
-                          setSelectedFormat(option.value);
-                        }
-                      }}
-                    />
+                </Submit>
+              </HStack>
+            </ModalFooter>
+          </ValidatedForm>
+        </ModalContent>
+      </Modal>
 
-                    <Select
-                      name="mediaSizeId"
-                      label={t`Media Size`}
-                      options={mediaSizeOptions}
-                    />
-                    <Input
-                      name="templateId"
-                      label={t`Template ID`}
-                      placeholder={t`Leave blank for built-in`}
-                    />
-
-                    <Input
-                      name="printerUrl"
-                      label={t`Printer URL`}
-                      placeholder="https://pbx-XXXX.pbxz.cloud/api/v1/print/..."
-                    />
-                    <Input
-                      name="apiKey"
-                      label={t`API Key`}
-                      placeholder={t`Optional`}
-                    />
-                  </div>
-                </div>
-              </ModalBody>
-              <ModalFooter>
-                <HStack>
-                  <Button
-                    size="md"
-                    variant="solid"
-                    onClick={printerDisclosure.onClose}
-                  >
-                    <Trans>Cancel</Trans>
-                  </Button>
-                  <Submit>
-                    {printerToEdit ? (
-                      <Trans>Save</Trans>
-                    ) : (
-                      <Trans>Add Printer</Trans>
-                    )}
-                  </Submit>
-                </HStack>
-              </ModalFooter>
-            </ValidatedForm>
-          </ModalContent>
-        </Modal>
-      )}
-
-      {deletePrinterDisclosure.isOpen && printerToDelete && (
+      {printerToDelete && (
         <ConfirmDelete
           action={path.to.deletePrinterRoute(printerToDelete.id)}
           isOpen={deletePrinterDisclosure.isOpen}
@@ -329,11 +371,9 @@ export function PrintersCard({
           text={t`Are you sure you want to delete the printer "${printerToDelete.name}"? Any assignments referencing this printer will be cleared. This cannot be undone.`}
           onCancel={() => {
             deletePrinterDisclosure.onClose();
-            setPrinterToDelete(null);
           }}
           onSubmit={() => {
             deletePrinterDisclosure.onClose();
-            setPrinterToDelete(null);
           }}
         />
       )}

@@ -8,7 +8,7 @@ import type {
   NotificationEvent,
   RecurringInvoicingDocumentType
 } from "@carbon/notifications";
-import type { InvoiceAutomation } from "@carbon/utils";
+import type { InvoiceAutomation } from "@carbon/utils/rental-invoice-plan";
 import type { RunTrigger } from "@carbon/workflows-core";
 
 type ApprovalDocumentType = Database["public"]["Enums"]["approvalDocumentType"];
@@ -50,6 +50,25 @@ type OnshapeDrawingSyncData = {
  * Event definitions for the Carbon inngest functions.
  * Each event has a name and a typed data payload.
  */
+export type SalesInvoiceSendRequest = {
+  companyId: string;
+  invoiceId: string;
+  /** The person sending it: the reply address of last resort, and a copy. */
+  senderUserId: string;
+} & (
+  | { via: "Stripe" }
+  | {
+      via: "Email";
+      /** The contact the person chose, not the invoice's stored contact. */
+      customerContactId: string;
+      /** Exactly the CC the person chose; null: the default CC and receivables. */
+      cc: string[] | null;
+      /** Exactly the BCC the person chose, beside the sender's own copy;
+       *  null: the company's default BCC. */
+      bcc: string[] | null;
+    }
+);
+
 export type Events = {
   // Notification events
   "carbon/notify": {
@@ -107,6 +126,8 @@ export type Events = {
     data: {
       to: string | string[];
       cc?: string | string[];
+      // Gets a copy the other recipients can't see.
+      bcc?: string | string[];
       from?: string;
       subject: string;
       text: string;
@@ -349,7 +370,14 @@ export type Events = {
     data: {
       id: string;
       addOnly: boolean;
-      permissions: Record<
+      /** The overrides to apply, one level per module or page. */
+      grants?: {
+        module: string;
+        page: string | null;
+        level: "None" | "View" | "Create" | "Edit" | "Full";
+      }[];
+      /** The checkbox shape sent before grants; still read for a replay. */
+      permissions?: Record<
         string,
         { view: boolean; create: boolean; update: boolean; delete: boolean }
       >;
@@ -403,6 +431,11 @@ export type Events = {
           actorId?: string;
           // Source IP of the request that triggered the change (AU-3 source-of-event).
           ip?: string;
+          // Set by Revoke Invite: the invite's `revokedAt` it queued under.
+          // The job deactivates only while the invite still carries it and
+          // the person has no membership, so a resend accepted meanwhile
+          // keeps its account.
+          revokedAt?: string;
         }
       | {
           id: string;
@@ -410,6 +443,10 @@ export type Events = {
           location: string;
           ip: string;
           companyId: string;
+          // The invite's `revokedAt` when the resend was queued: the refresh
+          // clears that revocation only, never one saved while the event
+          // waited. An event from before this field matches the value read.
+          revokedAt?: string | null;
         };
   };
 
@@ -439,6 +476,14 @@ export type Events = {
   };
 
   // Post transaction (accounting)
+  /** Issue the untracked parts a recorded step owns (`readStepRecordIssues`). */
+  "carbon/step-record-backflush": {
+    data: {
+      jobOperationStepId: string;
+      companyId: string;
+      userId: string;
+    };
+  };
   "carbon/post-transaction": {
     data: {
       documentId: string;
@@ -476,7 +521,7 @@ export type Events = {
       documentType: string;
       documentId: string;
       companyId: string;
-      taskType: "investigation" | "action" | "approval";
+      taskType: "investigation" | "action" | "approval" | "review";
       taskName: string;
       status: string;
       assignee?: string | null;
@@ -669,6 +714,23 @@ export type Events = {
       companyId?: string;
     };
   };
+  // A change that needs the company re-planned without waiting for the next
+  // scheduled run (planning from stock levels switched). Runs MRP for the
+  // company in the background (`mrpRequestedFunction`).
+  "carbon/mrp.requested": {
+    data: {
+      companyId: string;
+      userId: string;
+    };
+  };
+  // Sent once an MRP run has committed. Creates the jobs of the items set to
+  // create their own (`itemPlanning.autoCreateJobs`), as the system.
+  "carbon/mrp.completed": {
+    data: {
+      companyId: string;
+      userId: string;
+    };
+  };
 
   // Sent by pg_cron when there is work (`util.sweep_notification_digest`,
   // `util.sweep_workflow_run_retention`), never by app code.
@@ -688,6 +750,24 @@ export type Events = {
   // kanban whose projected quantity was below its replenishment level.
   "carbon/kanban.level-check": {
     data: { companyId: string; kanbanIds: string[] };
+  };
+
+  // A sales order line's delivery date check that needs the capacity
+  // simulation, after a line save (`save` set) or a quote conversion. The
+  // posting `check-sales-order-delivery-dates` runs it and writes the result.
+  "carbon/sales-order.delivery-date-check": {
+    data: {
+      companyId: string;
+      salesOrderId: string;
+      lineIds: string[];
+      userId: string;
+      save?: {
+        changedLineIds: string[];
+        /** what the save wrote, so a later save supersedes this one */
+        promisedDate?: string | null;
+        saleQuantity?: number;
+      };
+    };
   };
 
   // Weekly tasks
@@ -1140,11 +1220,14 @@ export type Events = {
       invoiceId: string;
       /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
-      /**
-       * The invoice's Send action: retry a failed send of a posted invoice —
-       * via Stripe when that is the effective mode, else by email.
-       */
-      resend?: boolean;
+    };
+  };
+
+  // Send one posted invoice as a person asked (Send, or Post with Email).
+  "carbon/sales-invoice.send": {
+    data: SalesInvoiceSendRequest & {
+      /** The `sendQueuedAt` this send ends: a failure leaves a newer queue alone. */
+      queuedAt: string;
     };
   };
 };

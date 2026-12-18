@@ -86,7 +86,7 @@ const RequiredActionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.can("delete", "quality")}
+              disabled={!permissions.has({ "quality.actionTypes": "Full" })}
               onClick={() => {
                 flushSync(() => {
                   setSelectedRequiredAction(row);
@@ -111,7 +111,7 @@ const RequiredActionsTable = memo(
           columns={columns}
           count={count}
           primaryAction={
-            permissions.can("create", "quality") && (
+            permissions.has({ "quality.actionTypes": "Create" }) && (
               <New
                 label={t`Required Action`}
                 to={`${path.to.newRequiredAction}?${params.toString()}`}
@@ -121,18 +121,12 @@ const RequiredActionsTable = memo(
           renderContextMenu={renderContextMenu}
           title={t`Required Actions`}
         />
-        {deleteDisclosure.isOpen && selectedRequiredAction && (
+        {selectedRequiredAction && (
           <ConfirmDelete
             action={path.to.deleteRequiredAction(selectedRequiredAction.id)}
-            isOpen
-            onCancel={() => {
-              setSelectedRequiredAction(null);
-              deleteDisclosure.onClose();
-            }}
-            onSubmit={() => {
-              setSelectedRequiredAction(null);
-              deleteDisclosure.onClose();
-            }}
+            isOpen={deleteDisclosure.isOpen}
+            onCancel={deleteDisclosure.onClose}
+            onSubmit={deleteDisclosure.onClose}
             name={selectedRequiredAction.name ?? "required action"}
             text={t`Are you sure you want to delete this required action?`}
           />

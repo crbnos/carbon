@@ -66,10 +66,10 @@ async function resolveAndStoreOnshapeCompanyId(
   } catch (error) {
     // Non-fatal: we can still register with the resolved id; the jobs just fall
     // back to their own getCompanies() resolve if the store didn't stick.
-    console.error(
-      "onshape: failed to persist resolved Onshape company id",
+    logger.error("Failed to persist resolved Onshape company id", {
+      companyId,
       error
-    );
+    });
   }
   return resolved;
 }
@@ -80,9 +80,11 @@ async function resolveAndStoreOnshapeCompanyId(
 // no scope), so the only remedy is a reconnect.
 const ONSHAPE_WRITE_SCOPE = "OAuth2Write";
 
-// Does the stored connection have write access? Read from the scope captured at
-// the OAuth callback. Legacy installs predate that field (no `scope`) — treat
-// them as read-only so we prompt for a reconnect rather than silently failing.
+/**
+ * Does the stored connection have write access? Read from the scope captured at
+ * the OAuth callback. Legacy installs predate that field (no `scope`) — treat
+ * them as read-only so we prompt for a reconnect rather than silently failing.
+ */
 export function onshapeConnectionHasWriteScope(
   metadata: Record<string, unknown> | null | undefined
 ): boolean {
@@ -100,20 +102,22 @@ function webhookFailure(error: unknown): OnshapeWebhookResult {
   };
 }
 
-// Register the go-forward release webhook (onshape.revision.created). Idempotent:
-// no-op if a subscription for this company's callback already exists. Never
-// throws — failures are logged and returned so the caller can surface them (the
-// common causes: a callback that isn't publicly reachable, or an OAuth token
-// granted before OAuth2Write was requested, which can't manage webhooks until
-// the user reconnects Onshape).
+/**
+ * Register the go-forward release webhook (onshape.revision.created). Idempotent:
+ * no-op if a subscription for this company's callback already exists. Never
+ * throws — failures are logged and returned so the caller can surface them (the
+ * common causes: a callback that isn't publicly reachable, or an OAuth token
+ * granted before OAuth2Write was requested, which can't manage webhooks until
+ * the user reconnects Onshape).
+ */
 export async function registerOnshapeWebhook(
   companyId: string
 ): Promise<OnshapeWebhookResult> {
   const onshape = await onshapeClientForCompany(companyId);
   if (onshape.error || !onshape.client) {
-    console.error(
-      "onshape: could not build client; skipping webhook registration",
-      onshape.error
+    logger.error(
+      "Could not build Onshape client; skipping webhook registration",
+      { companyId, error: onshape.error }
     );
     return { ok: false, error: onshape.error ?? "no client" };
   }
@@ -135,8 +139,9 @@ export async function registerOnshapeWebhook(
       onshape.client
     );
     if (!onshapeCompanyId) {
-      console.error(
-        "onshape: could not resolve Onshape company id; skipping webhook registration"
+      logger.error(
+        "Could not resolve Onshape company id; skipping webhook registration",
+        { companyId }
       );
       return { ok: false, error: "could not resolve Onshape company id" };
     }
@@ -145,24 +150,26 @@ export async function registerOnshapeWebhook(
       events: ["onshape.revision.created"],
       companyId: onshapeCompanyId
     });
-    console.log(`onshape: registered release webhook for company ${companyId}`);
+    logger.info("Registered Onshape release webhook", { companyId });
     return { ok: true };
   } catch (error) {
-    console.error("onshape: webhook registration failed", error);
+    logger.error("Onshape webhook registration failed", { companyId, error });
     return webhookFailure(error);
   }
 }
 
-// Delete Carbon's release webhook(s) for this company. Idempotent; never throws.
+/**
+ * Delete Carbon's release webhook(s) for this company. Idempotent; never throws.
+ */
 export async function deregisterOnshapeWebhooks(
   companyId: string
 ): Promise<OnshapeWebhookResult> {
   const onshape = await onshapeClientForCompany(companyId);
   if (onshape.error || !onshape.client) {
-    console.error(
-      "onshape: could not build client; skipping webhook cleanup",
-      onshape.error
-    );
+    logger.error("Could not build Onshape client; skipping webhook cleanup", {
+      companyId,
+      error: onshape.error
+    });
     return { ok: false, error: onshape.error ?? "no client" };
   }
   const path = callbackPath(companyId);
@@ -174,23 +181,26 @@ export async function deregisterOnshapeWebhooks(
     for (const webhook of ours) {
       await onshape.client.deleteWebhook(webhook.id);
     }
-    console.log(
-      `onshape: deregistered ${ours.length} webhook(s) for company ${companyId}`
-    );
+    logger.info("Deregistered Onshape webhooks", {
+      companyId,
+      count: ours.length
+    });
     return { ok: true };
   } catch (error) {
-    console.error("onshape: webhook deregistration failed", error);
+    logger.error("Onshape webhook deregistration failed", { companyId, error });
     return webhookFailure(error);
   }
 }
 
-// Keep the subscription in lockstep with the asset-sync toggle: it should exist
-// iff asset sync is enabled. Called from the integration settings save — the
-// universal hook point, since asset sync is off by default and every company
-// (new or already-connected) must enable it there. NOTE: connections authorized
-// before the OAuth2Write scope was requested hold Read-only tokens and will fail
-// here until the user reconnects Onshape — the settings save surfaces that
-// failure rather than swallowing it.
+/**
+ * Keep the subscription in lockstep with the asset-sync toggle: it should exist
+ * iff asset sync is enabled. Called from the integration settings save — the
+ * universal hook point, since asset sync is off by default and every company
+ * (new or already-connected) must enable it there. NOTE: connections authorized
+ * before the OAuth2Write scope was requested hold Read-only tokens and will fail
+ * here until the user reconnects Onshape — the settings save surfaces that
+ * failure rather than swallowing it.
+ */
 export async function ensureOnshapeReleaseWebhook(
   companyId: string,
   assetSyncEnabled: boolean
@@ -201,7 +211,9 @@ export async function ensureOnshapeReleaseWebhook(
   return deregisterOnshapeWebhooks(companyId);
 }
 
-// Disconnect: remove the subscription so it doesn't keep firing at a dead callback.
+/**
+ * Disconnect: remove the subscription so it doesn't keep firing at a dead callback.
+ */
 export async function onshapeOnUninstall(companyId: string): Promise<void> {
   await deregisterOnshapeWebhooks(companyId);
 }
@@ -221,7 +233,7 @@ export function onshapeHealthcheck(integrationId: OnshapeOAuthIntegrationId) {
         integrationId
       );
       if (!onshape.client) {
-        logger.warn("Onshape healthcheck: no client", {
+        logger.warning("Onshape healthcheck: no client", {
           companyId,
           integrationId,
           error: onshape.error
@@ -231,7 +243,7 @@ export function onshapeHealthcheck(integrationId: OnshapeOAuthIntegrationId) {
       await onshape.client.getCompanies();
       return true;
     } catch (error) {
-      logger.warn("Onshape healthcheck: request failed", {
+      logger.warning("Onshape healthcheck: request failed", {
         companyId,
         integrationId,
         error
