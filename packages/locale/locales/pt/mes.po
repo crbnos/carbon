@@ -524,6 +524,9 @@ msgstr "Já separado"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "Outro aplicativo está usando a câmera. Feche-o e tente novamente, ou escolha um arquivo."
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "Outro aplicativo está usando a câmera. Feche-o e tente novamente."
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "Outra alteração foi salva ao mesmo tempo. Tente novamente."
 
@@ -1623,6 +1626,9 @@ msgstr "Ocultar descrição"
 msgid "Hide drawing"
 msgstr "Ocultar desenho"
 
+msgid "Hold the label inside the frame."
+msgstr "Mantenha a etiqueta dentro da moldura."
+
 msgid "Hours"
 msgstr "Horas"
 
@@ -1930,6 +1936,9 @@ msgstr "Carregando detalhes do item..."
 msgid "Loading parts..."
 msgstr "Carregando peças..."
 
+msgid "Loading the code reader"
+msgstr "Carregando o leitor de códigos"
+
 msgid "Loading. There's no need to scan again."
 msgstr "Carregando. Não é necessário escanear novamente."
 
@@ -2121,6 +2130,9 @@ msgstr "Mais opções"
 msgid "More options for {0}"
 msgstr "Mais opções para {0}"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "Há mais de um código na moldura. Mantenha apenas um código dentro dela."
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "Mais de uma unidade tem este número de série. Escolha uma."
 
@@ -2231,6 +2243,9 @@ msgstr "Sem compartimento"
 
 msgid "No bin at this location holds this part."
 msgstr "Nenhum compartimento neste local contém esta peça."
+
+msgid "No camera was found."
+msgstr "Nenhuma câmera encontrada."
 
 msgid "No camera was found. Choose a file instead."
 msgstr "Nenhuma câmera encontrada. Escolha um arquivo."
@@ -3340,11 +3355,18 @@ msgstr "Escanear {partName}"
 msgid "Scan a bin label to choose it"
 msgstr "Escaneie a etiqueta de um compartimento para escolhê-lo"
 
+msgid "Scan a code"
+msgstr "Escanear um código"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "Escanear uma entidade rastreada para adicionar a primeira coluna de amostra."
 
 msgid "Scan any item on the list to pick it."
 msgstr "Escaneie qualquer item da lista para separá-lo."
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "Escanear o número do lote de produção {0} com a câmera"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "Escaneie cada um que você retirar. Ele vai para {job}: a estação não tem nada a escanear."
@@ -3381,6 +3403,10 @@ msgstr "Escanear ou selecionar uma entidade rastreada deste lote para adicioná-
 
 msgid "Scan received"
 msgstr "Escaneamento recebido"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "Escanear o número de série {0} com a câmera"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Escaneie a etiqueta do lote de produção de cada lote que você retirar"
@@ -4021,11 +4047,20 @@ msgstr "A cor de destaque usada em todo o Carbon."
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "O navegador bloqueou a câmera. Permita o acesso à câmera na barra de endereços e tente novamente, ou escolha um arquivo."
 
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
+msgstr "O navegador bloqueou a câmera. Permita o acesso à câmera na barra de endereços e tente novamente."
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "A câmera não está enviando imagem. Tente novamente."
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "A câmera não está enviando imagem. Desconecte-a, conecte-a novamente e tente de novo, ou escolha um arquivo."
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "A alteração e sua razão são mantidas no histórico da folha de horas"
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "Não foi possível carregar o leitor de códigos. Verifique a conexão e tente novamente."
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "A quantidade concluída para esta operação é menor que a quantidade requerida de {targetQuantity}."
@@ -4185,6 +4220,9 @@ msgstr "Este lote está vencido e não pode ser separado."
 
 msgid "This marks the dispatch as completed."
 msgstr "Isso marca a ordem de manutenção como concluída."
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "Esta página não pode usar a câmera. Ela precisa ser servida por HTTPS."
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "Esta página não pode usar a câmera. Ela precisa ser servida por HTTPS. Escolha um arquivo."

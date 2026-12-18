@@ -13,7 +13,11 @@ import { useIdle } from "./useIdle";
 import useInitialDimensions from "./useInitialDimenions";
 import { useInterval } from "./useInterval";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect";
-import { useKeyboardWedge, useScanPending } from "./useKeyboardWedge";
+import {
+  submitScan,
+  useKeyboardWedge,
+  useScanPending
+} from "./useKeyboardWedge";
 import useLocalStorage from "./useLocalStorage";
 import {
   getSystemMode,
@@ -52,6 +56,7 @@ export type { Shortcut, ShortcutDefinition };
 export {
   getSystemMode,
   setThemePreview,
+  submitScan,
   ThemeStyleProvider,
   useCloseRoute,
   useDebounce,

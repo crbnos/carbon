@@ -524,6 +524,9 @@ msgstr "ピッキング済み"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "別のアプリがカメラを使用しています。そのアプリを閉じてもう一度お試しください。"
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "同時に別の変更が保存されました。もう一度お試しください。"
 
@@ -1623,6 +1626,9 @@ msgstr "説明を非表示"
 msgid "Hide drawing"
 msgstr "図面を非表示"
 
+msgid "Hold the label inside the frame."
+msgstr "ラベルを枠内に収めてください。"
+
 msgid "Hours"
 msgstr "時間"
 
@@ -1930,6 +1936,9 @@ msgstr "品目詳細を読み込み中..."
 msgid "Loading parts..."
 msgstr "部品を読み込み中..."
 
+msgid "Loading the code reader"
+msgstr "コードリーダーを読み込んでいます"
+
 msgid "Loading. There's no need to scan again."
 msgstr "読み込み中です。もう一度スキャンする必要はありません。"
 
@@ -2121,6 +2130,9 @@ msgstr "その他のオプション"
 msgid "More options for {0}"
 msgstr "{0}のその他のオプション"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "枠内に複数のコードがあります。コードを1つだけ枠内に収めてください。"
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "複数個がこのシリアル番号を持っています。1つを選択してください。"
 
@@ -2231,6 +2243,9 @@ msgstr "ビンなし"
 
 msgid "No bin at this location holds this part."
 msgstr "この拠点のどのビンにもこの部品はありません。"
+
+msgid "No camera was found."
+msgstr "カメラが見つかりません。"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "カメラが見つかりません。代わりにファイルを選択してください。"
@@ -3340,11 +3355,18 @@ msgstr "{partName}をスキャン"
 msgid "Scan a bin label to choose it"
 msgstr "ビンのラベルをスキャンして選択"
 
+msgid "Scan a code"
+msgstr "コードをスキャン"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "追跡対象をスキャンして、最初のサンプル列を追加します。"
 
 msgid "Scan any item on the list to pick it."
 msgstr "リスト内のいずれかの品目をスキャンしてピッキングしてください。"
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "バッチ番号 {0} をカメラでスキャン"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "取り出す品ごとにスキャンしてください。{job} に投入されます。ステーションにスキャンするものはありません。"
@@ -3381,6 +3403,10 @@ msgstr "このロットから追跡対象をスキャンまたは選択してサ
 
 msgid "Scan received"
 msgstr "スキャンを受け付けました"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "シリアル番号 {0} をカメラでスキャン"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "取り出すロットごとに、バッチラベルをスキャンしてください"
@@ -4021,11 +4047,20 @@ msgstr "Carbon全体で使用されるアクセントカラー。"
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "ブラウザーがカメラをブロックしました。アドレスバーでカメラへのアクセスを許可してもう一度お試しいただくか、代わりにファイルを選択してください。"
 
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
+msgstr "ブラウザーがカメラをブロックしました。アドレスバーでカメラへのアクセスを許可してもう一度お試しください。"
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "カメラから映像が届いていません。もう一度お試しください。"
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "カメラから映像が届いていません。カメラを抜き差ししてもう一度お試しいただくか、代わりにファイルを選択してください。"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "変更とその理由はタイムシートの履歴に保持されます。"
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "コードリーダーを読み込めませんでした。接続を確認してもう一度お試しください。"
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "この工程の完了数量が必要数量 {targetQuantity} を下回っています。"
@@ -4185,6 +4220,9 @@ msgstr "このロットは期限切れであり、ピックできません。"
 
 msgid "This marks the dispatch as completed."
 msgstr "この操作により保全指示が完了とマークされます。"
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "このページではカメラを使用できません。HTTPS で提供する必要があります。"
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "このページではカメラを使用できません。HTTPS で提供する必要があります。代わりにファイルを選択してください。"

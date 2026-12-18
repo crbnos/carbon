@@ -524,6 +524,9 @@ msgstr "पहले से पिक किया गया"
 msgid "Another app is using the camera. Close it and try again, or choose a file instead."
 msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
+msgid "Another app is using the camera. Close it and try again."
+msgstr "कोई अन्य ऐप कैमरा उपयोग कर रहा है। उसे बंद करके फिर से प्रयास करें।"
+
 msgid "Another change was saved at the same time. Try again."
 msgstr "उसी समय एक अन्य बदलाव सहेजा गया। फिर से प्रयास करें।"
 
@@ -1623,6 +1626,9 @@ msgstr "विवरण छिपाएं"
 msgid "Hide drawing"
 msgstr "ड्राइंग छिपाएं"
 
+msgid "Hold the label inside the frame."
+msgstr "लेबल को फ़्रेम के अंदर रखें।"
+
 msgid "Hours"
 msgstr "घंटे"
 
@@ -1930,6 +1936,9 @@ msgstr "आइटम विवरण लोड हो रहे हैं..."
 msgid "Loading parts..."
 msgstr "पार्ट्स लोड हो रहे हैं..."
 
+msgid "Loading the code reader"
+msgstr "कोड रीडर लोड हो रहा है"
+
 msgid "Loading. There's no need to scan again."
 msgstr "लोड हो रहा है। दोबारा स्कैन करने की ज़रूरत नहीं है।"
 
@@ -2121,6 +2130,9 @@ msgstr "अधिक विकल्प"
 msgid "More options for {0}"
 msgstr "{0} के लिए अधिक विकल्प"
 
+msgid "More than one code is in the frame. Hold one code inside it."
+msgstr "फ़्रेम में एक से अधिक कोड हैं। उसके अंदर एक ही कोड रखें।"
+
 msgid "More than one unit has this serial. Choose one."
 msgstr "इस क्रमांक वाली एक से अधिक इकाई है। एक चुनें।"
 
@@ -2231,6 +2243,9 @@ msgstr "कोई बिन नहीं"
 
 msgid "No bin at this location holds this part."
 msgstr "इस स्थान के किसी भी बिन में यह पार्ट नहीं है।"
+
+msgid "No camera was found."
+msgstr "कोई कैमरा नहीं मिला।"
 
 msgid "No camera was found. Choose a file instead."
 msgstr "कोई कैमरा नहीं मिला। इसके बजाय फ़ाइल चुनें।"
@@ -3340,11 +3355,18 @@ msgstr "{partName} स्कैन करें"
 msgid "Scan a bin label to choose it"
 msgstr "चुनने के लिए बिन लेबल स्कैन करें"
 
+msgid "Scan a code"
+msgstr "कोड स्कैन करें"
+
 msgid "Scan a tracked entity to add the first sample column."
 msgstr "पहली नमूना कॉलम जोड़ने के लिए एक ट्रैक की गई इकाई को स्कैन करें।"
 
 msgid "Scan any item on the list to pick it."
 msgstr "पिक करने के लिए सूची का कोई भी आइटम स्कैन करें।"
+
+#. placeholder {0}: index + 1
+msgid "Scan batch number {0} with the camera"
+msgstr "बैच संख्या {0} कैमरे से स्कैन करें"
 
 msgid "Scan each one you take. It goes into {job}: the station has nothing to scan."
 msgstr "आप जो हर एक लें, उसे स्कैन करें। यह {job} में जाएगा: स्टेशन पर स्कैन करने को कुछ नहीं है।"
@@ -3381,6 +3403,10 @@ msgstr "इस लॉट से एक ट्रैक की गई इका�
 
 msgid "Scan received"
 msgstr "स्कैन प्राप्त हुआ"
+
+#. placeholder {0}: index + 1
+msgid "Scan serial number {0} with the camera"
+msgstr "सीरियल नंबर {0} कैमरे से स्कैन करें"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "आप जो हर लॉट लें, उसका बैच लेबल स्कैन करें।"
@@ -4021,11 +4047,20 @@ msgstr "Carbon में उपयोग किया जाने वाला 
 msgid "The browser blocked the camera. Allow camera access in the address bar and try again, or choose a file instead."
 msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। एड्रेस बार में कैमरा एक्सेस की अनुमति दें और फिर से प्रयास करें, या इसके बजाय फ़ाइल चुनें।"
 
+msgid "The browser blocked the camera. Allow camera access in the address bar and try again."
+msgstr "ब्राउज़र ने कैमरा ब्लॉक कर दिया। एड्रेस बार में कैमरा एक्सेस की अनुमति दें और फिर से प्रयास करें।"
+
+msgid "The camera is not sending a picture. Try again."
+msgstr "कैमरा कोई चित्र नहीं भेज रहा है। फिर से प्रयास करें।"
+
 msgid "The camera is not sending a picture. Unplug it, plug it back in and try again, or choose a file instead."
 msgstr "कैमरा कोई चित्र नहीं भेज रहा है। इसे अनप्लग करें, फिर से प्लग करें और दोबारा प्रयास करें, या इसके बजाय कोई फ़ाइल चुनें।"
 
 msgid "The change and its reason are kept in the timesheet's history."
 msgstr "परिवर्तन और इसका कारण टाइमशीट के इतिहास में रखा जाता है।"
+
+msgid "The code reader could not load. Check the connection and try again."
+msgstr "कोड रीडर लोड नहीं हो सका। कनेक्शन जाँचें और फिर से प्रयास करें।"
 
 msgid "The completed quantity for this operation is less than the required quantity of {targetQuantity}."
 msgstr "इस ऑपरेशन के लिए पूर्ण मात्रा आवश्यक मात्रा {targetQuantity} से कम है।"
@@ -4185,6 +4220,9 @@ msgstr "यह लॉट समाप्त हो गया है और इ�
 
 msgid "This marks the dispatch as completed."
 msgstr "यह रखरखाव कार्य को पूर्ण के रूप में चिह्नित करता है।"
+
+msgid "This page cannot use the camera. It must be served over HTTPS."
+msgstr "यह पेज कैमरा उपयोग नहीं कर सकता। इसे HTTPS पर सर्व किया जाना चाहिए।"
 
 msgid "This page cannot use the camera. It must be served over HTTPS. Choose a file instead."
 msgstr "यह पेज कैमरा उपयोग नहीं कर सकता। इसे HTTPS पर सर्व किया जाना चाहिए। इसके बजाय फ़ाइल चुनें।"

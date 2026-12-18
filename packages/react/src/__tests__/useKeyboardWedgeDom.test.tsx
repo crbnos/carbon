@@ -9,7 +9,11 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useKeyboardWedge, useScanPending } from "../hooks/useKeyboardWedge";
+import {
+  submitScan,
+  useKeyboardWedge,
+  useScanPending
+} from "../hooks/useKeyboardWedge";
 
 const LABEL = "https://erp.carbon.ms/api/kanban/complete/kbn_8f3k2m1q";
 
@@ -260,5 +264,110 @@ describe("useKeyboardWedge", () => {
 
     await act(async () => settle());
     expect(pending).toBe(false);
+  });
+});
+
+// A code read by the camera reaches the same handlers a scanner's would.
+describe("submitScan", () => {
+  it("gives a code to the handler that takes it", () => {
+    const callback = vi.fn();
+    mount({ test: (input) => input === LABEL, callback });
+
+    submitScan(LABEL);
+
+    expect(callback).toHaveBeenCalledWith(LABEL);
+  });
+
+  it("reports a code nothing accepted to the screen in front", () => {
+    const onUnrecognized = vi.fn();
+    mount({ test: () => false, callback: vi.fn(), onUnrecognized });
+
+    submitScan("LOT-2026-0042\n");
+
+    expect(onUnrecognized).toHaveBeenCalledWith("LOT-2026-0042");
+  });
+
+  it("ignores a code while a scan is being handled", async () => {
+    let settle: () => void = () => undefined;
+    const callback = vi.fn(
+      () => new Promise<void>((resolve) => (settle = resolve))
+    );
+    mount({ test: (input) => input === LABEL, callback });
+
+    act(() => submitScan(LABEL));
+    expect(pending).toBe(true);
+    submitScan(LABEL);
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    await act(async () => settle());
+    expect(pending).toBe(false);
+  });
+
+  it("lets a handler that takes scans in text fields take a code meant for a field", () => {
+    const callback = vi.fn();
+    const field = mount({
+      test: (input) => input === LABEL,
+      callback,
+      inTextFields: true
+    });
+    field.value = "bolt";
+
+    submitScan(LABEL, { field });
+    vi.runAllTimers();
+
+    expect(callback).toHaveBeenCalledWith(LABEL);
+    expect(field.value).toBe("bolt");
+  });
+
+  it("types a code into its field, then presses Enter, when no handler takes it there", () => {
+    const callback = vi.fn();
+    const onUnrecognized = vi.fn();
+    // Matches, but stays out of text fields.
+    const field = mount({
+      test: (input) => input === LABEL,
+      callback,
+      onUnrecognized
+    });
+    const keys: string[] = [];
+    field.addEventListener("keydown", (event) => keys.push(event.key));
+
+    submitScan(LABEL, { field });
+    vi.runAllTimers();
+
+    expect(field.value).toBe(LABEL);
+    expect(document.activeElement).toBe(field);
+    expect(keys).toEqual(["Enter"]);
+    expect(callback).not.toHaveBeenCalled();
+    expect(onUnrecognized).not.toHaveBeenCalled();
+  });
+
+  it("presses Enter only once a controlled field has rendered the code", () => {
+    const submitted: string[] = [];
+    let field: HTMLInputElement | null = null;
+    function Field() {
+      const [value, setValue] = useState("");
+      return (
+        <input
+          aria-label="Batch number"
+          ref={(element) => {
+            field = element;
+          }}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") submitted.push(value);
+          }}
+        />
+      );
+    }
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root!.render(<Field />));
+
+    act(() => submitScan("LOT-2026-0042", { field: field! }));
+    act(() => vi.runAllTimers());
+
+    expect(submitted).toEqual(["LOT-2026-0042"]);
   });
 });

@@ -65,6 +65,7 @@ import type { Handle } from "#/utils/handle";
 import { ERP_URL, path } from "#/utils/path";
 import { QUEUE_KEYS, QUEUES, type QueueKey, queuePath } from "#/utils/queues";
 import { AdjustInventory } from "./AdjustInventory";
+import { CameraScanNavItem } from "./CameraScan/CameraScanButtons";
 import { EndShift } from "./EndShift";
 import { MoreSheet } from "./MoreSheet";
 import Suggestion from "./Suggestion";
@@ -187,6 +188,7 @@ export function AppSidebar({
           locations={locations}
           pinnedInUser={pinnedInUser}
         >
+          <CameraScanNavItem />
           {timeCard}
           {tools}
         </MoreSheet>
@@ -208,6 +210,7 @@ export function AppSidebar({
           canSwitch={!(consoleMode && pinnedInUser)}
         />
       }
+      sticky={<CameraScanNavItem />}
       footer={
         <>
           <BackToErpLink />

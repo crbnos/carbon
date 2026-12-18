@@ -14,45 +14,10 @@ import {
   toast
 } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { RefObject } from "react";
-import { useCallback, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useRef, useState } from "react";
 import { LuCamera, LuImage, LuRefreshCw } from "react-icons/lu";
-import type { CameraStatus } from "#/utils/camera";
-import { captureFrame, startCamera } from "#/utils/camera";
-
-/**
- * The webcam, for as long as the returned ref's video element is mounted:
- * closing the window, or unmounting its parent, turns the camera off. Remount
- * the element (a new `key`) to ask again.
- */
-function useCameraStream(shutter: RefObject<HTMLButtonElement>) {
-  const [status, setStatus] = useState<CameraStatus>("starting");
-  const videoElement = useRef<HTMLVideoElement | null>(null);
-  const stopRef = useRef<(() => void) | null>(null);
-
-  const videoRef = useCallback(
-    (video: HTMLVideoElement | null) => {
-      stopRef.current?.();
-      stopRef.current = null;
-      videoElement.current = video;
-      if (!video) return;
-      stopRef.current = startCamera(video, (next) => {
-        if (next !== "live") return setStatus(next);
-        // The shutter was disabled when the window placed focus, so focus it
-        // now: Enter takes the photo.
-        flushSync(() => setStatus("live"));
-        shutter.current?.focus();
-      });
-    },
-    [shutter]
-  );
-
-  const takeFrame = async () =>
-    videoElement.current ? captureFrame(videoElement.current) : null;
-
-  return { videoRef, status, takeFrame };
-}
+import { useCameraStream } from "#/hooks/useCameraStream";
+import { captureFrame } from "#/utils/camera";
 
 type Props = {
   title: string;
@@ -74,7 +39,11 @@ export function CameraCapture({
 }: Props) {
   const { t } = useLingui();
   const shutter = useRef<HTMLButtonElement>(null);
-  const { videoRef, status, takeFrame } = useCameraStream(shutter);
+  // The shutter was disabled when the window placed focus, so focus it once
+  // the camera is live: Enter takes the photo.
+  const { videoRef, videoElement, status } = useCameraStream(() =>
+    shutter.current?.focus()
+  );
   const [attempt, setAttempt] = useState(0);
   // A ref, not only state: a double click lands before a re-render.
   const capturingRef = useRef(false);
@@ -84,7 +53,9 @@ export function CameraCapture({
     if (status !== "live" || capturingRef.current) return;
     capturingRef.current = true;
     setCapturing(true);
-    const file = await takeFrame();
+    const file = videoElement.current
+      ? await captureFrame(videoElement.current)
+      : null;
     if (file) {
       onCapture(file);
       return;
