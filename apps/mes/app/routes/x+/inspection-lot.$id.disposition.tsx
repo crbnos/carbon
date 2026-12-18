@@ -461,7 +461,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   if (warnings.length > 0) {
     throw redirect(
-      willBeFinished ? (origin ?? path.to.operations) : returnTo,
+      willBeFinished ? (origin ?? path.to.authenticatedRoot) : returnTo,
       await flash(
         request,
         error(null, `${message}, but ${warnings.join("; ")}`)
@@ -470,7 +470,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   }
 
   throw redirect(
-    willBeFinished ? (origin ?? path.to.operations) : returnTo,
+    willBeFinished ? (origin ?? path.to.authenticatedRoot) : returnTo,
     await flash(request, success(message))
   );
 }
