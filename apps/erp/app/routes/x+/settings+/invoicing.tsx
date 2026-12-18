@@ -27,9 +27,7 @@ import {
   CardHeader,
   CardTitle,
   Heading,
-  HStack,
   ScrollArea,
-  Switch,
   toast,
   VStack
 } from "@carbon/react";
@@ -44,6 +42,10 @@ import { Link, useLoaderData } from "react-router";
 import { z } from "zod";
 import { EmailRecipients, FormGroup, Users } from "~/components/Form";
 import Country from "~/components/Form/Country";
+import {
+  SettingToggleGroup,
+  SettingToggleRow
+} from "~/components/SettingToggle";
 import { useIntegrations } from "~/hooks/useIntegrations";
 import { useSavedToggle } from "~/hooks/useSavedToggle";
 import {
@@ -435,50 +437,20 @@ export default function InvoicingSettingsRoute() {
             </CardFooter>
           </ValidatedForm>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Trans>Centralized Billing Address</Trans>
-            </CardTitle>
-            <CardDescription>
+        <SettingToggleGroup>
+          <SettingToggleRow
+            label={t`Use one billing address`}
+            description={
               <Trans>
-                Route all AR invoices to one address (e.g. corporate
-                headquarters) instead of individual locations.
+                All customer invoices show one billing address, such as your
+                head office, instead of each location's.
               </Trans>
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <HStack className="justify-between items-center">
-              <VStack className="items-start" spacing={1}>
-                <span className="font-medium">
-                  {arAddressEnabled ? (
-                    <Trans>Centralized billing is enabled</Trans>
-                  ) : (
-                    <Trans>Centralized billing is disabled</Trans>
-                  )}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {arAddressEnabled ? (
-                    <Trans>
-                      AR invoices are routed to a single billing address.
-                    </Trans>
-                  ) : (
-                    <Trans>
-                      Enable to route all AR invoices to a single billing
-                      address.
-                    </Trans>
-                  )}
-                </span>
-              </VStack>
-              <Switch
-                aria-label={t`Centralized Billing Address`}
-                checked={arAddressEnabled}
-                onCheckedChange={handleArAddressToggle}
-                disabled={toggleFetcher.state !== "idle"}
-              />
-            </HStack>
-          </CardContent>
-        </Card>
+            }
+            checked={arAddressEnabled}
+            onCheckedChange={handleArAddressToggle}
+            disabled={toggleFetcher.state !== "idle"}
+          />
+        </SettingToggleGroup>
         {arAddressEnabled && (
           <Card>
             <ValidatedForm
