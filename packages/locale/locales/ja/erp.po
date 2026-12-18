@@ -27507,6 +27507,9 @@ msgstr "レビュー済みのスナップショットを、製造指図の現在
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDFを置き換えると、このドキュメント上のすべてのバルーン配置が削除されます。特性行とその値は保持されます。新しい図面でバルーンを再度配置できます。"
 
+msgid "Replenish"
+msgstr "補充する"
+
 msgid "Replenishment"
 msgstr "補充"
 

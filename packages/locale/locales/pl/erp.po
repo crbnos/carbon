@@ -27507,6 +27507,9 @@ msgstr "Zastępuje sprawdzony stan aktualnymi danymi zlecenia produkcyjnego."
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Zastąpienie PDF-a usuwa wszystkie umieszczenia balonów na tym dokumencie. Wiersze charakterystyk i ich wartości zostają; możesz ponownie umieścić balony na nowym rysunku."
 
+msgid "Replenish"
+msgstr "Uzupełnij"
+
 msgid "Replenishment"
 msgstr "Uzupełnianie"
 

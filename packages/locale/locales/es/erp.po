@@ -27507,6 +27507,9 @@ msgstr "Reemplaza la copia revisada por los datos actuales de la orden de trabaj
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Reemplazar el PDF elimina todas las ubicaciones de globos en este documento. Las filas de características y sus valores permanecen; puede colocar globos nuevamente en el nuevo dibujo."
 
+msgid "Replenish"
+msgstr "Reabastecer"
+
 msgid "Replenishment"
 msgstr "Reabastecimiento"
 

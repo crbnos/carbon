@@ -27507,6 +27507,9 @@ msgstr "Replaces the reviewed snapshot with the current data of the Job."
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 
+msgid "Replenish"
+msgstr "Replenish"
+
 msgid "Replenishment"
 msgstr "Replenishment"
 

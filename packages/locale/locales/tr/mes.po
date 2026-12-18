@@ -3831,11 +3831,20 @@ msgstr "Düzeltmeyi başlat"
 msgid "Start Job"
 msgstr "İş emrini Başlat"
 
+msgid "Start Labor"
+msgstr "İşçiliği başlat"
+
+msgid "Start Machine"
+msgstr "Makineyi başlat"
+
 msgid "Start maintenance"
 msgstr "Bakımı başlat"
 
 msgid "Start or pause the operation"
 msgstr "Operasyonu başlat veya duraklat"
+
+msgid "Start Setup"
+msgstr "Kurulumu başlat"
 
 msgid "Start work"
 msgstr "İşe Başla"

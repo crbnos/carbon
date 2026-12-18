@@ -3831,11 +3831,20 @@ msgstr "Avvia correzione"
 msgid "Start Job"
 msgstr "Avvia ordine di produzione"
 
+msgid "Start Labor"
+msgstr "Avvia manodopera"
+
+msgid "Start Machine"
+msgstr "Avvia macchina"
+
 msgid "Start maintenance"
 msgstr "Avvia manutenzione"
 
 msgid "Start or pause the operation"
 msgstr "Avvia o sospendi l'operazione"
+
+msgid "Start Setup"
+msgstr "Avvia attrezzaggio"
 
 msgid "Start work"
 msgstr "Inizia lavoro"
