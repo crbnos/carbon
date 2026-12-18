@@ -393,7 +393,7 @@ export function PartialIdTagsOutcome({
           <Trans>The tags are saved, but printing failed</Trans>
         </AlertTitle>
         <AlertDescription>
-          <Trans>Reprint them later from Partial ID Tags.</Trans>
+          <Trans>Reprint them later from the job's Partial ID Tags.</Trans>
         </AlertDescription>
       </Alert>
     );

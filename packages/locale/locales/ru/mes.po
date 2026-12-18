@@ -196,10 +196,10 @@ msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# фото} other {# фото}}"
 
 msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr ""
+msgstr "{count, plural, one {Сохранена # этикетка} few {Сохранено # этикетки} many {Сохранено # этикеток} other {Сохранено # этикетки}}"
 
 msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr ""
+msgstr "{count, plural, one {# этикетка отправлена на {printerName}} few {# этикетки отправлены на {printerName}} many {# этикеток отправлено на {printerName}} other {# этикетки отправлено на {printerName}}}"
 
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Отставание на # день} few {Отставание на # дня} many {Отставание на # дней} other {Отставание на # дня}}"
@@ -250,7 +250,7 @@ msgid "{maxSizeMB}MB limit"
 msgstr "Ограничение {maxSizeMB}МБ"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} из {count}"
 
 msgid "{name} is already taken"
 msgstr "{name} уже используется"
@@ -303,7 +303,7 @@ msgid "{station} asked for it. Nothing is delivered, and the request leaves the 
 msgstr "{station} запросил это. Ничего не доставляется, и запрос снимается с доски."
 
 msgid "{tagged} of {total}"
-msgstr ""
+msgstr "{tagged} из {total}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
@@ -604,7 +604,7 @@ msgid "Assignee"
 msgstr "Исполнитель"
 
 msgid "At most {max} tags per log"
-msgstr ""
+msgstr "Не более {max} этикеток за одну запись"
 
 msgid "Attach file"
 msgstr "Прикрепить файл"
@@ -997,10 +997,10 @@ msgid "Completing"
 msgstr "Завершение"
 
 msgid "Confirm void"
-msgstr ""
+msgstr "Подтвердить аннулирование"
 
 msgid "Confirm void of {tagNumber}"
-msgstr ""
+msgstr "Подтвердить аннулирование {tagNumber}"
 
 msgid "Connecting"
 msgstr "Подключение"
@@ -1186,7 +1186,7 @@ msgid "Details"
 msgstr "Детали"
 
 msgid "Difference: {difference}"
-msgstr ""
+msgstr "Разница: {difference}"
 
 msgid "Discard"
 msgstr "Отклонить"
@@ -1242,10 +1242,10 @@ msgid "Download Labels"
 msgstr "Скачать наклейки"
 
 msgid "Download PDF"
-msgstr ""
+msgstr "Скачать PDF"
 
 msgid "Download ZPL"
-msgstr ""
+msgstr "Скачать ZPL"
 
 msgid "Draft"
 msgstr "Черновик"
@@ -1457,7 +1457,7 @@ msgid "Failed to load the bins. Close this and try again."
 msgstr "Не удалось загрузить ячейки. Закройте это окно и попробуйте снова."
 
 msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr ""
+msgstr "Не удалось загрузить частичные ID-этикетки. Закройте окно и попробуйте снова."
 
 msgid "Failed to load the step records. Close this and try again."
 msgstr "Не удалось загрузить записи шагов. Закройте это окно и попробуйте снова."
@@ -1503,7 +1503,7 @@ msgid "Failed to upload signature"
 msgstr "Не удалось загрузить подпись"
 
 msgid "Failed to void the tag"
-msgstr ""
+msgstr "Не удалось аннулировать этикетку"
 
 msgid "Failure Mode"
 msgstr "Режим отказа"
@@ -1833,7 +1833,7 @@ msgid "Judged against the limits"
 msgstr "Оценено по допускам"
 
 msgid "Keep"
-msgstr ""
+msgstr "Оставить"
 
 msgid "Keep navigation open"
 msgstr "Не сворачивать навигацию"
@@ -2367,7 +2367,7 @@ msgid "No options found."
 msgstr "Варианты не найдены."
 
 msgid "No partial ID tags for this job"
-msgstr ""
+msgstr "Нет частичных ID-этикеток для этого производственного заказа"
 
 msgid "No parts added yet"
 msgstr "Детали ещё не добавлены"
@@ -2769,7 +2769,7 @@ msgid "Partial Disposition"
 msgstr "Частичное решение"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "Частичные ID-этикетки"
 
 msgid "Parts"
 msgstr "Детали"
@@ -2983,7 +2983,7 @@ msgid "Print batch list"
 msgstr "Печать списка серий"
 
 msgid "Print partial ID tags"
-msgstr ""
+msgstr "Печать частичных ID-этикеток"
 
 msgid "Print travelers"
 msgstr "Печать маршрутных листов"
@@ -2995,7 +2995,7 @@ msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "Напечатано на заказах поставщику, которые вы утверждаете. Только вы можете видеть это здесь."
 
 msgid "Printer"
-msgstr ""
+msgstr "Принтер"
 
 msgid "Printer Settings"
 msgstr "Настройки принтера"
@@ -3065,10 +3065,10 @@ msgid "Quantity must be greater than 0"
 msgstr "Количество должно быть больше 0"
 
 msgid "Quantity of tag {n}"
-msgstr ""
+msgstr "Количество этикетки {n}"
 
 msgid "Quantity per container"
-msgstr ""
+msgstr "Количество на контейнер"
 
 msgid "Quantity to move"
 msgstr "Количество для перемещения"
@@ -3196,10 +3196,10 @@ msgid "Released"
 msgstr "Запущено"
 
 msgid "Remarks"
-msgstr ""
+msgstr "Примечания"
 
 msgid "Remarks of tag {n}"
-msgstr ""
+msgstr "Примечания к этикетке {n}"
 
 msgid "Remove"
 msgstr "Убрать"
@@ -3255,10 +3255,10 @@ msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
 
 msgid "Reprint"
-msgstr ""
+msgstr "Перепечатать"
 
-msgid "Reprint them later from Partial ID Tags."
-msgstr ""
+msgid "Reprint them later from the job's Partial ID Tags."
+msgstr "Перепечатайте их позже в разделе «Частичные ID-этикетки» производственного заказа."
 
 msgid "Request"
 msgstr "Запрос"
@@ -3375,7 +3375,7 @@ msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
 
 msgid "Saving the partial ID tags..."
-msgstr ""
+msgstr "Сохранение частичных ID-этикеток..."
 
 msgid "Say who gets the replacement"
 msgstr "Укажите, кто получит замену"
@@ -4008,10 +4008,10 @@ msgid "Tag"
 msgstr "Тег"
 
 msgid "Tag {n} of {count}"
-msgstr ""
+msgstr "Этикетка {n} из {count}"
 
 msgid "Tag voided"
-msgstr ""
+msgstr "Этикетка аннулирована"
 
 msgid "Take {label} off"
 msgstr "Снять {label}"
@@ -4121,7 +4121,7 @@ msgid "The job opens with your clock running."
 msgstr "Производственный заказ открывается с запущенным таймером."
 
 msgid "The job's partial ID tags, newest first"
-msgstr ""
+msgstr "Частичные ID-этикетки производственного заказа, сначала новые"
 
 msgid "The jobs and parts that make up this run."
 msgstr "Производственные заказы и детали, которые составляют этот запуск."
@@ -4142,10 +4142,10 @@ msgid "The lot will still be dispositioned, but an NCR cannot be created until a
 msgstr "Партия все еще будет распределена, но NCR не может быть создана до тех пор, пока не будет настроен хотя бы один тип проблемы."
 
 msgid "The quantity is logged. The tags were not saved."
-msgstr ""
+msgstr "Количество записано. Этикетки не сохранены."
 
 msgid "The quantity is not logged"
-msgstr ""
+msgstr "Количество не записано"
 
 msgid "The result shows here as soon as it is recorded."
 msgstr "Результат появится здесь сразу после записи."
@@ -4154,7 +4154,7 @@ msgid "The serial lookup failed. Try again."
 msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
 
 msgid "The tags are saved, but printing failed"
-msgstr ""
+msgstr "Этикетки сохранены, но печать не удалась"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4594,13 +4594,13 @@ msgid "View Traceability"
 msgstr "Посмотреть прослеживаемость"
 
 msgid "Void"
-msgstr ""
+msgstr "Аннулировать"
 
 msgid "Void {tagNumber}"
-msgstr ""
+msgstr "Аннулировать {tagNumber}"
 
 msgid "Voided"
-msgstr ""
+msgstr "Аннулировано"
 
 msgid "Wait for the files to upload"
 msgstr "Дождитесь загрузки файлов"

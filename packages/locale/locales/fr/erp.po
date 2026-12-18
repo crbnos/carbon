@@ -1303,7 +1303,7 @@ msgid "{more} more"
 msgstr "{more} de plus"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} sur {count}"
 
 msgid "{name} at {station}"
 msgstr "{name} à {station}"
@@ -8797,7 +8797,7 @@ msgid "Contained"
 msgstr "Contenu"
 
 msgid "Container"
-msgstr ""
+msgstr "Contenant"
 
 msgid "Containment"
 msgstr "Confinement"
@@ -24031,7 +24031,7 @@ msgid "Partial"
 msgstr "Partielle"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "Étiquettes ID partielles"
 
 msgid "Partial Lot"
 msgstr "Lot partiel"
@@ -27203,7 +27203,7 @@ msgid "Remaining balances with suppliers, sorted by the earliest due. Planned re
 msgstr "Soldes restants dus aux fournisseurs, triés par échéance la plus proche. Les demandes planifiées sont des rappels, tandis que les demandes prêtes sont transmises à Ramp."
 
 msgid "Remarks"
-msgstr ""
+msgstr "Remarques"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Journal de réévaluation (la date d'effet et la classification sont vérifiées quand vous confirmez) :"
@@ -32500,7 +32500,7 @@ msgid "Table actions"
 msgstr "Actions du tableau"
 
 msgid "Tag"
-msgstr ""
+msgstr "Étiquette"
 
 msgid "Tags"
 msgstr "Étiquettes"
@@ -37397,10 +37397,10 @@ msgid "Voided <0/> by <1/>"
 msgstr "Invalidé <0/> par <1/>"
 
 msgid "Voided At"
-msgstr ""
+msgstr "Invalidé le"
 
 msgid "Voided By"
-msgstr ""
+msgstr "Invalidé par"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "L'invalidation extourne ses comptabilisations et la conserve dans l'historique. C'est généralement tout ce qu'une erreur demande, et aucune approbation n'est nécessaire."

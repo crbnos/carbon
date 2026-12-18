@@ -1303,7 +1303,7 @@ msgid "{more} more"
 msgstr "{more}개 더"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} / {count}"
 
 msgid "{name} at {station}"
 msgstr "{name} {station}에서"
@@ -8797,7 +8797,7 @@ msgid "Contained"
 msgstr "격리됨"
 
 msgid "Container"
-msgstr ""
+msgstr "용기"
 
 msgid "Containment"
 msgstr "격리"
@@ -24031,7 +24031,7 @@ msgid "Partial"
 msgstr "부분"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "부분 ID 태그"
 
 msgid "Partial Lot"
 msgstr "부분 로트"
@@ -27203,7 +27203,7 @@ msgid "Remaining balances with suppliers, sorted by the earliest due. Planned re
 msgstr "공급업체별 잔액을 가장 빠른 만기순으로 정렬합니다. 계획됨 요청은 알림이며, 준비됨 요청은 Ramp로 넘어갑니다."
 
 msgid "Remarks"
-msgstr ""
+msgstr "비고"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "재측정 전표 (유효 날짜 및 분류는 확인 시 검증됩니다):"
@@ -32500,7 +32500,7 @@ msgid "Table actions"
 msgstr "테이블 작업"
 
 msgid "Tag"
-msgstr ""
+msgstr "태그"
 
 msgid "Tags"
 msgstr "태그"
@@ -37397,10 +37397,10 @@ msgid "Voided <0/> by <1/>"
 msgstr "무효 처리됨 <0/> - <1/>"
 
 msgid "Voided At"
-msgstr ""
+msgstr "무효 처리 일시"
 
 msgid "Voided By"
-msgstr ""
+msgstr "무효 처리자"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "무효 처리하면 전기가 역분개되고 기록은 남습니다. 실수는 보통 이것으로 충분하며 승인도 필요 없습니다."

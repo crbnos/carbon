@@ -196,10 +196,10 @@ msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {#枚の写真} other {#枚の写真}}"
 
 msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
-msgstr ""
+msgstr "{count, plural, one {#件のタグを保存しました} other {#件のタグを保存しました}}"
 
 msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
-msgstr ""
+msgstr "{count, plural, one {#件のタグを{printerName}に送信しました} other {#件のタグを{printerName}に送信しました}}"
 
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {目標より#日遅れ}}"
@@ -250,7 +250,7 @@ msgid "{maxSizeMB}MB limit"
 msgstr "{maxSizeMB}MB の制限"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} / {count}"
 
 msgid "{name} is already taken"
 msgstr "{name} は既に使用されています"
@@ -303,7 +303,7 @@ msgid "{station} asked for it. Nothing is delivered, and the request leaves the 
 msgstr "{station} がこれを依頼しました。納品は行われず、依頼はボードから削除されます。"
 
 msgid "{tagged} of {total}"
-msgstr ""
+msgstr "{tagged} / {total}"
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "在庫 {unbinned}、ビンなし"
@@ -604,7 +604,7 @@ msgid "Assignee"
 msgstr "担当者"
 
 msgid "At most {max} tags per log"
-msgstr ""
+msgstr "1回の記録につきタグは最大{max}枚です"
 
 msgid "Attach file"
 msgstr "ファイルを添付"
@@ -997,10 +997,10 @@ msgid "Completing"
 msgstr "完了処理中"
 
 msgid "Confirm void"
-msgstr ""
+msgstr "取消を確定"
 
 msgid "Confirm void of {tagNumber}"
-msgstr ""
+msgstr "{tagNumber}の取消を確定"
 
 msgid "Connecting"
 msgstr "接続中"
@@ -1186,7 +1186,7 @@ msgid "Details"
 msgstr "詳細"
 
 msgid "Difference: {difference}"
-msgstr ""
+msgstr "差異: {difference}"
 
 msgid "Discard"
 msgstr "破棄"
@@ -1242,10 +1242,10 @@ msgid "Download Labels"
 msgstr "ラベルをダウンロード"
 
 msgid "Download PDF"
-msgstr ""
+msgstr "PDFをダウンロード"
 
 msgid "Download ZPL"
-msgstr ""
+msgstr "ZPLをダウンロード"
 
 msgid "Draft"
 msgstr "下書き"
@@ -1457,7 +1457,7 @@ msgid "Failed to load the bins. Close this and try again."
 msgstr "ビンの読み込みに失敗しました。閉じてから再試行してください。"
 
 msgid "Failed to load the partial ID tags. Close this and try again."
-msgstr ""
+msgstr "一部IDタグを読み込めませんでした。閉じてから再試行してください。"
 
 msgid "Failed to load the step records. Close this and try again."
 msgstr "ステップレコードの読み込みに失敗しました。閉じてから再試行してください。"
@@ -1503,7 +1503,7 @@ msgid "Failed to upload signature"
 msgstr "署名のアップロードに失敗"
 
 msgid "Failed to void the tag"
-msgstr ""
+msgstr "タグを取消できませんでした"
 
 msgid "Failure Mode"
 msgstr "故障モード"
@@ -1833,7 +1833,7 @@ msgid "Judged against the limits"
 msgstr "上下限値に基づいて判定"
 
 msgid "Keep"
-msgstr ""
+msgstr "保持"
 
 msgid "Keep navigation open"
 msgstr "ナビゲーションを開いたままにする"
@@ -2367,7 +2367,7 @@ msgid "No options found."
 msgstr "オプションが見つかりません。"
 
 msgid "No partial ID tags for this job"
-msgstr ""
+msgstr "この製造指図の一部IDタグはありません"
 
 msgid "No parts added yet"
 msgstr "部品がまだ追加されていません"
@@ -2769,7 +2769,7 @@ msgid "Partial Disposition"
 msgstr "一部処置"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "一部IDタグ"
 
 msgid "Parts"
 msgstr "部品"
@@ -2983,7 +2983,7 @@ msgid "Print batch list"
 msgstr "バッチリストを印刷"
 
 msgid "Print partial ID tags"
-msgstr ""
+msgstr "一部IDタグを印刷"
 
 msgid "Print travelers"
 msgstr "現品票を印刷"
@@ -2995,7 +2995,7 @@ msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "承認した発注書に印刷。ここで見ることができるのはあなただけです。"
 
 msgid "Printer"
-msgstr ""
+msgstr "プリンター"
 
 msgid "Printer Settings"
 msgstr "プリンター設定"
@@ -3065,10 +3065,10 @@ msgid "Quantity must be greater than 0"
 msgstr "数量は0より大きい値を入力してください"
 
 msgid "Quantity of tag {n}"
-msgstr ""
+msgstr "タグ{n}の数量"
 
 msgid "Quantity per container"
-msgstr ""
+msgstr "容器あたりの数量"
 
 msgid "Quantity to move"
 msgstr "移動数量"
@@ -3196,10 +3196,10 @@ msgid "Released"
 msgstr "リリース済"
 
 msgid "Remarks"
-msgstr ""
+msgstr "備考"
 
 msgid "Remarks of tag {n}"
-msgstr ""
+msgstr "タグ{n}の備考"
 
 msgid "Remove"
 msgstr "除去"
@@ -3255,10 +3255,10 @@ msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
 
 msgid "Reprint"
-msgstr ""
+msgstr "再印刷"
 
-msgid "Reprint them later from Partial ID Tags."
-msgstr ""
+msgid "Reprint them later from the job's Partial ID Tags."
+msgstr "後で製造指図の一部IDタグから再印刷してください。"
 
 msgid "Request"
 msgstr "依頼"
@@ -3375,7 +3375,7 @@ msgid "Saving {0}/{1}"
 msgstr "保存中 {0}/{1}"
 
 msgid "Saving the partial ID tags..."
-msgstr ""
+msgstr "一部IDタグを保存中..."
 
 msgid "Say who gets the replacement"
 msgstr "代替品を受け取る人を選択"
@@ -4008,10 +4008,10 @@ msgid "Tag"
 msgstr "タグ"
 
 msgid "Tag {n} of {count}"
-msgstr ""
+msgstr "タグ {n} / {count}"
 
 msgid "Tag voided"
-msgstr ""
+msgstr "タグは取消済です"
 
 msgid "Take {label} off"
 msgstr "{label} を取り外す"
@@ -4121,7 +4121,7 @@ msgid "The job opens with your clock running."
 msgstr "製造指図がオープンになってクロックが開始されます。"
 
 msgid "The job's partial ID tags, newest first"
-msgstr ""
+msgstr "製造指図の一部IDタグ（新しい順）"
 
 msgid "The jobs and parts that make up this run."
 msgstr "このランを構成する製造指図と部品"
@@ -4142,10 +4142,10 @@ msgid "The lot will still be dispositioned, but an NCR cannot be created until a
 msgstr "ロットは引き続き処分されますが、少なくとも1つの問題タイプが設定されるまでNCRを作成することはできません。"
 
 msgid "The quantity is logged. The tags were not saved."
-msgstr ""
+msgstr "数量は記録されました。タグは保存されませんでした。"
 
 msgid "The quantity is not logged"
-msgstr ""
+msgstr "数量は記録されていません"
 
 msgid "The result shows here as soon as it is recorded."
 msgstr "結果は記録され次第、ここに表示されます。"
@@ -4154,7 +4154,7 @@ msgid "The serial lookup failed. Try again."
 msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
 
 msgid "The tags are saved, but printing failed"
-msgstr ""
+msgstr "タグは保存されましたが、印刷に失敗しました"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4594,13 +4594,13 @@ msgid "View Traceability"
 msgstr "トレーサビリティを表示"
 
 msgid "Void"
-msgstr ""
+msgstr "取消"
 
 msgid "Void {tagNumber}"
-msgstr ""
+msgstr "{tagNumber}を取消"
 
 msgid "Voided"
-msgstr ""
+msgstr "取消済"
 
 msgid "Wait for the files to upload"
 msgstr "ファイルのアップロードが完了するまでお待ちください"

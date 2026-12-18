@@ -1303,7 +1303,7 @@ msgid "{more} more"
 msgstr "另外 {more} 项"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} / {count}"
 
 msgid "{name} at {station}"
 msgstr "{name} 在 {station}"
@@ -8797,7 +8797,7 @@ msgid "Contained"
 msgstr "已控制"
 
 msgid "Container"
-msgstr ""
+msgstr "容器"
 
 msgid "Containment"
 msgstr "围堵"
@@ -24031,7 +24031,7 @@ msgid "Partial"
 msgstr "部分"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "部分ID标签"
 
 msgid "Partial Lot"
 msgstr "部分批次"
@@ -27203,7 +27203,7 @@ msgid "Remaining balances with suppliers, sorted by the earliest due. Planned re
 msgstr "按最早到期日排序的供应商剩余余额。已计划的请求为提醒，就绪的请求将发送至 Ramp。"
 
 msgid "Remarks"
-msgstr ""
+msgstr "备注"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "重新计量凭证（确认时检查生效日期和分类）："
@@ -32500,7 +32500,7 @@ msgid "Table actions"
 msgstr "表格操作"
 
 msgid "Tag"
-msgstr ""
+msgstr "标签"
 
 msgid "Tags"
 msgstr "标签"
@@ -37397,10 +37397,10 @@ msgid "Voided <0/> by <1/>"
 msgstr "已作废<0/>，由<1/>操作"
 
 msgid "Voided At"
-msgstr ""
+msgstr "作废时间"
 
 msgid "Voided By"
-msgstr ""
+msgstr "作废人"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "作废会冲销其过账并保留记录。通常只需如此即可修正错误，无需审批。"

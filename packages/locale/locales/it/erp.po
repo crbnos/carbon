@@ -1303,7 +1303,7 @@ msgid "{more} more"
 msgstr "{more} altri"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} di {count}"
 
 msgid "{name} at {station}"
 msgstr "{name} presso {station}"
@@ -8797,7 +8797,7 @@ msgid "Contained"
 msgstr "Contenuto"
 
 msgid "Container"
-msgstr ""
+msgstr "Contenitore"
 
 msgid "Containment"
 msgstr "Contenimento"
@@ -24031,7 +24031,7 @@ msgid "Partial"
 msgstr "Parziale"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "Etichette ID parziali"
 
 msgid "Partial Lot"
 msgstr "Lotto Parziale"
@@ -27203,7 +27203,7 @@ msgid "Remaining balances with suppliers, sorted by the earliest due. Planned re
 msgstr "Saldi residui con i fornitori, ordinati per scadenza più vicina. Le richieste pianificate sono promemoria, mentre le richieste pronte vanno a Ramp."
 
 msgid "Remarks"
-msgstr ""
+msgstr "Osservazioni"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Prima nota di rivalutazione (la data effettiva e la classificazione vengono verificate al momento della conferma):"
@@ -32500,7 +32500,7 @@ msgid "Table actions"
 msgstr "Azioni tabella"
 
 msgid "Tag"
-msgstr ""
+msgstr "Etichetta"
 
 msgid "Tags"
 msgstr "Etichette"
@@ -37397,10 +37397,10 @@ msgid "Voided <0/> by <1/>"
 msgstr "Stornato <0/> da <1/>"
 
 msgid "Voided At"
-msgstr ""
+msgstr "Stornato il"
 
 msgid "Voided By"
-msgstr ""
+msgstr "Stornato da"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Stornare il documento inverte le sue registrazioni e lo mantiene a registro. Di solito basta questo per correggere un errore, e non serve alcuna approvazione."

@@ -1303,7 +1303,7 @@ msgid "{more} more"
 msgstr "Еще {more}"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} из {count}"
 
 msgid "{name} at {station}"
 msgstr "{name} на {station}"
@@ -8797,7 +8797,7 @@ msgid "Contained"
 msgstr "Локализовано"
 
 msgid "Container"
-msgstr ""
+msgstr "Контейнер"
 
 msgid "Containment"
 msgstr "Локализация"
@@ -24031,7 +24031,7 @@ msgid "Partial"
 msgstr "Частично"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "Частичные ID-этикетки"
 
 msgid "Partial Lot"
 msgstr "Частичная партия"
@@ -27203,7 +27203,7 @@ msgid "Remaining balances with suppliers, sorted by the earliest due. Planned re
 msgstr "Остатки по поставщикам, отсортированные по ближайшему сроку оплаты. Запланированные запросы — это напоминания, готовые запросы передаются в Ramp."
 
 msgid "Remarks"
-msgstr ""
+msgstr "Примечания"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Операция переоценки (дата вступления в силу и классификация проверяются при подтверждении):"
@@ -32500,7 +32500,7 @@ msgid "Table actions"
 msgstr "Действия таблицы"
 
 msgid "Tag"
-msgstr ""
+msgstr "Этикетка"
 
 msgid "Tags"
 msgstr "Теги"
@@ -37397,10 +37397,10 @@ msgid "Voided <0/> by <1/>"
 msgstr "Аннулировано <0/> пользователем <1/>"
 
 msgid "Voided At"
-msgstr ""
+msgstr "Дата аннулирования"
 
 msgid "Voided By"
-msgstr ""
+msgstr "Кем аннулировано"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Аннулирование сторнирует его проведения и сохраняет документ в учёте. Обычно при ошибке этого достаточно, и утверждение не требуется."

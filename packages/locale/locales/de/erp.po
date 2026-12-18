@@ -1303,7 +1303,7 @@ msgid "{more} more"
 msgstr "{more} weitere"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} von {count}"
 
 msgid "{name} at {station}"
 msgstr "{name} an {station}"
@@ -8797,7 +8797,7 @@ msgid "Contained"
 msgstr "Enthalten"
 
 msgid "Container"
-msgstr ""
+msgstr "Behälter"
 
 msgid "Containment"
 msgstr "Containment"
@@ -24031,7 +24031,7 @@ msgid "Partial"
 msgstr "Teilweise"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "Teilmengen-ID-Etiketten"
 
 msgid "Partial Lot"
 msgstr "Teilcharge"
@@ -27203,7 +27203,7 @@ msgid "Remaining balances with suppliers, sorted by the earliest due. Planned re
 msgstr "Offene Restsalden bei Lieferanten, nach frühestem Fälligkeitsdatum sortiert. Geplante Anfragen sind Erinnerungen, bereite Anfragen gehen an Ramp."
 
 msgid "Remarks"
-msgstr ""
+msgstr "Bemerkungen"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Neubewertungsbuchungssatz (Stichtagsdatum und Klassifizierung werden bei Bestätigung überprüft):"
@@ -32500,7 +32500,7 @@ msgid "Table actions"
 msgstr "Tabellenaktionen"
 
 msgid "Tag"
-msgstr ""
+msgstr "Etikett"
 
 msgid "Tags"
 msgstr "Tags"
@@ -37397,10 +37397,10 @@ msgid "Voided <0/> by <1/>"
 msgstr "Storniert <0/> von <1/>"
 
 msgid "Voided At"
-msgstr ""
+msgstr "Storniert am"
 
 msgid "Voided By"
-msgstr ""
+msgstr "Storniert von"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Das Stornieren macht seine Buchungen rückgängig und bleibt im Datensatz erhalten. Bei einem Fehler reicht das meist aus, und es ist keine Genehmigung nötig."

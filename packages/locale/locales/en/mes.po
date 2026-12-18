@@ -3257,8 +3257,8 @@ msgstr "Replacement requested: {requested}"
 msgid "Reprint"
 msgstr "Reprint"
 
-msgid "Reprint them later from Partial ID Tags."
-msgstr "Reprint them later from Partial ID Tags."
+msgid "Reprint them later from the job's Partial ID Tags."
+msgstr "Reprint them later from the job's Partial ID Tags."
 
 msgid "Request"
 msgstr "Request"

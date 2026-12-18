@@ -1303,7 +1303,7 @@ msgid "{more} more"
 msgstr "{more} más"
 
 msgid "{n} of {count}"
-msgstr ""
+msgstr "{n} de {count}"
 
 msgid "{name} at {station}"
 msgstr "{name} en {station}"
@@ -8797,7 +8797,7 @@ msgid "Contained"
 msgstr "Contenido"
 
 msgid "Container"
-msgstr ""
+msgstr "Contenedor"
 
 msgid "Containment"
 msgstr "Contención"
@@ -24031,7 +24031,7 @@ msgid "Partial"
 msgstr "Parcial"
 
 msgid "Partial ID Tags"
-msgstr ""
+msgstr "Etiquetas ID parciales"
 
 msgid "Partial Lot"
 msgstr "Lote Parcial"
@@ -27203,7 +27203,7 @@ msgid "Remaining balances with suppliers, sorted by the earliest due. Planned re
 msgstr "Saldos pendientes con proveedores, ordenados por la fecha de vencimiento más próxima. Las solicitudes planificadas son recordatorios, mientras que las solicitudes listas se envían a Ramp."
 
 msgid "Remarks"
-msgstr ""
+msgstr "Observaciones"
 
 msgid "Remeasurement journal (the effective date and the classification are checked when you confirm):"
 msgstr "Asiento de revaluación (la fecha efectiva y la clasificación se verifican cuando confirma):"
@@ -32500,7 +32500,7 @@ msgid "Table actions"
 msgstr "Acciones de tabla"
 
 msgid "Tag"
-msgstr ""
+msgstr "Etiqueta"
 
 msgid "Tags"
 msgstr "Etiquetas"
@@ -37397,10 +37397,10 @@ msgid "Voided <0/> by <1/>"
 msgstr "Anulado <0/> por <1/>"
 
 msgid "Voided At"
-msgstr ""
+msgstr "Anulado el"
 
 msgid "Voided By"
-msgstr ""
+msgstr "Anulado por"
 
 msgid "Voiding reverses its postings and keeps it on record. That is usually all a mistake needs, and it needs no approval."
 msgstr "Anular revierte sus contabilizaciones y lo conserva en el registro. Suele bastar para corregir un error, y no requiere aprobación."
