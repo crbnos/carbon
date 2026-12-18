@@ -139,7 +139,8 @@ export function draftFormats(request: Request): FormatOverrides | undefined {
 /**
  * What a template preview prints on: the picked record, else the sample with the
  * real company branding. A draft can reword or hide anything, so printing it on a
- * real record is editing, not viewing.
+ * real record is editing, not viewing: it needs Edit on templates and what
+ * editing that record's document needs (`documentEditPermissions`).
  */
 export async function templatePreviewProps(
   request: Request,
@@ -154,7 +155,12 @@ export async function templatePreviewProps(
 ): Promise<Record<string, unknown>> {
   const { companyId, documentType, previewId } = args;
   if (previewId) {
-    await authorize(request, { "settings.documentTemplates": "Edit" });
+    await authorize(request, {
+      "settings.documentTemplates": "Edit",
+      ...(isDocumentEditType(documentType)
+        ? documentEditPermissions[documentType]
+        : {})
+    });
   }
   const [companyFormats, real] = await Promise.all([
     getCompanyFormats(client, companyId),

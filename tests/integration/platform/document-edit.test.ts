@@ -2,7 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-// Saving a document's edits, and carrying them to a quote revision.
+// Saving a document's edits, carrying them to a quote revision, and who may
+// preview a template on a record.
 //
 import {
   DEFAULT_DOCUMENT_SETTINGS,
@@ -15,7 +16,10 @@ import {
   getPrintedDocument
 } from "@packages/lib/src/document-edit.server";
 import { createJob, USER, seedBatch } from "@tests/helpers/company";
+import { employeeSession } from "@tests/helpers/session";
+import { localEnv } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
+import { afterAll, beforeAll, vi } from "vitest";
 import {
   type GetMethodResult,
   getMethod
@@ -25,6 +29,22 @@ import {
   saveDocumentTemplate
 } from "~/modules/settings/settings.server";
 import { saveDocumentEditRow } from "~/modules/settings/settings.service";
+import { loader as templateValues } from "~/routes/x+/templates+/$type.values";
+
+// The gateway knows the local stack's anonymous key, not the stub the app holds.
+beforeAll(() => {
+  const network = globalThis.fetch;
+  vi.stubGlobal("fetch", (async (input, init) => {
+    const headers = new Headers(init?.headers);
+    if (headers.get("apikey") === "test") {
+      headers.set("apikey", localEnv().SUPABASE_ANON_KEY!);
+    }
+    return network(input, { ...init, headers });
+  }) satisfies typeof fetch);
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const titled = (title: string) => ({
   blocks: {},
@@ -368,4 +388,38 @@ test("a revision keeps each line's changed values, even on identical lines", asy
       .where("documentId", "=", newQuote)
       .executeTakeFirst()
   ).toBeUndefined();
+});
+
+// A draft can reword or hide anything, so printing one on a record is editing
+// that record's document.
+test("a template preview on a record needs the record's own permission", async ({
+  company
+}) => {
+  const { jobId } = await createJob(company);
+  const { headers } = await employeeSession(company, [
+    { module: "Settings", page: "settings.documentTemplates", level: "Edit" }
+  ]);
+  const refusal = (previewId?: string) =>
+    templateValues({
+      params: { type: "jobTraveler" },
+      request: new Request(
+        `http://localhost/x/templates/jobTraveler/values${
+          previewId ? `?previewId=${previewId}` : ""
+        }`,
+        { headers }
+      ),
+      context: {}
+    } as never).then(
+      () => null,
+      (thrown: unknown) => {
+        if (!(thrown instanceof Response)) throw thrown;
+        return {
+          status: thrown.status,
+          location: thrown.headers.get("Location")
+        };
+      }
+    );
+
+  expect(await refusal(jobId)).toEqual({ status: 302, location: "/x" });
+  expect(await refusal()).toBeNull();
 });
