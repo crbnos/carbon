@@ -59,6 +59,10 @@ msgstr "{0} · Serie {1}"
 msgid "{0} ago"
 msgstr "{0} fa"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} disponibili"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Visualizzazione del lavoro corrente di {0}"
@@ -70,6 +74,10 @@ msgstr "{0} clienti"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} non conformi"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} per {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +679,18 @@ msgstr "Il numero di lotto è obbligatorio"
 msgid "Batch quantity"
 msgstr "Quantità del lotto di produzione"
 
+msgid "Batch taken for {replaced}"
+msgstr "Lotto preso per {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Lotto di produzione da stornare {0}"
 
 msgid "batch total"
 msgstr "totale Lotto di produzione"
+
+msgid "Batch you took"
+msgstr "Lotto che hai preso"
 
 msgid "Below the lower limit"
 msgstr "Sotto il limite inferiore"
@@ -3353,6 +3367,9 @@ msgstr "Scansiona o inserisci ID entità tracciata, numero di serie o lotto"
 msgid "Scan or enter tracking number"
 msgstr "Scansiona o inserisci numero di tracciamento"
 
+msgid "Scan or pick the batch"
+msgstr "Scansiona o scegli il lotto"
+
 msgid "Scan or search serial number..."
 msgstr "Scansiona o cerca numero di serie..."
 
@@ -3364,6 +3381,9 @@ msgstr "Scansione ricevuta"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Scansiona l'etichetta del lotto di produzione di ogni lotto che prelevi"
+
+msgid "Scan the batch you took"
+msgstr "Scansiona il lotto che hai preso"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Scansiona il contenitore da cui lo prendi, o scegline uno qui sotto."

@@ -59,6 +59,10 @@ msgstr "{0} · Série {1}"
 msgid "{0} ago"
 msgstr "il y a {0}"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} disponible(s)"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Affichage du travail en cours de {0}"
@@ -70,6 +74,10 @@ msgstr "{0} clients"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} en échec"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} pour {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +679,18 @@ msgstr "Le numéro de lot est requis"
 msgid "Batch quantity"
 msgstr "Quantité du lot de production"
 
+msgid "Batch taken for {replaced}"
+msgstr "Lot pris pour {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Lot de production à annuler la consommation {0}"
 
 msgid "batch total"
 msgstr "total du lot de production"
+
+msgid "Batch you took"
+msgstr "Lot que vous avez pris"
 
 msgid "Below the lower limit"
 msgstr "En dessous de la limite inférieure"
@@ -3353,6 +3367,9 @@ msgstr "Scannez ou entrez l'ID d'entité suivie, le numéro de série ou le lot"
 msgid "Scan or enter tracking number"
 msgstr "Scannez ou entrez le numéro de suivi"
 
+msgid "Scan or pick the batch"
+msgstr "Scannez ou choisissez le lot"
+
 msgid "Scan or search serial number..."
 msgstr "Scannez ou recherchez un numéro de série..."
 
@@ -3364,6 +3381,9 @@ msgstr "Scan reçu"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Scannez l'étiquette du lot de production de chaque lot prélevé."
+
+msgid "Scan the batch you took"
+msgstr "Scannez le lot que vous avez pris"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Scannez le casier dans lequel vous le prenez, ou choisissez-le ci-dessous."

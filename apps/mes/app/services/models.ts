@@ -496,7 +496,8 @@ export const scrapPartsValidator = z.object({
           z.object({
             materialId: z.string().min(1),
             trackedEntityId: z.string().min(1),
-            quantity: z.number().positive()
+            quantity: z.number().positive(),
+            replacementTrackedEntityId: z.string().min(1).optional()
           }),
           z.object({
             materialId: z.string().min(1),
