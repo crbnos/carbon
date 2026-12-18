@@ -4119,6 +4119,9 @@ msgstr "Todos los usuarios"
 msgid "All Work Centers"
 msgstr "Todos los Centros de Trabajo"
 
+msgid "Allocate job costs proportionally"
+msgstr "Distribuir los costos de la orden de trabajo proporcionalmente"
+
 msgid "Allocated"
 msgstr "Asignado"
 
@@ -22455,6 +22458,9 @@ msgstr "En una cuenta de control, Carbon abre el saldo de sus propios artículos
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "En un kanban de transferencia, la cantidad mínima para la unidad de almacenamiento de destino. Cuando las existencias disponibles más las transferencias entrantes abiertas caen por debajo de esto, Carbon crea una transferencia de existencias Liberada por la cantidad del kanban."
+
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "En una orden de trabajo abierta, «Recibir unidades terminadas» transfiere al inventario una parte del valor actual del producto en proceso. Por ejemplo, recibir 3 de las 4 unidades restantes transfiere el 75 %. Si se desactiva esta opción, cada recepción transfiere todo el valor actual del producto en proceso."
 
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "En el día de la migración, trabaja la lista de verificación a continuación en orden. Las pruebas de aceptación provienen de tus requisitos dentro del alcance. Los detalles de soporte están en la parte inferior."

@@ -4119,6 +4119,9 @@ msgstr "所有用户"
 msgid "All Work Centers"
 msgstr "所有工作中心"
 
+msgid "Allocate job costs proportionally"
+msgstr "按比例分摊工单成本"
+
 msgid "Allocated"
 msgstr "已分配"
 
@@ -22455,6 +22458,9 @@ msgstr "在控制账户上，Carbon从其自有的未结物料、库存管理和
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "在转移看板上，指目标存储单元的最小数量。当现有库存加上未完成的入库调拨降至此水位以下时，Carbon 会创建一个已下达的库存调拨，调拨数量为看板数量。"
+
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "在未结工单中，“收取成品”会将当前在制品成本的一部分转入库存。例如，剩余 4 件中收货 3 件，就会转入 75% 的成本。关闭此选项后，每次收货都会转入当时的全部在制品成本。"
 
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "在转换日，按顺序完成下列检查清单。验收测试来自您范围内的要求。支持详情见下方。"

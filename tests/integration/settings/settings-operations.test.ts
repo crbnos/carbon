@@ -251,6 +251,34 @@ describe("a settings page", () => {
     ).not.toEqual({ invoiceAutomation: "Post and Send via Stripe" });
   });
 
+  test("only a production settings editor can opt the company into proportional job receipt costs and turn them off again", async ({
+    as,
+    company
+  }) => {
+    const stored = () =>
+      company.db
+        .selectFrom("companySettings")
+        .select("proportionalJobReceiptCost")
+        .where("id", "=", company.companyId)
+        .executeTakeFirstOrThrow();
+    const editor = as.employee({ "settings.production": "all" });
+    const on = { proportionalJobReceiptCost: true };
+    const off = { proportionalJobReceiptCost: false };
+
+    expect(await stored()).toEqual(off);
+    expect(
+      await settings.updateProductionSettings(
+        as.employee({ "settings.production": ["view"] }),
+        on
+      )
+    ).toBeRefused({ category: "forbidden" });
+    expect(await stored()).toEqual(off);
+    expect(await settings.updateProductionSettings(editor, on)).toBeOk();
+    expect(await stored()).toEqual(on);
+    expect(await settings.updateProductionSettings(editor, off)).toBeOk();
+    expect(await stored()).toEqual(off);
+  });
+
   const requirePauseReasonStored = async (company: Company) =>
     (
       await company.db

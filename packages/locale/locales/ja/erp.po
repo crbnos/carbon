@@ -4119,6 +4119,9 @@ msgstr "すべてのユーザー"
 msgid "All Work Centers"
 msgstr "すべての作業区"
 
+msgid "Allocate job costs proportionally"
+msgstr "製造指図の原価を比例配分する"
+
 msgid "Allocated"
 msgstr "配置済み"
 
@@ -22455,6 +22458,9 @@ msgstr "制御勘定では、Carbonは独自のオープン品目、在庫管理
 
 msgid "On a transfer kanban, the minimum quantity for the To storage unit. When on-hand plus open inbound transfers drops below it, Carbon creates a Released stock transfer for the kanban quantity."
 msgstr "転送かんばんでは、宛先保管ユニットの最小数量です。手持ちプラス未処理の受信転送がそれ以下に落ちると、Carbon はかんばん数量のためにリリース済の在庫転送を作成します。"
+
+msgid "On an open job, Receive finished units moves a share of current WIP to inventory. For example, receiving 3 of 4 remaining units moves 75%. When off, each receipt moves all current WIP."
+msgstr "オープンな製造指図で「完成品を入荷」を実行すると、現在の仕掛品原価の一部を在庫に振り替えます。例えば、残り4個のうち3個を入荷すると75%を振り替えます。オフの場合は、入荷のたびにその時点の仕掛品原価を全額振り替えます。"
 
 msgid "On cutover day, work the checklist below in order. Acceptance tests come from your in-scope requirements. Support details are at the bottom."
 msgstr "カットオーバー日に、下のチェックリストを順番に作業してください。受け入れテストはあなたの対象要求事項から取得されます。サポートの詳細は下部にあります。"

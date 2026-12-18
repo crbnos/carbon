@@ -73,6 +73,8 @@ The dialog offers only what the final operation has finished:
 
 **"Quantity to Receive"** is this receipt's part, not the job's total. Carbon adds it to the quantity already received, so no unit is received twice. **"Complete"** later receives only the units that are not in stock yet.
 
+By default, each early receipt moves all current WIP to inventory. In **Settings → Production → Line Flow**, turn on **"Allocate job costs proportionally"** to move only the share for the units received. For example, receiving 15 of 20 units moves 75% of the balance. This setting applies to the whole company and leaves **"Complete"** unchanged.
+
 A batch-tracked job, a job that makes a fixed asset, a job that consumes to a project and a job for a non-stocked item do not show the action. Their output is received when the job completes. For what the receipt posts, see [finish into inventory](/guides/job-finish-close#receive-finished-units-while-the-job-stays-open).
 
 ## Operations
