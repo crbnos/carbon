@@ -224,35 +224,33 @@ export async function listRampDefaultCodingOptions(
     }
   }
 
-  const options: Array<{ value: string; label: string }> = [];
-  for (const field of fields) {
-    const fieldOptions: Array<{ value: string; label: string }> = [];
-    let tooMany = false;
-    for await (const page of client.listAccountingFieldOptions({
-      field_id: field.rampId
-    })) {
-      for (const option of page) {
-        if (
-          !option.id ||
-          option.is_active === false ||
-          option.visibility === "HIDDEN"
-        ) {
-          continue;
+  const perField = await Promise.all(
+    fields.map(async (field) => {
+      const fieldOptions: Array<{ value: string; label: string }> = [];
+      for await (const page of client.listAccountingFieldOptions({
+        field_id: field.rampId
+      })) {
+        for (const option of page) {
+          if (
+            !option.id ||
+            option.is_active === false ||
+            option.visibility === "HIDDEN"
+          ) {
+            continue;
+          }
+          fieldOptions.push({
+            value: encodeRampDefaultCoding({
+              field_external_id: field.id,
+              field_option_external_id: option.id
+            }),
+            label: `${field.name}: ${option.display_name || option.value || option.id}`
+          });
         }
-        fieldOptions.push({
-          value: encodeRampDefaultCoding({
-            field_external_id: field.id,
-            field_option_external_id: option.id
-          }),
-          label: `${field.name}: ${option.display_name || option.value || option.id}`
-        });
+        if (fieldOptions.length > RAMP_DEFAULT_CODING_MAX_OPTIONS) return [];
       }
-      if (fieldOptions.length > RAMP_DEFAULT_CODING_MAX_OPTIONS) {
-        tooMany = true;
-        break;
-      }
-    }
-    if (!tooMany) options.push(...fieldOptions);
-  }
+      return fieldOptions;
+    })
+  );
+  const options = perField.flat();
   return options.sort((a, b) => a.label.localeCompare(b.label));
 }
