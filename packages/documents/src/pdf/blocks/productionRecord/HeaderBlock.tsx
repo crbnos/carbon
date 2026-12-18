@@ -11,7 +11,6 @@ export function HeaderBlock({ data }: { data: ProductionRecordPdfData }) {
     <Header
       company={data.company}
       title={data.documentTitle}
-      locale={data.locale}
       options={data.headerOptions}
     />
   );

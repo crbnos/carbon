@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import { computeEventIds } from "./event-ids";
 import { deriveNextTrace, filterByOrigin, planRuns } from "./matcher";
 import type { Subscriber } from "./types";
 
@@ -127,5 +128,37 @@ describe("planRuns", () => {
 
     expect(plans).toHaveLength(1);
     expect(plans[0]!.eventId).toBe("purchaseOrder.status.changed");
+  });
+
+  // kanban-replenish writes as the system user, so the write is untagged: "Everything else".
+  it("queues a Person-origin run when a kanban creates a stock transfer", () => {
+    const eventIds = computeEventIds({
+      table: "stockTransfer",
+      operation: "INSERT",
+      old: null,
+      new: {
+        id: "st_1",
+        companyId: "co_1",
+        stockTransferId: "ST000001",
+        status: "Released",
+        kanbanId: "kb_1",
+        locationId: "loc_1",
+        createdBy: "system"
+      }
+    });
+    expect(eventIds).toEqual(["stockTransfer.created"]);
+
+    const plans = planRuns({
+      subscribers: [
+        sub({ eventId: "stockTransfer.created", origin: "Person" })
+      ],
+      eventIds,
+      workflowRunId: null,
+      causingRun: null
+    });
+
+    expect(plans).toHaveLength(1);
+    expect(plans[0]!.eventId).toBe("stockTransfer.created");
+    expect(plans[0]!.status).toBe("Queued");
   });
 });

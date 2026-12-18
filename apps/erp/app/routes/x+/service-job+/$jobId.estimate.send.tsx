@@ -4,7 +4,6 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getPreferenceHeaders } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { serviceJobEstimateSendFormValidator } from "~/modules/service/service.models";
 
@@ -18,7 +17,6 @@ export async function action(args: ActionFunctionArgs) {
   // A failed email does not undo the send: the modal shows `warning`.
   return api.service.sendServiceJobEstimate({
     ...input.data,
-    jobId: input.params.jobId,
-    locale: getPreferenceHeaders(args.request).locale
+    jobId: input.params.jobId
   });
 }

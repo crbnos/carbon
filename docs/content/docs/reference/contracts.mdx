@@ -41,7 +41,7 @@ A new service contract opens a five-step setup. A project contract has four, wit
   <Status name="Ended">The end date has passed and every planned invoice has been drafted. Read-only.</Status>
 </StatusFlow>
 
-**"Confirm"** checks that the contract has lines, that each names an item the contract allows (a Service item; on a project contract, a Part too), and that each recurring line has a rate unit. Each line's invoices must add up to its total, and its revenue must equal what it bills. After that, terms and lines change only through [Amend](#amendments); only **"Contract Type"**, **"Invoicing"** and **"Notes"** stay editable. **"Delete Contract"** is for drafts only.
+**"Confirm"** checks that the contract has lines, that each names an item the contract allows (a Service item; on a project contract, a Part too), and that each recurring line has a rate unit. Each line's invoices must add up to its total, and its revenue must equal what it bills. A service contract whose first unbilled day is more than a year back is refused, because confirming would invoice every period since then at once: correct **"Start Date"**, or set **"Billed Through"** for a contract invoiced elsewhere until now. After that, terms and lines change only through [Amend](#amendments); only **"Contract Type"**, **"Invoicing"** and **"Notes"** stay editable. **"Delete Contract"** is for drafts only.
 
 The daily billing job sets a contract to Ended once its end date has passed and nothing is left to draft. An open-ended contract runs until you cancel it.
 
@@ -92,7 +92,7 @@ What happens next follows the contract's **"Invoicing"** property, or the compan
 - **Post and email**: posted and emailed to the **"Invoice Contact"** with the PDF attached. It needs the Email integration; without it the invoice is posted and marked **"Not sent"**. In a [sandbox company](/docs/reference/company-settings#sandbox-companies) the email goes only to your team and the sandbox allowlist.
 - **Post and send via Stripe**: posted and sent through your connected Stripe account with a payment link. The billing customer must be linked to a Stripe customer; when it is not, **"Confirm"** offers an existing Stripe customer with the same email or a new one, and needs permission to create invoices.
 
-An invoice that credits a contract change or re-bills a voided invoice is held for review instead, and so is one with a sales-rule violation or a posting error. Held invoices carry a yellow **Needs Review** badge in the **Sales Invoices** list, which can be filtered on **Needs Review**, and the contract's salesperson (or its creator) gets a daily summary.
+An invoice that credits a contract change or re-bills a voided invoice is held for review instead, and so is one with a sales-rule violation or a posting error. Held invoices carry a yellow **Needs Review** badge in the **Sales Invoices** list, which can be filtered on **Needs Review**, and the contract's salesperson (or its creator) gets a daily summary. On the contract, each drafted invoice shows its state beside its number: **"Draft"**, **"Needs Review"**, **"Posted"**, **"Sending…"**, **"Emailed"**, **"Sent via Stripe"**, **"Not sent"** or **"Voided"**.
 
 Voiding a posted contract invoice returns its periods to the schedule, and the next run bills them again on a held invoice. Deleting a draft contract invoice releases its periods too. Each drafted invoice carries the contract's **"Ship To"** address as its own ship-to.
 
@@ -214,7 +214,7 @@ Revert Cancellation works only while today is on or before the cancelled end dat
 Automation hold reasons on a drafted contract invoice (`automationHoldReason`). Review and post it by hand. Under *Draft Only* nothing is held, since nothing is automated.
 
 ### "Stripe is not connected" / "No Stripe customer is linked"
-`sendError` stamped by the *Post and Send via Stripe* send; the invoice stays posted and carries the Needs Review badge.
+`sendError` stamped by the *Post and Send via Stripe* send; the invoice stays posted and reads **"Not sent"**. Its **"Send"** retries through Stripe.
 
 ### "Contract invoices need the Deferred Revenue account mapped in the accounting defaults" / "Contract invoices need the Contract Assets account mapped in the accounting defaults" / "Contract invoices need the Sales account mapped in the accounting defaults"
 `post-sales-invoice` posts a line with `customerContractLineId` to the line's position, not to Sales or a Service deferral. The three account defaults must be active leaves of the right class ("… account is invalid; expected an active CLASS leaf in this company group" otherwise).

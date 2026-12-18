@@ -34,7 +34,8 @@ import {
   jobTravelerTexts,
   type ValueCollector
 } from "@carbon/documents/template";
-import { getPrintedTemplate } from "@carbon/lib/document-edit.server";
+import { formatDocumentDate, numberLocale } from "@carbon/documents/utils";
+import { getPrintedDocument } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import type { JSONContent } from "@carbon/react";
 import { indexBy, pluckUnique } from "@carbon/utils/arrays";
@@ -81,14 +82,12 @@ export async function renderJobTravelerPdf(
     companyId,
     jobId,
     jobMakeMethodId,
-    locale,
     edit,
     valueCollector
   }: {
     companyId: string;
     jobId: string;
     jobMakeMethodId?: string;
-    locale: string;
     /** Draft edits to preview; omitted, the saved ones are read. */
     edit?: DocumentEdit | null;
     valueCollector?: ValueCollector;
@@ -137,7 +136,7 @@ export async function renderJobTravelerPdf(
     companySettings,
     customer,
     methodTree,
-    templateConfig,
+    { template: templateConfig, formats },
     operations,
     items
   ] = await Promise.all([
@@ -150,7 +149,7 @@ export async function renderJobTravelerPdf(
       .eq("companyId", companyId)
       .maybeSingle(),
     getJobMethodTree(client, jobId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "jobTraveler", documentId: jobId },
       edit
@@ -301,7 +300,7 @@ export async function renderJobTravelerPdf(
         jobOperations: data.operations,
         batchNumber: data.batchNumber,
         methodRevision: data.makeMethod.version?.toString(),
-        locale
+        formats
       })
     );
   const chromeOf = (data: (typeof makeMethodsWithData)[number]) =>
@@ -341,7 +340,7 @@ export async function renderJobTravelerPdf(
             item={data.item}
             batchNumber={data.batchNumber}
             bomId={data.bomId}
-            locale={locale}
+            formats={formats}
             notes={index === 0 ? jobNotes : undefined}
             thumbnail={data.thumbnail}
             includeMaterials={includeMaterials}
@@ -453,13 +452,11 @@ export async function renderProductionRecordPdf(
   {
     companyId,
     source,
-    locale,
     edit,
     valueCollector
   }: {
     companyId: string;
     source: ProductionRecordPrintSource;
-    locale: string;
     /** Draft edits to preview; omitted, the saved ones are read. */
     edit?: DocumentEdit | null;
     valueCollector?: ValueCollector;
@@ -467,10 +464,10 @@ export async function renderProductionRecordPdf(
 ): Promise<{ body: Buffer; fileName: string }> {
   const { jobId, jobReadableId, record, selected, supersededBy } = source;
 
-  const [company, timeZone, template] = await Promise.all([
+  const [company, timeZone, { template, formats }] = await Promise.all([
     getCompany(client, companyId),
     getCompanyTimeZone(client, companyId),
-    getPrintedTemplate(
+    getPrintedDocument(
       client,
       { companyId, documentType: "productionRecord", documentId: jobId },
       edit
@@ -492,15 +489,18 @@ export async function renderProductionRecordPdf(
   );
   await ensureFont(template.settings.fontFamily);
 
+  const date = (value: string | null) => formatDocumentDate(value, formats);
   const day = (instant: string | null | undefined) =>
-    instant ? datetime.businessDay(instant, timeZone).toString() : "";
+    instant ? date(datetime.businessDay(instant, timeZone).toString()) : "";
   const text = (
     format: ProductionRecordFormat,
     value: ProductionRecordValue
   ): string => {
     if (value === null) return "";
     if (Array.isArray(value)) return value.join(", ");
-    if (format === "quantity") return formatQuantity(Number(value), locale);
+    if (format === "date") return date(String(value));
+    if (format === "quantity")
+      return formatQuantity(Number(value), numberLocale(formats));
     if (format === "days") return value === 1 ? "1 day" : `${value} days`;
     return String(value);
   };
@@ -514,10 +514,10 @@ export async function renderProductionRecordPdf(
     job: job.jobId,
     item: [job.item, job.itemName].filter(Boolean).join(" "),
     quantity:
-      `${formatQuantity(job.quantity, locale)} ${job.unit ?? ""}`.trim(),
+      `${formatQuantity(job.quantity, numberLocale(formats))} ${job.unit ?? ""}`.trim(),
     location: job.location ?? "",
-    startDate: job.startDate ?? "",
-    endDate: job.endDate ?? "",
+    startDate: date(job.startDate),
+    endDate: date(job.endDate),
     durationDays: job.durationDays
   };
   const customFields = job.customFields.map((field) => ({
@@ -577,7 +577,7 @@ export async function renderProductionRecordPdf(
   const stream = await renderToStream(
     <ProductionRecordPDF
       company={company.data as any}
-      locale={locale}
+      formats={formats}
       template={template}
       sections={sections}
       valueCollector={valueCollector}

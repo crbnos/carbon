@@ -33,6 +33,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - A planning week start change: `setPlanningWeekStartDay` (`settings.service.ts`), in `updatePlanningSettings`'s transaction. It moves the demand projections, the open and dismissed planning actions and the Firm planned orders to the new weeks and deletes MRP's actuals on the old ones; MRP then runs.
 - A new company and what it is seeded with: `createCompany` (`settings.server.ts`), `seedCompany` (`settings.service.ts`).
 - Custom field values on any record: `setRecordCustomFields` (`settings.server.ts`).
+- The language and formats documents print with: `updateCompanyFormats` (`settings.server.ts`), read by `getCompanyFormats` (`@carbon/lib/document-edit.server`).
 - A template preview from a real record: `buildPreviewProps` (`settings.service.ts`).
 - Backups: `exportCompanyBackup`, `startCompanyRestore` (`settings.service.ts`).
 
@@ -66,6 +67,7 @@ cd apps/erp && pnpm exec vitest list app/modules/settings
 - accounting — the accounting page writes two default accounts and the lease policy; the cutover is the accounting module's.
 - resources — a location's staffing rule, planning owner and goods-in storage units are saved from settings pages, on the location's own row.
 - production — a staffing change re-plans the location.
+- sales — a rental agreement's invoice edit (document edit type `rentalAgreementInvoice`, in `DOCUMENT_EDIT_RECORDS`) prints with the sales invoice template. `copyDocumentEdit` copies it onto each invoice the agreement drafts, its values mapped by `rentalInvoiceValueEdits`.
 - users — employee types and their permissions; console mode writes the Console Operator type through `@carbon/ee`.
 - every document module — reads `getCompanySettings` and `getNextSequence`, and supplies the readers `buildPreviewProps` calls.
 

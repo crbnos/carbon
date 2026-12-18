@@ -25,6 +25,7 @@ import MakeMethodTools from "./MakeMethodTools";
 import MethodCorrections from "./MethodCorrections";
 import PickMethodForm from "./PickMethodForm";
 import ReleaseLockAlert from "./ReleaseLockAlert";
+import { ScrapReplacementProperty } from "./ScrapReplacementProperty";
 import { SelectedItemProperties } from "./SelectedItemProperties";
 import {
   SourcingTypeProperty,
@@ -62,6 +63,7 @@ export {
   SourcingTypeProperty,
   SupplierPartForm,
   SupplierParts,
+  ScrapReplacementProperty,
   TaxableProperty,
   useIsComponentOfBuyAndMake
 };

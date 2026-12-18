@@ -3471,9 +3471,13 @@ export type BurnPoint = {
   actual: number | null;
 };
 
+/** Two years of daily points; a longer milestone is sampled to stay under it. */
+const BURN_SERIES_MAX_POINTS = 732;
+
 /**
- * One point per day from `startDate` to `endDate` (both `YYYY-MM-DD`): the
- * ideal hours, `plannedHours × day ÷ days`, and the cumulative posted hours of
+ * One point per day from `startDate` to `endDate` (both `YYYY-MM-DD`), or every
+ * Nth day when that would pass `BURN_SERIES_MAX_POINTS`, with the end date
+ * always included: the ideal hours, `plannedHours × day ÷ days`, and the cumulative posted hours of
  * `entries` up to that day (an entry before the start counts from day 0; one
  * after the end does not count). Days after `today`, when given, have no
  * actual. An end before the start gives no points.
@@ -3500,9 +3504,12 @@ export function buildBurnSeries(args: {
   const today = args.today ? parseDate(args.today) : null;
   const points: BurnPoint[] = [];
   let cumulative = 0;
+  let step = 1;
+  while (days / step > BURN_SERIES_MAX_POINTS - 2) step++;
   for (let day = 0; day <= days; day++) {
-    const date = start.add({ days: day });
     cumulative += hoursByDay[day] ?? 0;
+    if (day % step !== 0 && day !== days) continue;
+    const date = start.add({ days: day });
     points.push({
       date: date.toString(),
       day,
