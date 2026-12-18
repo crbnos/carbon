@@ -49,6 +49,35 @@ test.describe("production.job", () => {
     await part.assert.hasStock(5);
   });
 
+  test("receives finished units while keeping the job open, then completes the rest", async ({
+    carbon
+  }) => {
+    const part = await carbon.part.create({ replenishmentSystem: "Make" });
+    const job = await carbon.job.create({ part, quantity: 10 });
+    const operation = await carbon.operation.create({
+      job,
+      workCenter: await carbon.setup.workCenter()
+    });
+    await job.release();
+    await operation.start();
+    await operation.logCompleted(6);
+
+    // Fewer than the 6 that are finished.
+    await job.receiveFinishedUnits(4);
+    await job.assert.hasStatus("In Progress");
+    await part.assert.hasStock(4);
+
+    // The 2 that are left of the 6.
+    await job.receiveFinishedUnits();
+    await job.assert.hasStatus("In Progress");
+    await part.assert.hasStock(6);
+
+    // Completing receives the other 4 and nothing a second time.
+    await job.complete(10);
+    await job.assert.hasStatus("Completed");
+    await part.assert.hasStock(10);
+  });
+
   test("completing a job takes what it was made of out of stock", async ({
     carbon
   }) => {

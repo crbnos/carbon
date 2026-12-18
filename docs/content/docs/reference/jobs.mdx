@@ -15,6 +15,7 @@ The schedule places a job's <Term id="job-operation">operations</Term>; operator
   <Field name="Quantity" type="number">Good units to produce.</Field>
   <Field name="Scrap quantity" type="number">Units expected lost; `production quantity` = quantity + scrap.</Field>
   <Field name="Quantity complete" type="number">Good units finished so far.</Field>
+  <Field name="Quantity received" type="number">Good units already in stock. While the job is open, it trails **Quantity complete** until you receive the finished units or complete the job. The Jobs list shows it in the **"Received Qty"** column.</Field>
   <Field name="Location" type="reference">The site the job runs at and receives into.</Field>
   <Field name="Storage unit" type="reference">The bin or shelf finished goods land in when the job completes.</Field>
   <Field name="Due date" type="date">When it's needed, paired with the deadline type below.</Field>
@@ -60,6 +61,19 @@ While the job is paused:
 - Its operations stay on the MES schedule and still open, but no timer can start on them. See [when the job is paused](/docs/reference/mes#when-the-job-is-paused).
 - In the office, no time entry on the job can be added, changed or deleted. The one change allowed is to close a timer that still runs.
 - Machine time from a sensor goes to [unattributed time](/docs/integrations/oee#unattributed-time), not to the job's operations. Run time from before the pause and after the resume stays on the operations, however late Carbon syncs.
+
+### Receiving finished units before the job completes
+
+A job can put its good units in stock while work continues on the others. Select **"Receive finished units"** in the header of a **Ready**, **In Progress** or **Paused** job. You need edit permission on jobs. The job keeps its status, its operations and timers stay open, and picked material stays with the job.
+
+The dialog offers only what the final operation has finished:
+
+- **A serial-tracked job** lists the serial numbers it receives. A serial on hold for a quality issue, or in rework, is not offered.
+- **An untracked job** offers the good quantity reported at the final operation, less the quantity already received.
+
+**"Quantity to Receive"** is this receipt's part, not the job's total. Carbon adds it to the quantity already received, so no unit is received twice. **"Complete"** later receives only the units that are not in stock yet.
+
+A batch-tracked job, a job that makes a fixed asset, a job that consumes to a project and a job for a non-stocked item do not show the action. Their output is received when the job completes. For what the receipt posts, see [finish into inventory](/guides/job-finish-close#receive-finished-units-while-the-job-stays-open).
 
 ## Operations
 
@@ -136,9 +150,15 @@ Releasing a job copies the part's method into a job-specific copy. Editing that 
 
 ### Why did my job receive only three of four serials?
 
-When **Settings → Quality → Issues: Hold Units** is enabled, you can finish a job while Quality reviews a serial. In the job's **Complete** dialog, check the receipt preview. For example, if `0003` is on hold, the preview lists `0001`, `0002`, and `0004` for receipt and shows the issue number beside `0003`. After you submit, the job shows how many units entered inventory and which serial is still held.
+When **Settings → Quality → Issues: Hold Units** is enabled, a serial that Quality reviews stays out of every receipt. You do not have to complete the job to put the other serials in stock. While the job is open, choose **Receive finished units**. For example, if `0003` is on hold, the dialog lists `0001`, `0002`, and `0004` for receipt and shows the issue number beside `0003`. After you submit, the job is still open and its received quantity is three.
 
-If Quality accepts `0003` and clears its last hold, open the completed job and choose **Reopen**, then **Complete**. Verify that the preview lists only `0003` for receipt and submit. The job now has four receipts, one per serial. A serial marked **Scrap** or **Return to Supplier** stays excluded while holds are enabled. [Follow the four-unit job from the shop floor to inventory (PDF)](/screens/serial-quality-hold/serial-quality-hold.pdf).
+If Quality accepts `0003` and clears its last hold, finish it at the final operation and choose **Receive finished units** again. Verify that the dialog lists only `0003` and submit. Then choose **Complete**. The job has four receipts, one per serial, and the completion receives nothing a second time.
+
+If Quality closes the issue with `0003` marked **Scrap** or **Return to Supplier**, that serial stays excluded. Choose **Complete**. The dialog shows three, the quantity already received, and the job completes with nothing more to receive.
+
+While the issue on `0003` is open and the other three serials are in stock, **Complete** is refused: the job waits for the decision of Quality.
+
+If you complete the job before you receive anything, the **Complete** dialog shows the same preview and receives `0001`, `0002`, and `0004`. To receive `0003` later, open the completed job and choose **Reopen**, then **Complete**. [Follow the four-unit job from the shop floor to inventory (PDF)](/screens/serial-quality-hold/serial-quality-hold.pdf).
 
 <AgentContext>
 ### "Manufacturing is blocked"
@@ -170,6 +190,15 @@ The timers stopped, but posting their cost to the general ledger failed. The err
 
 ### "No location found"
 Creating the job needs a location and the company has none (or no default). Add a location in settings, or set the user's default location.
+
+### "The finished units available for this receipt changed. Reopen the Receive finished units dialog and review the units."
+The job changed after the **Receive finished units** dialog opened: another person received units, a unit went on hold or to rework, or the final operation's quantity changed. Nothing was received. Open the dialog again and check the units it lists.
+
+### "Use Complete for this job" in the Receive finished units dialog
+The job's output is received only when the job is completed: a batch-tracked or non-inventory item, a fixed asset, or a job whose output goes to a project. Or an earlier receipt of this serial-tracked job was recorded before its units had serial numbers, so Carbon cannot match the finished serials to it. In both cases, receive with **Complete**.
+
+### "No finished units ready to receive"
+Only good output reported at the final operation can be received while the job stays open. On a serial-tracked job, the final operation must record each finished serial. Report the output at the final operation, or use **Complete**.
 
 ### "Tracked entity not found"
 Completing the job to inventory referenced a serial or batch that no longer exists — usually consumed or deleted since the job's output was recorded. Re-check the job's tracked outputs and materials before completing again.

@@ -3,13 +3,22 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
+import type { JobReceiptTracking } from "~/modules/production/types";
 import {
   getDefaultSerialCompleteQuantity,
+  getEarlyReceiptConfirmation,
+  getEarlyReceiptCumulativeQuantity,
+  getEarlyReceiptRefusal,
+  getEarlyReceiptSummary,
   getFinishedQuantity,
+  getFinishedReceivableSerialUnits,
   getFinishedUnreceivedQuantity,
+  getReceiptConfirmation,
   getReceivableSerialUnits,
   getSerialCompleteChoice,
+  getTrackedReceiptQuantity,
   isSerialReceiptBlockedByHolds,
+  type JobReceiptSnapshot,
   type JobSerialUnit
 } from "~/modules/production/ui/Jobs/job-complete-logic";
 
@@ -21,6 +30,79 @@ const unit = (overrides: Partial<JobSerialUnit>): JobSerialUnit => ({
   createdAt: "2026-09-14T09:00:00.000Z",
   ...overrides
 });
+
+type TrackedUnit = JobReceiptTracking["trackedEntities"][number];
+
+/** A unit as the receipt preview lists it: finished on the shop floor, named
+ * by the final operations, not received, not held. */
+const finished = (overrides: Partial<TrackedUnit>): TrackedUnit => ({
+  ...unit({ status: "Available", finishedAtTerminal: true, ...overrides }),
+  held: false,
+  issued: false,
+  received: null,
+  fixedAsset: false,
+  ...overrides
+});
+
+/** What the dialog reads for a serial job that has received nothing. The
+ * received and issued ids follow the units, as getJobReceiptPreview has them. */
+const receipts = (
+  overrides: Partial<JobReceiptTracking> = {}
+): Pick<
+  JobReceiptSnapshot,
+  | "tracking"
+  | "trackedEntityIds"
+  | "issuedTrackedEntityIds"
+  | "quantityReceivedToInventory"
+  | "receiptPreview"
+  | "earlyReceiptPreview"
+> => {
+  const tracking: JobReceiptTracking = {
+    itemTrackingType: "Serial",
+    itemId: "item",
+    consumeToProject: false,
+    fixedAssetId: null,
+    fixedAssetClassId: null,
+    salesOrderId: null,
+    salesOrderLineId: null,
+    locationId: "location",
+    storageUnitId: null,
+    quantity: 4,
+    quantityReceived: 0,
+    requiresSerialTracking: true,
+    requiresBatchTracking: false,
+    sequenceId: null,
+    serialReceiptCapacity: { held: 0, openHeld: 0, receivable: 0 },
+    reportedFinishedQuantity: 0,
+    unattributablePriorQuantity: 0,
+    finishedSerialsInconsistent: false,
+    trackedEntities: [],
+    ...overrides
+  };
+  return {
+    tracking,
+    receiptPreview: "complete-hash",
+    earlyReceiptPreview: "early-hash",
+    quantityReceivedToInventory: tracking.quantityReceived,
+    trackedEntityIds: tracking.trackedEntities
+      .filter((entity) => entity.received !== null)
+      .map((entity) => entity.id),
+    issuedTrackedEntityIds: tracking.trackedEntities
+      .filter((entity) => entity.issued)
+      .map((entity) => entity.id)
+  };
+};
+
+/** The same for an untracked job that reported `reported` good units at its
+ * final operations and has received `received` of them. */
+const untracked = (reported: number, received = 0) =>
+  receipts({
+    itemTrackingType: "Inventory",
+    requiresSerialTracking: false,
+    serialReceiptCapacity: null,
+    reportedFinishedQuantity: reported,
+    quantityReceived: received
+  });
 
 describe("getReceivableSerialUnits", () => {
   it("preserves database collation for serials with the same status", () => {
@@ -536,4 +618,374 @@ describe("receipt capacity with a held sibling", () => {
       ).toBe(blocked);
     }
   );
+});
+
+describe("getTrackedReceiptQuantity", () => {
+  // The database refuses a completion below what the job received. A received
+  // unit scrapped in stock is no longer finished, so the count alone falls
+  // under it.
+  it("never opens a locked dialog below what the job already received", () => {
+    expect(
+      getTrackedReceiptQuantity(
+        receipts({
+          quantity: 3,
+          quantityReceived: 3,
+          trackedEntities: [
+            finished({ readableId: "SN-0001", received: 1 }),
+            finished({ readableId: "SN-0002", received: 1 }),
+            finished({ readableId: "SN-0003", received: 1, status: "Scrapped" })
+          ]
+        })
+      )
+    ).toEqual({ choice: { mode: "locked" }, quantity: 3 });
+  });
+});
+
+describe("getFinishedReceivableSerialUnits", () => {
+  // A receipt that leaves the job open takes no unit on inference: only the
+  // serials the final operations name are finished.
+  it("offers only the serials the final operations finished", () => {
+    expect(
+      getFinishedReceivableSerialUnits([
+        finished({ readableId: "SN-0001" }),
+        finished({ readableId: "SN-0002", finishedAtTerminal: false }),
+        finished({ readableId: "SN-0003", finishedAtTerminal: undefined }),
+        finished({ readableId: "SN-0004" })
+      ])
+    ).toMatchObject([{ readableId: "SN-0001" }, { readableId: "SN-0004" }]);
+  });
+
+  it("never offers a finished unit that Quality holds", () => {
+    expect(
+      getFinishedReceivableSerialUnits([
+        finished({ readableId: "SN-0001", held: true }),
+        finished({ readableId: "SN-0002" })
+      ])
+    ).toMatchObject([{ readableId: "SN-0002" }]);
+  });
+
+  it("never offers a unit the job already received", () => {
+    expect(
+      getFinishedReceivableSerialUnits(
+        [
+          finished({ readableId: "SN-0001" }),
+          finished({ readableId: "SN-0002" })
+        ],
+        new Set(["SN-0001"])
+      )
+    ).toMatchObject([{ readableId: "SN-0002" }]);
+  });
+
+  it("never offers a rejected or scrapped unit, or one consumed without leaving stock", () => {
+    expect(
+      getFinishedReceivableSerialUnits([
+        finished({ readableId: "SN-0001", status: "Rejected" }),
+        finished({ readableId: "SN-0002", status: "Scrapped" }),
+        finished({ readableId: "SN-0003", status: "Consumed" }),
+        finished({ readableId: "SN-0004" })
+      ])
+    ).toMatchObject([{ readableId: "SN-0004" }]);
+  });
+
+  it("never offers a seed that still holds several units", () => {
+    expect(
+      getFinishedReceivableSerialUnits([
+        finished({ readableId: "SN-0001", quantity: 3 })
+      ])
+    ).toEqual([]);
+  });
+
+  // The receipt names the units it takes, so it also takes a finished single
+  // unit that has no serial number yet. The Complete dialog would lock.
+  it("offers a finished single unit that has no serial number yet", () => {
+    expect(
+      getFinishedReceivableSerialUnits([finished({ id: "unnumbered" })])
+    ).toMatchObject([{ id: "unnumbered", readableId: null }]);
+  });
+
+  it("takes units in the order the receipt does: finished or issued first, then reserved", () => {
+    expect(
+      getFinishedReceivableSerialUnits(
+        [
+          finished({ readableId: "SN-0001", status: "Reserved" }),
+          finished({ readableId: "SN-0002" }),
+          finished({ readableId: "SN-0003", status: "Consumed" }),
+          finished({ readableId: "SN-0004" })
+        ],
+        new Set(),
+        new Set(["SN-0003"])
+      )
+    ).toMatchObject([
+      { readableId: "SN-0002" },
+      { readableId: "SN-0003" },
+      { readableId: "SN-0004" },
+      { readableId: "SN-0001" }
+    ]);
+  });
+});
+
+describe("getEarlyReceiptSummary", () => {
+  it("offers the finished serials of a job with units on hold and units still in work", () => {
+    const first = finished({ readableId: "SN-0001" });
+    const second = finished({ readableId: "SN-0002" });
+    expect(
+      getEarlyReceiptSummary(
+        receipts({
+          trackedEntities: [
+            first,
+            second,
+            finished({ readableId: "SN-0003", held: true }),
+            finished({
+              readableId: "SN-0004",
+              status: "Reserved",
+              finishedAtTerminal: false
+            })
+          ]
+        })
+      )
+    ).toEqual({
+      tracking: "serial",
+      finishedUnits: [first, second],
+      maxReceive: 2,
+      priorReceived: 0,
+      inconsistent: false,
+      unattributablePrior: false
+    });
+  });
+
+  it("offers what is finished after an earlier receipt", () => {
+    const third = finished({ readableId: "SN-0003" });
+    expect(
+      getEarlyReceiptSummary(
+        receipts({
+          quantityReceived: 2,
+          trackedEntities: [
+            finished({ readableId: "SN-0001", received: 1 }),
+            finished({ readableId: "SN-0002", received: 1 }),
+            third
+          ]
+        })
+      )
+    ).toEqual({
+      tracking: "serial",
+      finishedUnits: [third],
+      maxReceive: 1,
+      priorReceived: 2,
+      inconsistent: false,
+      unattributablePrior: false
+    });
+  });
+
+  // A receipt against a multi-unit seed names no serial, so the rest of it
+  // cannot be told from a finished serial.
+  it("offers nothing when an earlier receipt names no serial", () => {
+    expect(
+      getEarlyReceiptSummary(
+        receipts({
+          quantityReceived: 2,
+          unattributablePriorQuantity: 1,
+          trackedEntities: [
+            finished({ readableId: "SN-0001", received: 1 }),
+            finished({ readableId: "SN-0002", finishedAtTerminal: false })
+          ]
+        })
+      )
+    ).toMatchObject({
+      tracking: "serial",
+      maxReceive: 0,
+      priorReceived: 2,
+      unattributablePrior: true
+    });
+  });
+
+  it("offers nothing when the final operations disagree on the finished serials", () => {
+    expect(
+      getEarlyReceiptSummary(
+        receipts({
+          finishedSerialsInconsistent: true,
+          trackedEntities: [
+            finished({ readableId: "SN-0001", finishedAtTerminal: false }),
+            finished({ readableId: "SN-0002", finishedAtTerminal: false })
+          ]
+        })
+      )
+    ).toMatchObject({ tracking: "serial", maxReceive: 0, inconsistent: true });
+  });
+
+  // 6 good units reported and 4 received: 2 are ready.
+  it("offers an untracked job what its final operations reported, less what it received", () => {
+    expect(getEarlyReceiptSummary(untracked(6, 4))).toEqual({
+      tracking: "untracked",
+      maxReceive: 2,
+      priorReceived: 4
+    });
+  });
+
+  it.each([
+    [1.5, 1, 0.5],
+    // 0.3 - 0.1 is 0.19999999999999998 in floating point.
+    [0.3, 0.1, 0.2],
+    [1.5, 1.5, 0]
+  ])(
+    "offers a fraction exactly: %f reported and %f received leave %f",
+    (reported, received, maxReceive) => {
+      expect(getEarlyReceiptSummary(untracked(reported, received))).toEqual({
+        tracking: "untracked",
+        maxReceive,
+        priorReceived: received
+      });
+    }
+  );
+
+  it("offers an untracked job nothing before its final operations report output", () => {
+    expect(getEarlyReceiptSummary(untracked(0))).toEqual({
+      tracking: "untracked",
+      maxReceive: 0,
+      priorReceived: 0
+    });
+  });
+
+  it("offers nothing, never a negative quantity, when the report falls below what was received", () => {
+    expect(getEarlyReceiptSummary(untracked(3, 4))).toEqual({
+      tracking: "untracked",
+      maxReceive: 0,
+      priorReceived: 4
+    });
+  });
+
+  it.each<[string, Partial<JobReceiptTracking>]>([
+    [
+      "batch-tracked",
+      { requiresSerialTracking: false, requiresBatchTracking: true }
+    ],
+    ["Make to Asset, to a new asset", { fixedAssetClassId: "class" }],
+    ["Make to Asset, to an existing asset", { fixedAssetId: "asset" }],
+    ["consume-to-project", { consumeToProject: true }],
+    ["non-stocked", { itemTrackingType: "Non-Inventory" }]
+  ])("has no early receipt for a %s job", (_job, overrides) => {
+    expect(getEarlyReceiptSummary(receipts(overrides))).toBeNull();
+  });
+});
+
+describe("getEarlyReceiptCumulativeQuantity", () => {
+  it.each([
+    [15, 3, 18],
+    [1, 0.5, 1.5],
+    // 0.1 + 0.2 is 0.30000000000000004 in floating point.
+    [0.1, 0.2, 0.3]
+  ])(
+    "%f received and %f more is a total of %f",
+    (priorReceived, quantityToReceive, total) => {
+      expect(
+        getEarlyReceiptCumulativeQuantity(priorReceived, quantityToReceive)
+      ).toBe(total);
+    }
+  );
+});
+
+describe("getEarlyReceiptRefusal", () => {
+  const serial = (overrides: Partial<JobReceiptTracking> = {}) =>
+    getEarlyReceiptSummary(
+      receipts({
+        trackedEntities: [
+          finished({ readableId: "SN-0001" }),
+          finished({ readableId: "SN-0002" })
+        ],
+        ...overrides
+      })
+    );
+
+  it.each([
+    [1, null],
+    [2, null],
+    [0, "quantity"],
+    [3, "quantity"],
+    [1.5, "quantity"],
+    [Number.NaN, "quantity"]
+  ])(
+    "a serial receipt takes a whole number of units, from 1 to the 2 finished (%f: %s)",
+    (asked, refusal) => {
+      expect(getEarlyReceiptRefusal(serial(), asked)).toBe(refusal);
+    }
+  );
+
+  it.each([
+    [0.5, null],
+    [1.5, null],
+    [0, "quantity"],
+    [-1, "quantity"],
+    [1.50001, "quantity"]
+  ])(
+    "an untracked receipt takes any quantity above 0, up to the 1.5 ready (%f: %s)",
+    (asked, refusal) => {
+      expect(
+        getEarlyReceiptRefusal(getEarlyReceiptSummary(untracked(1.5)), asked)
+      ).toBe(refusal);
+    }
+  );
+
+  it("names the reason before the quantity is read", () => {
+    expect(getEarlyReceiptRefusal(null, 1)).toBe("notOffered");
+    expect(
+      getEarlyReceiptRefusal(
+        serial({ quantityReceived: 1, unattributablePriorQuantity: 1 }),
+        1
+      )
+    ).toBe("unattributablePrior");
+    expect(
+      getEarlyReceiptRefusal(serial({ finishedSerialsInconsistent: true }), 1)
+    ).toBe("inconsistent");
+    expect(
+      getEarlyReceiptRefusal(getEarlyReceiptSummary(untracked(0)), 1)
+    ).toBe("nothingFinished");
+  });
+});
+
+describe("the hash each dialog confirms", () => {
+  const snapshot = receipts({
+    quantityReceived: 1,
+    trackedEntities: [
+      finished({ readableId: "SN-0001", received: 1 }),
+      finished({ readableId: "SN-0002" }),
+      finished({ readableId: "SN-0003" }),
+      finished({ readableId: "SN-0004", status: "Reserved" })
+    ]
+  });
+
+  // receive_finished_job_output checks the early receipt's own state, which
+  // follows the final operations; complete_job_from_receipt_preview checks the
+  // other. A dialog that sent the wrong one would always be refused as stale.
+  it("the Receive dialog confirms the early receipt's hash, its cumulative quantity and the units it lists", () => {
+    expect(getEarlyReceiptConfirmation(snapshot, 2)).toMatchObject({
+      expectedReceiptPreview: "early-hash",
+      quantityComplete: 3,
+      units: [{ readableId: "SN-0002" }, { readableId: "SN-0003" }]
+    });
+  });
+
+  it("the Complete dialog still confirms the completion's hash", () => {
+    expect(getReceiptConfirmation(snapshot, [])).toMatchObject({
+      expectedReceiptPreview: "complete-hash"
+    });
+  });
+
+  it("an untracked receipt confirms its hash and names no unit", () => {
+    expect(getEarlyReceiptConfirmation(untracked(1.5, 1), 0.5)).toEqual({
+      expectedReceiptPreview: "early-hash",
+      quantityComplete: 1.5,
+      units: null
+    });
+  });
+
+  it("names no unit for a quantity that is not a whole number of units", () => {
+    expect(getEarlyReceiptConfirmation(snapshot, 1.5)).toMatchObject({
+      units: []
+    });
+  });
+
+  it("confirms nothing for a job that has no early receipt", () => {
+    expect(
+      getEarlyReceiptConfirmation(receipts({ consumeToProject: true }), 1)
+    ).toBeNull();
+  });
 });

@@ -40,6 +40,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { formatDate } from "@carbon/utils/date";
+import { INPUT_FORMAT } from "@carbon/utils/format";
 import {
   getLocalTimeZone,
   isSameDay,
@@ -65,6 +66,7 @@ import {
   LuList,
   LuListChecks,
   LuLoaderCircle,
+  LuPackageCheck,
   LuQrCode,
   LuSettings,
   LuShoppingCart,
@@ -96,6 +98,7 @@ import {
   useBaseCurrency,
   useOptimisticLocation,
   usePermissions,
+  useQuantityFormatter,
   useRouteData,
   useUser
 } from "~/hooks";
@@ -103,6 +106,7 @@ import { useCompanySettings } from "~/hooks/useCompanySettings";
 import { usePullFromLocationIds } from "~/hooks/usePullFromLocationIds";
 import type { action as cancelAction } from "~/routes/x+/job+/$jobId.cancel";
 import type { action as completeAction } from "~/routes/x+/job+/$jobId.complete";
+import type { action as receiveAction } from "~/routes/x+/job+/$jobId.receive";
 import type { action as statusAction } from "~/routes/x+/job+/$jobId.status";
 import { useSuppliers } from "~/stores";
 import { generateBomIds } from "~/utils/bom";
@@ -110,12 +114,16 @@ import { path } from "~/utils/path";
 import {
   deadlineRequiresDueDate,
   isJobDeletable,
-  jobCompleteValidator
+  jobCompleteValidator,
+  jobReceiveValidator
 } from "../../production.models";
 import type { JobProjectCharge } from "../../production.service";
 import { getJobMethodTree } from "../../production.utils";
 import type { Job } from "../../types";
 import {
+  getEarlyReceiptConfirmation,
+  getEarlyReceiptRefusal,
+  getEarlyReceiptSummary,
   getReceiptConfirmation,
   getTrackedReceiptQuantity,
   isSerialReceiptBlockedByHolds,
@@ -174,6 +182,7 @@ const JobHeader = () => {
   const releaseModal = useDisclosure();
   const cancelModal = useDisclosure();
   const completeModal = useDisclosure();
+  const receiveModal = useDisclosure();
   const deleteJobModal = useDisclosure();
   const expediteModal = useDisclosure();
   const routeData = useRouteData<{
@@ -194,6 +203,9 @@ const JobHeader = () => {
       toast.success(t`Job completed successfully`);
       if (data.warning) toast.error(data.warning);
     }
+  });
+  const receive = useAction<typeof receiveAction>({
+    onSuccess: () => toast.success(t`Finished units received`)
   });
   const release = useJobRelease();
   const cancel = useAction<typeof cancelAction>({
@@ -227,6 +239,15 @@ const JobHeader = () => {
     } | null;
   }>();
   const status = routeData?.job?.status;
+  // A hint: receive_finished_job_output refuses the same jobs. Their output is
+  // received when the job completes.
+  const canReceiveFinishedUnits =
+    ["Ready", "In Progress", "Paused"].includes(status ?? "") &&
+    !routeData?.job?.fixedAssetId &&
+    !routeData?.job?.fixedAssetClassId &&
+    !projectCharge?.consumeToProject &&
+    routeData?.job?.itemTrackingType !== "Non-Inventory" &&
+    routeData?.job?.itemTrackingType !== "Batch";
   const unbatchedBatchableOperations =
     routeData?.unbatchedBatchableOperations ?? 0;
 
@@ -648,6 +669,25 @@ const JobHeader = () => {
                 <Trans>Complete</Trans>
               </Button>
             </RecordAction>
+            {canReceiveFinishedUnits && (
+              <RecordAction slot="overflow">
+                <Button
+                  data-testid={getTestId("action", "job.receive")}
+                  onClick={receiveModal.onOpen}
+                  isLoading={receive.isPending}
+                  isDisabled={
+                    statusFetcher.state !== "idle" ||
+                    pause.state !== "idle" ||
+                    receive.isPending ||
+                    !permissions.has({ "production.jobs": "Edit" })
+                  }
+                  leftIcon={<LuPackageCheck />}
+                  variant="secondary"
+                >
+                  <Trans>Receive finished units</Trans>
+                </Button>
+              </RecordAction>
+            )}
             <RecordAction slot="overflow">
               <Button
                 data-testid={getTestId("action", "job.cancel")}
@@ -714,6 +754,16 @@ const JobHeader = () => {
           job={routeData?.job}
           onClose={completeModal.onClose}
           fetcher={complete}
+        />
+      )}
+      {receiveModal.openCount > 0 && (
+        <JobCompleteModal
+          key={`receiveModal-${receiveModal.openCount}`}
+          mode="receive"
+          open={receiveModal.isOpen}
+          job={routeData?.job}
+          onClose={receiveModal.onClose}
+          fetcher={receive}
         />
       )}
       <JobExpediteModal
@@ -1780,16 +1830,24 @@ function ReceiptHoldList({ holds }: { holds: JobReceiptSnapshot["holds"] }) {
   );
 }
 
+/**
+ * The Complete dialog, and with `mode="receive"` the Receive finished units
+ * dialog: the same receipt preview, read when the dialog opens, and the same
+ * location and hold list. A completion ends work on the job; a receipt leaves
+ * the job open and takes only what the final operations finished.
+ */
 function JobCompleteModal({
   open = true,
   job,
   onClose,
-  fetcher
+  fetcher,
+  mode = "complete"
 }: {
   open?: boolean;
   job?: Job;
   fetcher: FetcherWithComponents<unknown>;
   onClose: () => void;
+  mode?: "complete" | "receive";
 }) {
   const { carbon } = useCarbon();
   const [loading, setLoading] = useState(true);
@@ -1878,6 +1936,12 @@ function JobCompleteModal({
       setSerialChoice(completion.choice);
       setHasTrackedQuantity(completion.choice.mode === "locked");
       setQuantityComplete(completion.quantity);
+    } else if (tracking && tracking.itemTrackingType !== "Non-Inventory") {
+      // The shop floor can report less than an earlier receipt took, and the
+      // database refuses a completion below what the job received.
+      setQuantityComplete((quantity) =>
+        Math.max(quantity, currentReceivedQuantity)
+      );
     }
 
     setPriorReceivedQuantity(currentReceivedQuantity);
@@ -1922,13 +1986,27 @@ function JobCompleteModal({
 
   return (
     <Modal open={open} onOpenChange={onClose}>
-      <ModalContent size={hasLeftover ? "large" : "medium"}>
+      <ModalContent
+        size={mode === "complete" && hasLeftover ? "large" : "medium"}
+      >
         {loading ? (
           <ModalBody>
             <div className="flex flex-col h-[118px] w-full items-center justify-center gap-2">
               <Spinner className="size-8" />
             </div>
           </ModalBody>
+        ) : mode === "receive" ? (
+          <JobReceiveForm
+            job={job}
+            // An early receipt sent without its own hash is not checked for
+            // a job that changed since: such a snapshot counts as not loaded.
+            receipts={
+              receiptSnapshot?.earlyReceiptPreview ? receiptSnapshot : null
+            }
+            defaultStorageUnitId={defaultStorageUnitId}
+            fetcher={fetcher}
+            onClose={onClose}
+          />
         ) : (
           <ValidatedForm
             data-testid={getTestId("form", "job.complete")}
@@ -2046,6 +2124,16 @@ function JobCompleteModal({
                         : undefined
                   }
                 />
+
+                {priorReceivedQuantity > 0 &&
+                  quantityComplete === priorReceivedQuantity && (
+                    <span className="text-sm text-muted-foreground w-full">
+                      <Trans>
+                        This quantity is already received. Completing the job
+                        receives nothing more.
+                      </Trans>
+                    </span>
+                  )}
 
                 {hasTrackedQuantity &&
                   !(quantityComplete > 0) &&
@@ -2263,5 +2351,240 @@ function JobCompleteModal({
         )}
       </ModalContent>
     </Modal>
+  );
+}
+
+/**
+ * The Receive finished units form. It shows this receipt's part and posts the
+ * job's cumulative total, with the hash and the serials of the preview it
+ * showed, so the server refuses a receipt the job has moved past.
+ */
+function JobReceiveForm({
+  job,
+  receipts,
+  defaultStorageUnitId,
+  fetcher,
+  onClose
+}: {
+  job: Job;
+  /** Null when the preview could not be read. */
+  receipts: JobReceiptSnapshot | null;
+  defaultStorageUnitId: string | undefined;
+  fetcher: FetcherWithComponents<unknown>;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const formatQuantity = useQuantityFormatter();
+  const tracking = receipts?.tracking;
+  const summary = receipts ? getEarlyReceiptSummary(receipts) : null;
+  const maxReceive = summary?.maxReceive ?? 0;
+  // Only what the person typed is state: until then the dialog offers
+  // everything that is ready.
+  const [enteredQuantity, setEnteredQuantity] = useState<number | null>(null);
+  const quantityToReceive = enteredQuantity ?? maxReceive;
+  const confirmation = receipts
+    ? getEarlyReceiptConfirmation(receipts, quantityToReceive)
+    : null;
+  const refusal = getEarlyReceiptRefusal(summary, quantityToReceive);
+  const readyQuantity = formatQuantity(maxReceive);
+  const receivedQuantity = formatQuantity(summary?.priorReceived ?? 0);
+  const jobQuantity = formatQuantity(tracking?.quantity ?? 0);
+  const unitsOnHold = receipts?.holds ?? [];
+  // As the Complete dialog: a make to order job receives where the job says.
+  const choosesStorage =
+    !!tracking && !(tracking.salesOrderId && tracking.salesOrderLineId);
+  const hasFractionalSerialQuantity =
+    summary?.tracking === "serial" &&
+    Number.isFinite(quantityToReceive) &&
+    !Number.isInteger(quantityToReceive);
+
+  return (
+    <ValidatedForm
+      data-testid={getTestId("form", "job.receive")}
+      method="post"
+      action={path.to.jobReceive(job.id!)}
+      validator={jobReceiveValidator}
+      onSubmit={onClose}
+      defaultValues={{
+        locationId: tracking?.locationId ?? undefined,
+        storageUnitId:
+          tracking?.storageUnitId ?? defaultStorageUnitId ?? undefined
+      }}
+      fetcher={fetcher}
+    >
+      <ModalHeader>
+        <ModalTitle>{t`Receive finished units`}</ModalTitle>
+        <ModalDescription>
+          {t`Receive finished units into inventory. The job and its operations stay open.`}
+        </ModalDescription>
+      </ModalHeader>
+      {confirmation && (
+        <>
+          <Hidden
+            name="quantityComplete"
+            value={String(confirmation.quantityComplete)}
+          />
+          <Hidden
+            name="expectedReceiptPreview"
+            value={confirmation.expectedReceiptPreview}
+          />
+          {confirmation.units && (
+            <Hidden
+              name="expectedUnitIds"
+              value={JSON.stringify(confirmation.units.map((unit) => unit.id))}
+            />
+          )}
+        </>
+      )}
+      {!choosesStorage && (
+        <>
+          <Hidden name="locationId" />
+          <Hidden name="storageUnitId" />
+        </>
+      )}
+      <ModalBody>
+        <VStack spacing={4}>
+          {!receipts && (
+            <Alert variant="warning">
+              <LuTriangleAlert />
+              <AlertTitle>
+                <Trans>
+                  Could not load the receipt preview. Reopen the Receive
+                  finished units dialog to try again.
+                </Trans>
+              </AlertTitle>
+            </Alert>
+          )}
+          {choosesStorage && (
+            <>
+              <Location name="locationId" label={t`Location`} isReadOnly />
+              <StorageUnit
+                name="storageUnitId"
+                locationId={tracking?.locationId ?? undefined}
+                label={t`Storage Unit`}
+              />
+            </>
+          )}
+          <NumberControlled
+            name="quantityToReceive"
+            label={t`Quantity to Receive`}
+            value={quantityToReceive}
+            onChange={setEnteredQuantity}
+            // The person always states it, though the action reads the total.
+            isRequired
+            formatOptions={INPUT_FORMAT.quantity}
+            isDisabled={!(maxReceive > 0)}
+            minValue={summary?.tracking === "serial" && maxReceive > 0 ? 1 : 0}
+            maxValue={maxReceive}
+            step={summary?.tracking === "serial" ? 1 : undefined}
+            helperText={
+              hasFractionalSerialQuantity
+                ? t`Serial-tracked jobs must be received in whole units.`
+                : receipts
+                  ? t`Ready to receive: ${readyQuantity}. Already received: ${receivedQuantity} of ${jobQuantity}.`
+                  : undefined
+            }
+          />
+
+          {receipts && refusal === "notOffered" && (
+            <Alert variant="warning">
+              <LuTriangleAlert />
+              <AlertTitle>
+                <Trans>Use Complete for this job</Trans>
+              </AlertTitle>
+              <AlertDescription>
+                <Trans>
+                  The output of this job is received when the job is completed.
+                </Trans>
+              </AlertDescription>
+            </Alert>
+          )}
+          {refusal === "unattributablePrior" && (
+            <Alert variant="warning">
+              <LuTriangleAlert />
+              <AlertTitle>
+                <Trans>Use Complete for this job</Trans>
+              </AlertTitle>
+              <AlertDescription>
+                <Trans>
+                  An earlier receipt was recorded before the units had serial
+                  numbers, so the finished units cannot be matched to it.
+                  Complete the job to receive the rest.
+                </Trans>
+              </AlertDescription>
+            </Alert>
+          )}
+          {refusal === "inconsistent" && (
+            <Alert variant="warning">
+              <LuTriangleAlert />
+              <AlertTitle>
+                <Trans>
+                  The serial records of the final operations do not match their
+                  quantities
+                </Trans>
+              </AlertTitle>
+              <AlertDescription>
+                <Trans>
+                  Correct the completed quantities or serial numbers on the
+                  final operations, then open this dialog again.
+                </Trans>
+              </AlertDescription>
+            </Alert>
+          )}
+          {refusal === "nothingFinished" && (
+            <Alert variant="warning">
+              <LuTriangleAlert />
+              <AlertTitle>
+                <Trans>No finished units ready to receive</Trans>
+              </AlertTitle>
+              <AlertDescription>
+                <Trans>
+                  Only good output reported at the final operation can be
+                  received while the job stays open. Report it first, or use
+                  Complete to finish the job.
+                </Trans>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {unitsOnHold.length > 0 && (
+            <Alert variant="warning">
+              <LuTriangleAlert />
+              <AlertTitle>
+                <Trans>Units excluded from this receipt</Trans>
+              </AlertTitle>
+              <AlertDescription>
+                <ReceiptHoldList holds={unitsOnHold} />
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {!!confirmation?.units?.length && (
+            <VStack spacing={1} className="w-full">
+              <span className="text-xs text-muted-foreground">
+                <Trans>Serial numbers received</Trans>
+              </span>
+              <span className="text-sm">
+                {confirmation.units
+                  .map((unit) => unit.readableId ?? unit.id)
+                  .join(", ")}
+              </span>
+            </VStack>
+          )}
+        </VStack>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" onClick={onClose}>
+          <Trans>Cancel</Trans>
+        </Button>
+        <Button
+          data-testid={getTestId("action", "submit")}
+          type="submit"
+          isDisabled={!receipts || refusal !== null}
+        >
+          <Trans>Receive finished units</Trans>
+        </Button>
+      </ModalFooter>
+    </ValidatedForm>
   );
 }

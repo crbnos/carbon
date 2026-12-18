@@ -4334,6 +4334,9 @@ msgstr "Ein automatischer Buchungssatz, geschrieben bevor das Unternehmen die Bu
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "Eine Automatisierung, die Sie auf einer Leinwand erstellen: ein Auslöser, dann Schritte, die Bedingungen prüfen, Datensätze nachschlagen und reagieren — jemanden benachrichtigen, einen Datensatz erstellen oder aktualisieren oder eine externe URL aufrufen."
 
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "Ein früherer Wareneingang wurde erfasst, bevor die Einheiten Seriennummern hatten. Daher können die fertigen Einheiten ihm nicht zugeordnet werden. Schließen Sie den Fertigungsauftrag ab, um den Rest als Wareneingang zu buchen."
+
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "Ein Element, das als Geschäftskomponente (F&E) für die F&E-Steuererklärungen gekennzeichnet ist. Es enthält seine eigenen Kosten und die Kosten der darunter liegenden Elemente bis zur nächsten Geschäftskomponente."
 
@@ -9301,6 +9304,9 @@ msgstr "Menge korrigieren"
 msgid "Correct Stock Movement"
 msgstr "Lagerbewegung korrigieren"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "Korrigieren Sie die fertiggestellten Mengen oder Seriennummern an den letzten Arbeitsgängen und öffnen Sie diesen Dialog anschließend erneut."
+
 msgid "Corrected Quantity"
 msgstr "Korrigierte Menge"
 
@@ -9505,6 +9511,9 @@ msgstr "Die nicht disponierbaren Lagereinheiten konnten nicht geladen werden. Ma
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Die Vorschau des Wareneingangs konnte nicht geladen werden. Öffnen Sie den Dialog „Abschließen“ erneut, um es noch einmal zu versuchen."
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "Die Vorschau des Wareneingangs konnte nicht geladen werden. Öffnen Sie den Dialog „Fertige Einheiten als Wareneingang buchen“ erneut, um es noch einmal zu versuchen."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "Konnte nicht laden, was auf {workCenterName} gelaufen ist."
@@ -14858,6 +14867,9 @@ msgstr "Fertigwaren"
 
 msgid "Finished Goods (default)"
 msgstr "Fertigwaren (Standard)"
+
+msgid "Finished units received"
+msgstr "Fertige Einheiten als Wareneingang gebucht"
 
 msgid "finishes"
 msgstr "Zusätzlicher Abzug im ersten Jahr, bevor der reguläre MACRS-Plan beginnt."
@@ -21483,6 +21495,9 @@ msgstr "Keine Feststellungen"
 msgid "No finished operations with clocked time in this range"
 msgstr "Keine fertiggestellten Arbeitsgänge mit erfasster Zeit in diesem Zeitraum"
 
+msgid "No finished units ready to receive"
+msgstr "Keine fertigen Einheiten zum Wareneingang bereit"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "Kein Anlagegut wurde vor dem Übergangsdatum erworben."
 
@@ -22981,6 +22996,9 @@ msgstr "Nur Mitarbeiter mit der {processName}-Qualifikation können für diesen 
 
 msgid "Only empty, open periods can be deleted."
 msgstr "Nur leere, offene Perioden können gelöscht werden."
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "Solange der Fertigungsauftrag offen bleibt, kann nur der am letzten Arbeitsgang gemeldete Gut-Ausstoß als Wareneingang gebucht werden. Melden Sie ihn zuerst, oder verwenden Sie „Abschließen“, um den Fertigungsauftrag abzuschließen."
 
 msgid "Only if it differs from the customer name"
 msgstr "Nur falls abweichend vom Kundennamen"
@@ -26210,6 +26228,9 @@ msgstr "Gutzuschreibende Menge für Position {lineNumber}"
 msgid "Quantity to pick of {0}"
 msgstr "Zu kommissionierende Menge von {0}"
 
+msgid "Quantity to Receive"
+msgstr "Zu empfangende Menge"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "Rücksendemenge für {itemReadableId}"
 
@@ -26515,6 +26536,9 @@ msgstr "Bereit zum Abschließen"
 msgid "ready to keep or revert"
 msgstr "bereit zum Behalten oder Zurücksetzen"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "Bereit zu empfangen: {readyQuantity}. Bereits empfangen: {receivedQuantity} von {jobQuantity}."
+
 msgid "Ready: due to pay"
 msgstr "Bereit: zur Zahlung fällig"
 
@@ -26662,6 +26686,12 @@ msgstr "Empfangen Sie {0} im Bestand"
 
 msgid "Receive against a PO and update inventory"
 msgstr "Gegen eine Bestellung empfangen und Bestand aktualisieren"
+
+msgid "Receive finished units"
+msgstr "Fertige Einheiten als Wareneingang buchen"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "Fertige Einheiten in die Bestände als Wareneingang buchen. Der Fertigungsauftrag und seine Arbeitsgänge bleiben offen."
 
 msgid "Receive Payment"
 msgstr "Zahlung erhalten"
@@ -30154,6 +30184,9 @@ msgstr "Seriennummernverfolgung"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Seriennummerngeführte Fertigungsaufträge müssen in ganzen Einheiten abgeschlossen werden."
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "Fertigungsaufträge mit Seriennummern müssen in ganzen Einheiten als Wareneingang gebucht werden."
 
 msgid "Serial/Batch #"
 msgstr "Seriennummer/Chargennummer #"
@@ -33961,6 +33994,9 @@ msgstr "Die ursprüngliche Modelldatei ist nicht mehr verfügbar"
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "Das ausgehende Buchungsdokument, das Waren aus dem Lager zu einem Kunden herausnimmt und dabei COGS bucht."
 
+msgid "The output of this job is received when the job is completed."
+msgstr "Der Ausstoß dieses Fertigungsauftrags wird beim Abschließen des Fertigungsauftrags als Wareneingang gebucht."
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "Die Lieferanten, die dieses Verfahren durchführen; jeder erhält eine Position mit Preis- und Lieferzeitinputs im Lieferantenverfahren-Formular."
 
@@ -34274,6 +34310,9 @@ msgstr "die ausgewählte Klasse"
 
 msgid "The serial numbers were applied"
 msgstr "Die Seriennummern wurden erfasst"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "Die Seriennummern der letzten Arbeitsgänge stimmen nicht mit ihren Mengen überein"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "Der Dienstleistungsauftrag wird beim Buchen der Quittung eröffnet."
@@ -35044,6 +35083,9 @@ msgstr "Dieses Projekt hat keinen im Bau befindlichen Vermögenswert."
 
 msgid "this purchase order"
 msgstr "diese Bestellung"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "Diese Menge ist bereits empfangen. Der Abschluss des Fertigungsauftrags empfängt keine weitere Menge."
 
 msgid "This Quarter"
 msgstr "Dieses Quartal"
@@ -36778,6 +36820,9 @@ msgstr "Verwenden Sie eine andere E-Mail"
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "Verwenden Sie ein fertiges Unterbauteil in diesem Schritt"
+
+msgid "Use Complete for this job"
+msgstr "Für diesen Fertigungsauftrag „Abschließen“ verwenden"
 
 msgid "Use Current View"
 msgstr "Aktuelle Anzeige verwenden"

@@ -24,6 +24,20 @@ Completion transfers the entire WIP balance to inventory with equal debit and cr
 
 <Screenshot src="/screens/job-completion.png" label="Job completion" caption="The Complete Job dialog: the quantity completed comes from the serials and batches finished in MES and can't be edited here." ratio="wide" />
 
+### Receive finished units while the job stays open
+
+A job does not have to finish before its good units go to stock. On a **"Ready"**, **"In Progress"** or **"Paused"** job, **"Receive finished units"** receives only what the final operation has finished. The job keeps its status. Its operations and timers stay open, and picked material stays with the job.
+
+**"Quantity to Receive"** is this receipt's part, not the job's total. On a serial-tracked job, the dialog lists the serial numbers it takes, and a unit on hold for a quality issue stays out. On an untracked job, the limit is the good quantity reported at the final operation, less what the job already received.
+
+Take a job for 20 serial-tracked units. Fifteen pass the final operation and five are on hold. Receive the 15 now. Quality then releases three units and scraps two. Finish the three and receive them. Complete the job at 18: it receives nothing more, because all 18 good units are already in stock. While an issue is still open on a unit that is not received, and nothing else is left to receive, the job cannot complete.
+
+<Callout tone="amber" badge="SAME VALUATION" title="An early receipt takes the job's whole WIP balance, as a completion does.">
+The units you receive first carry all the cost the job has accumulated at that moment. Cost that arrives later goes to the next receipt. If nothing more is received, it stays in WIP until close posts it to Production Variance.
+</Callout>
+
+Batch-tracked jobs, jobs that make a fixed asset, jobs that consume to a project, and jobs for non-stocked items have no early receipt. Their output is received when the job completes.
+
 ## Make-to-order still goes through stock
 
 A make-to-order job links to a <Term>sales order</Term> line but follows the same costing flow as a stock job. Completion receives the output into inventory, and the sales order ships it from inventory. Job completion and shipment are separate postings.

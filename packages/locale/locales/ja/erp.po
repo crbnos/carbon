@@ -4334,6 +4334,9 @@ msgstr "会社が会計を設定する前に自動作成された仕訳。文書
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "キャンバス上に構築するオートメーション：1つのトリガーと、その後の条件チェック、レコード検索、アクションを実行するステップ — 誰かに通知、レコード作成または更新、または外部URLの呼び出し。"
 
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "以前の入荷は、ユニットにシリアル番号が付与される前に記録されたため、完成したユニットと照合できません。残りを入荷するには製造指図を完了してください。"
+
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "R&D税レポート用にビジネスコンポーネント（R&D）としてマークされた要素。次のビジネスコンポーネントまで、その独自の原価とその下の要素の原価を保持します。"
 
@@ -9301,6 +9304,9 @@ msgstr "数量を訂正"
 msgid "Correct Stock Movement"
 msgstr "在庫移動を訂正"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "最終工程の完了数量またはシリアル番号を修正してから、このダイアログを開き直してください。"
+
 msgid "Corrected Quantity"
 msgstr "訂正された数量"
 
@@ -9505,6 +9511,9 @@ msgstr "MRP対象外の保管場所を読み込めませんでした。表示が
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "入荷のプレビューを読み込めませんでした。「完了する」ダイアログを開き直して、もう一度お試しください。"
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "入荷プレビューを読み込めませんでした。「完成品を入荷」ダイアログを開き直して、再度お試しください。"
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "{workCenterName}で実行された内容を読み込むことができませんでした。"
@@ -14858,6 +14867,9 @@ msgstr "完成品"
 
 msgid "Finished Goods (default)"
 msgstr "完成品（デフォルト）"
+
+msgid "Finished units received"
+msgstr "完成品を入荷しました"
 
 msgid "finishes"
 msgstr "通常のMACRSスケジュールが始まる前に取られた初年度の追加控除。"
@@ -21483,6 +21495,9 @@ msgstr "検査結果がありません"
 msgid "No finished operations with clocked time in this range"
 msgstr "この期間に打刻時間のある完了済みの工程はありません"
 
+msgid "No finished units ready to receive"
+msgstr "入荷準備完了の完成品はありません"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "カットオーバー日前に取得された固定資産がありません"
 
@@ -22981,6 +22996,9 @@ msgstr "{processName}スキルを持つ従業員のみがこの工法をスケ�
 
 msgid "Only empty, open periods can be deleted."
 msgstr "空のオープン期間のみ削除できます。"
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "製造指図を開いたままで入荷できるのは、最終工程で報告された良品のみです。先に報告するか、「完了」で製造指図を終了してください。"
 
 msgid "Only if it differs from the customer name"
 msgstr "得意先名と異なる場合のみ"
@@ -26210,6 +26228,9 @@ msgstr "明細 {lineNumber} の取消数量"
 msgid "Quantity to pick of {0}"
 msgstr "{0} のピッキング数量"
 
+msgid "Quantity to Receive"
+msgstr "入荷待ち数量"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "{itemReadableId}の返品数量"
 
@@ -26515,6 +26536,9 @@ msgstr "完成準備完了"
 msgid "ready to keep or revert"
 msgstr "保持または復元の準備完了"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "入荷準備完了: {readyQuantity}。入荷済み: {receivedQuantity} / {jobQuantity}。"
+
 msgid "Ready: due to pay"
 msgstr "準備完了: 支払期日到来"
 
@@ -26662,6 +26686,12 @@ msgstr "{0}を在庫に受け取る"
 
 msgid "Receive against a PO and update inventory"
 msgstr "POに対して受け取り、在庫を更新"
+
+msgid "Receive finished units"
+msgstr "完成品を入荷"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "完成品を在庫に入荷します。製造指図とその工程は開いたままになります。"
 
 msgid "Receive Payment"
 msgstr "支払いを受け取る"
@@ -30154,6 +30184,9 @@ msgstr "シリアル追跡"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "シリアル番号で管理される製造指図は、整数単位で完了する必要があります。"
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "シリアル管理の製造指図は、ユニット単位で入荷する必要があります。"
 
 msgid "Serial/Batch #"
 msgstr "シリアル/バッチ #"
@@ -33961,6 +33994,9 @@ msgstr "元のモデルファイルはもう利用できません。"
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "商品を得意先に出荷して在庫から除去し、その過程で売上原価を転記する出荷文書です。"
 
+msgid "The output of this job is received when the job is completed."
+msgstr "この製造指図の出力は、製造指図が完了した時点で入荷されます。"
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "このプロセスを実行する外部仕入先。仕入先工法フォームで、各仕入先の価格設定とリードタイム行があります。"
 
@@ -34274,6 +34310,9 @@ msgstr "選択されたクラス"
 
 msgid "The serial numbers were applied"
 msgstr "シリアル番号を適用しました"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "最終工程のシリアル記録が数量と一致しません"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "サービス製造指図は領収書の転記時に作成されます。"
@@ -35044,6 +35083,9 @@ msgstr "このプロジェクトには構築中の資産がありません。"
 
 msgid "this purchase order"
 msgstr "この発注書"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "この数量はすでに入荷済みです。製造指図を完了しても、これ以上入荷されることはありません。"
 
 msgid "This Quarter"
 msgstr "今四半期"
@@ -36778,6 +36820,9 @@ msgstr "別のメールアドレスを使用"
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "このステップで完成したサブアセンブリを使用"
+
+msgid "Use Complete for this job"
+msgstr "この製造指図では「完了」を使用してください"
 
 msgid "Use Current View"
 msgstr "現在のビューを使用"

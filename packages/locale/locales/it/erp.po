@@ -4334,6 +4334,9 @@ msgstr "Una prima nota automatica scritta prima che l'azienda imposti la contabi
 msgid "An automation you build on a canvas: one trigger, then steps that check conditions, look records up, and act — notifying someone, creating or updating a record, or calling an outside URL."
 msgstr "Un'automazione che costruisci su una tela: un trigger, poi passaggi che controllano le condizioni, cercano i record e agiscono — notificando qualcuno, creando o aggiornando un record, o chiamando un URL esterno."
 
+msgid "An earlier receipt was recorded before the units had serial numbers, so the finished units cannot be matched to it. Complete the job to receive the rest."
+msgstr "Un'entrata merci precedente è stata registrata prima che le unità avessero numeri di serie, quindi le unità finite non possono esserle abbinate. Completa l'ordine di produzione per ricevere il resto."
+
 msgid "An element marked Business component (R&D) for the R&D tax reports. It holds its own cost and the cost of the elements below it, down to the next business component."
 msgstr "Un elemento contrassegnato come Componente aziendale (R&D) per i rapporti fiscali R&D. Contiene il suo costo e il costo degli elementi sottostanti, fino al prossimo componente aziendale."
 
@@ -9301,6 +9304,9 @@ msgstr "Correggi Quantità"
 msgid "Correct Stock Movement"
 msgstr "Correggi Movimento di Magazzino"
 
+msgid "Correct the completed quantities or serial numbers on the final operations, then open this dialog again."
+msgstr "Correggi le quantità completate o i numeri di serie delle operazioni finali, poi apri di nuovo questa finestra."
+
 msgid "Corrected Quantity"
 msgstr "Quantità Corretta"
 
@@ -9505,6 +9511,9 @@ msgstr "Impossibile caricare le unità di stoccaggio non nettabili. Alcuni indic
 
 msgid "Could not load the receipt preview. Reopen the Complete dialog to try again."
 msgstr "Impossibile caricare l'anteprima dell'entrata merci. Riapri la finestra Completa per riprovare."
+
+msgid "Could not load the receipt preview. Reopen the Receive finished units dialog to try again."
+msgstr "Impossibile caricare l'anteprima dell'entrata merci. Riapri la finestra Ricevi unità finite per riprovare."
 
 msgid "Could not load what ran on {workCenterName}."
 msgstr "Impossibile caricare ciò che è stato eseguito su {workCenterName}."
@@ -14858,6 +14867,9 @@ msgstr "Prodotti Finiti"
 
 msgid "Finished Goods (default)"
 msgstr "Prodotti Finiti (predefinito)"
+
+msgid "Finished units received"
+msgstr "Unità finite ricevute"
 
 msgid "finishes"
 msgstr "Deduzione aggiuntiva del primo anno presa prima dell'inizio del calendario MACRS regolare."
@@ -21483,6 +21495,9 @@ msgstr "Nessun riscontro"
 msgid "No finished operations with clocked time in this range"
 msgstr "Nessuna operazione terminata con tempo a cartellino in questo intervallo"
 
+msgid "No finished units ready to receive"
+msgstr "Nessuna unità finita pronta da ricevere"
+
 msgid "No fixed asset was acquired before the cutover date."
 msgstr "Nessun cespite è stato acquisito prima della data del cambio."
 
@@ -22981,6 +22996,9 @@ msgstr "Solo i dipendenti con la competenza {processName} possono essere program
 
 msgid "Only empty, open periods can be deleted."
 msgstr "Solo i periodi aperti e vuoti possono essere eliminati."
+
+msgid "Only good output reported at the final operation can be received while the job stays open. Report it first, or use Complete to finish the job."
+msgstr "Solo la produzione conforme dichiarata nell'operazione finale può essere ricevuta mentre l'ordine di produzione resta aperto. Dichiarala prima, oppure usa Completa per concludere l'ordine di produzione."
 
 msgid "Only if it differs from the customer name"
 msgstr "Solo se diverso dal nome del cliente"
@@ -26210,6 +26228,9 @@ msgstr "Quantità da stornare per riga {lineNumber}"
 msgid "Quantity to pick of {0}"
 msgstr "Quantità da prelevare di {0}"
 
+msgid "Quantity to Receive"
+msgstr "Quantità da ricevere"
+
 msgid "Quantity to return for {itemReadableId}"
 msgstr "Quantità da restituire per {itemReadableId}"
 
@@ -26515,6 +26536,9 @@ msgstr "Pronti da completare"
 msgid "ready to keep or revert"
 msgstr "pronto per mantenere o ripristinare"
 
+msgid "Ready to receive: {readyQuantity}. Already received: {receivedQuantity} of {jobQuantity}."
+msgstr "Quantità pronta da ricevere: {readyQuantity}. Quantità già ricevuta: {receivedQuantity} di {jobQuantity}."
+
 msgid "Ready: due to pay"
 msgstr "Pronta: da pagare alla scadenza"
 
@@ -26662,6 +26686,12 @@ msgstr "Ricevi {0} in Inventario"
 
 msgid "Receive against a PO and update inventory"
 msgstr "Ricevere contro un PO e aggiornare l'inventario"
+
+msgid "Receive finished units"
+msgstr "Ricevi unità finite"
+
+msgid "Receive finished units into inventory. The job and its operations stay open."
+msgstr "Ricevi le unità finite in magazzino. L'ordine di produzione e le sue operazioni restano aperti."
 
 msgid "Receive Payment"
 msgstr "Ricevi Pagamento"
@@ -30154,6 +30184,9 @@ msgstr "Tracciamento Seriale"
 
 msgid "Serial-tracked jobs must be completed in whole units."
 msgstr "Gli ordini di produzione tracciati per numero di serie devono essere completati in unità intere."
+
+msgid "Serial-tracked jobs must be received in whole units."
+msgstr "Gli ordini di produzione tracciati per numero di serie devono essere ricevuti in unità intere."
 
 msgid "Serial/Batch #"
 msgstr "Seriale/Lotto #"
@@ -33961,6 +33994,9 @@ msgstr "Il file del modello originale non è più disponibile"
 msgid "The outbound posting document that takes goods out of stock to a customer, posting COGS as it goes."
 msgstr "Il documento di registrazione in uscita che preleva beni dal magazzino verso un cliente, registrando il COGS mentre procede."
 
+msgid "The output of this job is received when the job is completed."
+msgstr "La produzione di questo ordine di produzione viene ricevuta al completamento dell'ordine."
+
 msgid "The outside suppliers that perform this process; each gets a row of pricing and lead-time inputs on the supplier process form."
 msgstr "I fornitori esterni che eseguono questo processo; ognuno ottiene una riga di input di prezzo e lead time nel modulo del processo del fornitore."
 
@@ -34274,6 +34310,9 @@ msgstr "la classe selezionata"
 
 msgid "The serial numbers were applied"
 msgstr "I numeri di serie sono stati applicati"
+
+msgid "The serial records of the final operations do not match their quantities"
+msgstr "I numeri di serie delle operazioni finali non corrispondono alle loro quantità"
 
 msgid "The service job opens when the receipt is posted."
 msgstr "L'ordine di servizio si apre quando la ricevuta viene registrata."
@@ -35044,6 +35083,9 @@ msgstr "Questo progetto non ha nessun bene in costruzione."
 
 msgid "this purchase order"
 msgstr "questo ordine di acquisto"
+
+msgid "This quantity is already received. Completing the job receives nothing more."
+msgstr "Questa quantità è già stata ricevuta. Il completamento dell'ordine di produzione non riceve nient'altro."
 
 msgid "This Quarter"
 msgstr "Questo Trimestre"
@@ -36778,6 +36820,9 @@ msgstr "Usa un'email diversa"
 
 msgid "Use a finished sub-assembly in this step"
 msgstr "Utilizza un sotto-insieme completato in questo passo"
+
+msgid "Use Complete for this job"
+msgstr "Usa Completa per questo ordine di produzione"
 
 msgid "Use Current View"
 msgstr "Usa vista corrente"
