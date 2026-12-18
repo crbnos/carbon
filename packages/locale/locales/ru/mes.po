@@ -195,6 +195,12 @@ msgstr "{completions} пройденных единиц будут заверш�
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# фото} other {# фото}}"
 
+msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
+msgstr ""
+
+msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Отставание на # день} few {Отставание на # дня} many {Отставание на # дней} other {Отставание на # дня}}"
 
@@ -292,6 +298,9 @@ msgstr "{serialNumber} приостановлена"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} запросил это. Ничего не доставляется, и запрос снимается с доски."
+
+msgid "{tagged} of {total}"
+msgstr ""
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} на складе, без ячейки"
@@ -590,6 +599,9 @@ msgstr "Назначенные мне"
 
 msgid "Assignee"
 msgstr "Исполнитель"
+
+msgid "At most {max} tags per log"
+msgstr ""
 
 msgid "Attach file"
 msgstr "Прикрепить файл"
@@ -1164,6 +1176,9 @@ msgstr "Описание"
 msgid "Details"
 msgstr "Детали"
 
+msgid "Difference: {difference}"
+msgstr ""
+
 msgid "Discard"
 msgstr "Отклонить"
 
@@ -1216,6 +1231,12 @@ msgstr "Скачать {fileName}"
 
 msgid "Download Labels"
 msgstr "Скачать наклейки"
+
+msgid "Download PDF"
+msgstr ""
+
+msgid "Download ZPL"
+msgstr ""
 
 msgid "Draft"
 msgstr "Черновик"
@@ -2949,6 +2970,9 @@ msgstr "Напечатано на заказах поставщику, кото�
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "Напечатано на заказах поставщику, которые вы утверждаете. Только вы можете видеть это здесь."
 
+msgid "Printer"
+msgstr ""
+
 msgid "Printer Settings"
 msgstr "Настройки принтера"
 
@@ -3015,6 +3039,12 @@ msgstr "Количество {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "Количество должно быть больше 0"
+
+msgid "Quantity of tag {n}"
+msgstr ""
+
+msgid "Quantity per container"
+msgstr ""
 
 msgid "Quantity to move"
 msgstr "Количество для перемещения"
@@ -3141,6 +3171,12 @@ msgstr "Отклонить партию"
 msgid "Released"
 msgstr "Запущено"
 
+msgid "Remarks"
+msgstr ""
+
+msgid "Remarks of tag {n}"
+msgstr ""
+
 msgid "Remove"
 msgstr "Убрать"
 
@@ -3193,6 +3229,9 @@ msgstr "Замена"
 
 msgid "Replacement requested: {requested}"
 msgstr "Запрошена замена: {requested}"
+
+msgid "Reprint them later from Partial ID Tags."
+msgstr ""
 
 msgid "Request"
 msgstr "Запрос"
@@ -3307,6 +3346,9 @@ msgstr "Подпись сохранена"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Сохранение {0}/{1}"
+
+msgid "Saving the partial ID tags..."
+msgstr ""
 
 msgid "Say who gets the replacement"
 msgstr "Укажите, кто получит замену"
@@ -3938,6 +3980,9 @@ msgstr "Система"
 msgid "Tag"
 msgstr "Тег"
 
+msgid "Tag {n} of {count}"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "Снять {label}"
 
@@ -4063,6 +4108,9 @@ msgstr "Партия будет отмечена как Пройдена, и {re
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Партия все еще будет распределена, но NCR не может быть создана до тех пор, пока не будет настроен хотя бы один тип проблемы."
 
+msgid "The quantity is logged. The tags were not saved."
+msgstr ""
+
 msgid "The quantity is not logged"
 msgstr ""
 
@@ -4071,6 +4119,9 @@ msgstr "Результат появится здесь сразу после з�
 
 msgid "The serial lookup failed. Try again."
 msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
+
+msgid "The tags are saved, but printing failed"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

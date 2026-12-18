@@ -195,6 +195,12 @@ msgstr "{completions}個の合格ユニットが完了します。"
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {#枚の写真} other {#枚の写真}}"
 
+msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
+msgstr ""
+
+msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {目標より#日遅れ}}"
 
@@ -292,6 +298,9 @@ msgstr "{serialNumber} は保留中です"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} がこれを依頼しました。納品は行われず、依頼はボードから削除されます。"
+
+msgid "{tagged} of {total}"
+msgstr ""
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "在庫 {unbinned}、ビンなし"
@@ -590,6 +599,9 @@ msgstr "自分に割当"
 
 msgid "Assignee"
 msgstr "担当者"
+
+msgid "At most {max} tags per log"
+msgstr ""
 
 msgid "Attach file"
 msgstr "ファイルを添付"
@@ -1164,6 +1176,9 @@ msgstr "説明"
 msgid "Details"
 msgstr "詳細"
 
+msgid "Difference: {difference}"
+msgstr ""
+
 msgid "Discard"
 msgstr "破棄"
 
@@ -1216,6 +1231,12 @@ msgstr "{fileName} をダウンロード"
 
 msgid "Download Labels"
 msgstr "ラベルをダウンロード"
+
+msgid "Download PDF"
+msgstr ""
+
+msgid "Download ZPL"
+msgstr ""
 
 msgid "Draft"
 msgstr "下書き"
@@ -2949,6 +2970,9 @@ msgstr "承認した発注書に印刷"
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "承認した発注書に印刷。ここで見ることができるのはあなただけです。"
 
+msgid "Printer"
+msgstr ""
+
 msgid "Printer Settings"
 msgstr "プリンター設定"
 
@@ -3015,6 +3039,12 @@ msgstr "数量 {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "数量は0より大きい値を入力してください"
+
+msgid "Quantity of tag {n}"
+msgstr ""
+
+msgid "Quantity per container"
+msgstr ""
 
 msgid "Quantity to move"
 msgstr "移動数量"
@@ -3141,6 +3171,12 @@ msgstr "ロットを却下"
 msgid "Released"
 msgstr "リリース済"
 
+msgid "Remarks"
+msgstr ""
+
+msgid "Remarks of tag {n}"
+msgstr ""
+
 msgid "Remove"
 msgstr "除去"
 
@@ -3193,6 +3229,9 @@ msgstr "代替品"
 
 msgid "Replacement requested: {requested}"
 msgstr "補充を依頼済み: {requested}"
+
+msgid "Reprint them later from Partial ID Tags."
+msgstr ""
 
 msgid "Request"
 msgstr "依頼"
@@ -3307,6 +3346,9 @@ msgstr "署名が保存されました"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "保存中 {0}/{1}"
+
+msgid "Saving the partial ID tags..."
+msgstr ""
 
 msgid "Say who gets the replacement"
 msgstr "代替品を受け取る人を選択"
@@ -3938,6 +3980,9 @@ msgstr "システム"
 msgid "Tag"
 msgstr "タグ"
 
+msgid "Tag {n} of {count}"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "{label} を取り外す"
 
@@ -4063,6 +4108,9 @@ msgstr "ロットは「合格」とマークされ、{remaining}個の残りユ�
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "ロットは引き続き処分されますが、少なくとも1つの問題タイプが設定されるまでNCRを作成することはできません。"
 
+msgid "The quantity is logged. The tags were not saved."
+msgstr ""
+
 msgid "The quantity is not logged"
 msgstr ""
 
@@ -4071,6 +4119,9 @@ msgstr "結果は記録され次第、ここに表示されます。"
 
 msgid "The serial lookup failed. Try again."
 msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
+
+msgid "The tags are saved, but printing failed"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

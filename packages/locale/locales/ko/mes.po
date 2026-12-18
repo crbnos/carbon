@@ -195,6 +195,12 @@ msgstr "{completions}개의 통과 단위가 완료 처리될 예정입니다."
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {사진 #장} other {사진 #장}}"
 
+msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
+msgstr ""
+
+msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {목표에서 #일 뒤짐}}"
 
@@ -292,6 +298,9 @@ msgstr "{serialNumber} 보류 중"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station}에서 요청했습니다. 배송되는 것은 없으며, 요청은 보드에서 사라집니다."
+
+msgid "{tagged} of {total}"
+msgstr ""
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "재고 {unbinned}, 빈 미지정"
@@ -590,6 +599,9 @@ msgstr "나에게 배정됨"
 
 msgid "Assignee"
 msgstr "담당자"
+
+msgid "At most {max} tags per log"
+msgstr ""
 
 msgid "Attach file"
 msgstr "파일 첨부"
@@ -1164,6 +1176,9 @@ msgstr "설명"
 msgid "Details"
 msgstr "상세 정보"
 
+msgid "Difference: {difference}"
+msgstr ""
+
 msgid "Discard"
 msgstr "폐기"
 
@@ -1216,6 +1231,12 @@ msgstr "{fileName} 다운로드"
 
 msgid "Download Labels"
 msgstr "라벨 다운로드"
+
+msgid "Download PDF"
+msgstr ""
+
+msgid "Download ZPL"
+msgstr ""
 
 msgid "Draft"
 msgstr "초안"
@@ -2949,6 +2970,9 @@ msgstr "승인하는 발주서에 인쇄됩니다."
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "승인하는 발주서에 인쇄됩니다. 오직 당신만 여기서 볼 수 있습니다."
 
+msgid "Printer"
+msgstr ""
+
 msgid "Printer Settings"
 msgstr "프린터 설정"
 
@@ -3015,6 +3039,12 @@ msgstr "수량 {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "수량은 0보다 커야 합니다"
+
+msgid "Quantity of tag {n}"
+msgstr ""
+
+msgid "Quantity per container"
+msgstr ""
 
 msgid "Quantity to move"
 msgstr "이동할 수량"
@@ -3141,6 +3171,12 @@ msgstr "로트 거부"
 msgid "Released"
 msgstr "릴리스됨"
 
+msgid "Remarks"
+msgstr ""
+
+msgid "Remarks of tag {n}"
+msgstr ""
+
 msgid "Remove"
 msgstr "제거"
 
@@ -3193,6 +3229,9 @@ msgstr "대체품"
 
 msgid "Replacement requested: {requested}"
 msgstr "교체 요청: {requested}"
+
+msgid "Reprint them later from Partial ID Tags."
+msgstr ""
 
 msgid "Request"
 msgstr "요청"
@@ -3307,6 +3346,9 @@ msgstr "서명 저장됨"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "저장 중 {0}/{1}"
+
+msgid "Saving the partial ID tags..."
+msgstr ""
 
 msgid "Say who gets the replacement"
 msgstr "대체품을 받을 사람을 선택하세요"
@@ -3938,6 +3980,9 @@ msgstr "시스템"
 msgid "Tag"
 msgstr "태그"
 
+msgid "Tag {n} of {count}"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "{label} 제거"
 
@@ -4063,6 +4108,9 @@ msgstr "로트는 통과로 표시되고 이 공정에서 남은 {remaining}개�
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "로트는 여전히 처리되지만 최소한 하나의 Issue Type이 구성될 때까지 NCR을 생성할 수 없습니다."
 
+msgid "The quantity is logged. The tags were not saved."
+msgstr ""
+
 msgid "The quantity is not logged"
 msgstr ""
 
@@ -4071,6 +4119,9 @@ msgstr "결과는 기록되는 즉시 여기에 표시됩니다."
 
 msgid "The serial lookup failed. Try again."
 msgstr "시리얼 번호 조회에 실패했습니다. 다시 시도하세요."
+
+msgid "The tags are saved, but printing failed"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

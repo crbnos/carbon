@@ -32,9 +32,12 @@ import { useNumberFormatter } from "@react-aria/i18n";
 import { type RefObject, useRef, useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigate } from "react-router";
+import type { z } from "zod";
+import type { action as savePartialIdTagsAction } from "#/routes/x+/partial-id-tags.new";
 import {
   finishValidator,
   nonScrapQuantityValidator,
+  type partialIdTagsValidator,
   scrapQuantityValidator
 } from "#/services/models";
 import type {
@@ -44,8 +47,14 @@ import type {
   ProductionQuantity
 } from "#/services/types";
 import { OriginInput } from "#/utils/origin";
-import { readCompletion } from "#/utils/partialIdTags";
+import { linesMatch, readCompletion } from "#/utils/partialIdTags";
 import { path } from "#/utils/path";
+import {
+  PartialIdTagFields,
+  PartialIdTagsOutcome,
+  type PartialIdTagsSave,
+  usePartialIdTagDraft
+} from "./PartialIdTagFields";
 import ScrapReason from "./ScrapReason";
 
 // Fractional quantities for weight/length UoMs, capped at the 2 decimals
@@ -126,6 +135,22 @@ export function QuantityModal({
     null
   );
   const [logFailure, setLogFailure] = useState<string | null>(null);
+  // The tags of this log, taken as it is submitted: the save after the log
+  // and Try again send exactly these.
+  const [tagRequest, setTagRequest] = useState<{
+    body: z.infer<typeof partialIdTagsValidator>;
+    printerName: string | null;
+  } | null>(null);
+  // The second request: only the tags, never the quantity.
+  const tagsAction = useAction<typeof savePartialIdTagsAction>();
+  const saveTags = () => {
+    if (!tagRequest) return;
+    tagsAction.submit(tagRequest.body, {
+      method: "post",
+      action: path.to.partialIdTagsNew,
+      encType: "application/json"
+    });
+  };
   // The action's redirect keeps the page the operation was opened from. With
   // the tags switch on, the action answers its result instead and the dialog
   // stays open.
@@ -139,6 +164,7 @@ export function QuantityModal({
       const result = readCompletion(answer);
       if (result.status === "logged") {
         setLogged({ redirectTo: result.redirectTo });
+        saveTags();
       } else if (result.status === "failed") {
         submitted.current = false;
         setLogFailure(result.message);
@@ -148,8 +174,10 @@ export function QuantityModal({
     }
   });
   // A log that finished the operation opens the next page on Close, as the
-  // action's redirect does with the switch off.
+  // action's redirect does with the switch off. While the tags are saving the
+  // dialog stays: closing it would cut off the save it reports.
   const closeDialog = () => {
+    if (tagsAction.isPending) return;
     if (logged?.redirectTo) navigate(logged.redirectTo);
     onClose();
   };
@@ -160,6 +188,27 @@ export function QuantityModal({
     trackedEntityReadableId: selectedSerial
   }));
   const [quantity, setQuantity] = useState(parentIsSerial ? 1 : 0);
+  const draft = usePartialIdTagDraft({
+    total: quantity,
+    locationId: partialIdTags?.locationId,
+    workCenterId: partialIdTags?.workCenterId
+  });
+  // The tag lines follow the logged quantity, in the handler that changes it.
+  const changeQuantity = (next: number) => {
+    setQuantity(next);
+    draft.rebuild(next);
+  };
+  const tagsData = tagsAction.data;
+  const tagsSave: PartialIdTagsSave =
+    tagsAction.isPending || !tagsData
+      ? { status: "saving" }
+      : tagsData.success
+        ? {
+            status: "saved",
+            ids: tagsData.tags.map((tag) => tag.id),
+            printFailed: tagsData.printFailed
+          }
+        : { status: "failed", message: tagsData.message };
   const [confirmedUnissued, setConfirmedUnissued] = useState(false);
   const submitted = useRef(false);
   const isSubmitting = fetcher.state !== "idle";
@@ -273,6 +322,25 @@ export function QuantityModal({
           onSubmit={() => {
             submitted.current = true;
             setLogFailure(null);
+            if (tagsOn) {
+              setTagRequest({
+                body: {
+                  jobOperationId: operation.id,
+                  // A batch log names its lot; the route checks it is open here.
+                  ...(parentIsBatch && trackedEntityId
+                    ? { trackedEntityId }
+                    : {}),
+                  ...(draft.printerRoute
+                    ? { printerRouteId: draft.printerRoute.id }
+                    : {}),
+                  lines: draft.lines.map(({ quantity, remarks }) => ({
+                    quantity,
+                    remarks
+                  }))
+                },
+                printerName: draft.printerRoute?.name ?? null
+              });
+            }
             setSubmittedBaseline({
               complete: operation.quantityComplete,
               reworked: operation.quantityReworked ?? 0
@@ -409,7 +477,7 @@ export function QuantityModal({
                       name="quantity"
                       label={t`Quantity`}
                       value={quantity}
-                      onChange={setQuantity}
+                      onChange={changeQuantity}
                       isReadOnly={parentIsSerial || logged !== null}
                       minValue={0}
                       formatOptions={QUANTITY_FORMAT_OPTIONS}
@@ -423,7 +491,7 @@ export function QuantityModal({
                       className="h-12"
                       disabled={logged !== null}
                       onClick={() =>
-                        setQuantity(
+                        changeQuantity(
                           targetQuantity - baseline.complete - baseline.reworked
                         )
                       }
@@ -446,6 +514,20 @@ export function QuantityModal({
                     disabled={logged !== null || isSubmitting}
                   />
                 </div>
+              )}
+              {canTag && tagsOn && logged === null && (
+                <PartialIdTagFields
+                  draft={draft}
+                  total={quantity}
+                  formatOptions={QUANTITY_FORMAT_OPTIONS}
+                />
+              )}
+              {logged !== null && (
+                <PartialIdTagsOutcome
+                  save={tagsSave}
+                  printerName={tagRequest?.printerName ?? null}
+                  onRetry={saveTags}
+                />
               )}
               {type === "scrap" ? (
                 <>
@@ -496,7 +578,12 @@ export function QuantityModal({
             </VStack>
           </ModalBody>
           <ModalFooter>
-            <Button variant="secondary" size="lg" onClick={closeDialog}>
+            <Button
+              variant="secondary"
+              size="lg"
+              isDisabled={tagsAction.isPending}
+              onClick={closeDialog}
+            >
               {logged ? <Trans>Close</Trans> : <Trans>Cancel</Trans>}
             </Button>
 
@@ -516,7 +603,9 @@ export function QuantityModal({
                   isSubmitting ||
                   (type === "complete" &&
                     hasUnissuedTrackedMaterials &&
-                    (blockedByUnissued || !confirmedUnissued))
+                    (blockedByUnissued || !confirmedUnissued)) ||
+                  // The lines must add up to the logged quantity.
+                  (tagsOn && !linesMatch(quantity, draft.lines))
                 }
               >
                 {actionButtonMap[type]}

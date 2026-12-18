@@ -195,6 +195,12 @@ msgstr "{completions} 个已通过的件将被完成。"
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# 张照片} other {# 张照片}}"
 
+msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
+msgstr ""
+
+msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, other {落后于目标 # 天}}"
 
@@ -292,6 +298,9 @@ msgstr "{serialNumber} 已搁置"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} 提出了此需求。不会送料，该请求将从看板中移除。"
+
+msgid "{tagged} of {total}"
+msgstr ""
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "库存 {unbinned}，不在任何料箱中"
@@ -590,6 +599,9 @@ msgstr "已分配给我"
 
 msgid "Assignee"
 msgstr "经办人"
+
+msgid "At most {max} tags per log"
+msgstr ""
 
 msgid "Attach file"
 msgstr "附加文件"
@@ -1164,6 +1176,9 @@ msgstr "描述"
 msgid "Details"
 msgstr "详情"
 
+msgid "Difference: {difference}"
+msgstr ""
+
 msgid "Discard"
 msgstr "丢弃"
 
@@ -1216,6 +1231,12 @@ msgstr "下载 {fileName}"
 
 msgid "Download Labels"
 msgstr "下载标签"
+
+msgid "Download PDF"
+msgstr ""
+
+msgid "Download ZPL"
+msgstr ""
 
 msgid "Draft"
 msgstr "草稿"
@@ -2949,6 +2970,9 @@ msgstr "打印在您审批的采购订单上。"
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "打印在您审批的采购订单上。仅您可以在此看到它。"
 
+msgid "Printer"
+msgstr ""
+
 msgid "Printer Settings"
 msgstr "打印机设置"
 
@@ -3015,6 +3039,12 @@ msgstr "数量 {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "数量必须大于 0"
+
+msgid "Quantity of tag {n}"
+msgstr ""
+
+msgid "Quantity per container"
+msgstr ""
 
 msgid "Quantity to move"
 msgstr "待移动数量"
@@ -3141,6 +3171,12 @@ msgstr "拒绝批次"
 msgid "Released"
 msgstr "已下达"
 
+msgid "Remarks"
+msgstr ""
+
+msgid "Remarks of tag {n}"
+msgstr ""
+
 msgid "Remove"
 msgstr "移除"
 
@@ -3193,6 +3229,9 @@ msgstr "替换件"
 
 msgid "Replacement requested: {requested}"
 msgstr "已请求补料：{requested}"
+
+msgid "Reprint them later from Partial ID Tags."
+msgstr ""
 
 msgid "Request"
 msgstr "申请"
@@ -3307,6 +3346,9 @@ msgstr "已保存签名"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "正在保存 {0}/{1}"
+
+msgid "Saving the partial ID tags..."
+msgstr ""
 
 msgid "Say who gets the replacement"
 msgstr "选择由谁领取替换件"
@@ -3938,6 +3980,9 @@ msgstr "系统"
 msgid "Tag"
 msgstr "标签"
 
+msgid "Tag {n} of {count}"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "取下 {label}"
 
@@ -4063,6 +4108,9 @@ msgstr "批次将标记为已通过，{remaining} 个剩余件将在此工序完
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "该批次仍将进行处置，但在至少配置一个问题类型之前，无法创建NCR。"
 
+msgid "The quantity is logged. The tags were not saved."
+msgstr ""
+
 msgid "The quantity is not logged"
 msgstr ""
 
@@ -4071,6 +4119,9 @@ msgstr "记录后结果将显示在此处。"
 
 msgid "The serial lookup failed. Try again."
 msgstr "序列号查询失败，请重试。"
+
+msgid "The tags are saved, but printing failed"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."

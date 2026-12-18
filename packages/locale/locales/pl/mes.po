@@ -195,6 +195,12 @@ msgstr "{completions} zaliczonych sztuk będzie zakończone."
 msgid "{count, plural, one {# photo} other {# photos}}"
 msgstr "{count, plural, one {# zdjęcie} other {Zdjęcia: #}}"
 
+msgid "{count, plural, one {Saved # tag} other {Saved # tags}}"
+msgstr ""
+
+msgid "{count, plural, one {Sent # tag to {printerName}} other {Sent # tags to {printerName}}}"
+msgstr ""
+
 msgid "{days, plural, one {Behind target by # day} other {Behind target by # days}}"
 msgstr "{days, plural, one {Opóźnione o # dzień} few {Opóźnione o # dni} many {Opóźnione o # dni} other {Opóźnione o # dnia}}"
 
@@ -292,6 +298,9 @@ msgstr "{serialNumber} jest wstrzymana"
 
 msgid "{station} asked for it. Nothing is delivered, and the request leaves the board."
 msgstr "{station} zgłosiło zapotrzebowanie na to. Nic nie zostanie dostarczone, a żądanie zniknie z tablicy."
+
+msgid "{tagged} of {total}"
+msgstr ""
 
 msgid "{unbinned} in stock, in no bin"
 msgstr "{unbinned} w zapasie, bez pojemnika"
@@ -590,6 +599,9 @@ msgstr "Przypisane do mnie"
 
 msgid "Assignee"
 msgstr "Osoba przypisana"
+
+msgid "At most {max} tags per log"
+msgstr ""
 
 msgid "Attach file"
 msgstr "Dołącz plik"
@@ -1164,6 +1176,9 @@ msgstr "Opis"
 msgid "Details"
 msgstr "Szczegóły"
 
+msgid "Difference: {difference}"
+msgstr ""
+
 msgid "Discard"
 msgstr "Odrzuć"
 
@@ -1216,6 +1231,12 @@ msgstr "Pobierz {fileName}"
 
 msgid "Download Labels"
 msgstr "Pobierz etykiety"
+
+msgid "Download PDF"
+msgstr ""
+
+msgid "Download ZPL"
+msgstr ""
 
 msgid "Draft"
 msgstr "Wersja robocza"
@@ -2949,6 +2970,9 @@ msgstr "Drukuje się na zamówieniach zakupu, które zatwierdzasz."
 msgid "Printed on the purchase orders you approve. Only you can see it here."
 msgstr "Drukuje się na zamówieniach zakupu, które zatwierdzasz. Tylko Ty możesz go tu zobaczyć."
 
+msgid "Printer"
+msgstr ""
+
 msgid "Printer Settings"
 msgstr "Ustawienia drukarki"
 
@@ -3015,6 +3039,12 @@ msgstr "Ilość {0}"
 
 msgid "Quantity must be greater than 0"
 msgstr "Ilość musi być większa od 0"
+
+msgid "Quantity of tag {n}"
+msgstr ""
+
+msgid "Quantity per container"
+msgstr ""
 
 msgid "Quantity to move"
 msgstr "Ilość do przeniesienia"
@@ -3141,6 +3171,12 @@ msgstr "Odrzuć partię"
 msgid "Released"
 msgstr "Zwolniono"
 
+msgid "Remarks"
+msgstr ""
+
+msgid "Remarks of tag {n}"
+msgstr ""
+
 msgid "Remove"
 msgstr "Usuń"
 
@@ -3193,6 +3229,9 @@ msgstr "Zamiennik"
 
 msgid "Replacement requested: {requested}"
 msgstr "Zażądano uzupełnienia: {requested}"
+
+msgid "Reprint them later from Partial ID Tags."
+msgstr ""
 
 msgid "Request"
 msgstr "Zamów"
@@ -3307,6 +3346,9 @@ msgstr "Zapisany podpis"
 #. placeholder {1}: bulkProgress.total
 msgid "Saving {0}/{1}"
 msgstr "Zapisywanie {0}/{1}"
+
+msgid "Saving the partial ID tags..."
+msgstr ""
 
 msgid "Say who gets the replacement"
 msgstr "Wskaż, kto otrzyma zamiennik"
@@ -3938,6 +3980,9 @@ msgstr "System"
 msgid "Tag"
 msgstr "Tag"
 
+msgid "Tag {n} of {count}"
+msgstr ""
+
 msgid "Take {label} off"
 msgstr "Zdejmij {label}"
 
@@ -4063,6 +4108,9 @@ msgstr "Partia będzie oznaczona jako zaliczona i {remaining} pozostałych sztuk
 msgid "The lot will still be dispositioned, but an NCR cannot be created until at least one Issue Type is configured."
 msgstr "Partia będzie nadal dyspozycjonowana, ale nie można utworzyć NCR, dopóki nie zostanie skonfigurowany co najmniej jeden typ problemu."
 
+msgid "The quantity is logged. The tags were not saved."
+msgstr ""
+
 msgid "The quantity is not logged"
 msgstr ""
 
@@ -4071,6 +4119,9 @@ msgstr "Wynik pojawi się tutaj zaraz po zapisaniu."
 
 msgid "The serial lookup failed. Try again."
 msgstr "Wyszukiwanie numeru seryjnego nie powiodło się. Spróbuj ponownie."
+
+msgid "The tags are saved, but printing failed"
+msgstr ""
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
