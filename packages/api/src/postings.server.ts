@@ -276,7 +276,7 @@ export type PostingContract = {
   };
   "complete-issue-with-disposition": {
     input: z.input<typeof completeIssueWithDispositionInput>;
-    output: { id: string; warning?: string };
+    output: { id: string; closedNow: boolean; warning?: string };
   };
   "save-timesheet-entry": {
     input: z.input<typeof saveTimesheetEntryInput>;

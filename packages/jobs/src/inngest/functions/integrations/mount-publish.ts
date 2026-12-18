@@ -43,6 +43,17 @@ import { inngest } from "../../client";
 
 const log = getLogger("jobs", "mount-publish");
 
+/**
+ * One Mount step per company at a time across the record push and the NC
+ * loop: both search Mount for a part or company and create it when missing,
+ * and two at once would create it twice.
+ */
+export const MOUNT_COMPANY_CONCURRENCY = {
+  scope: "env" as const,
+  key: '"mount:" + event.data.companyId',
+  limit: 1
+};
+
 const MountPublishPayloadSchema = z.object({
   companyId: z.string(),
   entityTypes: z
@@ -60,10 +71,9 @@ export const mountPublishFunction = inngest.createFunction(
   {
     id: "mount-publish",
     retries: 2,
-    // One publish run per company at a time. Two overlapping runs would race
-    // on the same stale set and double-POST records Mount cannot de-duplicate
-    // for us — it has no idempotency key.
-    concurrency: { key: "event.data.companyId", limit: 1 },
+    // Two overlapping runs would race on the same stale set and double-POST
+    // records Mount cannot de-duplicate for us — it has no idempotency key.
+    concurrency: [MOUNT_COMPANY_CONCURRENCY],
     onFailure: async ({ event, step }) => {
       const parsed = MountPublishPayloadSchema.safeParse(event.data.event.data);
       if (!parsed.success) return;

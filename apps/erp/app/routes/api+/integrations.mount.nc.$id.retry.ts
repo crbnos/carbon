@@ -4,10 +4,13 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { retryMountNcs } from "@carbon/ee/mount.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { getDatabaseClient } from "~/services/database.server";
 
 const logger = getLogger("erp", "integrations-mount-nc-retry");
 
@@ -25,7 +28,18 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!id) return data({ error: "Issue not found" }, { status: 404 });
 
   try {
-    await trigger("mount-nc-sync", { companyId, retry: true, ncIds: [id] });
+    // Cleared first: a run already going skips the event, and the next
+    // minute's run sends it.
+    const retried = await retryMountNcs(
+      getDatabaseClient(),
+      companyId,
+      [id],
+      datetime.timestamp()
+    );
+    if (retried === 0) {
+      return data({ success: true, message: "Nothing to send again" });
+    }
+    await trigger("mount-nc-sync", { companyId });
     return data({ success: true, message: "Sending to Mount again" });
   } catch (error) {
     logger.error("Failed to retry an issue's send to Mount", {

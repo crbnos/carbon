@@ -18,8 +18,7 @@ import {
   type MountNcDispositionAction,
   type MountNcFields,
   type MountNcStatusMatch,
-  type MountObjectField,
-  readMountNcConfig
+  type MountObjectField
 } from "./nc-types";
 import { matchCompanyType } from "./publish";
 import { getMountIntegration } from "./service";
@@ -30,13 +29,12 @@ const logger = getLogger("ee", "mount-nc-setup");
  * Mount's standard NC template ("Incidents and nonconformities") keeps this
  * id on every tenant seen so far. A tenant without it is matched by title.
  */
-export const MOUNT_STANDARD_NC_DEFINITION_ID =
-  "fec50ee1-70f1-4164-85a4-e493c2a60af7";
+const MOUNT_STANDARD_NC_DEFINITION_ID = "fec50ee1-70f1-4164-85a4-e493c2a60af7";
 
 const FILLED_BY_CARBON =
   "Filled by Carbon from the NC raised there. Change it in Carbon.";
 
-export const MOUNT_NC_HELP_TEXT = {
+const MOUNT_NC_HELP_TEXT = {
   parts: `${FILLED_BY_CARBON} It is the part with the problem, which can be a component of the job's part.`,
   customer: FILLED_BY_CARBON,
   supplier: FILLED_BY_CARBON,
@@ -243,8 +241,8 @@ type StoredSettings = {
 /**
  * Read the NC template from Mount, add what the loop needs (the closure
  * disposition list, quantity and serial number fields, with help text), and
- * store every match on the integration. Running it again keeps the date NCs
- * are sent from, so no NC opened since the first run is skipped.
+ * store every match on the integration. NCs are sent from when the switch
+ * goes on, never from the setup (`loadMountNcState`).
  */
 export async function runMountNcSetup({
   serviceRole,
@@ -261,7 +259,6 @@ export async function runMountNcSetup({
   const row = integration.data?.[0];
   if (!row) throw new Error("Mount integration not found for company");
   const stored = (row.metadata ?? {}) as StoredSettings;
-  const previous = readMountNcConfig(row.metadata).config;
 
   const created: string[] = [];
   const warnings: string[] = [];
@@ -426,7 +423,6 @@ export async function runMountNcSetup({
     definitionId,
     definitionTitle: definition.title,
     configuredAt: now,
-    sendFrom: previous?.sendFrom ?? now,
     types,
     statuses,
     fields: matched,

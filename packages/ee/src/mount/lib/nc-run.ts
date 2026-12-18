@@ -10,7 +10,7 @@ import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createMappingService } from "../../accounting/core/external-mapping";
 import { patchIntegrationState } from "../../integrations/secrets";
-import { getMountClient } from "./client";
+import { getMountClient, MOUNT_ISSUE_PAGE_SIZE } from "./client";
 import { MOUNT_INTEGRATION_ID } from "./constants";
 import {
   MissingIdentifierError,
@@ -21,7 +21,10 @@ import {
 import {
   buildCreateBody,
   buildOwnedFields,
+  decideMountNcUpdate,
+  findCarbonsMountNc,
   hashOwnedFields,
+  mountNcUpdateWaits,
   toCarbonNcForMount
 } from "./nc-payload";
 import {
@@ -53,11 +56,11 @@ import { MountApiError, MountNotFoundError } from "./types";
 const logger = getLogger("ee", "mount-nc");
 
 /** NCs sent per run: a run every minute keeps up with any shop floor. */
-export const MOUNT_NC_SEND_BATCH = 20;
+const MOUNT_NC_SEND_BATCH = 20;
 /** Open sent NCs checked for changed Carbon facts per read. */
-export const MOUNT_NC_UPDATE_BATCH = 100;
+const MOUNT_NC_UPDATE_BATCH = 100;
 const MOUNT_NC_READ_PAGES = 20;
-export const MOUNT_NC_READ_EVERY_MINUTES = 5;
+const MOUNT_NC_READ_EVERY_MINUTES = 5;
 /** Changes are read from a little before the last one seen, so a clock skew loses nothing. */
 const READ_OVERLAP_MINUTES = 2;
 
@@ -91,7 +94,12 @@ type LoadedState = {
   config: MountNcConfig;
   metadata: Record<string, unknown>;
   completeAfterMinutes: number;
+  /** NCs raised before this are never sent: turning the loop on sends no history. */
+  sendFrom: string;
 };
+
+/** Mount holds this NC's number on an NC Carbon did not create. */
+class MountNcNumberTakenError extends Error {}
 
 /** The company's NC loop settings, or null when it is off. */
 export async function loadMountNcState(
@@ -108,24 +116,32 @@ export async function loadMountNcState(
 
   // NCs are sent from when the switch went on, not from the setup, which may
   // have run long before. The first run after it notices; reaching back two
-  // minutes covers the NCs raised between the switch and that run.
-  let startedAt =
+  // minutes covers the NCs raised between the switch and that run. The sweep
+  // forgets it while the switch is off (`planMountNcSweep`).
+  let sendFrom =
     typeof metadata.ncStartedAt === "string" ? metadata.ncStartedAt : null;
-  if (!startedAt) {
-    startedAt = addMinutes(datetime.timestamp(), -2);
+  if (!sendFrom) {
+    sendFrom = addMinutes(datetime.timestamp(), -2);
     await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
-      metadata: { ncStartedAt: startedAt }
+      metadata: { ncStartedAt: sendFrom }
     });
   }
-  const sendFrom =
-    Date.parse(startedAt) > Date.parse(config.sendFrom)
-      ? startedAt
-      : config.sendFrom;
   return {
-    config: { ...config, sendFrom },
+    config,
     metadata,
-    completeAfterMinutes: readCompleteAfterMinutes(metadata)
+    completeAfterMinutes: readCompleteAfterMinutes(metadata),
+    sendFrom
   };
+}
+
+/** Forget when the loop went on, for a company whose switch is now off. */
+export async function forgetMountNcStart(
+  serviceRole: SupabaseClient<Database>,
+  companyId: string
+) {
+  await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
+    removeMetadata: ["ncStartedAt"]
+  });
 }
 
 /** Whether this run reads Mount: every few minutes, or when asked. */
@@ -145,13 +161,13 @@ export function isMountNcReadDue(
 
 /**
  * Send the NCs that are not in Mount yet. Each NC is created with Carbon's
- * number; a repeat that finds the number taken adopts that NC, so a create
- * whose answer was lost is never sent twice.
+ * number; a repeat that finds the number taken adopts that NC when it links
+ * back to this one, so a create whose answer was lost is never sent twice.
  */
 export async function sendNewMountNcs(ctx: RunContext, state: LoadedState) {
   const source = createMountNcSource(ctx.db, ctx.companyId);
   const ids = await source.listUnsent(
-    state.config.sendFrom,
+    state.sendFrom,
     ctx.now,
     MOUNT_NC_SEND_BATCH
   );
@@ -177,7 +193,8 @@ async function sendOne(
     const nc = await source.loadNc(ncId);
     if (!nc || nc.status === "Closed") return true;
     const linked = await resolveLinkedRecords(ctx, config, source, nc);
-    const forMount = toCarbonNcForMount(nc, linked, issueUrl(nc.id));
+    const carbonUrl = issueUrl(nc.id);
+    const forMount = toCarbonNcForMount(nc, linked, carbonUrl);
     const body = buildCreateBody(forMount, config);
 
     let issue: MountIssue;
@@ -191,9 +208,14 @@ async function sendOne(
         config.definitionId,
         nc.readableId
       );
-      const [match] = found;
-      if (found.length !== 1 || !match) throw error;
-      issue = match;
+      if (found.length === 0) throw error;
+      const ours = findCarbonsMountNc(found, carbonUrl);
+      if (!ours) {
+        throw new MountNcNumberTakenError(
+          `Mount already has an NC numbered ${nc.readableId} that Carbon did not create. Give that one another number in Mount, then retry.`
+        );
+      }
+      issue = ours;
     }
 
     const warnings = [...linked.warnings];
@@ -209,7 +231,7 @@ async function sendOne(
     }
 
     const link: MountNcLink = {
-      sentHash: hashOwnedFields(buildOwnedFields(forMount, config)),
+      sent: hashOwnedFields(buildOwnedFields(forMount, config)),
       sentAt: ctx.now,
       mount: readMountState(issue, config),
       readAt: ctx.now,
@@ -229,7 +251,9 @@ async function sendOne(
       {
         ...existing?.link,
         problem: nextMountNcProblem(existing?.link.problem, error, ctx.now, {
-          permanent: error instanceof MissingIdentifierError
+          permanent:
+            error instanceof MissingIdentifierError ||
+            error instanceof MountNcNumberTakenError
         })
       },
       ctx.now
@@ -249,30 +273,28 @@ export async function readMountNcs(ctx: RunContext, state: LoadedState) {
   const cursor =
     typeof state.metadata.ncReadCursor === "string"
       ? state.metadata.ncReadCursor
-      : addMinutes(config.sendFrom, -1);
+      : addMinutes(state.sendFrom, -1);
   const since = addMinutes(cursor, -READ_OVERLAP_MINUTES);
 
   const issues: MountIssue[] = [];
   for (let page = 0; page < MOUNT_NC_READ_PAGES; page++) {
     const batch = await api.listIssues(ctx.companyId, config.definitionId, {
       filter: `updatedAt gt ${since}`,
-      skip: page * 100,
-      top: 100
+      skip: page * MOUNT_ISSUE_PAGE_SIZE,
+      top: MOUNT_ISSUE_PAGE_SIZE
     });
     issues.push(...batch);
-    if (batch.length < 100) break;
+    if (batch.length < MOUNT_ISSUE_PAGE_SIZE) break;
   }
 
   const notifications: MountNcNotification[] = [];
   const links = await source.getLinksByExternalIds(
     issues.map((issue) => issue.id)
   );
-  let changed = 0;
   for (const issue of issues) {
     const row = links.get(issue.id);
     if (!row) continue;
-    if (await applyRead(ctx, state, source, row, issue, notifications))
-      changed++;
+    await applyRead(ctx, state, source, row, issue, notifications);
   }
 
   const latest = issues.reduce<string>((max, issue) => {
@@ -291,7 +313,7 @@ export async function readMountNcs(ctx: RunContext, state: LoadedState) {
   );
 
   const updated = await updateOpenMountNcs(ctx, config, source, notifications);
-  return { read: issues.length, changed, updated, notifications };
+  return { read: issues.length, updated, notifications };
 }
 
 async function applyRead(
@@ -301,7 +323,7 @@ async function applyRead(
   row: NcLinkRow,
   issue: MountIssue,
   notifications: MountNcNotification[]
-): Promise<boolean> {
+): Promise<void> {
   const mount = readMountState(issue, state.config);
   const previous = row.link.mount;
   if (mount.completedById) {
@@ -310,7 +332,15 @@ async function applyRead(
         ? (previous.completedByName ?? null)
         : await getMountClient()
             .findMemberName(ctx.companyId, mount.completedById)
-            .catch(() => null);
+            .catch((error) => {
+              // The name is shown only; the close is read without it.
+              logger.warning("Failed to read who closed an NC in Mount", {
+                companyId: ctx.companyId,
+                ncId: row.ncId,
+                error
+              });
+              return null;
+            });
   }
   const { link, effects } = decideMountNcRead({
     link: row.link,
@@ -333,16 +363,13 @@ async function applyRead(
       });
     }
   }
-  const before = stableJson({ ...row.link, readAt: null });
-  const after = stableJson({ ...link, readAt: null });
   await source.writeLink(row.ncId, issue.id, link, ctx.now);
-  return before !== after;
 }
 
 /**
  * Keep the Carbon facts of open NCs current in Mount: parts, quantity, units
- * and companies. Only a change since the last send is sent, and only those
- * fields, so nothing a Mount user wrote is touched.
+ * and companies. Only the fields that changed in Carbon since the last send
+ * are sent (`decideMountNcUpdate`).
  */
 async function updateOpenMountNcs(
   ctx: RunContext,
@@ -355,7 +382,11 @@ async function updateOpenMountNcs(
   const unchanged: string[] = [];
   let updated = 0;
   for (const row of rows) {
-    if (!row.externalId || row.link.flag?.kind === "deleted") {
+    if (
+      !row.externalId ||
+      row.link.flag?.kind === "deleted" ||
+      mountNcUpdateWaits(row.link.problem, ctx.now)
+    ) {
       unchanged.push(row.ncId);
       continue;
     }
@@ -363,28 +394,36 @@ async function updateOpenMountNcs(
       const nc = await source.loadNc(row.ncId);
       if (!nc) continue;
       const linked = await resolveLinkedRecords(ctx, config, source, nc);
-      const owned = buildOwnedFields(
-        toCarbonNcForMount(nc, linked, issueUrl(nc.id)),
-        config
-      );
-      const hash = hashOwnedFields(owned);
-      if (hash === row.link.sentHash && !row.link.problem) {
+      const decision = decideMountNcUpdate({
+        owned: buildOwnedFields(
+          toCarbonNcForMount(nc, linked, issueUrl(nc.id)),
+          config
+        ),
+        sent: row.link.sent,
+        leftOff: linked.leftOff,
+        problem: row.link.problem,
+        now: ctx.now
+      });
+      if (!decision.send) {
         unchanged.push(row.ncId);
         continue;
       }
-      await api.updateIssue(
-        ctx.companyId,
-        config.definitionId,
-        row.externalId,
-        owned
-      );
+      const sending = Object.keys(decision.patch).length > 0;
+      if (sending) {
+        await api.updateIssue(
+          ctx.companyId,
+          config.definitionId,
+          row.externalId,
+          decision.patch
+        );
+      }
       await source.writeLink(
         row.ncId,
         row.externalId,
         {
           ...row.link,
-          sentHash: hash,
-          sentAt: ctx.now,
+          sent: decision.sent,
+          sentAt: sending ? ctx.now : row.link.sentAt,
           problem: null,
           warning:
             linked.warnings.length > 0
@@ -509,11 +548,13 @@ export async function prepareDueMountNcCompletions(
 /**
  * Record the outcome of a completion and say who to tell. A refusal by
  * Carbon's own rules lists the NC under "Ready to complete" with the reason.
+ * An NC a person completed just before (`closedNow` false) is recorded as
+ * theirs, and nobody is told Carbon completed it.
  */
 export async function recordMountNcCompletion(
   ctx: RunContext,
   due: MountNcDueCompletion,
-  outcome: { ok: true } | { ok: false; reason: string }
+  outcome: { ok: true; closedNow: boolean } | { ok: false; reason: string }
 ): Promise<MountNcNotification | null> {
   const source = createMountNcSource(ctx.db, ctx.companyId);
   const row = await source.getLink(due.ncId);
@@ -529,13 +570,14 @@ export async function recordMountNcCompletion(
         ...row.link,
         completion: {
           state: "completed",
-          by: "mount",
+          by: outcome.closedNow ? "mount" : "person",
           dispositionId: due.dispositionId,
           at: ctx.now
         }
       },
       ctx.now
     );
+    if (!outcome.closedNow) return null;
     return {
       ncId: due.ncId,
       recipients: recipientsOf(row),
@@ -569,7 +611,9 @@ export async function recordMountNcCompletion(
 
 /**
  * Clear the problems of NCs a person asked to retry, so the next run sends
- * them. With no ids, every NC that waits for a person is retried.
+ * them. With no ids, every NC that waits for a person is retried. Written
+ * before the run is asked for: a run already going skips that request, and
+ * the next one finds the problem cleared.
  */
 export async function retryMountNcs(
   db: Kysely<KyselyDatabase>,
@@ -591,9 +635,32 @@ export async function retryMountNcs(
 }
 
 /**
+ * "Send and read NCs now": retry every NC that waits for a person and make
+ * the next run read Mount, whether or not the run asked for now starts.
+ */
+export async function requestMountNcSync({
+  serviceRole,
+  db,
+  companyId,
+  now
+}: {
+  serviceRole: SupabaseClient<Database>;
+  db: Kysely<KyselyDatabase>;
+  companyId: string;
+  now: string;
+}) {
+  const retried = await retryMountNcs(db, companyId, null, now);
+  await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
+    removeMetadata: ["ncReadAt"]
+  });
+  return retried;
+}
+
+/**
  * Create in Mount the parts and companies an NC names, when they are not
- * there yet: an NC never waits for a nightly run. A company with two
- * possible matches is left off the NC and named in its warning.
+ * there yet: an NC never waits for a nightly run. A part or company with two
+ * possible matches is left off the NC, named in its warning, and its field
+ * is listed in `leftOff`, so an update never overwrites it.
  */
 async function resolveLinkedRecords(
   ctx: RunContext,
@@ -604,6 +671,7 @@ async function resolveLinkedRecords(
   const api = getMountClient();
   const mappings = createMappingService(ctx.db, ctx.companyId);
   const warnings: string[] = [];
+  const leftOff = new Set<string>();
   const partIds: string[] = [];
   const customerIds: string[] = [];
   const supplierIds: string[] = [];
@@ -626,29 +694,33 @@ async function resolveLinkedRecords(
         warnings.push(
           `Part ${outcome.identifier} has ${outcome.matches} matches in Mount and was left off.`
         );
+        leftOff.add(config.fields.parts);
       } else {
         partIds.push(outcome.externalId);
       }
     }
   }
 
+  const { customer: customerField, supplier: supplierField } = config.fields;
   const companies = [
-    ...(config.fields.customer
+    ...(customerField
       ? nc.customers.map((company) => ({
           company,
           entityType: "customer" as const,
-          into: customerIds
+          into: customerIds,
+          fieldId: customerField
         }))
       : []),
-    ...(config.fields.supplier
+    ...(supplierField
       ? nc.suppliers.map((company) => ({
           company,
           entityType: "supplier" as const,
-          into: supplierIds
+          into: supplierIds,
+          fieldId: supplierField
         }))
       : [])
   ];
-  for (const { company, entityType, into } of companies) {
+  for (const { company, entityType, into, fieldId } of companies) {
     const known = await source.getExternalId(entityType, company.id);
     if (known) {
       into.push(known);
@@ -670,12 +742,19 @@ async function resolveLinkedRecords(
       warnings.push(
         `${company.name} has ${outcome.matches} matches in Mount and was left off.`
       );
+      leftOff.add(fieldId);
     } else {
       into.push(outcome.externalId);
     }
   }
 
-  return { partIds, customerIds, supplierIds, warnings };
+  return {
+    partIds,
+    customerIds,
+    supplierIds,
+    warnings,
+    leftOff: [...leftOff]
+  };
 }
 
 /**
@@ -775,19 +854,6 @@ function recipientsOf(
 
 function issueUrl(ncId: string): string {
   return `${ERP_URL.replace(/\/$/, "")}/x/issue/${ncId}`;
-}
-
-/** JSON with sorted keys and no nulls, so two equal links compare equal. */
-function stableJson(value: unknown): string {
-  return JSON.stringify(value, (_key, entry: unknown) => {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry))
-      return entry;
-    return Object.fromEntries(
-      Object.entries(entry as Record<string, unknown>)
-        .filter(([, inner]) => inner !== null && inner !== undefined)
-        .sort(([a], [b]) => a.localeCompare(b))
-    );
-  });
 }
 
 function messageOf(error: unknown): string {

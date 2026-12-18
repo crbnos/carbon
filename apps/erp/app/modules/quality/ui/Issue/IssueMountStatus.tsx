@@ -24,10 +24,19 @@ const REFRESH_MS = 60_000;
  */
 export function IssueMountStatus({ issueId }: { issueId: string }) {
   const integrations = useIntegrations();
-  const query = useLoaderQuery<typeof panelLoader>(
-    integrations.has("mount") ? path.to.api.mountNcPanel(issueId) : null,
-    { refetchInterval: REFRESH_MS }
-  );
+  const url = integrations.has("mount")
+    ? path.to.api.mountNcPanel(issueId)
+    : null;
+  const query = useLoaderQuery<typeof panelLoader>(url);
+  if (!url || !query.data?.panel) return null;
+  return <LivePanel issueId={issueId} url={url} />;
+}
+
+/** Polls only for an issue that has a Mount link, through the same cache entry. */
+function LivePanel({ issueId, url }: { issueId: string; url: string }) {
+  const query = useLoaderQuery<typeof panelLoader>(url, {
+    refetchInterval: REFRESH_MS
+  });
   const panel = query.data?.panel;
   if (!panel) return null;
 
@@ -109,9 +118,13 @@ function MountLinkDetails({
       {link.problem && (
         <Warning
           text={
-            link.problem.final
-              ? t`Not sent: ${problemReason}`
-              : t`Sending failed, retrying: ${problemReason}`
+            sent
+              ? link.problem.final
+                ? t`Not updated in Mount: ${problemReason}`
+                : t`Updating Mount failed, retrying: ${problemReason}`
+              : link.problem.final
+                ? t`Not sent: ${problemReason}`
+                : t`Sending failed, retrying: ${problemReason}`
           }
         />
       )}
@@ -147,12 +160,21 @@ function CompletionLine({
   link: MountNcLink;
   formatDateTime: (iso: string) => string;
 }) {
+  const { t } = useLingui();
   const completion = link.completion;
   if (!completion) return null;
-  const disposition = link.mount?.dispositionTitle ?? "";
+  const disposition =
+    link.mount?.dispositionTitle ?? t`The closure disposition`;
 
   if (completion.state === "waiting") {
-    const dueAt = completion.dueAt ? formatDateTime(completion.dueAt) : "";
+    if (!completion.dueAt) {
+      return (
+        <p>
+          <Trans>Completes from Mount after the wait</Trans>
+        </p>
+      );
+    }
+    const dueAt = formatDateTime(completion.dueAt);
     return (
       <p>
         <Trans>Completes from Mount at {dueAt}</Trans>

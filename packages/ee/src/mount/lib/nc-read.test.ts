@@ -21,7 +21,6 @@ const config: MountNcConfig = {
   version: 1,
   definitionId: "def_nc",
   configuredAt: NOW,
-  sendFrom: NOW,
   types: { production: "type_prod", customer: "type_cust" },
   statuses: [
     { id: "st_new", title: "New", match: "open", isDefault: true },
@@ -228,6 +227,31 @@ describe("decideMountNcRead", () => {
       state: "ready",
       cause: "person"
     });
+  });
+
+  // Setup ran again, or the value was renamed: waiting would never end.
+  it("sends a wait to a person when its value no longer completes on its own", () => {
+    const first = read(issue({ statusId: "st_closed", f_disp: "d_asis" }));
+    const remapped = decideMountNcRead({
+      link: first.link,
+      mount: readMountState(
+        issue({ statusId: "st_closed", f_disp: "d_asis" }),
+        config
+      ),
+      config: {
+        ...config,
+        dispositions: [{ id: "d_asis", title: "Use as is", action: "person" }]
+      },
+      carbonStatus: "In Progress",
+      readableId: "NCR000001",
+      now: NOW,
+      completeAfterMinutes: 60
+    });
+    expect(remapped.link.completion).toMatchObject({
+      state: "ready",
+      cause: "person"
+    });
+    expect(remapped.effects).toHaveLength(1);
   });
 
   it("flags a rejection once and changes nothing in Carbon", () => {

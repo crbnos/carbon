@@ -7,18 +7,25 @@ import {
   buildCreateBody,
   buildOwnedFields,
   type CarbonNcForMount,
+  decideMountNcUpdate,
+  findCarbonsMountNc,
   hashOwnedFields,
   richTextToPlain,
-  toCarbonNcForMount
+  toCarbonNcForMount,
+  toMountRichText
 } from "./nc-payload";
-import type { MountNcConfig } from "./nc-types";
-import { readCompleteAfterMinutes, readMountNcConfig } from "./nc-types";
+import type { MountNcConfig, MountNcProblem } from "./nc-types";
+import {
+  planMountNcSweep,
+  readCompleteAfterMinutes,
+  readMountNcConfig,
+  readSwitchValue
+} from "./nc-types";
 
 const config: MountNcConfig = {
   version: 1,
   definitionId: "def_nc",
   configuredAt: "2026-12-18T10:00:00.000Z",
-  sendFrom: "2026-12-18T10:00:00.000Z",
   types: { production: "type_prod", customer: "type_cust" },
   statuses: [
     { id: "st_new", title: "New", match: "open", isDefault: true },
@@ -73,19 +80,109 @@ describe("buildOwnedFields", () => {
       f_cust: ["cust_1"]
     });
   });
+});
 
-  it("hashes the same values the same way whatever their order", () => {
-    const shuffled = {
-      ...nc,
-      partIds: ["part_a", "part_b"],
-      unitNumbers: ["SN-1", "SN-2"]
-    };
-    expect(hashOwnedFields(buildOwnedFields(shuffled, config))).toBe(
-      hashOwnedFields(buildOwnedFields(nc, config))
-    );
+describe("decideMountNcUpdate", () => {
+  const NOW = "2026-12-18T10:00:00.000Z";
+  const sent = hashOwnedFields(buildOwnedFields(nc, config));
+  const update = (
+    changed: Partial<CarbonNcForMount>,
+    rest: { leftOff?: string[]; problem?: MountNcProblem | null } = {}
+  ) =>
+    decideMountNcUpdate({
+      owned: buildOwnedFields({ ...nc, ...changed }, config),
+      sent,
+      leftOff: rest.leftOff ?? [],
+      problem: rest.problem ?? null,
+      now: NOW
+    });
+
+  // A Mount user may have edited the other fields since; they are left alone.
+  it("sends only the fields that changed in Carbon since the last send", () => {
+    const decision = update({ quantity: 3 });
+    expect(decision.send && decision.patch).toEqual({ f_qty: 3 });
+    // Once sent, the same values send nothing.
     expect(
-      hashOwnedFields(buildOwnedFields({ ...nc, quantity: 3 }, config))
-    ).not.toBe(hashOwnedFields(buildOwnedFields(nc, config)));
+      decideMountNcUpdate({
+        owned: buildOwnedFields({ ...nc, quantity: 3 }, config),
+        sent: decision.send ? decision.sent : null,
+        leftOff: [],
+        problem: null,
+        now: NOW
+      })
+    ).toEqual({ send: false });
+  });
+
+  it("sends nothing when the same values come in another order", () => {
+    expect(
+      update({ partIds: ["part_a", "part_b"], unitNumbers: ["SN-1", "SN-2"] })
+    ).toEqual({ send: false });
+  });
+
+  it("never sends a field Carbon left off, so a value set in Mount stays", () => {
+    const decision = update(
+      { quantity: 3, partIds: ["part_a"] },
+      { leftOff: ["f_parts"] }
+    );
+    expect(decision.send && decision.patch).toEqual({ f_qty: 3 });
+    expect(decision.send && decision.sent.f_parts).toBe(sent.f_parts);
+  });
+
+  it.each([
+    ["refused by Mount", { final: true, retryAt: null }],
+    [
+      "not yet due for a retry",
+      { final: false, retryAt: "2026-12-18T10:05:00.000Z" }
+    ]
+  ])("waits on an update %s", (_case, problem) => {
+    expect(
+      update(
+        { quantity: 3 },
+        {
+          problem: {
+            reason: "Bad request",
+            firstAt: NOW,
+            at: NOW,
+            attempts: 1,
+            ...problem
+          }
+        }
+      )
+    ).toEqual({ send: false });
+  });
+
+  it("clears a due retry's problem when nothing is left to send", () => {
+    expect(
+      update(
+        {},
+        {
+          problem: {
+            reason: "Timeout",
+            firstAt: NOW,
+            at: NOW,
+            attempts: 1,
+            retryAt: "2026-12-18T09:59:00.000Z",
+            final: false
+          }
+        }
+      )
+    ).toEqual({ send: true, patch: {}, sent });
+  });
+});
+
+describe("findCarbonsMountNc", () => {
+  const url = "https://erp.example/x/issue/nc_1";
+  const mountNc = (id: string, link: string) => ({
+    id,
+    identifier: "NCR000123",
+    description: toMountRichText(["Burr.", `Open in Carbon: ${link}`])
+  });
+
+  it("adopts only the NC whose description links back to this NC", () => {
+    const ours = mountNc("mnc_ours", url);
+    const other = mountNc("mnc_other", "https://sandbox.example/x/issue/nc_1");
+    expect(findCarbonsMountNc([other, ours], url)).toBe(ours);
+    expect(findCarbonsMountNc([other], url)).toBeNull();
   });
 });
 
@@ -171,6 +268,35 @@ describe("settings", () => {
     expect(readMountNcConfig({ ncSync: false, nc: config }).enabled).toBe(
       false
     );
+  });
+
+  it.each([
+    [true, true],
+    ["true", true],
+    ["false", false],
+    [undefined, false]
+  ])("reads the switch posted as %s as %s", (posted, on) => {
+    expect(readSwitchValue(posted)).toBe(on);
+  });
+
+  it("runs the loop where it is on and forgets its start where it is off", () => {
+    const on = {
+      ncSync: true,
+      nc: config,
+      ncStartedAt: "2026-12-01T00:00:00Z"
+    };
+    expect(
+      planMountNcSweep([
+        { companyId: "on", active: true, metadata: on },
+        {
+          companyId: "switchedOff",
+          active: true,
+          metadata: { ...on, ncSync: false }
+        },
+        { companyId: "uninstalled", active: false, metadata: on },
+        { companyId: "neverOn", active: true, metadata: { ncSync: false } }
+      ])
+    ).toEqual({ run: ["on"], forgetStart: ["switchedOff", "uninstalled"] });
   });
 
   it("clamps the wait setting", () => {

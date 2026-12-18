@@ -112,10 +112,6 @@ msgstr "{0, plural, one {# zaman çizelgesine yapılan değişiklik incelemenizi
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# görev} other {# görevler}}"
 
-#. placeholder {0}: overview.closedWithoutDisposition
-msgid "{0, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
-msgstr ""
-
 #. placeholder {0}: data.commentCount
 msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# yorum} other {# yorumlar}}"
@@ -189,10 +185,6 @@ msgstr "{0, plural, one {# satır} other {# satır}}"
 #. placeholder {0}: baseline.linkCount
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# bağlantı} other {# bağlantılar}}"
-
-#. placeholder {0}: overview.sent
-msgid "{0, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
-msgstr ""
 
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
@@ -969,6 +961,9 @@ msgstr "{chainLabel}. Bu parçayı doğrudan nihai ardıla yönlendirmeyi düş�
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# satır, siparişindeki ek ücretleri veya nakliye bedelini dışarıda bırakıyor} other {# satır, siparişindeki ek ücretleri veya nakliye bedelini dışarıda bırakıyor}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {# Mount'ta kapanış kararı olmadan kapatıldı} other {# Mount'ta kapanış kararı olmadan kapatıldı}}"
+
 msgid "{code} counted"
 msgstr "{code} sayıldı"
 
@@ -1130,7 +1125,7 @@ msgid "{dismissed} dismissed"
 msgstr "{dismissed} reddedildi"
 
 msgid "{disposition}, completes at {dueAt}"
-msgstr ""
+msgstr "{disposition}, {dueAt} tarihinde tamamlanır"
 
 msgid "{documentTypeLabel} approval rule"
 msgstr "{documentTypeLabel} onay kuralı"
@@ -1511,6 +1506,9 @@ msgstr "{selectedCount} seçildi"
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal} seçili — işlemler"
 
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {# uygunsuzluk Mount'a gönderildi} other {# uygunsuzluk Mount'a gönderildi}}"
+
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} Carbon'da kaydedilmiş bileşen yok. Stok kartının ürün ağacından inşa edin."
 
@@ -1548,7 +1546,7 @@ msgid "{taxRate} tax"
 msgstr "{taxRate} vergi"
 
 msgid "{template}, set up {configuredAt}"
-msgstr ""
+msgstr "{template}, kurulum tarihi {configuredAt}"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# ay} other {# ay}}"
@@ -2322,7 +2320,7 @@ msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Balonlanacak bir PDF çizim veya bir STEP modeli. Dosya seçmek için tıklayın."
 
 msgid "A person completes it"
-msgstr ""
+msgstr "Bunu bir kişi tamamlar"
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "Operatörün bu adımda gördüğü bir fotoğraf veya PDF"
@@ -7924,7 +7922,7 @@ msgid "Closed Date"
 msgstr "Kapatma Tarihi"
 
 msgid "Closed in Mount without a closure disposition"
-msgstr ""
+msgstr "Mount'ta kapanış kararı olmadan kapatıldı"
 
 msgid "Closed Job With WIP"
 msgstr "Yarı mamulü kalan kapalı iş emri"
@@ -7933,7 +7931,7 @@ msgid "Closing"
 msgstr "Kapanış"
 
 msgid "Closing comment"
-msgstr ""
+msgstr "Kapatma yorumu"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Kapatma, sözleşmeyi bitirir. Her birim iade edilmeli veya satılmalı ve her faturalandırma dönemi faturalandırılmalıdır."
@@ -7945,16 +7943,19 @@ msgid "Closure blocked"
 msgstr "Kapanış engellendi"
 
 msgid "Closure disposition"
-msgstr ""
+msgstr "Kapanış kararı"
 
 msgid "Closure disposition {disposition} is not matched"
-msgstr ""
+msgstr "Kapanış kararı {disposition} eşleşmiyor"
 
 msgid "Closure disposition {disposition} needs a person"
-msgstr ""
+msgstr "Kapanış kararı {disposition} bir kişi gerektiriyor"
+
+msgid "Closure disposition without a title"
+msgstr "Başlıksız kapanış kararı"
 
 msgid "Closure dispositions"
-msgstr ""
+msgstr "Kapanış kararları"
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "Bulut veya kendi barındırılan ortamınız."
@@ -8282,16 +8283,19 @@ msgid "Completed Date"
 msgstr "Tamamlanma Tarihi"
 
 msgid "Completed from Mount"
-msgstr ""
+msgstr "Mount'tan tamamlandı"
 
 msgid "Completed in Carbon"
-msgstr ""
+msgstr "Carbon'da tamamlandı"
 
 msgid "Completed Qty"
 msgstr "Tamamlanan Miktar"
 
+msgid "Completes from Mount after the wait"
+msgstr "Beklemenin ardından Mount'tan tamamlanır"
+
 msgid "Completes from Mount at {dueAt}"
-msgstr ""
+msgstr "{dueAt} tarihinde Mount'tan tamamlanır"
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -8304,7 +8308,7 @@ msgid "Completing a job's first operation prints its unit labels."
 msgstr "İş emrinin ilk operasyonu tamamlandığında adet etiketleri yazdırılır."
 
 msgid "Completing from Mount"
-msgstr ""
+msgstr "Mount'tan tamamlanıyor"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Bu eğitimi tamamlamak seçilen yetkinliği verir veya yeniler."
@@ -9419,7 +9423,7 @@ msgid "Could not load operations"
 msgstr "Operasyonlar yüklenemedi"
 
 msgid "Could not load the NCs sent to Mount."
-msgstr ""
+msgstr "Mount'a gönderilen uygunsuzluklar yüklenemedi."
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP dışı depolama birimleri yüklenemedi. Bazı işaretler eksik olabilir."
@@ -11388,7 +11392,7 @@ msgid "Deleted attribute value"
 msgstr "Öznitelik değeri silindi"
 
 msgid "Deleted in Mount"
-msgstr ""
+msgstr "Mount'ta silindi"
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "Bu düzeltmeyi silmek, operasyonlarını, malzemelerini ve sonuç eşlemelerini kaldırır. Zaten oluşturulmuş iş emirleri kendi kopyasını korur."
@@ -14380,7 +14384,7 @@ msgid "Failed to save tools"
 msgstr "Araç kaydedilemedi"
 
 msgid "Failed to send the issue again"
-msgstr ""
+msgstr "Uygunsuzluk yeniden gönderilemedi"
 
 msgid "Failed to turn on government contracting"
 msgstr "Hükümet tarafından sağlanan hizmetleri açmak başarısız oldu"
@@ -19858,7 +19862,7 @@ msgid "Motion planning started — steps generate when it finishes"
 msgstr "Hareket planlaması başlatıldı — adımlar tamamlandığında oluşturulur"
 
 msgid "Mount"
-msgstr ""
+msgstr "Mount"
 
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount bu tanımlayıcıya sahip {matches} kayıt içeriyor. Fazlasını Mount'ta silin veya birleştirin, sonra yeniden gönderin."
@@ -20114,7 +20118,7 @@ msgid "NBV at Disposal"
 msgstr "Elden Çıkarmada NBV"
 
 msgid "NC template"
-msgstr ""
+msgstr "Uygunsuzluk şablonu"
 
 msgid "NCRs by Type"
 msgstr "Tipe Göre NCR'ler"
@@ -21646,7 +21650,7 @@ msgid "No production events recorded for this operation yet"
 msgstr "Bu operasyon için henüz kaydedilmiş üretim olayı yok"
 
 msgid "No production order link in Mount: NCs are sent without their job."
-msgstr ""
+msgstr "Mount'ta üretim emri bağlantısı yok: uygunsuzluklar iş emri olmadan gönderilir."
 
 msgid "No production recorded yet."
 msgstr "Henüz kayıtlı üretim yok."
@@ -22134,13 +22138,13 @@ msgid "Not for a company with real books"
 msgstr "Gerçek defteri olan bir şirket için değil"
 
 msgid "Not found in the template: {missingFields}"
-msgstr ""
+msgstr "Şablonda bulunamadı: {missingFields}"
 
 msgid "Not funded"
 msgstr "Finanse edilmedi"
 
 msgid "Not in Mount yet"
-msgstr ""
+msgstr "Henüz Mount'ta yok"
 
 msgid "Not in service"
 msgstr "Kullanımda değil"
@@ -22205,10 +22209,10 @@ msgid "Not sent"
 msgstr "Gönderilmedi"
 
 msgid "Not sent or not updated"
-msgstr ""
+msgstr "Gönderilmedi veya güncellenmedi"
 
 msgid "Not sent: {problemReason}"
-msgstr ""
+msgstr "Gönderilmedi: {problemReason}"
 
 msgid "Not set"
 msgstr "Belirtilmemiş"
@@ -22227,6 +22231,9 @@ msgstr "Başlanmadı"
 
 msgid "Not synced"
 msgstr "Senkronize edilmedi"
+
+msgid "Not updated in Mount: {problemReason}"
+msgstr "Mount'ta güncellenmedi: {problemReason}"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Kullanılabilir stok değil. MRP ve planlama bunu saymaz, toplama da buradan almaz."
@@ -26203,7 +26210,7 @@ msgid "Reactivation"
 msgstr "Yeniden Etkinleştirme"
 
 msgid "Read from Mount {readAt}"
-msgstr ""
+msgstr "Mount'tan okundu {readAt}"
 
 msgid "Read the receipt again"
 msgstr "Mal kabulünü yeniden yükleyin"
@@ -26245,19 +26252,19 @@ msgid "Ready for Quote"
 msgstr "Teklif İçin Hazır"
 
 msgid "Ready to complete"
-msgstr ""
+msgstr "Tamamlanmaya hazır"
 
 msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "Tamamlanmaya hazır: {disposition} bir kişi gerektiriyor. Her parçanın kararını belirleyin ve tamamlayın."
 
 msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "Tamamlanmaya hazır: Mount'ta kapanış kararı olmadan kapatıldı. Her parçanın kararını belirleyin ve tamamlayın."
 
 msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "Tamamlanmaya hazır: kapanış kararı Mount ayarlarında eşleşmiyor. Her parçanın kararını belirleyin ve tamamlayın."
 
 msgid "Ready to complete. {reason}"
-msgstr ""
+msgstr "Tamamlanmaya hazır. {reason}"
 
 msgid "Ready to Finish"
 msgstr "Bitirmeye Hazır"
@@ -26827,7 +26834,7 @@ msgid "Rejected Date"
 msgstr "Reddeden Tarihi"
 
 msgid "Rejected in Mount"
-msgstr ""
+msgstr "Mount'ta reddedildi"
 
 msgid "Rejected storage unit"
 msgstr "Reddedilen depolama birimi"
@@ -27266,7 +27273,7 @@ msgid "Reopened 1 planning action"
 msgstr "Yeniden açılan 1 planlama işlemi"
 
 msgid "Reopened in Mount after it was completed in Carbon"
-msgstr ""
+msgstr "Carbon'da tamamlandıktan sonra Mount'ta yeniden açıldı"
 
 msgid "Reorder"
 msgstr "Yeniden Sırala"
@@ -28241,7 +28248,7 @@ msgid "Rework"
 msgstr "Yeniden İşleme"
 
 msgid "Rework on every part"
-msgstr ""
+msgstr "Her parçada yeniden işleme"
 
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Bir adım sonucunun önerdiği, yalnızca yeniden işlem operasyonları; örneğin bir kontrol somunun gevşek olduğunu bulduğunda yeniden torklama. Normal adetler bunları asla çalıştırmaz."
@@ -28456,7 +28463,7 @@ msgid "Run Period"
 msgstr "Çalıştırma Dönemi"
 
 msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr ""
+msgstr "Ayarlar sekmesinde Uygunsuzlukları kur seçeneğini çalıştırın. Mount'un uygunsuzluk şablonuyla eşleşir ve Carbon'un ihtiyaç duyduğu alanları ekler."
 
 msgid "Run test"
 msgstr "Testi çalıştır"
@@ -29026,7 +29033,7 @@ msgid "Scrap Not Posted"
 msgstr "Muhasebeleştirilmemiş fire"
 
 msgid "Scrap of serial units"
-msgstr ""
+msgstr "Seri numaralı birimlerin firesi"
 
 msgid "Scrap Percent"
 msgstr "Fire Oranı"
@@ -29698,13 +29705,13 @@ msgid "Send"
 msgstr "Gönder"
 
 msgid "Send again"
-msgstr ""
+msgstr "Yeniden gönder"
 
 msgid "Send all to"
 msgstr "Tümünü şuraya gönder"
 
 msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr ""
+msgstr "Ayarlar sekmesindeki Uygunsuzlukları şimdi gönder ve oku seçeneği bunları yeniden gönderir."
 
 msgid "Send error"
 msgstr "Gönderme Hatası"
@@ -29722,7 +29729,7 @@ msgid "Send invoice"
 msgstr "Faturayı gönder"
 
 msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr ""
+msgstr "Uygunsuzlukları Mount'a gönder kapalı. Açılana kadar hiçbir şey gönderilmez veya okunmaz."
 
 msgid "Send Notifications"
 msgstr "Bildirim Gönder"
@@ -29779,13 +29786,13 @@ msgid "Sending defective units back to an earlier operation to be corrected inst
 msgstr "Hatalı ürünleri hurdalanması yerine, daha önceki bir operasyona düzeltilmesi için geri göndermek."
 
 msgid "Sending failed, retrying: {problemReason}"
-msgstr ""
+msgstr "Gönderme başarısız, yeniden deneniyor: {problemReason}"
 
 msgid "Sending invoice"
 msgstr "Fatura gönderiliyor"
 
 msgid "Sending to Mount again"
-msgstr ""
+msgstr "Mount'a yeniden gönderiliyor"
 
 msgid "Sending…"
 msgstr "Gönderiliyor…"
@@ -29839,7 +29846,7 @@ msgid "Serial / Batch Number"
 msgstr "Seri / Parti Numarası"
 
 msgid "Serial and batch numbers"
-msgstr ""
+msgstr "Seri ve parti numaraları"
 
 msgid "Serial items require a sales order"
 msgstr "Seri ürünler satış siparişi gerektirir"
@@ -31268,7 +31275,7 @@ msgid "Status Distribution"
 msgstr "Durum Dağılımı"
 
 msgid "Status in Mount"
-msgstr ""
+msgstr "Mount'taki durum"
 
 msgid "Statuses"
 msgstr "Durumlar"
@@ -32950,8 +32957,11 @@ msgstr "Hesap planı gruptaki her şirket tarafından paylaşılır. Bu şirketl
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "Seçilen Hizmet Satırları, bunları kendi çizelgesine göre faturalandıran yeni bir Taslak sözleşmeye taşınır. Sipariş bunları Faturalandı olarak sayar."
 
+msgid "The closure disposition"
+msgstr "Kapanış kararı"
+
 msgid "The closure disposition changed in Mount after Carbon completed it"
-msgstr ""
+msgstr "Carbon tamamladıktan sonra kapanış kararı Mount'ta değişti"
 
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "Operatörlerin işi tamamlandı olarak işaretlemek için taradığı kanban kartına basılan kod; boş bırakılırsa otomatik olarak oluşturulur."
@@ -36325,6 +36335,9 @@ msgstr "Başarıyla güncellendi"
 msgid "Updated task status"
 msgstr "Görev durumu güncellendi"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Mount güncellenemedi, yeniden deneniyor: {problemReason}"
+
 msgid "Updating…"
 msgstr "Güncelleniyor…"
 
@@ -36481,7 +36494,7 @@ msgstr "Bu Adımda Bitmiş Alt Montajı Kullan"
 msgid "Use console mode"
 msgstr "Konsol modunu kullan"
 msgid "Use As Is on every part"
-msgstr ""
+msgstr "Her parçada Olduğu Gibi Kullan"
 
 msgid "Use Current View"
 msgstr "Mevcut Görünümü Kullan"
@@ -37984,6 +37997,12 @@ msgstr "Öncekiyle birlikte"
 
 msgid "Withdraw"
 msgstr "Geri Çek"
+
+msgid "Without a picking list, operators pick material from the Scan tab."
+msgstr "Toplama listesi olmadan, operatörler Tara sekmesinden malzemeyi toplarlar."
+
+msgid "without a title"
+msgstr "başlıksız"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "Bitiş tarihi olmayan her zaman kiralık olarak muamele görür: bir birim yalnızca sabit bir dönem içinde müşteriye devredilir. Satış olup olmadığını test etmek için bitiş tarihi ekleyin."

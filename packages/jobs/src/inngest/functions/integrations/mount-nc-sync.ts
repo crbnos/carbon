@@ -11,7 +11,8 @@
  *
  * One run per company at a time: a run still going when the next minute's
  * event arrives makes that event skip, as every step picks up where the last
- * run stopped.
+ * run stopped. What a person asks for (a retry, a read now) is written before
+ * the event is sent, so a skipped event loses nothing.
  */
 import { posting } from "@carbon/api/postings.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -23,7 +24,6 @@ import {
   prepareDueMountNcCompletions,
   readMountNcs,
   recordMountNcCompletion,
-  retryMountNcs,
   sendNewMountNcs
 } from "@carbon/ee/mount.server";
 import { trigger } from "@carbon/lib/trigger";
@@ -33,20 +33,17 @@ import { datetime } from "@carbon/utils/datetime";
 import z from "zod";
 import { getJobDatabaseClient } from "../../../db";
 import { inngest } from "../../client";
+import { MOUNT_COMPANY_CONCURRENCY } from "./mount-publish";
 
 const log = getLogger("jobs", "mount-nc-sync");
 
-const MountNcSyncPayloadSchema = z.object({
-  companyId: z.string(),
-  read: z.boolean().optional(),
-  retry: z.boolean().optional(),
-  ncIds: z.array(z.string()).optional()
-});
+const MountNcSyncPayloadSchema = z.object({ companyId: z.string() });
 
 export const mountNcSyncFunction = inngest.createFunction(
   {
     id: "mount-nc-sync",
     retries: 2,
+    concurrency: [MOUNT_COMPANY_CONCURRENCY],
     singleton: { key: "event.data.companyId", mode: "skip" },
     triggers: { event: "carbon/mount-nc-sync" }
   },
@@ -70,29 +67,26 @@ export const mountNcSyncFunction = inngest.createFunction(
       return state ? fn(ctx, state) : null;
     };
 
-    if (payload.retry) {
-      await step.run("retry", async () => {
-        const ctx = context();
-        return retryMountNcs(ctx.db, companyId, payload.ncIds ?? null, ctx.now);
-      });
-    }
-
     const sent = await step.run("send", () =>
       withState((ctx, state) => sendNewMountNcs(ctx, state))
     );
     if (sent === null) return { enabled: false };
 
-    const notifications: MountNcNotification[] = [];
     const read = await step.run("read", () =>
       withState(async (ctx, state) => {
-        if (!payload.read && !isMountNcReadDue(state.metadata, ctx.now)) {
-          return null;
-        }
+        if (!isMountNcReadDue(state.metadata, ctx.now)) return null;
         return readMountNcs(ctx, state);
       })
     );
-    if (read) notifications.push(...read.notifications);
+    // Told now: a later step that runs out of retries cannot lose them, and
+    // the link already records what was read, so a rerun would not repeat them.
+    if (read && read.notifications.length > 0) {
+      await step.run("notify-read", () =>
+        notify(companyId, read.notifications)
+      );
+    }
 
+    const notifications: MountNcNotification[] = [];
     const prepared = await step.run("prepare-completions", () =>
       withState((ctx, state) => prepareDueMountNcCompletions(ctx, state))
     );
@@ -125,7 +119,7 @@ export const mountNcSyncFunction = inngest.createFunction(
           due,
           outcome.error
             ? { ok: false, reason: outcome.error.message }
-            : { ok: true }
+            : { ok: true, closedNow: outcome.data.closedNow }
         );
         return { completed: !outcome.error, notification };
       });
@@ -140,12 +134,10 @@ export const mountNcSyncFunction = inngest.createFunction(
     return {
       enabled: true,
       sent,
-      read: read
-        ? { read: read.read, changed: read.changed, updated: read.updated }
-        : null,
+      read: read ? { read: read.read, updated: read.updated } : null,
       due: prepared?.due.length ?? 0,
       completed,
-      notified: notifications.length
+      notified: (read?.notifications.length ?? 0) + notifications.length
     };
   }
 );

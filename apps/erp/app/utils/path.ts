@@ -246,11 +246,6 @@ export const path = {
           { locationId }
         )}`,
       jiraCreateIssue: `${api}/integrations/jira/issue/create`,
-      mountNcOverview: `${api}/integrations/mount/nc-overview`,
-      mountNcPanel: (id: string) =>
-        generatePath(`${api}/integrations/mount/nc/${id}`),
-      mountNcRetry: (id: string) =>
-        generatePath(`${api}/integrations/mount/nc/${id}/retry`),
       jiraLinkExistingIssue: `${api}/integrations/jira/issue/link`,
       jobBillOfMaterials: (id: string, withOperations: boolean = false) =>
         generatePath(
@@ -314,6 +309,11 @@ export const path = {
       modelOptimizeCancel: `${api}/model/optimize-cancel`,
       modelReoptimize: `${api}/model/reoptimize`,
       modelUpload: `${api}/model/upload`,
+      mountNcOverview: `${api}/integrations/mount/nc-overview`,
+      mountNcPanel: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}`),
+      mountNcRetry: (id: string) =>
+        generatePath(`${api}/integrations/mount/nc/${id}/retry`),
       mrp: (locationId?: string) =>
         generatePath(
           `${api}/mrp${locationId ? `?location=${locationId}` : ""}`

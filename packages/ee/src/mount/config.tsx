@@ -10,6 +10,7 @@ import {
   MOUNT_NC_ACTION_IDS,
   MOUNT_PUBLISH_ACTION_IDS
 } from "./lib/constants";
+import { readSwitchValue } from "./lib/nc-types";
 
 const MountSettingsSchema = z.object({
   clientId: z.string().min(1),
@@ -31,14 +32,7 @@ const MountSettingsSchema = z.object({
   supplierTypeTitle: z.string().optional(),
   // SwitchField posts "true"/"false"; z.coerce.boolean would read "false" as
   // on. Absent, as on every install saved before the NC loop, it stays off.
-  ncSync: z
-    .preprocess((value) => {
-      if (typeof value === "boolean") return value;
-      if (value === "true") return true;
-      if (value === "false") return false;
-      return value;
-    }, z.boolean())
-    .default(false),
+  ncSync: z.preprocess(readSwitchValue, z.boolean()),
   // An empty field means the default wait, never zero: z.coerce reads "" as 0.
   ncCompleteAfterMinutes: z
     .preprocess(

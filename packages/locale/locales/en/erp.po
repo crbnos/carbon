@@ -112,10 +112,6 @@ msgstr "{0, plural, one {# change to your timesheet waits for your review} other
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# charge} other {# charges}}"
 
-#. placeholder {0}: overview.closedWithoutDisposition
-msgid "{0, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
-msgstr "{0, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
-
 #. placeholder {0}: data.commentCount
 msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# comment} other {# comments}}"
@@ -189,10 +185,6 @@ msgstr "{0, plural, one {# line} other {# lines}}"
 #. placeholder {0}: baseline.linkCount
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# link} other {# links}}"
-
-#. placeholder {0}: overview.sent
-msgid "{0, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
-msgstr "{0, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
 
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
@@ -969,6 +961,9 @@ msgstr "{chainLabel}. Consider pointing this part directly at the final successo
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+
 msgid "{code} counted"
 msgstr "{code} counted"
 
@@ -1510,6 +1505,9 @@ msgstr "{selectedCount} selected"
 
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal} selected — actions"
+
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
 
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
@@ -7953,6 +7951,9 @@ msgstr "Closure disposition {disposition} is not matched"
 msgid "Closure disposition {disposition} needs a person"
 msgstr "Closure disposition {disposition} needs a person"
 
+msgid "Closure disposition without a title"
+msgstr "Closure disposition without a title"
+
 msgid "Closure dispositions"
 msgstr "Closure dispositions"
 
@@ -8289,6 +8290,9 @@ msgstr "Completed in Carbon"
 
 msgid "Completed Qty"
 msgstr "Completed Qty"
+
+msgid "Completes from Mount after the wait"
+msgstr "Completes from Mount after the wait"
 
 msgid "Completes from Mount at {dueAt}"
 msgstr "Completes from Mount at {dueAt}"
@@ -22228,6 +22232,9 @@ msgstr "Not started"
 msgid "Not synced"
 msgstr "Not synced"
 
+msgid "Not updated in Mount: {problemReason}"
+msgstr "Not updated in Mount: {problemReason}"
+
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 
@@ -32950,6 +32957,9 @@ msgstr "The chart is shared by every company in the group. These companies have 
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 
+msgid "The closure disposition"
+msgstr "The closure disposition"
+
 msgid "The closure disposition changed in Mount after Carbon completed it"
 msgstr "The closure disposition changed in Mount after Carbon completed it"
 
@@ -36325,6 +36335,9 @@ msgstr "Updated successfully"
 msgid "Updated task status"
 msgstr "Updated task status"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Updating Mount failed, retrying: {problemReason}"
+
 msgid "Updating…"
 msgstr "Updating…"
 
@@ -37984,6 +37997,12 @@ msgstr "With Previous"
 
 msgid "Withdraw"
 msgstr "Withdraw"
+
+msgid "Without a picking list, operators pick material from the Scan tab."
+msgstr "Without a picking list, operators pick material from the Scan tab."
+
+msgid "without a title"
+msgstr "without a title"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."

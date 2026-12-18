@@ -6,9 +6,11 @@
 // Each NC sent to Mount keeps its state on its mapping row. A cleared send
 // problem is stored as JSON null, which is not SQL NULL: the lists that show
 // and retry problems must not count it, and an NC waits for its retry time.
+// The retry route takes the NC's id from the URL, so another company's NC
+// must be out of reach.
 
 import type { MountNcLink } from "@carbon/ee/mount";
-import { getMountNcOverview } from "@carbon/ee/mount.server";
+import { getMountNcOverview, retryMountNcs } from "@carbon/ee/mount.server";
 import { createMountNcSource } from "@packages/ee/src/mount/lib/nc-source";
 import {
   type Company,
@@ -34,50 +36,55 @@ const problem = (overrides: { retryAt?: string; final?: boolean } = {}) => ({
 
 describe("Mount NC links", () => {
   let f: Company;
-  let typeId: string;
+  let g: Company;
+
+  const typeOf = (company: Company) => `${company.prefix}-type`;
 
   test.beforeAll(async ({ db }) => {
     f = await createCompany(db);
-    typeId = `${f.prefix}-type`;
-    await seedBatch(f, async (trx) => {
-      await trx
-        .insertInto("nonConformanceType")
-        .values({
-          id: typeId,
-          name: typeId,
-          companyId: f.companyId,
-          createdBy: USER
-        })
-        .execute();
-    });
+    g = await createCompany(db);
+    for (const company of [f, g]) {
+      await seedBatch(company, async (trx) => {
+        await trx
+          .insertInto("nonConformanceType")
+          .values({
+            id: typeOf(company),
+            name: typeOf(company),
+            companyId: company.companyId,
+            createdBy: USER
+          })
+          .execute();
+      });
+    }
   });
 
   async function ncWith(
     db: Parameters<typeof createMountNcSource>[0],
     key: string,
     link: MountNcLink | null,
-    externalId: string | null = null
+    externalId: string | null = null,
+    company: Company = f
   ) {
-    const ncId = `${f.prefix}-ncr-${key}`;
-    await seedBatch(f, async (trx) => {
+    const ncId = `${company.prefix}-ncr-${key}`;
+    await seedBatch(company, async (trx) => {
       await trx
         .insertInto("nonConformance")
         .values({
           id: ncId,
-          nonConformanceId: `${f.prefix}-NCR-${key}`.toUpperCase(),
+          nonConformanceId: `${company.prefix}-NCR-${key}`.toUpperCase(),
           name: key,
           source: "Internal",
-          locationId: f.locationId,
-          nonConformanceTypeId: typeId,
-          openDate: f.today,
+          locationId: company.locationId,
+          nonConformanceTypeId: typeOf(company),
+          openDate: company.today,
           status: "Registered",
-          companyId: f.companyId,
+          companyId: company.companyId,
           createdBy: USER
         })
         .execute();
     });
     if (link) {
-      await createMountNcSource(db, f.companyId).writeLink(
+      await createMountNcSource(db, company.companyId).writeLink(
         ncId,
         externalId,
         link,
@@ -133,5 +140,30 @@ describe("Mount NC links", () => {
     expect(unsent.filter((id) => mine.includes(id)).sort()).toEqual(
       [due, fresh].sort()
     );
+  });
+
+  test("another company's NC is neither retried nor found by its Mount id", async ({
+    db
+  }) => {
+    const theirs = await ncWith(
+      db,
+      "theirs",
+      { problem: problem({ final: true }) },
+      `${g.prefix}-mount-theirs`,
+      g
+    );
+
+    expect(await retryMountNcs(db, f.companyId, [theirs], NOW)).toBe(0);
+    expect(
+      (
+        await createMountNcSource(db, f.companyId).getLinksByExternalIds([
+          `${g.prefix}-mount-theirs`
+        ])
+      ).size
+    ).toBe(0);
+    expect(
+      (await createMountNcSource(db, g.companyId).getLink(theirs))?.link.problem
+        ?.final
+    ).toBe(true);
   });
 });

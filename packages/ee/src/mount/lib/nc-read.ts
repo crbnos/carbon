@@ -154,17 +154,23 @@ export function decideMountNcRead({
 
   if (carbonStatus === "Registered") effects.push({ type: "startInCarbon" });
 
+  const action = dispositionAction(config, mount.dispositionId);
+  const automatic =
+    action === "useAsIs" || action === "rework" || action === "scrapSerial";
   const current = link.completion;
+  // The same close read again keeps its decision, unless a wait's value no
+  // longer completes on its own (setup ran again, or the value was renamed):
+  // that one goes to a person rather than wait forever.
   if (
     current &&
     current.state !== "completed" &&
-    (current.dispositionId ?? null) === (mount.dispositionId ?? null)
+    (current.dispositionId ?? null) === (mount.dispositionId ?? null) &&
+    (current.state === "ready" || automatic)
   ) {
     return { link: next, effects };
   }
 
-  const action = dispositionAction(config, mount.dispositionId);
-  if (action === "useAsIs" || action === "rework" || action === "scrapSerial") {
+  if (automatic) {
     next.completion = {
       state: "waiting",
       dispositionId: mount.dispositionId,
@@ -224,7 +230,7 @@ export function carbonDispositionFor(action: MountNcDispositionAction): {
   return null;
 }
 
-export function readyReason(
+function readyReason(
   cause: MountNcReadyCause,
   dispositionTitle: string | null | undefined
 ): string {
@@ -263,7 +269,7 @@ function asId(value: unknown): string | null {
 }
 
 /** How long a send that keeps failing is retried before it waits for a person. */
-export const MOUNT_NC_RETRY_WINDOW_MINUTES = 24 * 60;
+const MOUNT_NC_RETRY_WINDOW_MINUTES = 24 * 60;
 
 /** Mount statuses that a retry can fix: the credential, a timeout, a rate limit. */
 const RETRYABLE_STATUSES = new Set([401, 403, 408, 409, 429]);

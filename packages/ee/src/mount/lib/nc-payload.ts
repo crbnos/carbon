@@ -3,7 +3,12 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { createHash } from "node:crypto";
-import type { MountNcConfig, MountNcPriority } from "./nc-types";
+import type {
+  MountIssue,
+  MountNcConfig,
+  MountNcPriority,
+  MountNcProblem
+} from "./nc-types";
 
 /**
  * An NC as Carbon sends it, with every linked record already resolved to its
@@ -83,14 +88,89 @@ export function buildCreateBody(
   return body;
 }
 
-/** Hash of the owned fields: an update is sent only when it changes. */
-export function hashOwnedFields(owned: Record<string, unknown>): string {
-  const canonical = JSON.stringify(
-    Object.keys(owned)
-      .sort()
-      .map((key) => [key, owned[key]])
+/** A hash of each owned field, by Mount field id. */
+export function hashOwnedFields(
+  owned: Record<string, unknown>
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(owned).map(([fieldId, value]) => [
+      fieldId,
+      createHash("sha256").update(JSON.stringify(value)).digest("hex")
+    ])
   );
-  return createHash("sha256").update(canonical).digest("hex");
+}
+
+/**
+ * Whether an NC's update waits: a failed send waits for its retry time, and
+ * one Mount refused waits for Retry, as a create does.
+ */
+export function mountNcUpdateWaits(
+  problem: MountNcProblem | null | undefined,
+  now: string
+): boolean {
+  if (!problem) return false;
+  if (problem.final) return true;
+  return Boolean(
+    problem.retryAt && Date.parse(problem.retryAt) > Date.parse(now)
+  );
+}
+
+export type MountNcUpdateDecision =
+  | { send: false }
+  | {
+      send: true;
+      /** The fields to PATCH; empty when only a stale problem is cleared. */
+      patch: Record<string, unknown>;
+      sent: Record<string, string>;
+    };
+
+/**
+ * What an open NC's update sends to Mount: only the owned fields whose value
+ * changed in Carbon since the last send, so a field a Mount user edited since
+ * is left alone until Carbon changes it. A field Carbon could not fill
+ * completely (`leftOff`: a part or company with two matches in Mount) is
+ * never sent, nor marked sent.
+ */
+export function decideMountNcUpdate({
+  owned,
+  sent,
+  leftOff,
+  problem,
+  now
+}: {
+  owned: Record<string, unknown>;
+  sent: Record<string, string> | null | undefined;
+  leftOff: string[];
+  problem: MountNcProblem | null | undefined;
+  now: string;
+}): MountNcUpdateDecision {
+  if (mountNcUpdateWaits(problem, now)) return { send: false };
+  const hashes = hashOwnedFields(owned);
+  const patch: Record<string, unknown> = {};
+  const next: Record<string, string> = { ...sent };
+  for (const [fieldId, hash] of Object.entries(hashes)) {
+    if (leftOff.includes(fieldId) || sent?.[fieldId] === hash) continue;
+    patch[fieldId] = owned[fieldId];
+    next[fieldId] = hash;
+  }
+  if (Object.keys(patch).length === 0 && !problem) return { send: false };
+  return { send: true, patch, sent: next };
+}
+
+/**
+ * The NC among those Mount holds under this NC's number that Carbon created:
+ * the one whose description still links to this NC. A number taken by an NC
+ * Carbon did not create (another company's sandbox, a manual entry) is never
+ * adopted.
+ */
+export function findCarbonsMountNc(
+  found: MountIssue[],
+  carbonUrl: string
+): MountIssue | null {
+  const ours = found.filter((issue) =>
+    richTextToPlain(issue.description).includes(carbonUrl)
+  );
+  return ours.length === 1 ? (ours[0] ?? null) : null;
 }
 
 /**

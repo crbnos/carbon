@@ -72,23 +72,10 @@ export function MountNonConformances({
             </Warning>
           ) : overview ? (
             <>
-              <p className="text-sm">
-                <Plural
-                  value={overview.sent}
-                  one="# NC sent to Mount"
-                  other="# NCs sent to Mount"
-                />
-                {overview.closedWithoutDisposition > 0 && (
-                  <>
-                    {" · "}
-                    <Plural
-                      value={overview.closedWithoutDisposition}
-                      one="# closed in Mount without a closure disposition"
-                      other="# closed in Mount without a closure disposition"
-                    />
-                  </>
-                )}
-              </p>
+              <Counts
+                sent={overview.sent}
+                closedWithoutDisposition={overview.closedWithoutDisposition}
+              />
               <NcSection
                 title={<Trans>Ready to complete</Trans>}
                 rows={overview.ready}
@@ -115,6 +102,34 @@ export function MountNonConformances({
         </>
       )}
     </DrawerBody>
+  );
+}
+
+function Counts({
+  sent,
+  closedWithoutDisposition
+}: {
+  sent: number;
+  closedWithoutDisposition: number;
+}) {
+  return (
+    <p className="text-sm">
+      <Plural
+        value={sent}
+        one="# NC sent to Mount"
+        other="# NCs sent to Mount"
+      />
+      {closedWithoutDisposition > 0 && (
+        <>
+          {" · "}
+          <Plural
+            value={closedWithoutDisposition}
+            one="# closed in Mount without a closure disposition"
+            other="# closed in Mount without a closure disposition"
+          />
+        </>
+      )}
+    </p>
   );
 }
 
@@ -152,8 +167,9 @@ function NcSection({
 }
 
 function ReadyReason({ link }: { link: MountNcLink }) {
+  const { t } = useLingui();
   const cause = link.completion?.cause;
-  const disposition = link.mount?.dispositionTitle ?? "";
+  const disposition = link.mount?.dispositionTitle ?? t`without a title`;
   const reason = link.completion?.reason ?? "";
   if (cause === "noDisposition") {
     return <Trans>Closed in Mount without a closure disposition</Trans>;
@@ -168,11 +184,12 @@ function ReadyReason({ link }: { link: MountNcLink }) {
 }
 
 function DueAt({ link }: { link: MountNcLink }) {
+  const { t } = useLingui();
   const { formatDateTime } = useDateFormatter();
-  const dueAt = link.completion?.dueAt
-    ? formatDateTime(link.completion.dueAt)
-    : "";
-  const disposition = link.mount?.dispositionTitle ?? "";
+  const disposition =
+    link.mount?.dispositionTitle ?? t`Closure disposition without a title`;
+  if (!link.completion?.dueAt) return <>{disposition}</>;
+  const dueAt = formatDateTime(link.completion.dueAt);
   return (
     <Trans>
       {disposition}, completes at {dueAt}

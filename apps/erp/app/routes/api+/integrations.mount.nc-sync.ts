@@ -4,14 +4,18 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   getMountIntegration,
-  readMountNcConfig
+  readMountNcConfig,
+  requestMountNcSync
 } from "@carbon/ee/mount.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { getDatabaseClient } from "~/services/database.server";
 
 const logger = getLogger("erp", "integrations-mount-nc-sync");
 
@@ -47,7 +51,13 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   try {
-    await trigger("mount-nc-sync", { companyId, read: true, retry: true });
+    await requestMountNcSync({
+      serviceRole: getCarbonServiceRole(),
+      db: getDatabaseClient(),
+      companyId,
+      now: datetime.timestamp()
+    });
+    await trigger("mount-nc-sync", { companyId });
     return data({ success: true, message: "Mount NC sync started" });
   } catch (error) {
     logger.error("Failed to start the Mount NC sync", { companyId, error });

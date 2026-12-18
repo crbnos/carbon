@@ -857,11 +857,6 @@ export type Events = {
   "carbon/mount-nc-sync": {
     data: {
       companyId: string;
-      // Read Mount now instead of waiting for the next 5-minute read.
-      read?: boolean;
-      // Retry the NCs whose send waits for a person: these, or all of them.
-      retry?: boolean;
-      ncIds?: string[];
     };
   };
 

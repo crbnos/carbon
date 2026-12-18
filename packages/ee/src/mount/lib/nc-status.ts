@@ -12,7 +12,7 @@ import {
 } from "./nc-types";
 
 /** NCs listed per section of the integration's Non-conformances tab. */
-export const MOUNT_NC_OVERVIEW_LIMIT = 50;
+const MOUNT_NC_OVERVIEW_LIMIT = 50;
 
 /** One NC as the Mount panel on the issue page shows it. */
 export type MountNcPanel = {

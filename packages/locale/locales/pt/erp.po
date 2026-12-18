@@ -112,10 +112,6 @@ msgstr "{0, plural, one {# alteração na sua folha de ponto aguarda sua revisã
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# encargo} other {# encargos}}"
 
-#. placeholder {0}: overview.closedWithoutDisposition
-msgid "{0, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
-msgstr ""
-
 #. placeholder {0}: data.commentCount
 msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# comentário} other {# comentários}}"
@@ -189,10 +185,6 @@ msgstr "{0, plural, one {# linha} other {# linhas}}"
 #. placeholder {0}: baseline.linkCount
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# link} other {# links}}"
-
-#. placeholder {0}: overview.sent
-msgid "{0, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
-msgstr ""
 
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
@@ -969,6 +961,9 @@ msgstr "{chainLabel}. Considere apontar esta peça diretamente para o sucessor f
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# linha deixa de fora complementos ou envio do seu pedido} other {# linhas deixam de fora complementos ou envio dos seus pedidos}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {# fechada no Mount sem disposição de fecho} other {# fechadas no Mount sem disposição de fecho}}"
+
 msgid "{code} counted"
 msgstr "{code} contado"
 
@@ -1130,7 +1125,7 @@ msgid "{dismissed} dismissed"
 msgstr "{dismissed} dispensados"
 
 msgid "{disposition}, completes at {dueAt}"
-msgstr ""
+msgstr "{disposition}, conclui em {dueAt}"
 
 msgid "{documentTypeLabel} approval rule"
 msgstr "Regra de aprovação de {documentTypeLabel}"
@@ -1511,6 +1506,9 @@ msgstr "{selectedCount} selecionados"
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal} selecionados — ações"
 
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {# NC enviada ao Mount} other {# NCs enviadas ao Mount}}"
+
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} não tem componentes registrados no Carbon. Construa a partir da lista de materiais do item em vez disso."
 
@@ -1548,7 +1546,7 @@ msgid "{taxRate} tax"
 msgstr "Imposto de {taxRate}"
 
 msgid "{template}, set up {configuredAt}"
-msgstr ""
+msgstr "{template}, configurado em {configuredAt}"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# mês} other {# meses}}"
@@ -2322,7 +2320,7 @@ msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "Um desenho em PDF para inserir balões, ou um modelo STEP. Clique para escolher um arquivo."
 
 msgid "A person completes it"
-msgstr ""
+msgstr "Uma pessoa a conclui"
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "Uma foto ou PDF que o operador vê nesta etapa"
@@ -7924,7 +7922,7 @@ msgid "Closed Date"
 msgstr "Data de Encerramento"
 
 msgid "Closed in Mount without a closure disposition"
-msgstr ""
+msgstr "Fechada no Mount sem disposição de fecho"
 
 msgid "Closed Job With WIP"
 msgstr "Ordem de produção fechada com produto em processo"
@@ -7933,7 +7931,7 @@ msgid "Closing"
 msgstr "Encerramento"
 
 msgid "Closing comment"
-msgstr ""
+msgstr "Comentário de fecho"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "Fechar finaliza o contrato. Todas as unidades devem ser devolvidas ou vendidas e todos os períodos de faturamento devem ser faturados."
@@ -7945,16 +7943,19 @@ msgid "Closure blocked"
 msgstr "Encerramento bloqueado"
 
 msgid "Closure disposition"
-msgstr ""
+msgstr "Disposição de fecho"
 
 msgid "Closure disposition {disposition} is not matched"
-msgstr ""
+msgstr "A disposição de fecho {disposition} não tem correspondência"
 
 msgid "Closure disposition {disposition} needs a person"
-msgstr ""
+msgstr "A disposição de fecho {disposition} precisa de uma pessoa"
+
+msgid "Closure disposition without a title"
+msgstr "Disposição de fecho sem título"
 
 msgid "Closure dispositions"
-msgstr ""
+msgstr "Disposições de fecho"
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "Nuvem, ou seu ambiente auto-hospedado."
@@ -8282,16 +8283,19 @@ msgid "Completed Date"
 msgstr "Data de Conclusão"
 
 msgid "Completed from Mount"
-msgstr ""
+msgstr "Concluído a partir do Mount"
 
 msgid "Completed in Carbon"
-msgstr ""
+msgstr "Concluído no Carbon"
 
 msgid "Completed Qty"
 msgstr "Qtd Concluída"
 
+msgid "Completes from Mount after the wait"
+msgstr "Conclui a partir do Mount após a espera"
+
 msgid "Completes from Mount at {dueAt}"
-msgstr ""
+msgstr "Conclui a partir do Mount em {dueAt}"
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -8304,7 +8308,7 @@ msgid "Completing a job's first operation prints its unit labels."
 msgstr "Concluir a primeira operação de uma ordem de produção imprime as suas etiquetas de unidade."
 
 msgid "Completing from Mount"
-msgstr ""
+msgstr "A concluir a partir do Mount"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Completar este treinamento concede ou renova a habilidade selecionada."
@@ -9419,7 +9423,7 @@ msgid "Could not load operations"
 msgstr "Não foi possível carregar operações"
 
 msgid "Could not load the NCs sent to Mount."
-msgstr ""
+msgstr "Não foi possível carregar as NCs enviadas ao Mount."
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "Não foi possível carregar as unidades de armazenamento não disponíveis para MRP. Alguns marcadores podem estar ausentes."
@@ -11388,7 +11392,7 @@ msgid "Deleted attribute value"
 msgstr "Valor de atributo excluído"
 
 msgid "Deleted in Mount"
-msgstr ""
+msgstr "Eliminado no Mount"
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "Excluir esta correção remove suas operações, materiais e mapeamentos de resultado. Ordens de produção já criadas mantêm a própria cópia."
@@ -14380,7 +14384,7 @@ msgid "Failed to save tools"
 msgstr "Falha ao salvar ferramentas"
 
 msgid "Failed to send the issue again"
-msgstr ""
+msgstr "Falha ao reenviar a NC"
 
 msgid "Failed to turn on government contracting"
 msgstr "Falha ao ativar contratação governamental"
@@ -19858,7 +19862,7 @@ msgid "Motion planning started — steps generate when it finishes"
 msgstr "Planejamento de movimento iniciado — as etapas são geradas quando termina"
 
 msgid "Mount"
-msgstr ""
+msgstr "Mount"
 
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount tem {matches} registros com este identificador. Exclua ou mescle os extras no Mount, então envie novamente."
@@ -20114,7 +20118,7 @@ msgid "NBV at Disposal"
 msgstr "VLR na baixa"
 
 msgid "NC template"
-msgstr ""
+msgstr "Modelo de NC"
 
 msgid "NCRs by Type"
 msgstr "NCRs por Tipo"
@@ -21646,7 +21650,7 @@ msgid "No production events recorded for this operation yet"
 msgstr "Ainda não há eventos de produção registados para esta operação"
 
 msgid "No production order link in Mount: NCs are sent without their job."
-msgstr ""
+msgstr "Sem ligação a ordem de produção no Mount: as NCs são enviadas sem a respetiva ordem de produção."
 
 msgid "No production recorded yet."
 msgstr "Nenhuma produção registrada ainda."
@@ -22134,13 +22138,13 @@ msgid "Not for a company with real books"
 msgstr "Não use em empresa com escrituração contábil real"
 
 msgid "Not found in the template: {missingFields}"
-msgstr ""
+msgstr "Não encontrado no modelo: {missingFields}"
 
 msgid "Not funded"
 msgstr "Não financiado"
 
 msgid "Not in Mount yet"
-msgstr ""
+msgstr "Ainda não está no Mount"
 
 msgid "Not in service"
 msgstr "Fora de operação"
@@ -22205,10 +22209,10 @@ msgid "Not sent"
 msgstr "Não enviado"
 
 msgid "Not sent or not updated"
-msgstr ""
+msgstr "Não enviado ou não atualizado"
 
 msgid "Not sent: {problemReason}"
-msgstr ""
+msgstr "Não enviado: {problemReason}"
 
 msgid "Not set"
 msgstr "Não definido"
@@ -22227,6 +22231,9 @@ msgstr "Não iniciado"
 
 msgid "Not synced"
 msgstr "Não sincronizado"
+
+msgid "Not updated in Mount: {problemReason}"
+msgstr "Não atualizado no Mount: {problemReason}"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "Estoque não utilizável. O MRP e o planejamento não o contam, e a separação não o retira."
@@ -26203,7 +26210,7 @@ msgid "Reactivation"
 msgstr "Reativação"
 
 msgid "Read from Mount {readAt}"
-msgstr ""
+msgstr "Lido do Mount em {readAt}"
 
 msgid "Read the receipt again"
 msgstr "Leia o recebimento novamente"
@@ -26245,19 +26252,19 @@ msgid "Ready for Quote"
 msgstr "Pronto para orçamento"
 
 msgid "Ready to complete"
-msgstr ""
+msgstr "Pronto a concluir"
 
 msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "Pronto a concluir: {disposition} precisa de uma pessoa. Defina a disposição de cada peça e conclua-a."
 
 msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "Pronto a concluir: fechada no Mount sem disposição de fecho. Defina a disposição de cada peça e conclua-a."
 
 msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "Pronto a concluir: a disposição de fecho não tem correspondência nas configurações do Mount. Defina a disposição de cada peça e conclua-a."
 
 msgid "Ready to complete. {reason}"
-msgstr ""
+msgstr "Pronto a concluir. {reason}"
 
 msgid "Ready to Finish"
 msgstr "Pronto para concluir"
@@ -26827,7 +26834,7 @@ msgid "Rejected Date"
 msgstr "Data de Rejeição"
 
 msgid "Rejected in Mount"
-msgstr ""
+msgstr "Rejeitado no Mount"
 
 msgid "Rejected storage unit"
 msgstr "Unidade de armazenamento de rejeitados"
@@ -27266,7 +27273,7 @@ msgid "Reopened 1 planning action"
 msgstr "Reaberta 1 ação de planejamento"
 
 msgid "Reopened in Mount after it was completed in Carbon"
-msgstr ""
+msgstr "Reaberto no Mount depois de ter sido concluído no Carbon"
 
 msgid "Reorder"
 msgstr "Reordenar"
@@ -28241,7 +28248,7 @@ msgid "Rework"
 msgstr "Retrabalho"
 
 msgid "Rework on every part"
-msgstr ""
+msgstr "Retrabalho em todas as peças"
 
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "Operações somente de retrabalho que um resultado de etapa sugere, como um reaperto quando uma verificação encontra uma porca solta demais. Unidades normais nunca as executam."
@@ -28456,7 +28463,7 @@ msgid "Run Period"
 msgstr "Período de execução"
 
 msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr ""
+msgstr "Execute «Configurar NCs» no separador Configurações. Faz a correspondência com o modelo de NC do Mount e adiciona os campos de que o Carbon precisa."
 
 msgid "Run test"
 msgstr "Executar teste"
@@ -29026,7 +29033,7 @@ msgid "Scrap Not Posted"
 msgstr "Refugo não contabilizado"
 
 msgid "Scrap of serial units"
-msgstr ""
+msgstr "Refugo de unidades com número de série"
 
 msgid "Scrap Percent"
 msgstr "Percentual de refugo"
@@ -29698,13 +29705,13 @@ msgid "Send"
 msgstr "Enviar"
 
 msgid "Send again"
-msgstr ""
+msgstr "Reenviar"
 
 msgid "Send all to"
 msgstr "Enviar tudo para"
 
 msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr ""
+msgstr "«Enviar e ler NCs agora» no separador Configurações volta a enviá-las."
 
 msgid "Send error"
 msgstr "Enviar erro"
@@ -29722,7 +29729,7 @@ msgid "Send invoice"
 msgstr "Enviar fatura"
 
 msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr ""
+msgstr "O envio de NCs para o Mount está desativado. Nada é enviado nem lido até ser ativado."
 
 msgid "Send Notifications"
 msgstr "Enviar notificações"
@@ -29779,13 +29786,13 @@ msgid "Sending defective units back to an earlier operation to be corrected inst
 msgstr "Envio de unidades com defeito de volta para uma operação anterior para correção em vez de sucata."
 
 msgid "Sending failed, retrying: {problemReason}"
-msgstr ""
+msgstr "Falha no envio, a tentar de novo: {problemReason}"
 
 msgid "Sending invoice"
 msgstr "Enviando fatura"
 
 msgid "Sending to Mount again"
-msgstr ""
+msgstr "A reenviar para o Mount"
 
 msgid "Sending…"
 msgstr "Enviando…"
@@ -29839,7 +29846,7 @@ msgid "Serial / Batch Number"
 msgstr "Número de Série / Lote"
 
 msgid "Serial and batch numbers"
-msgstr ""
+msgstr "Números de série e de lote de produção"
 
 msgid "Serial items require a sales order"
 msgstr "Itens de série requerem um pedido de venda"
@@ -31268,7 +31275,7 @@ msgid "Status Distribution"
 msgstr "Distribuição de Status"
 
 msgid "Status in Mount"
-msgstr ""
+msgstr "Status no Mount"
 
 msgid "Statuses"
 msgstr "Status"
@@ -32950,8 +32957,11 @@ msgstr "O plano de contas é compartilhado por todas as empresas do grupo. Essas
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "As linhas de Serviço escolhidas são movidas para um novo contrato de Rascunho, que as fatura conforme a sua programação. O pedido as conta como faturadas."
 
+msgid "The closure disposition"
+msgstr "A disposição de fecho"
+
 msgid "The closure disposition changed in Mount after Carbon completed it"
-msgstr ""
+msgstr "A disposição de fecho foi alterada no Mount depois de o Carbon a concluir"
 
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "O código impresso no cartão kanban que os operadores escaneiam para marcar a ordem de produção como concluída; gerado automaticamente quando deixado em branco."
@@ -36325,6 +36335,9 @@ msgstr "Atualizado com sucesso"
 msgid "Updated task status"
 msgstr "Status da tarefa atualizado"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Falha ao atualizar o Mount, a tentar de novo: {problemReason}"
+
 msgid "Updating…"
 msgstr "Atualizando…"
 
@@ -36481,7 +36494,7 @@ msgstr "Usar uma sub-montagem concluída nesta etapa"
 msgid "Use console mode"
 msgstr "Usar modo console"
 msgid "Use As Is on every part"
-msgstr ""
+msgstr "Usar como está em todas as peças"
 
 msgid "Use Current View"
 msgstr "Usar Visualização Atual"
@@ -37984,6 +37997,12 @@ msgstr "Com a anterior"
 
 msgid "Withdraw"
 msgstr "Retirar"
+
+msgid "Without a picking list, operators pick material from the Scan tab."
+msgstr "Sem uma lista de separação, operadores separam material da aba Escanear."
+
+msgid "without a title"
+msgstr "sem título"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "Sem uma data de término, isto é sempre tratado como aluguel: uma unidade pode apenas passar para o cliente durante um período fixo. Adicione uma data de término para testar se é uma venda."

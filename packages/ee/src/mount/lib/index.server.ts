@@ -11,7 +11,6 @@ export * from "./nc-read";
 export * from "./nc-run";
 export * from "./nc-setup";
 export * from "./nc-status";
-export type { LoadedNc, NcCompany, NcLinkRow } from "./nc-source";
 export * from "./nc-types";
 export * from "./outcome";
 export * from "./publish";

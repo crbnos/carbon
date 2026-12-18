@@ -112,10 +112,6 @@ msgstr "{0, plural, one {# 타임시트 변경이 검토를 대기 중} other {#
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# 항목} other {# 항목}}"
 
-#. placeholder {0}: overview.closedWithoutDisposition
-msgid "{0, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
-msgstr ""
-
 #. placeholder {0}: data.commentCount
 msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# 코멘트} other {# 코멘트}}"
@@ -189,10 +185,6 @@ msgstr "{0, plural, one {라인 #개} other {라인 #개}}"
 #. placeholder {0}: baseline.linkCount
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# 링크} other {# 링크}}"
-
-#. placeholder {0}: overview.sent
-msgid "{0, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
-msgstr ""
 
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
@@ -969,6 +961,9 @@ msgstr "{chainLabel}. 이 품목을 최종 후속 품목으로 직접 연결하�
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {#개 라인에서 주문의 추가 항목이나 배송비가 빠져 있습니다} other {#개 라인에서 주문의 추가 항목이나 배송비가 빠져 있습니다}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {마감 처분 결정 없이 Mount에서 마감됨: #건} other {마감 처분 결정 없이 Mount에서 마감됨: #건}}"
+
 msgid "{code} counted"
 msgstr "{code} 계산 완료"
 
@@ -1130,7 +1125,7 @@ msgid "{dismissed} dismissed"
 msgstr "{dismissed} 무시됨"
 
 msgid "{disposition}, completes at {dueAt}"
-msgstr ""
+msgstr "{disposition}, {dueAt}에 완료 예정"
 
 msgid "{documentTypeLabel} approval rule"
 msgstr "{documentTypeLabel} 승인 규칙"
@@ -1511,6 +1506,9 @@ msgstr "{selectedCount}개 선택됨"
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal}개 선택됨 — 작업"
 
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {Mount로 전송된 NC #건} other {Mount로 전송된 NC #건}}"
+
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel}에 기록된 구성 요소가 없습니다. 대신 품목의 자재 명세서로 빌드하세요."
 
@@ -1548,7 +1546,7 @@ msgid "{taxRate} tax"
 msgstr "{taxRate} 세금"
 
 msgid "{template}, set up {configuredAt}"
-msgstr ""
+msgstr "{template}, {configuredAt}에 설정됨"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# 개월} other {# 개월}}"
@@ -2322,7 +2320,7 @@ msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "번호 풍선을 붙일 PDF 도면 또는 STEP 모델입니다. 클릭하여 파일을 선택하세요."
 
 msgid "A person completes it"
-msgstr ""
+msgstr "담당자가 완료 처리합니다"
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "작업자가 이 단계에서 보는 사진 또는 PDF"
@@ -7924,7 +7922,7 @@ msgid "Closed Date"
 msgstr "종료일"
 
 msgid "Closed in Mount without a closure disposition"
-msgstr ""
+msgstr "마감 처분 결정 없이 Mount에서 마감됨"
 
 msgid "Closed Job With WIP"
 msgstr "재공품이 남은 종료된 작업 지시"
@@ -7933,7 +7931,7 @@ msgid "Closing"
 msgstr "마감"
 
 msgid "Closing comment"
-msgstr ""
+msgstr "마감 코멘트"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "마감하면 계약이 종료됩니다. 모든 개를 반납하거나 판매해야 하고 모든 청구 기간을 송장 발행해야 합니다."
@@ -7945,16 +7943,19 @@ msgid "Closure blocked"
 msgstr "마감 차단됨"
 
 msgid "Closure disposition"
-msgstr ""
+msgstr "마감 처분 결정"
 
 msgid "Closure disposition {disposition} is not matched"
-msgstr ""
+msgstr "마감 처분 결정 {disposition}: 일치하지 않음"
 
 msgid "Closure disposition {disposition} needs a person"
-msgstr ""
+msgstr "마감 처분 결정 {disposition}: 담당자 지정 필요"
+
+msgid "Closure disposition without a title"
+msgstr "제목 없는 마감 처분 결정"
 
 msgid "Closure dispositions"
-msgstr ""
+msgstr "마감 처분 결정"
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "클라우드 또는 자체 호스팅 환경."
@@ -8282,16 +8283,19 @@ msgid "Completed Date"
 msgstr "완료일"
 
 msgid "Completed from Mount"
-msgstr ""
+msgstr "Mount에서 완료됨"
 
 msgid "Completed in Carbon"
-msgstr ""
+msgstr "Carbon에서 완료됨"
 
 msgid "Completed Qty"
 msgstr "완료 수량"
 
+msgid "Completes from Mount after the wait"
+msgstr "대기 후 Mount에서 완료 처리"
+
 msgid "Completes from Mount at {dueAt}"
-msgstr ""
+msgstr "{dueAt}에 Mount에서 완료 처리"
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -8304,7 +8308,7 @@ msgid "Completing a job's first operation prints its unit labels."
 msgstr "작업 지시의 첫 공정을 완료하면 개별 라벨이 인쇄됩니다."
 
 msgid "Completing from Mount"
-msgstr ""
+msgstr "Mount에서 완료 처리 중"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "이 교육을 완료하면 선택한 역량을 부여하거나 갱신합니다."
@@ -9419,7 +9423,7 @@ msgid "Could not load operations"
 msgstr "공정을 로드할 수 없습니다"
 
 msgid "Could not load the NCs sent to Mount."
-msgstr ""
+msgstr "Mount로 전송된 NC를 불러올 수 없습니다."
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP 제외 보관 단위를 불러오지 못했습니다. 일부 표시가 누락될 수 있습니다."
@@ -11388,7 +11392,7 @@ msgid "Deleted attribute value"
 msgstr "삭제된 속성 값"
 
 msgid "Deleted in Mount"
-msgstr ""
+msgstr "Mount에서 삭제됨"
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "이 수정 사항을 삭제하면 해당 공정, 자재 및 결과 매핑이 제거됩니다. 이미 생성된 작업 지시는 자체 사본을 유지합니다."
@@ -14380,7 +14384,7 @@ msgid "Failed to save tools"
 msgstr "도구 저장 실패"
 
 msgid "Failed to send the issue again"
-msgstr ""
+msgstr "문제를 다시 전송하지 못했습니다"
 
 msgid "Failed to turn on government contracting"
 msgstr "정부 계약을 켜지 못했습니다"
@@ -19858,7 +19862,7 @@ msgid "Motion planning started — steps generate when it finishes"
 msgstr "동작 계획 시작 — 완료되면 단계 생성"
 
 msgid "Mount"
-msgstr ""
+msgstr "Mount"
 
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount에 이 식별자를 가진 {matches} 기록이 있습니다. Mount에서 추가 기록을 삭제하거나 병합한 후 다시 푸시하세요."
@@ -20114,7 +20118,7 @@ msgid "NBV at Disposal"
 msgstr "처분 시 순장부가액"
 
 msgid "NC template"
-msgstr ""
+msgstr "NC 템플릿"
 
 msgid "NCRs by Type"
 msgstr "유형별 NCR"
@@ -21646,7 +21650,7 @@ msgid "No production events recorded for this operation yet"
 msgstr "이 공정작업에 대해 아직 기록된 생산 이벤트가 없습니다"
 
 msgid "No production order link in Mount: NCs are sent without their job."
-msgstr ""
+msgstr "Mount에 생산 오더 연결이 없습니다: NC는 작업 지시 없이 전송됩니다."
 
 msgid "No production recorded yet."
 msgstr "아직 기록된 생산이 없습니다."
@@ -22134,13 +22138,13 @@ msgid "Not for a company with real books"
 msgstr "실제 장부가 있는 회사에는 사용하지 마세요"
 
 msgid "Not found in the template: {missingFields}"
-msgstr ""
+msgstr "템플릿에서 찾을 수 없음: {missingFields}"
 
 msgid "Not funded"
 msgstr "자금 미지원"
 
 msgid "Not in Mount yet"
-msgstr ""
+msgstr "아직 Mount에 없음"
 
 msgid "Not in service"
 msgstr "사용 개시 전"
@@ -22205,10 +22209,10 @@ msgid "Not sent"
 msgstr "전송되지 않음"
 
 msgid "Not sent or not updated"
-msgstr ""
+msgstr "전송되지 않았거나 업데이트되지 않음"
 
 msgid "Not sent: {problemReason}"
-msgstr ""
+msgstr "전송되지 않음: {problemReason}"
 
 msgid "Not set"
 msgstr "설정되지 않음"
@@ -22227,6 +22231,9 @@ msgstr "시작되지 않음"
 
 msgid "Not synced"
 msgstr "동기화되지 않음"
+
+msgid "Not updated in Mount: {problemReason}"
+msgstr "Mount에서 업데이트되지 않음: {problemReason}"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "사용 가능한 재고가 아닙니다. MRP와 계획에서 계산하지 않으며 피킹에서도 가져가지 않습니다."
@@ -26203,7 +26210,7 @@ msgid "Reactivation"
 msgstr "재활성화"
 
 msgid "Read from Mount {readAt}"
-msgstr ""
+msgstr "{readAt}에 Mount에서 읽음"
 
 msgid "Read the receipt again"
 msgstr "입고를 다시 불러오십시오"
@@ -26245,19 +26252,19 @@ msgid "Ready for Quote"
 msgstr "견적 준비 완료"
 
 msgid "Ready to complete"
-msgstr ""
+msgstr "완료 처리 준비됨"
 
 msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "완료 처리 준비됨: {disposition} 처분 결정에 담당자 지정 필요. 각 부품의 처분 결정을 설정한 후 완료 처리하세요."
 
 msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "완료 처리 준비됨: 마감 처분 결정 없이 Mount에서 마감됨. 각 부품의 처분 결정을 설정한 후 완료 처리하세요."
 
 msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "완료 처리 준비됨: Mount 설정에서 마감 처분 결정이 일치하지 않음. 각 부품의 처분 결정을 설정한 후 완료 처리하세요."
 
 msgid "Ready to complete. {reason}"
-msgstr ""
+msgstr "완료 처리 준비됨. {reason}"
 
 msgid "Ready to Finish"
 msgstr "마감 준비 완료"
@@ -26827,7 +26834,7 @@ msgid "Rejected Date"
 msgstr "반려일"
 
 msgid "Rejected in Mount"
-msgstr ""
+msgstr "Mount에서 거부됨"
 
 msgid "Rejected storage unit"
 msgstr "반려품 보관 단위"
@@ -27266,7 +27273,7 @@ msgid "Reopened 1 planning action"
 msgstr "계획 작업 1개 다시 열음"
 
 msgid "Reopened in Mount after it was completed in Carbon"
-msgstr ""
+msgstr "Carbon에서 완료된 후 Mount에서 다시 열림"
 
 msgid "Reorder"
 msgstr "재주문"
@@ -28241,7 +28248,7 @@ msgid "Rework"
 msgstr "재작업"
 
 msgid "Rework on every part"
-msgstr ""
+msgstr "모든 부품 재작업"
 
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "단계 결과가 제안하는 재작업 전용 공정입니다. 예를 들어 검사에서 너트가 너무 느슨하다고 확인되면 너트 재체결을 제안합니다. 정상 판정된 개는 이 공정을 실행하지 않습니다."
@@ -28456,7 +28463,7 @@ msgid "Run Period"
 msgstr "실행 기간"
 
 msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr ""
+msgstr "설정 탭에서 NC 설정을 실행하세요. Mount의 NC 템플릿과 맞추고 Carbon에 필요한 필드를 추가합니다."
 
 msgid "Run test"
 msgstr "테스트 실행"
@@ -29026,7 +29033,7 @@ msgid "Scrap Not Posted"
 msgstr "미전기 스크랩"
 
 msgid "Scrap of serial units"
-msgstr ""
+msgstr "시리얼 개체 스크랩"
 
 msgid "Scrap Percent"
 msgstr "스크랩 비율"
@@ -29698,13 +29705,13 @@ msgid "Send"
 msgstr "전송"
 
 msgid "Send again"
-msgstr ""
+msgstr "다시 보내기"
 
 msgid "Send all to"
 msgstr "모두 다음으로 보내기"
 
 msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr ""
+msgstr "설정 탭의 '지금 NC 전송 및 읽기'를 실행하면 다시 전송됩니다."
 
 msgid "Send error"
 msgstr "전송 오류"
@@ -29722,7 +29729,7 @@ msgid "Send invoice"
 msgstr "송장 보내기"
 
 msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr ""
+msgstr "Mount로 NC 전송이 꺼져 있습니다. 켜기 전까지 아무것도 전송되거나 읽히지 않습니다."
 
 msgid "Send Notifications"
 msgstr "알림 보내기"
@@ -29779,13 +29786,13 @@ msgid "Sending defective units back to an earlier operation to be corrected inst
 msgstr "불량 유닛을 폐기하는 대신 이전 공정작업으로 되돌려 수정하는 것입니다."
 
 msgid "Sending failed, retrying: {problemReason}"
-msgstr ""
+msgstr "전송 실패, 재시도 중: {problemReason}"
 
 msgid "Sending invoice"
 msgstr "송장 전송 중"
 
 msgid "Sending to Mount again"
-msgstr ""
+msgstr "Mount로 다시 전송 중"
 
 msgid "Sending…"
 msgstr "전송 중…"
@@ -29839,7 +29846,7 @@ msgid "Serial / Batch Number"
 msgstr "일련번호/배치 번호"
 
 msgid "Serial and batch numbers"
-msgstr ""
+msgstr "시리얼 번호 및 배치 번호"
 
 msgid "Serial items require a sales order"
 msgstr "일련번호 품목은 수주가 필요합니다."
@@ -31268,7 +31275,7 @@ msgid "Status Distribution"
 msgstr "상태 분포"
 
 msgid "Status in Mount"
-msgstr ""
+msgstr "Mount 상태"
 
 msgid "Statuses"
 msgstr "상태"
@@ -32950,8 +32957,11 @@ msgstr "계정과목표는 그룹의 모든 회사에서 공유됩니다. 이러
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "선택한 서비스 라인이 새 초안 계약으로 이동하며, 이 계약은 일정에 따라 송장을 발행합니다. 주문은 이들을 송장 발행됨으로 계산합니다."
 
+msgid "The closure disposition"
+msgstr "마감 처분 결정"
+
 msgid "The closure disposition changed in Mount after Carbon completed it"
-msgstr ""
+msgstr "Carbon에서 완료한 후 Mount에서 마감 처분 결정이 변경됨"
 
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "칸반 카드에 인쇄되는 코드로, 작업자가 스캔하여 작업 완료를 표시합니다. 비워두면 자동으로 생성됩니다."
@@ -36325,6 +36335,9 @@ msgstr "성공적으로 업데이트되었습니다"
 msgid "Updated task status"
 msgstr "작업 상태 업데이트됨"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Mount 업데이트 실패, 재시도 중: {problemReason}"
+
 msgid "Updating…"
 msgstr "업데이트 중…"
 
@@ -36481,7 +36494,7 @@ msgstr "완성된 하위 어셈블리를 이 단계에서 사용"
 msgid "Use console mode"
 msgstr "콘솔 모드 사용"
 msgid "Use As Is on every part"
-msgstr ""
+msgstr "모든 부품 그대로 사용"
 
 msgid "Use Current View"
 msgstr "현재 보기 사용"
@@ -37984,6 +37997,12 @@ msgstr "이전 공정과 함께"
 
 msgid "Withdraw"
 msgstr "철회"
+
+msgid "Without a picking list, operators pick material from the Scan tab."
+msgstr "피킹 리스트가 없으면 작업자는 스캔 탭에서 자재를 피킹합니다."
+
+msgid "without a title"
+msgstr "제목 없음"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "종료 날짜가 없으면 항상 렌탈로 취급됩니다: 단위는 고정 기간에만 고객에게 전달될 수 있습니다. 판매 여부를 테스트하려면 종료 날짜를 추가하세요."

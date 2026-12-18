@@ -68,8 +68,6 @@ export const MountNcConfigSchema = z.object({
   definitionId: z.string(),
   definitionTitle: z.string().nullish(),
   configuredAt: z.string(),
-  /** NCs opened before this are not sent: turning the loop on sends no history. */
-  sendFrom: z.string(),
   types: z.object({
     production: z.string().nullable(),
     customer: z.string().nullable()
@@ -122,6 +120,38 @@ export function readMountNcConfig(metadata: unknown): {
   const parsed = MountNcConfigSchema.safeParse(record.nc);
   const config = parsed.success ? parsed.data : null;
   return { enabled: record.ncSync === true && config !== null, config };
+}
+
+/**
+ * The "Send NCs to Mount" switch as the settings form posts it: "true" or
+ * "false". Anything else, a missing value above all, is off.
+ */
+export function readSwitchValue(value: unknown): boolean {
+  return value === true || value === "true";
+}
+
+/**
+ * What the minute sweep does with each Mount install: run the loop where it
+ * is on, and forget when it went on where it is off, so turning it on again
+ * sends only the NCs raised from then.
+ */
+export function planMountNcSweep(
+  rows: { companyId: string; active: boolean; metadata: unknown }[]
+): { run: string[]; forgetStart: string[] } {
+  const run: string[] = [];
+  const forgetStart: string[] = [];
+  for (const row of rows) {
+    if (row.active && readMountNcConfig(row.metadata).enabled) {
+      run.push(row.companyId);
+    } else if (
+      row.metadata &&
+      typeof row.metadata === "object" &&
+      "ncStartedAt" in row.metadata
+    ) {
+      forgetStart.push(row.companyId);
+    }
+  }
+  return { run, forgetStart };
 }
 
 /**
@@ -202,7 +232,8 @@ export type MountNcProblem = z.infer<typeof MountNcProblemSchema>;
  * Mount never looks like a change made in Carbon.
  */
 export const MountNcLinkSchema = z.object({
-  sentHash: z.string().nullish(),
+  /** A hash of each owned field as last sent, by Mount field id. */
+  sent: z.record(z.string(), z.string()).nullish(),
   sentAt: z.string().nullish(),
   mount: MountNcMountStateSchema.nullish(),
   readAt: z.string().nullish(),

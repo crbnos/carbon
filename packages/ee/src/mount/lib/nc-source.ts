@@ -4,6 +4,7 @@
 
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { nonConformanceStatus } from "@carbon/database/lifecycle";
+import { chunkArray } from "@carbon/utils/arrays";
 import { type SqlBool, sql } from "kysely";
 import { MOUNT_INTEGRATION_ID } from "./constants";
 import type { CarbonNcStatus } from "./nc-read";
@@ -160,10 +161,10 @@ export function createMountNcSource(
     async loadNc(ncId: string): Promise<LoadedNc | null> {
       const nc = await db
         .selectFrom("nonConformance as nc")
-        .leftJoin(
-          "nonConformanceType as type",
-          "type.id",
-          "nc.nonConformanceTypeId"
+        .leftJoin("nonConformanceType as type", (join) =>
+          join
+            .onRef("type.id", "=", "nc.nonConformanceTypeId")
+            .onRef("type.companyId", "=", "nc.companyId")
         )
         .leftJoin("user as creator", "creator.id", "nc.createdBy")
         .select([
@@ -190,7 +191,11 @@ export function createMountNcSource(
       const [items, units, customers, suppliers, jobs] = await Promise.all([
         db
           .selectFrom("nonConformanceItem as nci")
-          .innerJoin("item", "item.id", "nci.itemId")
+          .innerJoin("item", (join) =>
+            join
+              .onRef("item.id", "=", "nci.itemId")
+              .onRef("item.companyId", "=", "nci.companyId")
+          )
           .select([
             "nci.itemId",
             "item.readableId",
@@ -207,6 +212,7 @@ export function createMountNcSource(
           .leftJoin("receipt", (join) =>
             join
               .onRef("receipt.id", "=", "te.sourceDocumentId")
+              .onRef("receipt.companyId", "=", "te.companyId")
               .on("te.sourceDocument", "=", "Receipt")
           )
           .select(["te.readableId", "receipt.supplierId"])
@@ -259,7 +265,11 @@ export function createMountNcSource(
                 "in",
                 eb
                   .selectFrom("nonConformanceJobOperation as njo")
-                  .innerJoin("job", "job.id", "njo.jobId")
+                  .innerJoin("job", (join) =>
+                    join
+                      .onRef("job.id", "=", "njo.jobId")
+                      .onRef("job.companyId", "=", "njo.companyId")
+                  )
                   .select("job.customerId")
                   .where("njo.nonConformanceId", "=", ncId)
                   .where("njo.companyId", "=", companyId)
@@ -296,9 +306,21 @@ export function createMountNcSource(
           .execute(),
         db
           .selectFrom("nonConformanceJobOperation as njo")
-          .innerJoin("job", "job.id", "njo.jobId")
-          .leftJoin("jobOperation as op", "op.id", "njo.jobOperationId")
-          .leftJoin("item", "item.id", "job.itemId")
+          .innerJoin("job", (join) =>
+            join
+              .onRef("job.id", "=", "njo.jobId")
+              .onRef("job.companyId", "=", "njo.companyId")
+          )
+          .leftJoin("jobOperation as op", (join) =>
+            join
+              .onRef("op.id", "=", "njo.jobOperationId")
+              .onRef("op.companyId", "=", "njo.companyId")
+          )
+          .leftJoin("item", (join) =>
+            join
+              .onRef("item.id", "=", "job.itemId")
+              .onRef("item.companyId", "=", "job.companyId")
+          )
           .select([
             "job.id as jobId",
             "job.jobId as readableId",
@@ -391,13 +413,16 @@ export function createMountNcSource(
     async getLinksByExternalIds(
       externalIds: string[]
     ): Promise<Map<string, NcLinkRow>> {
-      if (externalIds.length === 0) return new Map();
-      const rows = await linkRows()
-        .where("m.externalId", "in", externalIds)
-        .execute();
-      return new Map(
-        rows.map((row) => [row.externalId as string, toLinkRow(row)] as const)
-      );
+      const links = new Map<string, NcLinkRow>();
+      for (const ids of chunkArray([...new Set(externalIds)], 100)) {
+        const rows = await linkRows()
+          .where("m.externalId", "in", ids)
+          .execute();
+        for (const row of rows) {
+          if (row.externalId) links.set(row.externalId, toLinkRow(row));
+        }
+      }
+      return links;
     },
 
     /** Sent NCs still open in Carbon, least recently checked first. */

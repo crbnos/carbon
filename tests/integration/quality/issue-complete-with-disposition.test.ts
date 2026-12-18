@@ -14,11 +14,24 @@ import {
   seedBatch,
   USER
 } from "@tests/helpers/company";
+import type { Db } from "@tests/helpers/database";
+import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
-import { completeIssueWithDisposition } from "~/modules/quality/quality.service";
+import {
+  closeIssue,
+  completeIssueWithDisposition
+} from "~/modules/quality/quality.service";
 
 type Disposition = "Pending" | "Use As Is" | "Rework" | "Scrap";
+
+function signal() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 describe("completing an issue with an integration's disposition", () => {
   let f: Company;
@@ -107,14 +120,15 @@ describe("completing an issue with an integration's disposition", () => {
 
   function contextOf(
     company: Company,
-    client: Parameters<typeof createServiceContext>[0]["caller"]
+    client: Parameters<typeof createServiceContext>[0]["caller"],
+    db: Db = company.db
   ) {
     return createServiceContext({
       actor: { type: "system", onBehalfOf: USER },
       company: { id: company.companyId, groupId: company.groupId },
       caller: client,
       system: () => client,
-      pg: () => company.db,
+      pg: () => db,
       kv: () => {
         throw new Error("Completing an issue reads no cache");
       }
@@ -145,10 +159,12 @@ describe("completing an issue with an integration's disposition", () => {
     client
   }) => {
     const issueId = await issueWith("pending", ["Pending", "Pending"]);
-    await completeIssueWithDisposition(contextOf(f, client), {
-      nonConformanceId: issueId,
-      disposition: "Use As Is"
-    });
+    await expect(
+      completeIssueWithDisposition(contextOf(f, client), {
+        nonConformanceId: issueId,
+        disposition: "Use As Is"
+      })
+    ).resolves.toMatchObject({ id: issueId, closedNow: true });
     expect(await stateOf(issueId)).toEqual({
       status: "Closed",
       dispositions: ["Use As Is", "Use As Is"]
@@ -240,10 +256,158 @@ describe("completing an issue with an integration's disposition", () => {
         nonConformanceId: issueId,
         disposition: "Use As Is"
       })
-    ).resolves.toEqual({ id: issueId });
+    ).resolves.toEqual({ id: issueId, closedNow: false });
     expect(await stateOf(issueId)).toEqual({
       status: "Closed",
       dispositions: ["Rework"]
+    });
+  });
+
+  test("scraps the serial units on the issue and writes their stock off", async ({
+    client
+  }) => {
+    const issueId = await issueWith("serial-scrap", []);
+    const unitId = `${f.prefix}-unit-serial-scrap`;
+    const itemId = `${f.prefix}-item-Serial`;
+    await seedBatch(f, async (trx) => {
+      await trx
+        .insertInto("trackedEntity")
+        .values({
+          id: unitId,
+          quantity: 1,
+          sourceDocument: "Item",
+          sourceDocumentId: itemId,
+          itemId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("itemLedger")
+        .values({
+          itemId,
+          trackedEntityId: unitId,
+          quantity: 1,
+          locationId: f.locationId,
+          entryType: "Positive Adjmt.",
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      const row = await trx
+        .insertInto("nonConformanceItem")
+        .values({
+          nonConformanceId: issueId,
+          itemId,
+          disposition: "Pending",
+          quantity: 1,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("nonConformanceItemTrackedEntity")
+        .values({
+          nonConformanceId: issueId,
+          nonConformanceItemId: row.id,
+          trackedEntityId: unitId,
+          quantity: 1,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    });
+    await completeIssueWithDisposition(contextOf(f, client), {
+      nonConformanceId: issueId,
+      disposition: "Scrap",
+      serialOnly: true
+    });
+    expect(await stateOf(issueId)).toEqual({
+      status: "Closed",
+      dispositions: ["Scrap"]
+    });
+    const writeOffs = await f.db
+      .selectFrom("itemLedger")
+      .select(["trackedEntityId", "quantity"])
+      .where("documentType", "=", "Non-Conformance")
+      .where("documentId", "=", issueId)
+      .where("companyId", "=", f.companyId)
+      .execute();
+    expect(
+      writeOffs.map((row) => ({ ...row, quantity: Number(row.quantity) }))
+    ).toEqual([{ trackedEntityId: unitId, quantity: -1 }]);
+  });
+
+  // A person who sets a disposition while the integration completes the
+  // issue decides it: their write is waited for and read, never filled over.
+  test("waits for a person's disposition write and then refuses, writing nothing", async ({
+    client,
+    connect
+  }) => {
+    const issueId = await issueWith("race", ["Pending", "Pending"]);
+    const [first] = await f.db
+      .selectFrom("nonConformanceItem")
+      .select("id")
+      .where("nonConformanceId", "=", issueId)
+      .where("companyId", "=", f.companyId)
+      .orderBy("id")
+      .execute();
+    const person = await connect();
+    const poster = await connect();
+    const monitor = await connect();
+    const personPid = await backendPid(person);
+    const posterPid = await backendPid(poster);
+    const held = signal();
+    const release = signal();
+    const writing = person.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("nonConformanceItem")
+        .set({ disposition: "Rework" })
+        .where("id", "=", first!.id)
+        .where("companyId", "=", f.companyId)
+        .execute();
+      held.resolve();
+      await release.promise;
+    });
+    void writing.catch(() => undefined);
+    let completing: Promise<unknown> | undefined;
+    try {
+      await Promise.race([held.promise, writing]);
+      completing = completeIssueWithDisposition(contextOf(f, client, poster), {
+        nonConformanceId: issueId,
+        disposition: "Scrap"
+      });
+      void completing.catch(() => undefined);
+      await waitUntilBlocked(monitor, personPid, posterPid);
+      release.resolve();
+      await writing;
+      await expect(completing).rejects.toMatchObject({ category: "rule" });
+      expect(await stateOf(issueId)).toEqual({
+        status: "In Progress",
+        dispositions: ["Pending", "Rework"]
+      });
+    } finally {
+      release.resolve();
+      await writing.catch(() => undefined);
+      await completing?.catch(() => undefined);
+    }
+  });
+
+  test("the close refuses when a part's disposition is not the one expected", async ({
+    client
+  }) => {
+    const issueId = await issueWith("close-expects", ["Use As Is", "Rework"]);
+    const closed = await closeIssue(client, f.db, {
+      nonConformanceId: issueId,
+      companyId: f.companyId,
+      userId: USER,
+      disposition: "Use As Is"
+    });
+    expect(closed.data).toBeNull();
+    expect(await stateOf(issueId)).toEqual({
+      status: "In Progress",
+      dispositions: ["Rework", "Use As Is"]
     });
   });
 

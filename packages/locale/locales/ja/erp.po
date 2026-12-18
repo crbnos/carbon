@@ -112,10 +112,6 @@ msgstr "{0, plural, one {# タイムシートへの変更があなたのレビ�
 msgid "{0, plural, one {# charge} other {# charges}}"
 msgstr "{0, plural, one {# 料金} other {# 料金}}"
 
-#. placeholder {0}: overview.closedWithoutDisposition
-msgid "{0, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
-msgstr ""
-
 #. placeholder {0}: data.commentCount
 msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# コメント} other {# コメント}}"
@@ -189,10 +185,6 @@ msgstr "{0, plural, one {# 明細} other {# 明細}}"
 #. placeholder {0}: baseline.linkCount
 msgid "{0, plural, one {# link} other {# links}}"
 msgstr "{0, plural, one {# リンク} other {# リンク}}"
-
-#. placeholder {0}: overview.sent
-msgid "{0, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
-msgstr ""
 
 #. placeholder {0}: issueLines.length
 msgid "{0, plural, one {# needs attention} other {# need attention}}"
@@ -969,6 +961,9 @@ msgstr "{chainLabel}。この部品を最終的な後継品目に直接ポイン
 msgid "{chargesLeftOff, plural, one {# line leaves off add-ons or shipping from its order} other {# lines leave off add-ons or shipping from their order}}"
 msgstr "{chargesLeftOff, plural, one {# 件の明細には受注の追加料金・送料が含まれていません} other {# 件の明細には受注の追加料金・送料が含まれていません}}"
 
+msgid "{closedWithoutDisposition, plural, one {# closed in Mount without a closure disposition} other {# closed in Mount without a closure disposition}}"
+msgstr "{closedWithoutDisposition, plural, one {# 件がクローズ時の処置なしで Mount でクローズ済} other {# 件がクローズ時の処置なしで Mount でクローズ済}}"
+
 msgid "{code} counted"
 msgstr "{code} がカウント済"
 
@@ -1130,7 +1125,7 @@ msgid "{dismissed} dismissed"
 msgstr "{dismissed}件却下済み"
 
 msgid "{disposition}, completes at {dueAt}"
-msgstr ""
+msgstr "{disposition}、{dueAt} に完了"
 
 msgid "{documentTypeLabel} approval rule"
 msgstr "{documentTypeLabel}承認ルール"
@@ -1511,6 +1506,9 @@ msgstr "{selectedCount} 件が選択されています"
 msgid "{selectedTotal} selected — actions"
 msgstr "{selectedTotal} 件選択中 — 操作"
 
+msgid "{sent, plural, one {# NC sent to Mount} other {# NCs sent to Mount}}"
+msgstr "{sent, plural, one {# 件の NC を Mount に送信済} other {# 件の NC を Mount に送信済}}"
+
 msgid "{serialLabel} has no components recorded in Carbon. Build from the item's bill of materials instead."
 msgstr "{serialLabel} にはCarbonに記録されたコンポーネントがありません。品目の部品表から構築してください。"
 
@@ -1548,7 +1546,7 @@ msgid "{taxRate} tax"
 msgstr "{taxRate}税"
 
 msgid "{template}, set up {configuredAt}"
-msgstr ""
+msgstr "{template}、{configuredAt} に設定"
 
 msgid "{termMonths, plural, one {# month} other {# months}}"
 msgstr "{termMonths, plural, one {# ヶ月} other {# ヶ月}}"
@@ -2322,7 +2320,7 @@ msgid "A PDF drawing to balloon, or a STEP model. Click to choose a file."
 msgstr "バルーン付けするPDFの図面またはSTEPモデルです。クリックしてファイルを選択してください。"
 
 msgid "A person completes it"
-msgstr ""
+msgstr "担当者が完了します"
 
 msgid "A photo or PDF the operator sees on this step"
 msgstr "このステップで作業者が見る写真またはPDF"
@@ -7924,7 +7922,7 @@ msgid "Closed Date"
 msgstr "終了日"
 
 msgid "Closed in Mount without a closure disposition"
-msgstr ""
+msgstr "クローズ時の処置なしで Mount でクローズ済"
 
 msgid "Closed Job With WIP"
 msgstr "仕掛品が残るクローズ済み製造指図"
@@ -7933,7 +7931,7 @@ msgid "Closing"
 msgstr "終了残高"
 
 msgid "Closing comment"
-msgstr ""
+msgstr "クローズ時のコメント"
 
 msgid "Closing finishes the agreement. Every unit must be returned or sold and every billing period invoiced."
 msgstr "クローズにより契約が完了します。すべてのユニットは返却または売却され、すべての請求期間は請求済でなければなりません。"
@@ -7945,16 +7943,19 @@ msgid "Closure blocked"
 msgstr "完了がブロックされています"
 
 msgid "Closure disposition"
-msgstr ""
+msgstr "クローズ時の処置"
 
 msgid "Closure disposition {disposition} is not matched"
-msgstr ""
+msgstr "クローズ時の処置 {disposition} が一致しません"
 
 msgid "Closure disposition {disposition} needs a person"
-msgstr ""
+msgstr "クローズ時の処置 {disposition} には担当者が必要です"
+
+msgid "Closure disposition without a title"
+msgstr "タイトルのないクローズ時の処置"
 
 msgid "Closure dispositions"
-msgstr ""
+msgstr "クローズ時の処置"
 
 msgid "Cloud, or your self-hosted environment."
 msgstr "クラウド、またはセルフホストされた環境。"
@@ -8282,16 +8283,19 @@ msgid "Completed Date"
 msgstr "完了日"
 
 msgid "Completed from Mount"
-msgstr ""
+msgstr "Mount から完了"
 
 msgid "Completed in Carbon"
-msgstr ""
+msgstr "Carbon で完了"
 
 msgid "Completed Qty"
 msgstr "完了数量"
 
+msgid "Completes from Mount after the wait"
+msgstr "待機後に Mount から完了されます"
+
 msgid "Completes from Mount at {dueAt}"
-msgstr ""
+msgstr "{dueAt} に Mount から完了されます"
 
 #. placeholder {0}: tracking?.fixedAssetClassId
 msgid "Completes to fixed asset class {0}"
@@ -8304,7 +8308,7 @@ msgid "Completing a job's first operation prints its unit labels."
 msgstr "製造指図の最初の工程を完了すると、その個品ラベルが印刷されます。"
 
 msgid "Completing from Mount"
-msgstr ""
+msgstr "Mount から完了中"
 
 msgid "Completing this training grants or renews the selected ability."
 msgstr "この教育訓練を完了すると、選択されたスキルが付与または更新されます。"
@@ -9419,7 +9423,7 @@ msgid "Could not load operations"
 msgstr "工程を読み込むことができませんでした"
 
 msgid "Could not load the NCs sent to Mount."
-msgstr ""
+msgstr "Mount に送信した NC を読み込めませんでした。"
 
 msgid "Could not load the non-nettable storage units. Non-nettable markers may be missing."
 msgstr "MRP対象外の保管場所を読み込めませんでした。表示が欠けている可能性があります。"
@@ -11388,7 +11392,7 @@ msgid "Deleted attribute value"
 msgstr "属性値を削除"
 
 msgid "Deleted in Mount"
-msgstr ""
+msgstr "Mount で削除済"
 
 msgid "Deleting this correction removes its operations, materials and result mappings. Jobs already created keep their own copy."
 msgstr "この補正を削除すると、その工程、部品、結果の割り当ても削除されます。作成済みの製造指図は独自のコピーを保持します。"
@@ -14380,7 +14384,7 @@ msgid "Failed to save tools"
 msgstr "ツールの保存に失敗しました"
 
 msgid "Failed to send the issue again"
-msgstr ""
+msgstr "問題の再送信に失敗しました"
 
 msgid "Failed to turn on government contracting"
 msgstr "Government Contractingの有効化に失敗しました"
@@ -19858,7 +19862,7 @@ msgid "Motion planning started — steps generate when it finishes"
 msgstr "モーション計画が開始されました—完了時にステップが生成されます"
 
 msgid "Mount"
-msgstr ""
+msgstr "Mount"
 
 msgid "Mount has {matches} records with this identifier. Delete or merge the extra ones in Mount, then push again."
 msgstr "Mount に {matches} 件のこの識別子を持つレコードがあります。Mount の余分なレコードを削除するか統合してからもう一度プッシュしてください。"
@@ -20114,7 +20118,7 @@ msgid "NBV at Disposal"
 msgstr "除却時のNBV"
 
 msgid "NC template"
-msgstr ""
+msgstr "NC テンプレート"
 
 msgid "NCRs by Type"
 msgstr "タイプ別NCR"
@@ -21646,7 +21650,7 @@ msgid "No production events recorded for this operation yet"
 msgstr "この操作で記録された生産イベントはまだありません"
 
 msgid "No production order link in Mount: NCs are sent without their job."
-msgstr ""
+msgstr "Mount に生産指図の連携がありません: NC は製造指図なしで送信されます。"
 
 msgid "No production recorded yet."
 msgstr "生産がまだ記録されていません。"
@@ -22134,13 +22138,13 @@ msgid "Not for a company with real books"
 msgstr "実際の帳簿を持つ会社には使用しないでください"
 
 msgid "Not found in the template: {missingFields}"
-msgstr ""
+msgstr "テンプレートに見つかりません: {missingFields}"
 
 msgid "Not funded"
 msgstr "未資金化"
 
 msgid "Not in Mount yet"
-msgstr ""
+msgstr "Mount にはまだありません"
 
 msgid "Not in service"
 msgstr "未供用"
@@ -22205,10 +22209,10 @@ msgid "Not sent"
 msgstr "未送信"
 
 msgid "Not sent or not updated"
-msgstr ""
+msgstr "未送信または未更新"
 
 msgid "Not sent: {problemReason}"
-msgstr ""
+msgstr "未送信: {problemReason}"
 
 msgid "Not set"
 msgstr "未設定"
@@ -22227,6 +22231,9 @@ msgstr "未開始"
 
 msgid "Not synced"
 msgstr "未同期"
+
+msgid "Not updated in Mount: {problemReason}"
+msgstr "Mount で未更新: {problemReason}"
 
 msgid "Not usable stock. MRP and planning do not count it, and picking does not take from it."
 msgstr "使用可能な在庫ではありません。MRPと計画には含まれず、ピッキングでも引き当てられません。"
@@ -26203,7 +26210,7 @@ msgid "Reactivation"
 msgstr "再開"
 
 msgid "Read from Mount {readAt}"
-msgstr ""
+msgstr "{readAt} に Mount から読み取り"
 
 msgid "Read the receipt again"
 msgstr "入荷を読み直してください"
@@ -26245,19 +26252,19 @@ msgid "Ready for Quote"
 msgstr "見積準備完了"
 
 msgid "Ready to complete"
-msgstr ""
+msgstr "完了準備完了"
 
 msgid "Ready to complete: {disposition} needs a person. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "完了準備完了: 処置 {disposition} には担当者が必要です。各部品の処置を設定し、完了してください。"
 
 msgid "Ready to complete: closed in Mount without a closure disposition. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "完了準備完了: クローズ時の処置なしで Mount でクローズ済です。各部品の処置を設定し、完了してください。"
 
 msgid "Ready to complete: the closure disposition is not matched in the Mount settings. Set the disposition of each part and complete it."
-msgstr ""
+msgstr "完了準備完了: クローズ時の処置が Mount の設定と一致しません。各部品の処置を設定し、完了してください。"
 
 msgid "Ready to complete. {reason}"
-msgstr ""
+msgstr "完了準備完了。{reason}"
 
 msgid "Ready to Finish"
 msgstr "完成準備完了"
@@ -26827,7 +26834,7 @@ msgid "Rejected Date"
 msgstr "却下日"
 
 msgid "Rejected in Mount"
-msgstr ""
+msgstr "Mount で却下済"
 
 msgid "Rejected storage unit"
 msgstr "却下品保管ユニット"
@@ -27266,7 +27273,7 @@ msgid "Reopened 1 planning action"
 msgstr "1個の計画操作を再度開きました"
 
 msgid "Reopened in Mount after it was completed in Carbon"
-msgstr ""
+msgstr "Carbon で完了した後に Mount で再オープンされました"
 
 msgid "Reorder"
 msgstr "並び替え"
@@ -28241,7 +28248,7 @@ msgid "Rework"
 msgstr "手直し"
 
 msgid "Rework on every part"
-msgstr ""
+msgstr "すべての部品を手直し"
 
 msgid "Rework-only operations that a step result suggests, such as a re-torque when a check finds a nut too loose. Normal units never run them."
 msgstr "ステップ結果が示す手直し専用の工程です（例: 点検でナットの緩みが見つかった場合の再締付け）。通常の個体では実行されません。"
@@ -28456,7 +28463,7 @@ msgid "Run Period"
 msgstr "実行期間"
 
 msgid "Run Set up NCs on the Settings tab. It matches Mount's NC template and adds the fields Carbon needs."
-msgstr ""
+msgstr "設定タブで「NC をセットアップ」を実行してください。Mount の NC テンプレートと照合し、Carbon に必要なフィールドを追加します。"
 
 msgid "Run test"
 msgstr "テストを実行"
@@ -29026,7 +29033,7 @@ msgid "Scrap Not Posted"
 msgstr "未転記スクラップ"
 
 msgid "Scrap of serial units"
-msgstr ""
+msgstr "シリアル管理品のスクラップ"
 
 msgid "Scrap Percent"
 msgstr "スクラップ率"
@@ -29698,13 +29705,13 @@ msgid "Send"
 msgstr "送信"
 
 msgid "Send again"
-msgstr ""
+msgstr "再送信"
 
 msgid "Send all to"
 msgstr "すべてを次へ移動"
 
 msgid "Send and read NCs now on the Settings tab sends them again."
-msgstr ""
+msgstr "設定タブの「今すぐ NC を送信・読み取り」は再送信します。"
 
 msgid "Send error"
 msgstr "送信エラー"
@@ -29722,7 +29729,7 @@ msgid "Send invoice"
 msgstr "請求書を送信"
 
 msgid "Send NCs to Mount is off. Nothing is sent or read until it is turned on."
-msgstr ""
+msgstr "Mount への NC 送信はオフです。オンにするまで送信も読み取りも行われません。"
 
 msgid "Send Notifications"
 msgstr "通知を送信"
@@ -29779,13 +29786,13 @@ msgid "Sending defective units back to an earlier operation to be corrected inst
 msgstr "不良ユニットをスクラップするのではなく、以前の操作に戻して修正する。"
 
 msgid "Sending failed, retrying: {problemReason}"
-msgstr ""
+msgstr "送信に失敗したため再試行中: {problemReason}"
 
 msgid "Sending invoice"
 msgstr "請求書を送信中"
 
 msgid "Sending to Mount again"
-msgstr ""
+msgstr "Mount へ再送信中"
 
 msgid "Sending…"
 msgstr "送信中…"
@@ -29839,7 +29846,7 @@ msgid "Serial / Batch Number"
 msgstr "シリアル / バッチ番号"
 
 msgid "Serial and batch numbers"
-msgstr ""
+msgstr "シリアル番号・バッチ番号"
 
 msgid "Serial items require a sales order"
 msgstr "シリアル品目は受注が必要です"
@@ -31268,7 +31275,7 @@ msgid "Status Distribution"
 msgstr "ステータス分布"
 
 msgid "Status in Mount"
-msgstr ""
+msgstr "Mount のステータス"
 
 msgid "Statuses"
 msgstr "ステータス"
@@ -32950,8 +32957,11 @@ msgstr "勘定科目表はグループ内のすべての会社で共有されて
 msgid "The chosen Service lines move to a new Draft contract, which invoices them on its schedule. The order counts them as invoiced."
 msgstr "選択された外注サービス明細は新しい下書き契約に移動され、そのスケジュール通りに請求されます。注文はそれらを請求済として計算します。"
 
+msgid "The closure disposition"
+msgstr "クローズ時の処置"
+
 msgid "The closure disposition changed in Mount after Carbon completed it"
-msgstr ""
+msgstr "Carbon で完了した後に、Mount でクローズ時の処置が変更されました"
 
 msgid "The code printed on the kanban card that operators scan to mark the job complete; auto-generated when left blank."
 msgstr "かんばんカードに印刷されるコード。作業者がスキャンして製造指図を完了するとマークします。空白の場合は自動生成されます。"
@@ -36325,6 +36335,9 @@ msgstr "正常に更新されました"
 msgid "Updated task status"
 msgstr "タスクステータスが更新されました"
 
+msgid "Updating Mount failed, retrying: {problemReason}"
+msgstr "Mount の更新に失敗したため再試行中: {problemReason}"
+
 msgid "Updating…"
 msgstr "更新中…"
 
@@ -36481,7 +36494,7 @@ msgstr "このステップで完成したサブアセンブリを使用"
 msgid "Use console mode"
 msgstr "コンソールモードを使用"
 msgid "Use As Is on every part"
-msgstr ""
+msgstr "すべての部品を特採（現状使用）"
 
 msgid "Use Current View"
 msgstr "現在のビューを使用"
@@ -37984,6 +37997,12 @@ msgstr "前工程と同時"
 
 msgid "Withdraw"
 msgstr "取り下げ"
+
+msgid "Without a picking list, operators pick material from the Scan tab."
+msgstr "ピッキングリストがない場合、作業者はスキャンタブから材料をピッキングします。"
+
+msgid "without a title"
+msgstr "タイトルなし"
 
 msgid "Without an end date this is always treated as a rental: a unit can only pass to the customer over a fixed term. Add an end date to test whether it is a sale."
 msgstr "終了日がない場合、これは常にレンタルとして扱われます：ユニットは固定期間でのみ顧客に移行できます。販売かどうかを確認するために終了日を追加してください。"
