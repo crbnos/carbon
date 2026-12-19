@@ -40,8 +40,10 @@ export type PickLabel = {
 /**
  * One picking list line as a pick label. `data` is null when the line does
  * not exist in the company or nothing is picked on it yet: there is no bag
- * to label. A Cancelled line has no label either, nor a line whose job or
- * item cannot be read: a label without them names nothing to deliver.
+ * to label. A Cancelled line has no label either, nor a line on a Cancelled
+ * list: cancelling a list leaves its lines' statuses as they were. Nor does a
+ * line whose job or item cannot be read: a label without them names nothing
+ * to deliver.
  *
  * "Picked by" is who made the line's newest pick (`readPickedBy`), not who
  * last wrote the line: a return of leftover material, an unpick or a cancel
@@ -55,7 +57,7 @@ export async function getPickLabel(
   const result = await client
     .from("pickingListLine")
     .select(
-      "id, jobId, pickingListId, jobOperationId, quantityPicked, quantityToPick, status, toStorageUnitId, item(readableId, name, unitOfMeasureCode, itemTrackingType), pickingList(pickingListId), jobOperation(order, process:process(name), workCenter:workCenter(name)), toStorageUnit:storageUnit!pickingListLine_toStorageUnitId_fkey(name)"
+      "id, jobId, pickingListId, jobOperationId, quantityPicked, quantityToPick, status, toStorageUnitId, item(readableId, name, unitOfMeasureCode, itemTrackingType), pickingList(pickingListId, status), jobOperation(order, process:process(name), workCenter:workCenter(name)), toStorageUnit:storageUnit!pickingListLine_toStorageUnitId_fkey(name)"
     )
     .eq("id", args.pickingListLineId)
     .eq("companyId", args.companyId)
@@ -66,6 +68,7 @@ export async function getPickLabel(
   if (
     !line ||
     line.status === "Cancelled" ||
+    line.pickingList?.status === "Cancelled" ||
     line.quantityPicked <= 0 ||
     !line.item?.readableId
   ) {

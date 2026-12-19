@@ -73,7 +73,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
   if (!label.data) {
     return new Response(
-      "No pick label: the picking list line was not found, is cancelled, or has nothing picked.",
+      "No pick label: the picking list line is missing, cancelled, on a cancelled list, has nothing picked, or its job or item can't be read.",
       { status: 404 }
     );
   }

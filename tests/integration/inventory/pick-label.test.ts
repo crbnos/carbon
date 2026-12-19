@@ -40,7 +40,8 @@ import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, describe, vi } from "vitest";
 import {
   pickPickingListLineChecked,
-  pickPickingListLineEntity
+  pickPickingListLineEntity,
+  setPickingListStatus
 } from "~/modules/inventory/inventory.server";
 import { cancelOpenPickingListsForJob } from "~/modules/inventory/inventory.service";
 import { setJobOperationStatus } from "~/modules/production/production.server";
@@ -320,6 +321,34 @@ describe("getPickLabel", () => {
     // In its own company the same line has a label.
     const own = await labelOf(client, otherCompany, theirs);
     expect(own.data?.pickingListLineId).toBe(theirs.pickingListLineId);
+  });
+
+  // Cancelling a list at its header leaves its lines' statuses as they were:
+  // the list's status is what says the bag is no longer wanted.
+  test("a picked line has no label once its picking list is cancelled", async ({
+    as,
+    client,
+    company
+  }) => {
+    const line = await pickingLine(company);
+    await pick(as.system(), line, 2);
+    unwrap(
+      await setPickingListStatus(as.system(), {
+        pickingListId: line.pickingListId,
+        status: "Cancelled"
+      })
+    );
+    const row = await company.db
+      .selectFrom("pickingListLine")
+      .select("status")
+      .where("id", "=", line.pickingListLineId)
+      .executeTakeFirstOrThrow();
+    expect(row.status).toBe("Picked");
+
+    expect(await labelOf(client, company, line)).toEqual({
+      data: null,
+      error: null
+    });
   });
 });
 
