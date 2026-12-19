@@ -8607,6 +8607,9 @@ msgstr "Konta operatora konsoli nie mogą zatwierdzać: {consoleOperatorNames}"
 msgid "Console Operator Created"
 msgstr "Operator konsoli utworzony"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "Budowa w toku"
 

@@ -8607,6 +8607,9 @@ msgstr "कंसोल ऑपरेटर खाते अनुमोदित
 msgid "Console Operator Created"
 msgstr "कंसोल ऑपरेटर बनाया गया"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "निर्माण प्रगति में"
 

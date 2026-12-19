@@ -8607,6 +8607,9 @@ msgstr "Contas de operador de console não podem aprovar: {consoleOperatorNames}
 msgid "Console Operator Created"
 msgstr "Operador de console criado"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "Construção em Andamento"
 

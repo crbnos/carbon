@@ -8607,6 +8607,9 @@ msgstr "控制台操作员账户无法审批：{consoleOperatorNames}"
 msgid "Console Operator Created"
 msgstr "控制台操作员已创建"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "在建工程"
 

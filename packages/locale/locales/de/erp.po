@@ -8607,6 +8607,9 @@ msgstr "Konsolenbediener-Konten können nicht genehmigen: {consoleOperatorNames}
 msgid "Console Operator Created"
 msgstr "Konsolenbediener erstellt"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "Anlagen im Bau"
 

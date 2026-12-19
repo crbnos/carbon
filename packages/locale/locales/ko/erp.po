@@ -8607,6 +8607,9 @@ msgstr "콘솔 작업자 계정은 승인할 수 없습니다: {consoleOperatorN
 msgid "Console Operator Created"
 msgstr "콘솔 작업자가 생성되었습니다"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "진행 중인 건설"
 

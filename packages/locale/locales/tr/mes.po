@@ -2909,6 +2909,9 @@ msgstr "{substitutedFrom} yerine toplama, iş emrindeki stok kartı"
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "{substitutedFrom} yerine toplama, iş emrindeki stok kartı, {substitutedAssemblies} montaj için"
 
+msgid "PIN"
+msgstr ""
+
 msgid "Pin in as the station account to leave console mode."
 msgstr ""
 

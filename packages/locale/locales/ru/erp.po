@@ -8607,6 +8607,9 @@ msgstr "Учётные записи операторов консоли не м�
 msgid "Console Operator Created"
 msgstr "Оператор консоли создан"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "Активы в процессе строительства"
 

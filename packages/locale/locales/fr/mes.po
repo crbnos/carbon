@@ -2909,6 +2909,9 @@ msgstr "Prélèvement à la place de {substitutedFrom}, l'article de l'ordre de 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "Prélèvement à la place de {substitutedFrom}, l'article de l'ordre de fabrication, pour {substitutedAssemblies} assemblages"
 
+msgid "PIN"
+msgstr ""
+
 msgid "Pin in as the station account to leave console mode."
 msgstr ""
 

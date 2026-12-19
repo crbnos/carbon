@@ -2909,6 +2909,9 @@ msgstr "पिकिंग {substitutedFrom} की जगह, जॉब पर 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "पिकिंग {substitutedFrom} की जगह, जॉब पर आइटम, {substitutedAssemblies} असेंबलीज के लिए"
 
+msgid "PIN"
+msgstr ""
+
 msgid "Pin in as the station account to leave console mode."
 msgstr ""
 

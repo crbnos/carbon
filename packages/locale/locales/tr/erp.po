@@ -8607,6 +8607,9 @@ msgstr "Konsol operatörü hesapları onaylayamaz: {consoleOperatorNames}"
 msgid "Console Operator Created"
 msgstr "Konsol operatörü oluşturuldu"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "İnşaat Halinde"
 

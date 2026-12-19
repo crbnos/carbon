@@ -436,10 +436,13 @@ export function PinInOverlay({
                     onComplete={handlePinComplete}
                     disabled={changingPin}
                     autoFocus
-                    aria-labelledby={pinLabelId}
+                    // One name for both PINs; the line above says whose.
+                    aria-label={t`PIN`}
                     aria-invalid={pinError || leaveRefusal ? true : undefined}
                     aria-describedby={
-                      pinError || leaveRefusal ? pinErrorId : undefined
+                      pinError || leaveRefusal
+                        ? `${pinLabelId} ${pinErrorId}`
+                        : pinLabelId
                     }
                     containerClassName="[&_[data-slot=input-otp-slot]]:text-[0rem]"
                   >

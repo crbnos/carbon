@@ -2909,6 +2909,9 @@ msgstr "拣货替代{substitutedFrom}（工单上的物料）"
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "拣货替代{substitutedFrom}（工单上的物料），{substitutedAssemblies}个装配"
 
+msgid "PIN"
+msgstr ""
+
 msgid "Pin in as the station account to leave console mode."
 msgstr ""
 

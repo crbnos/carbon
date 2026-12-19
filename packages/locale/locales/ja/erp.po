@@ -8607,6 +8607,9 @@ msgstr "コンソールオペレーターのアカウントは承認できませ
 msgid "Console Operator Created"
 msgstr "コンソールオペレーターが作成されました"
 
+msgid "Console PIN"
+msgstr ""
+
 msgid "Construction in Progress"
 msgstr "建設中資産"
 

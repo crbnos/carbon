@@ -197,9 +197,14 @@ export default function PeopleSettingsRoute() {
                   </Trans>
                 </p>
                 <div className="flex items-center justify-center gap-3">
-                  <span className="font-mono text-3xl tracking-[0.4em]">
-                    {generatedPin}
-                  </span>
+                  <dl>
+                    <dt className="sr-only">
+                      <Trans>Console PIN</Trans>
+                    </dt>
+                    <dd className="font-mono text-3xl tracking-[0.4em]">
+                      {generatedPin}
+                    </dd>
+                  </dl>
                   <Copy text={generatedPin} />
                 </div>
                 <p className="text-xs text-muted-foreground text-center">
