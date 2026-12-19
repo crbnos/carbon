@@ -87,7 +87,10 @@ type MethodCorrectionsProps = {
   /** The normal routing, whose step results map to corrections. */
   routingOperations: RoutingResultOperation[];
   tags: BillOfProcessProps["tags"];
-} & Pick<BillOfProcessProps, "revisionStatus" | "releaseControl">;
+} & Pick<
+  BillOfProcessProps,
+  "revisionStatus" | "releaseControl" | "isDisabled" | "disabledReason"
+>;
 
 /** One step result that can suggest a correction. */
 type MappableResult = {
@@ -150,10 +153,12 @@ export default function MethodCorrections({
   routingOperations,
   tags,
   revisionStatus,
-  releaseControl
+  releaseControl,
+  isDisabled = false,
+  disabledReason
 }: MethodCorrectionsProps) {
   const { t } = useLingui();
-  const isReadOnly = !useMethodEditable(makeMethod).isEditable;
+  const isReadOnly = !useMethodEditable(makeMethod).isEditable || isDisabled;
 
   const formModal = useDisclosure();
   const [editing, setEditing] = useState<Correction | null>(null);
@@ -258,6 +263,8 @@ export default function MethodCorrections({
                 tags={tags}
                 revisionStatus={revisionStatus}
                 releaseControl={releaseControl}
+                isDisabled={isDisabled}
+                disabledReason={disabledReason}
               />
               <BillOfMaterial
                 key={`correction-bom:${correction.id}`}
@@ -272,6 +279,8 @@ export default function MethodCorrections({
                 )}
                 revisionStatus={revisionStatus}
                 releaseControl={releaseControl}
+                isDisabled={isDisabled}
+                disabledReason={disabledReason}
               />
             </VStack>
           ))}
