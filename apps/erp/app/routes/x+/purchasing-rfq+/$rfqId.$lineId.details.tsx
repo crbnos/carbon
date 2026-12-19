@@ -24,7 +24,7 @@ import {
   getPurchasingRFQ,
   getPurchasingRFQLine,
   getSupplierInteractionLineDocuments,
-  upsertPurchasingRFQLine
+  updatePurchasingRFQLine
 } from "~/modules/purchasing/purchasing.service";
 import type { PurchasingRFQ } from "~/modules/purchasing/types";
 import { PurchasingRFQLineForm } from "~/modules/purchasing/ui/PurchasingRfq";
@@ -119,7 +119,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id, ...d } = validation.data;
 
-  const updateLine = await upsertPurchasingRFQLine(client, {
+  const updateLine = await updatePurchasingRFQLine(client, {
     id: lineId,
     ...d,
     companyId,

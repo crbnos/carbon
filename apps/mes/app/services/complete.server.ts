@@ -66,7 +66,7 @@ export async function completeOperationQuantity(
     permissions: Record<string, Permission>;
   }
 ) {
-  const { client, serviceRole } = deps;
+  const { serviceRole } = deps;
   const formData = await request.formData();
   const validation = await validator(completeQuantityValidator).validate(
     formData
@@ -112,16 +112,17 @@ export async function completeOperationQuantity(
       {
         post: (input) => deps.post("issue", { companyId, userId }, input),
         finish: async (jobOperationId) => {
-          const finished = await finishJobOperation(serviceRole, {
+          const finished = await finishJobOperation(deps, {
             jobOperationId,
             userId,
             companyId
           });
-          return finished.error
-            ? floorRefusal("internal", "Failed to finish operation", {
+          if (!finished.error) return { ok: true as const, warning: null };
+          return "status" in finished && finished.status === 422
+            ? floorRefusal("rule", finished.error.message)
+            : floorRefusal("internal", "Failed to finish operation", {
                 cause: finished.error
-              })
-            : { ok: true as const, warning: null };
+              });
         },
         // At the first or last operation (autoPrintOperationLabel decides).
         printLabel: ({ trackedEntityId, operation }) =>
@@ -142,7 +143,7 @@ export async function completeOperationQuantity(
 
     if (posted.done) {
       return redirect(
-        origin ?? path.to.operations,
+        origin ?? path.to.authenticatedRoot,
         await flash(request, {
           ...success("Operation finished successfully"),
           flash: "success"
@@ -206,7 +207,9 @@ export async function completeOperationQuantity(
           })
         );
       }
-      let inserted: { id: string } | null;
+      let inserted: Awaited<
+        ReturnType<typeof insertProductionQuantityIfCurrent>
+      >;
       try {
         inserted = await insertProductionQuantityIfCurrent(
           deps.db(),
@@ -235,9 +238,18 @@ export async function completeOperationQuantity(
         });
         return data({ alreadyRecorded: true });
       }
+      if ("refused" in inserted) {
+        return data(
+          {},
+          await flash(request, {
+            ...error(null, inserted.refused),
+            flash: "error"
+          })
+        );
+      }
       recorded = [inserted];
     } else {
-      const insertProduction = await insertProductionQuantity(client, {
+      const insertProduction = await insertProductionQuantity(deps, {
         ...d,
         companyId,
         createdBy: userId
@@ -247,10 +259,12 @@ export async function completeOperationQuantity(
         return data(
           {},
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );
@@ -282,7 +296,7 @@ export async function completeOperationQuantity(
     }
 
     if (checked.willFinish) {
-      const finishOperation = await finishJobOperation(serviceRole, {
+      const finishOperation = await finishJobOperation(deps, {
         jobOperationId: operation.id,
         userId,
         companyId
@@ -292,14 +306,16 @@ export async function completeOperationQuantity(
         return data(
           {},
           await flash(request, {
-            ...error(finishOperation.error, "Failed to finish operation"),
+            ...("status" in finishOperation && finishOperation.status === 422
+              ? error(null, finishOperation.error.message)
+              : error(finishOperation.error, "Failed to finish operation")),
             flash: "error"
           })
         );
       }
 
       return redirect(
-        origin ?? path.to.operations,
+        origin ?? path.to.authenticatedRoot,
         await flash(request, {
           ...success("Operation finished successfully"),
           flash: "success"

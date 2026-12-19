@@ -14,6 +14,7 @@ const logger = getLogger("mes", "line-feed");
 /** The line feed's part card: the item and its stock at the user's location. */
 export async function loader({ request, params, context }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
+    "mes.lineFeed": "View",
     "inventory.pickingLists": "View"
   });
   const { itemId } = params;

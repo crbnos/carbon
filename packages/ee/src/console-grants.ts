@@ -16,7 +16,9 @@ export const CONSOLE_OPERATOR_GRANTS: readonly GrantInput[] = [
   { module: "Inventory", page: null, level: "Edit" },
   { module: "Quality", page: null, level: "Edit" },
   { module: "Resources", page: null, level: "View" },
-  { module: "People", page: null, level: "View" }
+  { module: "People", page: null, level: "View" },
+  // Every MES screen in the menu (access/pages/mes.ts).
+  { module: "Mes", page: null, level: "View" }
 ];
 
 /**
