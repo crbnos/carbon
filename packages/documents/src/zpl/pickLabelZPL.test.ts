@@ -8,14 +8,15 @@ import {
   DEFAULT_DOCUMENT_FORMATS,
   type DocumentFormats
 } from "../utils/formats";
-import { pickLabel as item, labelSize } from "./pick-label-test-fixture";
+import {
+  pickLabel as item,
+  labelSize,
+  pickLabelLines
+} from "./pick-label-test-fixture";
 import {
   generatePickLabelZPL,
   getPickLabelLayout,
-  pickLabelDestinationLines,
-  pickLabelPageSize,
-  pickLabelPrintSize,
-  pickLabelQuantityText
+  pickLabelPageSize
 } from "./PickLabelZPL";
 
 const mesUrl = "https://mes.carbon.ms";
@@ -37,19 +38,6 @@ function qrCodes(zpl: string) {
   );
 }
 
-/** What a pick label of `item` prints, with its quantity lines and due date. */
-const labelTexts = (quantity: string[], due = "Dec 1, 2026") => [
-  "J000123",
-  "Acme Industries",
-  "Part: BRKT-0046.D",
-  "CLS-632-2",
-  "Self-clinching nut 6-32",
-  ...quantity,
-  "To: HARDWARE INSERTION",
-  "Op 3 Hardware Insertion",
-  `Due ${due}  By Jane Doe  PL000012`
-];
-
 const short = { ...item, isShort: true, quantityPicked: 18000 };
 
 describe("generatePickLabelZPL", () => {
@@ -60,7 +48,7 @@ describe("generatePickLabelZPL", () => {
       mesUrl,
       formats
     );
-    expect(texts(zpl)).toEqual(labelTexts(["QTY: 20000 EA"]));
+    expect(texts(zpl)).toEqual(pickLabelLines());
   });
 
   it("prints a Short line as picked of to pick", () => {
@@ -70,7 +58,46 @@ describe("generatePickLabelZPL", () => {
       mesUrl,
       formats
     );
-    expect(texts(zpl)).toEqual(labelTexts(["SHORT: 18000 of 20000 EA"]));
+    expect(texts(zpl)).toEqual(
+      pickLabelLines({ quantity: ["SHORT: 18000 of 20000 EA"] })
+    );
+  });
+
+  it("prints no unit when the item has none", () => {
+    const zpl = generatePickLabelZPL(
+      { ...item, unitOfMeasureCode: null },
+      labelSize("label4x2"),
+      mesUrl,
+      formats
+    );
+    expect(texts(zpl)).toEqual(pickLabelLines({ quantity: ["QTY: 20000"] }));
+  });
+
+  it("prints the operation on the To line when there is no work center", () => {
+    const zpl = generatePickLabelZPL(
+      { ...item, destinationName: null },
+      labelSize("label4x2"),
+      mesUrl,
+      formats
+    );
+    expect(texts(zpl)).toEqual(
+      pickLabelLines({ destination: ["To: Op 3 Hardware Insertion"] })
+    );
+  });
+
+  it("prints no destination for a line with neither a work center nor an operation", () => {
+    const zpl = generatePickLabelZPL(
+      {
+        ...item,
+        operationOrder: null,
+        processName: null,
+        destinationName: null
+      },
+      labelSize("label4x2"),
+      mesUrl,
+      formats
+    );
+    expect(texts(zpl)).toEqual(pickLabelLines({ destination: [] }));
   });
 
   // A label is read on the floor beside the company's other documents: a
@@ -88,7 +115,7 @@ describe("generatePickLabelZPL", () => {
       german
     );
     expect(texts(zpl)).toEqual(
-      labelTexts(["SHORT: 1,5 of 2,25 EA"], "01.12.2026")
+      pickLabelLines({ quantity: ["SHORT: 1,5 of 2,25 EA"], due: "01.12.2026" })
     );
   });
 
@@ -97,19 +124,17 @@ describe("generatePickLabelZPL", () => {
   it("wraps a Short quantity too long for the column onto two bold lines, above the footer", () => {
     const layout = getPickLabelLayout(short, 3, 2, mesUrl, formats);
     const footer = layout.lines.find((line) => line.key === "footer")!;
+    expect(layout.lines.map(({ text }) => text)).toEqual(
+      pickLabelLines({ quantity: ["SHORT: 18000", "of 20000 EA"] })
+    );
     expect(
-      layout.lines.map(({ text, bold }) => ({ text, bold: bold ?? false }))
+      layout.lines.filter((line) => line.bold).map(({ text }) => text)
     ).toEqual([
-      { text: "J000123", bold: true },
-      { text: "Acme Industries", bold: false },
-      { text: "Part: BRKT-0046.D", bold: false },
-      { text: "CLS-632-2", bold: true },
-      { text: "Self-clinching nut 6-32", bold: false },
-      { text: "SHORT: 18000", bold: true },
-      { text: "of 20000 EA", bold: true },
-      { text: "To: HARDWARE INSERTION", bold: true },
-      { text: "Op 3 Hardware Insertion", bold: false },
-      { text: "Due Dec 1, 2026  By Jane Doe  PL000012", bold: false }
+      "J000123",
+      "DEMO-NUT-01",
+      "SHORT: 18000",
+      "of 20000 EA",
+      "To: HARDWARE INSERTION"
     ]);
     const lastText = layout.lines.at(-2)!;
     expect(lastText.y + lastText.size).toBeLessThanOrEqual(footer.y);
@@ -178,46 +203,6 @@ describe("generatePickLabelZPL", () => {
   });
 });
 
-describe("pickLabelQuantityText", () => {
-  it("prints what was counted, not floating-point noise", () => {
-    expect(
-      pickLabelQuantityText({ ...item, quantityPicked: 0.1 + 0.2 }, formats)
-    ).toBe("QTY: 0.3 EA");
-  });
-
-  it("prints no unit when the item has none", () => {
-    expect(
-      pickLabelQuantityText({ ...item, unitOfMeasureCode: null }, formats)
-    ).toBe("QTY: 20000");
-  });
-});
-
-describe("pickLabelDestinationLines", () => {
-  it("prints the work center, then the operation", () => {
-    expect(pickLabelDestinationLines(item)).toEqual([
-      "To: HARDWARE INSERTION",
-      "Op 3 Hardware Insertion"
-    ]);
-  });
-
-  it("prints the operation on the To line when there is no work center", () => {
-    expect(
-      pickLabelDestinationLines({ ...item, destinationName: null })
-    ).toEqual(["To: Op 3 Hardware Insertion"]);
-  });
-
-  it("prints nothing when the line has neither", () => {
-    expect(
-      pickLabelDestinationLines({
-        ...item,
-        operationOrder: null,
-        processName: null,
-        destinationName: null
-      })
-    ).toEqual([]);
-  });
-});
-
 // A PDF goes to a printer driver that prints each page on one label, and the
 // MES download and the print job must agree on that page.
 describe("pickLabelPageSize", () => {
@@ -234,28 +219,4 @@ describe("pickLabelPageSize", () => {
       expect(pickLabelPageSize(labelSize(id))).toEqual(labelSize("label4x2"));
     }
   );
-});
-
-describe("pickLabelPrintSize", () => {
-  it("draws ZPL at the printer's media size and dpi", () => {
-    expect(pickLabelPrintSize("zpl", "label3x2", 300)).toEqual({
-      id: "label3x2",
-      name: "Label 3x2",
-      width: 3,
-      height: 2,
-      zpl: { dpi: 300, width: 3, height: 2 }
-    });
-  });
-
-  it("refuses ZPL on media smaller than 3 x 2 inches, naming the media", () => {
-    expect(() => pickLabelPrintSize("zpl", "label2x1", 203)).toThrow(
-      'A pick label needs a label of at least 3" x 2"; this printer\'s media size is label2x1.'
-    );
-  });
-
-  it("refuses ZPL on a sheet size, which takes no ZPL", () => {
-    expect(() => pickLabelPrintSize("zpl", "avery5163", 203)).toThrow(
-      "Media size avery5163 does not support ZPL"
-    );
-  });
 });

@@ -12,7 +12,11 @@ import {
   DEFAULT_DOCUMENT_FORMATS,
   type DocumentFormats
 } from "../utils/formats";
-import { pickLabel as item, labelSize } from "../zpl/pick-label-test-fixture";
+import {
+  pickLabel as item,
+  labelSize,
+  pickLabelLines
+} from "../zpl/pick-label-test-fixture";
 import PickLabelPDF from "./PickLabelPDF";
 
 /**
@@ -61,19 +65,9 @@ async function pages(
   return result;
 }
 
-/** What a pick label of `item` prints, with its quantity lines and due date. */
-const labelLines = (quantity: string[], due = "Dec 1, 2026") => [
-  "J000123",
-  "Acme Industries",
-  "Part: BRKT-0046.D",
-  "CLS-632-2",
-  "Self-clinching nut 6-32",
-  ...quantity,
-  "To: HARDWARE INSERTION",
-  "Op 3 Hardware Insertion",
-  // The text extraction folds the footer's double spaces into one.
-  `Due ${due} By Jane Doe PL000012`
-];
+/** What a PDF page of `item` reads: the extraction folds the footer's gaps. */
+const labelLines = (quantity: string[]) =>
+  pickLabelLines({ quantity, gap: " " });
 
 const short = { ...item, isShort: true, quantityPicked: 18000 };
 
@@ -102,7 +96,7 @@ describe("PickLabelPDF", () => {
     const [printed] = await pages([item], labelSize("label4x2"));
     expect(printed!.bold).toEqual([
       "J000123",
-      "CLS-632-2",
+      "DEMO-NUT-01",
       "QTY: 20000 EA",
       "To: HARDWARE INSERTION"
     ]);

@@ -6,8 +6,7 @@ import type { PickLabel } from "@carbon/database/pick-labels";
 import {
   DEFAULT_LABEL_DPI,
   type LabelSize,
-  labelSizes,
-  withLabelDpi
+  labelSizes
 } from "@carbon/utils/labels";
 import {
   type DocumentFormats,
@@ -27,39 +26,14 @@ import { zplFieldData } from "./utils";
 export const canHoldPickLabel = isAtLeast3x2;
 
 /**
- * The page a PDF prints one pick label on: the label's own size when it is a
- * single label that holds one, else 4" x 2". The MES download and the print
- * job both choose it here.
+ * The page a PDF prints one pick label on: the label's own size when it holds
+ * one, else 4" x 2". The MES download and the print job both choose it here.
  */
 export function pickLabelPageSize(size: LabelSize | undefined): LabelSize {
-  if (size && !size.rows && canHoldPickLabel(size)) return size;
+  if (size && canHoldPickLabel(size)) return size;
   const fallback = labelSizes.find((s) => s.id === "label4x2");
   if (!fallback) throw new Error("Missing label size label4x2");
   return fallback;
-}
-
-/**
- * The size a printer draws one pick label at: its media at its dpi for ZPL,
- * else the PDF page `pickLabelPageSize` chooses.
- *
- * @throws when a ZPL printer's media cannot hold a pick label or takes no ZPL.
- */
-export function pickLabelPrintSize(
-  format: "zpl" | "pdf",
-  mediaSizeId: string,
-  dpi: number
-): LabelSize {
-  const media = labelSizes.find((size) => size.id === mediaSizeId);
-  if (format === "pdf") return pickLabelPageSize(media);
-  if (!media || !canHoldPickLabel(media)) {
-    throw new Error(
-      `A pick label needs a label of at least 3" x 2"; this printer's media size is ${mediaSizeId}.`
-    );
-  }
-  if (!media.zpl) {
-    throw new Error(`Media size ${media.id} does not support ZPL`);
-  }
-  return withLabelDpi(media, dpi);
 }
 
 /** The QR code: the operation in the MES. None when the line has no operation. */
@@ -94,22 +68,11 @@ function pickLabelQuantityParts(
 }
 
 /**
- * `QTY: 20000 EA`, or `SHORT: 18000 of 20000 EA` for a Short line, in the
- * company's number format.
- */
-export function pickLabelQuantityText(
-  item: PickLabel,
-  formats: DocumentFormats
-): string {
-  return pickLabelQuantityParts(item, formats).join(" ");
-}
-
-/**
  * Where the bag goes: `To: HARDWARE INSERTION` (the work center, else the
  * lineside storage unit), then `Op 3 Hardware Insertion`. With no work center
  * the operation takes the `To:` line.
  */
-export function pickLabelDestinationLines(item: PickLabel): string[] {
+function pickLabelDestinationLines(item: PickLabel): string[] {
   const operation = [
     item.operationOrder != null ? `Op ${item.operationOrder}` : null,
     item.processName
@@ -146,7 +109,7 @@ function pickLabelFooterText(
 const QUANTITY_MAX_SIZE = 0.24;
 const QUANTITY_MIN_SIZE = 0.15;
 
-export type PickLabelLine = {
+type PickLabelLine = {
   key: string;
   /** Top of the line, in inches from the top of the label. */
   y: number;
@@ -156,7 +119,7 @@ export type PickLabelLine = {
   muted?: boolean;
 };
 
-export type PickLabelLayout = {
+type PickLabelLayout = {
   margin: number;
   textWidth: number;
   lines: PickLabelLine[];
@@ -169,10 +132,10 @@ export type PickLabelLayout = {
  * QR code takes the right side and the text runs down the left: the job, the
  * customer, the part, the picked item and its name, the quantity (the largest
  * line), where it goes, and a footer with the due date, the picker and the
- * picking list. Each line is cut to the column, but the quantity: it breaks
- * onto two lines rather than lose a digit. Dates and numbers print in the
- * company's `formats`. The PDF and the ZPL read the same layout, so both
- * print alike.
+ * picking list. Each line is cut to the column; the quantity first breaks
+ * onto two lines, so only a half longer than the column is cut. Dates and
+ * numbers print in the company's `formats`. The PDF and the ZPL read the same
+ * layout, so both print alike.
  */
 export function getPickLabelLayout(
   item: PickLabel,
@@ -200,7 +163,7 @@ export function getPickLabelLayout(
   const textWidth = url ? codeX - columnGap - margin : width - 2 * margin;
 
   // The quantity is the largest line. When it does not fit on one line at
-  // the smallest size, it breaks into its halves rather than lose a digit.
+  // the smallest size, it breaks into its halves before anything is cut.
   const quantityParts = pickLabelQuantityParts(item, formats);
   const quantity = quantityParts.join(" ");
   const quantityFits =
