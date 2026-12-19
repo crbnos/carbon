@@ -2182,6 +2182,9 @@ msgstr "請求書の転記日を日付とする仕訳は、明細の転記済金
 msgid "A kanban creates a stock transfer"
 msgstr "かんばんが在庫転送を作成したとき"
 
+msgid "A label and a value"
+msgstr "ラベルと値"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "労務カテゴリは、その中にいる人々の原価および請求率を設定します。"
 
@@ -2836,6 +2839,12 @@ msgstr "吸収"
 msgid "Academy"
 msgstr "アカデミー"
 
+msgid "Accent"
+msgstr "アクセント"
+
+msgid "Accent text"
+msgstr "アクセントテキスト"
+
 msgid "Accept"
 msgstr "承諾"
 
@@ -3110,6 +3119,9 @@ msgstr "完了時のアクション"
 
 msgid "Action Status"
 msgstr "アクションステータス"
+
+msgid "Action Tasks"
+msgstr "アクションタスク"
 
 msgid "Action Type"
 msgstr "アクションタイプ"
@@ -3400,6 +3412,9 @@ msgstr "認証器アプリを追加"
 
 msgid "Add Back to Report"
 msgstr "レポートに戻す"
+
+msgid "Add block"
+msgstr "ブロックを追加"
 
 msgid "Add Calibration Record"
 msgstr "校正記録を追加"
@@ -3858,6 +3873,12 @@ msgstr "住所 行1"
 
 msgid "Address line2"
 msgstr "住所 行2"
+
+msgid "Addresses & Details"
+msgstr "住所と詳細"
+
+msgid "Addresses, values, item details"
+msgstr "住所、値、品目の詳細"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "資産に計上されなかった原価を追加します。例えば、記録されていない製造指図の労務と材料などです。その価値は、支出元の勘定から資産に計上されます。前年度の利益剰余金、あるいは当年度の労務費または材料費から計上されます。"
@@ -4648,6 +4669,9 @@ msgstr "今後下書きされる請求書に適用されます"
 msgid "Applies to Projects"
 msgstr "プロジェクトに適用"
 
+msgid "Applies to the whole document."
+msgstr "文書全体に適用されます。"
+
 msgid "Apply"
 msgstr "適用"
 
@@ -4718,6 +4742,9 @@ msgstr "按分"
 
 msgid "Approaching {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB cap."
 msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MBの上限に近づいています。"
+
+msgid "Approval"
+msgstr "承認"
 
 msgid "Approval Date"
 msgstr "承認日"
@@ -5900,6 +5927,9 @@ msgstr "メニューに戻る"
 msgid "Back to Missing Time"
 msgstr "不足時間に戻る"
 
+msgid "Back to templates"
+msgstr "テンプレートに戻る"
+
 msgid "Back to traceability"
 msgstr "トレーサビリティに戻る"
 
@@ -6421,8 +6451,17 @@ msgstr "ボード"
 msgid "Body"
 msgstr "本文"
 
+msgid "Body font"
+msgstr "本文フォント"
+
 msgid "Body for the email you want to send"
 msgstr "送信するメールの本文"
+
+msgid "Body section"
+msgstr "本文セクション"
+
+msgid "Body text"
+msgstr "本文テキスト"
 
 msgid "Body Type"
 msgstr "本文の種類"
@@ -6510,6 +6549,9 @@ msgstr "両方のテストが合格しました；資金なし (§41(d)(4)(H)) �
 
 msgid "Bottleneck"
 msgstr "ボトルネック"
+
+msgid "Bottom"
+msgstr "下"
 
 msgid "Branch an editable copy of this version that you can change and publish."
 msgstr "このバージョンの編集可能なコピーをブランチして、変更して公開できます。"
@@ -7195,6 +7237,12 @@ msgstr "CC メール"
 
 msgid "Ceiling"
 msgstr "上限"
+
+msgid "Center"
+msgstr "中央"
+
+msgid "Centered"
+msgstr "中央揃え"
 
 msgid "Cert Version"
 msgstr "認定バージョン"
@@ -9567,6 +9615,9 @@ msgstr "作成とスナップショット"
 msgid "Create a change notice for the new revision and open it"
 msgstr "新しいリビジョンの変更通知を作成して開く"
 
+msgid "Create a custom field"
+msgstr "カスタムフィールドを作成"
+
 msgid "Create a job"
 msgstr "ジョブを作成"
 
@@ -9596,6 +9647,9 @@ msgstr "新しい見積ID で見積を作成"
 
 msgid "Create a sales order"
 msgstr "受注を作成"
+
+msgid "Create a shared section"
+msgstr "共有セクションを作成"
 
 msgid "Create Account"
 msgstr "アカウントを作成"
@@ -9992,10 +10046,16 @@ msgstr "適用されたクレジット"
 msgid "Critical"
 msgstr "重大"
 
+msgid "Crop"
+msgstr "トリミング"
+
 #. placeholder {0}: round(c.x * 100, 0)
 #. placeholder {1}: round(c.y * 100, 0)
 msgid "Crop area: {0}% from left, {1}% from top. Arrow keys move it."
 msgstr "切り抜き範囲: 左から {0}%、上から {1}%。矢印キーで移動できます。"
+
+msgid "Crop logo"
+msgstr "ロゴをトリミング"
 
 #. placeholder {0}: round(c.width * 100, 0)
 #. placeholder {1}: round(c.height * 100, 0)
@@ -10106,6 +10166,9 @@ msgid "Custom field"
 msgstr "カスタムフィールド"
 
 msgid "Custom Field"
+msgstr "カスタムフィールド"
+
+msgid "Custom fields"
 msgstr "カスタムフィールド"
 
 msgid "Custom Fields"
@@ -11197,6 +11260,9 @@ msgstr "受注を削除"
 msgid "Delete Schedule"
 msgstr "スケジュールを削除"
 
+msgid "Delete section"
+msgstr "セクションを削除"
+
 msgid "Delete Selected"
 msgstr "選択項目を削除"
 
@@ -11858,6 +11924,9 @@ msgstr "バッチを解消"
 msgid "Dissolving {0} returns its {memberCount} operations to the schedule un-run and deletes the batch. A batch with recorded production must be completed instead."
 msgstr "{0}を解除するとその{memberCount}個の工程がスケジュールに未実行で戻され、バッチが削除されます。記録された生産があるバッチは代わりに完了させる必要があります。"
 
+msgid "Divider line"
+msgstr "区切り線"
+
 msgid "Doc-Backed"
 msgstr "文書バック"
 
@@ -12047,6 +12116,9 @@ msgstr "ドラッグハンドル"
 
 msgid "Drag steps here to build them on their own."
 msgstr "ステップをここにドラッグして個別に構築します。"
+
+msgid "Drag the box to move it, drag the bottom-right handle to resize."
+msgstr "ボックスをドラッグして移動し、右下のハンドルをドラッグしてサイズを変更します。"
 
 msgid "Drag the red waypoints in the viewer"
 msgstr "ビューアーで赤いウェイポイントをドラッグ"
@@ -12562,6 +12634,9 @@ msgstr "原価センターを編集"
 msgid "Edit Count"
 msgstr "カウントを編集"
 
+msgid "Edit crop"
+msgstr "トリミングを編集"
+
 msgid "Edit Currency"
 msgstr "通貨を編集"
 
@@ -12622,6 +12697,9 @@ msgstr "故障モードを編集"
 msgid "Edit Fixed Asset"
 msgstr "固定資産を編集"
 
+msgid "Edit footer section"
+msgstr "フッターセクションを編集"
+
 msgid "Edit Funding"
 msgstr "ファンディング編集"
 
@@ -12633,6 +12711,9 @@ msgstr "測定器タイプを編集"
 
 msgid "Edit Group"
 msgstr "グループを編集"
+
+msgid "Edit header section"
+msgstr "ヘッダーセクションを編集"
 
 msgid "Edit Holiday"
 msgstr "休日を編集"
@@ -12814,6 +12895,9 @@ msgstr "スケジュールを編集"
 
 msgid "Edit Scheduled Maintenance"
 msgstr "定期保全を編集"
+
+msgid "Edit section"
+msgstr "セクションを編集"
 
 msgid "Edit Sequence"
 msgstr "採番を編集"
@@ -13080,6 +13164,9 @@ msgstr "空 = すべてのアイテムに一致"
 
 msgid "Empty list"
 msgstr "空のリスト"
+
+msgid "Empty space"
+msgstr "空白スペース"
 
 msgid "Empty work centers"
 msgstr "作業区がありません"
@@ -14479,6 +14566,9 @@ msgstr "フィールド情報"
 msgid "Field Mapping"
 msgstr "フィールドマッピング"
 
+msgid "Field name"
+msgstr "フィールド名"
+
 msgid "Fields"
 msgstr "フィールド"
 
@@ -14845,6 +14935,9 @@ msgstr "フォント"
 msgid "Footer"
 msgstr "フッター"
 
+msgid "Footer is hidden — turn it on with the eye toggle to apply these."
+msgstr "フッターは非表示です。これらを適用するには、目のアイコンのトグルでオンにしてください。"
+
 msgid "For <0/>"
 msgstr "用<0/>"
 
@@ -14926,6 +15019,9 @@ msgstr "Form 6765 Section G"
 
 msgid "Format"
 msgstr "フォーマット"
+
+msgid "Formatted text with merge fields"
+msgstr "差し込みフィールド付きの書式設定テキスト"
 
 msgid "Formula"
 msgstr "公式"
@@ -15073,6 +15169,9 @@ msgstr "氏名"
 
 msgid "Full setup and migrations"
 msgstr "完全なセットアップとマイグレーション"
+
+msgid "Full width"
+msgstr "全幅"
 
 msgid "Full Year"
 msgstr "4桁の年"
@@ -15635,14 +15734,32 @@ msgstr "競合がある"
 msgid "Has operations that can't be scheduled"
 msgstr "スケジュール化できない工程があります"
 
+msgid "Header"
+msgstr "ヘッダー"
+
+msgid "Header layout"
+msgstr "ヘッダーのレイアウト"
+
 msgid "Headers"
 msgstr "ヘッダー"
+
+msgid "Heading"
+msgstr "見出し"
+
+msgid "Heading (optional)"
+msgstr "見出し（任意）"
 
 msgid "Heading {level}"
 msgstr "見出し {level}"
 
+msgid "Headings"
+msgstr "見出し"
+
 msgid "Healthy"
 msgstr "正常"
+
+msgid "Height (pt)"
+msgstr "高さ（pt）"
 
 msgid "Help"
 msgstr "ヘルプ"
@@ -15698,8 +15815,17 @@ msgstr "ドキュメントと活動を隠す"
 msgid "Hide drawing"
 msgstr "図面を非表示"
 
+msgid "Hide Footer"
+msgstr "フッターを非表示"
+
+msgid "Hide Header"
+msgstr "ヘッダーを非表示"
+
 msgid "Hide lines"
 msgstr "明細を非表示"
+
+msgid "Hide logo"
+msgstr "ロゴを非表示"
 
 msgid "Hide menu"
 msgstr "メニューを非表示"
@@ -16101,6 +16227,9 @@ msgstr "アイデア、提案、または問題はありますか？"
 
 msgid "Idempotency key"
 msgstr "冪等性キー"
+
+msgid "Identification"
+msgstr "識別情報"
 
 msgid "Identifier"
 msgstr "識別子"
@@ -17125,6 +17254,9 @@ msgstr "発行日"
 msgid "Issue description"
 msgstr "課題の説明"
 
+msgid "Issue Details"
+msgstr "不適合の詳細"
+
 msgid "Issue material"
 msgstr "材料を出庫"
 
@@ -17344,6 +17476,9 @@ msgstr "アイテムスコープ"
 msgid "item shelf life rules"
 msgstr "品目の保存期間ルール"
 
+msgid "Item text"
+msgstr "品目テキスト"
+
 msgid "Item Type"
 msgstr "品目タイプ"
 
@@ -17425,6 +17560,9 @@ msgstr "製造指図原価は<0/>から開始"
 
 msgid "Job cost starts when accounting is set up"
 msgstr "会計の設定時点から製造指図原価が開始"
+
+msgid "Job Details"
+msgstr "製造指図の詳細"
 
 msgid "Job ID"
 msgstr "ジョブID"
@@ -17664,6 +17802,9 @@ msgstr "キー"
 msgid "Key"
 msgstr "キー"
 
+msgid "Key-Value List"
+msgstr "キーと値のリスト"
+
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -17685,9 +17826,18 @@ msgstr "ラベル"
 msgid "Label"
 msgstr "ラベル"
 
+msgid "Label (optional)"
+msgstr "ラベル（任意）"
+
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "ラベル {0}"
+
+msgid "Label / value rows"
+msgstr "ラベル／値の行"
+
+msgid "Label printers always print the logo in black & white."
+msgstr "ラベルプリンターは、ロゴを常に白黒で印刷します。"
 
 msgid "Label size"
 msgstr "ラベルサイズ"
@@ -18315,6 +18465,9 @@ msgstr "行アイテムID"
 msgid "Line items"
 msgstr "明細行"
 
+msgid "Line Items"
+msgstr "明細"
+
 msgid "Line Non-Taxable Add-On"
 msgstr "行の非課税アドオン"
 
@@ -18347,6 +18500,9 @@ msgstr "明細タイプ"
 
 msgid "Line unpicked"
 msgstr "明細が未ピックです"
+
+msgid "Line-items header bar"
+msgstr "明細ヘッダーバー"
 
 msgid "Linear Team"
 msgstr "Linear Team"
@@ -18633,6 +18789,9 @@ msgstr "ログインするか新しいアカウントを作成してください
 
 msgid "Logo"
 msgstr "ロゴ"
+
+msgid "Logo is hidden — turn it on with the eye toggle in the list."
+msgstr "ロゴは非表示になっています。一覧の目のアイコンで表示を切り替えてください。"
 
 msgid "Logo removed successfully"
 msgstr "ロゴが正常に削除されました"
@@ -18966,6 +19125,9 @@ msgstr "管理"
 msgid "Manage authentication and sign-in requirements for your company."
 msgstr "会社の認証およびサインイン要件を管理してください。"
 
+msgid "Manage custom fields"
+msgstr "カスタムフィールドを管理"
+
 msgid "Manage how shelf life is tracked, computed, and enforced across inventory."
 msgstr "保存期間が在庫全体で追跡、計算、および適用される方法を管理します。"
 
@@ -19051,6 +19213,9 @@ msgstr "マッピング済みのデバイス"
 
 msgid "Mapped values"
 msgstr "マップされた値"
+
+msgid "Mark"
+msgstr "マーク"
 
 #. placeholder {0}: i18n._(step.gate)
 msgid "Mark \"{0}\" as passed?"
@@ -19695,6 +19860,9 @@ msgstr "あなたに支払われるべき金額"
 
 msgid "Money you owe"
 msgstr "あなたが負っている金額"
+
+msgid "Mono"
+msgstr "モノスペース"
 
 msgid "Month"
 msgstr "月"
@@ -20541,6 +20709,9 @@ msgstr "新規受注明細"
 msgid "New Scheduled Maintenance"
 msgstr "新規定期保全"
 
+msgid "New section"
+msgstr "新しいセクション"
+
 msgid "New Serial Number"
 msgstr "新しいシリアル番号"
 
@@ -20549,6 +20720,9 @@ msgstr "新規サービス"
 
 msgid "New Service Job"
 msgstr "新規サービス製造指図"
+
+msgid "New shared section"
+msgstr "新しい共有セクション"
 
 msgid "New Shift"
 msgstr "新しいシフト"
@@ -20984,6 +21158,9 @@ msgstr "会社が見つかりません"
 
 msgid "No companies match \"{query}\""
 msgstr "「{query}」に一致する会社がありません"
+
+msgid "No company logo set — upload one in company settings to crop it."
+msgstr "会社のロゴが設定されていません。トリミングするには、会社設定でロゴをアップロードしてください。"
 
 msgid "No completed jobs within range"
 msgstr "範囲内に完了した製造指図がありません"
@@ -21720,6 +21897,9 @@ msgstr "サービス製造指図が見つかりません"
 
 msgid "No services yet. Add the services this contract bills."
 msgstr "まだサービスがありません。このプラクティスの外注サービスを追加します。"
+
+msgid "No shared sections yet."
+msgstr "共有セクションはまだありません。"
 
 msgid "No shifts configured — assuming Mon–Fri, 8h days"
 msgstr "シフトが構成されていません — 月～金、8時間営業を想定"
@@ -22787,6 +22967,9 @@ msgstr "申し訳ございません。アクセスしようとしているリン
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "申し訳ございません。アクセスしようとしているリンクは無効です。"
 
+msgid "Opacity (%)"
+msgstr "不透明度（%）"
+
 msgid "Open"
 msgstr "開く"
 
@@ -22978,6 +23161,9 @@ msgstr "オープン受注"
 
 msgid "Open Scheduled"
 msgstr "スケジュール済みを開く"
+
+msgid "Open section library"
+msgstr "セクションライブラリを開く"
 
 msgid "Open service job"
 msgstr "サービス製造指図を開く"
@@ -23549,6 +23735,24 @@ msgstr "ページ"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "ページ {pdfViewPage} / {documentPageCount}"
+
+msgid "Page 1"
+msgstr "ページ 1"
+
+msgid "Page 1 of 3"
+msgstr "3 ページ中 1 ページ目"
+
+msgid "Page break"
+msgstr "改ページ"
+
+msgid "Page footer"
+msgstr "ページフッター"
+
+msgid "Page header"
+msgstr "ページヘッダー"
+
+msgid "Page numbers"
+msgstr "ページ番号"
 
 msgid "Paid"
 msgstr "支払済"
@@ -24936,6 +25140,9 @@ msgstr "{0}個のラベルを印刷"
 msgid "Print batch list"
 msgstr "バッチリストを印刷"
 
+msgid "Print in black & white"
+msgstr "白黒で印刷"
+
 msgid "Print job deleted"
 msgstr "印刷ジョブが削除されました"
 
@@ -24967,6 +25174,9 @@ msgstr "製造指図の最終工程が完了したら、その品目のシリア
 
 msgid "Print travelers at the pick"
 msgstr "ピッキング時に現品票を印刷"
+
+msgid "Printed before the value, e.g. “{printedName}: …”."
+msgstr "値の前に印刷されます。例: “{printedName}: …”。"
 
 msgid "Printed on every invoice"
 msgstr "すべての請求書に印刷されます"
@@ -25003,6 +25213,9 @@ msgstr "印刷内容"
 
 msgid "Prints each document's own notes. The preview shows sample notes. Edit them on the document itself."
 msgstr "各書類自身のメモを印刷します。プレビューにはサンプルのメモが表示されます。メモは書類本体で編集してください。"
+
+msgid "Prints once the order is approved."
+msgstr "注文が承認されると印刷されます。"
 
 msgid "Priorities"
 msgstr "優先度"
@@ -26661,6 +26874,12 @@ msgstr "登録済"
 msgid "Registration failed"
 msgstr "登録に失敗しました"
 
+msgid "Registration line"
+msgstr "登録情報の行"
+
+msgid "Registration number"
+msgstr "登録番号"
+
 msgid "Registration Number"
 msgstr "登録番号"
 
@@ -27374,6 +27593,9 @@ msgstr "承認を依頼"
 msgid "Request date"
 msgstr "リクエスト日付"
 
+msgid "Request for Quote"
+msgstr "見積依頼"
+
 msgid "Request Force Delete"
 msgstr "リクエストの強制削除"
 
@@ -27476,6 +27698,9 @@ msgstr "二要素認証が必要です"
 
 msgid "Required"
 msgstr "必須"
+
+msgid "Required — always shown"
+msgstr "必須（常に表示）"
 
 msgid "Required Action"
 msgstr "必須アクション"
@@ -27889,6 +28114,9 @@ msgstr "返品"
 msgid "Returns:"
 msgstr "返す:"
 
+msgid "Reusable rich-text blocks referenced across your documents. Edit once — every document updates."
+msgstr "複数の文書で参照できる再利用可能なリッチテキストブロックです。一度編集すると、すべての文書に反映されます。"
+
 msgid "Rev {revision}"
 msgstr "Rev {revision}"
 
@@ -28108,6 +28336,9 @@ msgstr "レビュー者"
 msgid "Reviewer"
 msgstr "レビュー担当者"
 
+msgid "Reviewers"
+msgstr "レビュー担当者"
+
 msgid "Revision"
 msgstr "リビジョン"
 
@@ -28173,6 +28404,9 @@ msgid "RFQs"
 msgstr "RFQ"
 
 msgid "Rich text"
+msgstr "リッチテキスト"
+
+msgid "Rich Text"
 msgstr "リッチテキスト"
 
 msgid "Ride Carbon dimensions along on pushed journals. Each slot maps one Carbon dimension to one provider analytics target; the value mapping below pairs individual dimension values with provider options."
@@ -28632,6 +28866,9 @@ msgstr "サンドボックス"
 
 msgid "Sandbox Recipients"
 msgstr "サンドボックスの受信者"
+
+msgid "Sans"
+msgstr "サンセリフ"
 
 msgid "Satisfied by"
 msgstr "～により満たされる"
@@ -29188,6 +29425,9 @@ msgstr "セクション E ライン 38、役員給与 QRE：{0}"
 
 msgid "Section saved"
 msgstr "セクションが保存されました"
+
+msgid "Section titles (BILL TO, NOTES…)"
+msgstr "セクションのタイトル（BILL TO、NOTES…）"
 
 msgid "Secure your account with 2FA"
 msgstr "2FAでアカウントを保護"
@@ -29801,6 +30041,9 @@ msgstr "{partNumber} のシリアル番号"
 msgid "Series"
 msgstr "シリーズ"
 
+msgid "Serif"
+msgstr "セリフ"
+
 msgid "service"
 msgstr "サービス"
 
@@ -29965,6 +30208,9 @@ msgstr "会計年度を設定してください。"
 msgid "Set the job's bill rate first."
 msgstr "まず製造指図の請求単価を設定してください。"
 
+msgid "Set the logo from the Logo item under Header."
+msgstr "ヘッダーの「ロゴ」項目でロゴを設定してください。"
+
 msgid "Set the Migration Clearing account to an active Equity account that is not a group."
 msgstr "マイグレーション清算勘定科目をグループではない有効な純資産勘定科目に設定してください。"
 
@@ -30112,8 +30358,14 @@ msgstr "共有"
 msgid "Shared channel"
 msgstr "共有チャネル"
 
+msgid "Shared Section"
+msgstr "共有セクション"
+
 msgid "Shared Section (deleted)"
 msgstr "共有セクション（削除済み）"
+
+msgid "Shared sections"
+msgstr "共有セクション"
 
 msgid "Shared Sections"
 msgstr "共有セクション"
@@ -30441,6 +30693,9 @@ msgstr "ブロックを表示"
 msgid "Show calculation"
 msgstr "計算を表示"
 
+msgid "Show company address"
+msgstr "会社の住所を表示"
+
 msgid "Show customer IDs"
 msgstr "得意先IDを表示"
 
@@ -30449,6 +30704,12 @@ msgstr "詳細を表示"
 
 msgid "Show details for {lineName}"
 msgstr "{lineName} の詳細を表示"
+
+msgid "Show document number"
+msgstr "文書番号を表示"
+
+msgid "Show document title"
+msgstr "文書のタイトルを表示"
 
 msgid "Show documents and activity"
 msgstr "ドキュメントとアクティビティを表示"
@@ -30462,6 +30723,12 @@ msgstr "期間を表示"
 msgid "Show fewer"
 msgstr "表示を減らす"
 
+msgid "Show Footer"
+msgstr "フッターを表示"
+
+msgid "Show Header"
+msgstr "ヘッダーを表示"
+
 msgid "Show item IDs on lines"
 msgstr "明細に品目IDを表示"
 
@@ -30470,6 +30737,9 @@ msgstr "キーボードショートカットを表示"
 
 msgid "Show lines"
 msgstr "明細を表示"
+
+msgid "Show logo"
+msgstr "ロゴを表示"
 
 msgid "Show menu"
 msgstr "メニューを表示"
@@ -30498,6 +30768,9 @@ msgstr "QRコードを表示"
 msgid "Show raw"
 msgstr "生データを表示"
 
+msgid "Show signature"
+msgstr "署名を表示"
+
 msgid "Show summary"
 msgstr "概要を表示"
 
@@ -30515,6 +30788,9 @@ msgstr "このエントリーの変更を表示"
 
 msgid "Show the items on {label}"
 msgstr "{label}の品目を表示"
+
+msgid "Show thumbnails"
+msgstr "サムネイルを表示"
 
 msgid "Show trailing zeros"
 msgstr "末尾のゼロを表示"
@@ -30563,6 +30839,15 @@ msgstr "生成されたPDFの各ページの背景に薄く表示されます"
 
 msgid "Shown at the bottom of every page."
 msgstr "各ページの下部に表示されます。"
+
+msgid "Shown in the header of every document."
+msgstr "すべての文書のヘッダーに表示されます。"
+
+msgid "Shown on {registrationDocuments} documents."
+msgstr "{registrationDocuments} 件の文書に表示されます。"
+
+msgid "Shown on the tax row, e.g. \"VAT 15%\"."
+msgstr "税の行に表示されます。例: 「VAT 15%」"
 
 msgid "Shown to the customer on the invoice"
 msgstr "請求書で顧客に表示されます"
@@ -30674,6 +30959,9 @@ msgstr "サイト、拠点、作業区、ユーザー、仕入先、および会
 
 msgid "Size"
 msgstr "サイズ"
+
+msgid "Size (% of width)"
+msgstr "サイズ（幅に対する%）"
 
 msgid "Sizes"
 msgstr "サイズ"
@@ -30823,9 +31111,6 @@ msgstr "何かがうまくいきませんでした"
 msgid "Something went wrong. Please try again."
 msgstr "何か問題が発生しました。もう一度お試しください。"
 
-msgid "Soon"
-msgstr "もうすぐ"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "すべての材料で最も早い使用期限が完成品を決定します。"
 
@@ -30915,6 +31200,12 @@ msgstr "調達タイプ"
 
 msgid "SP Metadata URL"
 msgstr "SP メタデータURL"
+
+msgid "Space, divider, or page break"
+msgstr "スペース、区切り線、改ページ"
+
+msgid "Spacer / Divider"
+msgstr "スペーサー / 区切り線"
 
 msgid "Span"
 msgstr "スパン"
@@ -31442,6 +31733,9 @@ msgstr "StripeにはこのCarbon得意先用のカスタマーがまだありま
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "StripeにはこのCarbon得意先に対応する顧客がまだありません。転記すると、接続済みアカウント上に作成されます。"
+
+msgid "Striped rows"
+msgstr "縞模様の行"
 
 msgid "Structure"
 msgstr "構造"
@@ -32342,6 +32636,9 @@ msgstr "税務ID"
 msgid "Tax Information"
 msgstr "税務情報"
 
+msgid "Tax label"
+msgstr "税ラベル"
+
 msgid "Tax ledger"
 msgstr "税台帳"
 
@@ -32520,6 +32817,9 @@ msgstr "解約違約金"
 msgid "Terms"
 msgstr "条件"
 
+msgid "Terms & Conditions"
+msgstr "取引条件"
+
 msgid "Terms and Privacy"
 msgstr "利用規約とプライバシー"
 
@@ -32552,6 +32852,12 @@ msgstr "テキスト"
 
 msgid "Text color"
 msgstr "文字色"
+
+msgid "Text field"
+msgstr "テキストフィールド"
+
+msgid "Text on the accent bar"
+msgstr "アクセントバーのテキスト"
 
 msgid "Text size"
 msgstr "テキストサイズ"
@@ -33141,6 +33447,9 @@ msgstr "以下の行項目は価格またはリードタイムが不足してい
 msgid "The following tasks are not done yet:"
 msgstr "以下のタスクはまだ完了していません:"
 
+msgid "The footer is shared by every document."
+msgstr "フッターはすべての文書で共通です。"
+
 msgid "The forms and shapes your raw materials come in"
 msgstr "あなたの原材料が来る形態と形状"
 
@@ -33170,6 +33479,12 @@ msgstr "あなたの材料を分類するグレード"
 
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "このアカウントがロールアップされるグループアカウント。種類、クラス、および明細書の配置を決定します。"
+
+msgid "The header is shared by every document — same logo, fields, and banner everywhere."
+msgstr "ヘッダーはすべての文書で共通です。ロゴ、項目、バナーはどこでも同じになります。"
+
+msgid "The header section isn't available yet — save the template first."
+msgstr "ヘッダーセクションはまだ利用できません。先にテンプレートを保存してください。"
 
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "この作業区の作業者労務の時間原価。ログ記録された労務時間と組み合わせて、製造指図の仕掛品に労務原価を転記します。"
@@ -35179,6 +35494,9 @@ msgstr "ツール"
 msgid "Tools"
 msgstr "ツール"
 
+msgid "Top"
+msgstr "上部"
+
 msgid "Top level"
 msgstr "トップレベル"
 
@@ -35187,6 +35505,9 @@ msgstr "ページ上部"
 
 msgid "Top-level classification (asset / liability / equity / revenue / expense); set only on root groups, inherited by children."
 msgstr "トップレベルの分類（資産/負債/純資産/売上高/費用）；ルートグループにのみ設定され、子に継承されます。"
+
+msgid "Top-right"
+msgstr "右上"
 
 msgid "Topic"
 msgstr "トピック"
@@ -35360,6 +35681,9 @@ msgstr "追跡対象の ID、シリアル番号、またはバッチ"
 msgid "Tracking"
 msgstr "追跡"
 
+msgid "Tracking Label"
+msgstr "追跡ラベル"
+
 msgid "Tracking method"
 msgstr "追跡方法"
 
@@ -35527,6 +35851,9 @@ msgstr "トリガー元"
 
 msgid "Triggers"
 msgstr "トリガー"
+
+msgid "Truncate to one line"
+msgstr "1行で省略表示"
 
 msgid "Try a different name."
 msgstr "別の名前を試してください。"
@@ -36218,6 +36545,9 @@ msgstr "アップロード"
 
 msgid "Upload a PDF first"
 msgstr "まずPDFをアップロードしてください"
+
+msgid "Upload a watermark logo in Logos to see it."
+msgstr "ロゴ一覧で透かしロゴをアップロードすると表示されます。"
 
 msgid "Upload chart"
 msgstr "勘定科目表をアップロード"
@@ -37032,6 +37362,9 @@ msgstr "見る"
 
 msgid "Watch full video"
 msgstr "フル動画を視聴"
+
+msgid "Watermark"
+msgstr "透かし"
 
 msgid "WBS code"
 msgstr "WBSコード"
@@ -37860,6 +38193,9 @@ msgstr "週"
 msgid "Won"
 msgstr "獲得"
 
+msgid "Wordmark"
+msgstr "ワードマーク"
+
 msgid "Wordmark Dark Mode"
 msgstr "ワードマーク ダークモード"
 
@@ -37979,6 +38315,9 @@ msgstr "厳密なバックフラッシュがオンの場合にのみ機能しま
 
 msgid "Worst Performing Machines"
 msgstr "最も性能が低い機械"
+
+msgid "Wrap to new lines"
+msgstr "折り返して表示"
 
 msgid "Write"
 msgstr "書く"
@@ -38297,6 +38636,9 @@ msgstr "あなたのチーム、構造、およびアクセス。"
 
 msgid "Your vendor list"
 msgstr "あなたのベンダーリスト"
+
+msgid "Your watermark logo (set in Logos), faint behind the document."
+msgstr "透かしロゴ（ロゴで設定）を文書の背面にうっすらと表示します。"
 
 msgid "yourself"
 msgstr "自分自身"

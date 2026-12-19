@@ -5,6 +5,7 @@
 import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
 import { formatOverridesSchema, knownFormats } from "../utils/formats";
+import { DOCUMENT_TEMPLATE_TYPES } from "./documents";
 
 /**
  * Tiptap document content. We keep validation loose (the editor owns the real
@@ -58,15 +59,25 @@ export const DEFAULT_HEADER_OPTIONS = {
 } as const;
 
 export const headerOptionsSchema = z.object({
-  showLogo: z.boolean().default(true),
+  showLogo: z.boolean().default(DEFAULT_HEADER_OPTIONS.showLogo),
   /** Which company logo to use: full logo (`mark`) or the square `icon`. */
-  logoVariant: z.enum(["mark", "icon"]).default("mark"),
-  logoHeight: z.number().min(16).max(120).default(50),
+  logoVariant: z
+    .enum(["mark", "icon"])
+    .default(DEFAULT_HEADER_OPTIONS.logoVariant),
+  logoHeight: z
+    .number()
+    .min(16)
+    .max(120)
+    .default(DEFAULT_HEADER_OPTIONS.logoHeight),
   /** Optional crop applied before rendering (PDF clip box). */
   logoCrop: cropSchema.optional(),
-  showCompanyDetails: z.boolean().default(true),
-  showDocumentTitle: z.boolean().default(true),
-  showDocumentId: z.boolean().default(true)
+  showCompanyDetails: z
+    .boolean()
+    .default(DEFAULT_HEADER_OPTIONS.showCompanyDetails),
+  showDocumentTitle: z
+    .boolean()
+    .default(DEFAULT_HEADER_OPTIONS.showDocumentTitle),
+  showDocumentId: z.boolean().default(DEFAULT_HEADER_OPTIONS.showDocumentId)
 });
 
 /** The header parts one document may show or hide (`documentEdit.settings.headerOptions`). */
@@ -86,12 +97,18 @@ export const DEFAULT_LINE_ITEMS_OPTIONS = {
 } as const;
 
 const lineItemsOptionsSchema = z.object({
-  showThumbnails: z.boolean().default(true),
-  zebra: z.boolean().default(true),
+  showThumbnails: z
+    .boolean()
+    .default(DEFAULT_LINE_ITEMS_OPTIONS.showThumbnails),
+  zebra: z.boolean().default(DEFAULT_LINE_ITEMS_OPTIONS.zebra),
   /** How the item title/description behave: wrap to new lines or truncate. */
-  textOverflow: z.enum(["wrap", "truncate"]).default("truncate"),
+  textOverflow: z
+    .enum(["wrap", "truncate"])
+    .default(DEFAULT_LINE_ITEMS_OPTIONS.textOverflow),
   /** Purchase orders only: print the supplier's part number under each line. */
-  showSupplierPartId: z.boolean().default(true)
+  showSupplierPartId: z
+    .boolean()
+    .default(DEFAULT_LINE_ITEMS_OPTIONS.showSupplierPartId)
 });
 
 /** Per-block options for the Summary totals. */
@@ -100,7 +117,7 @@ export const DEFAULT_SUMMARY_OPTIONS = {
 } as const;
 
 const summaryOptionsSchema = z.object({
-  taxLabel: z.string().default("Taxes")
+  taxLabel: z.string().default(DEFAULT_SUMMARY_OPTIONS.taxLabel)
 });
 
 const headerBlock = z.object({
@@ -336,12 +353,16 @@ export const DEFAULT_FOOTER_OPTIONS = {
 /** Registration-line config carried by a footer section. */
 export const footerOptionsSchema = z.object({
   /** Show the "{company} is registered in {country}" line. */
-  showRegistrationLine: z.boolean().default(true),
+  showRegistrationLine: z
+    .boolean()
+    .default(DEFAULT_FOOTER_OPTIONS.showRegistrationLine),
   /**
    * Free-text registration number appended as "Company Registration Number
    * {value}". Supports `{token}` merge fields (e.g. `{company.taxId}`).
    */
-  registrationNumber: z.string().default(DEFAULT_REGISTRATION_NUMBER)
+  registrationNumber: z
+    .string()
+    .default(DEFAULT_FOOTER_OPTIONS.registrationNumber)
 });
 
 /**
@@ -388,17 +409,17 @@ export const themeSchema = z.object({
  * rest are bundled (see pdf/fonts.ts).
  */
 export const DOCUMENT_FONTS = [
-  { value: "Inter", label: "Inter", kind: "Sans" },
-  { value: "Helvetica", label: "Helvetica", kind: "Sans" },
-  { value: "Times-Roman", label: "Times", kind: "Serif" },
-  { value: "Courier", label: "Courier", kind: "Mono" },
-  { value: "Roboto", label: "Roboto", kind: "Sans" },
-  { value: "Open Sans", label: "Open Sans", kind: "Sans" },
-  { value: "Lato", label: "Lato", kind: "Sans" },
-  { value: "Montserrat", label: "Montserrat", kind: "Sans" },
-  { value: "Merriweather", label: "Merriweather", kind: "Serif" },
-  { value: "Playfair Display", label: "Playfair Display", kind: "Serif" },
-  { value: "Lora", label: "Lora", kind: "Serif" }
+  { value: "Inter", label: "Inter", style: "Sans" },
+  { value: "Helvetica", label: "Helvetica", style: "Sans" },
+  { value: "Times-Roman", label: "Times", style: "Serif" },
+  { value: "Courier", label: "Courier", style: "Mono" },
+  { value: "Roboto", label: "Roboto", style: "Sans" },
+  { value: "Open Sans", label: "Open Sans", style: "Sans" },
+  { value: "Lato", label: "Lato", style: "Sans" },
+  { value: "Montserrat", label: "Montserrat", style: "Sans" },
+  { value: "Merriweather", label: "Merriweather", style: "Serif" },
+  { value: "Playfair Display", label: "Playfair Display", style: "Serif" },
+  { value: "Lora", label: "Lora", style: "Serif" }
 ] as const;
 
 export type DocumentFont = (typeof DOCUMENT_FONTS)[number]["value"];
@@ -423,29 +444,28 @@ export type ValueEdits = z.infer<typeof valueEditsSchema>;
 
 export const documentSettingsSchema = z.object({
   fontFamily: z
-    .enum([
-      "Inter",
-      "Helvetica",
-      "Times-Roman",
-      "Courier",
-      "Roboto",
-      "Open Sans",
-      "Lato",
-      "Montserrat",
-      "Merriweather",
-      "Playfair Display",
-      "Lora"
-    ])
-    .default("Inter"),
-  showPageNumbers: z.boolean().default(true),
+    .enum(
+      DOCUMENT_FONTS.map((font) => font.value) as [
+        DocumentFont,
+        ...DocumentFont[]
+      ]
+    )
+    .default(DEFAULT_DOCUMENT_SETTINGS.fontFamily),
+  showPageNumbers: z
+    .boolean()
+    .default(DEFAULT_DOCUMENT_SETTINGS.showPageNumbers),
   /** "pageOfTotal" → "Page 1 of 3"; "page" → "Page 1". */
-  pageNumberFormat: z.enum(["pageOfTotal", "page"]).default("pageOfTotal"),
+  pageNumberFormat: z
+    .enum(["pageOfTotal", "page"])
+    .default(DEFAULT_DOCUMENT_SETTINGS.pageNumberFormat),
   /**
    * Legacy per-template toggle for the footer registration line. The footer
    * section's config (`sectionConfigSchema.showRegistrationLine`) takes
    * precedence when set — edit it via the footer section modal.
    */
-  showRegistrationLine: z.boolean().default(true),
+  showRegistrationLine: z
+    .boolean()
+    .default(DEFAULT_DOCUMENT_SETTINGS.showRegistrationLine),
   /** Changed texts that belong to the whole document (title, footer words). */
   text: z.record(z.string(), z.string()).optional(),
   /** Hidden columns of tables outside any block (job traveler materials). */
@@ -457,22 +477,8 @@ export const documentSettingsSchema = z.object({
   headerOptions: headerPartsSchema.optional()
 });
 
-/** Document types that support a customizable template. Widen as docs ship. */
-export const documentTemplateTypeSchema = z.enum([
-  "salesInvoice",
-  "salesOrder",
-  "salesReturnOrder",
-  "purchaseOrder",
-  "purchaseReturnOrder",
-  "purchasingRfq",
-  "quote",
-  "packingSlip",
-  "stockTransfer",
-  "jobTraveler",
-  "productionRecord",
-  "issue",
-  "trackingLabel"
-]);
+/** Document types that support a customizable template: one per `DOCUMENT_DEFINITIONS` entry. */
+export const documentTemplateTypeSchema = z.enum(DOCUMENT_TEMPLATE_TYPES);
 
 /**
  * Doc types whose PDFs render the footer registration line (via
