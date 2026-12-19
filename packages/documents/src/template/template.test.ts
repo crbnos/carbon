@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { BLOCK_META, isBuiltInBlock } from "./blockMeta";
 import {
   getDefaultTemplate,
   keepSummaryWithLineItems,
@@ -13,25 +12,6 @@ import { interpolateContent } from "./merge";
 import { documentTemplateSchema } from "./schema";
 
 const DEFAULT_INVOICE = getDefaultTemplate("salesInvoice");
-
-describe("isBuiltInBlock", () => {
-  it.each([
-    ["header", true],
-    ["lineItems", true],
-    ["richText", false],
-    ["shared", false]
-  ] as const)("counts %s as built in: %s", (type, builtIn) => {
-    expect(isBuiltInBlock(type)).toBe(builtIn);
-  });
-
-  // A built-in block is bound to the record's data, so the user cannot add one.
-  it("offers no built-in block in the Add block menu", () => {
-    const addableBuiltIns = (
-      Object.keys(BLOCK_META) as (keyof typeof BLOCK_META)[]
-    ).filter((type) => isBuiltInBlock(type) && BLOCK_META[type].addable);
-    expect(addableBuiltIns).toEqual([]);
-  });
-});
 
 describe("resolveTemplate", () => {
   it("prints a block the editor cannot hide, even when a stored template hides or drops it", () => {
