@@ -279,7 +279,9 @@ export default function PickingExecutionRoute() {
                 lineNumbers={lineNumbers}
                 status={index === 0 ? pickingList.status : undefined}
                 pickingListId={pickingList.id}
+                locationId={pickingList.locationId ?? undefined}
                 isLocked={isLocked}
+                isListCancelled={pickingList.status === "Cancelled"}
                 recommendations={recommendations}
                 registerPicker={registerPicker}
               />
@@ -541,7 +543,9 @@ function PickingKitCard({
   lineNumbers,
   status,
   pickingListId,
+  locationId,
   isLocked,
+  isListCancelled,
   recommendations,
   registerPicker
 }: {
@@ -550,7 +554,9 @@ function PickingKitCard({
   /** Phones: the list status, shown in the first kit's header row. */
   status?: ComponentProps<typeof PickingListStatus>["status"];
   pickingListId: string;
+  locationId: string | undefined;
   isLocked: boolean;
+  isListCancelled: boolean;
   recommendations: RecommendationsPromise;
   registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
@@ -598,8 +604,10 @@ function PickingKitCard({
               line={line}
               lineNumber={lineNumbers.get(line.id)}
               pickingListId={pickingListId}
+              locationId={locationId}
               isLast={index === kit.lines.length - 1}
               isLocked={isLocked}
+              isListCancelled={isListCancelled}
               recommendations={recommendations}
               registerPicker={registerPicker}
             />
@@ -614,16 +622,21 @@ function PickLineItem({
   line,
   lineNumber,
   pickingListId,
+  locationId,
   isLast,
   isLocked,
+  isListCancelled,
   recommendations,
   registerPicker
 }: {
   line: Line;
   lineNumber?: number;
   pickingListId: string;
+  locationId: string | undefined;
   isLast: boolean;
   isLocked: boolean;
+  /** A list cancelled at its header keeps its lines' statuses. */
+  isListCancelled: boolean;
   recommendations: RecommendationsPromise;
   registerPicker: (lineId: string, open: (() => void) | null) => void;
 }) {
@@ -974,6 +987,22 @@ function PickLineItem({
           </HStack>
         )}
         <div className="hidden sm:block">{quantityBadge}</div>
+        {quantityPicked > 0 && !isCancelled && !isListCancelled && (
+          // Before the line's actions: the primary action stays the last
+          // button, which the refocus after a pick relies on.
+          <PrintButton
+            sourceDocument="PickingListLine"
+            sourceDocumentId={line.id}
+            locationId={locationId}
+            context="inventory"
+            size="lg"
+            isIcon
+            fileRoutes={{
+              pdf: path.to.file.pickingListLineLabelPdf,
+              zpl: path.to.file.pickingListLineLabelZpl
+            }}
+          />
+        )}
         {isLocked ? (
           isCancelled ? (
             <Badge variant="red">

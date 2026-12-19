@@ -7,7 +7,6 @@ import { Document, Image, Page, Text, View } from "@react-pdf/renderer";
 import { createTw } from "react-pdf-tailwind";
 import { generateQRCode } from "../qr/qr-code";
 import {
-  fitKanbanLabelText,
   getKanbanLabelLayout,
   KANBAN_LABEL_COLORS,
   type KanbanLabelAction,
@@ -17,6 +16,7 @@ import {
   kanbanLabelStorageText,
   wrapKanbanLabelText
 } from "../zpl/KanbanLabelZPL";
+import { fitLabelText } from "../zpl/label-fit";
 import Footer from "./components/Footer";
 
 /** A card, with its own action when one PDF mixes Create, Start and Complete. */
@@ -352,7 +352,7 @@ const ThermalKanbanLabels = ({
               color: style.color
             }}
           >
-            {fitKanbanLabelText(value, layout.textWidth, size)}
+            {fitLabelText(value, layout.textWidth, size)}
           </Text>
         );
 

@@ -4,7 +4,11 @@ Printing: which printer a document goes to, the print job queue's types and read
 
 ## The rules are the test titles
 
-This package has no tests. `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. Nothing covers routing, the cache or delivery.
+```bash
+cd packages/printing && pnpm exec vitest list
+```
+
+- Only the pick label's print permission has a test here (`src/registry.test.ts`). `tests/integration/settings/settings-operations.test.ts` covers the printer settings operations. Nothing covers routing, the cache or delivery.
 
 ## Rules no test proves yet
 

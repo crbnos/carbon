@@ -3,12 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 // This module is .tsx because the built-in renderers render React PDF
-// components (ProductLabelPDF, StorageUnitLabelPDF, KanbanLabelPDF).
+// components (ProductLabelPDF, StorageUnitLabelPDF, KanbanLabelPDF,
+// PickLabelPDF).
 
 import type { Database } from "@carbon/database";
+import type { PickLabel } from "@carbon/database/pick-labels";
 import { resolveLabelLogo } from "@carbon/documents/labels";
 import {
   KanbanLabelPDF,
+  PickLabelPDF,
   ProductLabelPDF,
   StorageUnitLabelPDF
 } from "@carbon/documents/pdf";
@@ -16,13 +19,17 @@ import { toDocumentTemplate } from "@carbon/documents/template";
 import {
   canHoldKanbanLabel,
   generateKanbanLabelZPL,
+  generatePickLabelZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL,
-  type KanbanLabelItem
+  isAtLeast3x2,
+  type KanbanLabelItem,
+  pickLabelPageSize
 } from "@carbon/documents/zpl";
-import { ERP_URL, SUPABASE_INTERNAL_URL } from "@carbon/env";
+import { ERP_URL, getMESUrl, SUPABASE_INTERNAL_URL } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { renderPdfToBuffer } from "@carbon/lib/document-data.server";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import {
   type PackingSlipPDFProps,
   renderPackingSlipPdf
@@ -47,6 +54,7 @@ export type GeneratedContent = {
 export type PrintableDocumentItem =
   | { type: "productLabel"; item: ProductLabelItem }
   | { type: "kanbanCard"; item: KanbanCardItem }
+  | { type: "pickLabel"; item: PickLabel }
   | { type: "storageUnitLabel"; item: StorageUnitItem }
   | { type: "packingSlip"; item: PackingSlipPDFProps }
   | { type: "salesInvoice"; item: SalesInvoicePDFProps };
@@ -114,6 +122,15 @@ export async function renderItemBuiltIn(
     }
     case "kanbanCard":
       return renderKanbanCard(
+        client,
+        companyId,
+        doc.item,
+        format,
+        mediaSizeId,
+        dpi
+      );
+    case "pickLabel":
+      return renderPickLabel(
         client,
         companyId,
         doc.item,
@@ -220,6 +237,28 @@ function requireZplCapable(mediaSize: LabelSize): void {
   }
 }
 
+/**
+ * The printer's media at its dpi, for a ZPL label that needs 3" x 2" (a kanban
+ * card, a pick label).
+ *
+ * @throws when the media size is unknown, smaller than 3" x 2", or takes no
+ * ZPL, naming the media.
+ */
+function requireZplLabelMedia(
+  labelName: string,
+  mediaSizeId: string,
+  dpi: number
+): LabelSize {
+  const mediaSize = requireMediaSize(mediaSizeId, dpi);
+  if (!isAtLeast3x2(mediaSize)) {
+    throw new Error(
+      `A ${labelName} needs a label of at least 3" x 2"; this printer's media size is ${mediaSizeId}.`
+    );
+  }
+  requireZplCapable(mediaSize);
+  return mediaSize;
+}
+
 async function renderPdfContent(
   element: ReactElement
 ): Promise<GeneratedContent> {
@@ -262,16 +301,10 @@ async function renderKanbanCard(
   };
 
   if (format === "zpl") {
-    if (!cardSize) {
-      throw new Error(
-        `A kanban card needs a label of at least 3" x 2"; this printer's media size is ${mediaSizeId}.`
-      );
-    }
-    requireZplCapable(cardSize);
     return {
       content: generateKanbanLabelZPL(
         label,
-        cardSize,
+        requireZplLabelMedia("kanban card", mediaSizeId, dpi),
         ERP_URL ?? "",
         item.action
       ),
@@ -302,6 +335,47 @@ async function renderKanbanCard(
       labels={[label]}
       action={item.action}
       labelSize={labelSize}
+    />
+  );
+}
+
+/**
+ * One pick label. ZPL needs media of 3" x 2" or more and prints at the media
+ * size; a PDF prints one label on the page `pickLabelPageSize` chooses. Dates
+ * and numbers print in the company's formats.
+ *
+ * @throws when a ZPL printer's media is unknown, smaller than 3" x 2", or
+ * takes no ZPL.
+ */
+async function renderPickLabel(
+  client: SupabaseClient<Database>,
+  companyId: string,
+  label: PickLabel,
+  format: "zpl" | "pdf",
+  mediaSizeId: string,
+  dpi: number
+): Promise<GeneratedContent> {
+  // Before the formats read: a ZPL printer with media too small fails first.
+  const zplSize =
+    format === "zpl"
+      ? requireZplLabelMedia("pick label", mediaSizeId, dpi)
+      : null;
+  const formats = await getCompanyFormats(client, companyId);
+
+  if (zplSize) {
+    return {
+      content: generatePickLabelZPL(label, zplSize, getMESUrl(), formats),
+      contentType: "zpl"
+    };
+  }
+  return renderPdfContent(
+    <PickLabelPDF
+      labels={[label]}
+      mesUrl={getMESUrl()}
+      labelSize={pickLabelPageSize(
+        labelSizes.find((s) => s.id === mediaSizeId)
+      )}
+      formats={formats}
     />
   );
 }

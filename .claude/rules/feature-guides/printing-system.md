@@ -1,6 +1,7 @@
 ---
 paths:
   - "packages/jobs/src/inngest/functions/tasks/print-job/**"
+  - "packages/database/src/pick-labels.ts"
 ---
 
 # Printing system: files outside its folder
