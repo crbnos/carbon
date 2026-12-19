@@ -14,6 +14,7 @@ import type { Database } from "@carbon/database";
 import { getPickLabel } from "@carbon/database/pick-labels";
 import { loader as pdfDownload } from "@mes/routes/file+/picking-list-line+/$id.label[.]pdf";
 import { loader as zplDownload } from "@mes/routes/file+/picking-list-line+/$id.label[.]zpl";
+import { path } from "@mes/utils/path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callersOf } from "@tests/helpers/callers";
 import {
@@ -295,10 +296,7 @@ describe("getPickLabel", () => {
       .select(["status", "quantityPicked"])
       .where("id", "=", line.pickingListLineId)
       .executeTakeFirstOrThrow();
-    expect({ ...row, quantityPicked: Number(row.quantityPicked) }).toEqual({
-      status: "Cancelled",
-      quantityPicked: 1
-    });
+    expect(row).toEqual({ status: "Cancelled", quantityPicked: 1 });
 
     expect(await labelOf(client, company, line)).toEqual({
       data: null,
@@ -435,6 +433,12 @@ describe("the picker on a pick label", () => {
 
 const PICKING = { module: "Mes", page: "mes.picking", level: "View" } as const;
 
+/** Each MES download route, with the path it is served at. */
+const DOWNLOADS = {
+  zpl: { loader: zplDownload, url: path.to.file.pickingListLineLabelZpl },
+  pdf: { loader: pdfDownload, url: path.to.file.pickingListLineLabelPdf }
+};
+
 /**
  * What an MES download route answers an employee of the company holding
  * `grants` for the line's label at `labelSize`: its response, or the
@@ -442,19 +446,20 @@ const PICKING = { module: "Mes", page: "mes.picking", level: "View" } as const;
  */
 async function download(
   company: Company,
-  route: typeof zplDownload,
+  format: keyof typeof DOWNLOADS,
   line: Line,
   labelSize: string,
   grants: Parameters<typeof employeeSession>[1] = [PICKING]
 ) {
   const { headers } = await employeeSession(company, grants);
-  const url = new URL(
-    `/file/picking-list-line/${line.pickingListLineId}/label?labelSize=${labelSize}`,
-    "http://mes.test"
+  const { loader, url } = DOWNLOADS[format];
+  const request = new Request(
+    new URL(url(line.pickingListLineId, { labelSize }), "http://mes.test"),
+    { headers }
   );
-  const response = await route({
+  const response = await loader({
     params: { id: line.pickingListLineId },
-    request: new Request(url, { headers }),
+    request,
     context: {}
   } as never).catch((thrown: unknown) => thrown);
   if (!(response instanceof Response)) throw response;
@@ -464,9 +469,9 @@ async function download(
 // The downloads refuse before they read the line: the line here is picked,
 // so a label of it exists at a size that fits.
 describe.each([
-  ["ZPL", zplDownload],
-  ["PDF", pdfDownload]
-])("the MES %s pick label download", (_, route) => {
+  ["ZPL", "zpl"],
+  ["PDF", "pdf"]
+] as const)("the MES %s pick label download", (_, format) => {
   test("sends a person without the MES Picking screen to the app's start, though they see picking lists in the ERP", async ({
     as,
     company
@@ -474,7 +479,7 @@ describe.each([
     const line = await pickingLine(company);
     await pick(as.system(), line, 2);
 
-    const response = await download(company, route, line, "label4x2", [
+    const response = await download(company, format, line, "label4x2", [
       { module: "Inventory", page: "inventory.pickingLists", level: "View" }
     ]);
     expect({
@@ -487,7 +492,9 @@ describe.each([
     const line = await pickingLine(company);
     await pick(as.system(), line, 2);
 
-    expect((await download(company, route, line, "label9x9")).status).toBe(400);
+    expect((await download(company, format, line, "label9x9")).status).toBe(
+      400
+    );
   });
 });
 
@@ -498,9 +505,28 @@ test("the MES ZPL pick label download refuses a label smaller than 3 x 2 inches"
   const line = await pickingLine(company);
   await pick(as.system(), line, 2);
 
-  expect((await download(company, zplDownload, line, "label2x1")).status).toBe(
-    400
-  );
+  expect((await download(company, "zpl", line, "label2x1")).status).toBe(400);
+});
+
+// The download dialog offers a PDF and, for a thermal size, a ZPL file: a
+// size with no ZPL belongs to the PDF route.
+test("the MES ZPL pick label download sends a size with no ZPL to the PDF download, at the same size", async ({
+  as,
+  company
+}) => {
+  const line = await pickingLine(company);
+  await pick(as.system(), line, 2);
+
+  const response = await download(company, "zpl", line, "avery5163");
+  expect({
+    status: response.status,
+    location: response.headers.get("Location")
+  }).toEqual({
+    status: 302,
+    location: path.to.file.pickingListLineLabelPdf(line.pickingListLineId, {
+      labelSize: "avery5163"
+    })
+  });
 });
 
 // The person reads the line under their own row-level security: the picking
@@ -517,7 +543,7 @@ test("the MES ZPL pick label download is the line's label, the job and the item 
   const line = await pickingLine(company);
   await pick(as.system(), line, 2);
 
-  const response = await download(company, zplDownload, line, "label4x2", [
+  const response = await download(company, "zpl", line, "label4x2", [
     ...READER
   ]);
   const body = await response.text();
@@ -537,7 +563,7 @@ test("the MES PDF pick label download opens in the browser at a thermal label's 
   const line = await pickingLine(company);
   await pick(as.system(), line, 2);
 
-  const response = await download(company, pdfDownload, line, "label3x2", [
+  const response = await download(company, "pdf", line, "label3x2", [
     ...READER
   ]);
   expect({
@@ -548,5 +574,49 @@ test("the MES PDF pick label download opens in the browser at a thermal label's 
     status: 200,
     type: "application/pdf",
     disposition: `inline; filename="pick-label-${line.pickingListLineId}.pdf"`
+  });
+});
+
+test("the MES ZPL pick label download of a line with no label answers 404", async ({
+  as,
+  company
+}) => {
+  const line = await pickingLine(company);
+  await pick(as.system(), line, 1);
+  // Cancelling the job cancels its open picking list lines, picked or not.
+  const cancelled = await cancelOpenPickingListsForJob(company.db, {
+    jobId: line.jobId,
+    companyId: company.companyId,
+    userId: USER
+  });
+  expect(cancelled.error).toBeNull();
+
+  const response = await download(company, "zpl", line, "label4x2", [
+    ...READER
+  ]);
+  expect(response.status).toBe(404);
+});
+
+// A size too small for a pick label still downloads, as one label on a
+// 4" x 2" page: 288 x 144 points.
+test("the MES PDF pick label download of a size below 3 x 2 inches is one 4 x 2 inch page", async ({
+  as,
+  company
+}) => {
+  const line = await pickingLine(company);
+  await pick(as.system(), line, 2);
+
+  const response = await download(company, "pdf", line, "label2x1", [
+    ...READER
+  ]);
+  const body = Buffer.from(await response.arrayBuffer()).toString("latin1");
+  expect({
+    status: response.status,
+    type: response.headers.get("Content-Type"),
+    pages: body.match(/\/MediaBox \[[^\]]*\]/g)
+  }).toEqual({
+    status: 200,
+    type: "application/pdf",
+    pages: ["/MediaBox [0 0 288 144]"]
   });
 });
