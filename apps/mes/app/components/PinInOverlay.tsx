@@ -40,7 +40,6 @@ import {
 } from "#/services/console-toggle";
 import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
 import { usePeople } from "#/stores";
-import { beginConsolePinChange } from "#/utils/console-pin-activity";
 import { path } from "#/utils/path";
 import { ConsoleToggleRefusalText } from "./UserNav";
 
@@ -123,62 +122,19 @@ export function PinInOverlay({
   const [leaveRefusal, setLeaveRefusal] = useState<ConsoleToggleRefusal | null>(
     null
   );
-  // Leaving is two posts: the station's pin-in, then console.toggle. One pause
-  // spans both, so other tabs reload once, when it is over; `leavePending`
-  // keeps the picker disabled in the moment between them.
-  const leaveHoldRef = useRef<(() => void) | null>(null);
-  const [leavePending, setLeavePending] = useState(false);
-  const beginLeave = useCallback(() => {
-    leaveHoldRef.current ??= beginConsolePinChange();
-    setLeavePending(true);
-  }, []);
-  const endLeave = useCallback(() => {
-    leaveHoldRef.current?.();
-    leaveHoldRef.current = null;
-    setLeavePending(false);
-  }, []);
-  useEffect(() => endLeave, [endLeave]);
   const pinLabelId = useId();
   const pinErrorId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
   useInertOutside(overlayRef);
 
-  const { action: exitFetcher, submit: submitExitAction } = useConsolePinAction(
-    {
-      // On success console mode is off and the shell drops the picker. A
-      // refusal leaves the station pinned in, which the shell shows.
-      onSuccess: (result) => {
-        endLeave();
-        if (result.refusal) setLeaveRefusal(result.refusal);
-      },
-      onError: (result) => {
-        endLeave();
-        if (result.error) setPinError(result.error);
-      }
-    }
-  );
-
-  // Leaves as the station account, now pinned in as itself: the only caller
-  // console.toggle lets leave.
-  const leaveConsoleMode = () => {
-    const formData = new FormData();
-    formData.append("consoleMode", "false");
-    submitExitAction(formData, path.to.consoleToggle);
-  };
-
   const { action: pinInFetcher, submit: submitPinInAction } =
     useConsolePinAction({
+      // Leaving succeeds by turning console mode off: the shell then drops the picker.
       onSuccess: (result) => {
-        if (!result.success) {
-          endLeave();
-        } else if (leaveHoldRef.current) {
-          leaveConsoleMode();
-        } else {
-          onDismiss?.();
-        }
+        if (result.refusal) setLeaveRefusal(result.refusal);
+        else if (result.success) onDismiss?.();
       },
       onError: (result) => {
-        endLeave();
         if (result.error) setPinError(result.error);
         setPin("");
       }
@@ -187,10 +143,7 @@ export function PinInOverlay({
     useConsolePinAction();
 
   const recentIds = useMemo(() => getRecentOperators(companyId), [companyId]);
-  const isPinning =
-    pinInFetcher.state !== "idle" ||
-    exitFetcher.state !== "idle" ||
-    leavePending;
+  const isPinning = pinInFetcher.state !== "idle";
   const changingPin = isPinning || pinOutFetcher.state !== "idle";
 
   useShortcutKeys({
@@ -206,14 +159,13 @@ export function PinInOverlay({
       formData.append("userId", person.id);
       if (pinValue) formData.append("pin", pinValue);
       if (thenLeave) {
-        beginLeave();
         formData.append(leaveAfterPinIn.name, leaveAfterPinIn.value);
       } else {
         addRecentOperator(companyId, person.id);
       }
       submitPinInAction(formData, path.to.consolePinIn);
     },
-    [companyId, submitPinInAction, beginLeave]
+    [companyId, submitPinInAction]
   );
 
   const stationUser = useMemo(
@@ -233,8 +185,8 @@ export function PinInOverlay({
   };
 
   // Leaving hands the browser to the station account, so only that account may
-  // leave (`console.toggle`): the station's PIN pins it in as itself, then it
-  // leaves. Without this a terminal with no one else to pin in is stuck here.
+  // leave: `console.pin-in` checks the station's own PIN and leaves in the same
+  // post. Without this a terminal with no one else to pin in is stuck here.
   const exitConsoleMode = () => {
     if (!sessionUserId) return;
     selectPerson(

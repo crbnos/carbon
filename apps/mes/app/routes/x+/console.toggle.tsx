@@ -4,19 +4,14 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { clearConsolePinIn } from "@carbon/auth/console-pin.server";
-import {
-  clearConsoleDevice,
-  consoleDeviceCompany,
-  setConsoleDevice,
-  updateSessionConsole
-} from "@carbon/auth/session.server";
+import { consoleDeviceCompany } from "@carbon/auth/session.server";
 import {
   isConsoleModeEnabledForCompany,
   verifyEmployeePin
 } from "@carbon/ee/console.server";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
+import { consoleModeHeaders } from "#/services/console-mode.server";
 import {
   type ConsoleToggleRefusal,
   consoleToggleGate,
@@ -62,21 +57,7 @@ export async function action({ request }: ActionFunctionArgs) {
     return refuse("notEnabled");
   }
 
-  const headers = new Headers();
-  headers.append(
-    "Set-Cookie",
-    await updateSessionConsole(request, enabled ? companyId : undefined)
-  );
-  // The browser itself is the terminal: every later session here starts in
-  // console mode, until the station leaves it.
-  headers.append(
-    "Set-Cookie",
-    enabled ? await setConsoleDevice(companyId) : await clearConsoleDevice()
-  );
-
-  // Either way the terminal starts with nobody pinned in: a pin cookie left
-  // from an earlier console session must not carry over.
-  headers.append("Set-Cookie", await clearConsolePinIn(companyId));
+  const headers = await consoleModeHeaders(request, companyId, enabled);
 
   // Return data (not a redirect) so the caller's fetcher auto-revalidates the
   // layout loader and `consoleMode` flips — mirroring the dark-mode toggle in

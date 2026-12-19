@@ -16,6 +16,12 @@ import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { userContext } from "#/context";
+import { consoleModeHeaders } from "#/services/console-mode.server";
+import {
+  consoleToggleGate,
+  consoleToggleRefusal,
+  leaveAfterPinIn
+} from "#/services/console-toggle";
 import { getDatabaseClient } from "#/services/database.server";
 
 // A PIN is four digits — 10,000 values — so the verifier, not the PIN, is what
@@ -52,9 +58,14 @@ const LOCKED_PIN_ERROR =
 
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
+  const formData = await request.formData();
+  // The picker's "Exit console mode": the station's own PIN, then console mode
+  // is left in this same response. Leaving takes console.toggle's gate, held by
+  // the station account (nobody is pinned in, so `authorize` judges it).
+  const leaving = formData.get(leaveAfterPinIn.name) === leaveAfterPinIn.value;
   const { companyId, sessionUserId, consoleMode } = await authorize(
     request,
-    {},
+    leaving ? consoleToggleGate : {},
     { consoleUnpinned: true }
   );
 
@@ -65,13 +76,21 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return data({ error: "Console mode is not enabled" }, { status: 403 });
   }
 
-  const formData = await request.formData();
   const userId = formData.get("userId");
   const pin = formData.get("pin");
 
   if (typeof userId !== "string" || !userId) {
     return data({ error: "userId is required" }, { status: 400 });
   }
+
+  // Only the station account leaves: another person's PIN is never asked for here.
+  const refusal = leaving
+    ? consoleToggleRefusal(
+        { companyId, sessionUserId, consoleMode, userId },
+        { leaving: true }
+      )
+    : null;
+  if (refusal) return data({ refusal }, { status: 403 });
 
   const ip = getClientIp(request) ?? undefined;
   const lockoutKey = `${companyId}:${userId}`;
@@ -187,6 +206,13 @@ export async function action({ request, context }: ActionFunctionArgs) {
   // Return data (not a redirect) so the caller's fetcher revalidates the shell
   // loader — the `_layout` shouldRevalidate has an explicit case for this
   // action, and a redirect would drop the form context it matches on.
+  if (leaving) {
+    log.info("Console mode left with the station's PIN", { companyId, userId });
+    return data(
+      { success: true },
+      { headers: await consoleModeHeaders(request, companyId, false) }
+    );
+  }
   return data(
     { success: true },
     {

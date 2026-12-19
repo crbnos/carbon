@@ -33,7 +33,7 @@ import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
 import { getPrinterChoices } from "@carbon/printing";
 import { PrintingProvider } from "@carbon/printing/ui";
-import { RouteRealtime, useLoaderQuery } from "@carbon/query";
+import { RouteRealtime, useLoaderQuery, useRevalidator } from "@carbon/query";
 import { RefreshRate, setClientCompanyId } from "@carbon/query/cache";
 import {
   AnnouncementBar,
@@ -101,8 +101,7 @@ import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
 import {
   consoleToggleGate,
-  consoleToggleRefusal,
-  leaveAfterPinIn
+  consoleToggleRefusal
 } from "#/services/console-toggle";
 import { ADJUST_INVENTORY_GATE } from "#/services/inventory.service";
 import { getItarCertificationStatus } from "#/services/itar.service";
@@ -139,7 +138,6 @@ export const shouldRevalidate: ShouldRevalidateFunction = deferRootActionPost(
     currentUrl,
     formMethod,
     formAction,
-    formData,
     defaultShouldRevalidate
   }: ShouldRevalidateFunctionArgs) => {
     // The refreshed session reaches the client through this loader.
@@ -156,15 +154,6 @@ export const shouldRevalidate: ShouldRevalidateFunction = deferRootActionPost(
     // Console mode + pin-in/out live in this shell loader (via userMiddleware).
     // Those actions set cookies, so the shell MUST re-run for the change to show —
     // without this, the overlay/console state only updated on a full page refresh.
-    // The picker's "Exit console mode" pins the station in and then leaves: the
-    // leave reloads the shell. Reloading after the pin-in would close the picker
-    // before it posts the leave.
-    if (
-      formAction === path.to.consolePinIn &&
-      formData?.get(leaveAfterPinIn.name) === leaveAfterPinIn.value
-    ) {
-      return false;
-    }
     if (
       formAction === path.to.consolePinIn ||
       formAction === path.to.consolePinOut ||
@@ -438,7 +427,18 @@ type ShellData = ReturnType<typeof useLoaderData<typeof loader>>;
 export function ErrorBoundary() {
   const error = useRouteError();
   const shell = useRouteData<ShellData>(path.to.authenticatedRoot);
-  if (shell && consoleRefusalOf(error)) {
+  const refused = shell !== undefined && consoleRefusalOf(error) !== null;
+  // React Router keeps a boundary's error until a navigation or a revalidate(),
+  // never after a fetcher's reload. Once the shell's own data says the refusal
+  // no longer holds (someone pinned in, or console mode is off), revalidate, or
+  // the PIN pad stays up over a terminal that may already act.
+  const settled =
+    refused && (!shell.consoleMode || shell.pinnedInUser !== null);
+  const revalidator = useRevalidator();
+  useEffect(() => {
+    if (settled && revalidator.state === "idle") void revalidator.revalidate();
+  }, [settled, revalidator]);
+  if (refused) {
     return (
       <AppShell
         loaderData={{ ...shell, consoleMode: true, pinnedInUser: null }}
