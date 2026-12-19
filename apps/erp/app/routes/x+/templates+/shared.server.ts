@@ -7,6 +7,8 @@ import {
   type DocumentTemplateType,
   documentTemplateTypeSchema
 } from "@carbon/documents/template";
+// A server module: the PDF renderer never reaches the browser bundle.
+// react-doctor-disable-next-line react-doctor/prefer-dynamic-import
 import { renderToStream } from "@react-pdf/renderer";
 
 /** The template route's document type, or a 404 when no such type exists. */

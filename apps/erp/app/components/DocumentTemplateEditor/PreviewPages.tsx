@@ -70,7 +70,9 @@ export default function PreviewPages({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const width = useResizeObserver(containerRef)?.contentRect.width;
-  // The file on screen. A newer `file` is drawn out of sight until it is ready.
+  // The file on screen. A newer `file` is drawn out of sight until it is ready,
+  // so `shown` trails `file` on purpose: it is not a stale copy of it.
+  // react-doctor-disable-next-line react-doctor/no-derived-useState
   const [shown, setShown] = useState(file);
   // Oldest first: the shown file, then the one being drawn.
   const files = shown === file ? [file] : [shown, file];
