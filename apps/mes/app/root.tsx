@@ -77,6 +77,7 @@ import {
   useLoaderData
 } from "react-router";
 import SonnerStyle from "sonner/dist/styles.css?url";
+import { useDocumentFlashToast } from "#/hooks/useDocumentFlashToast";
 import { preloadCatalog, useCatalog } from "#/services/lingui";
 import {
   getMode,
@@ -391,6 +392,7 @@ export default function App() {
   const prefs = loaderData?.preferences;
   const appLanguage = resolveLanguage(prefs.locale);
   const catalog = useCatalog(appLanguage);
+  useDocumentFlashToast(loaderData?.result);
 
   /* Dark/Light Mode */
   const mode = useMode();

@@ -260,7 +260,8 @@ import {
   invokePosting,
   invokePostingOrThrow,
   upsertExternalLink,
-  updateSortOrder
+  updateSortOrder,
+  withItemDescription
 } from "~/modules/shared/shared.service";
 import { getUser } from "~/modules/users/users.service";
 import {
@@ -6943,10 +6944,14 @@ export async function upsertSalesOrderLine(
     };
   }
 
-  const existing = await client
-    .from("salesOrderLine")
-    .select("sortOrder")
-    .eq("salesOrderId", salesOrderLine.salesOrderId);
+  const [existing, described] = await Promise.all([
+    client
+      .from("salesOrderLine")
+      .select("sortOrder")
+      .eq("salesOrderId", salesOrderLine.salesOrderId),
+    withItemDescription(client, salesOrderLine.companyId, salesOrderLine)
+  ]);
+  if (described.error) return { data: null, error: described.error };
 
   const maxSortOrder = (existing.data ?? []).reduce(
     (max, row) => Math.max(max, row.sortOrder ?? 0),
@@ -6957,7 +6962,7 @@ export async function upsertSalesOrderLine(
     .from("salesOrderLine")
     .insert([
       {
-        ...salesOrderLine,
+        ...described.data,
         // methodType is NOT NULL DEFAULT 'Pull from Inventory', but the validator
         // legitimately omits it for Fixed Asset / Comment lines. Because the key is
         // still present (as undefined) in the spread, PostgREST lists the column and
@@ -7334,38 +7339,43 @@ export async function upsertSalesRFQ(
   }
 }
 
-export async function upsertSalesRFQLine(
+export async function insertSalesRFQLine(
   client: SupabaseClient<Database>,
-
-  salesRfqLine:
-    | (Omit<z.infer<typeof salesRfqLineValidator>, "id"> & {
-        companyId: string;
-        createdBy: string;
-        customFields?: NonNullable<Json>;
-      })
-    | (Omit<z.infer<typeof salesRfqLineValidator>, "id"> & {
-        id: string;
-        updatedBy: string;
-        customFields?: NonNullable<Json>;
-      })
+  salesRfqLine: Omit<z.infer<typeof salesRfqLineValidator>, "id"> & {
+    companyId: string;
+    createdBy: string;
+    customFields?: NonNullable<Json>;
+  }
 ) {
-  if ("createdBy" in salesRfqLine) {
-    const existing = await client
+  const [existing, described] = await Promise.all([
+    client
       .from("salesRfqLine")
       .select("order")
-      .eq("salesRfqId", salesRfqLine.salesRfqId);
+      .eq("salesRfqId", salesRfqLine.salesRfqId),
+    withItemDescription(client, salesRfqLine.companyId, salesRfqLine)
+  ]);
+  if (described.error) return { data: null, error: described.error };
 
-    const maxOrder = (existing.data ?? []).reduce(
-      (max, row) => Math.max(max, row.order ?? 0),
-      0
-    );
+  const maxOrder = (existing.data ?? []).reduce(
+    (max, row) => Math.max(max, row.order ?? 0),
+    0
+  );
 
-    return client
-      .from("salesRfqLine")
-      .insert([{ ...salesRfqLine, order: maxOrder + 1 }])
-      .select("id")
-      .single();
+  return client
+    .from("salesRfqLine")
+    .insert([{ ...described.data, order: maxOrder + 1 }])
+    .select("id")
+    .single();
+}
+
+export function updateSalesRFQLine(
+  client: SupabaseClient<Database>,
+  salesRfqLine: Omit<z.infer<typeof salesRfqLineValidator>, "id"> & {
+    id: string;
+    updatedBy: string;
+    customFields?: NonNullable<Json>;
   }
+) {
   return client
     .from("salesRfqLine")
     .update(sanitize(salesRfqLine))

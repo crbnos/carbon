@@ -686,7 +686,12 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   // `POST /reimbursements/{id}/payments`, which the Rillet payment syncer now
   // calls, so nothing records this code any more. It stays in the union only
   // so historical operation rows that carry it still render.
-  "UNSUPPORTED_REIMBURSEMENT_PAYMENT"
+  "UNSUPPORTED_REIMBURSEMENT_PAYMENT",
+  // A document's files: the ledger refused some (size, type, count or name)
+  // while the document itself synced, or the connection's grant predates the
+  // file permission and needs a reconnect (`core/attachments.ts`).
+  "ATTACHMENT_REFUSED",
+  "ATTACHMENT_SCOPE_MISSING"
 ] as const;
 
 export type JournalEntrySyncErrorCode =
