@@ -14,6 +14,9 @@ cd tests && pnpm exec vitest list integration/settings/settings-operations
 # ZPL renderers; label sizes and dpi
 cd packages/documents && pnpm exec vitest list src/zpl
 cd packages/utils && pnpm exec vitest list src/labels
+# The pick label: its PDF, its read, who picked, and the MES downloads
+cd packages/documents && pnpm exec vitest list src/pdf/PickLabelPDF
+cd tests && pnpm exec vitest list integration/inventory/pick-label
 ```
 
 The generate and deliver functions, the printer cache and routing have no tests.
@@ -45,7 +48,7 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - Traveler claim — `pickingList.travelersPrintedAt`, set by one conditional update when the list leaves Draft. Only the call that sets it prints.
 - Operation label — printed at the first operation of a make method unless a printed traveler already carries it, and at the last operation of the top-level make method when the item's serial sequence asks for it.
 - Kanban card in ZPL — needs media of at least 3" x 2" (`canHoldKanbanLabel`); a PDF printer with smaller media prints the company's `kanbanLabelSize`.
-- Pick label — one label per picked picking list line (`pickLabel`, source `PickingListLine`, the inventory context), for every tracking type: the job, its customer and part, the item, the quantity picked (`SHORT: picked of to pick` on a Short line) and the operation it goes to. Its QR code opens the operation in the MES. A line with nothing picked, or Cancelled, has none. Printed by hand only, and it has no label template slot. In ZPL it needs media of at least 3" x 2" (`canHoldPickLabel`); a PDF on smaller media prints at 4" x 2".
+- Pick label — one label per picked picking list line (`pickLabel`, source `PickingListLine`, the inventory context), for every tracking type: the job, its customer and part, the item, the quantity picked (`SHORT: picked of to pick` on a Short line) and the operation it goes to, with the due date and quantities in the company's formats and who made the pick. Its QR code opens the operation in the MES. A line with nothing picked, or Cancelled, has none. Printed by hand only, and it has no label template slot. In ZPL it needs media of at least 3" x 2" (`canHoldPickLabel`). A PDF, printed or downloaded, is one page at the media size, or 4" x 2" when the media cannot hold one (`pickLabelPageSize`). The MES downloads need the MES Picking screen (`mes.picking`, View).
 - Unsent job — a completed job with an empty `printerUrl` was never sent: no printer was found (no location on the request, or no route assigned). Its content waits for a reprint (`processDocumentType`).
 - Job retention — the daily cleanup (`packages/jobs/src/inngest/functions/scheduled/cleanup.ts`) deletes completed jobs after 30 days and failed jobs after 90. A job still generating, queued or printing is never deleted.
 

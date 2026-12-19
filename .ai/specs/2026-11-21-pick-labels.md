@@ -1,7 +1,7 @@
 # Pick labels: a label for each picked line
 
-> Status: in-progress (built and unit-tested; not merged, and not yet printed on a Zebra)
-> Author: Eric Vallieres (Sound Manufacturing)
+> Status: in-progress (built, with unit and integration tests; not merged, and not yet printed on a Zebra)
+> Author: Snehil Sundriyal
 > Date: 2026-11-21
 
 ## TLDR
@@ -74,10 +74,10 @@ tracked materials are not backflushed.
 | Customer | `customer.name` of the job (`jobs` → `customer`) |
 | Part | `jobs.itemReadableIdWithRevision` |
 | Item and name | `item.readableId`, `item.name` of the line |
-| Quantity | `pickingListLine.quantityPicked` and the unit; a Short line prints `SHORT: {picked} of {to pick}` |
+| Quantity | `pickingListLine.quantityPicked` and the unit; a Short line prints `SHORT: {picked} of {to pick}`. Too long for one line, it breaks onto two (`SHORT: 18000` / `of 20000 EA`), never cut |
 | Deliver to | `To: {work center name}` (else the lineside storage unit name), then `Op {jobOperation.order} {process.name}` on its own line |
-| Due | `jobs.dueDate` (ISO date, as stored) |
-| Picked by | the user in `pickingListLine.updatedBy` |
+| Due | `jobs.dueDate`, in the company's date format |
+| Picked by | who made the line's newest pick: the `createdBy` of its Pick `trackedActivity` (serial or batch), else of the item ledger leg the pick wrote into its lineside bin |
 | Picking list | `pickingList.pickingListId`, small |
 | QR code | `{MES URL}/x/operation/{jobOperationId}`; no code when the line has no operation |
 
@@ -88,10 +88,10 @@ tracked materials are not backflushed.
 | Unit of print | One label per picking list line | A line is one bag of one item for one job. The source document id is the line id, so a print job reads one row. |
 | New document type, not `productLabel` | `pickLabel` | `productLabel` is a label for a tracked entity. Its data shape (`ProductLabelItem`) has no job, customer or destination. Its template slots are `serialLabel` and `batchLabel`. |
 | Label template slot | None in this change | `labelTemplate.labelType` has a CHECK constraint. A new slot needs a migration. The built-in layout covers the need. A slot can follow. |
-| Smallest media | 3" x 2" (`canHoldPickLabel`), the same rule as the kanban card | The label has 8 lines and a QR code. A 2" x 1" label cannot hold them. A ZPL print on smaller media fails with a message that names the media size. |
+| Smallest media | 3" x 2" (`canHoldPickLabel`), the same rule as the kanban card (`isAtLeast3x2`, shared) | The label has up to 10 lines (9, and a second quantity line when it wraps) and a QR code. A 2" x 1" label cannot hold them. A ZPL print on smaller media fails with a message that names the media size. A PDF on smaller media prints at 4" x 2" (`pickLabelPageSize`). |
 | Automatic print on Pick | Not in this change | Every company would get a new print on every pick. That changes behavior. It needs a company setting (a `companySettings` column). It is the follow-up below. |
-| Due date format | The ISO date as stored | The print task runs on a server. It has no user locale or time zone. A calendar date needs no time zone. |
-| Picked by | `pickingListLine.updatedBy` | The MES pick writes it with the effective user (the Console Mode operator). The table has no `pickedBy` column. |
+| Due date and quantity format | The company's formats (`getCompanyFormats`): `formatDocumentDate` for the due date, `formatDocumentQuantity` for the quantities | A label is read beside the company's other documents, which print in those formats. The print task runs on a server with no user locale, so the company setting decides. A calendar date needs no time zone. |
+| Picked by | The `createdBy` of the newest row the pick inserted: a Pick `trackedActivity` naming the line for a serial or batch item, else the positive item ledger leg into the line's lineside bin (`documentLineId` = the line) | Nothing edits those rows after the pick. `pickingListLine.updatedBy` is also written by a return of leftover material, an unpick, a cancel and a Short. The MES writes `createdBy` with the effective user (the Console Mode operator). No migration: the line has no `pickedBy` column. |
 
 ## Data Model Changes
 
@@ -108,7 +108,11 @@ migration.
   (`resolvers.ts`), the `pickLabel` case (`index.tsx`), and `renderPickLabel`
   (`renderers.tsx`).
 - `packages/documents/src/zpl/PickLabelZPL.tsx` (new) and
-  `packages/documents/src/pdf/PickLabelPDF.tsx` (new).
+  `packages/documents/src/pdf/PickLabelPDF.tsx` (new). The PDF page and the
+  print size are chosen in `PickLabelZPL.tsx` (`pickLabelPageSize`,
+  `pickLabelPrintSize`).
+- `packages/documents/src/zpl/label-fit.ts` (new): the text fitting and the
+  3" x 2" rule, shared with the kanban card.
 - MES: two file routes, two `path.to.file` entries, and the line button.
 
 ## Closest Sibling
@@ -124,8 +128,10 @@ copied:
 - `resolveKanbanData` / `renderKanbanCard` in the print task → `resolvePickLabelData` / `renderPickLabel`
 
 The MES download routes copy `file+/picking-list+/$id.travelers[.]{zpl,pdf}.tsx`.
-Deviation: the pick label has no letter-sheet layout. A PDF prints one label per
-page at the media size, or at 4" x 2" when the media is smaller.
+Deviations: the pick label has no letter-sheet layout. A PDF prints one label per
+page at the media size, or at 4" x 2" when the media is smaller. The PDF route
+renders a PDF at every size; the travelers PDF route sends a size with ZPL to
+its ZPL route, which makes the download modal's PDF button download ZPL.
 
 ## UI Changes
 
@@ -149,7 +155,8 @@ opens the existing download modal with the new file routes.
 
 | Risk | Severity | Mitigation |
 |------|----------|------------|
-| `updatedBy` is not the picker after a later edit of the line | Low | A later pick or unpick is by a picker too. The label says "Picked by" the last person to pick. |
+| No row names the picker | Low | An untracked pick written before the item ledger named the line has none: the label prints no "By", never a guess. After a return of leftover material the label still names the picker. After a partial unpick it names who made the newest pick; a line with nothing left picked has no label. |
+| An MES download reads as the person | Low | Row-level security hides the item ledger from a person without Inventory → Quantities (View): their download of an untracked line's label prints no "By". The print job reads as the service role and prints it. |
 | A long customer or item name | Low | Each field is cut to the text column, as on the kanban card. |
 
 ## Follow-ups (not in this change)
@@ -169,6 +176,7 @@ None for this change. The follow-ups need a maintainer decision.
 
 ## Changelog
 
-- 2026-11-21: Created
+- 2026-11-21: Created.
 - 2026-11-21: Implemented. `getPickLabel` reads the line, then the job from the `jobs` view: one select that embeds both is past the client's type inference (TS5114). The download routes default to `label4x2`.
-- 2026-12-18: Ported onto main after scan to pick (#2580) and printer dpi (#2316). The print task draws the label at the printer route's dpi, like the kanban card. The ZPL code is sized by `fitQrModule` and `qrModuleCount` (`ProductLabelZPL.tsx`), not a third copy of the QR capacity table. The MES routes call `authorize`. The rule `.claude/rules/printing-system.md` became the guide `packages/printing/docs/printing-system.md`, which now names the pick label. Scan to pick writes `updatedBy` too, so "Picked by" holds for both pick paths.
+- 2026-12-18: Updated for main after scan to pick (#2580) and printer dpi (#2316): The print task draws the label at the printer route's dpi, like the kanban card. The ZPL code is sized by `fitQrModule` and `qrModuleCount` (`ProductLabelZPL.tsx`), not a third copy of the QR capacity table. The MES routes call `authorize`. The rule `.claude/rules/printing-system.md` became the guide `packages/printing/docs/printing-system.md`, which now names the pick label. Scan to pick writes `updatedBy` too, so "Picked by" holds for both pick paths.
+- 2026-12-19: Review fixes, rebased onto main after the MES picking permission (#2618). A Short quantity too long for the column breaks onto two lines instead of being cut. The PDF download renders a PDF at every size, on the page `pickLabelPageSize` chooses, which the print job uses too. Both downloads need the MES Picking screen (`mes.picking`, View). The due date and the quantities print in the company's formats. "Picked by" reads the rows the pick inserted, not `updatedBy`, which a return of leftover material overwrites. The text fitting and the 3" x 2" rule are shared with the kanban card (`label-fit.ts`). `PickLabel` (`@carbon/database/pick-labels`) is the one type of a label's fields.

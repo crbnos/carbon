@@ -59,12 +59,14 @@ A picked line can print a label for the bag or box it fills. On the **MES** pick
 
 - the job, its customer, its part and its due date
 - the picked item and its name
-- the quantity picked, or **"SHORT: picked of to pick"** for a short line
+- the quantity picked, or **"SHORT: picked of to pick"** for a short line, on two lines when it is too long for one
 - where the material goes: the operation's work center and the operation
-- who picked it, and the picking list number
+- who made the pick, and the picking list number
 - a QR code that opens the operation on the shop floor
 
-The label works for every tracking type, untracked material included. It prints to the location's inventory printer. With no printer set up, the button downloads the label as ZPL or PDF. On a ZPL (Zebra) printer, a pick label needs a label of at least 3" x 2"; a PDF on a smaller label prints at 4" x 2".
+The due date and the quantities print in the company's date and number formats. "By" names the person who made the pick, also after leftover material is returned when the operation finishes. It is left off for an untracked line picked before mid-November 2026, and on a downloaded label of an untracked line when the person downloading it cannot view inventory quantities.
+
+The label works for every tracking type, untracked material included. It prints to the location's inventory printer. With no printer set up, the button downloads the label as ZPL or PDF; anyone who can open the MES picking list can download it. On a ZPL (Zebra) printer, a pick label needs a label of at least 3" x 2". The PDF is one label at the chosen size, or 4" x 2" when that size is smaller than 3" x 2", and opens in the browser to print.
 
 <Callout type="note">
 **Print travelers** is a different label. It prints the serial or batch units of the jobs on the list, not the picked material.
