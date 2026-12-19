@@ -18,16 +18,17 @@ import {
 import { toDocumentTemplate } from "@carbon/documents/template";
 import {
   canHoldKanbanLabel,
-  canHoldPickLabel,
   generateKanbanLabelZPL,
   generatePickLabelZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL,
-  type KanbanLabelItem
+  type KanbanLabelItem,
+  pickLabelPrintSize
 } from "@carbon/documents/zpl";
 import { ERP_URL, getMESUrl, SUPABASE_INTERNAL_URL } from "@carbon/env";
 import { storage } from "@carbon/files";
 import { renderPdfToBuffer } from "@carbon/lib/document-data.server";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import {
   type PackingSlipPDFProps,
   renderPackingSlipPdf
@@ -128,7 +129,14 @@ export async function renderItemBuiltIn(
         dpi
       );
     case "pickLabel":
-      return renderPickLabel(doc.item, format, mediaSizeId, dpi);
+      return renderPickLabel(
+        client,
+        companyId,
+        doc.item,
+        format,
+        mediaSizeId,
+        dpi
+      );
     case "storageUnitLabel": {
       const mediaSize = requireMediaSize(mediaSizeId, dpi);
       if (format === "pdf") {
@@ -315,31 +323,24 @@ async function renderKanbanCard(
 }
 
 /**
- * One pick label at the printer's media size when the medium holds one
- * (3" x 2" and up): ZPL for a Zebra, else a one-label PDF. A PDF printer with
- * a smaller or no medium prints the label at 4" x 2".
+ * One pick label at the size `pickLabelPrintSize` chooses: ZPL at the
+ * printer's media size for a Zebra, else a one-label PDF page. Dates and
+ * numbers print in the company's formats.
  */
 async function renderPickLabel(
+  client: SupabaseClient<Database>,
+  companyId: string,
   item: PickLabel,
   format: "zpl" | "pdf",
   mediaSizeId: string,
   dpi: number
 ): Promise<GeneratedContent> {
-  const mediaSize = labelSizes.find((s) => s.id === mediaSizeId);
-  const labelSize =
-    mediaSize && canHoldPickLabel(mediaSize)
-      ? withLabelDpi(mediaSize, dpi)
-      : undefined;
+  const labelSize = pickLabelPrintSize(format, mediaSizeId, dpi);
+  const formats = await getCompanyFormats(client, companyId);
 
   if (format === "zpl") {
-    if (!labelSize) {
-      throw new Error(
-        `A pick label needs a label of at least 3" x 2"; this printer's media size is ${mediaSizeId}.`
-      );
-    }
-    requireZplCapable(labelSize);
     return {
-      content: generatePickLabelZPL(item, labelSize, getMESUrl()),
+      content: generatePickLabelZPL(item, labelSize, getMESUrl(), formats),
       contentType: "zpl"
     };
   }
@@ -348,7 +349,8 @@ async function renderPickLabel(
     <PickLabelPDF
       labels={[item]}
       mesUrl={getMESUrl()}
-      labelSize={labelSize ?? requireMediaSize("label4x2", dpi)}
+      labelSize={labelSize}
+      formats={formats}
     />
   );
 }

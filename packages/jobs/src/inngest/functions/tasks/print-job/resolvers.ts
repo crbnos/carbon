@@ -140,6 +140,8 @@ export async function resolveStorageUnitData(
  * One picked picking list line as its pick label. A line with nothing picked,
  * or a Cancelled one, has no label: nothing to print. A failed read fails the
  * print job, so the Print Manager shows why nothing printed.
+ *
+ * @throws when the line cannot be read; the error is its `cause`.
  */
 export async function resolvePickLabelData(
   client: SupabaseClient<Database>,
@@ -151,12 +153,9 @@ export async function resolvePickLabelData(
     companyId
   });
   if (result.error) {
-    log.error("Failed to read the picking list line for a pick label", {
-      companyId,
-      pickingListLineId: sourceDocumentId,
-      error: result.error
+    throw new Error("Could not read the picking list line", {
+      cause: result.error
     });
-    throw new Error("Could not read the picking list line");
   }
   if (!result.data) return null;
 

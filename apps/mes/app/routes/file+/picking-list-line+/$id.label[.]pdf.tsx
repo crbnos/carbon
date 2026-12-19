@@ -5,19 +5,24 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getPickLabel } from "@carbon/database/pick-labels";
 import { PickLabelPDF } from "@carbon/documents/pdf";
-import { canHoldPickLabel } from "@carbon/documents/zpl";
+import { pickLabelPageSize } from "@carbon/documents/zpl";
 import { getMESUrl } from "@carbon/env";
+import { renderPdfToBuffer } from "@carbon/lib/document-data.server";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import { labelSizes } from "@carbon/utils/labels";
-import { redirect } from "@carbon/utils/redirect";
-import { renderToStream } from "@react-pdf/renderer";
 import type { LoaderFunctionArgs } from "react-router";
-import { path } from "#/utils/path";
 
 const log = getLogger("mes", "pick-label");
 
+/**
+ * A picked line's pick label as a PDF of one page: at the label size asked
+ * for, or 4" x 2" when that size cannot hold one (`pickLabelPageSize`).
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -29,16 +34,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return new Response(`Unknown label size ${labelSizeId}`, { status: 400 });
   }
 
-  if (labelSize.zpl) {
-    throw redirect(
-      path.to.file.pickingListLineLabelZpl(id, { labelSize: labelSize.id })
-    );
-  }
-
-  const label = await getPickLabel(client, {
-    pickingListLineId: id,
-    companyId
-  });
+  const [label, formats] = await Promise.all([
+    getPickLabel(client, { pickingListLineId: id, companyId }),
+    getCompanyFormats(client, companyId)
+  ]);
   if (label.error) {
     log.error("Failed to read the picking list line for a pick label", {
       companyId,
@@ -50,38 +49,26 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   }
   if (!label.data) {
-    return new Response(`Nothing is picked on picking list line ${id}`, {
-      status: 404
-    });
+    return new Response(
+      "No pick label: the picking list line was not found, is cancelled, or has nothing picked.",
+      { status: 404 }
+    );
   }
 
-  // One label per page. A sheet size (an Avery sheet) or a smaller size
-  // prints one 4" x 2" label per page instead.
-  const pageSize =
-    !labelSize.rows && canHoldPickLabel(labelSize)
-      ? labelSize
-      : labelSizes.find((size) => size.id === "label4x2");
-  if (!pageSize) throw new Error("Missing label size label4x2");
-
-  const stream = await renderToStream(
+  const body = await renderPdfToBuffer(
     <PickLabelPDF
       labels={[label.data]}
       mesUrl={getMESUrl()}
-      labelSize={pageSize}
+      labelSize={pickLabelPageSize(labelSize)}
+      formats={formats}
     />
   );
 
-  const body: Buffer = await new Promise((resolve, reject) => {
-    const buffers: Uint8Array[] = [];
-    stream.on("data", (data) => {
-      buffers.push(data);
-    });
-    stream.on("end", () => {
-      resolve(Buffer.concat(buffers));
-    });
-    stream.on("error", reject);
+  return new Response(new Uint8Array(body), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="pick-label-${id}.pdf"`
+    }
   });
-
-  const headers = new Headers({ "Content-Type": "application/pdf" });
-  return new Response(new Uint8Array(body), { status: 200, headers });
 }

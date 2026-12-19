@@ -6,6 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getPickLabel } from "@carbon/database/pick-labels";
 import { canHoldPickLabel, generatePickLabelZPL } from "@carbon/documents/zpl";
 import { getMESUrl } from "@carbon/env";
+import { getCompanyFormats } from "@carbon/lib/document-edit.server";
 import { getLogger } from "@carbon/logger";
 import { labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
@@ -14,8 +15,14 @@ import { path } from "#/utils/path";
 
 const log = getLogger("mes", "pick-label");
 
+/**
+ * A picked line's pick label as ZPL, at a thermal label size of 3" x 2" or
+ * more. A size with no ZPL goes to the PDF download.
+ */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -40,10 +47,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  const label = await getPickLabel(client, {
-    pickingListLineId: id,
-    companyId
-  });
+  const [label, formats] = await Promise.all([
+    getPickLabel(client, { pickingListLineId: id, companyId }),
+    getCompanyFormats(client, companyId)
+  ]);
   if (label.error) {
     log.error("Failed to read the picking list line for a pick label", {
       companyId,
@@ -55,13 +62,14 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   }
   if (!label.data) {
-    return new Response(`Nothing is picked on picking list line ${id}`, {
-      status: 404
-    });
+    return new Response(
+      "No pick label: the picking list line was not found, is cancelled, or has nothing picked.",
+      { status: 404 }
+    );
   }
 
   return new Response(
-    generatePickLabelZPL(label.data, labelSize, getMESUrl()),
+    generatePickLabelZPL(label.data, labelSize, getMESUrl(), formats),
     {
       status: 200,
       headers: {

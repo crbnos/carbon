@@ -2,17 +2,21 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { PickLabel } from "@carbon/database/pick-labels";
 import type { LabelSize } from "@carbon/utils/labels";
 import { Document, Image, Page, Text } from "@react-pdf/renderer";
 import { generateQRCode } from "../qr/qr-code";
-import { getPickLabelLayout, type PickLabelItem } from "../zpl/PickLabelZPL";
+import type { DocumentFormats } from "../utils/formats";
+import { getPickLabelLayout } from "../zpl/PickLabelZPL";
 
 interface PickLabelPDFProps {
-  labels: PickLabelItem[];
+  labels: PickLabel[];
   /** The MES base URL the QR code opens the operation in. */
   mesUrl: string;
   /** The label's size: one label per page, at this size. */
   labelSize: LabelSize;
+  /** The company's formats, for the due date and the quantities. */
+  formats: DocumentFormats;
 }
 
 /**
@@ -20,7 +24,12 @@ interface PickLabelPDFProps {
  * `getPickLabelLayout` like the ZPL, so a PDF to a thermal printer's driver
  * prints the same label.
  */
-const PickLabelPDF = ({ labels, mesUrl, labelSize }: PickLabelPDFProps) => {
+const PickLabelPDF = ({
+  labels,
+  mesUrl,
+  labelSize,
+  formats
+}: PickLabelPDFProps) => {
   const pt = (inches: number) => inches * 72;
 
   return (
@@ -30,7 +39,8 @@ const PickLabelPDF = ({ labels, mesUrl, labelSize }: PickLabelPDFProps) => {
           label,
           labelSize.width,
           labelSize.height,
-          mesUrl
+          mesUrl,
+          formats
         );
 
         return (
