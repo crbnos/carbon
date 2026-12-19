@@ -13,7 +13,7 @@ import {
   type DocumentFormats
 } from "../utils/formats";
 import {
-  pickLabel as item,
+  pickLabel as label,
   labelSize,
   pickLabelLines
 } from "../zpl/pick-label-test-fixture";
@@ -65,17 +65,17 @@ async function pages(
   return result;
 }
 
-/** What a PDF page of `item` reads: the extraction folds the footer's gaps. */
+/** What a PDF page of `label` reads: the extraction folds the footer's gaps. */
 const labelLines = (quantity: string[]) =>
   pickLabelLines({ quantity, gap: " " });
 
-const short = { ...item, isShort: true, quantityPicked: 18000 };
+const short = { ...label, isShort: true, quantityPicked: 18000 };
 
 // A PDF of pick labels goes to a thermal printer's driver, which prints each
 // page on one label: a page must be one label, at the label's size.
 describe("PickLabelPDF", () => {
   it("prints one page per label, the label's size, with that label's lines", async () => {
-    const printed = await pages([item, short], labelSize("label4x2"));
+    const printed = await pages([label, short], labelSize("label4x2"));
     expect(printed.map(({ size, lines }) => ({ size, lines }))).toEqual([
       { size: [288, 144], lines: labelLines(["QTY: 20000 EA"]) },
       { size: [288, 144], lines: labelLines(["SHORT: 18000 of 20000 EA"]) }
@@ -84,7 +84,7 @@ describe("PickLabelPDF", () => {
 
   it("draws the operation's QR code, and none on a line with no operation", async () => {
     const printed = await pages(
-      [item, { ...item, jobOperationId: null }],
+      [label, { ...label, jobOperationId: null }],
       labelSize("label3x2")
     );
     expect(printed.map(({ codes }) => codes)).toEqual([1, 0]);
@@ -93,7 +93,7 @@ describe("PickLabelPDF", () => {
   // The built-in Helvetica has no bold weight: a bold line must name the
   // Helvetica-Bold font, or it prints regular.
   it("prints the job, the item, the quantity and the To line in bold", async () => {
-    const [printed] = await pages([item], labelSize("label4x2"));
+    const [printed] = await pages([label], labelSize("label4x2"));
     expect(printed!.bold).toEqual([
       "J000123",
       "DEMO-NUT-01",

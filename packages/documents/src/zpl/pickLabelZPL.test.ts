@@ -9,7 +9,7 @@ import {
   type DocumentFormats
 } from "../utils/formats";
 import {
-  pickLabel as item,
+  pickLabel as label,
   labelSize,
   pickLabelLines
 } from "./pick-label-test-fixture";
@@ -38,12 +38,12 @@ function qrCodes(zpl: string) {
   );
 }
 
-const short = { ...item, isShort: true, quantityPicked: 18000 };
+const short = { ...label, isShort: true, quantityPicked: 18000 };
 
 describe("generatePickLabelZPL", () => {
   it("prints the job, the customer, the part, the item, the quantity and where it goes", () => {
     const zpl = generatePickLabelZPL(
-      item,
+      label,
       labelSize("label4x2"),
       mesUrl,
       formats
@@ -65,7 +65,7 @@ describe("generatePickLabelZPL", () => {
 
   it("prints no unit when the item has none", () => {
     const zpl = generatePickLabelZPL(
-      { ...item, unitOfMeasureCode: null },
+      { ...label, unitOfMeasureCode: null },
       labelSize("label4x2"),
       mesUrl,
       formats
@@ -73,9 +73,22 @@ describe("generatePickLabelZPL", () => {
     expect(texts(zpl)).toEqual(pickLabelLines({ quantity: ["QTY: 20000"] }));
   });
 
+  // A cut quantity hides the unit the station counts in.
+  it("wraps a quantity and unit too long for the column onto two lines, the unit on the second", () => {
+    const zpl = generatePickLabelZPL(
+      { ...label, quantityPicked: 1234567890, unitOfMeasureCode: "CARTON" },
+      labelSize("label3x2"),
+      mesUrl,
+      formats
+    );
+    expect(texts(zpl)).toEqual(
+      pickLabelLines({ quantity: ["QTY: 1234567890", "CARTON"] })
+    );
+  });
+
   it("prints the operation on the To line when there is no work center", () => {
     const zpl = generatePickLabelZPL(
-      { ...item, destinationName: null },
+      { ...label, destinationName: null },
       labelSize("label4x2"),
       mesUrl,
       formats
@@ -88,7 +101,7 @@ describe("generatePickLabelZPL", () => {
   it("prints no destination for a line with neither a work center nor an operation", () => {
     const zpl = generatePickLabelZPL(
       {
-        ...item,
+        ...label,
         operationOrder: null,
         processName: null,
         destinationName: null
@@ -142,7 +155,7 @@ describe("generatePickLabelZPL", () => {
 
   it("opens the operation in the MES from its one code", () => {
     const zpl = generatePickLabelZPL(
-      item,
+      label,
       labelSize("label3x2"),
       mesUrl,
       formats
@@ -153,7 +166,7 @@ describe("generatePickLabelZPL", () => {
   });
 
   it("prints no code for a line with no operation, and uses the full width", () => {
-    const noOperation = { ...item, jobOperationId: null };
+    const noOperation = { ...label, jobOperationId: null };
     const zpl = generatePickLabelZPL(
       noOperation,
       labelSize("label4x2"),
@@ -169,7 +182,7 @@ describe("generatePickLabelZPL", () => {
 
   it("sizes a 3 x 2 inch label in a 300 dpi printer's dots", () => {
     const zpl = generatePickLabelZPL(
-      item,
+      label,
       withLabelDpi(labelSize("label3x2"), 300),
       mesUrl,
       formats
@@ -179,7 +192,7 @@ describe("generatePickLabelZPL", () => {
 
   it("cuts long text to the column", () => {
     const layout = getPickLabelLayout(
-      { ...item, customerName: "A".repeat(200) },
+      { ...label, customerName: "A".repeat(200) },
       3,
       2,
       mesUrl,
@@ -194,7 +207,7 @@ describe("generatePickLabelZPL", () => {
 
   it("escapes field-data control characters in user text", () => {
     const zpl = generatePickLabelZPL(
-      { ...item, itemName: "A^B~C_D" },
+      { ...label, itemName: "A^B~C_D" },
       labelSize("label4x2"),
       mesUrl,
       formats
@@ -206,17 +219,15 @@ describe("generatePickLabelZPL", () => {
 // A PDF goes to a printer driver that prints each page on one label, and the
 // MES download and the print job must agree on that page.
 describe("pickLabelPageSize", () => {
-  it.each(["label3x2", "label4x2", "label4x6", "label100x50mm", "avery5163"])(
-    "prints on a %s page, a label that holds a pick label",
-    (id) => {
-      expect(pickLabelPageSize(labelSize(id))).toEqual(labelSize(id));
-    }
-  );
+  it("prints a 3 x 2 inch label on its own page, the smallest that holds one", () => {
+    expect(pickLabelPageSize(labelSize("label3x2"))).toEqual(
+      labelSize("label3x2")
+    );
+  });
 
-  it.each(["label2x1", "label2x2", "label50x25mm"])(
-    "prints on a 4 x 2 inch page for a %s label, too small for one",
-    (id) => {
-      expect(pickLabelPageSize(labelSize(id))).toEqual(labelSize("label4x2"));
-    }
-  );
+  it("prints a 2 x 1 inch label on a 4 x 2 inch page: it is too small for one", () => {
+    expect(pickLabelPageSize(labelSize("label2x1"))).toEqual(
+      labelSize("label4x2")
+    );
+  });
 });

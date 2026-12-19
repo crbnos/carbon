@@ -137,9 +137,10 @@ export async function resolveStorageUnitData(
 }
 
 /**
- * One picked picking list line as its pick label. A line with nothing picked,
- * or a Cancelled one, has no label: nothing to print. A failed read fails the
- * print job, so the Print Manager shows why nothing printed.
+ * One picked picking list line as its pick label. A line `getPickLabel` gives
+ * no label has nothing to print: one with nothing picked, a Cancelled one, or
+ * one whose job or item it cannot read. A failed read fails the print job, so
+ * the Print Manager shows why nothing printed.
  *
  * @throws when the line cannot be read; the error is its `cause`.
  */

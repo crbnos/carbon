@@ -18,11 +18,11 @@ import {
 import { toDocumentTemplate } from "@carbon/documents/template";
 import {
   canHoldKanbanLabel,
-  canHoldPickLabel,
   generateKanbanLabelZPL,
   generatePickLabelZPL,
   generateProductLabelZPL,
   generateStorageUnitLabelZPL,
+  isAtLeast3x2,
   type KanbanLabelItem,
   pickLabelPageSize
 } from "@carbon/documents/zpl";
@@ -238,23 +238,25 @@ function requireZplCapable(mediaSize: LabelSize): void {
 }
 
 /**
- * The media a ZPL label that needs 3" x 2" is drawn on (a kanban card, a pick
- * label): `labelSize` is the printer's media when it holds one.
+ * The printer's media at its dpi, for a ZPL label that needs 3" x 2" (a kanban
+ * card, a pick label).
  *
- * @throws naming the media when it is smaller, or takes no ZPL.
+ * @throws when the media size is unknown, smaller than 3" x 2", or takes no
+ * ZPL, naming the media.
  */
 function requireZplLabelMedia(
   labelName: string,
-  labelSize: LabelSize | undefined,
-  mediaSizeId: string
+  mediaSizeId: string,
+  dpi: number
 ): LabelSize {
-  if (!labelSize) {
+  const mediaSize = requireMediaSize(mediaSizeId, dpi);
+  if (!isAtLeast3x2(mediaSize)) {
     throw new Error(
       `A ${labelName} needs a label of at least 3" x 2"; this printer's media size is ${mediaSizeId}.`
     );
   }
-  requireZplCapable(labelSize);
-  return labelSize;
+  requireZplCapable(mediaSize);
+  return mediaSize;
 }
 
 async function renderPdfContent(
@@ -302,7 +304,7 @@ async function renderKanbanCard(
     return {
       content: generateKanbanLabelZPL(
         label,
-        requireZplLabelMedia("kanban card", cardSize, mediaSizeId),
+        requireZplLabelMedia("kanban card", mediaSizeId, dpi),
         ERP_URL ?? "",
         item.action
       ),
@@ -338,41 +340,41 @@ async function renderKanbanCard(
 }
 
 /**
- * One pick label: ZPL at the printer's media size when the medium holds one
- * (3" x 2" and up), else a one-label PDF page (`pickLabelPageSize`). Dates
+ * One pick label. ZPL needs media of 3" x 2" or more and prints at the media
+ * size; a PDF prints one label on the page `pickLabelPageSize` chooses. Dates
  * and numbers print in the company's formats.
+ *
+ * @throws when a ZPL printer's media is unknown, smaller than 3" x 2", or
+ * takes no ZPL.
  */
 async function renderPickLabel(
   client: SupabaseClient<Database>,
   companyId: string,
-  item: PickLabel,
+  label: PickLabel,
   format: "zpl" | "pdf",
   mediaSizeId: string,
   dpi: number
 ): Promise<GeneratedContent> {
-  const mediaSize = labelSizes.find((s) => s.id === mediaSizeId);
+  // Before the formats read: a ZPL printer with media too small fails first.
+  const zplSize =
+    format === "zpl"
+      ? requireZplLabelMedia("pick label", mediaSizeId, dpi)
+      : null;
+  const formats = await getCompanyFormats(client, companyId);
 
-  if (format === "zpl") {
-    const labelSize = requireZplLabelMedia(
-      "pick label",
-      mediaSize && canHoldPickLabel(mediaSize)
-        ? withLabelDpi(mediaSize, dpi)
-        : undefined,
-      mediaSizeId
-    );
-    const formats = await getCompanyFormats(client, companyId);
+  if (zplSize) {
     return {
-      content: generatePickLabelZPL(item, labelSize, getMESUrl(), formats),
+      content: generatePickLabelZPL(label, zplSize, getMESUrl(), formats),
       contentType: "zpl"
     };
   }
-
-  const formats = await getCompanyFormats(client, companyId);
   return renderPdfContent(
     <PickLabelPDF
-      labels={[item]}
+      labels={[label]}
       mesUrl={getMESUrl()}
-      labelSize={pickLabelPageSize(mediaSize)}
+      labelSize={pickLabelPageSize(
+        labelSizes.find((s) => s.id === mediaSizeId)
+      )}
       formats={formats}
     />
   );

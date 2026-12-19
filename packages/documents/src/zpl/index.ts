@@ -10,6 +10,7 @@ import { generateStorageUnitLabelZPL } from "./StorageUnitLabelZPL";
 export type { KanbanLabelAction, KanbanLabelItem } from "./KanbanLabelZPL";
 export { canHoldKanbanLabel, kanbanLabelCode } from "./KanbanLabelZPL";
 export { canHoldPickLabel, pickLabelPageSize } from "./PickLabelZPL";
+export { isAtLeast3x2 } from "./label-fit";
 export type { StorageUnitLabelItem } from "./StorageUnitLabelZPL";
 export { generateTestLabelZPL } from "./TestLabelZPL";
 export type { ZplLabelGeometry } from "./utils";

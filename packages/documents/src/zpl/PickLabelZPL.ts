@@ -28,6 +28,8 @@ export const canHoldPickLabel = isAtLeast3x2;
 /**
  * The page a PDF prints one pick label on: the label's own size when it holds
  * one, else 4" x 2". The MES download and the print job both choose it here.
+ *
+ * @throws when `labelSizes` has no 4" x 2" size.
  */
 export function pickLabelPageSize(size: LabelSize | undefined): LabelSize {
   if (size && canHoldPickLabel(size)) return size;
@@ -38,11 +40,11 @@ export function pickLabelPageSize(size: LabelSize | undefined): LabelSize {
 
 /** The QR code: the operation in the MES. None when the line has no operation. */
 function pickLabelCodeUrl(
-  item: Pick<PickLabel, "jobOperationId">,
+  label: Pick<PickLabel, "jobOperationId">,
   mesUrl: string
 ): string | null {
-  return item.jobOperationId
-    ? `${mesUrl}/x/operation/${item.jobOperationId}`
+  return label.jobOperationId
+    ? `${mesUrl}/x/operation/${label.jobOperationId}`
     : null;
 }
 
@@ -52,18 +54,18 @@ function pickLabelCodeUrl(
  * `EA`. A line with no unit has one half.
  */
 function pickLabelQuantityParts(
-  item: PickLabel,
+  label: PickLabel,
   formats: DocumentFormats
 ): string[] {
-  const unit = item.unitOfMeasureCode ?? "";
+  const unit = label.unitOfMeasureCode ?? "";
   const quantity = (value: number) => formatDocumentQuantity(value, formats);
-  if (item.isShort) {
+  if (label.isShort) {
     return [
-      `SHORT: ${quantity(item.quantityPicked)}`,
-      `of ${quantity(item.quantityToPick)}${unit ? ` ${unit}` : ""}`
+      `SHORT: ${quantity(label.quantityPicked)}`,
+      `of ${quantity(label.quantityToPick)}${unit ? ` ${unit}` : ""}`
     ];
   }
-  const picked = `QTY: ${quantity(item.quantityPicked)}`;
+  const picked = `QTY: ${quantity(label.quantityPicked)}`;
   return unit ? [picked, unit] : [picked];
 }
 
@@ -72,17 +74,17 @@ function pickLabelQuantityParts(
  * lineside storage unit), then `Op 3 Hardware Insertion`. With no work center
  * the operation takes the `To:` line.
  */
-function pickLabelDestinationLines(item: PickLabel): string[] {
+function pickLabelDestinationLines(label: PickLabel): string[] {
   const operation = [
-    item.operationOrder != null ? `Op ${item.operationOrder}` : null,
-    item.processName
+    label.operationOrder != null ? `Op ${label.operationOrder}` : null,
+    label.processName
   ]
     .filter(Boolean)
     .join(" ");
-  if (item.destinationName) {
+  if (label.destinationName) {
     return operation
-      ? [`To: ${item.destinationName}`, operation]
-      : [`To: ${item.destinationName}`];
+      ? [`To: ${label.destinationName}`, operation]
+      : [`To: ${label.destinationName}`];
   }
   return operation ? [`To: ${operation}`] : [];
 }
@@ -92,13 +94,13 @@ function pickLabelDestinationLines(item: PickLabel): string[] {
  * in the company's format.
  */
 function pickLabelFooterText(
-  item: PickLabel,
+  label: PickLabel,
   formats: DocumentFormats
 ): string {
   return [
-    item.dueDate ? `Due ${formatDocumentDate(item.dueDate, formats)}` : null,
-    item.pickedByName ? `By ${item.pickedByName}` : null,
-    item.pickingListReadableId
+    label.dueDate ? `Due ${formatDocumentDate(label.dueDate, formats)}` : null,
+    label.pickedByName ? `By ${label.pickedByName}` : null,
+    label.pickingListReadableId
   ]
     .filter(Boolean)
     .join("  ");
@@ -138,7 +140,7 @@ type PickLabelLayout = {
  * layout, so both print alike.
  */
 export function getPickLabelLayout(
-  item: PickLabel,
+  label: PickLabel,
   width: number,
   height: number,
   mesUrl: string,
@@ -148,12 +150,12 @@ export function getPickLabelLayout(
   const lineGap = 0.04;
   const columnGap = 0.1;
 
-  const footer = pickLabelFooterText(item, formats);
+  const footer = pickLabelFooterText(label, formats);
   const footerSize = 0.1;
   // The footer runs the full width, under the code.
   const footerHeight = footer ? footerSize + lineGap : 0;
 
-  const url = pickLabelCodeUrl(item, mesUrl);
+  const url = pickLabelCodeUrl(label, mesUrl);
   // The code is square: the height above the footer, but never more than a
   // third of the label's width, so the text keeps a usable column.
   const codeSize = url
@@ -164,7 +166,7 @@ export function getPickLabelLayout(
 
   // The quantity is the largest line. When it does not fit on one line at
   // the smallest size, it breaks into its halves before anything is cut.
-  const quantityParts = pickLabelQuantityParts(item, formats);
+  const quantityParts = pickLabelQuantityParts(label, formats);
   const quantity = quantityParts.join(" ");
   const quantityFits =
     quantity.length <= charactersThatFit(textWidth, QUANTITY_MIN_SIZE);
@@ -191,17 +193,17 @@ export function getPickLabelLayout(
         }));
 
   const fields: Omit<PickLabelLine, "y">[] = [
-    { key: "job", size: 0.17, text: item.jobReadableId, bold: true },
-    item.customerName
-      ? { key: "customer", size: 0.12, text: item.customerName }
+    { key: "job", size: 0.17, text: label.jobReadableId, bold: true },
+    label.customerName
+      ? { key: "customer", size: 0.12, text: label.customerName }
       : null,
-    item.partReadableId
-      ? { key: "part", size: 0.12, text: `Part: ${item.partReadableId}` }
+    label.partReadableId
+      ? { key: "part", size: 0.12, text: `Part: ${label.partReadableId}` }
       : null,
-    { key: "item", size: 0.15, text: item.itemReadableId, bold: true },
-    item.itemName ? { key: "name", size: 0.12, text: item.itemName } : null,
+    { key: "item", size: 0.15, text: label.itemReadableId, bold: true },
+    label.itemName ? { key: "name", size: 0.12, text: label.itemName } : null,
     ...quantityLines,
-    ...pickLabelDestinationLines(item).map((text, index) => ({
+    ...pickLabelDestinationLines(label).map((text, index) => ({
       key: `destination-${index}`,
       size: index === 0 ? 0.13 : 0.12,
       text,
@@ -239,9 +241,13 @@ export function getPickLabelLayout(
   };
 }
 
-/** Generate the ZPL for one pick label, sized to a thermal label. */
+/**
+ * Generate the ZPL for one pick label, sized to a thermal label.
+ *
+ * @throws when `labelSize` has no ZPL configuration.
+ */
 export function generatePickLabelZPL(
-  item: PickLabel,
+  label: PickLabel,
   labelSize: LabelSize,
   mesUrl: string,
   formats: DocumentFormats
@@ -253,7 +259,7 @@ export function generatePickLabelZPL(
   const dpi = labelSize.zpl.dpi || DEFAULT_LABEL_DPI;
   const dots = (inches: number) => Math.round(inches * dpi);
 
-  const layout = getPickLabelLayout(item, width, height, mesUrl, formats);
+  const layout = getPickLabelLayout(label, width, height, mesUrl, formats);
 
   let zpl = `^XA^PW${dots(width)}^LL${dots(height)}^MNW^CI28`;
 

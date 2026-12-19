@@ -29,7 +29,11 @@ export const pickLabel: PickLabel = {
   pickedByName: "Jane Doe"
 };
 
-/** The label size `id` names in `labelSizes`. */
+/**
+ * The label size `id` names in `labelSizes`.
+ *
+ * @throws when `labelSizes` has no size `id`.
+ */
 export function labelSize(id: string): LabelSize {
   const found = labelSizes.find((size) => size.id === id);
   if (!found) throw new Error(`Missing label size ${id}`);
