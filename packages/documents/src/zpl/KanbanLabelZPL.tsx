@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { DEFAULT_LABEL_DPI, type LabelSize } from "@carbon/utils/labels";
+import { charactersThatFit, fitLabelText, isAtLeast3x2 } from "./label-fit";
 import { zplFieldData } from "./utils";
 
 export type KanbanLabelItem = {
@@ -81,41 +82,26 @@ export function kanbanLabelQuantityLines(item: KanbanLabelItem): string[] {
 }
 
 /** The smallest label a card fits on: 3" x 2" (100 x 50 mm passes). */
-export function canHoldKanbanLabel(size: Pick<LabelSize, "width" | "height">) {
-  return size.width >= 2.9 && size.height >= 1.9;
-}
-
-/** Average glyph width as a share of the font height (Helvetica and ZPL font 0). */
-const GLYPH_WIDTH = 0.55;
-
-/** Cut `text` to what fits in `width` at a font `fontSize` high (both in inches). */
-export function fitKanbanLabelText(
-  text: string,
-  width: number,
-  fontSize: number
-): string {
-  const max = Math.max(1, Math.floor(width / (fontSize * GLYPH_WIDTH)));
-  return text.length <= max ? text : `${text.slice(0, max - 3)}...`;
-}
+export const canHoldKanbanLabel = isAtLeast3x2;
 
 /**
  * The part name in at most two lines of `width` inches, broken at a space;
  * the second line is cut when the name is longer still. Every other field
- * is one line (`fitKanbanLabelText`).
+ * is one line (`fitLabelText`).
  */
 export function wrapKanbanLabelText(
   text: string,
   width: number,
   fontSize: number
 ): string[] {
-  const max = Math.max(1, Math.floor(width / (fontSize * GLYPH_WIDTH)));
+  const max = charactersThatFit(width, fontSize);
   const name = text.trim();
   if (name.length <= max) return name ? [name] : [];
   const space = name.lastIndexOf(" ", max);
   const cut = space > 0 ? space : max;
   return [
     name.slice(0, cut).trimEnd(),
-    fitKanbanLabelText(name.slice(cut).trimStart(), width, fontSize)
+    fitLabelText(name.slice(cut).trimStart(), width, fontSize)
   ];
 }
 
@@ -248,7 +234,7 @@ export function generateKanbanLabelZPL(
     (fieldWidth === undefined ? "" : `^FB${dots(fieldWidth)},1,0,${align}`) +
     zplFieldData(value);
   const line = (y: number, size: number, value: string) =>
-    text(margin, y, size, fitKanbanLabelText(value, textWidth, size));
+    text(margin, y, size, fitLabelText(value, textWidth, size));
 
   let zpl = `^XA^PW${dots(width)}^LL${dots(height)}^MNW^CI28`;
 
