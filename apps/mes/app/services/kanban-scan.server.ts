@@ -381,7 +381,7 @@ export async function startOperationByScan(
 
 /** Completes a unit (or the scan's quantity) at the operation (the kanban Complete card). */
 export async function endOperationByScan(
-  deps: Pick<KanbanScanDeps, "client" | "post">,
+  deps: Pick<KanbanScanDeps, "client" | "post" | "db">,
   { request, companyId, userId, operationId }: ScanArgs
 ) {
   const url = new URL(request.url);
@@ -614,7 +614,7 @@ export async function endOperationByScan(
         }
 
         if (willBeFinished) {
-          const finishOperation = await finishJobOperation(serviceRole, {
+          const finishOperation = await finishJobOperation(deps, {
             jobOperationId: jobOperation.data.id,
             userId,
             companyId
@@ -737,7 +737,7 @@ export async function endOperationByScan(
       }
 
       const insertProduction = await insertProductionQuantity(
-        serviceRole,
+        deps,
         {
           quantity: quantityToComplete,
           jobOperationId: jobOperation.data.id,
@@ -752,10 +752,12 @@ export async function endOperationByScan(
         return redirect(
           path.to.operation(operationId),
           await flash(request, {
-            ...error(
-              insertProduction.error,
-              "Failed to record production quantity"
-            ),
+            ...("status" in insertProduction && insertProduction.status === 422
+              ? error(null, insertProduction.error.message)
+              : error(
+                  insertProduction.error,
+                  "Failed to record production quantity"
+                )),
             flash: "error"
           })
         );
@@ -787,7 +789,7 @@ export async function endOperationByScan(
   }
 
   if (willBeFinished) {
-    const finishOperation = await finishJobOperation(serviceRole, {
+    const finishOperation = await finishJobOperation(deps, {
       jobOperationId: jobOperation.data.id,
       userId,
       companyId

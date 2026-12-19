@@ -59,6 +59,10 @@ msgstr "{0} · Set {1}"
 msgid "{0} ago"
 msgstr "{0} önce"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} mevcut"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "{0} mevcut iş ekranı"
@@ -70,6 +74,10 @@ msgstr "{0} müşteri"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} başarısız"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{replaced} için {0}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +679,18 @@ msgstr "Lot numarası zorunludur"
 msgid "Batch quantity"
 msgstr "Parti miktarı"
 
+msgid "Batch taken for {replaced}"
+msgstr "{replaced} için alınan parti"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Tüketimi geri alınacak parti {0}"
 
 msgid "batch total"
 msgstr "parti toplamı"
+
+msgid "Batch you took"
+msgstr "Aldığınız parti"
 
 msgid "Below the lower limit"
 msgstr "Alt sınırın altında"
@@ -3356,6 +3370,9 @@ msgstr "İzlenen varlık kimliğini, seri numarasını veya grubunu tarayın vey
 msgid "Scan or enter tracking number"
 msgstr "Takip numarasını tarayın veya girin"
 
+msgid "Scan or pick the batch"
+msgstr "Partiyi tarayın veya seçin"
+
 msgid "Scan or search serial number..."
 msgstr "Seri numaras tarayın veya arayın..."
 
@@ -3367,6 +3384,9 @@ msgstr "Tarama alındı"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Aldığınız her lotun parti etiketini tarayın"
+
+msgid "Scan the batch you took"
+msgstr "Aldığınız partiyi tarayın"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Aldığınız gözü tarayın veya aşağıdan seçin."
