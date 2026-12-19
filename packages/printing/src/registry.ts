@@ -11,7 +11,7 @@ export type DocumentTypeDefinition = {
   builtInRenderer: "zpl" | "pdf" | null;
   defaultFormat: "zpl" | "pdf";
   description: string;
-  /** The page a user must be able to view to print it. Labels need none. */
+  /** The page a user must be able to view to print it. Item labels need none. */
   viewPermission?: PageId;
 };
 
@@ -40,7 +40,10 @@ export const documentTypeRegistry = [
     builtInRenderer: "zpl" as const,
     defaultFormat: "zpl" as const,
     description:
-      "Labels for picked material: the job, the quantity picked and where it goes"
+      "Labels for picked material: the job, the quantity picked and where it goes",
+    // It prints the job and its customer, so printing needs the page that
+    // downloading needs; the other labels print an item's data and need none.
+    viewPermission: "mes.picking"
   },
   {
     id: "kanbanCard",
