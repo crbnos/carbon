@@ -30259,6 +30259,9 @@ msgstr "Sevk tarihi"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "Bu müşteriye gönderilen ve iade edilecek miktar kalan satırlar"
 
+msgid "Shipped on"
+msgstr "Sevk Tarihi"
+
 msgid "Shipped Qty"
 msgstr "Sevk Edilen Miktar"
 

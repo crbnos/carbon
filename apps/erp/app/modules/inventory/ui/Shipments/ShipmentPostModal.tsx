@@ -91,6 +91,10 @@ const ShipmentPostBody = ({
   // A rental or contract delivery is dated: the day the customer received it.
   const isDelivery =
     isRental || routeData?.shipment?.sourceDocument === "Customer Contract";
+  // A sales order shipment is dated too: the day the goods left, which its
+  // cost of goods and packing slip take.
+  const isSalesOrder = routeData?.shipment?.sourceDocument === "Sales Order";
+  const isDated = isDelivery || isSalesOrder;
   const companyToday = useCompanyToday();
   const [postingDate, setPostingDate] = useState(companyToday);
 
@@ -304,13 +308,20 @@ const ShipmentPostBody = ({
         <p className="text-sm text-muted-foreground mb-4">
           <Trans>Are you sure you want to post this shipment?</Trans>
         </p>
-        {isDelivery && (
-          <FormControl className="mb-4">
+        {isDated && (
+          <FormControl
+            className="mb-4"
+            data-testid={getTestId("field", "postingDate")}
+          >
             <FormLabel>
-              <Trans>Delivered on</Trans>
+              {isSalesOrder ? (
+                <Trans>Shipped on</Trans>
+              ) : (
+                <Trans>Delivered on</Trans>
+              )}
             </FormLabel>
             <DatePicker
-              aria-label={t`Delivered on`}
+              aria-label={isSalesOrder ? t`Shipped on` : t`Delivered on`}
               value={parseDate(postingDate)}
               maxValue={parseDate(companyToday)}
               onChange={(d) => d && setPostingDate(d.toString())}
@@ -401,7 +412,7 @@ const ShipmentPostBody = ({
             onSubmit={(e) => {
               e.preventDefault();
               const formData = new FormData();
-              if (isDelivery) formData.set("postingDate", postingDate);
+              if (isDated) formData.set("postingDate", postingDate);
               ruleViolations.submit(formData);
             }}
           >

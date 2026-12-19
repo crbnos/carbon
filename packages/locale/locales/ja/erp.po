@@ -30259,6 +30259,9 @@ msgstr "出荷日"
 msgid "Shipped lines for this customer with quantity remaining to return"
 msgstr "この得意先の出荷済明細のうち、返品待ち数量がある行"
 
+msgid "Shipped on"
+msgstr "出荷日"
+
 msgid "Shipped Qty"
 msgstr "出荷数量"
 
