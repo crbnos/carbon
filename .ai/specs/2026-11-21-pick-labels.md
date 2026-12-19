@@ -168,7 +168,9 @@ routes.
 | An MES download reads as the person | Low | Row-level security hides the item ledger from a person who holds neither Inventory → Quantities (View) nor Accounting → Reporting (View): their download of an untracked line's label prints no "By". The print job reads as the service role and prints it. |
 | The customer is hidden from the person downloading | Low | The job's customer is read through the `jobs` view as the caller: row-level security hides it from a person without Sales → Customers (View), and their MES download prints no customer line. The print job reads as the service role and prints it. |
 | The item's tracking type changed after the pick | Low | "By" reads the kind of row the item's current tracking type writes, so it finds none and prints no "By"; never a wrong name. |
-| A long customer or item name | Low | Each field is cut to the text column, as on the kanban card. |
+| A long customer or item name | Low | Each field is cut to the text column by its count of characters, as on the kanban card. The PDF also holds each line to its column by measured width and ends it with "…". The ZPL does not: a run of wide letters, such as "WWWW", can reach the code. |
+| The MES and the print task on different versions during a deploy | Low | An older MES print route has no pick label permission and can queue a pick label without the Picking Lists check. A newer MES can answer "Print job queued" to an older task, which has no pick label and records nothing. The print task does not check the permission again. |
+| A printed label's copy in the Print Manager | Low | The rendered job keeps the customer and the picker. Printing permissions decide who sees or reprints it, not Picking Lists access. Removing a person's access or cancelling the line leaves the copy. |
 | A printer route with no media size | Low | The print task reads it as 2" x 1" (`DEFAULT_MEDIA_SIZE_ID`). A ZPL print fails and names `label2x1`. A PDF prints at 4" x 2". The kanban card does the same. |
 | A print of a line that has no label when the task runs | Low | `/x/print` answers "Print job queued" before the task runs. The task then finds no label and queues no job, so the Print Manager shows nothing. |
 | Avery 5163 in the download dialog | Low | It gives one 4" x 2" page, not a sheet of labels. |
@@ -188,12 +190,21 @@ routes.
   failure names the media. The button does not tell the picker.
 - **Offer only sizes that hold a pick label in the download dialog.** It
   offers sizes below 3" x 2"; the ZPL download of one answers 400.
+- **Central European letters on the kanban card's PDF.** It prints in the
+  built-in Helvetica, which prints other characters for "ł" and "ś".
+- **A built-in font first in `getSafeFontFamily`'s stack.** react-pdf falls
+  back only from a font that lacks a glyph. The built-in fonts claim "ś", so
+  a document set to Helvetica, Times-Roman or Courier never falls back.
 
 ## Open Questions
 
 - The printing maintainers have not yet signed off on three choices:
   `packages/printing/AGENTS.md` asks first. The choices are the registry entry,
   the `PickingListLine` → `inventory` assignment, and the print permission.
+- Should the print task check the permission again, so that a version
+  difference between the MES and the task cannot skip it?
+- Do rendered jobs in the Print Manager need their own access rule? They keep
+  the customer and the picker.
 - The follow-ups need a maintainer decision.
 
 ## Changelog
@@ -204,3 +215,4 @@ routes.
 - 2026-12-19: Review fixes, rebased onto main after the MES picking permission (#2618). A Short quantity too long for the column breaks onto two lines instead of being cut. The PDF download renders a PDF at every size, on the page `pickLabelPageSize` chooses, which the print job uses too. Both downloads need the MES Picking screen (`mes.picking`, View). The due date and the quantities print in the company's formats. "Picked by" reads the rows the pick inserted, not `updatedBy`, which a return of leftover material overwrites. The text fitting and the 3" x 2" rule are shared with the kanban card (`label-fit.ts`). `PickLabel` (`@carbon/database/pick-labels`) is the one type of a label's fields.
 - 2026-12-19: Second review pass. Printing a pick label needs the MES Picking screen, as downloading does (`viewPermission`; superseded by the third pass: printing checks `inventory.pickingLists`). The MES downloads log a warning on each size they refuse. A line whose job or item cannot be read has no label. The print task branches on the format once, and the 3" x 2" message is one helper with the kanban card's. Test fixtures use made-up ids.
 - 2026-12-19: Third review pass. Printing a pick label checks `inventory.pickingLists`, the page that owns the source document. The MES downloads still check the MES Picking screen. A line on a Cancelled list has no label, and its button hides. `requireZplLabelMedia` reads the media itself and names an unknown media size. `PickLabelZPL.tsx` became `PickLabelZPL.ts`, so the test-weight check can mutate it. New download tests cover the 404, the ZPL-to-PDF redirect and the 4" x 2" page.
+- 2026-12-19: Bot review fixes. The PDF prints in Inter through `getSafeFontFamily`, so "ł" and "ś" print; the built-in Helvetica printed other characters. Each PDF line stays inside its column by measured width and ends in "…". Each layout line names its column width.
