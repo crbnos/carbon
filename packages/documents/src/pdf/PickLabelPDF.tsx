@@ -8,6 +8,7 @@ import { Document, Image, Page, Text } from "@react-pdf/renderer";
 import { generateQRCode } from "../qr/qr-code";
 import type { DocumentFormats } from "../utils/formats";
 import { getPickLabelLayout } from "../zpl/PickLabelZPL";
+import { getSafeFontFamily } from "./fonts";
 
 interface PickLabelPDFProps {
   labels: PickLabel[];
@@ -19,10 +20,14 @@ interface PickLabelPDFProps {
   formats: DocumentFormats;
 }
 
+/** Every character of a word is a place the line may break. */
+const breakAnywhere = (word: string) => [...word];
+
 /**
  * One pick label per page, exactly the label's size, laid out by
  * `getPickLabelLayout` like the ZPL, so a PDF to a thermal printer's driver
- * prints the same label.
+ * prints the same label. Each line stays on one line inside its column and
+ * ends in an ellipsis when its letters are wider than the layout allowed for.
  */
 const PickLabelPDF = ({
   labels,
@@ -31,6 +36,9 @@ const PickLabelPDF = ({
   formats
 }: PickLabelPDFProps) => {
   const pt = (inches: number) => inches * 72;
+  // A bundled font first: react-pdf falls back only from a font that lacks a
+  // glyph, and the built-in Helvetica claims ł and ś and prints others.
+  const fontFamily = getSafeFontFamily("Inter");
 
   return (
     <Document>
@@ -51,14 +59,19 @@ const PickLabelPDF = ({
             {layout.lines.map((line) => (
               <Text
                 key={line.key}
+                // A word may break anywhere, so a word wider than the column
+                // still wraps, and maxLines cuts it with the ellipsis.
+                hyphenationCallback={breakAnywhere}
                 style={{
                   position: "absolute",
                   left: pt(layout.margin),
                   top: pt(line.y),
+                  width: pt(line.width),
+                  maxLines: 1,
+                  textOverflow: "ellipsis",
                   fontSize: pt(line.size),
-                  // The built-in Helvetica has no bold weight, so
-                  // fontWeight alone renders regular.
-                  fontFamily: line.bold ? "Helvetica-Bold" : "Helvetica",
+                  fontFamily,
+                  fontWeight: line.bold ? "bold" : "normal",
                   color: line.muted ? "#7d7d7d" : undefined
                 }}
               >

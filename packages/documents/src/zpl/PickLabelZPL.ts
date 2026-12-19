@@ -116,6 +116,8 @@ type PickLabelLine = {
   /** Top of the line, in inches from the top of the label. */
   y: number;
   size: number;
+  /** The column the line is fitted to, in inches. */
+  width: number;
   text: string;
   bold?: boolean;
   muted?: boolean;
@@ -170,7 +172,7 @@ export function getPickLabelLayout(
   const quantity = quantityParts.join(" ");
   const quantityFits =
     quantity.length <= charactersThatFit(textWidth, QUANTITY_MIN_SIZE);
-  const quantityLines: Omit<PickLabelLine, "y">[] =
+  const quantityLines: Omit<PickLabelLine, "y" | "width">[] =
     quantityFits || quantityParts.length === 1
       ? [
           {
@@ -192,7 +194,7 @@ export function getPickLabelLayout(
           bold: true
         }));
 
-  const fields: Omit<PickLabelLine, "y">[] = [
+  const fields: Omit<PickLabelLine, "y" | "width">[] = [
     { key: "job", size: 0.17, text: label.jobReadableId, bold: true },
     label.customerName
       ? { key: "customer", size: 0.12, text: label.customerName }
@@ -209,7 +211,9 @@ export function getPickLabelLayout(
       text,
       bold: index === 0
     }))
-  ].filter((field): field is Omit<PickLabelLine, "y"> => field !== null);
+  ].filter(
+    (field): field is Omit<PickLabelLine, "y" | "width"> => field !== null
+  );
 
   const lines: PickLabelLine[] = [];
   let y = margin;
@@ -217,18 +221,21 @@ export function getPickLabelLayout(
     lines.push({
       ...field,
       y,
+      width: textWidth,
       text: fitLabelText(field.text, textWidth, field.size)
     });
     y += field.size + lineGap;
   }
 
   if (footer) {
+    const footerWidth = width - 2 * margin;
     lines.push({
       key: "footer",
       // Pinned to the bottom, below the last line when the label is short.
       y: Math.max(y, height - margin - footerSize),
       size: footerSize,
-      text: fitLabelText(footer, width - 2 * margin, footerSize),
+      width: footerWidth,
+      text: fitLabelText(footer, footerWidth, footerSize),
       muted: true
     });
   }

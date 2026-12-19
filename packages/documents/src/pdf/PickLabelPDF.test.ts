@@ -17,29 +17,52 @@ import {
   labelSize,
   pickLabelLines
 } from "../zpl/pick-label-test-fixture";
+import { getPickLabelLayout } from "../zpl/PickLabelZPL";
 import PickLabelPDF from "./PickLabelPDF";
+
+const mesUrl = "https://mes.carbon.ms";
+
+/** The labels' PDF, read back. */
+async function render(
+  labels: PickLabel[],
+  size: LabelSize,
+  formats: DocumentFormats = DEFAULT_DOCUMENT_FORMATS
+) {
+  return getDocumentProxy(
+    new Uint8Array(
+      await renderToBuffer(
+        createElement(PickLabelPDF, {
+          labels,
+          labelSize: size,
+          mesUrl,
+          formats
+        }) as never
+      )
+    )
+  );
+}
+
+/** The first page's runs of text: each one's text and right edge, in points. */
+async function runs(labels: PickLabel[], size: LabelSize) {
+  const page = await (await render(labels, size)).getPage(1);
+  const { items } = await page.getTextContent();
+  return items.flatMap((item) =>
+    "str" in item && item.str.trim() !== ""
+      ? [{ text: item.str, right: item.transform[4] + item.width }]
+      : []
+  );
+}
 
 /**
  * Each page of the labels' PDF: its size in points, its lines of text, the
- * lines set in Helvetica-Bold, and how many images (QR codes) it draws.
+ * lines set in a bold face, and how many images (QR codes) it draws.
  */
 async function pages(
   labels: PickLabel[],
   size: LabelSize,
   formats: DocumentFormats = DEFAULT_DOCUMENT_FORMATS
 ) {
-  const pdf = await getDocumentProxy(
-    new Uint8Array(
-      await renderToBuffer(
-        createElement(PickLabelPDF, {
-          labels,
-          labelSize: size,
-          mesUrl: "https://mes.carbon.ms",
-          formats
-        }) as never
-      )
-    )
-  );
+  const pdf = await render(labels, size, formats);
   const { text } = await extractText(pdf);
   const result = [];
   for (let number = 1; number <= pdf.numPages; number++) {
@@ -55,7 +78,7 @@ async function pages(
       bold: items.flatMap((textItem) =>
         "str" in textItem &&
         textItem.str !== "" &&
-        fontOf(textItem.fontName) === "Helvetica-Bold"
+        /Bold/.test(fontOf(textItem.fontName) ?? "")
           ? [textItem.str]
           : []
       ),
@@ -90,8 +113,7 @@ describe("PickLabelPDF", () => {
     expect(printed.map(({ codes }) => codes)).toEqual([1, 0]);
   });
 
-  // The built-in Helvetica has no bold weight: a bold line must name the
-  // Helvetica-Bold font, or it prints regular.
+  // A bold line must draw with the font's bold face, or it prints regular.
   it("prints the job, the item, the quantity and the To line in bold", async () => {
     const [printed] = await pages([label], labelSize("label4x2"));
     expect(printed!.bold).toEqual([
@@ -100,5 +122,35 @@ describe("PickLabelPDF", () => {
       "QTY: 20000 EA",
       "To: HARDWARE INSERTION"
     ]);
+  });
+
+  // The built-in Helvetica has no "ł" or "ś" and prints other characters for
+  // them: "Zakład Przemyśl" printed as "ZakBad Przemy[l".
+  it("prints Central European letters, which Helvetica lacks", async () => {
+    const [printed] = await pages(
+      [{ ...label, customerName: "Zakład Przemyśl" }],
+      labelSize("label4x2")
+    );
+    expect(printed!.lines).toContain("Zakład Przemyśl");
+  });
+
+  // The layout fits text by its count of characters, and wide letters take
+  // more room than that count allows. Text past the column prints on the code.
+  it("keeps a line of wide letters inside its column, clear of the code", async () => {
+    const wide = { ...label, customerName: "W".repeat(20) };
+    const { code } = getPickLabelLayout(
+      wide,
+      3,
+      2,
+      mesUrl,
+      DEFAULT_DOCUMENT_FORMATS
+    );
+    const name = (await runs([wide], labelSize("label3x2"))).filter((run) =>
+      run.text.startsWith("WW")
+    );
+    expect(name).not.toEqual([]);
+    expect(Math.max(...name.map((run) => run.right))).toBeLessThanOrEqual(
+      code!.x * 72
+    );
   });
 });
