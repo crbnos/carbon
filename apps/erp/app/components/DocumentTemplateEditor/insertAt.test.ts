@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { insertAt } from "./insertAt";
 
 describe("insertAt", () => {
-  it("puts the variable at the caret and the caret after it", () => {
+  it("puts the variable at the caret or over the selection, and the caret after it", () => {
     expect(insertAt("SN-", "{serial}", 3)).toEqual({
       value: "SN-{serial}",
       caret: 11
@@ -15,9 +15,6 @@ describe("insertAt", () => {
       value: "Lot {lot} of",
       caret: 9
     });
-  });
-
-  it("replaces the selected text, and stays inside a value that got shorter", () => {
     expect(insertAt("Ref: XXX", "{ref}", 5, 8)).toEqual({
       value: "Ref: {ref}",
       caret: 10
