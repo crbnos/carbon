@@ -8,7 +8,9 @@ import { getPrintPermissions } from "./registry";
 // The print task reads as the service role: the page the print route checks is
 // all that keeps a label's job and customer from someone who may not see them.
 describe("getPrintPermissions", () => {
-  it("printing a pick label needs the MES Picking screen", () => {
-    expect(getPrintPermissions("PickingListLine")).toEqual(["mes.picking"]);
+  it("printing a pick label needs the page that owns picking list lines", () => {
+    expect(getPrintPermissions("PickingListLine")).toEqual([
+      "inventory.pickingLists"
+    ]);
   });
 });
