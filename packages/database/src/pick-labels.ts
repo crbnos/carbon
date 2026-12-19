@@ -40,7 +40,8 @@ export type PickLabel = {
 /**
  * One picking list line as a pick label. `data` is null when the line does
  * not exist in the company or nothing is picked on it yet: there is no bag
- * to label. A Cancelled line has no label either.
+ * to label. A Cancelled line has no label either, nor a line whose job or
+ * item cannot be read: a label without them names nothing to deliver.
  *
  * "Picked by" is who made the line's newest pick (`readPickedBy`), not who
  * last wrote the line: a return of leftover material, an unpick or a cancel
@@ -62,7 +63,12 @@ export async function getPickLabel(
 
   if (result.error) return { data: null, error: result.error };
   const line = result.data;
-  if (!line || line.status === "Cancelled" || line.quantityPicked <= 0) {
+  if (
+    !line ||
+    line.status === "Cancelled" ||
+    line.quantityPicked <= 0 ||
+    !line.item?.readableId
+  ) {
     return { data: null, error: null };
   }
 
@@ -85,16 +91,17 @@ export async function getPickLabel(
   ]);
   if (job.error) return { data: null, error: job.error };
   if (pickedBy.error) return { data: null, error: pickedBy.error };
+  if (!job.data?.jobId) return { data: null, error: null };
 
   return {
     data: {
       pickingListLineId: line.id,
       pickingListReadableId: line.pickingList?.pickingListId ?? null,
-      jobReadableId: job.data?.jobId ?? "",
-      customerName: job.data?.customer?.name ?? null,
-      partReadableId: job.data?.itemReadableIdWithRevision ?? null,
-      itemReadableId: line.item?.readableId ?? "",
-      itemName: line.item?.name ?? "",
+      jobReadableId: job.data.jobId,
+      customerName: job.data.customer?.name ?? null,
+      partReadableId: job.data.itemReadableIdWithRevision ?? null,
+      itemReadableId: line.item.readableId,
+      itemName: line.item.name,
       quantityPicked: line.quantityPicked,
       quantityToPick: line.quantityToPick,
       isShort: line.status === "Short",
@@ -104,7 +111,7 @@ export async function getPickLabel(
       processName: line.jobOperation?.process?.name ?? null,
       destinationName:
         line.jobOperation?.workCenter?.name ?? line.toStorageUnit?.name ?? null,
-      dueDate: job.data?.dueDate ?? null,
+      dueDate: job.data.dueDate ?? null,
       pickedByName: pickedBy.data
     },
     error: null

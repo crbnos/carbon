@@ -31,6 +31,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const labelSizeId = url.searchParams.get("labelSize") || "label4x2";
   const labelSize = labelSizes.find((size) => size.id === labelSizeId);
   if (!labelSize) {
+    log.warning("Refused a pick label of an unknown label size", {
+      companyId,
+      pickingListLineId: id,
+      labelSizeId
+    });
     return new Response(`Unknown label size ${labelSizeId}`, { status: 400 });
   }
 

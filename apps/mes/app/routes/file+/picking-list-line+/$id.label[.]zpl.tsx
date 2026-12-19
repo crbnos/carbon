@@ -31,6 +31,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   const labelSizeId = url.searchParams.get("labelSize") || "label4x2";
   const labelSize = labelSizes.find((size) => size.id === labelSizeId);
   if (!labelSize) {
+    log.warning("Refused a pick label of an unknown label size", {
+      companyId,
+      pickingListLineId: id,
+      labelSizeId
+    });
     return new Response(`Unknown label size ${labelSizeId}`, { status: 400 });
   }
 
@@ -41,6 +46,11 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   if (!canHoldPickLabel(labelSize)) {
+    log.warning("Refused a ZPL pick label smaller than 3 x 2 inches", {
+      companyId,
+      pickingListLineId: id,
+      labelSizeId
+    });
     return new Response(
       `A pick label needs a label of at least 3" x 2"; ${labelSize.name} is too small.`,
       { status: 400 }
