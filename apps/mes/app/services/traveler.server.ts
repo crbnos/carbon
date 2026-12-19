@@ -9,7 +9,8 @@ import { isSerialEntityIncompleteForOperation } from "@carbon/lib/production/sho
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { resolveTrackedEntityBins } from "@carbon/utils/resolve-tracked-entity-bin";
-import { erpPosting } from "#/services/erp";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { erpPosting } from "#/services/erp";
 import {
   getIssueLotStock,
   getJobOperationIssueScope
@@ -758,9 +759,12 @@ export async function resolveTravelerScan(
  */
 export async function scanTraveler(
   client: ServiceRole,
+  post: typeof erpPosting,
   args: {
     companyId: string;
     userId: string;
+    /** The operator's client: the issue posts as them. */
+    operator: SupabaseClient<Database>;
     locationId: string | null;
     employeeId: string | null;
     trackedEntityId: string;
@@ -783,13 +787,18 @@ export async function scanTraveler(
   for (let attempt = 0; attempt < 2; attempt++) {
     const resolution = await resolveTravelerScan(client, args);
     if (resolution.kind === "start") {
-      const started = await startTravelerUnit(client, {
-        companyId: args.companyId,
-        userId: args.userId,
-        trackedEntityId: resolution.unit.id,
-        operationId: resolution.operationId,
-        materialId: resolution.materialId
-      });
+      const started = await startTravelerUnit(
+        client,
+        {
+          companyId: args.companyId,
+          userId: args.userId,
+          operator: args.operator,
+          trackedEntityId: resolution.unit.id,
+          operationId: resolution.operationId,
+          materialId: resolution.materialId
+        },
+        post
+      );
       if (started.error === null) {
         return {
           resolution,
@@ -812,19 +821,24 @@ export async function scanTraveler(
     const claim = resolution.options[0]!;
     // Step attribution belongs to the unit on screen only.
     const sameUnit = args.at?.trackedEntityId === claim.parentTrackedEntityId;
-    const issued = await issueTravelerUnit(client, {
-      companyId: args.companyId,
-      userId: args.userId,
-      // The unit the label travels with now: a kit's chamber, not the kit.
-      trackedEntityId: resolution.unit.id,
-      claim,
-      heldUnitId:
-        args.at?.operationId === claim.operationId
-          ? (args.at.trackedEntityId ?? null)
-          : null,
-      jobOperationStepId: sameUnit ? args.at?.jobOperationStepId : undefined,
-      unitNumber: sameUnit ? args.at?.unitNumber : undefined
-    });
+    const issued = await issueTravelerUnit(
+      client,
+      {
+        companyId: args.companyId,
+        userId: args.userId,
+        operator: args.operator,
+        // The unit the label travels with now: a kit's chamber, not the kit.
+        trackedEntityId: resolution.unit.id,
+        claim,
+        heldUnitId:
+          args.at?.operationId === claim.operationId
+            ? (args.at.trackedEntityId ?? null)
+            : null,
+        jobOperationStepId: sameUnit ? args.at?.jobOperationStepId : undefined,
+        unitNumber: sameUnit ? args.at?.unitNumber : undefined
+      },
+      post
+    );
     if (!issued.error) {
       return { resolution, claimed: claim, started: null, error: null };
     }
@@ -846,6 +860,8 @@ export async function issueTravelerUnit(
   args: {
     companyId: string;
     userId: string;
+    /** The operator's client: the issue posts as them. */
+    operator: SupabaseClient<Database>;
     trackedEntityId: string;
     claim: TravelerClaim;
     /** The unit on the screen the scan was made on, at the claim's operation. */
@@ -853,7 +869,7 @@ export async function issueTravelerUnit(
     jobOperationStepId?: string;
     unitNumber?: number;
   },
-  post: typeof erpPosting = erpPosting
+  post: typeof erpPosting
 ): Promise<
   { error: null } | { error: string; retryable: boolean; pickUnit?: boolean }
 > {
@@ -891,7 +907,7 @@ export async function issueTravelerUnit(
 
   const issued = await post(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client: args.operator },
     {
       type: "trackedEntitiesToOperation",
       materialId: resolved.materialId,
@@ -927,11 +943,13 @@ async function startTravelerUnit(
   args: {
     companyId: string;
     userId: string;
+    /** The operator's client: the posting runs as them. */
+    operator: SupabaseClient<Database>;
     trackedEntityId: string;
     operationId: string;
     materialId: string;
   },
-  post: typeof erpPosting = erpPosting
+  post: typeof erpPosting
 ): Promise<
   | { error: null; trackedEntityId: string; readableId: string | null }
   | { error: string; retryable: boolean }
@@ -946,7 +964,7 @@ async function startTravelerUnit(
 
   const started = await post(
     "issue",
-    { companyId, userId },
+    { companyId, userId, client: args.operator },
     {
       type: "trackedEntityToNewUnit",
       jobOperationId: operationId,

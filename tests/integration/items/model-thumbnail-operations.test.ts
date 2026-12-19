@@ -101,7 +101,16 @@ describe("regenerateModelThumbnail", () => {
     const part = await createModelledPart(db, true);
     const result = await regenerate(part, []);
 
-    expect(result).toBeRefused({ category: "forbidden" });
+    expect(result).toBeRefused({
+      category: "forbidden",
+      reason: {
+        code: "needsAccess",
+        values: {
+          pages: [{ page: "parts.parts", level: "Edit" }],
+          match: "all"
+        }
+      }
+    });
     expect(await partThumbnail(part)).toBe(ownThumbnail(part));
     expect(await renders(part.modelUploadId)).toEqual([]);
   });

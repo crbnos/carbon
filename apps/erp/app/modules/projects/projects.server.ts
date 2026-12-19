@@ -108,6 +108,7 @@ import {
   laborCategoryValidator,
   logTimeValidator,
   manualPegSupplyTypes,
+  missingTimeReminderGate,
   NEW_PURCHASE_ORDER,
   newProjectJobValidator,
   PROJECT_ISSUE_GATE,
@@ -4437,17 +4438,10 @@ export const upsertLaborCategory = defineServiceFn({
   // Create and update need different permissions: the body decides.
   permission: "employee",
   async run(ctx, { id, ...fields }) {
-    if (
-      !ctx.can(
-        id
-          ? { "projects.laborCategories": "Edit" }
-          : { "projects.laborCategories": "Create" }
-      )
-    ) {
-      return new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
-    }
+    const lacking = ctx.lacks({
+      "projects.laborCategories": id ? "Edit" : "Create"
+    });
+    if (lacking) return lacking;
     const result = id
       ? await service.upsertLaborCategory(ctx.asCaller.supabase, {
           ...fields,
@@ -4560,6 +4554,32 @@ export const getTimesheetWeek = defineServiceFn({
 });
 
 /**
+ * Get another employee's timesheet week for approval.
+ *
+ * @remarks
+ * The grid of Projects → Approvals → an employee: the week's entries, the
+ * hours clocked per day and the days the employee is recorded absent.
+ * `weekOffset` counts weeks from this one. An approver compares the week
+ * with the clock-ins, so they are read as the system although RLS shows
+ * them on the Timecards page only: Edit on Approvals is the gate.
+ */
+export const getTimesheetApprovalView = defineServiceFn({
+  input: z.object({
+    employeeId: z.string().min(1),
+    weekOffset: z.number().int()
+  }),
+  permission: { "projects.approvals": "Edit" },
+  async run(ctx, input) {
+    return service.getTimesheetApprovalView(
+      ctx.asCaller.supabase,
+      ctx.asSystem.supabase,
+      ctx.asSystem.pg,
+      { companyId: ctx.company.id, ...input }
+    );
+  }
+});
+
+/**
  * Save one timesheet entry.
  *
  * @remarks
@@ -4590,19 +4610,15 @@ export const saveTimesheetEntry = defineServiceFn({
   // on Approvals, checked in the body.
   permission: "employee",
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
+    if (refusedKey) return refusedKey;
 
     const employeeId = input.employeeId ?? ctx.auditUserId;
     // Changing a colleague's time is an Approvals action, as RLS on
     // `timesheetEntry` has it; the posting writes as the system.
-    if (
-      employeeId !== ctx.auditUserId &&
-      !ctx.can({ "projects.approvals": "Edit" })
-    ) {
-      return new ForbiddenRefusal({
-        message: "Changing another employee's time needs Edit on Approvals"
-      });
+    if (employeeId !== ctx.auditUserId) {
+      const lacking = ctx.lacks({ "projects.approvals": "Edit" });
+      if (lacking) return lacking;
     }
 
     const saved = await run(ctx, "save-timesheet-entry", () =>
@@ -4648,8 +4664,8 @@ export const logTimesheetEntry = defineServiceFn({
   input: logTimeValidator,
   permission: "employee",
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
+    if (refusedKey) return refusedKey;
 
     const settings = await getCompanySettings(
       ctx.asCaller.supabase,
@@ -4920,8 +4936,8 @@ export const createTimesheetCorrection = defineServiceFn({
   input: timesheetCorrectionValidator,
   permission: "employee",
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
+    if (refusedKey) return refusedKey;
 
     // The correction runs over Kysely (no RLS), so the entry must be the
     // caller's own.
@@ -5145,7 +5161,7 @@ export const sendMissingTimeReminders = defineServiceFn({
     startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   }),
-  permission: { "projects.reports": "View" },
+  permission: missingTimeReminderGate,
   async run(ctx, { employeeIds, startDate, endDate }) {
     // The dates come from the database again, not from the caller.
     const employees = await service.getMissingTimeByEmployee(ctx.asSystem.pg, {
@@ -5613,10 +5629,10 @@ export const upsertPlanningGroup = defineServiceFn({
     ),
   permission: "employee",
   async run(ctx, { id, ...fields }) {
-    const refused = service.refuseWithout(ctx, {
+    const lacking = ctx.lacks({
       "projects.planningGroups": id ? "Edit" : "Create"
     });
-    if (refused) return refused;
+    if (lacking) return lacking;
     const upserted = await Result.tryPromise({
       try: () =>
         id
@@ -6066,10 +6082,10 @@ export const upsertIndirectPool = defineServiceFn({
     ),
   permission: "employee",
   async run(ctx, input) {
-    const refused = service.refuseWithout(ctx, {
+    const lacking = ctx.lacks({
       "accounting.indirectPools": input.id ? "Edit" : "Create"
     });
-    if (refused) return refused;
+    if (lacking) return lacking;
     const upserted = await Result.tryPromise({
       try: () =>
         eeUpsertIndirectPool(ctx.asCaller.supabase, {

@@ -38,6 +38,7 @@ cd packages/utils && pnpm exec vitest list
 - Stored names — a theme preset name (`THEME_PRESETS`) and an avatar style (`GENERATED_AVATAR_STYLES`) are stored in browsers and user rows. Only add; a rename or a removal drops what users chose.
 - `Operator` — the condition vocabulary of `src/rules.ts`. Storage rules, sales rules and workflows share it, and the evaluator gates real inventory transactions and sales lines.
 - Planning sizing — `computePlanningOrders` takes `todayDate` as input and reads no clock. The MRP engine and the item planning tab size an order through it, and it must match the SQL `calculate_quantity_to_order`.
+- `needsAccess` — the reason a refused gate carries: `pages: [{ page, level }]` and `match: "all" | "any"` (`NeedsAccessReason`). Every other code is a `ValueReason` of names. Only `needs-access` reads the page registry at run time, so `error-reason` stays light.
 - `requireAffected` — a single-record write that changed no row is an error with `NOT_APPLIED_CODE`, not a silent success.
 
 ## Never

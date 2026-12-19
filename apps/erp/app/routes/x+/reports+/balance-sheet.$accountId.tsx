@@ -11,14 +11,18 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
 import { getAccountLedgerPage } from "~/modules/accounting/accounting.service";
-import { ledgerDrawerDates } from "~/modules/accounting/accounting.utils";
+import {
+  accountLedgerPermission,
+  ledgerDrawerDates
+} from "~/modules/accounting/accounting.utils";
 import { AccountLedgerDrawer } from "~/modules/accounting/ui/Reports";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "accounting.reporting": "View"
+    "accounting.reporting": "View",
+    ...accountLedgerPermission
   });
 
   const { accountId } = params;

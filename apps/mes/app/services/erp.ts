@@ -9,6 +9,7 @@ import type {
   PostingOutcome
 } from "@carbon/api/postings.server";
 import {
+  ForbiddenRefusal,
   InternalFailure,
   refusal,
   UnavailableRefusal
@@ -45,10 +46,11 @@ type Caller = {
   /** Recorded on every write the posting makes. */
   userId: string;
   /**
-   * The signed-in user's client: the posting checks that user's permission
-   * first. Without it (or with the service role) it runs as the system.
+   * Who the posting runs as. A signed-in user's client: the posting checks
+   * that user's permission first. The service role: the system, for a write
+   * the caller's own gate already covers. An API key's client is refused.
    */
-  client?: SupabaseClient<Database>;
+  client: SupabaseClient<Database>;
 };
 
 /**
@@ -77,18 +79,38 @@ export function erpPostingUrl(
 }
 
 /** Runs a posting in the ERP. Never throws: `{ data, error }`. */
-export async function erpPosting<K extends MesPostingName>(
+export function erpPosting<K extends MesPostingName>(
   name: K,
   caller: Caller,
   input: ErpPostingInput<K>
 ): Promise<PostingOutcome<PostingContract[K]["output"]>> {
+  return erpPostingAs(name, caller, input, credentialOf(caller.client));
+}
+
+/** {@link erpPosting} with what it reads of the caller's client. */
+export async function erpPostingAs<K extends MesPostingName>(
+  name: K,
+  caller: Pick<Caller, "companyId" | "userId">,
+  input: ErpPostingInput<K>,
+  credential: ClientCredential
+): Promise<PostingOutcome<PostingContract[K]["output"]>> {
+  // An API key's credential cannot ride the signed call, and posting it as the
+  // system would skip every posting gate.
+  if (credential.apiKey) {
+    return {
+      data: null,
+      error: new ForbiddenRefusal({
+        message: "An API key cannot post from MES"
+      })
+    };
+  }
   // A throw here is this deployment's set-up (ERP_URL, SESSION_SECRET, a
   // client with no signed-in user), not the network: retrying will not help.
   let url: string;
   let init: RequestInit;
   try {
     const authorization = callerAuthorization(
-      credentialOf(caller.client),
+      credential,
       SUPABASE_SERVICE_ROLE_KEY
     );
     ({ url, init } = await erpPostingRequest(
@@ -192,19 +214,24 @@ export function issuePosting(caller: Caller): PostIssue {
   return (input) => erpPosting("issue", caller, input);
 }
 
-/** What a posting reads of the caller's client: its key, and its
- *  `Authorization` header when a user is signed in. */
-export type ClientCredential = { key?: string; authorization?: string };
+/** What a posting reads of the caller's client: its key, its `Authorization`
+ *  header when a user is signed in, and whether it carries an API key. */
+export type ClientCredential = {
+  key?: string;
+  authorization?: string;
+  apiKey?: boolean;
+};
 
-function credentialOf(
-  client: SupabaseClient<Database> | undefined
-): ClientCredential | undefined {
-  if (!client) return undefined;
+function credentialOf(client: SupabaseClient<Database>): ClientCredential {
   const { supabaseKey, headers } = client as unknown as {
     supabaseKey?: string;
     headers?: Record<string, string>;
   };
-  return { key: supabaseKey, authorization: headers?.Authorization };
+  return {
+    key: supabaseKey,
+    authorization: headers?.Authorization,
+    apiKey: !!headers?.["carbon-key"]
+  };
 }
 
 /** The caller's `Bearer` header, or "" when the client is the service role. */

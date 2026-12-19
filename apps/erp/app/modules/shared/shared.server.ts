@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  ForbiddenRefusal,
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
@@ -289,11 +288,8 @@ export const importCsvFile = defineServiceFn({
 
   async run(ctx, { table, filePath, enumMappings, ...input }) {
     const anyOf = importAnyOf[table];
-    if (anyOf && !ctx.can(anyOf)) {
-      return new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
-    }
+    const lacking = anyOf ? ctx.lacks(anyOf) : null;
+    if (lacking) return lacking;
     const mapped = importSchemas[table].safeParse(input.columnMappings);
     if (!mapped.success) {
       return new ValidationRefusal({ message: z.prettifyError(mapped.error) });
@@ -1180,12 +1176,8 @@ export const getPlanningPeriods = defineServiceFn({
   // any of them, exactly as their routes do.
   permission: "employee",
   async run(ctx, { locationId }) {
-    if (!ctx.can(planningScreens)) {
-      return new ForbiddenRefusal({
-        message:
-          "Planning periods need View on Material Planning, Demand Forecasts or an item page"
-      });
-    }
+    const lacking = ctx.lacks(planningScreens);
+    if (lacking) return lacking;
     const owned = await service.refuseUnlessOwned(ctx, "location", {
       id: locationId
     });

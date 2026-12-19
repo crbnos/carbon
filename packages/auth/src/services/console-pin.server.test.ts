@@ -12,6 +12,7 @@ import {
   vi
 } from "vitest";
 import {
+  pinEligibilityOf,
   readConsolePinInCookieUnverified,
   setConsolePinActivity,
   setConsolePinIn
@@ -142,5 +143,29 @@ describe("console pin-in cookie", () => {
       userId: operator.userId,
       pinnedAt: operator.pinnedAt + 50 * 60 * 1000
     });
+  });
+});
+
+describe("pinEligibilityOf", () => {
+  it("names the operator from their user row", () => {
+    expect(
+      pinEligibilityOf({
+        data: {
+          userToCompany: [{ user: { fullName: null, avatarUrl: "a.png" } }]
+        },
+        error: null
+      })
+    ).toEqual({ name: "", avatarUrl: "a.png" });
+  });
+
+  it("reads a failed read as not eligible", () => {
+    expect(
+      pinEligibilityOf({
+        data: {
+          userToCompany: [{ user: { fullName: "Ada", avatarUrl: null } }]
+        },
+        error: new Error("down")
+      })
+    ).toBeNull();
   });
 });

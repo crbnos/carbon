@@ -7,10 +7,16 @@ import {
   type AccessRequirement,
   admits,
   type ExpandedClaims,
-  type PageGate
+  type PageGate,
+  refusalReason,
+  widenReads
 } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { classify, rawDatabaseError } from "@carbon/database/database-error";
+import {
+  classify,
+  rawDatabaseError,
+  reasonText
+} from "@carbon/database/database-error";
 import {
   type DatabaseClient,
   database,
@@ -118,6 +124,12 @@ export type ServiceContext = {
    * place a data read widens.
    */
   can(required: AccessRequirement): boolean;
+  /**
+   * The `forbidden` refusal naming the pages of `gate` the actor lacks, or
+   * null when `can(gate)` passes: for a gate the data decides. Returned, never
+   * thrown: `const lacking = ctx.lacks(gate); if (lacking) return lacking;`.
+   */
+  lacks(gate: AccessRequirement): ForbiddenRefusal | null;
   /**
    * The refusal `rule` gives the actor for `input`, or null: a permission only
    * `run` can name (an id inside a list, an id that can be an item or one of
@@ -281,8 +293,17 @@ class Context implements ServiceContext {
     return admits(this.actor, this.company.id, required);
   }
 
+  lacks(gate: AccessRequirement): ForbiddenRefusal | null {
+    if (this.can(gate)) return null;
+    return forbidden(
+      this,
+      gate,
+      refusalReason(gate, this.actor, this.company.id)
+    );
+  }
+
   check<I>(rule: PermissionRule<I>, input: I): Promise<Refused> {
-    return gate(this, rule, input, false);
+    return gate(this, rule, input, false, false);
   }
 
   inside(): Context {
@@ -374,15 +395,30 @@ export async function readRowRequirement(
   return requirementOfRows(rows, found);
 }
 
-function forbidden(ctx: ServiceContext, required: unknown) {
+const FORBIDDEN_MESSAGE = "You do not have permission to do this";
+
+/**
+ * A refused gate, logged once where it is made. Its message is the reason's
+ * sentence and its title the plain one, so a toast shows the translated
+ * reason under it.
+ */
+function forbidden(
+  ctx: ServiceContext,
+  required: unknown,
+  reason: FailureReason | null
+): ForbiddenRefusal {
   logger.warning("Service function refused: {actor}", {
     actor: ctx.actor.type,
     companyId: ctx.company.id,
     required
   });
-  return new ForbiddenRefusal({
-    message: "You do not have permission to do this"
-  });
+  return reason
+    ? new ForbiddenRefusal({
+        message: reasonText(reason),
+        title: FORBIDDEN_MESSAGE,
+        reason
+      })
+    : new ForbiddenRefusal({ message: FORBIDDEN_MESSAGE });
 }
 
 type Refused =
@@ -394,16 +430,19 @@ type Refused =
 
 /**
  * The refusal `rule` gives the context's actor for `input`, or null: the entry
- * gate of every service function, and `ctx.check`. A row rule reads its rows
- * as the system; the system actor holds everything and reads nothing. For a
- * nested call (one an outer function's gate already authorized) only the rule
- * that survives nesting: no one but the system passes a system-only function.
+ * gate of every service function, and `ctx.check`. `rule` is as its author
+ * wrote it, its reads widened when `widen` (`readGate`, the entry gate's); a
+ * refusal names the pages as written. A row rule reads its rows as the
+ * system; the system actor holds everything and reads nothing. For a nested
+ * call (one an outer function's gate already authorized) only the rule that
+ * survives nesting: no one but the system passes a system-only function.
  */
 async function gate<I>(
   ctx: ServiceContext,
   rule: PermissionRule<I>,
   input: I,
-  nested: boolean
+  nested: boolean,
+  widen: boolean
 ): Promise<Refused> {
   let resolved: Requirement | RowsToRead;
   try {
@@ -416,13 +455,17 @@ async function gate<I>(
     });
   }
   if (ctx.actor.type === "system") return null;
-  if (nested) return resolved === "system" ? forbidden(ctx, resolved) : null;
-  let required: Requirement;
+  if (nested) {
+    return resolved === "system" ? forbidden(ctx, resolved, null) : null;
+  }
+  const { actor, company } = ctx;
   if (typeof resolved === "object" && "ids" in resolved) {
+    const { row } = resolved;
+    let required: PageGate;
     try {
       required = await readRowRequirement(
         ctx.asSystem.pg,
-        ctx.company.id,
+        company.id,
         resolved
       );
     } catch (err) {
@@ -430,10 +473,12 @@ async function gate<I>(
         return new NotFoundRefusal({ message: err.message });
       }
       if (isServiceError(err) && err.category === "forbidden") {
-        return forbidden(ctx, resolved.row);
+        // No case matched the row: any case's page would be the one.
+        const cases = { anyOf: row.cases.map((rowCase) => rowCase.then) };
+        return forbidden(ctx, row, refusalReason(cases, actor, company.id));
       }
       logger.error("Service function permission read failed: {error}", {
-        companyId: ctx.company.id,
+        companyId: company.id,
         error: err
       });
       return new InternalFailure({
@@ -441,12 +486,13 @@ async function gate<I>(
         cause: err
       });
     }
-  } else {
-    required = resolved;
+    if (admits(actor, company.id, required)) return null;
+    return forbidden(ctx, required, refusalReason(required, actor, company.id));
   }
-  return admits(ctx.actor, ctx.company.id, required)
-    ? null
-    : forbidden(ctx, required);
+  const checked: AccessRequirement =
+    widen && typeof resolved === "object" ? widenReads(resolved) : resolved;
+  if (admits(actor, company.id, checked)) return null;
+  return forbidden(ctx, checked, refusalReason(resolved, actor, company.id));
 }
 
 /** What a failure log says of the input: its keys. Values can be files, notes, emails. */
@@ -495,6 +541,7 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
   // Compiled on the first call, not at import: a module of service functions
   // would otherwise pay for every schema at startup, used or not.
   let schema: I | undefined;
+  // What the manifest publishes; the gate widens the resolved rule the same way.
   const permission = readGate(definition.permission);
 
   const call = async (
@@ -511,9 +558,10 @@ export function defineServiceFn<I extends z.ZodType, R>(definition: {
 
     const denied = await gate(
       ctx,
-      permission,
+      definition.permission,
       parsed.data,
-      ctx instanceof Context && ctx.nested
+      ctx instanceof Context && ctx.nested,
+      true
     );
     if (denied) return failed(denied);
 
@@ -664,6 +712,8 @@ export function refusalDetail(error: ServiceError): {
   if (error.category === "internal") return {};
   const { title, reason } = error;
   if (!reason) return title ? { title } : {};
+  if (reason.code === "needsAccess")
+    return { ...(title ? { title } : {}), reason };
   const fields = reasonColumns(reason);
   const { value, record } = reason.values;
   return {

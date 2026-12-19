@@ -14,7 +14,8 @@ import {
   type CreateInput,
   type CreateResult,
   type CreateResultFor,
-  createInput
+  createInput,
+  type PostingCaller
 } from "@carbon/api/postings";
 import type { PostingHandles } from "@carbon/api/postings.server";
 import {
@@ -218,7 +219,6 @@ import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { Signals } from "@carbon/onboarding";
 import { detectImplementationSignals } from "@carbon/onboarding/server";
-import type { PrinterRoute } from "@carbon/printing";
 import { credit, debit, postingYearRefusal } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { async } from "@carbon/utils/async";
@@ -2018,25 +2018,15 @@ export async function refuseUnlessOwned(
  * key holding any permission, even a read-only one), and one gated narrower
  * than what its writes need (the Accounts Create invites, a custom field
  * write the table's own page decides). A key also needs `required`: every
- * entry of a page gate, or one gate of an `anyOf`.
+ * entry of a page gate, or one gate of an `anyOf`. The refusal is
+ * `ctx.lacks(required)`, so it names the pages the key lacks.
  */
 export function refuseKeyWithout(
   ctx: ServiceContext,
   required: PageGate | AnyOfGate
 ): ServiceError | null {
-  if (ctx.actor.type !== "apiKey" || ctx.can(required)) return null;
-  const named = (gate: PageGate) =>
-    Object.entries(gate)
-      .map(([page, level]) => `${page}: ${level}`)
-      .join(", ");
-  const gates = "anyOf" in required ? required.anyOf : [required];
-  return new ForbiddenRefusal({
-    message: `This API key needs ${
-      gates.length === 1
-        ? named(gates[0]!)
-        : `one of ${gates.map(named).join("; ")}`
-    } to do this`
-  });
+  if (ctx.actor.type !== "apiKey") return null;
+  return ctx.lacks(required);
 }
 
 /**
@@ -2090,7 +2080,6 @@ type AppShellRows = {
     PublicTables["userModulePreference"]["Row"],
     "module" | "position" | "hidden" | "hiddenSubmodules" | "submoduleOrder"
   >[];
-  printerRoutes: PrinterRoute[];
   implementationHub: PublicTables["implementationHub"]["Row"] | null;
 };
 
@@ -2640,10 +2629,12 @@ export async function invalidateLocationTimeZone(
 
 export type { PostingHandles };
 
-type PostingRule<I> = PermissionRule<I> | ((input: I) => Permissions);
+type PostingRule<I> =
+  | PermissionRule<I>
+  | ((input: I, caller: PostingCaller) => Permissions);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
-  | { data: R; error: null }
+  | { data: Exclude<R, ServiceError>; error: null }
   | { data: null; error: ServiceError };
 type PostingSchema = { parse(value: unknown): unknown };
 type PostingOptions<I> = {
@@ -2790,7 +2781,12 @@ async function runPosting<I, R>(
         const admitsCaller = await admitPostingCaller(
           handles,
           caller,
-          typeof as === "function" ? as(parsed) : resolvePermissions(as, parsed)
+          typeof as === "function"
+            ? as(parsed, {
+                userId: handles.userId,
+                apiKey: caller.type === "apiKey"
+              })
+            : resolvePermissions(as, parsed)
         );
         if (callerGrants) callerCan = admitsCaller;
       }
@@ -17952,11 +17948,9 @@ export function backdatedPostingDate(
       message: BACKDATED_POSTING_DATE_MESSAGES[refusal]
     });
   }
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenRefusal({
-      message: "Posting on a past date needs Edit on Journal Entries."
-    });
-  }
+  // Thrown, like the date refusals above: callers read the date inline.
+  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  if (lacking) throw lacking;
   return requested;
 }
 
@@ -17986,7 +17980,7 @@ export function voidPostingDate(args: {
  * @throws ForbiddenRefusal without Edit on Journal Entries.
  */
 export async function pastInvoicePostingDate(
-  ctx: Pick<ServiceContext, "can" | "company">,
+  ctx: Pick<ServiceContext, "can" | "company" | "lacks">,
   db: Kysely<DB>,
   args: {
     requested: string | null | undefined;
@@ -18028,11 +18022,8 @@ export async function pastInvoicePostingDate(
       message: `The posting date cannot be before the accounting cutover (${cutoverDate}).`
     });
   }
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenRefusal({
-      message: "Posting on a past date needs Edit on Journal Entries."
-    });
-  }
+  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  if (lacking) throw lacking;
   return date.toString();
 }
 

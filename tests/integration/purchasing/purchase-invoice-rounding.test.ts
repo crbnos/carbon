@@ -7,6 +7,7 @@
 // it, and matching the other lines removes it. On a posted invoice the change
 // is also posted, so payables and the invoice balance follow it.
 
+import { isServiceError } from "@carbon/api/refusal";
 import { round } from "@carbon/database/precision";
 import {
   type Company,
@@ -251,6 +252,8 @@ describe("adjustPurchaseInvoiceRounding", () => {
       invoiceId,
       targetTotal: 93.47
     });
+    // The system holds every page: never the refusal `ctx.lacks` returns.
+    if (isServiceError(result)) throw result;
     expect(result.amount).toBe(0.01);
     expect(await documentTotals(company, invoiceId)).toEqual({
       payables: 93.47,

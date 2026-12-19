@@ -371,7 +371,7 @@ test("future dates, dates before cutover, and missing Journal Entries Edit leave
     [
       issued,
       as.apiKey({ "invoicing.salesInvoices": "all" }),
-      /Edit on Journal Entries/i
+      /Journal Entries: Update/
     ]
   ] as const) {
     const result = await postSalesInvoice(caller, { invoiceId, postingDate });
@@ -395,7 +395,7 @@ test("a direct invoice posting with a caller client requires that key's Edit on 
   );
   expect(result.error).toMatchObject({
     status: 403,
-    message: expect.stringMatching(/Edit on Journal Entries/i)
+    message: expect.stringMatching(/Journal Entries: Update/)
   });
   expect(await footprint(company, invoiceId)).toEqual(before);
 });

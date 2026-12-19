@@ -82,7 +82,7 @@ async function supplierPart(company: Company, itemId: string): Promise<string> {
 
 const FORBIDDEN = {
   category: "forbidden",
-  message: "You do not have permission to do this"
+  title: "You do not have permission to do this"
 };
 
 test("a row is checked against the page of its type", async ({
@@ -93,9 +93,16 @@ test("a row is checked against the page of its type", async ({
   expect(await setCost(ctx, { itemId: await item(company, "Tool") })).toBeOk(
     "ran"
   );
+  // The refusal names the page the row's type picked, not every item page.
   expect(
     await setCost(ctx, { itemId: await item(company, "Part") })
-  ).toBeRefused(FORBIDDEN);
+  ).toBeRefused({
+    ...FORBIDDEN,
+    reason: {
+      code: "needsAccess",
+      values: { pages: [{ page: "parts.parts", level: "Edit" }], match: "all" }
+    }
+  });
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(
     await setCost(ctx, { itemId: await item(company, "Fixture") })

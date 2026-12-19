@@ -26,6 +26,7 @@ cd tests && pnpm exec vitest list integration/platform
 - What a route does with a result: `respond` (`packages/api/src/carbon.server.ts`), `dataOrThrow` (`packages/api/src/service-fn.server.ts`).
 - A permission rule and how it is decided: `resolvePermissions`, `requirementOfRows` (`packages/api/src/permissions.ts`).
 - A call from jobs, ee or the MES into the ERP: `PostingContract`, `posting`.
+- The gate of each MES action, one constant per action that the route and the ERP's posting share (`jobCompletePermission`): `packages/api/src/postings.ts`.
 - A signed server-to-server call: `signInternalCall`, `verifyInternalCall` (`packages/api/src/internal-call.ts`).
 - The helpers around a one-function operation: `payload`, `unwrap`.
 
@@ -37,7 +38,8 @@ cd tests && pnpm exec vitest list integration/platform
 - Named refusal — when a caller branches on one refusal: `class PeriodClosed extends Refusal("PeriodClosed", "rule")<{ periodId: string }> {}`, then `new PeriodClosed({ periodId, message })`. Match its `_tag`, never its message.
 - `refusal()` — `refusal(category, props)` for a category known at run time; `refusal(error)` for anything as a `ServiceError`: a refusal as it is, a database failure by its kind (`classify`), anything else an `InternalFailure`.
 - Reading a result — an operation and `ctx.transaction` give a better-result `Result`: `if (r.isErr()) return r.error;`, then `r.value`. `ctx.transaction` never throws: a throw in its body comes back as its refusal (check `transaction-result-used`). `toResult` sends a result to a route as `{ data, error }`, the error with its `code`.
-- Permission in `run` — `ctx.check(rule, input)`, the refusal or null, for an id only `run` can name; `ctx.can(required)` for a check with no row to read.
+- Permission in `run` — `ctx.check(rule, input)`, the refusal or null, for an id only `run` can name; `ctx.lacks(gate)`, the refusal or null, for a gate the data decides; `ctx.can(required)` for a yes or no.
+- Refused gate — its `ForbiddenRefusal` carries a `needsAccess` reason built from the gate as its author wrote it (`refusalReason`, `@carbon/database/access`). Its message is that reason's sentence, its title the plain one. It is logged once, at warning, where it is made. An RLS refusal (`42501`) stays the plain `forbidden`: Postgres does not say which action it refused.
 - Kysely — a failed statement throws, and the gate turns it into its refusal. A building block that handles a database refusal reads it with `Result.tryPromise({ try, catch })`, never a `try/catch`.
 - The gate — whatever `run` returns or throws becomes its refusal by one path: `refusal(error)`, then `withDetail`, which names the columns and values a database refusal is about and titles an `internal` failure whose cause the caller can fix.
 - Testing a result — `expect(result).toBeOk(value?)`, `expect(result).toBeRefused(ConflictRefusal | "Conflict" | { category })` and `toEqual(Result.ok(…))`, from `@carbon/testing/vitest` (a setup file); read a value with `result.unwrap()`.

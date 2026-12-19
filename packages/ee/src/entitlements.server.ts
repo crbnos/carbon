@@ -49,6 +49,6 @@ export async function requireEntitlement(
   companyId: string,
   feature: Feature
 ): Promise<void> {
-  if (await companyHasFeature(client, companyId, { feature })) return;
+  if (await companyHasFeature(companyId, { feature })) return;
   throw new EntitlementError(feature);
 }

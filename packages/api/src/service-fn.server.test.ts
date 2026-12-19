@@ -378,3 +378,61 @@ describe("dataOrThrow", () => {
     ).toThrow("Something went wrong");
   });
 });
+
+describe("the needsAccess reason", () => {
+  const user: Actor = {
+    type: "user",
+    role: "employee",
+    userId: "user-1",
+    permissions: productionView
+  };
+  const needs = (page: string, level: string) => ({
+    code: "needsAccess",
+    values: { pages: [{ page, level }], match: "all" }
+  });
+
+  it("names the page the author wrote, not the pages its read widens to", async () => {
+    const getPart = defineServiceFn({
+      input: z.object({}),
+      permission: { "parts.parts": "View" },
+      async run() {
+        return "part";
+      }
+    });
+    const { error } = toResult(await getPart(contextWith(user), {}));
+    expect(error).toMatchObject({ category: "forbidden", status: 403 });
+    expect(error?.reason).toEqual(needs("parts.parts", "View"));
+  });
+
+  it("says the reason's sentence as its message, under the plain title", async () => {
+    const getJournalEntry = defineServiceFn({
+      input: z.object({}),
+      permission: { "accounting.journalEntries": "View" },
+      async run() {
+        return "entry";
+      }
+    });
+    const { error } = toResult(await getJournalEntry(contextWith(user), {}));
+    expect(error?.message).toBe("You need Accounting › Journal Entries: View");
+    expect(error?.title).toBe("You do not have permission to do this");
+  });
+
+  it("keeps the plain sentence for a system-only function", async () => {
+    const inner = defineServiceFn({
+      input: z.object({}),
+      permission: "system",
+      async run() {
+        return "inner";
+      }
+    });
+    const { error } = toResult(await inner(contextWith(user), {}));
+    expect(error?.message).toBe("You do not have permission to do this");
+    expect(error?.reason).toBeUndefined();
+  });
+});
+
+describe("ctx.lacks", () => {
+  it("gives null for a gate the actor holds", () => {
+    expect(ctx.lacks({ "production.jobs": "View" })).toBeNull();
+  });
+});

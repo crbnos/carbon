@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ForbiddenRefusal, InternalFailure } from "@carbon/api/refusal";
+import { InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { Result } from "@carbon/database/postgrest";
@@ -60,12 +60,6 @@ export const regenerateModelThumbnail = defineServiceFn({
       const refused = await ctx.check(itemRule("Edit", { id: "ids" }), {
         ids: owned.data.map((item) => item.id)
       });
-      if (refused?.category === "forbidden") {
-        return new ForbiddenRefusal({
-          message:
-            "Replacing an item's thumbnail needs permission to update the item"
-        });
-      }
       if (refused) return refused;
       const cleared = await ctx.asCaller.supabase
         .from("item")

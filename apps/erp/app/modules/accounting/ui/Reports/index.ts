@@ -27,4 +27,5 @@ export { default as PurchasesControlBar } from "./PurchasesControlBar";
 export { default as ReportFilters } from "./ReportFilters";
 export { default as SaveViewModal } from "./SaveViewModal";
 export { default as TrialBalanceList } from "./TrialBalanceList";
+export { useLedgerPath } from "./useLedgerPath";
 export { default as ReportViewMenu } from "./ReportViewMenu";

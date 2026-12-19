@@ -36,6 +36,7 @@ import {
 import { closeEarnedValuePeriod } from "@carbon/ee/project-control.server";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { postingYearRefusal } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { z } from "zod";
 import {
@@ -53,6 +54,8 @@ import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
   fixedAssetClassValidator,
+  RUN_JOURNAL_PAGES,
+  type RunJournalSource,
   reportPeriodInput,
   reportRowsInput,
   taxAuthorityFields,
@@ -63,6 +66,7 @@ import {
 } from "./accounting.models";
 import * as service from "./accounting.service";
 import {
+  accountLedgerPermission,
   accountMoveRefusal,
   depreciationRunLinesMatch,
   getNextPeriodEnd,
@@ -2429,7 +2433,11 @@ export const getAccountLedger = defineServiceFn({
     limit: z.number(),
     offset: z.number()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  // Two pages are never widened: the ledger lists journal lines.
+  permission: {
+    "accounting.chartOfAccounts": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2874,7 +2882,11 @@ export const getDimensionPivotLines = defineServiceFn({
     columnPeriodEnd: z.string().optional(),
     accountIds: z.array(z.string()).optional()
   }),
-  permission: { "accounting.dimensions": "View" },
+  // Two pages are never widened: the pivot lists journal lines.
+  permission: {
+    "accounting.dimensions": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4507,32 +4519,61 @@ export const getIntercompanyTransactions = defineServiceFn({
  * lines name the target company as the intercompany partner. The transaction
  * starts Unmatched. Returns the new transaction's id.
  *
- * @param sourceCompanyId - The company that books the journal.
- * @param targetCompanyId - The partner company.
+ * Books the journal on the current company (the source) as the system, so
+ * Intercompany Create is enough. The target company and both accounts must be
+ * of the group.
+ *
+ * @param targetCompanyId - The partner company, another company of the group.
  * @param postingDate - The journal date, YYYY-MM-DD, from 1900 on. Left out, today in the source company's time zone.
  *
  * @mcp
  */
 export const createIntercompanyTransaction = defineServiceFn({
-  input: z.looseObject({
-    sourceCompanyId: z.string().min(1),
-    targetCompanyId: z.string().min(1),
-    amount: z.number().gt(0),
-    currencyCode: z.string().min(1),
-    description: z.string().min(1),
-    debitAccountId: z.string().min(1),
-    creditAccountId: z.string().min(1),
-    postingDate: z.string().optional()
-  }),
+  input: z
+    .looseObject({
+      targetCompanyId: z.string().min(1),
+      amount: z.number().gt(0),
+      currencyCode: z.string().min(1),
+      description: z.string().min(1),
+      debitAccountId: z.string().min(1),
+      creditAccountId: z.string().min(1),
+      postingDate: z.string().optional()
+    })
+    .refine((input) => input.debitAccountId !== input.creditAccountId, {
+      path: ["creditAccountId"],
+      message: "Debit and credit account must be different"
+    }),
   permission: { "accounting.intercompany": "Create" },
   async run(ctx, input) {
-    return unwrap(
-      ctx,
-      await service.createIntercompanyTransaction(
-        ctx.asCaller.supabase,
-        payload(ctx, input).withGroup().withUser().forUpsert()
-      )
+    // The date is checked before any record is read: a bad year is the
+    // caller's to fix whatever the companies and accounts are.
+    const yearRefusal = input.postingDate
+      ? postingYearRefusal(input.postingDate)
+      : null;
+    if (yearRefusal) return new RuleRefusal({ message: yearRefusal });
+    if (input.targetCompanyId === ctx.company.id) {
+      return new ValidationRefusal({
+        message: "The target company must be another company of the group"
+      });
+    }
+    // Accounts belong to the company group, so `refuseUnlessOwned` (a
+    // company-scoped check) cannot read them.
+    const missing = await service.missingIntercompanyRecord(
+      ctx.asSystem.pg,
+      ctx.company.groupId,
+      input
     );
+    if (missing) {
+      return new NotFoundRefusal({
+        message: `The ${missing} could not be found. It may have been deleted, or it belongs to another company group.`
+      });
+    }
+    return await service.createIntercompanyTransaction(ctx.asSystem.pg, {
+      ...input,
+      companyId: ctx.company.id,
+      companyGroupId: ctx.company.groupId,
+      userId: ctx.auditUserId
+    });
   }
 });
 
@@ -5205,13 +5246,24 @@ export const getPeriodRunRelatedItems = defineServiceFn({
     periodEnd: z.string(),
     journalIds: z.array(z.string())
   }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: {
+    anyOf: [
+      { "accounting.depreciation": "View" },
+      { "accounting.revenueRecognition": "View" },
+      { "accounting.leases": "View" }
+    ] as const
+  },
   async run(ctx, input) {
+    // The ids come from the caller: name only run journals of a run page it holds.
+    const sourceTypes = Object.entries(RUN_JOURNAL_PAGES)
+      .filter(([, page]) => ctx.can({ [page]: "View" }))
+      .map(([sourceType]) => sourceType as RunJournalSource);
     return await service.getPeriodRunRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,
       input.periodEnd,
-      payload(ctx, input.journalIds).build()
+      input.journalIds,
+      sourceTypes
     );
   }
 });
@@ -5563,7 +5615,11 @@ export const getAccountingSyncTieOut = defineServiceFn({
  */
 export const getAccountingSyncTieOutCell = defineServiceFn({
   input: z.looseObject({ cellId: z.string() }),
-  permission: { "accounting.syncTieOut": "View" },
+  // Two pages are never widened: the cell lists journal lines.
+  permission: {
+    "accounting.syncTieOut": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6276,7 +6332,7 @@ export const getProductionReportItems = defineServiceFn({
  * In posting order, with the day the work was done beside the day it posted.
  * The reversal of an edited time entry is one line in the ledger and one row
  * per movement here. People are named only to a caller who can view employees.
- * Needs View on Reporting.
+ * Needs View on Reporting and Journal Entries.
  *
  * @param startDate - The first posting date (YYYY-MM-DD).
  * @param endDate - The last posting date (YYYY-MM-DD).
@@ -6286,10 +6342,13 @@ export const getProductionReportItems = defineServiceFn({
  */
 export const getProductionReportLines = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  // Two pages are never widened: the rows are journal lines
+  // (accountLedgerPermission, written out for the manifest).
+  permission: {
+    "accounting.reporting": "View",
+    "accounting.journalEntries": "View"
+  },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
-    if (refused) return refused;
     const { rows } = await service.loadProductionReportLines(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
@@ -6334,7 +6393,8 @@ export const getProductionReportExceptions = defineServiceFn({
 /**
  * The first load of a Production list: one read of the period for the rows on
  * screen, their totals and the filter lists. Later pages and the downloads
- * call the list's own operation.
+ * call the list's own operation. The Lines tab also needs View on Journal
+ * Entries, as `getProductionReportLines` does.
  */
 export const getProductionReportTab = defineServiceFn({
   input: reportRowsInput.extend({
@@ -6385,6 +6445,8 @@ export const getProductionReportTab = defineServiceFn({
         };
       }
       case "lines": {
+        const lacking = ctx.lacks(accountLedgerPermission);
+        if (lacking) return lacking;
         const { all, rows } = await service.loadProductionReportLines(
           db,
           args,

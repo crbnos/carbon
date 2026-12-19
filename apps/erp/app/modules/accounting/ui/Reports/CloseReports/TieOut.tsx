@@ -19,9 +19,13 @@ import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 import Money from "~/components/Money";
-import { useBaseCurrency } from "~/hooks";
+import { useBaseCurrency, usePermissions } from "~/hooks";
 import { journalEntrySourceTypes } from "../../../accounting.models";
-import type { TieOutAccount, TieOutLine } from "../../../accounting.utils";
+import {
+  accountLedgerPermission,
+  type TieOutAccount,
+  type TieOutLine
+} from "../../../accounting.utils";
 import AmountLink from "./AmountLink";
 import { generalLedgerPath } from "./closeReportLinks";
 
@@ -126,6 +130,8 @@ export const TieOutAccounts = ({
   period
 }: TieOutAccountsProps) => {
   const currency = useBaseCurrency();
+  // The General Ledger needs Journal Entries View: without it, no link.
+  const canReadLedger = usePermissions().has(accountLedgerPermission);
   return (
     <Card>
       <CardHeader>
@@ -165,14 +171,18 @@ export const TieOutAccounts = ({
                   </Td>
                   <Td />
                   <Td className="text-right">
-                    <AmountLink
-                      value={account.trialBalance}
-                      currency={currency}
-                      to={generalLedgerPath({
-                        accountId: account.accountId,
-                        ...period
-                      })}
-                    />
+                    {canReadLedger ? (
+                      <AmountLink
+                        value={account.trialBalance}
+                        currency={currency}
+                        to={generalLedgerPath({
+                          accountId: account.accountId,
+                          ...period
+                        })}
+                      />
+                    ) : (
+                      <Money value={account.trialBalance} currency={currency} />
+                    )}
                   </Td>
                   <Td className="text-right">
                     <Difference value={account.difference} />
@@ -183,7 +193,7 @@ export const TieOutAccounts = ({
                     <Td className="pl-12">{sourceType}</Td>
                     <Td />
                     <Td className="text-right">
-                      {isLedgerSource(sourceType) ? (
+                      {canReadLedger && isLedgerSource(sourceType) ? (
                         <AmountLink
                           value={amount}
                           currency={currency}

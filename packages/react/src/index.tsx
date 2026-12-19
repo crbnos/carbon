@@ -174,7 +174,7 @@ import {
   EnumerableAsText,
   useEnumerableAsText
 } from "./Enumerable";
-import { errorDescription, toastError } from "./ErrorReason";
+import { ErrorReason, errorDescription, toastError } from "./ErrorReason";
 import { File } from "./File";
 import {
   FormControl,
@@ -435,6 +435,7 @@ export * from "./hooks";
 export * from "./ImageZoomViewer";
 export * from "./InlineTrigger";
 export * from "./RecordOutlet";
+export * from "./useLevelWord";
 export { useReportUnsavedChanges } from "./RouteDialogScope";
 export type {
   ActionPresentation,
@@ -605,6 +606,7 @@ export {
   dockMenuRowClassName,
   Enumerable,
   EnumerableAsText,
+  ErrorReason,
   errorDescription,
   File,
   FormControl,

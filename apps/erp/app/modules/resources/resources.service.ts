@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { PermissionRule } from "@carbon/api/permissions";
-import { postMaintenanceEventInput } from "@carbon/api/postings";
+import {
+  maintenancePermission,
+  postMaintenanceEventInput
+} from "@carbon/api/postings";
 import {
   InternalFailure,
   NotFoundRefusal,
@@ -3135,9 +3138,10 @@ export function withoutSupersededEntries(
   };
 }
 
-export const postMaintenanceEventPermission = {
-  "resources.dispatches": "Edit"
-} satisfies PermissionRule<z.output<typeof postMaintenanceEventInput>>;
+export const postMaintenanceEventPermission =
+  maintenancePermission satisfies PermissionRule<
+    z.output<typeof postMaintenanceEventInput>
+  >;
 
 /**
  * Reconciles maintenance dispatches' labor postings with their time entries —

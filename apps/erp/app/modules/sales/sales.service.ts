@@ -1519,7 +1519,7 @@ export async function getActiveCustomerPortal(
     return { refusal: "notFound" };
   }
 
-  const hasPlan = await companyHasFeature(client, portal.data.companyId, {
+  const hasPlan = await companyHasFeature(portal.data.companyId, {
     feature: "CUSTOMER_PORTALS"
   });
   if (!hasPlan) {
@@ -17389,9 +17389,6 @@ export async function refuseUnlessQuoteMethodRows(
 
 // --- Contracts --------------------------------------------------------------
 
-export const forbidden = (ctx: ServiceContext) =>
-  new ForbiddenRefusal({ message: "You do not have permission to do this" });
-
 /** Today in the company's timezone: the date a contract or rental acts on. */
 export async function companyToday(ctx: ServiceContext) {
   return datetime
@@ -18168,10 +18165,6 @@ async function draftAgreementInvoices(
 /** A refusal of an early invoice, written for the person. */
 export class RentalEarlyInvoiceRefusal extends Error {}
 
-/** An early invoice refused because its credit memo needs a permission the
- *  caller lacks. */
-export class RentalCreditMemoForbidden extends Error {}
-
 export type EarlyRentalInvoicePreview = {
   lines: LineValues[];
   subtotal: number;
@@ -18441,13 +18434,16 @@ export async function previewEarlyRentalInvoice(
 /** Drafts the early invoice. Under a mode that posts, the daily run posts
  *  (and sends) it on its first period's due date unless its lines would be
  *  held; a person may post it sooner. With an early-return credit due it
- *  also drafts the credit memo, and refuses, writing nothing, unless
- *  `canDraftCreditMemo`. */
+ *  also drafts the credit memo, and refuses, writing nothing, when
+ *  `creditMemoRefusal` gives a refusal: it is thrown to roll back, and
+ *  `earlyRentalInvoice` returns it. */
 export async function draftEarlyRentalInvoice(
   db: Kysely<KyselyDatabase>,
   args: EarlyRentalInvoiceArgs & {
-    /** The caller may create credit memos (`invoicing.creditMemos`). */
-    canDraftCreditMemo: boolean;
+    /** The refusal of a caller who may not create credit memos
+     *  (`ctx.lacks`), or null. Asked only when a credit is due, so a
+     *  refusal is logged only when it is given. */
+    creditMemoRefusal: () => ForbiddenRefusal | null;
   }
 ): Promise<
   EarlyRentalInvoicePreview & {
@@ -18465,10 +18461,9 @@ export async function draftEarlyRentalInvoice(
     const { agreement, lines, credit, preview, automateOn } =
       await planEarlyRentalInvoice(trx, args, true);
     // Before anything is written, so a refusal also rolls back the cut periods.
-    if (credit.adjustments.length > 0 && !args.canDraftCreditMemo) {
-      throw new RentalCreditMemoForbidden(
-        "An early-return credit is due on this agreement. Drafting its credit memo needs permission to create credit memos"
-      );
+    if (credit.adjustments.length > 0) {
+      const refused = args.creditMemoRefusal();
+      if (refused) throw refused;
     }
     const generation = {
       companyId: args.companyId,
@@ -18505,7 +18500,8 @@ export async function draftEarlyRentalInvoice(
 }
 
 /** Runs `draftEarlyRentalInvoice` or its preview for a service function: a
- *  refusal written for the person is a `rule` error. */
+ *  refusal written for the person is a `rule` refusal, and a refusal the
+ *  build threw to roll back (`creditMemoRefusal`) is returned as it is. */
 export async function earlyRentalInvoice<T>(
   ctx: ServiceContext,
   args: Omit<EarlyRentalInvoiceArgs, "companyId" | "userId" | "today">,
@@ -18525,9 +18521,7 @@ export async function earlyRentalInvoice<T>(
     if (err instanceof RentalEarlyInvoiceRefusal) {
       return new RuleRefusal({ message: err.message });
     }
-    if (err instanceof RentalCreditMemoForbidden) {
-      return new ForbiddenRefusal({ message: err.message });
-    }
+    if (err instanceof ForbiddenRefusal) return err;
     return new InternalFailure({
       message: "Failed to invoice the rental agreement",
       cause: err

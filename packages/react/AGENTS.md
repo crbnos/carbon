@@ -34,6 +34,7 @@ cd packages/react && pnpm exec vitest list
 - Binding a key: `useShortcutKeys` (`packages/react/src/hooks/useShortcutKeys.ts`), with the combos in `SHORTCUTS` (`packages/react/src/shortcuts.ts`).
 - What a shortcut opens skips its animation: `openedByShortcut` (`packages/react/src/utils/shortcutOpen.ts`), read by `DialogRoot`.
 - The shell's left nav: `NavRail` (`packages/react/src/NavRail.tsx`).
+- A refusal's second line and the access grid's level words: `ErrorReason` (`packages/react/src/ErrorReason.tsx`), `useLevelWord` (`packages/react/src/useLevelWord.ts`).
 - A failed loader inside the shell, and the root screen: `RouteErrorBoundary` (`packages/react/src/ErrorBoundary/RouteErrorBoundary.tsx`), `RootErrorBoundary` (`packages/react/src/ErrorBoundary/RootErrorBoundary.tsx`).
 
 ## Domain terms

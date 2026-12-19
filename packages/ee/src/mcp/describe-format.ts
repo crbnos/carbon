@@ -8,6 +8,7 @@
 // type/enum/anyOf/properties/required/items/additionalProperties, so the type
 // says everything the JSON Schema does in about a third of the characters.
 import type { ManifestEntry } from "@carbon/api";
+import { type GateLevel, LEVEL_ACTION } from "@carbon/database/access";
 import { MCP_DEFAULT_LIMIT } from "./format-result";
 
 /**
@@ -256,8 +257,13 @@ export function formatToolDescription(
   output += `${tool.description}\n`;
   // The actions are every one the gate's level holds; it checks the highest.
   const action = tool.permission.actions.at(-1);
-  const oneOf = tool.permission.oneOf;
-  if (oneOf) {
+  const { oneOf, allOf } = tool.permission;
+  if (allOf) {
+    const scopes = allOf.map(
+      ({ page, level }) => `${page}_${LEVEL_ACTION[level as GateLevel]}`
+    );
+    output += `Permission: ${scopes.join(" and ")}\n`;
+  } else if (oneOf) {
     const picked = oneOf.by.length > 0 ? ` (by ${oneOf.by.join(", ")})` : "";
     output += `Permission: one of ${oneOf.pages.join(", ")} at ${oneOf.level}${picked}\n`;
   } else if (tool.permission.module && action) {

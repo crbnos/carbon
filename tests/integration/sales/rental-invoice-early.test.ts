@@ -44,7 +44,7 @@ function earlyArgs(
     rentalAgreementId: f.agreementId,
     periods,
     fromPeriodStart,
-    canDraftCreditMemo: true
+    creditMemoRefusal: () => null
   };
 }
 
@@ -834,7 +834,16 @@ test("an early invoice with an early-return credit due needs permission to creat
     await userContext(rental, invoicing),
     input
   );
-  expect(refused).toBeRefused({ category: "forbidden" });
+  expect(refused).toBeRefused({
+    category: "forbidden",
+    reason: {
+      code: "needsAccess",
+      values: {
+        pages: [{ page: "invoicing.creditMemos", level: "Create" }],
+        match: "all"
+      }
+    }
+  });
   expect(await writtenRows(rental)).toEqual(before);
 
   const drafted = await sales.invoiceRentalAgreementPeriods(

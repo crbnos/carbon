@@ -81,6 +81,7 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function PeopleSettingsRoute() {
   const { companySettings } = useLoaderData<typeof loader>();
+  const { consoleEnabled } = companySettings;
   const { t } = useLingui();
   // Enterprise: console (kiosk) mode needs role authoring's plan feature, the
   // one `updateConsoleSetting` locks and `isConsoleModeEnabledForCompany` reads.
@@ -165,7 +166,7 @@ export default function PeopleSettingsRoute() {
               ) : (
                 <Switch
                   aria-label={t`Use console mode`}
-                  checked={(companySettings as any).consoleEnabled ?? false}
+                  checked={consoleEnabled}
                   onCheckedChange={handleConsoleToggle}
                   disabled={isToggling}
                 />
@@ -196,9 +197,14 @@ export default function PeopleSettingsRoute() {
                   </Trans>
                 </p>
                 <div className="flex items-center justify-center gap-3">
-                  <span className="font-mono text-3xl tracking-[0.4em]">
-                    {generatedPin}
-                  </span>
+                  <dl>
+                    <dt className="sr-only">
+                      <Trans>Console PIN</Trans>
+                    </dt>
+                    <dd className="font-mono text-3xl tracking-[0.4em]">
+                      {generatedPin}
+                    </dd>
+                  </dl>
                   <Copy text={generatedPin} />
                 </div>
                 <p className="text-xs text-muted-foreground text-center">

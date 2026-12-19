@@ -79,7 +79,7 @@ export async function checkBudgetAvailability(
   const { companyId, source } = input;
   if (input.charges.length === 0) return OK;
   if (
-    !(await companyHasFeature(client, companyId, {
+    !(await companyHasFeature(companyId, {
       feature: "GOVERNMENT_CONTRACTING"
     }))
   ) {
@@ -621,7 +621,7 @@ export async function getEarnedValue(
   args: { companyId: string; projectId: string; asOf: string }
 ): Promise<({ gated: false } & ProjectEarnedValue) | { gated: true }> {
   const { companyId, projectId, asOf } = args;
-  if (!(await companyHasFeature(client, companyId, { feature: FEATURE }))) {
+  if (!(await companyHasFeature(companyId, { feature: FEATURE }))) {
     return { gated: true };
   }
   const [packages, acwp] = await Promise.all([

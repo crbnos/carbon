@@ -10,7 +10,7 @@ import { data } from "react-router";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId } = await authorize(request, {});
+  const { companyId } = await authorize(request, {}, { consoleUnpinned: true });
 
   // Return data (not a redirect) so the caller's fetcher revalidates the shell
   // loader — the `_layout` shouldRevalidate has an explicit case for this

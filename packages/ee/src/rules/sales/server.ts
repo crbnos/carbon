@@ -50,8 +50,7 @@ type Client = SupabaseClient<Database>;
 export const isSalesRulesEnabledForCompany = (
   client: Client,
   companyId: string
-): Promise<boolean> =>
-  companyHasFeature(client, companyId, { feature: "SALES_RULES" });
+): Promise<boolean> => companyHasFeature(companyId, { feature: "SALES_RULES" });
 
 // ---------------------------------------------------------------------------
 // Per-line evaluator — single entry point the sales line actions call

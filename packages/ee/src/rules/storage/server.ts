@@ -52,7 +52,7 @@ export const isStorageRulesEnabledForCompany = (
   client: Client,
   companyId: string
 ): Promise<boolean> =>
-  companyHasFeature(client, companyId, { feature: "STORAGE_RULES" });
+  companyHasFeature(companyId, { feature: "STORAGE_RULES" });
 
 // ---------------------------------------------------------------------------
 // Block decision

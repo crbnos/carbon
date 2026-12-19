@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { combineGates, serviceJobEditPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getLogger } from "@carbon/logger";
@@ -30,9 +31,10 @@ const addAndIssueValidator = z.object({
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {
-    "mes.service": "View"
-  });
+  const { client, userId, companyId } = await authorize(
+    request,
+    combineGates(serviceJobEditPermission, { "mes.service": "View" })
+  );
   const { jobId } = params;
 
   if (!jobId) {
@@ -70,7 +72,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     // Tracked entities (serial/batch)
     const issued = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         type: "serviceJobTrackedEntities",
         serviceJobId: jobId,
@@ -93,7 +95,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     // Inventory item
     const issued = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       {
         type: "serviceJobInventory",
         serviceJobId: jobId,

@@ -22,11 +22,12 @@ import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { exportOnlyColumn } from "~/components/Table/utils";
-import { useBaseCurrency, useQuantityFormatter } from "~/hooks";
+import { useBaseCurrency, usePermissions, useQuantityFormatter } from "~/hooks";
 import { jobStatus } from "~/modules/production/production.models";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import { path } from "~/utils/path";
 import {
+  accountLedgerPermission,
   type ProductionReportJob,
   wipMovementColumns,
   wipMovements,
@@ -65,6 +66,8 @@ const ProductionJobsTable = memo(
     const movementLabels = useWipMovementLabels();
     const itemLink = useItemLink();
     const pageViews = useReportViews(views);
+    // A movement opens the Lines tab: journal lines, Journal Entries View only.
+    const canReadLines = usePermissions().has(accountLedgerPermission);
 
     const columns = useMemo<ColumnDef<ProductionReportJob>[]>(() => {
       const balance = (
@@ -212,6 +215,9 @@ const ProductionJobsTable = memo(
               if (value === 0) {
                 return <span className="text-muted-foreground">—</span>;
               }
+              if (!canReadLines) {
+                return <Money value={value} currency={baseCurrency} />;
+              }
               return (
                 <AmountLink
                   value={value}
@@ -278,7 +284,8 @@ const ProductionJobsTable = memo(
       movementLabels,
       itemLink,
       options,
-      linkTo
+      linkTo,
+      canReadLines
     ]);
 
     return (

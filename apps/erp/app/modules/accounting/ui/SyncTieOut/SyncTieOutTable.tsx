@@ -18,9 +18,11 @@ import {
 import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
+import { usePermissions } from "~/hooks";
 import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
 import { path } from "~/utils/path";
 import type { AccountingSyncTieOutListItem } from "../../accounting.service";
+import { accountLedgerPermission } from "../../accounting.utils";
 
 type SyncTieOutTableProps = {
   data: AccountingSyncTieOutListItem[];
@@ -61,6 +63,9 @@ const SyncTieOutTable = memo(
     const { t } = useLingui();
     const { locale } = useLocale();
     const baseCurrency = useBaseCurrency();
+    // The cell's drawer lists journals: without Journal Entries the period is plain text.
+    const canOpenCell = usePermissions().has(accountLedgerPermission);
+
     const columns = useMemo<ColumnDef<AccountingSyncTieOutListItem>[]>(() => {
       const formatAmount = (value: number | null | undefined) =>
         value == null ? (
@@ -90,11 +95,14 @@ const SyncTieOutTable = memo(
         {
           accessorKey: "accountingPeriodId",
           header: t`Period`,
-          cell: ({ row }) => (
-            <Hyperlink to={path.to.accountingSyncTieOutCell(row.original.id)}>
-              {periodLabel(row.original.accountingPeriod, locale)}
-            </Hyperlink>
-          ),
+          cell: ({ row }) =>
+            canOpenCell ? (
+              <Hyperlink to={path.to.accountingSyncTieOutCell(row.original.id)}>
+                {periodLabel(row.original.accountingPeriod, locale)}
+              </Hyperlink>
+            ) : (
+              periodLabel(row.original.accountingPeriod, locale)
+            ),
           meta: {
             mobile: "P1",
             icon: <LuCalendar />,
@@ -223,7 +231,7 @@ const SyncTieOutTable = memo(
           meta: { icon: <LuCalendar /> }
         }
       ];
-    }, [accounts, integrations, locale, t, baseCurrency]);
+    }, [accounts, baseCurrency, canOpenCell, integrations, locale, t]);
 
     return (
       <Table<AccountingSyncTieOutListItem>

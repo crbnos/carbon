@@ -11,7 +11,7 @@ cd packages/database && pnpm exec vitest list
 cd packages/database && pnpm exec vitest list src/access
 ```
 
-- The exports that need a real database are tested by ERP module in `tests/integration/`: mostly `tests/integration/platform/` (rows, sequences, authz sync, event attachments, the dataset wipe), `tests/integration/accounting/` (cutover reads, legacy documents), `tests/integration/quality/` (the inspection engine), `tests/integration/inventory/` and `tests/integration/production/`.
+- The exports that need a real database are tested in `tests/integration/`, by module: mostly `platform/` (rows, sequences, authz sync, events, the dataset wipe), `accounting/`, `quality/`, `inventory/` and `production/`.
 - What Postgres alone decides (policies, RLS helpers, SQL functions) is in `tests/integration/sql/`.
 - A subpath whose rule is shared with another package is pinned there too: `packages/utils/src/field-registry.test.ts`, `packages/ee/src/workflows/seed-workflows.test.ts`.
 - `src/datasets/` has its own guide.
@@ -34,7 +34,8 @@ cd packages/database && pnpm exec vitest list src/access
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
 - A failed query from either client is a `DatabaseError`; `classify` gives its `kind` and `reason`, the one place a SQLSTATE is read (`src/database-error.ts`). From anything a caller holds: `describeCause` (`src/error-reason.ts`).
 - A PostgREST query whose `await` gives a `Result`: `database(client)` (`src/postgrest/`).
-- May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/`) (`packages/database/src/access/resolve.ts`).
+- May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/resolve.ts`).
+- The pages a refused caller needs: `refusalReason` (`src/access/refusal.ts`); its sentence: `needsAccessText` (`src/access/needs-access.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
 - Where a status may move: its machine in `src/lifecycle/<table>.ts` (`./lifecycle`).
@@ -43,10 +44,11 @@ cd packages/database && pnpm exec vitest list src/access
 ## Domain terms
 
 - Generated — `src/types.ts` and `src/constants.ts`, written by `pnpm run generate:types`. `pnpm db:migrate` applies migrations and runs it.
-- Managed SQL — SQL whose source is a file here, not a migration: the policies (`src/authz/manifest.ts`), the RLS helpers (`src/authz/helpers/`), the event-system functions (`src/event-system/functions/`), and the triggers (`src/event-system/attachments.ts`, bodies in `src/event-system/handlers/`). `pnpm db:migrate` syncs them locally. `pnpm --filter @carbon/database authz migration <name>` writes the migration that ships them; `authz check` reports drift. See `.claude/rules/authz-manifest.md`.
+- Managed SQL — SQL whose source is a file here, not a migration: the policies (`src/authz/manifest.ts`), the RLS helpers (`src/authz/helpers/`), the event-system functions (`src/event-system/functions/`), and the triggers (`src/event-system/attachments.ts`, bodies in `src/event-system/handlers/`). `pnpm db:migrate` syncs them locally. `pnpm --filter @carbon/database authz migration <name>` writes the migration that ships them; `authz check` reports drift.
 - Client-safe — a subpath with no `pg` import, safe in a browser bundle (`./postgrest`, `./database-error` and `./error-reason` are). The server half of a pair has a different name: `./access` and `./access-write`, `./account-import` and `./account-import-reads`, `./accounting-cutover` and `./accounting-cutover-reads`, `./inspection-verdict` and `./quality`, `./sequence-tokens` and `./sequence`.
 - SQL twin — a rule written once in TypeScript and once in SQL. Change both: `levelOf` and `util.access_level` (both pass `src/access/cases.json`), `interpolateSequenceDate` and `interpolate_sequence_date`, `planStripedUntrackedDraw` and `backflush_job_materials`.
 - Page — the unit of permission. The registry is one file per module in `src/access/pages/`. A table belongs to a page, and RLS reads the same registry.
+- Private read — a table in its page's `privateReads`: RLS reads it on that page alone (`isPrivateRead`). `exactReads` (Journal Entries) is exact in service functions only.
 - Work center occupancy — `workCenterOccupancy`, one row per open Machine event on a work center, an operator's or the sensor's. Busy is derived from it, never stored.
 - Realtime table — a table whose attachments entry lists `broadcast_table_changes`. `REALTIME_TABLES` is derived from it.
 - Business date — today in the company's or the location's time zone: `getCompanyTimeZone` in TypeScript, `company_today` and `location_today` in SQL. `CURRENT_DATE` is the UTC date.
@@ -58,7 +60,7 @@ cd packages/database && pnpm exec vitest list src/access
 
 - Hand-edit a generated file, a generated authz migration or `src/authz/baseline.json`.
 - Write a policy on a public table, a managed function or a call to `attach_event_trigger` in a migration. Edit the managed file.
-- Import `@carbon/utils` or an app from here. The pure helpers live here because the posting builders need them, and `@carbon/utils` re-exports them.
+- Import `@carbon/utils` or an app from here. The pure helpers live here for the posting builders; `@carbon/utils` re-exports them.
 - Open a second pool. Use `getProcessPool`, and end it only in a script that exits.
 - Change `src/client.ts`, `src/audit.config.ts` or the `handlerType` CHECK without asking first.
 - Change a per-company template row in `src/seed-data.ts` without a migration that reconciles existing companies; `seedCompany` runs only when a company is created.
@@ -72,12 +74,6 @@ cd packages/database && pnpm exec vitest list src/access
 - `@carbon/jobs` — consumes the event queue (`./event`) and applies demo datasets (`./datasets`).
 - `@carbon/config`, `@carbon/logger` — the only workspace packages this one depends on.
 - CI — a change under `supabase/` is what deploys migrations and the one-off scripts (`.github/workflows/supabase.yml`).
-
-## Typecheck
-
-```bash
-pnpm exec turbo run typecheck --filter=@carbon/database
-```
 
 ## Design records
 

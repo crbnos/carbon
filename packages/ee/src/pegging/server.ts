@@ -27,6 +27,6 @@ export const planningGroupMrpDeps = {
   companyHasPlanningGroups: (
     client: SupabaseClient<Database>,
     companyId: string
-  ) => companyHasFeature(client, companyId, { feature: "PLANNING_GROUPS" }),
+  ) => companyHasFeature(companyId, { feature: "PLANNING_GROUPS" }),
   writeGroupPegs
 };

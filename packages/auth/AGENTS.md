@@ -19,10 +19,12 @@ cd packages/auth && pnpm exec vitest list
 - A request's clients share one limit of 8 calls in flight (`requestFetch`).
 - `rejectCrossSiteNavigation` throws a 403. Its decision, `isCrossSiteNavigation`, is tested; the throw is not.
 - Every membership or role write outside `writeAccessGrants` clears the user's claims itself (`clearClaims`). Nothing fails when one forgets.
+- An operator is pinned in only while they are an active employee with an active user and an employee membership, and the company's console mode is on, all read in one statement (`loadPinEligibility`).
 
 ## Where to start reading
 
 - The gate of every loader and action: `authorize` in `src/services/auth.server.ts`.
+- What a refused gate answers (a 403 in place, back to the form, or home with a flash) and the pages it names: `refusalOutcome`, `routeRefusalReason`, `staysOnForm` (`src/services/session-access.ts`).
 - A key without a `carbon-key` header (the v1 API, MCP): `authorizeApiKey`; the shared authentication of any key: `authenticateApiKey` (`packages/auth/src/services/auth.server.ts`).
 - Clients bound to the request: `requestFetch` in `src/lib/supabase/client.server.ts`.
 - The claims cache: `getUserClaims`, `clearClaims` in `src/services/users.server.ts`.
@@ -36,8 +38,9 @@ cd packages/auth && pnpm exec vitest list
 - Portal account — a customer or supplier user. A member of the company with a few permissions, but no route of the apps is theirs.
 - `allowPortalAccounts` — admits any signed-in user whatever their role. Only for a route that acts on the user's own identity (onboarding, company switch), never one that returns company data.
 - Caller — `"session"` or `"apiKey"`, with `permissions` and `role` as `authorize` read them. Use those; do not read the claims again.
-- Console operator — on an MES console the pinned operator's claims pass the gate and `userId` is the operator. `sessionUserId` stays the terminal account, which must still be an employee (`sessionAccess`).
-- Claims cache — Redis, one field per company per user. A stale entry is the usual cause of a wrong "Access Denied". A company switch clears nothing.
+- Console operator — on an MES console the pinned operator's claims pass the gate, `userId` is the operator and `client` is the operator's own RLS client (`getCarbonAsUserForRequest`). `sessionUserId` stays the terminal account, which must still be an employee (`sessionAccess`).
+- `consoleUnpinned` — admits a console terminal with nobody pinned in; without it that terminal gets a 403 the MES shell turns into the PIN pad (`unpinnedRefusal`). Only for a route that keeps the terminal running and writes no business data. The 403's `reason.code` is `consoleUnpinned`; read it with `consoleRefusalOf`.
+- Claims cache — Redis, one field per company per user. A stale entry is the usual cause of a wrong refusal. A company switch clears nothing. A migration cannot reach Redis: the deploy sends `carbon/permission-cache.flush` after migrations apply, the new ERP sends it again once its boot Inngest self-sync succeeds (on Vercel, `ci/src/post-deploy.ts` does), and the `permission-cache-flush` job drops every entry (`flushAllClaims`).
 - Bound client — a server client built during a request is cancelled with it on a read and counts against its limit. Outside a request it is unbound.
 - `getCarbon` — the browser-safe client, bound to nothing. On the server use `getCarbonForRequest`.
 - `error()` — logs the failure it returns. Its message is the log template, so it is a fixed sentence, never the error's own text. A refusal the person must fix passes `null` and is not logged as an error.

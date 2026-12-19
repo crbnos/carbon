@@ -1001,6 +1001,12 @@ msgstr "Conectando"
 msgid "Console Mode"
 msgstr "Modo Console"
 
+msgid "Console mode is not turned on for this company."
+msgstr ""
+
+msgid "Console mode was not changed"
+msgstr ""
+
 msgid "Consumed"
 msgstr "Consumido"
 
@@ -1068,6 +1074,9 @@ msgstr "Código do país"
 
 msgid "Coverage"
 msgstr "Cobertura"
+
+msgid "Create"
+msgstr "Criar"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1347,6 +1356,9 @@ msgstr "Insira o código de 6 dígitos do seu aplicativo autenticador"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Digite o código de 6 dígitos do seu aplicativo autenticador para retomar."
+
+msgid "Enter the PIN for {stationName} to exit console mode"
+msgstr ""
 
 msgid "Error"
 msgstr "Erro"
@@ -2897,6 +2909,15 @@ msgstr "separação em lugar de {substitutedFrom}, o item da ordem de produção
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "separação em lugar de {substitutedFrom}, o item da ordem de produção, para {substitutedAssemblies} conjuntos"
 
+msgid "PIN"
+msgstr ""
+
+msgid "Pin in as the station account to leave console mode."
+msgstr ""
+
+msgid "Pin in to continue."
+msgstr ""
+
 msgid "Pin or unpin"
 msgstr "Fixar ou desafixar"
 
@@ -3678,6 +3699,9 @@ msgstr "Configurar autenticação de dois fatores"
 msgid "Set when the batch was planned."
 msgstr "Definido quando o lote de produção é planejado."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr ""
+
 msgid "Setup"
 msgstr "Setup"
 
@@ -3747,6 +3771,9 @@ msgstr "Sair"
 
 msgid "Sign out instead"
 msgstr "Sair da sessão em vez disso"
+
+msgid "Sign out of this terminal"
+msgstr ""
 
 msgid "Sign-in code"
 msgstr "Código de login"
@@ -4089,6 +4116,9 @@ msgstr "O resultado aparece aqui assim que for registrado."
 msgid "The serial lookup failed. Try again."
 msgstr "A consulta de número de série falhou. Tente novamente."
 
+msgid "the station account"
+msgstr ""
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "O temporizador e a conclusão são compartilhados por todas as {0} ordens de produção. Etapas, materiais e arquivos aqui são próprios desta ordem de produção."
@@ -4137,6 +4167,12 @@ msgstr "Estas etapas ainda não foram concluídas:"
 
 msgid "This batch has no work instructions."
 msgstr "Este lote de produção não possui instruções de trabalho."
+
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "Este navegador vira um terminal compartilhado. Para sair, você precisa do seu PIN do console."
+
+msgid "This browser is a console terminal for another company."
+msgstr ""
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "Isto será encerrado e seu cronômetro para em {seconds} segundos, a menos que você responda."
@@ -4351,6 +4387,12 @@ msgstr "Ficha de acompanhamento"
 
 msgid "Try again"
 msgstr "Tente novamente"
+
+msgid "Turn on console mode"
+msgstr "Ativar modo console"
+
+msgid "Turn on console mode?"
+msgstr "Ativar o modo console?"
 
 msgid "Two-factor authentication"
 msgstr "Autenticação de dois fatores"
@@ -4627,6 +4669,15 @@ msgstr "Você não tem permissão para alterar este registro, ou ele não existe
 
 msgid "You don't have the {processName} ability"
 msgstr "Você não tem a habilidade {processName}"
+
+msgid "You need {pageList}"
+msgstr "Você precisa de {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "Você precisa de {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "Você precisa de acesso a {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Você está apontando há {hoursElapsed} horas. Você esqueceu de apontar fim?"

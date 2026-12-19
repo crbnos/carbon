@@ -1294,6 +1294,8 @@ export const path = {
       generatePath(`${x}/projects/timesheets/${employeeId}`),
     employeeType: (id: string) =>
       generatePath(`${x}/users/employee-types/${id}`),
+    employeeTypeOverrides: (id: string) =>
+      generatePath(`${x}/users/employee-types/${id}/overrides`),
     employeeTypes: `${x}/users/employee-types`,
     exchangeRate: (id: string) =>
       generatePath(`${x}/accounting/exchange-rates/${id}`),

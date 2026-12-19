@@ -32,7 +32,9 @@ import { getDimensionPivotLines } from "~/modules/accounting/accounting.service"
  */
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "accounting.reporting": "View"
+    "accounting.reporting": "View",
+    // The lines are journal lines: None on Journal Entries hides them here too.
+    "accounting.journalEntries": "View"
   });
 
   const url = new URL(request.url);

@@ -4,7 +4,6 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { originOf } from "@carbon/api/service-fn.server";
-import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import {
@@ -15,9 +14,9 @@ import { getParams, path } from "~/utils/path";
 import { startBackgroundBulkAction } from "~/utils/table-jobs.server";
 
 export async function action(args: ActionFunctionArgs) {
-  // Every matching user of the Employees list: the background job picks the
-  // active users and queues their permission update. The job checks the
-  // person subject's feature (`canRunBulkAction`).
+  // Both paths run in the background job, which writes each person in its own
+  // transaction and checks the person subject's feature (`canRunBulkAction`).
+  const { ip } = originOf(args.request);
   const allMatching = (await args.request.clone().formData()).get(
     "allMatching"
   );
@@ -26,7 +25,6 @@ export async function action(args: ActionFunctionArgs) {
       args
     );
     if ("invalid" in input) return input.invalid;
-    const { ip } = originOf(args.request);
     const started = await startBackgroundBulkAction(
       args.request,
       "users.permissions",
@@ -42,12 +40,22 @@ export async function action(args: ActionFunctionArgs) {
 
   const input = await validator(bulkPermissionsValidator).request(args);
   if ("invalid" in input) return input.invalid;
-  const { api } = await authorize(args.request);
-  const result = await api.users.bulkUpdatePermissions({
-    ...input.data
-  });
-  return respond(args.request, result).redirect(
-    `${path.to.employeeAccounts}?${getParams(args.request)}`,
-    { message: "Updating user permissions", onError: path.to.employeeAccounts }
+  const started = await startBackgroundBulkAction(
+    args.request,
+    "users.permissions",
+    { ids: [...new Set(input.data.userIds)] },
+    {
+      grants: input.data.grants,
+      addOnly: input.data.editType === "add",
+      ...(ip ? { ip } : {})
+    }
   );
+  // The selection posts as a navigating form, so the answer is a redirect.
+  return respond(
+    args.request,
+    started ?? { error: { message: "The bulk action could not start" } }
+  ).redirect(`${path.to.employeeAccounts}?${getParams(args.request)}`, {
+    message: "Updating user permissions",
+    onError: path.to.employeeAccounts
+  });
 }

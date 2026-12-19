@@ -49,6 +49,45 @@ describe("planIndexWrites", () => {
   });
 });
 
+describe("items", () => {
+  it("indexes an item at its type's page and removes a Fixture, which no page opens", () => {
+    const plan = planIndexWrites([
+      event("item", "UPDATE", "item_1", { id: "item_1", type: "Material" }),
+      event("item", "UPDATE", "item_2", { id: "item_2", type: "Fixture" })
+    ]);
+    expect(plan.upserts.map((u) => u.record.id)).toEqual(["item_1"]);
+    expect(plan.deletes).toEqual([
+      { entity_type: "item", entity_id: "item_2" }
+    ]);
+  });
+
+  // A type missing from the page map must never be stored as "undefined<id>".
+  it.each(["Fixture", "constructor", undefined])(
+    "builds no link and no index row for an item of type %s",
+    (type) => {
+      const record = { id: "item_3", type };
+      expect(SEARCH_ENTITY_CONFIGS.item!.getLink(record)).toBeNull();
+      expect(
+        toIndexRow(
+          {
+            config: SEARCH_ENTITY_CONFIGS.item!,
+            recordId: "item_3",
+            record
+          },
+          new Map()
+        )
+      ).toBeNull();
+      expect(
+        planIndexWrites([event("item", "INSERT", "item_3", record)])
+      ).toEqual({
+        deletes: [{ entity_type: "item", entity_id: "item_3" }],
+        upserts: [],
+        skipped: 0
+      });
+    }
+  );
+});
+
 describe("lookups", () => {
   const { upserts } = planIndexWrites([
     event("job", "INSERT", "job_1", {
@@ -123,7 +162,7 @@ describe("lookups", () => {
       tags: ["Ready"],
       metadata: { quantity: undefined, dueDate: undefined }
     });
-    expect(toIndexRow(upserts[1]!, resolved).description).toBe("Bracket ");
+    expect(toIndexRow(upserts[1]!, resolved)?.description).toBe("Bracket ");
   });
 });
 
@@ -145,7 +184,7 @@ describe("search links", () => {
           ? itemTypes.map((type) => ({ id: "r1", type }))
           : [{ id: "r1" }];
       for (const record of records) {
-        const [, x, segment] = config.getLink(record).split("/");
+        const [, x, segment] = config.getLink(record)?.split("/") ?? [];
         expect(x).toBe("x");
         expect(existsSync(new URL(`${segment}+`, routes)), segment).toBe(true);
       }

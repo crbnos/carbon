@@ -67,6 +67,8 @@ import {
   isSalesReturnOrderLocked,
   isServiceReturnLine,
   liveServiceJob,
+  isEscalatedDisposition,
+  returnLineEscalateGate,
   salesReturnDispositionType,
   type salesReturnOrderNextStepActions
 } from "../../sales.models";
@@ -364,16 +366,19 @@ function SalesReturnOrderLineItem({
     !!serviceJob &&
     !["Completed", "Invoiced", "Cancelled"].includes(serviceJob.status);
 
+  // Scrap and Rework open a quality Issue, so they need the escalate gate too.
+  const escalates = isEscalatedDisposition;
+  const canEscalate = permissions.has(returnLineEscalateGate);
+
   const onDisposition = (value: string) => {
     const formData = new FormData();
     formData.append("lineId", line.id!);
     formData.append("disposition", value);
     dispositionFetcher.submit(formData, {
       method: "post",
-      action:
-        value === "Scrap" || value === "Rework"
-          ? path.to.salesReturnOrderLineIssue(orderId, line.id!)
-          : path.to.salesReturnOrderLineDisposition(orderId, line.id!)
+      action: escalates(value)
+        ? path.to.salesReturnOrderLineIssue(orderId, line.id!)
+        : path.to.salesReturnOrderLineDisposition(orderId, line.id!)
     });
   };
 
@@ -500,7 +505,11 @@ function SalesReturnOrderLineItem({
                     </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent>
                       {salesReturnDispositionType
-                        .filter((option) => option !== "Pending")
+                        .filter(
+                          (option) =>
+                            option !== "Pending" &&
+                            (!escalates(option) || canEscalate)
+                        )
                         .map((option) => (
                           <DropdownMenuItem
                             key={option}

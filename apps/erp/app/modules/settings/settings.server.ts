@@ -691,11 +691,8 @@ export const updateQualitySettings = defineServiceFn({
     if (location) {
       // The write below runs as the system, so it checks what the location's
       // row-level security (locations edit) would have.
-      if (!ctx.can({ "resources.locations": "Edit" })) {
-        return new ForbiddenRefusal({
-          message: "You do not have permission to change this location"
-        });
-      }
+      const lacking = ctx.lacks({ "resources.locations": "Edit" });
+      if (lacking) return lacking;
       const ids = [
         location.inspectionStorageUnitId,
         location.rejectedStorageUnitId
@@ -2788,7 +2785,7 @@ export const deactivateCompanyIntegration = defineServiceFn({
   async run(ctx, { id }) {
     if (
       !isIntegrationWhitelisted(id) &&
-      !(await companyHasFeature(ctx.asCaller.supabase, ctx.company.id, {
+      !(await companyHasFeature(ctx.company.id, {
         feature: "INTEGRATIONS"
       }))
     ) {
@@ -3186,10 +3183,10 @@ export const setRecordCustomFields = defineServiceFn({
         message: `No page owns ${table}: an API key cannot change its records`
       });
     }
-    const keyRefused = refuseKeyWithout(ctx, {
+    const refusedKey = refuseKeyWithout(ctx, {
       anyOf: anyOf(scope.data.pages, "Edit")
     });
-    if (keyRefused) return keyRefused;
+    if (refusedKey) return refusedKey;
 
     const { scopeColumn } = scope.data;
     const scopeId =

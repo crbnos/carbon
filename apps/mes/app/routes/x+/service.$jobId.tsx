@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { combineGates, serviceJobEditPermission } from "@carbon/api/postings";
 import { assertIsPost, error, success, useCarbon } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -188,9 +189,10 @@ const TECHNICIAN_FIELDS = ["findings", "resolution", "repairable"] as const;
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "mes.service": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    combineGates(serviceJobEditPermission, { "mes.service": "View" })
+  );
   const { jobId } = params;
   if (!jobId) {
     return data(
@@ -209,7 +211,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
     const returned = await erpPosting(
       "issue",
-      { companyId, userId },
+      { companyId, userId, client },
       { type: "serviceJobUnconsume", serviceJobItemId }
     );
     if (returned.error) {

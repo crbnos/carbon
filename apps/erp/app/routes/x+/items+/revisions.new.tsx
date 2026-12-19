@@ -5,11 +5,14 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { anyOf, ITEM_PAGES, ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
-import { revisionValidator } from "~/modules/items/items.models";
+import {
+  itemCreateGate,
+  revisionValidator
+} from "~/modules/items/items.models";
 import {
   createRevision,
   getItem,
@@ -57,9 +60,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
   // createRevision writes as the service role, so the item's type must
   // pick the page here.
-  await authorize(request, {
-    [ITEM_TYPE_PAGES[currentItem.data.type]]: "Create"
-  });
+  await authorize(request, itemCreateGate(currentItem.data.type));
 
   // createRevision writes through the service role with the SOURCE item's
   // companyId, and the RLS read above admits any company the user belongs to.

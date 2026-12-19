@@ -800,11 +800,9 @@ export async function syncAfterWorkflowDelete(
 
 /** A refusal unless the company's plan includes workflows. */
 export async function refuseUnlessWorkflowsEnabled(ctx: ServiceContext) {
-  const enabled = await companyHasFeature(
-    ctx.asCaller.supabase,
-    ctx.company.id,
-    { feature: "WORKFLOWS" }
-  );
+  const enabled = await companyHasFeature(ctx.company.id, {
+    feature: "WORKFLOWS"
+  });
   if (enabled) return null;
   return new EntitlementRefusal({
     message: defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))

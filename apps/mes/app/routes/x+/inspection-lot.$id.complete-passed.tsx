@@ -136,7 +136,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
       jobOperationId: state.jobOperationId,
       quantity: candidates.length,
       companyId,
-      userId
+      userId,
+      client
     });
     if (backflushCheck.error) {
       return fail(backflushCheck.error, backflushCheck.message!);
@@ -148,6 +149,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
       workCenterId: state.operation.workCenterId,
       inspectionId: id,
       eventIds,
+      client,
       companyId,
       userId
     });
@@ -197,7 +199,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
     jobOperationId: state.jobOperationId,
     quantity,
     companyId,
-    userId
+    userId,
+    client
   });
   if (backflushCheck.error) {
     return fail(backflushCheck.error, backflushCheck.message!);

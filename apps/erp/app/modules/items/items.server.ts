@@ -83,6 +83,7 @@ import {
   deriveItemMethodUpdate,
   getMethodValidator,
   itemBulkUpdateValidator,
+  itemCreateGate,
   itemManufacturingValidator,
   itemPlanningValidator,
   itemReplenishmentSystems,
@@ -7300,6 +7301,11 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
   }),
   permission: { "parts.changeNotices": "Create" },
   async run(ctx, input) {
+    // A New Part creates an item, so it needs Create on that type's page too.
+    if (input.newPart) {
+      const lacking = ctx.lacks(itemCreateGate(input.newPart.itemType));
+      if (lacking) return lacking;
+    }
     const locked = await service.requireChangeNoticeEditable(
       ctx.asCaller.supabase,
       {

@@ -347,7 +347,8 @@ and the UI is built for gloved hands on a tablet.
 
 ### 3.2 The gate: who is allowed to do what
 
-Server-side entry points use `authorize` from `@carbon/auth/auth.server` for authentication and authorization.
+Server-side entry points use `authorize` from `@carbon/auth/auth.server` for authentication and authorization. Its gate names
+each page it needs and the lowest level there.
 
 ```ts
 const { api, client, companyId, userId } = await authorize(request, {
@@ -355,7 +356,7 @@ const { api, client, companyId, userId } = await authorize(request, {
 });
 ```
 
-Defined at `packages/auth/src/services/auth.server.ts:500`, it performs five operations:
+`authorize` is in `packages/auth/src/services/auth.server.ts`. It performs five operations:
 
 1. **Identifies the caller** from a browser session cookie or the public API's rate-limited, scope-checked `carbon-key` header.
 2. **Loads their permissions.** Permissions are set per page, at one of four levels: View, Create,
@@ -363,7 +364,10 @@ Defined at `packages/auth/src/services/auth.server.ts:500`, it performs five ope
    (`packages/database/src/access/pages/`). Grants are rows of the `permission` table, for a role,
    a person or an API key. They are fetched by a Postgres function called `get_claims` and cached
    in Redis for an hour. They are _not_ in the JWT.
-3. **Rejects unauthorized requests.** Unauthenticated users are redirected to login; unauthorized users receive an **Access Denied** message.
+3. **Rejects unauthorized requests.** Unauthenticated users are redirected to login. In the ERP a
+   refused page link answers 403 in place, and the message names the page and level the user
+   needs. A refused save goes back to the page it was sent from, with that message as a toast.
+   The MES sends a refused page home with the same toast.
 4. **Returns a user-scoped database client**, `companyId`, and `userId`.
 5. **Binds the operations** to that caller as `api`, so `api.purchasing.updatePurchaseOrder(...)` runs with the caller's permissions.
 

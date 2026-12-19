@@ -26,7 +26,7 @@ export const indirectRatesFunction = inngest.createFunction(
     const { companyId, accountingPeriodId, userId } = event.data;
 
     const entitled = await step.run("check-feature", () =>
-      companyHasFeature(getCarbonServiceRole(), companyId, {
+      companyHasFeature(companyId, {
         feature: "GOVERNMENT_CONTRACTING"
       })
     );

@@ -1241,7 +1241,7 @@ export const deleteTimeCardEntry = defineServiceFn({
  */
 export const getOpenClockEntry = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { "people.employees": "View" },
+  permission: { "people.timecards": "View" },
   async run(ctx, input) {
     return unwrap(
       ctx,

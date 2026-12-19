@@ -17,7 +17,7 @@ import {
   subjectEntitlement,
   writeAccessGrants
 } from "./permissions.server";
-import { companyHasFeature } from "./plan.server";
+import { companyFeatureState } from "./plan.server";
 
 const logger = getLogger("ee", "console");
 
@@ -33,8 +33,8 @@ const logger = getLogger("ee", "console");
  * writing it. Every MES path that enters or honours console mode must ask this
  * instead of reading the flag.
  *
- * `true` / `false` are definite answers. `null` means the settings row could
- * not be read: a caller that would ENTER console mode treats it as false
+ * `true` / `false` are definite answers. `null` means the settings row or the
+ * plan could not be read: a caller that would ENTER console mode treats it as false
  * (`!result`), but one that would tear a live console session down must not —
  * a transient read error is not the company switching console mode off.
  *
@@ -64,7 +64,7 @@ export async function isConsoleModeEnabledForCompany(
   }
 
   if (!consoleEnabled) return false;
-  return companyHasFeature(client, companyId, {
+  return companyFeatureState(companyId, {
     feature: SUBJECT_RULES.role.feature
   });
 }

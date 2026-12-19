@@ -439,11 +439,8 @@ export const listItemSupplierFiles = defineServiceFn({
   async run(ctx, { itemIds }) {
     // An item page too: the list is the items' Files tabs. Checked here so
     // the published permission stays the purchasing pages.
-    if (!anyOf(ITEM_PAGES, "View").some((gate) => ctx.can(gate))) {
-      return new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
-    }
+    const lacking = ctx.lacks({ anyOf: anyOf(ITEM_PAGES, "View") });
+    if (lacking) return lacking;
     const files = await service.getItemSupplierFiles(
       ctx.asSystem.supabase,
       ctx.asSystem.pg,
@@ -3310,14 +3307,9 @@ export const reopenPurchaseOrder = defineServiceFn({
         message: "Only a released purchase order can be revised"
       });
     }
-    if (
-      isPurchaseOrderLocked(currentStatus) &&
-      !ctx.can({ "purchasing.purchaseOrders": "Full" })
-    ) {
-      return new ForbiddenRefusal({
-        message:
-          "Reopening a released purchase order needs permission to delete purchase orders"
-      });
+    if (isPurchaseOrderLocked(currentStatus)) {
+      const lacking = ctx.lacks({ "purchasing.purchaseOrders": "Full" });
+      if (lacking) return lacking;
     }
 
     if (currentStatus === "Needs Approval") {

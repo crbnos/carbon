@@ -63,7 +63,17 @@ const carbonOwnedCacheKey = (companyId: string) => `carbonOwned:${companyId}`;
  * A failed read returns null without being cached. Callers treat null as the
  * lowest plan, so a transient failure must not stick for the whole TTL.
  */
-export function getCompanyPlanId(companyId: string): Promise<string | null> {
+export async function getCompanyPlanId(
+  companyId: string
+): Promise<string | null> {
+  const plan = await readCompanyPlanId(companyId);
+  return plan.ok ? plan.planId : null;
+}
+
+/** The plan read itself: `ok: false` when it failed (logged), not "no plan". */
+export function readCompanyPlanId(
+  companyId: string
+): Promise<{ ok: true; planId: string | null } | { ok: false }> {
   return oncePerRead(`companyPlan:${companyId}`, () =>
     loadCompanyPlanId(companyId)
   );
@@ -80,25 +90,39 @@ export function planIdFromCache(
   return cached || null;
 }
 
-async function loadCompanyPlanId(companyId: string): Promise<string | null> {
+async function loadCompanyPlanId(
+  companyId: string
+): Promise<{ ok: true; planId: string | null } | { ok: false }> {
   const cacheKey = companyPlanCacheKey(companyId);
   const cached = planIdFromCache(await redis.get(cacheKey));
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) return { ok: true, planId: cached };
 
-  const { data, error } = await getCarbonServiceRole()
+  const result = await getCarbonServiceRole()
     .from("companyPlan")
     .select("planId")
     .eq("id", companyId)
     .maybeSingle();
 
-  if (error) {
-    logger.error("Failed to read company plan", { companyId, error });
-    return null;
+  const plan = planRead(result);
+  if (!plan.ok) {
+    logger.error("Failed to read company plan", {
+      companyId,
+      error: result.error
+    });
+    return plan;
   }
 
-  const planId = data?.planId ?? null;
-  await redis.set(cacheKey, planId ?? "", "EX", PLAN_CACHE_TTL_SECONDS);
-  return planId;
+  await redis.set(cacheKey, plan.planId ?? "", "EX", PLAN_CACHE_TTL_SECONDS);
+  return plan;
+}
+
+/** A `companyPlan` read as a plan: `ok: false` when it failed, never "no plan". */
+export function planRead(result: {
+  data: { planId: string | null } | null;
+  error: unknown;
+}): { ok: true; planId: string | null } | { ok: false } {
+  if (result.error) return { ok: false };
+  return { ok: true, planId: result.data?.planId ?? null };
 }
 
 /**

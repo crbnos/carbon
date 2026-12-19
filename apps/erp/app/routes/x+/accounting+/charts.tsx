@@ -15,6 +15,7 @@ import { useLoaderData } from "react-router";
 import type { Chart } from "~/modules/accounting/types";
 import { ChartOfAccountsTree } from "~/modules/accounting/ui/ChartOfAccounts";
 import ChartOfAccountsTableFilters from "~/modules/accounting/ui/ChartOfAccounts/ChartOfAccountsTableFilters";
+import { useLedgerPath } from "~/modules/accounting/ui/Reports";
 import { months } from "~/modules/shared/shared.models";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -69,6 +70,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export default function ChartOfAccountsRoute() {
   const { chartOfAccounts, fiscalStartMonth } = useLoaderData<typeof loader>();
   const [search, setSearch] = useState("");
+  const ledgerPath = useLedgerPath(path.to.chartOfAccountsLedger);
 
   return (
     <VStack spacing={0} className="h-full">
@@ -80,7 +82,11 @@ export default function ChartOfAccountsRoute() {
         search={search}
         onSearchChange={setSearch}
       />
-      <ChartOfAccountsTree data={chartOfAccounts} search={search} />
+      <ChartOfAccountsTree
+        data={chartOfAccounts}
+        search={search}
+        ledgerPath={ledgerPath}
+      />
       <RecordOutlet />
     </VStack>
   );

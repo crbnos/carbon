@@ -1001,6 +1001,12 @@ msgstr "Connecting"
 msgid "Console Mode"
 msgstr "Console Mode"
 
+msgid "Console mode is not turned on for this company."
+msgstr "Console mode is not turned on for this company."
+
+msgid "Console mode was not changed"
+msgstr "Console mode was not changed"
+
 msgid "Consumed"
 msgstr "Consumed"
 
@@ -1068,6 +1074,9 @@ msgstr "Country code"
 
 msgid "Coverage"
 msgstr "Coverage"
+
+msgid "Create"
+msgstr "Create"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1347,6 +1356,9 @@ msgstr "Enter the 6-digit code from your authenticator app"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Enter the 6-digit code from your authenticator app to resume."
+
+msgid "Enter the PIN for {stationName} to exit console mode"
+msgstr "Enter the PIN for {stationName} to exit console mode"
 
 msgid "Error"
 msgstr "Error"
@@ -2897,6 +2909,15 @@ msgstr "picking in place of {substitutedFrom}, the item on the job"
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Pin in as the station account to leave console mode."
+msgstr "Pin in as the station account to leave console mode."
+
+msgid "Pin in to continue."
+msgstr "Pin in to continue."
+
 msgid "Pin or unpin"
 msgstr "Pin or unpin"
 
@@ -3678,6 +3699,9 @@ msgstr "Set up two-factor authentication"
 msgid "Set when the batch was planned."
 msgstr "Set when the batch was planned."
 
+msgid "Set your console PIN in the ERP before you turn on console mode."
+msgstr "Set your console PIN in the ERP before you turn on console mode."
+
 msgid "Setup"
 msgstr "Setup"
 
@@ -3747,6 +3771,9 @@ msgstr "Sign Out"
 
 msgid "Sign out instead"
 msgstr "Sign out instead"
+
+msgid "Sign out of this terminal"
+msgstr "Sign out of this terminal"
 
 msgid "Sign-in code"
 msgstr "Sign-in code"
@@ -4089,6 +4116,9 @@ msgstr "The result shows here as soon as it is recorded."
 msgid "The serial lookup failed. Try again."
 msgstr "The serial lookup failed. Try again."
 
+msgid "the station account"
+msgstr "the station account"
+
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
 msgstr "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4137,6 +4167,12 @@ msgstr "These steps are not finished yet:"
 
 msgid "This batch has no work instructions."
 msgstr "This batch has no work instructions."
+
+msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
+msgstr "This browser becomes a shared terminal. To leave it, you need your console PIN."
+
+msgid "This browser is a console terminal for another company."
+msgstr "This browser is a console terminal for another company."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "This closes and your timer stops in {seconds} seconds unless you answer."
@@ -4351,6 +4387,12 @@ msgstr "Traveler"
 
 msgid "Try again"
 msgstr "Try again"
+
+msgid "Turn on console mode"
+msgstr "Turn on console mode"
+
+msgid "Turn on console mode?"
+msgstr "Turn on console mode?"
 
 msgid "Two-factor authentication"
 msgstr "Two-factor authentication"
@@ -4627,6 +4669,15 @@ msgstr "You don't have permission to change this record, or it no longer exists.
 
 msgid "You don't have the {processName} ability"
 msgstr "You don't have the {processName} ability"
+
+msgid "You need {pageList}"
+msgstr "You need {pageList}"
+
+msgid "You need {pageList}: {levelName}"
+msgstr "You need {pageList}: {levelName}"
+
+msgid "You need access to {pageList}"
+msgstr "You need access to {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"

@@ -5,13 +5,23 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize, logAuthEvent } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { setConsolePinIn } from "@carbon/auth/console-pin.server";
+import {
+  loadPinEligibility,
+  setConsolePinIn
+} from "@carbon/auth/console-pin.server";
 import { verifyEmployeePin } from "@carbon/ee/console.server";
 import { AccountLockout, Ratelimit, redis } from "@carbon/kv";
+import { getLogger } from "@carbon/logger";
 import { getClientIp } from "@carbon/utils/headers";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { userContext } from "#/context";
+import { consoleModeHeaders } from "#/services/console-mode.server";
+import {
+  consoleToggleGate,
+  consoleToggleRefusal,
+  leaveAfterPinIn
+} from "#/services/console-toggle";
 import { getDatabaseClient } from "#/services/database.server";
 
 // A PIN is four digits — 10,000 values — so the verifier, not the PIN, is what
@@ -40,15 +50,23 @@ const terminalRatelimit = new Ratelimit({
   prefix: "@carbon/console-pin:terminal"
 });
 
+const log = getLogger("mes", "console-pin-in");
+
 const GENERIC_PIN_ERROR = "Incorrect PIN";
 const LOCKED_PIN_ERROR =
   "Too many incorrect PINs. Please wait a few minutes and try again.";
 
 export async function action({ request, context }: ActionFunctionArgs) {
   assertIsPost(request);
+  const formData = await request.formData();
+  // The picker's "Exit console mode": the station's own PIN, then console mode
+  // is left in this same response. Leaving takes console.toggle's gate, held by
+  // the station account (nobody is pinned in, so `authorize` judges it).
+  const leaving = formData.get(leaveAfterPinIn.name) === leaveAfterPinIn.value;
   const { companyId, sessionUserId, consoleMode } = await authorize(
     request,
-    {}
+    leaving ? consoleToggleGate : {},
+    { consoleUnpinned: true }
   );
 
   // `userMiddleware` already asked the console gate (flag AND entitlement) for
@@ -58,13 +76,21 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return data({ error: "Console mode is not enabled" }, { status: 403 });
   }
 
-  const formData = await request.formData();
   const userId = formData.get("userId");
   const pin = formData.get("pin");
 
   if (typeof userId !== "string" || !userId) {
     return data({ error: "userId is required" }, { status: 400 });
   }
+
+  // Only the station account leaves: another person's PIN is never asked for here.
+  const refusal = leaving
+    ? consoleToggleRefusal(
+        { companyId, sessionUserId, consoleMode, userId },
+        { leaving: true }
+      )
+    : null;
+  if (refusal) return data({ refusal }, { status: 403 });
 
   const ip = getClientIp(request) ?? undefined;
   const lockoutKey = `${companyId}:${userId}`;
@@ -84,26 +110,35 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return data({ error: LOCKED_PIN_ERROR }, { status: 429 });
   }
 
-  const serviceRole = getCarbonServiceRole();
+  // The rule every later request re-checks (`resolveConsolePinIn`), so a pin-in that passes here stands.
+  const eligible = await loadPinEligibility(
+    getCarbonServiceRole(),
+    userId,
+    companyId
+  );
 
-  // `employees` only lists users whose `user.active` is true; `employee.active`
-  // is false once the person is deactivated in this company.
-  const employee = await serviceRole
-    .from("employees")
-    .select("id, name, avatarUrl")
-    .eq("id", userId)
-    .eq("companyId", companyId)
-    .eq("active", true)
-    .maybeSingle();
-
-  if (employee.error || !employee.data) {
+  if (eligible.error) {
     // Not a PIN guess: give the terminal's attempt back.
     await terminalRatelimit.refund(terminalKey);
+    log.error("Failed to check a console pin-in", {
+      companyId,
+      userId,
+      error: eligible.error
+    });
     return data(
-      { error: "Employee not found in this company" },
+      { error: "Could not check this person. Try again." },
+      { status: 503 }
+    );
+  }
+
+  if (!eligible.data) {
+    await terminalRatelimit.refund(terminalKey);
+    return data(
+      { error: "This person cannot pin in here. Ask an admin." },
       { status: 400 }
     );
   }
+  const operator = eligible.data;
 
   // Counts this attempt against the operator. Same atomic window, so a burst
   // gets at most `maxAttempts` PIN checks; the one after engages the lock.
@@ -171,6 +206,13 @@ export async function action({ request, context }: ActionFunctionArgs) {
   // Return data (not a redirect) so the caller's fetcher revalidates the shell
   // loader — the `_layout` shouldRevalidate has an explicit case for this
   // action, and a redirect would drop the form context it matches on.
+  if (leaving) {
+    log.info("Console mode left with the station's PIN", { companyId, userId });
+    return data(
+      { success: true },
+      { headers: await consoleModeHeaders(request, companyId, false) }
+    );
+  }
   return data(
     { success: true },
     {
@@ -179,8 +221,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
           userId,
           // From the database, never the form: the cookie is signed, so what it
           // says about the operator must be what we looked up.
-          name: employee.data.name ?? "",
-          avatarUrl: employee.data.avatarUrl ?? null,
+          name: operator.name,
+          avatarUrl: operator.avatarUrl,
           pinnedAt: Date.now()
         })
       }

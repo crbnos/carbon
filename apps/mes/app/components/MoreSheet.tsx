@@ -43,7 +43,7 @@ import { Form, useLocation } from "react-router";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
-import { useUserNav } from "./UserNav";
+import { ConsoleModeConfirm, useUserNav } from "./UserNav";
 
 type Screen =
   | { id: "root" }
@@ -481,6 +481,12 @@ export function MoreSheet({
       {CONTROLLED_ENVIRONMENT && (
         <ItarDisclosure disclosure={user.itarDisclosure} />
       )}
+      <ConsoleModeConfirm
+        open={user.consoleConfirm.isOpen}
+        onClose={user.consoleConfirm.onClose}
+        onConfirm={user.confirmConsoleMode}
+        isPending={user.consoleTogglePending}
+      />
     </>
   );
 }

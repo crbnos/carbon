@@ -18,9 +18,11 @@ import {
 export {
   type FailureReason,
   type FailureReasonCode,
+  type NeedsAccessReason,
   NOT_APPLIED_CODE,
   NOT_APPLIED_TEXT,
-  reasonText
+  reasonText,
+  type ValueReason
 } from "./database-error.ts";
 
 export function isFailureReason(value: unknown): value is FailureReason {

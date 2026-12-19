@@ -6,7 +6,6 @@ import {
   CarbonEdition,
   CarbonProvider,
   CONTROLLED_ENVIRONMENT,
-  getMESUrl,
   ITAR_RIDER_PDF_PATH,
   isAuthProviderEnabled,
   SESSION_HEARTBEAT_MS,
@@ -34,6 +33,7 @@ import { SERVER_MAIL_CONFIGURED } from "@carbon/lib/email.server";
 import { getLogger } from "@carbon/logger";
 import { getImplementationCheckStates } from "@carbon/onboarding/server";
 import type { PrintingSettings } from "@carbon/printing";
+import { getPrinterChoices } from "@carbon/printing";
 import { PrintingProvider } from "@carbon/printing/ui";
 import { RouteRealtime, useLoaderQuery } from "@carbon/query";
 import { RefreshRate, setClientCompanyId } from "@carbon/query/cache";
@@ -48,13 +48,15 @@ import {
   useKeyboardWedge,
   useMode,
   useNProgress,
+  useRouteData,
   useThemeStyle,
   useViewport
 } from "@carbon/react";
+import { RouteErrorBoundary } from "@carbon/react/ErrorBoundary";
 import { getStripeCustomerByCompanyId } from "@carbon/stripe/stripe.server";
 import { requiresItarEntityCertification } from "@carbon/utils/const";
 import { formatDate } from "@carbon/utils/date";
-import { redirect, redirectExternal } from "@carbon/utils/redirect";
+import { redirect } from "@carbon/utils/redirect";
 import {
   deferRootActionPost,
   SHELL_MAX_AGE_MS
@@ -73,6 +75,7 @@ import type {
 import { Await, data, Outlet, useLoaderData } from "react-router";
 import { RealtimeDataProvider } from "~/components";
 import ChangelogPanel from "~/components/ChangelogPanel";
+import ConsoleTerminal from "~/components/ConsoleTerminal";
 import {
   CollapsibleSidebarProvider,
   ModuleSidebarLayout,
@@ -157,10 +160,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { accessToken, companyId, email, expiresAt, expiresIn, userId } =
     authSession;
 
-  // Block ERP access when console mode is active on this terminal.
-  // Console terminals should only access the MES app.
-  if (authSession.console) {
-    throw redirectExternal(getMESUrl());
+  // A console terminal works only in the MES; the shell shows a page linking there.
+  // The same test as the auth gate: console mode is the active company's.
+  if (authSession.console === companyId) {
+    return data({ consoleTerminal: true as const });
   }
 
   // const { computeRegion, proxyRegion } = parseVercelId(
@@ -249,6 +252,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     customFields,
     claims,
     itarCertification,
+    printerRoutes,
     installed
   ] = await Promise.all([
     shellPromise,
@@ -257,8 +261,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     getCustomFieldsSchemas(client, { companyId }),
     getUserClaims(userId, companyId),
     itarCertificationPromise,
+    // As the system, as the MES reads them: printing a label needs no Settings access, and no URL leaves the server.
+    getPrinterChoices(getCarbonServiceRole(), companyId),
     installedIntegrations
   ]);
+  if (printerRoutes.error) {
+    log.warning("Failed to read printer routes", {
+      companyId,
+      error: printerRoutes.error
+    });
+  }
 
   // The same shapes the nine separate reads returned, so what follows reads as
   // it did. A failed shell read fails each of them, as each could before.
@@ -290,7 +302,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const groups = { data: shell.data?.groups ?? [], error: shell.error };
   const defaults = read(shell.data?.defaults ?? undefined);
   const modulePreferences = read(shell.data?.modulePreferences);
-  const printerRoutes = read(shell.data?.printerRoutes);
 
   // A failed read is the database or the API being briefly away — a deploy
   // restarts them — not a reason to end the session. Signing out on it sent
@@ -435,9 +446,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       required: mfaRequired && !mfaEnrolled,
       controlledEnvironment: CONTROLLED_ENVIRONMENT
     },
-    // Session lock/termination (NIST 3.1.10/3.1.11) — client idle UX config. The
-    // ERP shell already redirected any console session to MES above, so no console
-    // exemption is needed here. Server enforcement lives in requireAuthSession.
+    // Session lock/termination (NIST 3.1.10/3.1.11) — client idle UX config; console
+    // sessions returned above. Server enforcement lives in requireAuthSession.
     sessionTimeout: {
       enabled: CONTROLLED_ENVIRONMENT,
       idleMs: SESSION_IDLE_LOCK_MS,
@@ -453,8 +463,48 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
 }
 
+type ShellData = Exclude<
+  ReturnType<typeof useLoaderData<typeof loader>>,
+  { consoleTerminal: true }
+>;
+
+const consoleTerminal = (
+  <ConsoleTerminal mesUrl={MES_URL} logoutAction={path.to.logout} />
+);
+
+/**
+ * A page that throws past its module's boundary renders inside the shell, so the
+ * sidebar stays; a console terminal shows the terminal page instead.
+ */
+export function ErrorBoundary() {
+  const shell = useRouteData<ShellData | { consoleTerminal: true }>(
+    path.to.authenticatedRoot
+  );
+  if (shell && "consoleTerminal" in shell) return consoleTerminal;
+  if (!shell) return <RouteErrorBoundary />;
+  return <AppShell loaderData={shell} page={<RouteErrorBoundary />} />;
+}
+
 export default function AuthenticatedRoute() {
   const loaderData = useLoaderData<typeof loader>();
+  if ("consoleTerminal" in loaderData) return consoleTerminal;
+  return (
+    <AppShell
+      loaderData={loaderData}
+      // Remount on a company switch, or a form keeps the previous company's
+      // values and saves them to the new one.
+      page={<Outlet key={loaderData.company?.companyId} />}
+    />
+  );
+}
+
+function AppShell({
+  loaderData,
+  page
+}: {
+  loaderData: ShellData;
+  page: ReactNode;
+}) {
   const { isPhone } = useViewport();
   const {
     company,
@@ -636,12 +686,7 @@ export default function AuthenticatedRoute() {
                           userId={user?.id ?? ""}
                         />
                         <main className="flex-1 overflow-y-auto scrollbar-hide relative">
-                          <ModuleSidebarLayout>
-                            {/* A company switch stays on the same page. Without the key the page
-                                keeps its state, so a form still held the previous company's
-                                values and saving wrote them to the new one. */}
-                            <Outlet key={companyId} />
-                          </ModuleSidebarLayout>
+                          <ModuleSidebarLayout>{page}</ModuleSidebarLayout>
                           {/* Room to scroll a page's end out from under the
                               floating dock. A spacer, not padding: padding would
                               shrink h-full pages and end them above the dock. */}

@@ -154,6 +154,7 @@ import {
   rentalAgreementLineClassificationValidator,
   rentalAgreementValidator,
   rentalTermFields,
+  returnLineEscalateGate,
   salesOrderLineValidator,
   salesOrderShipmentValidator,
   salesOrderStatusType,
@@ -3449,7 +3450,7 @@ export const escalateReturnOrderLine = defineServiceFn({
     lineId: z.string(),
     disposition: z.enum(["Scrap", "Rework"])
   }),
-  permission: { "sales.returns": "Edit", "quality.issues": "Create" },
+  permission: returnLineEscalateGate,
 
   async run(ctx, { salesReturnOrderId: id, lineId, disposition }) {
     const client = ctx.asCaller.supabase;
@@ -5086,14 +5087,12 @@ export const setContractInvoiceAutomation = defineServiceFn({
         const effective =
           invoiceAutomation ??
           (await getCompanySettings(client, companyId)).data?.invoiceAutomation;
-        if (
-          effective !== "Draft Only" &&
-          !ctx.can({
+        if (effective !== "Draft Only") {
+          const lacking = ctx.lacks({
             "sales.serviceContracts": "Edit",
             "invoicing.salesInvoices": "Create"
-          })
-        ) {
-          return service.forbidden(ctx);
+          });
+          if (lacking) return lacking;
         }
       }
     }
@@ -5152,14 +5151,12 @@ export const confirmContract = defineServiceFn({
       });
     }
     const mode = contract.data.effectiveInvoiceAutomation;
-    if (
-      mode !== "Draft Only" &&
-      !ctx.can({
+    if (mode !== "Draft Only") {
+      const lacking = ctx.lacks({
         "sales.serviceContracts": "Edit",
         "invoicing.salesInvoices": "Create"
-      })
-    ) {
-      return service.forbidden(ctx);
+      });
+      if (lacking) return lacking;
     }
 
     // The server function re-checks the mapping inside its transaction.
@@ -5385,14 +5382,12 @@ export const cancelContract = defineServiceFn({
   permission: { "sales.serviceContracts": "Edit" },
 
   async run(ctx, input) {
-    if (
-      input.creditUnusedTime &&
-      !ctx.can({
+    if (input.creditUnusedTime) {
+      const lacking = ctx.lacks({
         "sales.serviceContracts": "Edit",
         "invoicing.creditMemos": "Create"
-      })
-    ) {
-      return service.forbidden(ctx);
+      });
+      if (lacking) return lacking;
     }
     const result = await service.postContract(ctx, {
       type: "cancel",
@@ -5436,14 +5431,12 @@ export const revertContractCancellation = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .not("memoId", "is", null)
       .limit(1);
-    if (
-      (memoRows.error || memoRows.data.length > 0) &&
-      !ctx.can({
+    if (memoRows.error || memoRows.data.length > 0) {
+      const lacking = ctx.lacks({
         "sales.serviceContracts": "Edit",
         "invoicing.creditMemos": "Full"
-      })
-    ) {
-      return service.forbidden(ctx);
+      });
+      if (lacking) return lacking;
     }
 
     const result = await service.postContract(ctx, {
@@ -6516,7 +6509,8 @@ export const invoiceRentalAgreementPeriods = defineServiceFn({
     service.earlyRentalInvoice(ctx, input, (db, args) =>
       service.draftEarlyRentalInvoice(db, {
         ...args,
-        canDraftCreditMemo: ctx.can({ "invoicing.creditMemos": "Create" })
+        creditMemoRefusal: () =>
+          ctx.lacks({ "invoicing.creditMemos": "Create" })
       })
     )
 });
@@ -11373,6 +11367,10 @@ export const createReplacementSalesOrder = defineServiceFn({
  *
  * @param lineId - The return order line.
  *
+ * @remarks
+ * Scrap and Rework are not accepted: each opens a quality Issue, so only
+ * `escalateReturnOrderLine` sets them.
+ *
  * @mcp
  */
 export const setSalesReturnOrderLineDisposition = defineServiceFn({
@@ -11387,8 +11385,6 @@ export const setSalesReturnOrderLineDisposition = defineServiceFn({
       "Quarantine",
       "Repair",
       "Return to Supplier",
-      "Rework",
-      "Scrap",
       "Use As Is",
       "Return to Customer"
     ])

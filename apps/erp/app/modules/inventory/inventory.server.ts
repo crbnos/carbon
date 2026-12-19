@@ -1301,11 +1301,8 @@ export const previewReceiptSerialImport = defineServiceFn({
   permission: { "inventory.receipts": "Create" },
 
   async run(ctx, input) {
-    if (!ctx.can({ "inventory.receipts": "View" })) {
-      return new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
-    }
+    const lacking = ctx.lacks({ "inventory.receipts": "View" });
+    if (lacking) return lacking;
     const started = performance.now();
     const receipt = await service.receiptOpenForImport(ctx, input.receiptId);
     if (isServiceError(receipt)) return receipt;
@@ -1369,11 +1366,8 @@ export const applyReceiptSerialImport = defineServiceFn({
   permission: { "inventory.receipts": "Create" },
 
   async run(ctx, input) {
-    if (!ctx.can({ "inventory.receipts": "View" })) {
-      return new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
-    }
+    const lacking = ctx.lacks({ "inventory.receipts": "View" });
+    if (lacking) return lacking;
     const started = performance.now();
     const confirmation = service.readReceiptSerialImportConfirmation(
       SESSION_SECRET ?? "",
@@ -3442,15 +3436,9 @@ export const setStockTransferStatus = defineServiceFn({
       });
     }
     // Reopening unlocks completed inventory moves.
-    if (
-      status !== "Completed" &&
-      current.data.status === "Completed" &&
-      !ctx.can({ "inventory.stockTransfers": "Full" })
-    ) {
-      return new ForbiddenRefusal({
-        message:
-          "Reopening a completed stock transfer needs the inventory delete permission"
-      });
+    if (status !== "Completed" && current.data.status === "Completed") {
+      const lacking = ctx.lacks({ "inventory.stockTransfers": "Full" });
+      if (lacking) return lacking;
     }
 
     // The page's Complete button rule, checked here so a refused request
@@ -4455,13 +4443,10 @@ export const setPickingListStatus = defineServiceFn({
 
     if (
       isPickingListLocked(current.data.status) &&
-      !isPickingListLocked(status) &&
-      !ctx.can({ "inventory.pickingLists": "Full" })
+      !isPickingListLocked(status)
     ) {
-      return new ForbiddenRefusal({
-        message:
-          "Reopening a closed picking list needs the inventory delete permission"
-      });
+      const lacking = ctx.lacks({ "inventory.pickingLists": "Full" });
+      if (lacking) return lacking;
     }
 
     let finalStatus = status;
@@ -5044,8 +5029,8 @@ export const scanKanban = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { kanbanId }): Promise<KanbanScan | ServiceError> {
-    const keyRefused = refuseKeyWithout(ctx, { "inventory.kanbans": "Edit" });
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, { "inventory.kanbans": "Edit" });
+    if (refusedKey) return refusedKey;
 
     const client = ctx.asCaller.supabase;
     const serviceRole = ctx.asSystem.supabase;
@@ -5067,10 +5052,10 @@ export const scanKanban = defineServiceFn({
     // writes as the key, but RLS refuses a new order only after its number
     // is taken.
     const cardPermission = service.kanbanKeyGate(card);
-    const cardRefused = cardPermission
+    const refusedCard = cardPermission
       ? refuseKeyWithout(ctx, cardPermission)
       : null;
-    if (cardRefused) return cardRefused;
+    if (refusedCard) return refusedCard;
 
     // replenishKanban checks a Transfer card's units itself, for scans and
     // level checks alike.
@@ -8458,21 +8443,13 @@ export const deleteStorageTypeWithCascade = defineServiceFn({
         });
       }
       // The cascade edits those storage units.
-      if (
-        !ctx.can({
-          anyOf: anyOf(
-            [
-              "inventory.storageUnits",
-              ...(writersOf("storageUnit") as PageId[])
-            ],
-            "Edit"
-          )
-        })
-      ) {
-        return new ForbiddenRefusal({
-          message: "You do not have permission to do this"
-        });
-      }
+      const lacking = ctx.lacks({
+        anyOf: anyOf(
+          ["inventory.storageUnits", ...(writersOf("storageUnit") as PageId[])],
+          "Edit"
+        )
+      });
+      if (lacking) return lacking;
     }
     await service.deleteStorageTypeWithCascade(
       ctx.asSystem.pg,

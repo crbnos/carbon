@@ -15,7 +15,9 @@ Applies when you change the self-host stack in `contrib/deploying/simple-docker-
 - Set `HOSTNAME: 0.0.0.0` on Studio: Next.js standalone binds `$HOSTNAME`, which Docker sets to the container id.
 - Publish ports only on `caddy`, in `mode: host` with `update_config.order: stop-first`. Ingress mode is not routing yet when Caddy starts its ACME HTTP-01 challenge, so every certificate fails.
 - Order startup in `deploy.sh`, not in the stack file. `up` builds, deploys, waits for `postgres` and `storage` to be healthy, runs `migrate`, then force-rolls `erp` and `mes`.
-- Run migrations and the seed in the `migrate` job (`--mode replicated-job`) on the bootstrap image (`CARBON_IMAGE_BOOTSTRAP`, the root `Dockerfile`'s `bootstrap` target). The app images have no Supabase CLI.
+- Run migrations and the seed in the `migrate` job (`--mode replicated-job`) on the bootstrap image (`CARBON_IMAGE_BOOTSTRAP`, the root `Dockerfile`'s `bootstrap` target). The app images have no Supabase CLI. The job then sends `carbon/permission-cache.flush` to the stack's Inngest.
+- Set `INNGEST_BASE_URL: http://inngest:8288/` on `erp` and `mes`. Without it the SDK registers and sends to Inngest Cloud, since `NODE_ENV=production`.
+- The new `erp` sends the flush again itself once its boot self-sync has registered its functions with the stack's Inngest (`apps/erp/app/utils/inngest-self-sync.server.ts`). The `migrate` job's event can reach the old `erp`, which may have no `permission-cache-flush` function, and Inngest drops it. With no `CARBON_COMMIT_SHA` set, every `erp` start sends one; that only costs one claims read per user. A failed send only warns, as on the managed path: cached claims expire within the hour.
 - Keep `?sslmode=disable` on the database URLs and `PGSSLMODE=disable` in `migrate`: Postgres has no TLS here.
 - Keep `.env.example` to non-secret config: hosts, URLs, `CARBON_REPO`, image tags, Postgres tuning, toggles.
 - Put Postgres first-boot setup in `postgres/*.sh` (mounted into `docker-entrypoint-initdb.d`). Server flags that `ALTER SYSTEM` cannot set go in the `postgres` service's `command:`.

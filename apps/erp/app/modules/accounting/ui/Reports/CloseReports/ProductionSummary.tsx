@@ -4,8 +4,13 @@
 
 import { Card, CardContent, cn, Table, Tbody, Td, Tr } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
-import { useBaseCurrency } from "~/hooks";
-import { type WipRollForward, wipMovements } from "../../../accounting.utils";
+import Money from "~/components/Money";
+import { useBaseCurrency, usePermissions } from "~/hooks";
+import {
+  accountLedgerPermission,
+  type WipRollForward,
+  wipMovements
+} from "../../../accounting.utils";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
 import { useWipMovementLabels } from "./useWipMovementLabels";
@@ -14,7 +19,8 @@ type ProductionSummaryProps = WipRollForward & {
   linkTo: CloseReportLink<"production">;
 };
 
-/** Opening WIP, what moved it and closing WIP, each opening its rows. */
+/** Opening WIP, what moved it and closing WIP, each opening its rows. A
+ *  movement opens the Lines tab, so only with Journal Entries View. */
 const ProductionSummary = ({
   opening,
   movements,
@@ -24,6 +30,7 @@ const ProductionSummary = ({
   const { t } = useLingui();
   const currency = useBaseCurrency();
   const movementLabels = useWipMovementLabels();
+  const canReadLines = usePermissions().has(accountLedgerPermission);
 
   const rows = [
     {
@@ -37,7 +44,9 @@ const ProductionSummary = ({
       key: movement,
       label: movementLabels[movement],
       value: movements[movement],
-      to: linkTo({ tab: "lines", filters: [`movement:eq:${movement}`] }),
+      to: canReadLines
+        ? linkTo({ tab: "lines", filters: [`movement:eq:${movement}`] })
+        : undefined,
       isBalance: false
     })),
     {
@@ -66,7 +75,11 @@ const ProductionSummary = ({
                   >
                     <Td className={cn(!isBalance && "pl-12")}>{label}</Td>
                     <Td className="text-right">
-                      <AmountLink value={value} currency={currency} to={to} />
+                      {to ? (
+                        <AmountLink value={value} currency={currency} to={to} />
+                      ) : (
+                        <Money value={value} currency={currency} />
+                      )}
                     </Td>
                   </Tr>
                 ))}

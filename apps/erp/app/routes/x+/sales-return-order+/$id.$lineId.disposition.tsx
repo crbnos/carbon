@@ -8,7 +8,10 @@ import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
-import { salesReturnOrderDispositionValidator } from "~/modules/sales/sales.models";
+import {
+  isEscalatedDisposition,
+  salesReturnOrderDispositionValidator
+} from "~/modules/sales/sales.models";
 import { setSalesReturnOrderLineDisposition } from "~/modules/sales/sales.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { path, requestReferrer } from "~/utils/path";
@@ -26,9 +29,25 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const redirectTo =
     requestReferrer(request) ?? path.to.salesReturnOrderLine(id, lineId);
 
+  const formData = await request.formData();
+  // Scrap and Rework are quality decisions — they escalate to an Issue (the
+  // line's issue route), which sets the disposition after the NCR is created.
+  if (isEscalatedDisposition(String(formData.get("disposition")))) {
+    throw redirect(
+      redirectTo,
+      await flash(
+        request,
+        error(
+          null,
+          "Scrap and Rework are set by escalating the line to an Issue"
+        )
+      )
+    );
+  }
+
   const validation = await validator(
     salesReturnOrderDispositionValidator
-  ).validate(await request.formData());
+  ).validate(formData);
   if (validation.error) {
     return validationError(validation.error);
   }
@@ -41,21 +60,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       await flash(
         request,
         error(null, "This line does not belong to this return order")
-      )
-    );
-  }
-
-  // Scrap and Rework are quality decisions — they escalate to an Issue (the
-  // line's issue route), which sets the disposition after the NCR is created.
-  if (disposition === "Scrap" || disposition === "Rework") {
-    throw redirect(
-      redirectTo,
-      await flash(
-        request,
-        error(
-          null,
-          "Scrap and Rework are set by escalating the line to an Issue"
-        )
       )
     );
   }

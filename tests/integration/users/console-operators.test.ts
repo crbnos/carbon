@@ -16,7 +16,13 @@ import { sql } from "kysely";
 import { describe } from "vitest";
 import * as users from "~/modules/users/users.server";
 
-const OPERATORS = { "users.operators": "all" } as const;
+// The operator rows are written outside RLS, so adding one also needs the
+// account and employee pages.
+const OPERATORS = {
+  "users.operators": "all",
+  "users.accounts": "all",
+  "people.employees": "all"
+} as const;
 
 /** The company's Console Operator employee type, with the group its
  *  employees join, as a company's seed makes them. */

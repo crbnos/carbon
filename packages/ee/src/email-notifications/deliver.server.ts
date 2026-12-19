@@ -25,7 +25,7 @@ export async function emailNotificationsEnabled(
   client: SupabaseClient<Database>,
   companyId: string
 ): Promise<boolean> {
-  return companyHasFeature(client, companyId, {
+  return companyHasFeature(companyId, {
     feature: "EMAIL_NOTIFICATIONS"
   });
 }

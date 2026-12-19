@@ -102,4 +102,28 @@ describe("posting permissions", () => {
       .map(([type, page]) => `${type}: ${page}`);
     expect(missing).toEqual([]);
   }, 120_000);
+
+  // MES gates its routes with `postingGate`: a rule copied by hand would drift.
+  it("checks each posting MES calls with the very rule MES takes its route gate from", async () => {
+    const {
+      MES_POSTING_PERMISSIONS,
+      timerEndPermission,
+      timerStartPermission
+    } = await import("@carbon/api/postings");
+    const { postingPermissions } = await import("~/modules/postings.server");
+    const { endOperationTimer, startOperationTimer } =
+      await import("~/modules/production/production.server");
+    const drifted = Object.entries(MES_POSTING_PERMISSIONS)
+      .filter(([name]) => name !== "operation-timer")
+      .filter(
+        ([name, rule]) =>
+          postingPermissions[name as keyof typeof postingPermissions] !== rule
+      )
+      .map(([name]) => name);
+    expect({
+      drifted,
+      start: startOperationTimer.permission === timerStartPermission,
+      end: endOperationTimer.permission === timerEndPermission
+    }).toEqual({ drifted: [], start: true, end: true });
+  }, 120_000);
 });

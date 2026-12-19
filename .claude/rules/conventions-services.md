@@ -18,8 +18,10 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
 - Check an id that only `run` can name (one inside a list of objects) with `ctx.check(rule, input)`.
-- In a write gated on `"employee"`, or gated narrower than its writes need, also call `refuseKeyWithout` so a read-only API key cannot write.
-- Check a permission the data decides (a posting mode, reopening a completed transfer) with `ctx.can(required)`.
+- In a write gated on `"employee"`, or gated narrower than its writes need, also return the refusal of `refuseKeyWithout(ctx, required)` so a read-only API key cannot write.
+- Refuse on a gate the data decides (a contract's posting mode in `confirmContract`, reopening a completed transfer in `setStockTransferStatus`) with `ctx.lacks(gate)`: it gives the `ForbiddenRefusal` that names the pages the caller needs, or null; return it. Never hand-write a forbidden after `ctx.can`. Keep `ctx.can(required)` for a decision that is not a refusal.
+- Gate an action on the page it is done on. Creating a record another page owns needs that page too (`ctx.lacks`, or both pages in the gate). A side effect another page owns (a journal, the inventory ledger, a posting) is written as the system once the gate passed.
+- Export a gate that a button and a function share once, as a literal in `{module}.models.ts` (`returnLineEscalateGate`), so the MCP manifest can read it.
 - Before an RLS-bypassing write keyed on an id the caller sent, call `refuseUnlessOwned(ctx, table, match)`.
 - Scope every `ctx.asSystem.supabase` or `ctx.asSystem.pg` query by `ctx.company.id`. Neither applies RLS.
 - Write `ctx.auditUserId` to `createdBy` and `updatedBy`. Pass `ctx.company.id` and `ctx.auditUserId` to building blocks, never values from the input.
@@ -50,6 +52,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Never query once per row in a loop. Write one statement (`updateSortOrder` is one `UPDATE … FROM (VALUES …)`).
 - Never write counter code for a caller-supplied document number. The `sync_advance_document_sequence` interceptor moves the sequence past it.
 - Never call `tx.asCaller` inside `ctx.transaction`: that client is outside the transaction and throws.
+- Never widen another page's database rule (`alsoWrittenBy`) so a side-effect write passes (`authz-manifest.md`).
 - Never pass an omitted NOT NULL field through `sanitize` on an update: it turns `undefined` into null and the UPDATE fails. Drop the key; give the default only on insert.
 
 ## Enforced by a check
@@ -70,7 +73,8 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - MES zero-or-one read: `getOpenClockEntry` in `apps/mes/app/services/people.service.ts`.
 - Context, gate and transaction: `ServiceContext` and `defineServiceFn` in `packages/api/src/service-fn.server.ts`; `rowRule`, `anyOfRule` in `packages/api/src/permissions.ts`; `admits` in `packages/database/src/access/admits.ts`.
 - MCP classification from the permission: `classify` in `scripts/lib/service-fn-metadata.ts`.
-- `refuseKeyWithout`, `refuseUnlessOwned`: `apps/erp/app/modules/shared/shared.service.ts`.
+- `refuseUnlessOwned`: `apps/erp/app/modules/shared/shared.service.ts`.
+- A side effect as the system: `postMemo` (`invoicing.server.ts`). Another page's gate the data decides: `addChangeNoticeAffectedItem` (`items.server.ts`). Both pages in the gate: `escalateReturnOrderLine` (`sales.server.ts`).
 - `serviceContext`, `systemContext`, `NO_ORIGIN`: `apps/erp/app/modules/service-context.server.ts`.
 
 ## See also

@@ -48,15 +48,18 @@ import { path } from "#/utils/path";
 
 const logger = getLogger("mes", "kanban-scan");
 
-export type KanbanScanDeps = {
-  /** The service role. */
-  client: SupabaseClient<Database>;
+export type StartScanDeps = {
+  serviceRole: SupabaseClient<Database>;
   db: () => Kysely<KyselyDatabase>;
-  post: typeof erpPosting;
-  /** Throws unless the caller may write machine time. */
-  requireMachinePermission: () => Promise<unknown>;
   /** Whether the caller holds a gate (the next-job bypass). */
   permitted: (gate: PageGate) => boolean | Promise<boolean>;
+};
+
+export type EndScanDeps = {
+  client: SupabaseClient<Database>;
+  serviceRole: SupabaseClient<Database>;
+  post: typeof erpPosting;
+  db: () => Kysely<KyselyDatabase>;
 };
 
 type ScanArgs = {
@@ -68,11 +71,11 @@ type ScanArgs = {
 
 /** Starts a timer on the operation (the kanban Start card). Throws a redirect. */
 export async function startOperationByScan(
-  deps: KanbanScanDeps,
+  deps: StartScanDeps,
   { request, companyId, userId, operationId }: ScanArgs
 ): Promise<never> {
   const url = new URL(request.url);
-  const serviceRole = deps.client;
+  const { serviceRole } = deps;
 
   let type = (url.searchParams.get("type") ?? "Labor") as
     | "Setup"
@@ -268,12 +271,9 @@ export async function startOperationByScan(
   // A machine has one machine time: a Machine start ends every open Machine
   // event on the work center (from any operator or the sensor) and, with a
   // device, the open unattributed time, in one transaction with the new
-  // event. That write skips RLS, so its permission is checked first.
+  // event. That write skips RLS; the route's gate is its permission.
   const machineWorkCenterId =
     type === "Machine" ? jobOperation.data.workCenterId : null;
-  if (machineWorkCenterId) {
-    await deps.requireMachinePermission();
-  }
 
   // A member of a running batch clocks the batch's shared timer, as the timer Start does.
   const inRunningBatch =
@@ -381,12 +381,12 @@ export async function startOperationByScan(
 
 /** Completes a unit (or the scan's quantity) at the operation (the kanban Complete card). */
 export async function endOperationByScan(
-  deps: Pick<KanbanScanDeps, "client" | "post" | "db">,
+  deps: EndScanDeps,
   { request, companyId, userId, operationId }: ScanArgs
 ) {
   const url = new URL(request.url);
   const requestedUnitId = url.searchParams.get("trackedEntityId");
-  const serviceRole = deps.client;
+  const { client, serviceRole } = deps;
 
   const [jobOperation, productionQuantities] = await Promise.all([
     serviceRole
@@ -564,9 +564,11 @@ export async function endOperationByScan(
       }
 
       if (jobMakeMethod.data.requiresSerialTracking && trackedEntityId) {
+        // The issue posts as the system: the Complete gate passed, and the
+        // backflush it runs is a side effect (`conventions-services.md`).
         const response = await deps.post(
           "issue",
-          { companyId, userId },
+          { companyId, userId, client: serviceRole },
           {
             type: "jobOperationSerialComplete",
             quantity: 1,
@@ -614,11 +616,14 @@ export async function endOperationByScan(
         }
 
         if (willBeFinished) {
-          const finishOperation = await finishJobOperation(deps, {
-            jobOperationId: jobOperation.data.id,
-            userId,
-            companyId
-          });
+          const finishOperation = await finishJobOperation(
+            { client: serviceRole, db: deps.db },
+            {
+              jobOperationId: jobOperation.data.id,
+              userId,
+              companyId
+            }
+          );
 
           if (finishOperation.error) {
             return redirect(
@@ -669,7 +674,7 @@ export async function endOperationByScan(
       } else if (jobMakeMethod.data.requiresBatchTracking) {
         const response = await deps.post(
           "issue",
-          { companyId, userId },
+          { companyId, userId, client: serviceRole },
           {
             type: "jobOperationBatchComplete",
             quantity: quantityToComplete,
@@ -723,7 +728,9 @@ export async function endOperationByScan(
         jobOperationId: operationId,
         quantity: quantityToComplete,
         companyId,
-        userId
+        userId,
+        client: serviceRole,
+        post: deps.post
       });
 
       if (check.error) {
@@ -737,7 +744,7 @@ export async function endOperationByScan(
       }
 
       const insertProduction = await insertProductionQuantity(
-        deps,
+        { client, db: deps.db },
         {
           quantity: quantityToComplete,
           jobOperationId: jobOperation.data.id,
@@ -765,7 +772,7 @@ export async function endOperationByScan(
 
       const issued = await deps.post(
         "issue",
-        { companyId, userId },
+        { companyId, userId, client: serviceRole },
         {
           id: operationId,
           type: "jobOperation",
@@ -789,11 +796,14 @@ export async function endOperationByScan(
   }
 
   if (willBeFinished) {
-    const finishOperation = await finishJobOperation(deps, {
-      jobOperationId: jobOperation.data.id,
-      userId,
-      companyId
-    });
+    const finishOperation = await finishJobOperation(
+      { client: serviceRole, db: deps.db },
+      {
+        jobOperationId: jobOperation.data.id,
+        userId,
+        companyId
+      }
+    );
 
     if (finishOperation.error) {
       return redirect(

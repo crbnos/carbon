@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { NOT_APPLIED_CODE } from "./error-reason";
+import { describeCause, NOT_APPLIED_CODE } from "./error-reason";
 import { requireAffected } from "./require-affected";
 
 describe("requireAffected", () => {
@@ -17,5 +17,15 @@ describe("requireAffected", () => {
   it("passes a write that changed a row", async () => {
     const written = { data: [{ id: "a" }], error: null };
     expect(await requireAffected(Promise.resolve(written))).toEqual(written);
+  });
+
+  it("says not applied without a table", async () => {
+    const result = await requireAffected(
+      Promise.resolve({ data: [], error: null })
+    );
+    expect(describeCause(result.error)).toEqual({
+      code: "notApplied",
+      values: {}
+    });
   });
 });

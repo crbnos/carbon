@@ -2,7 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { rejectInspectionInput } from "@carbon/api/postings";
+import {
+  rejectInspectionInput,
+  rejectInspectionPermission
+} from "@carbon/api/postings";
 import {
   InternalFailure,
   isServiceError,
@@ -1474,7 +1477,7 @@ export const cancelManualInspection = defineServiceFn({
 export const rejectInspection = defineServiceFn({
   // Shared with the `reject-inspection` posting MES sends.
   input: rejectInspectionInput,
-  permission: { "quality.inspections": "Edit" },
+  permission: rejectInspectionPermission,
 
   async run(ctx, { id, nonConformanceTypeId, createNcr, reason, requireOpen }) {
     const companyId = ctx.company.id;
@@ -2535,8 +2538,8 @@ export const createRisk = defineServiceFn({
   permission: "employee",
 
   async run(ctx, input) {
-    const keyRefused = refuseKeyWithout(ctx, { "quality.risks": "Create" });
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, { "quality.risks": "Create" });
+    if (refusedKey) return refusedKey;
     // The form picks from the company's employees; the column takes any user.
     if (
       input.assignee &&

@@ -4,7 +4,6 @@
 
 import {
   ConflictRefusal,
-  ForbiddenRefusal,
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
@@ -1648,10 +1647,9 @@ export const updateTrainingField = defineServiceFn({
   permission: { "resources.training": "Edit" },
 
   async run(ctx, { ids, field, value }) {
-    if (field !== "content" && !ctx.can({ "people.employees": "Edit" })) {
-      return new ForbiddenRefusal({
-        message: "You do not have permission to do this"
-      });
+    if (field !== "content") {
+      const lacking = ctx.lacks({ "people.employees": "Edit" });
+      if (lacking) return lacking;
     }
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;

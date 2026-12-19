@@ -4,10 +4,13 @@
 
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
+  batchOperationPermission,
   batchOperationsInput,
   postProductionEventInput,
+  postProductionEventPermission,
   type PostProductionEventResult,
   recalculateInput,
+  recalculateRequirementsPermission,
   rescheduleInput,
   triggerCorrectionInput,
   triggerReworkInput
@@ -15,7 +18,6 @@ import {
 import {
   ConflictRefusal,
   EntitlementRefusal,
-  ForbiddenRefusal,
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
@@ -14813,13 +14815,8 @@ export async function readPlannedOrderForChange(
       message: "A Transfer planned order cannot be changed"
     });
   }
-  if (!ctx.can(plannedOrderChangePages[row.orderType])) {
-    return new ForbiddenRefusal({
-      message: `Changing a ${row.orderType} planned order needs Edit on ${
-        row.orderType === "Make" ? "Production" : "Purchasing"
-      } → Material Planning`
-    });
-  }
+  const lacking = ctx.lacks(plannedOrderChangePages[row.orderType]);
+  if (lacking) return lacking;
   if (!isPlannedOrderEditable(row.status)) {
     return new RuleRefusal({
       message: `This planned order is ${row.status}: change its ${
@@ -28920,9 +28917,12 @@ const postedNetKey = (lines: Awaited<ReturnType<typeof readPostedNet>>) =>
     .sort()
     .join(";");
 
-export const postProductionEventPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof postProductionEventInput>>;
+// The rules MES routes take their gate from too (`postingGate`).
+export {
+  batchOperationPermission,
+  postProductionEventPermission,
+  recalculateRequirementsPermission
+};
 
 export const SHOP_LABOR_CATEGORY_REQUIRED =
   "Set a labor category on this person before they record project time";
@@ -29804,9 +29804,6 @@ const recalculateRequirementsLogger = getLogger(
   "production",
   "recalculate"
 );
-export const recalculateRequirementsPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof recalculateInput>>;
 
 /** Re-derives a job's (or one make method's) material and operation quantities. */
 export async function recalculateRequirements(
@@ -32874,10 +32871,6 @@ async function completeBatch(
     outputTrackedEntityIds
   };
 }
-
-export const batchOperationPermission = {
-  "production.batches": "Edit"
-} satisfies PermissionRule<z.output<typeof batchOperationsInput>>;
 
 /** Job-operation batches: create, change membership, release, dissolve and complete. */
 export async function batchOperation(

@@ -6,7 +6,6 @@ import { type PermissionRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
 import {
   ConflictRefusal,
-  ForbiddenRefusal,
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
@@ -19849,7 +19848,7 @@ export type RefusedPurchasePostingDate = {
  *   `ifDateRefused`; ValidationRefusal when today's period is locked or closed.
  */
 export async function resolvePurchasePostingDate(
-  ctx: Pick<ServiceContext, "can" | "company">,
+  ctx: Pick<ServiceContext, "can" | "company" | "lacks">,
   db: Kysely<DB>,
   args: {
     requested: string | null | undefined;
@@ -25569,11 +25568,10 @@ export async function adjustPurchaseInvoiceRounding(
     const posted = invoice.status !== "Draft";
     if (posted) {
       // A posted invoice's adjustment posts a journal.
-      if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-        throw new ForbiddenRefusal({
-          message: "Adjusting a posted invoice needs Edit on Journal Entries."
-        });
-      }
+      // Its refusal names the page; nothing is written yet, so returning it
+      // commits only the row lock.
+      const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+      if (lacking) return lacking;
       await assertPostingStatusUnchanged(trx, companyId, postingStatus);
       await refuseVoidBeforeCutover(
         trx,
@@ -26108,7 +26106,7 @@ async function postPostingDateChangeJournal(
  *   already on, a date the post would refuse, a Locked or Closed period, an
  *   invoice that moved stock or cost, charged a project or is read by an
  *   intercompany elimination, or a date after its first payment.
- * @throws ForbiddenRefusal without Edit on Journal Entries.
+ * @returns A ForbiddenRefusal naming Journal Entries without Edit there.
  */
 export async function changePurchaseInvoicePostingDate(
   ctx: ServiceContext,
@@ -26120,11 +26118,8 @@ export async function changePurchaseInvoicePostingDate(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenRefusal({
-      message: "Changing a posting date needs Edit on Journal Entries."
-    });
-  }
+  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  if (lacking) return lacking;
   // The post's own date rules. They read outside the transaction, as the
   // post's first check does; the periods are locked again below.
   const [postingStatus, { postingDate }] = await Promise.all([
@@ -27724,11 +27719,8 @@ export async function postPurchaseInvoiceToLedger(
   raw: z.input<typeof purchaseInvoiceLedgerPostingInput>
 ) {
   const input = purchaseInvoiceLedgerPostingInput.parse(raw);
-  if (!ctx.can({ "accounting.journalEntries": "Edit" })) {
-    throw new ForbiddenRefusal({
-      message: "Posting an invoice to the GL needs Edit on Journal Entries."
-    });
-  }
+  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  if (lacking) return lacking;
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;

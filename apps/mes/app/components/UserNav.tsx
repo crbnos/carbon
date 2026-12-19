@@ -6,6 +6,7 @@ import { useAccountSettings } from "@carbon/account";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import {
   Avatar,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuIcon,
@@ -19,8 +20,15 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   ItarDisclosure,
+  Modal,
+  ModalContent,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   NavRailItem,
   Switch,
+  toast,
   useDisclosure,
   useMode,
   useModePreference,
@@ -46,6 +54,8 @@ import { useFetcher, useNavigation, useSubmit } from "react-router";
 import { useUser } from "#/hooks";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import type { action } from "#/root";
+import type { action as consoleToggleAction } from "#/routes/x+/console.toggle";
+import type { ConsoleToggleRefusal } from "#/services/console-toggle";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
@@ -131,10 +141,30 @@ export function useUserNav({
     submitPinChange(null, path.to.consolePinOut);
   };
 
-  const toggleConsoleMode = () => {
+  const consoleFetcher = useFetcher<typeof consoleToggleAction>();
+  const submitConsoleMode = (on: boolean) => {
     const formData = new FormData();
-    formData.append("consoleMode", consoleMode ? "false" : "true");
-    fetcher.submit(formData, { method: "post", action: path.to.consoleToggle });
+    formData.append("consoleMode", on ? "true" : "false");
+    consoleFetcher.submit(formData, {
+      method: "post",
+      action: path.to.consoleToggle
+    });
+  };
+  useConsoleToggleRefusalToast(
+    consoleFetcher.data && "refusal" in consoleFetcher.data
+      ? consoleFetcher.data
+      : undefined
+  );
+
+  // Turning it on asks first: leaving console mode then needs the station account's own console PIN.
+  const consoleConfirm = useDisclosure();
+  const toggleConsoleMode = () => {
+    if (consoleMode) submitConsoleMode(false);
+    else consoleConfirm.onOpen();
+  };
+  const confirmConsoleMode = () => {
+    consoleConfirm.onClose();
+    submitConsoleMode(true);
   };
 
   const { updateLocation, optimisticLocation } = useLocationSwitch(location);
@@ -167,6 +197,9 @@ export function useUserNav({
     switchCompany,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending: consoleFetcher.state !== "idle",
     optimisticLocation,
     itarDisclosure,
     isOperatorPinnedIn,
@@ -174,6 +207,42 @@ export function useUserNav({
     displayName,
     displayAvatar
   };
+}
+
+/** Says why console.toggle refused; the refusal object is new per response, so each refusal toasts once. */
+function useConsoleToggleRefusalToast(
+  result: { refusal: ConsoleToggleRefusal } | undefined
+) {
+  const { t } = useLingui();
+  useEffect(() => {
+    if (!result) return;
+    toast.error(t`Console mode was not changed`, {
+      description: <ConsoleToggleRefusalText refusal={result.refusal} />
+    });
+  }, [result, t]);
+}
+
+/** Why console.toggle refused, in words. */
+export function ConsoleToggleRefusalText({
+  refusal
+}: {
+  refusal: ConsoleToggleRefusal;
+}) {
+  const { t } = useLingui();
+  switch (refusal) {
+    case "otherTerminal":
+      return t`This browser is a console terminal for another company.`;
+    case "noPin":
+      return t`Set your console PIN in the ERP before you turn on console mode.`;
+    case "notStation":
+      return t`Pin in as the station account to leave console mode.`;
+    case "notEnabled":
+      return t`Console mode is not turned on for this company.`;
+    default: {
+      const unknown: never = refusal;
+      return unknown;
+    }
+  }
 }
 
 export function UserNav({
@@ -204,6 +273,9 @@ export function UserNav({
     onModeChange,
     switchOperator,
     toggleConsoleMode,
+    consoleConfirm,
+    confirmConsoleMode,
+    consoleTogglePending,
     itarDisclosure,
     isOperatorPinnedIn,
     showingOperator,
@@ -359,6 +431,51 @@ export function UserNav({
         </DropdownMenuContent>
       </DropdownMenu>
       {CONTROLLED_ENVIRONMENT && <ItarDisclosure disclosure={itarDisclosure} />}
+      <ConsoleModeConfirm
+        open={consoleConfirm.isOpen}
+        onClose={consoleConfirm.onClose}
+        onConfirm={confirmConsoleMode}
+        isPending={consoleTogglePending}
+      />
     </>
+  );
+}
+
+/** Asks before this browser becomes a shared terminal. */
+export function ConsoleModeConfirm({
+  open,
+  onClose,
+  onConfirm,
+  isPending
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  isPending: boolean;
+}) {
+  return (
+    <Modal open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <ModalContent>
+        <ModalHeader>
+          <ModalTitle>
+            <Trans>Turn on console mode?</Trans>
+          </ModalTitle>
+          <ModalDescription>
+            <Trans>
+              This browser becomes a shared terminal. To leave it, you need your
+              console PIN.
+            </Trans>
+          </ModalDescription>
+        </ModalHeader>
+        <ModalFooter>
+          <Button variant="secondary" onClick={onClose}>
+            <Trans>Cancel</Trans>
+          </Button>
+          <Button onClick={onConfirm} isLoading={isPending}>
+            <Trans>Turn on console mode</Trans>
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 }

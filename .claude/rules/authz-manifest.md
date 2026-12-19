@@ -1,6 +1,7 @@
 ---
 paths:
   - "packages/database/src/authz/**"
+  - "packages/database/src/access/registry.ts"
   - "packages/database/src/event-system/**"
   - "tests/integration/sql/authz-*.test.sql"
   - "tests/integration/sql/item-child-write-policies.test.sql"
@@ -23,7 +24,8 @@ Applies when you add a table, change who may read or write one, or change an RLS
 - Use `throughIndexed`, not `through`, on a large table whose other OR branch can use an index (`item`, `itemCost`).
 - Tables without a `companyId`: reference data the API reads uses `referenceData`; `config`, `plan`, `scriptRun` and `ssoReservedDomain` stay `authenticated` only. A row that belongs to one user uses `owner("userId")`. `authenticated` never admits an API key.
 - When another page writes the table at the same action, list the table in that page's `alsoWrittenBy`, not in a per-command `anyOf`. A different action stays in the rule.
-- Put a table that holds secrets in its page's `privateReads`, so its SELECT checks that page and not the whole module.
+- Put a table that holds secrets, or whose page's None must hide its records (`timeCardEntry`), in its page's `privateReads`, so its SELECT checks that page and not the whole module. Another page that shows those records reads them as the system, scoped by `companyId` and the record.
+- On a child whose composite key pins its parent's `companyId`, gate SELECT with `inCompany("companyId", …)`, not `viaParent`: it uses the `companyId` index (`supplierLocation`).
 - On a table no page owns, name a page key: a bare action throws.
 - When a parent's SELECT reads a child back, add the child to `ITEM_CHILDREN_READ_BACK` and read the branch column through a SECURITY DEFINER lookup (`get_item_type`).
 - When a table moves to a page of another module: list it in the new page's `alsoWrittenBy` with a page of the old module, and in that page's `readers` when its read is restricted. Keep the old screen's gate accepting both pages (`storageTypesGate`).
@@ -69,6 +71,7 @@ Move every caller first (rules through `authz migration`; storage policies and f
 
 - Edit a generated authz migration or `baseline.json` by hand.
 - Fork a managed function's definition into a hand-written migration.
+- Widen `alsoWrittenBy` only so a side-effect write passes: a rule admits every database API caller, not one action. Write the side effect as the system (`conventions-services.md`).
 - Give a moved table's old-module holders a grant on its new page. A read admits View on any page of the owner's module, so that grant reads every table of the new module.
 - Write an `exists` over a table the caller cannot read: policy subqueries run under the caller's RLS, so it is always false.
 - `REVOKE EXECUTE` on a function: it crashes the backend. Refuse a direct `/rpc/` call by checking `request.path` (`get_company_id_from_foreign_key`).
@@ -80,6 +83,7 @@ Move every caller first (rules through `authz migration`; storage policies and f
 - `no-module-permission-key`: a `<module>_<action>` key in a function file or migration.
 - `registry-helpers-fresh`: a stale `util.module_pages`, `util.page_max_level` or `util.action_levels` file.
 - `moved-tables-covered`: a moved table whose old module lost its read or write.
+- `journal-reads-reviewed`: a function that reads journal records needs a reviewed entry, with its reason, in `ci/checks/src/conformance/authz/journal-reads.json`. A function whose own gate names `accounting.journalEntries`, or that writes or locks journal records, needs none; a gate set by a caller is not seen.
 - Tests in `packages/database/src/authz/`: `rules.test.ts` (no SELECT cycle, no write that reads back), `migration.test.ts` (every rule shipped), `registry.test.ts` in `src/access/` (every checked key is a page).
 
 ## Copy from
