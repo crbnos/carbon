@@ -44,18 +44,26 @@ function offeredSettings(mode: keyof typeof RAMP_MODE_PROFILES): string[] {
 }
 
 describe("Ramp settings by install mode", () => {
-  it("offers every setting in provider mode", () => {
+  it("offers every setting but the bill coding in provider mode", () => {
     // Provider mode is today's behaviour and must be unchanged by the gate.
+    // Carbon books the payable there, so its bills stay coded to payables.
     expect(offeredSettings("provider")).toEqual(
-      (Ramp.settings as IntegrationSetting[]).map((s) => s.name)
+      (Ramp.settings as IntegrationSetting[])
+        .map((s) => s.name)
+        .filter(
+          (name) =>
+            name !== "codeBillsFromInvoice" && name !== "billDefaultCoding"
+        )
     );
   });
 
-  it("offers only the entity scope and the outbound pushes in push-only mode", () => {
+  it("offers the entity scope, the outbound pushes and the bill coding in push-only mode", () => {
     expect(offeredSettings("push-only")).toEqual([
       "entityId",
       "pushPurchaseOrders",
-      "pushInvoices"
+      "pushInvoices",
+      "codeBillsFromInvoice",
+      "billDefaultCoding"
     ]);
   });
 

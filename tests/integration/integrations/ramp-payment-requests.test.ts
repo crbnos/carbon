@@ -15,7 +15,9 @@ import {
   updatePaymentRequest
 } from "@carbon/database/payment-requests";
 import {
+  encodeRampDefaultCoding,
   pushReadyPaymentRequests,
+  RAMP_GL_ACCOUNT_FIELD_ID,
   type RampBill
 } from "@carbon/ee/ramp.server";
 import {
@@ -24,12 +26,17 @@ import {
 } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-bill";
 import { pushRampPaymentRequests } from "@packages/jobs/src/inngest/functions/integrations/ramp-sync-payment-request";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { USER, seedBatch } from "@tests/helpers/company";
+import { stampCutover, USER, seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
+import { handlesOf } from "@tests/helpers/handles";
 import { createRamp, rampApi } from "@tests/helpers/ramp";
 import { expect, test } from "@tests/helpers/test";
 import { afterEach, beforeEach, describe, vi } from "vitest";
-import { postPaymentTransaction } from "~/modules/invoicing/invoicing.service";
+import {
+  postPaymentTransaction,
+  postPurchaseInvoice
+} from "~/modules/invoicing/invoicing.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 
 let api: ReturnType<typeof rampApi>;
 beforeEach(() => {
@@ -417,6 +424,204 @@ describe("pushing Ready requests", () => {
       }
     ]);
     expect((await f.status(request.id)).status).toBe("Cancelled");
+  });
+});
+
+describe("a push-only install's bill coding", () => {
+  // Another system books the payable from Ramp's bill alone, so a bill coded
+  // to payables books payables on both sides there.
+  const manufacturing = {
+    field_external_id: "dept-field",
+    field_option_external_id: "dept-manufacturing"
+  };
+
+  /** The sync context of a push-only install with these stored settings. */
+  const pushOnly = (f: Payable, settings: Record<string, string> = {}) =>
+    f.contextOn(f.db, {
+      metadata: {
+        ...f.ctx.metadata,
+        syncMode: "push-only",
+        ...settings
+      } as Payable["ctx"]["metadata"]
+    });
+
+  /** Each line Ramp was sent, as its amount and the option ids it selects. */
+  const sentLines = () =>
+    draftsCreated().flatMap((r) =>
+      (
+        r.body as {
+          line_items: {
+            amount: number;
+            accounting_field_selections: {
+              field_external_id: string;
+              field_option_external_id: string;
+            }[];
+          }[];
+        }
+      ).line_items.map((line) => ({
+        amount: line.amount,
+        coding: line.accounting_field_selections
+      }))
+    );
+
+  /**
+   * An invoice of 1,000 posted through the real posting: 900 against the
+   * received-not-invoiced account and 100 of supplies.
+   */
+  async function postedInvoice(f: Payable) {
+    await stampCutover(f);
+    const invoiceId = `${f.prefix}-posted-invoice`;
+    await seedBatch(f, async (trx) => {
+      const interaction = await trx
+        .insertInto("supplierInteraction")
+        .values({ supplierId: f.supplierId, companyId: f.companyId })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto("purchaseInvoice")
+        .values({
+          id: invoiceId,
+          invoiceId: `PI-${f.prefix}-posted`,
+          supplierId: f.supplierId,
+          supplierReference: "INV-8800",
+          supplierInteractionId: interaction.id,
+          currencyCode: "USD",
+          exchangeRate: 1,
+          status: "Draft",
+          dateIssued: f.today,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+      await trx
+        .insertInto("purchaseInvoiceDelivery")
+        .values({
+          id: invoiceId,
+          companyId: f.companyId,
+          supplierShippingCost: 0
+        })
+        .execute();
+      await trx
+        .insertInto("purchaseInvoiceLine")
+        .values(
+          [
+            [f.account("grni"), 900],
+            [f.account("supplies"), 100]
+          ].map(([accountId, price]) => ({
+            invoiceId,
+            invoiceLineType: "G/L Account" as const,
+            accountId: accountId as string,
+            quantity: 1,
+            supplierUnitPrice: price as number,
+            exchangeRate: 1,
+            companyId: f.companyId,
+            createdBy: USER
+          }))
+        )
+        .execute();
+    });
+    const posted = await invokePosting(
+      handlesOf({
+        db: f.db,
+        companyId: f.companyId,
+        userId: USER,
+        companyGroupId: f.groupId
+      }),
+      "post-purchase-invoice",
+      { type: "post", invoiceId },
+      postPurchaseInvoice
+    );
+    expect(posted.error).toBeNull();
+    for (const account of [f.account("grni"), f.account("supplies")]) {
+      await f.mapping.link("account", account, "ramp", account);
+    }
+    return invoiceId;
+  }
+
+  test("an install that stored no setting still codes the bill to payables", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    await f.request({ purchaseInvoiceId: f.invoiceId }, 400);
+
+    await pushRampPaymentRequests(pushOnly(f), f.ramp);
+
+    expect(sentLines()).toEqual([
+      {
+        amount: 400,
+        coding: [
+          {
+            field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
+            field_option_external_id: f.account("payables")
+          }
+        ]
+      }
+    ]);
+  });
+
+  test("codes a request's bill from its invoice's posted journal, with the default on each line", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const invoiceId = await postedInvoice(f);
+    // Posting made a Ready request for the whole invoice; ask for 400 of it.
+    const request = await f.db
+      .selectFrom("paymentRequest")
+      .select("id")
+      .where("companyId", "=", f.companyId)
+      .where("purchaseInvoiceId", "=", invoiceId)
+      .executeTakeFirstOrThrow();
+    await updatePaymentRequest(f.db, {
+      companyId: f.companyId,
+      userId: USER,
+      requestId: request.id,
+      amount: 400,
+      status: "Ready"
+    });
+
+    expect(
+      await pushRampPaymentRequests(
+        pushOnly(f, {
+          codeBillsFromInvoice: "true",
+          billDefaultCoding: encodeRampDefaultCoding(manufacturing)
+        }),
+        f.ramp
+      )
+    ).toEqual({ sent: 1, failed: 0 });
+
+    // 400 of a 1,000 invoice is 40% of each line: 360 and 40.
+    const account = (id: string) => ({
+      field_external_id: RAMP_GL_ACCOUNT_FIELD_ID,
+      field_option_external_id: id
+    });
+    expect(sentLines().toSorted((a, b) => b.amount - a.amount)).toEqual([
+      { amount: 360, coding: [account(f.account("grni")), manufacturing] },
+      { amount: 40, coding: [account(f.account("supplies")), manufacturing] }
+    ]);
+    expect((await f.status(request.id)).status).toBe("Sent");
+  });
+
+  test("sends nothing for a request whose invoice has no posted journal to code it from", async ({
+    db,
+    client
+  }) => {
+    const f = await createPayable(db, client);
+    const request = await f.request({ purchaseInvoiceId: f.invoiceId }, 400);
+
+    expect(
+      await pushRampPaymentRequests(
+        pushOnly(f, { codeBillsFromInvoice: "true" }),
+        f.ramp
+      )
+    ).toEqual({ sent: 0, failed: 1 });
+
+    expect(draftsCreated()).toEqual([]);
+    expect((await f.status(request.id)).status).toBe("Ready");
+    expect(await f.requestWarnings()).toEqual([
+      expect.objectContaining({ entityId: request.id, status: "Warning" })
+    ]);
   });
 });
 

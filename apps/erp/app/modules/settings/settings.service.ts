@@ -261,7 +261,14 @@ import {
   companyHasFeature,
   hasIntegrationEarlyAccess
 } from "@carbon/ee/plan.server";
-import { patchRampSettings } from "@carbon/ee/ramp.server";
+import {
+  decodeRampDefaultCoding,
+  getRampIntegration,
+  listRampDefaultCodingOptions,
+  patchRampSettings,
+  RAMP_BILL_CODING_SETTINGS,
+  rampOwnsCodingSurface
+} from "@carbon/ee/ramp.server";
 import { resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
 import { isStorageNotFound } from "@carbon/files";
@@ -10444,6 +10451,46 @@ export async function getProviderTaxRateOptions(
     );
     return { options: [], optionsError: true, directions: TAX_DIRECTIONS };
   }
+}
+
+/**
+ * The choices of a push-only Ramp install's "Default coding" setting: the
+ * values of the fields Ramp's accounting connection published, read from Ramp.
+ * The saved value is always among them, so a failed read cannot clear it on
+ * save. Empty for a provider-mode install or none, and on a failed read
+ * (logged).
+ */
+export async function getRampDefaultCodingOptions(
+  serviceRole: SupabaseClient<Database>,
+  companyId: string
+): Promise<Array<{ value: string; label: string }>> {
+  let options: Array<{ value: string; label: string }> = [];
+  let saved: unknown;
+  try {
+    const ramp = await getRampIntegration(serviceRole, companyId);
+    if (!ramp || rampOwnsCodingSurface(ramp.metadata)) return [];
+    saved = (ramp.metadata as Record<string, unknown>)[
+      RAMP_BILL_CODING_SETTINGS.defaultCoding
+    ];
+    options = await listRampDefaultCodingOptions(ramp.client);
+  } catch (err) {
+    getLogger("erp", "settings", "ramp").error(
+      "Failed to load the Ramp field options for bill coding",
+      { companyId, error: err }
+    );
+  }
+  const savedCoding = decodeRampDefaultCoding(saved);
+  if (
+    savedCoding &&
+    typeof saved === "string" &&
+    !options.some((option) => option.value === saved)
+  ) {
+    options.push({
+      value: saved,
+      label: `${savedCoding.field_external_id}: ${savedCoding.field_option_external_id}`
+    });
+  }
+  return options;
 }
 
 /**

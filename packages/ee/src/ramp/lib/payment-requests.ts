@@ -10,7 +10,9 @@
  * (even pre-cutover) invoice still goes out. The bill has ONE line coded to a
  * balance-sheet account: the AP control account for an invoice request (it pays
  * a liability Carbon already booked), the supplier prepayment account for a
- * deposit request. So the push needs no posted journal.
+ * deposit request. So the push needs no posted journal. A push-only install can
+ * code an invoice request from the invoice's posted journal instead
+ * (`bill-coding.ts`).
  *
  * Retry safety (Ramp documents no idempotency window on bill create):
  *   1. a request already mapped skips straight to step 4;
@@ -36,13 +38,21 @@ import {
 } from "@carbon/database/payment-requests";
 import { sql } from "kysely";
 import { createMappingService } from "../../accounting/core/external-mapping";
-import { loadPushedCoding } from "../../spend/bill-source";
+import {
+  loadBillPushLines,
+  loadPushedCoding,
+  type SpendPushedCoding
+} from "../../spend/bill-source";
 import {
   describeMissingVendorFields,
   loadSpendVendorParties
 } from "../../spend/parties";
+import {
+  buildRequestBillLines,
+  RAMP_BILL_CODING_OFF,
+  type RampBillCoding
+} from "./bill-coding";
 import { buildRampIdempotencyKey, type RampClient } from "./client";
-import { buildLineCodingSelections } from "./coding";
 import {
   prepareRampVendorResolution,
   resolveOrCreateRampSpendVendor
@@ -61,6 +71,7 @@ export type ReadyPaymentRequest = {
   supplierId: string;
   /** "invoice" pays part of a posted invoice; "order" is a deposit. */
   kind: "invoice" | "order";
+  purchaseInvoiceId: string | null;
   readableId: string;
   supplierReference: string | null;
   issuedAt: string | null;
@@ -201,6 +212,7 @@ export async function loadReadyPaymentRequests(
       description: row.description,
       supplierId: row.supplierId,
       kind: isInvoice ? "invoice" : "order",
+      purchaseInvoiceId: row.purchaseInvoiceId,
       readableId:
         (isInvoice ? row.invoiceReadableId : row.orderReadableId) ?? row.id,
       supplierReference: row.supplierReference,
@@ -249,6 +261,8 @@ export async function pushReadyPaymentRequests(args: {
   userId: string;
   /** The integration whose coding options Ramp shows (see `RampProvider`). */
   codingIdentityIntegrationId?: string;
+  /** The push-only coding settings (`readRampBillCoding`); off when omitted. */
+  billCoding?: RampBillCoding;
 }): Promise<PaymentRequestPushResult> {
   const { db, ramp, companyId } = args;
   const result: PaymentRequestPushResult = {
@@ -290,6 +304,7 @@ export async function pushReadyPaymentRequests(args: {
 
   const mapping = createMappingService(db, companyId);
   const delegatedTo = args.codingIdentityIntegrationId;
+  const billCoding = args.billCoding ?? RAMP_BILL_CODING_OFF;
   const unsent = requests.filter((r) => !r.draftBillId);
   // Vendors, their resolution and the coding options: once per run.
   const parties = unsent.length
@@ -371,6 +386,17 @@ export async function pushReadyPaymentRequests(args: {
     if (!supplier || !resolution || !pushed) {
       throw new Error(`Supplier ${request.supplierId} not found`);
     }
+    // Before the vendor, so a request its invoice cannot code changes nothing in Ramp.
+    const lineItems = buildRequestBillLines({
+      request: {
+        amount: Number(request.amount),
+        description: request.description,
+        accountId: request.accountId
+      },
+      invoiceLines: await loadInvoiceLines(request, pushed),
+      pushed,
+      defaults: billCoding.defaults
+    });
     const vendorId = await resolveOrCreateRampSpendVendor(
       mapping,
       ramp,
@@ -393,20 +419,7 @@ export async function pushReadyPaymentRequests(args: {
         due_at: request.dueDate,
         ...(request.issuedAt ? { issued_at: request.issuedAt } : {}),
         memo: paymentRequestMemo(request),
-        line_items: [
-          {
-            memo: request.description ?? undefined,
-            amount: Number(request.amount),
-            accounting_field_selections: buildLineCodingSelections(
-              {
-                accountId: request.accountId,
-                costCenterId: null,
-                projectId: null
-              },
-              pushed
-            )
-          }
-        ]
+        line_items: lineItems
       },
       buildRampIdempotencyKey({
         companyId,
@@ -420,5 +433,29 @@ export async function pushReadyPaymentRequests(args: {
       );
     }
     return created.id;
+  }
+
+  /**
+   * The invoice's costed lines when the install codes bills from the invoice,
+   * else null. An invoice with no posted journal throws, as the whole-invoice
+   * push did: coding it to payables instead is the booking this setting exists
+   * to stop.
+   */
+  async function loadInvoiceLines(
+    request: ReadyPaymentRequest,
+    pushed: SpendPushedCoding
+  ) {
+    if (!billCoding.fromInvoice || !request.purchaseInvoiceId) return null;
+    const { lines, currencyCode, decimalPlaces } = await loadBillPushLines(db, {
+      companyId,
+      billId: request.purchaseInvoiceId,
+      pushed
+    });
+    if (currencyCode !== request.currencyCode) {
+      throw new Error(
+        `Cannot code ${request.readableId} request ${request.requestNumber} from its invoice: the request is in ${request.currencyCode} and the invoice in ${currencyCode}`
+      );
+    }
+    return { lines, decimalPlaces };
   }
 }
