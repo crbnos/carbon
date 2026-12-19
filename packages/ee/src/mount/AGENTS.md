@@ -19,6 +19,7 @@ cd tests && pnpm exec vitest list integration/quality/issue-complete-with-dispos
 - A push on change waits while a push of the same entity type is running (`mountChangePushGate`), and asks for none when no record is stale.
 - Each due completion reads its Mount NC again just before it runs (`prepareDueMountNcCompletions`).
 - A completion refused by Carbon's rules becomes Ready to complete with the reason; an internal failure stays due and runs again next minute.
+- A completion's posting and its record are separate job steps (`complete-*` and `record-*` in `packages/jobs/src/inngest/functions/integrations/mount-nc-sync.ts`): a retried record never runs the posting again, which would answer `closedNow: false` and record a person's completion.
 
 ## Where to start reading
 

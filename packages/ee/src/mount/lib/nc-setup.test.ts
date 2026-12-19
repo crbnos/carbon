@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import {
   describeDisposition,
   findProductionOrderLink,
+  MOUNT_NC_DISPOSITION_VALUES,
+  missingDispositionValues,
   suggestDispositionAction,
   suggestFields,
   suggestSeverity,
@@ -149,6 +151,40 @@ describe("closure dispositions", () => {
     );
     expect(describeDisposition("Something else")).toBe(
       "Carbon lists the NC under Ready to complete. A person sets each part."
+    );
+  });
+});
+
+describe("closure disposition values setup creates", () => {
+  const titles = (values: { title: string }[]) =>
+    values.map((value) => value.title);
+
+  it("fills an empty list with every standard value", () => {
+    expect(titles(missingDispositionValues([], false))).toEqual(
+      MOUNT_NC_DISPOSITION_VALUES.map((value) => value.title)
+    );
+  });
+
+  it("finishes Carbon's own list after a setup that failed part-way", () => {
+    expect(
+      missingDispositionValues(
+        [{ title: "Use as is" }, { title: "Rework" }],
+        true
+      ).map((value) => [value.title, value.sort])
+    ).toEqual([
+      ["Scrap, serial part", 3],
+      ["Scrap, batch or non-serial part", 4],
+      ["Return to supplier", 5],
+      ["Mixed", 6]
+    ]);
+  });
+
+  it("leaves a list a person changed, and one that is not Carbon's", () => {
+    expect(
+      missingDispositionValues([{ title: "Accept" }, { title: "Rework" }], true)
+    ).toEqual([]);
+    expect(missingDispositionValues([{ title: "Use as is" }], false)).toEqual(
+      []
     );
   });
 });

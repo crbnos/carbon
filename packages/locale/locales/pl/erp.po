@@ -8313,9 +8313,6 @@ msgstr "Przypisuje się do klasy środków trwałych {0}"
 msgid "Completing"
 msgstr "Dokańczanie"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "Zakończenie pierwszej operacji zlecenia produkcyjnego drukuje etykiety sztuk."
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Ukończenie tego szkolenia przyznaje lub odnawia wybraną umiejętność."
 
@@ -12412,6 +12409,9 @@ msgstr "Każda pozycja otrzymuje kod podatku i stawkę, jakie jej artykuł ma w 
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "Każda pozycja otrzymuje kod podatku i stawkę, jakie jej artykuł ma w lokalizacji wysyłki zamówienia na dzień zamówienia. To nadpisze kod podatku, który usunięto z pozycji."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "Każda lista pokazuje swoje {listLimit} najnowszych NC."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "Każdego miesiąca cykl leasingu zaksięgowuje odsetki i amortyzację prawa do użytkowania każdego aktywa."
@@ -22381,6 +22381,9 @@ msgstr "Nic do rozpoznania. Przychody ze sprzedaży wynikają z tego, co faktury
 msgid "Nothing to review"
 msgstr "Nic do przeglądu"
 
+msgid "Nothing to send again"
+msgstr "Nie ma nic do ponownego wysłania"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "Brak danych do uzgodnienia przed uruchomieniem księgowości"
 
@@ -29860,10 +29863,11 @@ msgstr "Ponowne wysyłanie do Mount"
 msgid "Sending…"
 msgstr "Wysyłanie…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "Wysyła rekordy i zaksięgowane dowody księgowe do tego usługodawcy i pobiera jego zmiany."
 msgid "Sends NCs raised since {since}"
 msgstr "Wysyła NC zgłoszone od {since}"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "Wysyła rekordy i zaksięgowane dowody księgowe do tego usługodawcy i pobiera jego zmiany."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Wysyła ten dokument do zatwierdzenia, zanim będzie mógł zostać aktywny."
@@ -36586,10 +36590,11 @@ msgstr "Użyj innego adresu e-mail"
 msgid "Use a finished sub-assembly in this step"
 msgstr "Użyj ukończonego podzespołu w tym kroku"
 
-msgid "Use console mode"
-msgstr "Używaj trybu konsoli"
 msgid "Use As Is on every part"
 msgstr "Użyj bez zmian dla każdej części"
+
+msgid "Use console mode"
+msgstr "Używaj trybu konsoli"
 
 msgid "Use Current View"
 msgstr "Użyj bieżącego widoku"
@@ -38092,9 +38097,6 @@ msgstr "Razem z poprzednim"
 
 msgid "Withdraw"
 msgstr "Wycofaj"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "Bez listy kompletacyjnej operatorzy pobierają materiał z karty Skanuj."
 
 msgid "without a title"
 msgstr "bez tytułu"

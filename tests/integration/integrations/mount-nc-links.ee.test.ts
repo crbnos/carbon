@@ -6,6 +6,7 @@
 // Each NC sent to Mount keeps its state on its mapping row. A cleared send
 // problem is stored as JSON null, which is not SQL NULL: the lists that show
 // and retry problems must not count it, and an NC waits for its retry time.
+// A retry writes only the problem: the job may be writing the same link.
 // The retry route takes the NC's id from the URL, so another company's NC
 // must be out of reach.
 
@@ -105,15 +106,13 @@ describe("Mount NC links", () => {
       "mount-cleared"
     );
     const failing = await ncWith(db, "failing", { problem: problem() });
-    const source = createMountNcSource(db, f.companyId);
-
-    const listed = await source.listWithProblems(null);
-    expect(listed.map((row) => row.ncId)).toEqual([failing]);
-    expect(await source.listWithProblems([cleared])).toEqual([]);
 
     const overview = await getMountNcOverview(client, f.companyId);
     expect(overview.error).toBeNull();
     expect(overview.data?.problems.map((row) => row.ncId)).toEqual([failing]);
+
+    expect(await retryMountNcs(db, f.companyId, [cleared], NOW)).toBe(0);
+    expect(await retryMountNcs(db, f.companyId, null, NOW)).toBe(1);
   });
 
   test("an NC is sent again only once its retry time has come, and never after a final refusal", async ({
@@ -140,6 +139,48 @@ describe("Mount NC links", () => {
     expect(unsent.filter((id) => mine.includes(id)).sort()).toEqual(
       [due, fresh].sort()
     );
+  });
+
+  test("an NC raised before the loop last went on is sent only once a person sends it again", async ({
+    db
+  }) => {
+    const untouched = await ncWith(db, "before-untouched", {
+      problem: problem({ final: true })
+    });
+    const again = await ncWith(db, "before-again", {
+      problem: problem({ final: true })
+    });
+    const neverTried = await ncWith(db, "before-never", null);
+    const mine = [untouched, again, neverTried];
+
+    expect(await retryMountNcs(db, f.companyId, [again], NOW)).toBe(1);
+    const unsent = await createMountNcSource(db, f.companyId).listUnsent(
+      "2999-01-01T00:00:00.000Z",
+      NOW,
+      20
+    );
+    expect(unsent.filter((id) => mine.includes(id))).toEqual([again]);
+  });
+
+  test("a retry clears only the problem, keeping the rest of the link", async ({
+    db
+  }) => {
+    const completion = {
+      state: "waiting" as const,
+      dispositionId: "d_asis",
+      dueAt: LATER,
+      at: NOW
+    };
+    const ncId = await ncWith(
+      db,
+      "retry-keeps",
+      { sentAt: NOW, completion, problem: problem() },
+      "mount-retry-keeps"
+    );
+
+    expect(await retryMountNcs(db, f.companyId, [ncId], NOW)).toBe(1);
+    const row = await createMountNcSource(db, f.companyId).getLink(ncId);
+    expect(row?.link).toEqual({ sentAt: NOW, completion, problem: null });
   });
 
   test("another company's NC is neither retried nor found by its Mount id", async ({

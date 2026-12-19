@@ -1320,6 +1320,9 @@ export async function action(args: ActionFunctionArgs) {
     case "update-mount-nc-sync": {
       const input = await validator(mountNcSyncValidator).request(args, params);
       if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
       const { api } = await authorize(args.request);
       return api.settings.setMountNcSync({ ncSync: input.data.ncSync });
     }
@@ -1329,6 +1332,9 @@ export async function action(args: ActionFunctionArgs) {
         params
       );
       if ("invalid" in input) return input.invalid;
+      if (input.params.id !== "mount") {
+        return data({ error: "Only Mount has this switch" }, { status: 400 });
+      }
       const { api } = await authorize(args.request);
       return api.settings.setMountPushOnChange({
         entityType: input.data.entityType,

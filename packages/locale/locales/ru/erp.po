@@ -8313,9 +8313,6 @@ msgstr "Завершается в класс основных средств {0}
 msgid "Completing"
 msgstr "Завершение"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "Завершение первой операции производственного заказа печатает этикетки на каждую единицу."
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Завершение этого обучения предоставляет или обновляет выбранный навык."
 
@@ -12412,6 +12409,9 @@ msgstr "Каждая строка получает налоговый код и 
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "Каждая строка получает налоговый код и ставку, которые её номенклатура имеет по адресу доставки заказа на дату заказа. Это перезапишет налоговый код, который вы очистили в строке."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "В каждом списке показаны последние {listLimit} несоответствий."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "Каждый месяц расчет аренды проводит процентные расходы и амортизацию актива с правом пользования для каждого актива."
@@ -22381,6 +22381,9 @@ msgstr "Нечего признавать. Выручка следует за т
 msgid "Nothing to review"
 msgstr "Нечего рассматривать"
 
+msgid "Nothing to send again"
+msgstr "Нечего отправлять повторно"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "Сверять пока не с чем: бухгалтерия не настроена"
 
@@ -29860,10 +29863,11 @@ msgstr "Повторная отправка в Mount"
 msgid "Sending…"
 msgstr "Отправка…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "Отправляет записи и проведенные операции этому провайдеру и получает обратно его изменения."
 msgid "Sends NCs raised since {since}"
 msgstr "Отправляет несоответствия, зарегистрированные с {since}"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "Отправляет записи и проведенные операции этому провайдеру и получает обратно его изменения."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Отправляет этот документ на утверждение перед тем, как он сможет стать активным."
@@ -36586,10 +36590,11 @@ msgstr "Использовать другой адрес электронной 
 msgid "Use a finished sub-assembly in this step"
 msgstr "Использовать завершённую под-сборку на этом шаге"
 
-msgid "Use console mode"
-msgstr "Использовать режим консоли"
 msgid "Use As Is on every part"
 msgstr "Использовать как есть для каждой детали"
+
+msgid "Use console mode"
+msgstr "Использовать режим консоли"
 
 msgid "Use Current View"
 msgstr "Использовать текущий просмотр"
@@ -38092,9 +38097,6 @@ msgstr "С предыдущим"
 
 msgid "Withdraw"
 msgstr "Отозвать"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "Без листа отбора операторы отбирают материал со вкладки Сканирование."
 
 msgid "without a title"
 msgstr "без названия"

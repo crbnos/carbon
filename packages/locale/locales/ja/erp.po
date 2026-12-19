@@ -8313,9 +8313,6 @@ msgstr "{0}の固定資産クラスとして完了します"
 msgid "Completing"
 msgstr "完了中"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "製造指図の最初の工程を完了すると、その個品ラベルが印刷されます。"
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "この教育訓練を完了すると、選択されたスキルが付与または更新されます。"
 
@@ -12412,6 +12409,9 @@ msgstr "各明細には、発行日時点で請求書の出荷先に対して品
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "各明細には、受注日時点で受注の出荷先に対して品目に適用される税コードと税率が設定されます。明細で消去した税コードは上書きされます。"
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "各一覧には最新の NC が {listLimit} 件表示されます。"
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "毎月、リース実行は各資産の利息と使用権償却を転記します。"
@@ -22381,6 +22381,9 @@ msgstr "まだ認識するものがありません。売上高は請求書が請
 msgid "Nothing to review"
 msgstr "レビューするものがありません"
 
+msgid "Nothing to send again"
+msgstr "再送信するものはありません"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "会計を設定するまで照合先がありません"
 
@@ -29860,10 +29863,11 @@ msgstr "Mount へ再送信中"
 msgid "Sending…"
 msgstr "送信中…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "レコードと転記済みの仕訳をこのプロバイダーに送信し、変更を取り込みます。"
 msgid "Sends NCs raised since {since}"
 msgstr "{since} 以降に登録された NC を送信します"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "レコードと転記済みの仕訳をこのプロバイダーに送信し、変更を取り込みます。"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "この文書を有効にする前に承認用に送信します。"
@@ -36586,10 +36590,11 @@ msgstr "別のメールアドレスを使用"
 msgid "Use a finished sub-assembly in this step"
 msgstr "このステップで完成したサブアセンブリを使用"
 
-msgid "Use console mode"
-msgstr "コンソールモードを使用"
 msgid "Use As Is on every part"
 msgstr "すべての部品を特採（現状使用）"
+
+msgid "Use console mode"
+msgstr "コンソールモードを使用"
 
 msgid "Use Current View"
 msgstr "現在のビューを使用"
@@ -38092,9 +38097,6 @@ msgstr "前工程と同時"
 
 msgid "Withdraw"
 msgstr "取り下げ"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "ピッキングリストがない場合、作業者はスキャンタブから材料をピッキングします。"
 
 msgid "without a title"
 msgstr "タイトルなし"

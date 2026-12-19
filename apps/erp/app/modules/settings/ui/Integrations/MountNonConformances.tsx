@@ -405,6 +405,8 @@ function NcActivity({
         waiting: OverviewRow[];
         problems: OverviewRow[];
         changed: OverviewRow[];
+        counts: Record<"ready" | "waiting" | "problems" | "changed", number>;
+        listLimit: number;
       }
     | undefined;
   hasError: boolean;
@@ -423,9 +425,18 @@ function NcActivity({
     changed: overview?.changed ?? [],
     waiting: overview?.waiting ?? []
   };
-  const rows: NcRow[] = (filter ? [filter] : GROUPS).flatMap((group) =>
+  const totals: Record<NcGroup, number> = {
+    ready: overview?.counts.ready ?? 0,
+    problem: overview?.counts.problems ?? 0,
+    changed: overview?.counts.changed ?? 0,
+    waiting: overview?.counts.waiting ?? 0
+  };
+  const shown = filter ? [filter] : GROUPS;
+  const rows: NcRow[] = shown.flatMap((group) =>
     byGroup[group].map((row) => ({ ...row, group }))
   );
+  const listLimit = overview?.listLimit ?? 0;
+  const isCut = shown.some((group) => totals[group] > listLimit);
 
   return (
     <section className="flex w-full flex-col gap-2">
@@ -449,9 +460,7 @@ function NcActivity({
             >
               <span className="flex items-center gap-1.5">
                 {labels[group]}
-                {byGroup[group].length > 0 && (
-                  <Count count={byGroup[group].length} />
-                )}
+                {totals[group] > 0 && <Count count={totals[group]} />}
               </span>
             </Button>
           ))}
@@ -574,6 +583,12 @@ function NcActivity({
           </Table>
         )}
       </div>
+
+      {isCut && (
+        <p className="text-xs text-muted-foreground">
+          <Trans>Each list shows its newest {listLimit} NCs.</Trans>
+        </p>
+      )}
 
       {overview && (
         <SentCounts

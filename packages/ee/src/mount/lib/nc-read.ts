@@ -152,6 +152,10 @@ export function decideMountNcRead({
     return { link: next, effects };
   }
 
+  // Carbon completes an NC once. One a person reopened in Carbon since is
+  // theirs: completing it again would undo their decision.
+  if (link.completion?.state === "completed") return { link: next, effects };
+
   if (carbonStatus === "Registered") effects.push({ type: "startInCarbon" });
 
   const action = dispositionAction(config, mount.dispositionId);
@@ -163,7 +167,6 @@ export function decideMountNcRead({
   // that one goes to a person rather than wait forever.
   if (
     current &&
-    current.state !== "completed" &&
     (current.dispositionId ?? null) === (mount.dispositionId ?? null) &&
     (current.state === "ready" || automatic)
   ) {

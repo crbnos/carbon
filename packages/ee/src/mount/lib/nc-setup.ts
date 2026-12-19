@@ -86,6 +86,30 @@ export const MOUNT_NC_DISPOSITION_VALUES: {
   }
 ];
 
+const CARBON_DISPOSITION_LIST = "Carbon closure disposition";
+
+/**
+ * The standard values to create on a closure disposition list: all of them
+ * on an empty list, and the missing ones on Carbon's own list while it holds
+ * only standard values, so a setup that failed part-way finishes it. A list
+ * a person changed is left as it is.
+ */
+export function missingDispositionValues(
+  values: { title: string }[],
+  ownList: boolean
+) {
+  const standard = MOUNT_NC_DISPOSITION_VALUES.map((value, index) => ({
+    ...value,
+    sort: index + 1
+  }));
+  const titles = new Set(values.map((value) => value.title));
+  const fill =
+    values.length === 0 ||
+    (ownList &&
+      values.every((value) => standard.some((s) => s.title === value.title)));
+  return fill ? standard.filter((value) => !titles.has(value.title)) : [];
+}
+
 /** What a closure disposition value says it makes Carbon do. */
 export function describeDisposition(title: string): string {
   const known = MOUNT_NC_DISPOSITION_VALUES.find(
@@ -308,14 +332,17 @@ export async function runMountNcSetup({
   };
 
   if (!matched.closureDisposition) {
-    const enumDefinition = await api.createEnumDefinition(
-      companyId,
-      "Carbon closure disposition"
+    // A list a setup that failed part-way made is used again, not made twice.
+    const existing = (await api.listEnumDefinitions(companyId)).find(
+      (definition) => definition.title === CARBON_DISPOSITION_LIST
     );
-    created.push('Choice list "Carbon closure disposition"');
+    const enumDefinition =
+      existing ??
+      (await api.createEnumDefinition(companyId, CARBON_DISPOSITION_LIST));
+    if (!existing) created.push(`Choice list "${CARBON_DISPOSITION_LIST}"`);
     await ensureField("closureDisposition", {
       definitionId,
-      title: "Carbon closure disposition",
+      title: CARBON_DISPOSITION_LIST,
       valueType: "enumSelector",
       enumDefinitionId: enumDefinition.id,
       helpText: MOUNT_NC_HELP_TEXT.closureDisposition
@@ -379,6 +406,7 @@ export async function runMountNcSetup({
     ? await ensureDispositionValues(
         companyId,
         dispositionField.enumDefinitionId,
+        dispositionField.title === CARBON_DISPOSITION_LIST,
         created,
         warnings
       )
@@ -463,25 +491,25 @@ export async function runMountNcSetup({
 async function ensureDispositionValues(
   companyId: string,
   enumDefinitionId: string,
+  ownList: boolean,
   created: string[],
   warnings: string[]
 ): Promise<MountNcConfig["dispositions"]> {
   const api = getMountClient();
   let values = await api.listEnumValues(companyId, enumDefinitionId);
-  if (values.length === 0) {
-    for (const [index, value] of MOUNT_NC_DISPOSITION_VALUES.entries()) {
-      values.push(
-        await api.createEnumValue(companyId, {
-          definitionId: enumDefinitionId,
-          title: value.title,
-          description: value.description,
-          sort: index + 1
-        })
-      );
-    }
-    created.push(
-      `${MOUNT_NC_DISPOSITION_VALUES.length} closure disposition values`
+  const missing = missingDispositionValues(values, ownList);
+  for (const value of missing) {
+    values.push(
+      await api.createEnumValue(companyId, {
+        definitionId: enumDefinitionId,
+        title: value.title,
+        description: value.description,
+        sort: value.sort
+      })
     );
+  }
+  if (missing.length > 0) {
+    created.push(`${missing.length} closure disposition values`);
   }
   values = values.toSorted((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
 

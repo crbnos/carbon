@@ -70,8 +70,16 @@ function MountLinkDetails({
   const { formatDateTime } = useDateFormatter();
   const permissions = usePermissions();
   const retry = useAction<typeof retryAction>({
-    onSuccess: () => toast.success(t`Sending to Mount again`),
-    onError: () => toast.error(t`Failed to send the issue again`),
+    onSuccess: (data) =>
+      toast.success(
+        "retried" in data && data.retried === 0
+          ? t`Nothing to send again`
+          : t`Sending to Mount again`
+      ),
+    onError: (data) =>
+      toast.error(
+        "error" in data ? data.error : t`Failed to send the issue again`
+      ),
     onSettled: onRetried
   });
   const canRetry =

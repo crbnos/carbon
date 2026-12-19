@@ -8313,9 +8313,6 @@ msgstr "Sabit kıymet sınıfı {0} olarak tamamlanır"
 msgid "Completing"
 msgstr "Tamamlanıyor"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "İş emrinin ilk operasyonu tamamlandığında adet etiketleri yazdırılır."
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Bu eğitimi tamamlamak seçilen yetkinliği verir veya yeniler."
 
@@ -12412,6 +12409,9 @@ msgstr "Her satır, fatura düzenleme tarihinde faturanın teslimat lokasyonunda
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "Her satır, sipariş tarihinde siparişin teslimat lokasyonunda stok kartının alacağı vergi kodunu ve oranı alır. Bu işlem, bir satırda temizlediğiniz vergi kodunun üzerine yazar."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "Her liste en yeni {listLimit} uygunsuzluğunu gösterir."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "Her ay kiralama çalışması, her varlığın faizini ve kullanım hakkı amortismanını muhasebeleştirir."
@@ -22381,6 +22381,9 @@ msgstr "Henüz tanınması gereken bir şey yok. Hasılat, faturaların faturala
 msgid "Nothing to review"
 msgstr "İncelenecek bir şey yok"
 
+msgid "Nothing to send again"
+msgstr "Yeniden gönderilecek bir şey yok"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "Muhasebe kurulmadan mutabakat yapılacak bir şey yok"
 
@@ -29860,10 +29863,11 @@ msgstr "Mount'a yeniden gönderiliyor"
 msgid "Sending…"
 msgstr "Gönderiliyor…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "Kayıtları ve muhasebeye işlenmiş fişleri bu sağlayıcıya gönderir ve değişikliklerini geri alır."
 msgid "Sends NCs raised since {since}"
 msgstr "{since} tarihinden beri kaydedilen uygunsuzlukları gönderir"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "Kayıtları ve muhasebeye işlenmiş fişleri bu sağlayıcıya gönderir ve değişikliklerini geri alır."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Bu belge aktif hale gelmeden önce onay için gönderilir."
@@ -36586,10 +36590,11 @@ msgstr "Farklı bir e-posta kullan"
 msgid "Use a finished sub-assembly in this step"
 msgstr "Bu Adımda Bitmiş Alt Montajı Kullan"
 
-msgid "Use console mode"
-msgstr "Konsol modunu kullan"
 msgid "Use As Is on every part"
 msgstr "Her parçada Olduğu Gibi Kullan"
+
+msgid "Use console mode"
+msgstr "Konsol modunu kullan"
 
 msgid "Use Current View"
 msgstr "Mevcut Görünümü Kullan"
@@ -38092,9 +38097,6 @@ msgstr "Öncekiyle birlikte"
 
 msgid "Withdraw"
 msgstr "Geri Çek"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "Toplama listesi olmadan, operatörler Tara sekmesinden malzemeyi toplarlar."
 
 msgid "without a title"
 msgstr "başlıksız"

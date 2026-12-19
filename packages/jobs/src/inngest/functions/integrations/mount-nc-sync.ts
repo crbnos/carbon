@@ -95,8 +95,8 @@ export const mountNcSyncFunction = inngest.createFunction(
         return readMountNcs(ctx, state);
       })
     );
-    // Told now: a later step that runs out of retries cannot lose them, and
-    // the link already records what was read, so a rerun would not repeat them.
+    // Their own step, so a later step that fails cannot lose them. A retried
+    // read does not repeat them: the links it wrote already hold the change.
     if (read && read.notifications.length > 0) {
       await step.run("notify-read", () =>
         notify(companyId, read.notifications)
@@ -111,37 +111,41 @@ export const mountNcSyncFunction = inngest.createFunction(
 
     let completed = 0;
     for (const due of prepared?.due ?? []) {
-      const result = await step.run(`complete-${due.ncId}`, async () => {
-        const ctx = context();
-        const outcome = await posting(
+      const outcome = await step.run(`complete-${due.ncId}`, async () => {
+        const result = await posting(
           "complete-issue-with-disposition",
-          { db: ctx.db, companyId, userId: "system" },
+          { db: getJobDatabaseClient(), companyId, userId: "system" },
           {
             nonConformanceId: due.ncId,
             disposition: due.disposition,
             serialOnly: due.serialOnly
           }
         );
-        if (outcome.error?.category === "internal") {
+        if (result.error?.category === "internal") {
           // Not a refusal: the NC stays due, and the next run tries again.
           log.error("Failed to complete an NC Mount closed", {
             companyId,
             ncId: due.ncId,
-            error: outcome.error
+            error: result.error
           });
           return null;
         }
-        const notification = await recordMountNcCompletion(
-          ctx,
-          due,
-          outcome.error
-            ? { ok: false, reason: outcome.error.message }
-            : { ok: true, closedNow: outcome.data.closedNow }
-        );
-        return { completed: !outcome.error, notification };
+        return result.error
+          ? { ok: false as const, reason: result.error.message }
+          : {
+              ok: true as const,
+              closedNow: result.data.closedNow,
+              warning: result.data.warning ?? null
+            };
       });
-      if (result?.completed) completed++;
-      if (result?.notification) notifications.push(result.notification);
+      if (!outcome) continue;
+      // Its own step: a retried record must not run the posting again, which
+      // would answer closedNow false and record the completion as a person's.
+      const notification = await step.run(`record-${due.ncId}`, () =>
+        recordMountNcCompletion(context(), due, outcome)
+      );
+      if (outcome.ok) completed++;
+      if (notification) notifications.push(notification);
     }
 
     if (notifications.length > 0) {

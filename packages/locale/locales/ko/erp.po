@@ -8313,9 +8313,6 @@ msgstr "고정자산 클래스 {0}으로 완료됨"
 msgid "Completing"
 msgstr "완료 중"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "작업 지시의 첫 공정을 완료하면 개별 라벨이 인쇄됩니다."
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "이 교육을 완료하면 선택한 역량을 부여하거나 갱신합니다."
 
@@ -12412,6 +12409,9 @@ msgstr "각 라인은 발행일 기준으로 송장 배송지에서 해당 품�
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "각 라인은 주문일 기준으로 주문 배송지에서 해당 품목이 적용받는 세금 코드와 세율을 가져옵니다. 라인에서 비워 둔 세금 코드는 이 작업으로 덮어씌워집니다."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "각 목록에는 최신 NC {listLimit}개가 표시됩니다."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "매월 리스 실행은 각 자산의 이자와 사용권 상각을 전기합니다."
@@ -22381,6 +22381,9 @@ msgstr "아직 인식할 것이 없습니다. 매출은 송장이 청구하는 �
 msgid "Nothing to review"
 msgstr "검토할 것이 없습니다"
 
+msgid "Nothing to send again"
+msgstr "다시 보낼 항목이 없습니다"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "회계 설정 전에는 대사할 대상이 없음"
 
@@ -29860,10 +29863,11 @@ msgstr "Mount로 다시 전송 중"
 msgid "Sending…"
 msgstr "전송 중…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "기록과 전기된 전표를 이 제공업체로 보내고, 변경 사항을 다시 가져옵니다."
 msgid "Sends NCs raised since {since}"
 msgstr "{since} 이후 등록된 NC를 보냅니다"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "기록과 전기된 전표를 이 제공업체로 보내고, 변경 사항을 다시 가져옵니다."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "이 문서를 활성화하기 전에 승인을 위해 전송합니다."
@@ -36586,10 +36590,11 @@ msgstr "다른 이메일 사용"
 msgid "Use a finished sub-assembly in this step"
 msgstr "완성된 하위 어셈블리를 이 단계에서 사용"
 
-msgid "Use console mode"
-msgstr "콘솔 모드 사용"
 msgid "Use As Is on every part"
 msgstr "모든 부품 그대로 사용"
+
+msgid "Use console mode"
+msgstr "콘솔 모드 사용"
 
 msgid "Use Current View"
 msgstr "현재 보기 사용"
@@ -38092,9 +38097,6 @@ msgstr "이전 공정과 함께"
 
 msgid "Withdraw"
 msgstr "철회"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "피킹 리스트가 없으면 작업자는 스캔 탭에서 자재를 피킹합니다."
 
 msgid "without a title"
 msgstr "제목 없음"

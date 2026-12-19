@@ -8313,9 +8313,6 @@ msgstr "Se completa a la clase de activo fijo {0}"
 msgid "Completing"
 msgstr "Completando"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "Completar la primera operación de una orden de trabajo imprime sus etiquetas de unidad."
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Completar esta Capacitación otorga o renueva la Habilidad seleccionada."
 
@@ -12412,6 +12409,9 @@ msgstr "Cada línea toma el código de impuesto y la tasa que le corresponden a 
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "Cada línea toma el código de impuesto y la tasa que le corresponden a su artículo en el destino de envío del pedido, a la fecha del pedido. Esto sobrescribe un código de impuesto que haya quitado en una línea."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "Cada lista muestra sus {listLimit} NC más recientes."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "Cada mes, la ejecución del arrendamiento contabiliza el interés y la amortización del derecho de uso de cada activo."
@@ -22381,6 +22381,9 @@ msgstr "Nada que reconocer aún. Los ingresos por ventas siguen lo que facturan 
 msgid "Nothing to review"
 msgstr "Nada que revisar"
 
+msgid "Nothing to send again"
+msgstr "Nada que enviar de nuevo"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "Nada con que cuadrar antes de configurar la contabilidad"
 
@@ -29860,10 +29863,11 @@ msgstr "Enviando de nuevo a Mount"
 msgid "Sending…"
 msgstr "Enviando…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "Envía registros y asientos contabilizados a este proveedor externo y trae de vuelta sus cambios."
 msgid "Sends NCs raised since {since}"
 msgstr "Envía las NC registradas desde {since}"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "Envía registros y asientos contabilizados a este proveedor externo y trae de vuelta sus cambios."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Envía este documento para aprobación antes de que pueda activarse."
@@ -36586,10 +36590,11 @@ msgstr "Usar un correo electrónico diferente"
 msgid "Use a finished sub-assembly in this step"
 msgstr "Usar un subconjunto terminado en este paso"
 
-msgid "Use console mode"
-msgstr "Usar modo consola"
 msgid "Use As Is on every part"
 msgstr "Usar tal cual en cada pieza"
+
+msgid "Use console mode"
+msgstr "Usar modo consola"
 
 msgid "Use Current View"
 msgstr "Utilizar Vista Actual"
@@ -38092,9 +38097,6 @@ msgstr "Con la anterior"
 
 msgid "Withdraw"
 msgstr "Retirar"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "Sin una lista de picking, los operarios hacen picking del material desde la pestaña Escanear."
 
 msgid "without a title"
 msgstr "sin título"

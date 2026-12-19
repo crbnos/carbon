@@ -119,9 +119,10 @@ export function createMountNcSource(
 
   return {
     /**
-     * Open NCs opened since the loop was set up that are not in Mount yet,
-     * oldest first. One whose last attempt failed waits for its retry time,
-     * and one Mount refused waits for a person.
+     * Open NCs not in Mount yet, oldest first: those raised since the loop
+     * went on, and older ones a person sent again. One whose last attempt
+     * failed waits for its retry time, and one Mount refused waits for a
+     * person.
      */
     async listUnsent(sendFrom: string, now: string, limit: number) {
       const rows = await db
@@ -136,8 +137,16 @@ export function createMountNcSource(
         .select(["nc.id"])
         .where("nc.companyId", "=", companyId)
         .where("nc.status", "!=", "Closed")
-        .where("nc.createdAt", ">=", sendFrom)
         .where("m.externalId", "is", null)
+        .where((eb) =>
+          eb.or([
+            eb("nc.createdAt", ">=", sendFrom),
+            eb.and([
+              eb("m.id", "is not", null),
+              sql<SqlBool>`m.metadata->>'problem' is null`
+            ])
+          ])
+        )
         .where((eb) =>
           eb.or([
             eb("m.id", "is", null),
@@ -437,23 +446,40 @@ export function createMountNcSource(
       return rows.map(toLinkRow);
     },
 
-    async listWaiting(): Promise<NcLinkRow[]> {
+    /** NCs whose wait after Mount's close has ended, longest due first. */
+    async listDue(now: string, limit: number): Promise<NcLinkRow[]> {
+      const dueAt = sql`(m.metadata->'completion'->>'dueAt')::timestamptz`;
       const rows = await linkRows()
         .where(sql`m.metadata->'completion'->>'state'`, "=", "waiting")
+        .where(sql<SqlBool>`${dueAt} <= ${now}::timestamptz`)
+        .orderBy(dueAt, "asc")
+        .orderBy("m.id", "asc")
+        .limit(limit)
         .execute();
       return rows.map(toLinkRow);
     },
 
-    /** NCs with a failed send or update; only `ncIds` when given. */
-    async listWithProblems(ncIds: string[] | null): Promise<NcLinkRow[]> {
+    /**
+     * Clear the problem of NCs with a failed send or update, only `ncIds`
+     * when given, and return their ids. One statement that writes only
+     * `problem`, so a run writing the same link meanwhile keeps its change.
+     */
+    async clearProblems(ncIds: string[] | null, now: string) {
+      if (ncIds?.length === 0) return [];
       // ->> reads a cleared problem (JSON null) as SQL NULL.
-      let query = linkRows().where(sql`m.metadata->>'problem'`, "is not", null);
-      if (ncIds) {
-        if (ncIds.length === 0) return [];
-        query = query.where("m.entityId", "in", ncIds);
-      }
-      const rows = await query.execute();
-      return rows.map(toLinkRow);
+      let query = db
+        .updateTable("externalIntegrationMapping")
+        .set({
+          metadata: sql`jsonb_set("metadata", '{problem}', 'null'::jsonb)`,
+          updatedAt: now
+        } as never)
+        .where("companyId", "=", companyId)
+        .where("integration", "=", MOUNT_INTEGRATION_ID)
+        .where("entityType", "=", MOUNT_NC_ENTITY_TYPE)
+        .where(sql`"metadata"->>'problem'`, "is not", null);
+      if (ncIds) query = query.where("entityId", "in", ncIds);
+      const rows = await query.returning("entityId").execute();
+      return rows.map((row) => row.entityId);
     },
 
     /** Waiting or ready NCs that a person has since completed in Carbon. */

@@ -904,15 +904,16 @@ export const syncEnabledValidator = z.object({
   syncEnabled: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
-/**
- * Turns Mount push on change on or off for one entity type (the switch beside
- * its Push action in the integration drawer).
- */
+/** Turns Send NCs to Mount on or off; the switch saves as soon as it flips. */
 export const mountNcSyncValidator = z.object({
   intent: z.literal("update-mount-nc-sync"),
   ncSync: z.enum(["true", "false"]).transform((value) => value === "true")
 });
 
+/**
+ * Turns Mount push on change on or off for one entity type (the switch beside
+ * its Push action in the integration drawer).
+ */
 export const mountPushOnChangeValidator = z.object({
   intent: z.literal("update-mount-push-on-change"),
   entityType: z.enum(MOUNT_ENTITY_TYPES),

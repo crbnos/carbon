@@ -183,15 +183,17 @@ export function planMountNcSweep(
 }
 
 /**
- * The wait setting, clamped: a stored value that is missing, negative or not
- * a number falls back to the default rather than completing at once.
+ * The wait setting, clamped: a stored value that is missing, empty, negative
+ * or not a number falls back to the default rather than completing at once.
  */
 export function readCompleteAfterMinutes(metadata: unknown): number {
   const raw =
     metadata && typeof metadata === "object"
       ? (metadata as Record<string, unknown>).ncCompleteAfterMinutes
       : undefined;
-  const value = typeof raw === "string" ? Number(raw) : raw;
+  // A cleared field is "", which Number() reads as 0: an instant completion.
+  const value =
+    typeof raw === "string" && raw.trim() !== "" ? Number(raw) : raw;
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     return MOUNT_NC_DEFAULT_COMPLETE_AFTER_MINUTES;
   }

@@ -60,6 +60,8 @@ const logger = getLogger("ee", "mount-nc");
 const MOUNT_NC_SEND_BATCH = 20;
 /** Open sent NCs checked for changed Carbon facts per read. */
 const MOUNT_NC_UPDATE_BATCH = 100;
+/** Completions per run: each is a Mount read and its own job step. */
+const MOUNT_NC_COMPLETE_BATCH = 50;
 const MOUNT_NC_READ_PAGES = 20;
 const MOUNT_NC_READ_EVERY_MINUTES = 5;
 /** Changes are read from a little before the last one seen, so a clock skew loses nothing. */
@@ -147,8 +149,10 @@ export async function updateMountNcSync(
     userId
   }: { companyId: string; enabled: boolean; userId: string }
 ) {
+  // A run that failed before the switch moved is no longer news.
   await patchIntegrationState(serviceRole, companyId, MOUNT_INTEGRATION_ID, {
     metadata: { ncSync: enabled },
+    removeMetadata: ["ncRunError"],
     updatedBy: userId
   });
 }
@@ -547,9 +551,8 @@ export async function prepareDueMountNcCompletions(
   }
 
   const due: MountNcDueCompletion[] = [];
-  for (const row of await source.listWaiting()) {
-    if (!row.externalId || !isDue(row.link.completion?.dueAt, ctx.now))
-      continue;
+  for (const row of await source.listDue(ctx.now, MOUNT_NC_COMPLETE_BATCH)) {
+    if (!row.externalId) continue;
     const [issue] = await api.listIssues(ctx.companyId, config.definitionId, {
       filter: `id eq ${row.externalId}`,
       top: 1
@@ -565,6 +568,12 @@ export async function prepareDueMountNcCompletions(
         },
         ctx.now
       );
+      notifications.push({
+        ncId: row.ncId,
+        recipients: recipientsOf(row),
+        title: `${row.readableId} was deleted in Mount`,
+        body: "Mount closed it, then it was deleted there before Carbon completed it. Carbon changed nothing; complete it in Carbon."
+      });
       continue;
     }
     await applyRead(ctx, state, source, row, issue, notifications);
@@ -597,7 +606,9 @@ export async function prepareDueMountNcCompletions(
 export async function recordMountNcCompletion(
   ctx: RunContext,
   due: MountNcDueCompletion,
-  outcome: { ok: true; closedNow: boolean } | { ok: false; reason: string }
+  outcome:
+    | { ok: true; closedNow: boolean; warning: string | null }
+    | { ok: false; reason: string }
 ): Promise<MountNcNotification | null> {
   const source = createMountNcSource(ctx.db, ctx.companyId);
   const row = await source.getLink(due.ncId);
@@ -625,7 +636,7 @@ export async function recordMountNcCompletion(
       ncId: due.ncId,
       recipients: recipientsOf(row),
       title: `${due.readableId} completed from Mount`,
-      body: `Mount closed it with ${due.dispositionTitle ?? due.disposition}. Carbon set ${due.disposition} on every part and completed it.${comment}`
+      body: `Mount closed it with ${due.dispositionTitle ?? due.disposition}. Carbon set ${due.disposition} on every part and completed it.${outcome.warning ? ` ${outcome.warning}` : ""}${comment}`
     };
   }
   const reason = `Carbon could not complete it: ${outcome.reason}`;
@@ -664,17 +675,11 @@ export async function retryMountNcs(
   ncIds: string[] | null,
   now: string
 ) {
-  const source = createMountNcSource(db, companyId);
-  const rows = await source.listWithProblems(ncIds);
-  for (const row of rows) {
-    await source.writeLink(
-      row.ncId,
-      row.externalId,
-      { ...row.link, problem: null },
-      now
-    );
-  }
-  return rows.length;
+  const cleared = await createMountNcSource(db, companyId).clearProblems(
+    ncIds,
+    now
+  );
+  return cleared.length;
 }
 
 /**

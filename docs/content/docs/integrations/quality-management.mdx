@@ -75,14 +75,14 @@ The completion closes the issue through the checks of the **Complete** button. W
 The issue's assignee and creator get a notification when Carbon completes an issue, and when one is ready to complete. The issue page shows Mount's status, the closure disposition and the closing comment.
 
 <Callout type="note" title="Rejected, reopened or deleted in Mount">
-Carbon flags an issue that Mount rejects, reopens after Carbon completed it, or deletes, and leaves the issue as it is. Reopen or close it in Carbon yourself.
+Carbon flags an issue that Mount rejects, reopens after Carbon completed it, or deletes, and leaves the issue as it is. Reopen or close it in Carbon yourself. Carbon completes an issue once: one you reopen in Carbon after Carbon completed it stays open until you complete it.
 </Callout>
 
 <FieldTable>
   <Field name="Wait before completing (minutes)">Time between the close in Mount and the completion in Carbon. The default is 60; the most is 10,080 (a week).</Field>
 </FieldTable>
 
-The top of the **Non-conformances** tab shows whether **Send NCs to Mount** is on, since when issues are sent and when Mount was last read. **Send and read NCs now**, on the **Actions** tab, sends waiting issues and reads Mount within a minute. It also sends again the issues Mount refused. Below it, a table lists the issues that are ready to complete, failed to send, changed in Mount or completing from Mount, with the reason for each. **Changed in Mount** lists the issues Mount rejected, reopened, deleted or gave another closure disposition in the last 30 days; the issue page keeps the flag after that. **Send again** on an issue sends that issue again.
+The top of the **Non-conformances** tab shows whether **Send NCs to Mount** is on, since when issues are sent and when Mount was last read. **Send and read NCs now**, on the **Actions** tab, sends waiting issues and reads Mount within a minute. It also sends again the issues Mount refused. Below it, a table lists the issues that are ready to complete, failed to send, changed in Mount or completing from Mount, with the reason for each. **Changed in Mount** lists the issues Mount rejected, reopened, deleted or gave another closure disposition in the last 30 days; the issue page keeps the flag after that. Each list shows its newest 50 issues. **Send again** on an issue sends that issue again while **Send NCs to Mount** is on, even an issue raised before the switch last went on.
 
 When a whole run fails, for example because Mount cannot be reached or refuses the credentials, the tab shows **Last run failed** with Mount's answer, and the **Actions** tab shows it under **Send and read NCs now**. It clears after the next run that goes through.
 

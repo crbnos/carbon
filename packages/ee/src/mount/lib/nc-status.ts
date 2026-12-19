@@ -44,6 +44,9 @@ export type MountNcOverview = {
   problems: MountNcOverviewRow[];
   /** Rejected, reopened, deleted or given another disposition in Mount. */
   changed: MountNcOverviewRow[];
+  /** How many NCs each list holds; a list shows only its newest `listLimit`. */
+  counts: { ready: number; waiting: number; problems: number; changed: number };
+  listLimit: number;
   closedWithoutDisposition: number;
 };
 
@@ -167,6 +170,13 @@ export async function getMountNcOverview(
       waiting: toRows(waiting.data),
       problems: toRows(problems.data),
       changed: toRows(changed.data),
+      counts: {
+        ready: ready.count ?? 0,
+        waiting: waiting.count ?? 0,
+        problems: problems.count ?? 0,
+        changed: changed.count ?? 0
+      },
+      listLimit: MOUNT_NC_OVERVIEW_LIMIT,
       closedWithoutDisposition: withoutDisposition.count ?? 0
     },
     error: null

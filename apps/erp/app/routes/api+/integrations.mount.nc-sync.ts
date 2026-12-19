@@ -41,9 +41,7 @@ export async function action({ request }: ActionFunctionArgs) {
       { status: 400 }
     );
   }
-  if (
-    !readMountNcConfig((row.metadata ?? {}) as Record<string, unknown>).enabled
-  ) {
+  if (!readMountNcConfig(row.metadata).enabled) {
     return data(
       { error: "Turn on Send NCs to Mount and run Set up NCs first" },
       { status: 400 }
@@ -57,8 +55,6 @@ export async function action({ request }: ActionFunctionArgs) {
       companyId,
       now: datetime.timestamp()
     });
-    await trigger("mount-nc-sync", { companyId });
-    return data({ success: true, message: "Mount NC sync started" });
   } catch (error) {
     logger.error("Failed to start the Mount NC sync", { companyId, error });
     return data(
@@ -66,4 +62,11 @@ export async function action({ request }: ActionFunctionArgs) {
       { status: 500 }
     );
   }
+  try {
+    await trigger("mount-nc-sync", { companyId });
+  } catch (error) {
+    // Already applied: the minute sweep runs it within a minute.
+    logger.error("Failed to request a Mount NC run now", { companyId, error });
+  }
+  return data({ success: true, message: "Mount NC sync started" });
 }

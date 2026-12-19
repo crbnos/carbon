@@ -309,6 +309,29 @@ describe("decideMountNcRead", () => {
     expect(effects).toHaveLength(1);
   });
 
+  it("never completes again an NC a person reopened in Carbon after Carbon completed it", () => {
+    const completed: MountNcLink = {
+      mount: {
+        match: "closed",
+        statusId: "st_closed",
+        dispositionId: "d_asis"
+      },
+      completion: {
+        state: "completed",
+        by: "mount",
+        dispositionId: "d_asis",
+        at: NOW
+      }
+    };
+    const { link, effects } = read(
+      issue({ statusId: "st_closed", f_disp: "d_asis", completedAt: NOW }),
+      completed,
+      "Registered"
+    );
+    expect(link.completion).toEqual(completed.completion);
+    expect(effects).toEqual([]);
+  });
+
   it("records a completion made by a person in Carbon", () => {
     const ready: MountNcLink = {
       completion: { state: "ready", cause: "person", at: NOW }

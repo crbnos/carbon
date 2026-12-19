@@ -8313,9 +8313,6 @@ msgstr "Wird zu Anlagenklasse {0}"
 msgid "Completing"
 msgstr "Wird abgeschlossen"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "Das Abschließen des ersten Arbeitsgangs eines Fertigungsauftrags druckt dessen Stücketiketten."
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "Das Abschließen dieser Schulung vergibt oder erneuert die ausgewählte Qualifikation."
 
@@ -12412,6 +12409,9 @@ msgstr "Jede Position übernimmt den Steuercode und Steuersatz, den ihr Artikel 
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "Jede Position übernimmt den Steuercode und Steuersatz, den ihr Artikel am Auftragsdatum an der Lieferadresse des Auftrags hat. Dabei wird ein Steuercode überschrieben, den Sie in einer Position entfernt haben."
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "Jede Liste zeigt ihre neuesten {listLimit} NCs."
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "Jeden Monat bucht der Leasinglauf die Zinsen und die Abschreibung des Nutzungsrechts jeder Anlage."
@@ -22381,6 +22381,9 @@ msgstr "Noch nichts zum Erfassen. Die Umsatzerlöse folgen dem, was die Rechnung
 msgid "Nothing to review"
 msgstr "Nichts zu überprüfen"
 
+msgid "Nothing to send again"
+msgstr "Nichts erneut zu senden"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "Vor der Einrichtung der Buchhaltung gibt es nichts abzustimmen"
 
@@ -29860,10 +29863,11 @@ msgstr "Erneutes Senden an Mount"
 msgid "Sending…"
 msgstr "Wird gesendet…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "Sendet Datensätze und gebuchte Buchungssätze an diesen Anbieter und holt dessen Änderungen zurück."
 msgid "Sends NCs raised since {since}"
 msgstr "Sendet NCs, die seit {since} erfasst wurden"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "Sendet Datensätze und gebuchte Buchungssätze an diesen Anbieter und holt dessen Änderungen zurück."
 
 msgid "Sends this document for approval before it can go active."
 msgstr "Sendet dieses Dokument zur Genehmigung, bevor es aktiv werden kann."
@@ -36586,10 +36590,11 @@ msgstr "Verwenden Sie eine andere E-Mail"
 msgid "Use a finished sub-assembly in this step"
 msgstr "Verwenden Sie ein fertiges Unterbauteil in diesem Schritt"
 
-msgid "Use console mode"
-msgstr "Konsolenmodus verwenden"
 msgid "Use As Is on every part"
 msgstr "„Als Ist verwenden“ bei jedem Teil"
+
+msgid "Use console mode"
+msgstr "Konsolenmodus verwenden"
 
 msgid "Use Current View"
 msgstr "Aktuelle Anzeige verwenden"
@@ -38092,9 +38097,6 @@ msgstr "Mit Vorgänger"
 
 msgid "Withdraw"
 msgstr "Zurückziehen"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "Ohne eine Kommissionierliste kommissionieren Werker Werkstoff vom Scannen-Tab."
 
 msgid "without a title"
 msgstr "ohne Titel"

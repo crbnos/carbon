@@ -127,8 +127,8 @@ const serverHooks: Record<string, IntegrationServerHooks> = {
     onUpdate: linearOnInstall,
     onUninstall: linearOnUninstall
   },
-  // onUpdate re-runs the install convergence, so turning "Push changes as
-  // they happen" on or off adds or removes the change subscriptions.
+  // A save re-runs the install convergence, so the push-on-change
+  // subscriptions follow the stored switches even if one write was lost.
   mount: {
     onHealthcheck: mountHealthcheck,
     onInstall: mountOnSave,

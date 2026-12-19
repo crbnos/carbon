@@ -321,6 +321,7 @@ describe("settings", () => {
     expect(readCompleteAfterMinutes({ ncCompleteAfterMinutes: "abc" })).toBe(
       60
     );
+    expect(readCompleteAfterMinutes({ ncCompleteAfterMinutes: "" })).toBe(60);
     expect(readCompleteAfterMinutes({ ncCompleteAfterMinutes: "0" })).toBe(0);
     expect(readCompleteAfterMinutes({ ncCompleteAfterMinutes: 90 })).toBe(90);
   });

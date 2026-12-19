@@ -8313,9 +8313,6 @@ msgstr "अचल संपत्ति वर्ग {0} को पूर्ण 
 msgid "Completing"
 msgstr "पूरा कर रहा है"
 
-msgid "Completing a job's first operation prints its unit labels."
-msgstr "जॉब के पहले ऑपरेशन को पूर्ण करने पर उसके इकाई लेबल प्रिंट होते हैं।"
-
 msgid "Completing this training grants or renews the selected ability."
 msgstr "इस प्रशिक्षण को पूरा करने से चयनित कौशल प्रदान किया जाता है या नवीनीकृत होता है।"
 
@@ -12412,6 +12409,9 @@ msgstr "हर पंक्ति को वही कर कोड और द�
 
 msgid "Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line."
 msgstr "हर पंक्ति को वही कर कोड और दर मिलती है जो उसके आइटम को ऑर्डर की तिथि पर ऑर्डर के शिप-टू स्थान के लिए मिलती है। इससे वह कर कोड बदल जाएगा जो आपने किसी पंक्ति से हटाया था।"
+
+msgid "Each list shows its newest {listLimit} NCs."
+msgstr "हर सूची अपने सबसे नए {listLimit} NC दिखाती है।"
 
 msgid "Each month the lease run posts each asset's interest and right-of-use amortization."
 msgstr "प्रत्येक मासिक पट्टे रन प्रत्येक संपत्ति के ब्याज और उपयोग के अधिकार के बकाया को पोस्ट करता है।"
@@ -22381,6 +22381,9 @@ msgstr "अभी मान्यता देने के लिए कुछ 
 msgid "Nothing to review"
 msgstr "समीक्षा करने के लिए कुछ भी नहीं"
 
+msgid "Nothing to send again"
+msgstr "फिर से भेजने के लिए कुछ नहीं"
+
 msgid "Nothing to tie to before accounting is set up"
 msgstr "लेखांकन सेट अप होने से पहले मिलान के लिए कुछ नहीं"
 
@@ -29860,10 +29863,11 @@ msgstr "Mount को फिर से भेजा जा रहा है"
 msgid "Sending…"
 msgstr "भेजा जा रहा है…"
 
-msgid "Sends records and posted journals to this provider and brings its changes back."
-msgstr "रिकॉर्ड और पोस्ट किए गए जर्नल इस प्रदाता को भेजता है और उसके बदलाव वापस लाता है।"
 msgid "Sends NCs raised since {since}"
 msgstr "{since} से दर्ज NC भेजता है"
+
+msgid "Sends records and posted journals to this provider and brings its changes back."
+msgstr "रिकॉर्ड और पोस्ट किए गए जर्नल इस प्रदाता को भेजता है और उसके बदलाव वापस लाता है।"
 
 msgid "Sends this document for approval before it can go active."
 msgstr "यह दस्तावेज़ सक्रिय होने से पहले अनुमोदन के लिए भेजता है।"
@@ -36586,10 +36590,11 @@ msgstr "एक अलग ईमेल का उपयोग करें"
 msgid "Use a finished sub-assembly in this step"
 msgstr "इस चरण में एक तैयार उप-विधानसभा का उपयोग करें"
 
-msgid "Use console mode"
-msgstr "कंसोल मोड उपयोग करें"
 msgid "Use As Is on every part"
 msgstr "हर पार्ट पर “जैसा है वैसा उपयोग”"
+
+msgid "Use console mode"
+msgstr "कंसोल मोड उपयोग करें"
 
 msgid "Use Current View"
 msgstr "वर्तमान दृश्य का उपयोग करें"
@@ -38092,9 +38097,6 @@ msgstr "पिछले के साथ"
 
 msgid "Withdraw"
 msgstr "वापस लें"
-
-msgid "Without a picking list, operators pick material from the Scan tab."
-msgstr "पिकिंग सूची के बिना, ऑपरेटर Scan टैब से सामग्री पिकिंग करते हैं।"
 
 msgid "without a title"
 msgstr "शीर्षक के बिना"

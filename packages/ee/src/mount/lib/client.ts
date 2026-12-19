@@ -647,7 +647,9 @@ export class MountClient {
         $filter: [`definitionId eq ${definitionId}`, filter]
           .filter(Boolean)
           .join(" and "),
-        $orderby: "updatedAt asc",
+        // The id breaks ties, so a page boundary between NCs changed at the
+        // same instant neither skips nor repeats one.
+        $orderby: "updatedAt asc,id asc",
         $top: top,
         $skip: skip
       },
