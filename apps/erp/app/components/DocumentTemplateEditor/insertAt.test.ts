@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { insertAt } from "./VariableInput";
+import { insertAt } from "./insertAt";
 
 describe("insertAt", () => {
   it("puts the variable at the caret and the caret after it", () => {

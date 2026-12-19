@@ -4,25 +4,11 @@
 
 import { Input, type InputProps } from "@carbon/react";
 import { type Ref, useImperativeHandle, useRef } from "react";
+import { insertAt } from "./insertAt";
 
 export interface VariableInputHandle {
   /** Put a `{token}` where the caret is (at the end when the field never had one). */
   insert: (snippet: string) => void;
-}
-
-/** `value` with `snippet` in place of the text from `start` to `end`, and the caret after it. */
-export function insertAt(
-  value: string,
-  snippet: string,
-  start: number,
-  end = start
-): { value: string; caret: number } {
-  const from = Math.min(start, value.length);
-  const to = Math.max(from, Math.min(end, value.length));
-  return {
-    value: value.slice(0, from) + snippet + value.slice(to),
-    caret: from + snippet.length
-  };
 }
 
 /**
