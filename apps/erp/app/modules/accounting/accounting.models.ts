@@ -827,6 +827,16 @@ function refinePostingYear(date: string, ctx: z.RefinementCtx) {
   if (message) ctx.addIssue({ code: "custom", message });
 }
 
+/** The `.refine` of an intercompany transaction: its debit and credit lines name two accounts. */
+export const distinctIntercompanyAccounts = {
+  check: (input: { debitAccountId: string; creditAccountId: string }) =>
+    input.debitAccountId !== input.creditAccountId,
+  params: {
+    path: ["creditAccountId"],
+    message: "Debit and credit account must be different"
+  }
+};
+
 /** The source company is the one the transaction is booked in, never an input. */
 export const intercompanyTransactionValidator = z
   .object({
@@ -844,10 +854,10 @@ export const intercompanyTransactionValidator = z
       .min(1, { message: "Credit account is required" }),
     postingDate: zfd.text(z.string().superRefine(refinePostingYear).optional())
   })
-  .refine((data) => data.debitAccountId !== data.creditAccountId, {
-    path: ["creditAccountId"],
-    message: "Debit and credit account must be different"
-  });
+  .refine(
+    distinctIntercompanyAccounts.check,
+    distinctIntercompanyAccounts.params
+  );
 
 export const journalEntrySourceTypes = [
   "Manual",

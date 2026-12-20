@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database, WeekStartDay } from "@carbon/database";
+import type { PageGate } from "@carbon/database/access";
 // A namespace: this module exports its own `jobStatus` (the enum list).
 import * as lifecycle from "@carbon/database/lifecycle";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
@@ -1395,7 +1396,7 @@ export const productionQuantityValidator = z
 /** Who corrects a production quantity; the server and the menu read this one literal. */
 export const productionQuantityEditGate = {
   "production.jobs": "Edit"
-} as const;
+} as const satisfies PageGate;
 
 export const scheduleOperationUpdateValidator = z.object({
   id: z.string().min(1, { message: "ID is required" }),

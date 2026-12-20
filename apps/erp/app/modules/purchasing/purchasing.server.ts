@@ -6700,7 +6700,7 @@ export const getSuppliers = defineServiceFn({
  */
 export const getSuppliersList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "purchasing.suppliers": "View" },
+  permission: tableReadGate("supplier"),
   async run(ctx) {
     return unwrap(
       ctx,

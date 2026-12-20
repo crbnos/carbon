@@ -371,7 +371,6 @@ function SalesReturnOrderLineItem({
 
   const onDisposition = (value: string) => {
     const formData = new FormData();
-    formData.append("lineId", line.id!);
     formData.append("disposition", value);
     dispositionFetcher.submit(formData, {
       method: "post",
@@ -506,8 +505,7 @@ function SalesReturnOrderLineItem({
                       {salesReturnDispositionType
                         .filter(
                           (option) =>
-                            option !== "Pending" &&
-                            (!isEscalatedDisposition(option) || canEscalate)
+                            !isEscalatedDisposition(option) || canEscalate
                         )
                         .map((option) => (
                           <DropdownMenuItem

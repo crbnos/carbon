@@ -4572,7 +4572,6 @@ export const getTimesheetApprovalView = defineServiceFn({
     return service.getTimesheetApprovalView(
       ctx.asCaller.supabase,
       ctx.asSystem.supabase,
-      ctx.asSystem.pg,
       { companyId: ctx.company.id, ...input }
     );
   }

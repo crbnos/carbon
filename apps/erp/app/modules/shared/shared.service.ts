@@ -48,12 +48,14 @@ import {
   getCompanyTimeZone as resolveCompanyTimeZone
 } from "@carbon/database";
 import {
+  type AccessActor,
   type AccessRequirement,
   type AnyOfGate,
   admits,
   ITEM_TYPE_PAGES,
   type PageGate,
   pageById,
+  refusalReason,
   userActor
 } from "@carbon/database/access";
 import {
@@ -77,6 +79,7 @@ import {
   orderLayersForConsumption,
   relieveLayers
 } from "@carbon/database/cost-relief";
+import { reasonText } from "@carbon/database/database-error";
 import { TEMPLATE_ASSET_PREFIX } from "@carbon/database/dataset-assets";
 import type { AutomaticJournalStatus } from "@carbon/database/journal-posting-status";
 import {
@@ -20905,21 +20908,31 @@ async function admitPostingCaller(
       });
     }
     const actor = { type: "apiKey" as const, permissions: key.permissions };
-    if (!admits(actor, companyId, required)) {
-      throw new ForbiddenError({
-        message: "API key lacks required permissions"
-      });
-    }
-    return (other) => admits(actor, companyId, other);
+    return admitOrRefuse(actor, companyId, required);
   }
   const { role, permissions } = await readClaimsFresh(
     caller.client,
     userId,
     companyId
   );
-  const actor = userActor({ role, permissions });
+  return admitOrRefuse(userActor({ role, permissions }), companyId, required);
+}
+
+/**
+ * Throws the refusal naming the pages `actor` lacks for `required`, as
+ * `ctx.lacks` gives it; otherwise returns what else `actor` holds.
+ */
+function admitOrRefuse(
+  actor: AccessActor,
+  companyId: string,
+  required: AccessRequirement
+): (other: AccessRequirement) => boolean {
   if (!admits(actor, companyId, required)) {
-    throw new ForbiddenError({ message: "Insufficient permissions" });
+    const reason = refusalReason(required, actor, companyId);
+    const title = "You do not have permission to do this";
+    throw reason
+      ? new ForbiddenError({ message: reasonText(reason), title, reason })
+      : new ForbiddenError({ message: title });
   }
   return (other) => admits(actor, companyId, other);
 }

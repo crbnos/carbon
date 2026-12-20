@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import { itemPageGate } from "../items/items.models";
+import { productionQuantityEditGate } from "../production/production.models";
+import { missingTimeReminderGate } from "../projects/projects.models";
+import { returnLineEscalateGate } from "../sales/sales.models";
+
+// A button and its function read one of these, so a changed value changes who
+// may do it in both places at once: the value is the decision, written here by hand.
+describe("the gates a button shares with its function", () => {
+  it.each([
+    [
+      "editing production quantities",
+      productionQuantityEditGate,
+      { "production.jobs": "Edit" }
+    ],
+    [
+      "escalating a return line to an Issue",
+      returnLineEscalateGate,
+      { "sales.returns": "Edit", "quality.issues": "Create" }
+    ],
+    [
+      "creating a part",
+      itemPageGate("Part", "Create"),
+      { "parts.parts": "Create" }
+    ],
+    [
+      "sending missing time reminders",
+      missingTimeReminderGate,
+      { "projects.reports": "View", "people.employees": "Edit" }
+    ]
+  ])("%s needs exactly its pages", (_, gate, expected) => {
+    expect(gate).toEqual(expected);
+  });
+});

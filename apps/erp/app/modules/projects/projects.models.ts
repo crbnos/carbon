@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import type { Gate } from "@carbon/database/access";
+import type { Gate, PageGate } from "@carbon/database/access";
 import { projectStatus } from "@carbon/database/lifecycle";
 import { EPSILON, equals, round } from "@carbon/database/precision";
 import {
@@ -4264,7 +4264,7 @@ export const missingTimeActionValidator = z.discriminatedUnion("intent", [
 export const missingTimeReminderGate = {
   "projects.reports": "View",
   "people.employees": "Edit"
-} as const;
+} as const satisfies PageGate;
 
 /** True for a valid `YYYY-MM-DD` date. */
 function isCalendarDate(value: string) {

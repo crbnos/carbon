@@ -356,7 +356,6 @@ const SalesReturnOrderLineForm = ({
     if (!line?.id) return;
     setDisposition(value);
     const formData = new FormData();
-    formData.append("lineId", line.id);
     formData.append("disposition", value);
     dispositionFetcher.submit(formData, {
       method: "post",

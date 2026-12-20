@@ -31,7 +31,6 @@ import {
 import { SESSION_SECRET } from "@carbon/env";
 import {
   ConflictError,
-  ForbiddenError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -1381,7 +1380,7 @@ export const applyReceiptSerialImport = defineServiceFn({
     const loaded = await service.loadReceiptSerialImport(ctx, input);
     if (isServiceError(loaded)) return loaded;
 
-    const canEdit = ctx.can({ "inventory.receipts": "Edit" });
+    const lacksEdit = ctx.lacks({ "inventory.receipts": "Edit" });
     const sameUpload =
       confirmation.path === input.filePath &&
       confirmation.file === loaded.digest &&
@@ -1418,7 +1417,7 @@ export const applyReceiptSerialImport = defineServiceFn({
             // The original change's permission holds for its replay too.
             if (
               (plan.changesQuantity || confirmation.changesQuantity) &&
-              !canEdit
+              lacksEdit
             ) {
               verdict = "forbidden";
               return false;
@@ -1449,11 +1448,7 @@ export const applyReceiptSerialImport = defineServiceFn({
           message: service.RECEIPT_IMPORT_NOT_PURCHASE_ORDER
         });
     }
-    if (verdict === "forbidden") {
-      return new ForbiddenError({
-        message: "Changing received quantities needs Edit on receipts"
-      });
-    }
+    if (verdict === "forbidden" && lacksEdit) return lacksEdit;
 
     const { state, plan } = staged;
     const lines = plan.lines.flatMap((line) =>

@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { holdsGate } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,10 +15,7 @@ import type {
 import { useLoaderData } from "react-router";
 import { DateTime } from "~/components";
 import { useSettings } from "~/hooks";
-import {
-  closeReportViewValidator,
-  journalLinesReadGate
-} from "~/modules/accounting/accounting.models";
+import { closeReportViewValidator } from "~/modules/accounting/accounting.models";
 import {
   productionTies,
   wipMovements
@@ -67,18 +63,7 @@ export const shouldRevalidate = revalidateOnSearchChange;
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const report = await resolveCloseReportRequest(request, "production");
-  const { api, companyId, permissions, tab, period, query, offset } = report;
-
-  // The Lines tab lists journal lines. A link or saved view to it opens the
-  // Summary for a person without Journal Entries: a refusal would replace the page.
-  if (
-    tab === "lines" &&
-    !holdsGate(permissions, journalLinesReadGate, companyId)
-  ) {
-    throw redirect(
-      closeReportPath("production", {}, new URL(request.url).searchParams)
-    );
-  }
+  const { api, companyId, tab, period, query, offset } = report;
 
   if (tab === "summary" || tab === "tie-out") {
     const [data, frame] = await Promise.all([
@@ -113,6 +98,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     api.accounting.getProductionReportTab(args),
     closeReportFrame(report, "production")
   ]);
+  // The Lines tab lists journal lines. A link or saved view to it opens the
+  // Summary for a person without Journal Entries: a refusal would replace the page.
+  if (tab === "lines" && data.error?.category === "forbidden") {
+    throw redirect(
+      closeReportPath("production", {}, new URL(request.url).searchParams)
+    );
+  }
   const list = reportData(data);
   return {
     ...frame,

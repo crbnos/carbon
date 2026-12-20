@@ -15479,16 +15479,15 @@ export async function moveActionPegsToSupply(
  * `serviceJobs` every open job in the company, which Add row offers: anyone
  * may log time on a job, not only its assignee. Service time never goes through submit or approval.
  *
- * @param readers - `clockIns`: the client that reads the clock-ins, `client`
- * when left out. `getTimesheetApprovalView` passes the system client, since
- * RLS shows another person's time cards on the Timecards page only.
+ * @param clockInClient - Reads the clock-ins. `getTimesheetApprovalView`
+ * passes the system client, since RLS shows another person's time cards on
+ * the Timecards page only.
  */
 export async function getTimesheetWeekView(
   client: SupabaseClient<Database>,
   args: { companyId: string; employeeId: string; weekOffset: number },
-  readers: { clockIns?: SupabaseClient<Database> } = {}
+  clockInClient: SupabaseClient<Database> = client
 ) {
-  const clockInClient = readers.clockIns ?? client;
   const { companyId, employeeId } = args;
   const offset = Number.isFinite(args.weekOffset) ? args.weekOffset : 0;
   const timeZone = await getCompanyTimeZone(client, companyId);
@@ -15666,17 +15665,16 @@ export async function getTimesheetWeekView(
  * days an approver may add an entry under DCAA). The clock-ins and absences
  * are read as the system, scoped to this company and employee: RLS shows them
  * on the Timecards and People pages only. Gate it on Edit on Approvals
- * (`getTimesheetApprovalView` in `projects.server.ts`). A failed name read is
- * logged and the name is null.
+ * (`getTimesheetApprovalView` in `projects.server.ts`). A failed name or
+ * absence read is logged and shows as empty.
  */
 export async function getTimesheetApprovalView(
   client: Client,
   systemClient: Client,
-  db: Kysely<KyselyDatabase>,
   args: { companyId: string; employeeId: string; weekOffset: number }
 ) {
   const [view, employee] = await Promise.all([
-    getTimesheetWeekView(client, args, { clockIns: systemClient }),
+    getTimesheetWeekView(client, args, systemClient),
     client
       .from("user")
       .select("fullName")
@@ -15689,18 +15687,23 @@ export async function getTimesheetApprovalView(
       error: employee.error
     });
   }
-  const absences = await db
-    .selectFrom("peopleAbsence")
+  const absences = await systemClient
+    .from("peopleAbsence")
     .select("date")
-    .where("companyId", "=", args.companyId)
-    .where("employeeId", "=", args.employeeId)
-    .where("date", ">=", view.week.weekStart)
-    .where("date", "<=", view.week.weekEnd)
-    .execute();
+    .eq("companyId", args.companyId)
+    .eq("employeeId", args.employeeId)
+    .gte("date", view.week.weekStart)
+    .lte("date", view.week.weekEnd);
+  if (absences.error) {
+    logger.error("Failed to load the timesheet's absences", {
+      companyId: args.companyId,
+      error: absences.error
+    });
+  }
   return {
     ...view,
     employeeName: employee.data?.fullName ?? null,
-    absenceDays: absences.map((absence) => String(absence.date))
+    absenceDays: (absences.data ?? []).map((absence) => absence.date)
   };
 }
 

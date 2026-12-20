@@ -7223,7 +7223,7 @@ export async function intercompanyAccountClasses(
 }
 
 /** The classes of an intercompany transaction's debit and credit accounts. */
-export type IntercompanyAccountClasses = {
+type IntercompanyAccountClasses = {
   debit: AccountClass;
   credit: AccountClass;
 };

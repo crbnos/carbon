@@ -52,6 +52,7 @@ import { customFieldValues } from "../shared/shared.models";
 import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
+  distinctIntercompanyAccounts,
   fixedAssetClassValidator,
   isRunJournalSource,
   journalLinesReadGate,
@@ -4536,10 +4537,10 @@ export const createIntercompanyTransaction = defineServiceFn({
       creditAccountId: z.string().min(1),
       postingDate: z.string().optional()
     })
-    .refine((input) => input.debitAccountId !== input.creditAccountId, {
-      path: ["creditAccountId"],
-      message: "Debit and credit account must be different"
-    }),
+    .refine(
+      distinctIntercompanyAccounts.check,
+      distinctIntercompanyAccounts.params
+    ),
   permission: { "accounting.intercompany": "Create" },
   async run(ctx, input) {
     // The date is checked before any record is read: a bad year is the

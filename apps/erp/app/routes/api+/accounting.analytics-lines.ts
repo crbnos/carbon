@@ -8,10 +8,8 @@ import type { PivotState } from "~/modules/accounting/accounting.models";
 import {
   analyticsReportKeys,
   analyticsReports,
-  journalLinesReadGate,
   pivotStateValidator
 } from "~/modules/accounting/accounting.models";
-import { getDimensionPivotLines } from "~/modules/accounting/accounting.service";
 
 /**
  * Fetcher endpoint for the analytics pivot drill-through drawer
@@ -32,9 +30,8 @@ import { getDimensionPivotLines } from "~/modules/accounting/accounting.service"
  * - colstart / colend    — period column bounds (period axis)
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "accounting.reporting": "View",
-    ...journalLinesReadGate
+  const { api } = await authorize(request, {
+    "accounting.reporting": "View"
   });
 
   const url = new URL(request.url);
@@ -75,9 +72,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const optional = (name: string) => searchParams.get(name) ?? undefined;
 
-  const lines = await getDimensionPivotLines(client, {
-    companyId,
-    companyGroupId,
+  const lines = await api.accounting.getDimensionPivotLines({
     report,
     scrapAccountIds,
     startDate,

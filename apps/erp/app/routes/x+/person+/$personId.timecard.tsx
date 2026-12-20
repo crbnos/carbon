@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { holdsGate, refusalReason, userActor } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -69,7 +68,6 @@ import {
   clockInValidator,
   clockOutValidator,
   deleteTimeCardEntryValidator,
-  timecardsViewGate,
   updateTimeCardEntryValidator
 } from "~/modules/people/people.models";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
@@ -107,13 +105,9 @@ function formatDay(dateStr: string, locale: string) {
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api, permissions, role } = await authorize(
-    request,
-    {
-      "people.employees": "View"
-    }
-  );
-  const canViewTimecards = holdsGate(permissions, timecardsViewGate, companyId);
+  const { client, companyId, api } = await authorize(request, {
+    "people.employees": "View"
+  });
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
@@ -132,17 +126,13 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const [entries, openEntry, companySettings, employeeShift] =
     await Promise.all([
-      canViewTimecards
-        ? api.people.getTimeCardEntries({
-            employeeId: personId,
-            companyId,
-            from,
-            to
-          })
-        : null,
-      canViewTimecards
-        ? api.people.getOpenClockEntry({ employeeId: personId })
-        : null,
+      api.people.getTimeCardEntries({
+        employeeId: personId,
+        companyId,
+        from,
+        to
+      }),
+      api.people.getOpenClockEntry({ employeeId: personId }),
       api.settings.getCompanySettings({}),
       client
         .from("employeeJob")
@@ -170,22 +160,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     saturday: boolean;
   } | null;
 
-  if (entries?.error || openEntry?.error) {
+  // Both reads share the Timecards gate, so a refused caller is told which pages it needs.
+  const needsAccess =
+    entries.error?.category === "forbidden"
+      ? (entries.error.reason ?? null)
+      : null;
+  if (!needsAccess && (entries.error || openEntry.error)) {
     throw new Error("Failed to load the time cards", {
-      cause: entries?.error ?? openEntry?.error
+      cause: entries.error ?? openEntry.error
     });
   }
 
   return {
-    needsAccess: canViewTimecards
-      ? null
-      : refusalReason(
-          timecardsViewGate,
-          userActor({ role, permissions }),
-          companyId
-        ),
-    entries: entries?.data ?? [],
-    openEntry: openEntry?.data ?? null,
+    needsAccess,
+    entries: entries.data ?? [],
+    openEntry: openEntry.data ?? null,
     weekOffset,
     weekStart,
     weekEnd,

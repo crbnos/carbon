@@ -1569,7 +1569,7 @@ export const salesReturnOrderNextStepValidator = z.object({
 export const returnLineEscalateGate = {
   "sales.returns": "Edit",
   "quality.issues": "Create"
-} as const;
+} as const satisfies PageGate;
 
 /**
  * A contract's invoices drafted or posted from the contract: confirming or
@@ -1607,14 +1607,13 @@ export const salesReturnSettableDispositions =
   );
 
 /** The picker's dispositions a line takes directly, without an Issue. */
-export const salesReturnDirectDispositions = [
+const salesReturnDirectDispositions = [
   "Pending",
   "Return to Customer",
   "Use As Is"
 ] as const satisfies readonly (typeof salesReturnDispositionType)[number][];
 
 export const salesReturnOrderDispositionValidator = z.object({
-  lineId: z.string().min(1),
   disposition: z.enum(salesReturnDirectDispositions, {
     error: "Disposition is required"
   })
