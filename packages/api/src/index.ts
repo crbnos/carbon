@@ -9,5 +9,5 @@
 // wrapper and OpenAPI converter live in `./schema`.
 
 export * from "./manifest-types";
-export * from "@carbon/database/rule-error";
+export * from "@carbon/errors/rule-error";
 export * from "./schema";

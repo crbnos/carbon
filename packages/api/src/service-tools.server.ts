@@ -13,7 +13,7 @@ import {
   refusal,
   type ServiceError,
   withFailureMessage
-} from "@carbon/database/refusal";
+} from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { failSpan, withSpan } from "@carbon/logger/span";
 import { engineRefusal, failedOnServer } from "./errors";

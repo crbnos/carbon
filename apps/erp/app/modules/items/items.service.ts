@@ -37,19 +37,19 @@ import {
 } from "@carbon/database/lifecycle";
 import { type DatabaseClient, Result } from "@carbon/database/postgrest";
 import { deleteUnusedPmiInspectionPlans } from "@carbon/database/quality";
-import {
-  ConflictRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError
-} from "@carbon/database/refusal";
 import { insertRows, many, maybeSingle, newIds } from "@carbon/database/rows";
 import {
   hasPendingApproval,
   pendingApprovalDocumentIds
 } from "@carbon/ee/approvals.server";
+import {
+  ConflictError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  type ServiceError
+} from "@carbon/errors";
 import {
   isUnsafeStoragePath,
   storage,
@@ -11919,7 +11919,7 @@ export async function syncMakeMethod(
 
       // Service-role client: a make method outside companyId is a 404.
       if (!topLevelMakeMethod.data) {
-        throw new NotFoundRefusal({ message: "Make method not found" });
+        throw new NotFoundError({ message: "Make method not found" });
       }
       const topLevelItemId = topLevelMakeMethod.data.itemId;
 
@@ -11955,7 +11955,7 @@ export async function syncMakeMethod(
       // anything is written (the Draft make method below).
       for (const itemId of existingItemIds) {
         if (!existingItemsByItemId.has(itemId as string)) {
-          throw new NotFoundRefusal({ message: "Item not found" });
+          throw new NotFoundError({ message: "Item not found" });
         }
       }
 
@@ -12039,7 +12039,7 @@ export async function syncMakeMethod(
       );
       if (topLevel.action === "skip") {
         // The sync writes nothing when the method it was given is refused.
-        throw new RuleRefusal({
+        throw new RuleError({
           message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: ${topLevel.reason}`
         });
       }
@@ -12189,7 +12189,7 @@ export async function syncMakeMethod(
               ).map((method) => [method.id, method.status])
             );
             if (lockedStatus.get(activeMakeMethodId) !== "Draft") {
-              throw new ConflictRefusal({
+              throw new ConflictError({
                 message: `${topLevelItem.data?.readableIdWithRevision ?? "This item"}: its make method version changed while the sync ran. Sync again.`
               });
             }
@@ -12630,12 +12630,12 @@ export function changeNoticeRefusal(
   fallback: string
 ) {
   if (error?.message === changeNoticeUpdatedElsewhere) {
-    return new ConflictRefusal({ message: error.message });
+    return new ConflictError({ message: error.message });
   }
   if (error?.code === SERVICE_RULE_ERROR_CODE) {
-    return new RuleRefusal({ message: error.message });
+    return new RuleError({ message: error.message });
   }
-  return new InternalFailure({ message: fallback, cause: error });
+  return new InternalError({ message: fallback, cause: error });
 }
 
 /**
@@ -12659,7 +12659,7 @@ export async function reorderMethodRows(
     )
     .eq("companyId", companyId);
   if (rows.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to update sort order",
       cause: rows.error
     });
@@ -12673,7 +12673,7 @@ export async function reorderMethodRows(
     others.length > 0 ||
     rows.data.length !== updates.length
   ) {
-    return new RuleRefusal({
+    return new RuleError({
       message: "The rows must belong to one make method"
     });
   }
@@ -12683,7 +12683,7 @@ export async function reorderMethodRows(
     id: makeMethodId,
     companyId
   });
-  if (!lock.ok) return new RuleRefusal({ message: lock.message });
+  if (!lock.ok) return new RuleError({ message: lock.message });
 
   await updateSortOrder(ctx.asSystem.pg, {
     table,
@@ -12744,7 +12744,7 @@ export async function jobCreationRefusal(
     { itemId: job.itemId, companyId: ctx.company.id }
   );
   if (unreleasedIssue) {
-    return new RuleRefusal({
+    return new RuleError({
       message: `${unreleasedIssue} A job cannot be made for it.`
     });
   }
@@ -12760,7 +12760,7 @@ export async function jobCreationRefusal(
       ...job,
       itemTrackingType: item.data?.itemTrackingType
     });
-    if (itemError) return new RuleRefusal({ message: itemError });
+    if (itemError) return new RuleError({ message: itemError });
   }
   return null;
 }
@@ -12776,7 +12776,7 @@ export async function saveMethodRefusal(ctx: ServiceContext, targetId: string) {
     id: targetId,
     companyId: ctx.company.id
   });
-  return lock.ok ? null : new RuleRefusal({ message: lock.message });
+  return lock.ok ? null : new RuleError({ message: lock.message });
 }
 
 // Demand projection

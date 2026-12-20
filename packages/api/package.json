@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@carbon/auth": "workspace:*",
+    "@carbon/errors": "workspace:*",
     "@carbon/logger": "workspace:*",
     "@carbon/utils": "workspace:*",
     "zod": "catalog:"

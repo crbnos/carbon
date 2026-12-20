@@ -23,13 +23,13 @@ import {
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
 import {
-  ConflictRefusal,
-  InternalFailure,
+  ConflictError,
+  InternalError,
   isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/database/refusal";
+  NotFoundError,
+  RuleError,
+  ValidationError
+} from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";
@@ -184,11 +184,11 @@ export const registerCustomerAsset = defineServiceFn({
     });
     if (registered.isErr()) {
       return registered.error instanceof service.CustomerAssetError
-        ? new RuleRefusal({
+        ? new RuleError({
             message: registered.error.message,
             cause: registered.error
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to register the customer asset",
             cause: registered.error
           });
@@ -227,7 +227,7 @@ export const updateCustomerAsset = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the asset",
         cause: update.error
       });
@@ -246,7 +246,7 @@ export const updateCustomerAssetNotes = defineServiceFn({
       ctx.asCaller.supabase,
       { id, notes, companyId: ctx.company.id, updatedBy: ctx.auditUserId }
     );
-    if (update.error) return new RuleRefusal({ message: update.error.message });
+    if (update.error) return new RuleError({ message: update.error.message });
     return { id };
   }
 });
@@ -314,7 +314,7 @@ export const getServiceJob = defineServiceFn({
       job.rentalAgreementLineId
     );
     if (line.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the job's rental agreement",
         cause: line.error
       });
@@ -552,7 +552,7 @@ export const createServiceJob = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (insert.error || !insert.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create the service job",
         cause: insert.error
       });
@@ -595,16 +595,16 @@ export const updateServiceJob = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (jobs.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the service jobs",
         cause: jobs.error
       });
     }
     if (jobs.data.length !== new Set(ids).size) {
-      return new NotFoundRefusal({ message: "Service job not found" });
+      return new NotFoundError({ message: "Service job not found" });
     }
     if (jobs.data.some((job) => isServiceJobLocked(job.status))) {
-      return new RuleRefusal({ message: service.SERVICE_JOB_LOCKED });
+      return new RuleError({ message: service.SERVICE_JOB_LOCKED });
     }
 
     const refused = await service.serviceJobFieldRefusal(
@@ -628,7 +628,7 @@ export const updateServiceJob = defineServiceFn({
             laborBillRate: values.laborBillRate ?? null
           }),
         catch: (cause) =>
-          new InternalFailure({
+          new InternalError({
             message: "Failed to update the bill rate",
             cause
           })
@@ -644,7 +644,7 @@ export const updateServiceJob = defineServiceFn({
       values
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the service job",
         cause: update.error
       });
@@ -675,7 +675,7 @@ export const setServiceJobStatus = defineServiceFn({
 
     const transition = SERVICE_JOB_STATUS_TRANSITIONS[action];
     if (!transition.from.includes(job.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `A job that is ${job.status} cannot ${action}`
       });
     }
@@ -695,13 +695,13 @@ export const setServiceJobStatus = defineServiceFn({
           .eq("lineType", "Part")
       ]);
       if (time.error || parts.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the job's time and parts",
           cause: time.error ?? parts.error
         });
       }
       if ((time.count ?? 0) > 0 || (parts.count ?? 0) > 0) {
-        return new RuleRefusal({
+        return new RuleError({
           message:
             "A job with time entries or issued parts cannot be cancelled. Remove them first."
         });
@@ -721,13 +721,13 @@ export const setServiceJobStatus = defineServiceFn({
       .in("status", serviceJobStatus.from(transition.to, transition.from))
       .select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the job status",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The job's status changed. Reload it."
       });
     }
@@ -856,7 +856,7 @@ export const upsertServiceJobEstimateLine = defineServiceFn({
     const job = await service.editableServiceJob(ctx, line.serviceJobId);
     if (isServiceError(job)) return job;
     if (job.estimateStatus === "Sent" || job.estimateStatus === "Accepted") {
-      return new RuleRefusal({
+      return new RuleError({
         message: `The estimate is ${job.estimateStatus}. Its lines cannot change.`
       });
     }
@@ -867,12 +867,12 @@ export const upsertServiceJobEstimateLine = defineServiceFn({
       });
       if (refused) return refused;
       if (line.unitPrice === undefined) {
-        return new ValidationRefusal({ message: "Unit price is required" });
+        return new ValidationError({ message: "Unit price is required" });
       }
       unitPrice = line.unitPrice;
     } else {
       if (job.laborBillRate === null) {
-        return new RuleRefusal({ message: "Set the job's bill rate first." });
+        return new RuleError({ message: "Set the job's bill rate first." });
       }
       unitPrice = job.laborBillRate;
     }
@@ -910,7 +910,7 @@ export const deleteServiceJobEstimateLine = defineServiceFn({
     const job = await service.editableServiceJob(ctx, serviceJobId);
     if (isServiceError(job)) return job;
     if (job.estimateStatus === "Sent" || job.estimateStatus === "Accepted") {
-      return new RuleRefusal({
+      return new RuleError({
         message: `The estimate is ${job.estimateStatus}. Its lines cannot change.`
       });
     }
@@ -950,29 +950,29 @@ export const sendServiceJobEstimate = defineServiceFn({
       if (noEmail) return noEmail;
     }
     if (notification === "Email" && !customerContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Customer contact is required for email"
       });
     }
     const job = await service.editableServiceJob(ctx, jobId);
     if (isServiceError(job)) return job;
     if (job.coverage !== "Billable") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a Billable job has an estimate"
       });
     }
     if (job.estimateStatus === "Accepted") {
-      return new RuleRefusal({ message: "The estimate was already accepted" });
+      return new RuleError({ message: "The estimate was already accepted" });
     }
     // A job's first estimate has no status yet: it is a Draft.
     const estimate = job.estimateStatus ?? "Draft";
     if (!serviceJobEstimateStatus.can(estimate, "Sent")) {
-      return new RuleRefusal({
+      return new RuleError({
         message: serviceJobEstimateStatus.refusal(estimate, "Sent")
       });
     }
     if (!serviceJobStatus.can(job.status, "Awaiting Approval")) {
-      return new RuleRefusal({
+      return new RuleError({
         message: serviceJobStatus.refusal(job.status, "Awaiting Approval")
       });
     }
@@ -983,13 +983,13 @@ export const sendServiceJobEstimate = defineServiceFn({
       .eq("serviceJobId", jobId)
       .eq("companyId", ctx.company.id);
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the estimate",
         cause: lines.error
       });
     }
     if (!lines.count) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Add a line to the estimate before sending it"
       });
     }
@@ -1014,7 +1014,7 @@ export const sendServiceJobEstimate = defineServiceFn({
     }
     const rendered = render.isOk() ? render.value : null;
     if (!rendered) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to generate the estimate PDF"
       });
     }
@@ -1048,13 +1048,13 @@ export const sendServiceJobEstimate = defineServiceFn({
         : sending.eq("estimateStatus", job.estimateStatus)
     ).select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to send the estimate",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The job's status changed. Reload it."
       });
     }
@@ -1119,7 +1119,7 @@ export const reopenServiceJobEstimate = defineServiceFn({
       job.estimateStatus !== "Accepted" &&
       job.estimateStatus !== "Declined"
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a sent or answered estimate is reopened"
       });
     }
@@ -1148,13 +1148,13 @@ export const reopenServiceJobEstimate = defineServiceFn({
       )
       .select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to reopen the estimate",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({ message: "The job changed. Reload it." });
+      return new ConflictError({ message: "The job changed. Reload it." });
     }
     return { id: jobId };
   }
@@ -1182,13 +1182,13 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
     const job = await service.editableServiceJob(ctx, jobId);
     if (isServiceError(job)) return job;
     if (job.estimateStatus !== "Sent") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Send the estimate before recording a response"
       });
     }
     const status = response === "Accepted" ? "In Progress" : "Open";
     if (!serviceJobStatus.can(job.status, status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: serviceJobStatus.refusal(job.status, status)
       });
     }
@@ -1201,7 +1201,7 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
         .eq("serviceJobId", jobId)
         .eq("companyId", ctx.company.id);
       if (lines.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the estimate",
           cause: lines.error
         });
@@ -1232,13 +1232,13 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
       .in("estimateStatus", serviceJobEstimateStatus.from(response, ["Sent"]))
       .select("id");
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to record the response",
         cause: update.error
       });
     }
     if (update.data.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The estimate changed. Reload it."
       });
     }
@@ -1364,7 +1364,7 @@ export const stopServiceJobClock = defineServiceFn({
           updatedBy: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to stop the clock", cause })
+        new InternalError({ message: "Failed to stop the clock", cause })
     });
     if (stopping.isErr()) return stopping.error;
     const stopped = stopping.value;
@@ -1474,7 +1474,7 @@ export const upsertServiceJobCharge = defineServiceFn({
           }
     );
     if (service.isChargeCostLinkTaken(upsert.error)) {
-      return new RuleRefusal({ message: service.CHARGE_COST_LINE_TAKEN });
+      return new RuleError({ message: service.CHARGE_COST_LINE_TAKEN });
     }
     return unwrap(ctx, upsert);
   }
@@ -1584,7 +1584,7 @@ export const issueServiceJobPart = defineServiceFn({
       ? children.reduce((sum, child) => sum + child.quantity, 0)
       : (quantity ?? 0);
     if (total <= 0) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Quantity must be greater than 0"
       });
     }
@@ -1649,12 +1649,12 @@ export const unissueServiceJobPart = defineServiceFn({
       .eq("lineType", "Part")
       .maybeSingle();
     if (item.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to remove the part",
         cause: item.error
       });
     }
-    if (!item.data) return new NotFoundRefusal({ message: "Part not found" });
+    if (!item.data) return new NotFoundError({ message: "Part not found" });
 
     const returned = await invokePosting(
       ctx,
@@ -1708,7 +1708,7 @@ export const upsertServiceJobAssignment = defineServiceFn({
           }
     );
     if (classify(upsert.error)?.kind === "duplicate") {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "The job is already scheduled for this technician on this day"
       });
     }
@@ -1738,13 +1738,13 @@ export const moveServiceJobAssignment = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (assignment.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the assignment",
         cause: assignment.error
       });
     }
     if (!assignment.data)
-      return new NotFoundRefusal({ message: "Assignment not found" });
+      return new NotFoundError({ message: "Assignment not found" });
 
     const job = await service.editableServiceJob(
       ctx,
@@ -1784,13 +1784,13 @@ export const deleteServiceJobAssignment = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (assignment.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the assignment",
         cause: assignment.error
       });
     }
     if (!assignment.data)
-      return new NotFoundRefusal({ message: "Assignment not found" });
+      return new NotFoundError({ message: "Assignment not found" });
 
     const job = await service.editableServiceJob(
       ctx,

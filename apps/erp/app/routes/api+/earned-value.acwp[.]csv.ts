@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { buildAcwpExport } from "@carbon/ee/project-control.server";
+import { EntitlementError } from "@carbon/errors";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";

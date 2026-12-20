@@ -24,17 +24,6 @@ import {
 import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
 import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  refusal,
-  ValidationRefusal,
-  withFailureMessage
-} from "@carbon/database/refusal";
-import {
   convertUnitPrice,
   supplierPartCurrency
 } from "@carbon/database/supplier-part-price";
@@ -53,6 +42,17 @@ import {
   decideApprovalRequest,
   openApprovalRequests
 } from "@carbon/ee/approvals/document.server";
+import {
+  ConflictError,
+  ForbiddenError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  refusal,
+  ValidationError,
+  withFailureMessage
+} from "@carbon/errors";
 import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
@@ -246,7 +246,7 @@ export const createPurchasingRfq = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert RFQ",
         cause: created.error
       });
@@ -260,7 +260,7 @@ export const createPurchasingRfq = defineServiceFn({
       ctx.auditUserId
     );
     if (suppliers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to assign suppliers",
         cause: suppliers.error
       });
@@ -307,7 +307,7 @@ export const updatePurchasingRfqs = defineServiceFn({
     const statuses = await service.statusesOf(ctx, "purchasingRfq", input.ids);
     if (isServiceError(statuses)) return statuses;
     if (statuses.some(isRfqLocked)) {
-      return new RuleRefusal({ message: "Cannot modify a locked RFQ." });
+      return new RuleError({ message: "Cannot modify a locked RFQ." });
     }
 
     if (input.field === "supplierIds") {
@@ -317,7 +317,7 @@ export const updatePurchasingRfqs = defineServiceFn({
         .in("purchasingRfqId", input.ids)
         .eq("companyId", companyId);
       if (removed.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to update suppliers",
           cause: removed.error
         });
@@ -334,7 +334,7 @@ export const updatePurchasingRfqs = defineServiceFn({
         )
       );
       if (added.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to update suppliers",
           cause: added.error
         });
@@ -343,7 +343,7 @@ export const updatePurchasingRfqs = defineServiceFn({
     }
 
     if (input.field === "rfqDate" && !input.value) {
-      return new ValidationRefusal({ message: "RFQ date is required" });
+      return new ValidationError({ message: "RFQ date is required" });
     }
     const patch: Database["public"]["Tables"]["purchasingRfq"]["Update"] =
       patchOf(input.field, input.value || null);
@@ -357,7 +357,7 @@ export const updatePurchasingRfqs = defineServiceFn({
       .in("id", input.ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the RFQ",
         cause: update.error
       });
@@ -388,7 +388,7 @@ export const cancelPurchasingRfq = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to cancel RFQ",
         cause: update.error
       });
@@ -499,18 +499,18 @@ export const finalizePurchasingRfqAndNotify = defineServiceFn({
       service.getPurchasingRFQLines(client, rfqId)
     ]);
     if (rfq.error)
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load RFQ",
         cause: rfq.error
       });
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load RFQ lines",
         cause: lines.error
       });
     }
     if ((lines.data ?? []).length === 0) {
-      return new RuleRefusal({ message: "No line items found for this RFQ" });
+      return new RuleError({ message: "No line items found for this RFQ" });
     }
 
     const [company, user, sharedFiles] = await Promise.all([
@@ -673,7 +673,7 @@ export const updateSupplierQuotes = defineServiceFn({
     const statuses = await service.statusesOf(ctx, "supplierQuote", ids);
     if (isServiceError(statuses)) return statuses;
     if (statuses.some(isSupplierQuoteLocked)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a locked supplier quote. Reopen it first."
       });
     }
@@ -712,7 +712,7 @@ export const updateSupplierQuotes = defineServiceFn({
           catch: (error) => error
         });
         if (parsed.isErr()) {
-          return new ValidationRefusal({ message: "Invalid expiration date" });
+          return new ValidationError({ message: "Invalid expiration date" });
         }
         expirationDate = parsed.value;
       }
@@ -727,7 +727,7 @@ export const updateSupplierQuotes = defineServiceFn({
         expirationDate: expirationDate ? expirationDate.toString() : null
       };
     } else if (field === "quotedDate" && !value) {
-      return new ValidationRefusal({ message: "Quoted date is required" });
+      return new ValidationError({ message: "Quoted date is required" });
     } else {
       patch = patchOf(field, value ? value : null);
     }
@@ -735,7 +735,7 @@ export const updateSupplierQuotes = defineServiceFn({
     if (patch.currencyCode) {
       const rate = await getExchangeRate(client, companyId, patch.currencyCode);
       if (rate.error) {
-        return new RuleRefusal({
+        return new RuleError({
           message: rate.error.message,
           cause: rate.error
         });
@@ -745,7 +745,7 @@ export const updateSupplierQuotes = defineServiceFn({
 
     const update = await write(patch);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the quote",
         cause: update.error
       });
@@ -779,7 +779,7 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
 
     const quote = await service.getSupplierQuote(client, supplierQuoteId);
     if (quote.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get supplier quote",
         cause: quote.error
       });
@@ -792,7 +792,7 @@ export const finalizeSupplierQuoteWithLink = defineServiceFn({
       kind: "supplier",
       id: quote.data.supplierId
     });
-    if (contactRule) return new RuleRefusal({ message: contactRule });
+    if (contactRule) return new RuleError({ message: contactRule });
 
     const link = await service.supplierQuoteLink(ctx, {
       ...quote.data,
@@ -862,7 +862,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
     if (owned) return owned;
 
     if (notification === "Email" && !supplierContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Supplier contact is required for email"
       });
     }
@@ -876,7 +876,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
         companyId
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "The supplier contact has no email address. Pick another contact, or send without email."
       });
@@ -884,7 +884,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
     const quote = await service.getSupplierQuote(client, supplierQuoteId);
     if (quote.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get supplier quote",
         cause: quote.error
       });
@@ -898,7 +898,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
     const lines = await service.getSupplierQuoteLines(client, supplierQuoteId);
     if (lines.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load supplier quote lines",
         cause: lines.error
       });
@@ -922,7 +922,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       partFiles ? sharedFiles.map((file) => file.path) : undefined
     );
     if (send.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to send supplier quote",
         cause: send.error
       });
@@ -930,7 +930,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
 
     if (notification !== "Email") return { supplierQuoteId };
     if (!supplierContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Supplier contact is required for email"
       });
     }
@@ -941,7 +941,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
       getUser(client, userId)
     ]);
     if (!company.data || !contact.data?.contact || !user.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to send email",
         cause: company.error ?? contact.error ?? user.error
       });
@@ -995,7 +995,7 @@ export const sendSupplierQuoteToSupplier = defineServiceFn({
           companyId
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to send email", cause })
+        new InternalError({ message: "Failed to send email", cause })
     });
     if (sent.isErr()) return sent.error;
     return { supplierQuoteId };
@@ -1063,13 +1063,13 @@ export const submitDigitalSupplierQuote = defineServiceFn({
         .eq("companyId", companyId)
         .in("id", lineIds);
       if (owned.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the quote lines",
           cause: owned.error
         });
       }
       if (owned.data.length !== lineIds.length) {
-        return new ValidationRefusal({
+        return new ValidationError({
           message: "Invalid selected lines data"
         });
       }
@@ -1085,7 +1085,7 @@ export const submitDigitalSupplierQuote = defineServiceFn({
             .in("supplierQuoteLineId", lineIds)
         : { data: [], error: null };
     if (existing.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to save quote prices",
         cause: existing.error
       });
@@ -1118,7 +1118,7 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       }))
     });
     if (taxes.error !== null)
-      return new ValidationRefusal({ message: taxes.error });
+      return new ValidationError({ message: taxes.error });
 
     const now = datetime.timestamp();
     const userId = quote.createdBy;
@@ -1149,7 +1149,7 @@ export const submitDigitalSupplierQuote = defineServiceFn({
     // ponytail: one write per price, as the page always did; batch if quotes grow large.
     const failed = (await Promise.all(writes)).find((write) => write.error);
     if (failed?.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to save quote prices",
         cause: failed.error
       });
@@ -1172,13 +1172,13 @@ export const submitDigitalSupplierQuote = defineServiceFn({
       .in("status", supplierQuoteStatus.from("Active"))
       .select("id");
     if (submitted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to submit the quote",
         cause: submitted.error
       });
     }
     if (submitted.data.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: supplierQuoteStatus.refusal(quote.status, "Active")
       });
     }
@@ -1249,13 +1249,13 @@ export const declineDigitalSupplierQuote = defineServiceFn({
       .in("status", supplierQuoteStatus.from("Declined"))
       .select("id");
     if (declined.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to decline the quote",
         cause: declined.error
       });
     }
     if (declined.data.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: supplierQuoteStatus.refusal(quote.status, "Declined")
       });
     }
@@ -1292,7 +1292,7 @@ export const updateDigitalSupplierQuoteLineNotes = defineServiceFn({
         .select("id")
     );
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update notes",
         cause: updated.error
       });
@@ -1330,13 +1330,13 @@ export const requestSupplierApproval = defineServiceFn({
       userId
     });
     if (opened.status === "not-required") {
-      return new RuleRefusal({ message: "Suppliers do not require approval" });
+      return new RuleError({ message: "Suppliers do not require approval" });
     }
     if (opened.status !== "opened") {
-      return new InternalFailure({ message: "Failed to submit for approval" });
+      return new InternalError({ message: "Failed to submit for approval" });
     }
     if (opened.requested.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "An approval request already exists for this supplier"
       });
     }
@@ -1355,7 +1355,7 @@ export const requestSupplierApproval = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message:
           "The approval request is open, but the supplier could not be set Pending",
         cause: update.error
@@ -1408,7 +1408,7 @@ export const deactivateSupplier = defineServiceFn({
       ctx.auditUserId
     );
     if (!canApprove) {
-      return new ForbiddenRefusal({
+      return new ForbiddenError({
         message: "You do not have permission to deactivate this supplier"
       });
     }
@@ -1427,7 +1427,7 @@ export const deactivateSupplier = defineServiceFn({
         .select("id")
     );
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to deactivate the supplier",
         cause: update.error
       });
@@ -1542,7 +1542,7 @@ export const updateReturnOrders = defineServiceFn({
     const statuses = await service.statusesOf(ctx, "purchaseReturnOrder", ids);
     if (isServiceError(statuses)) return statuses;
     if (statuses.some(isPurchaseReturnOrderLocked)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a completed or cancelled return order."
       });
     }
@@ -1560,7 +1560,7 @@ export const updateReturnOrders = defineServiceFn({
         if (currencyCode) {
           const rate = await getExchangeRate(client, companyId, currencyCode);
           if (rate.error)
-            return new RuleRefusal({
+            return new RuleError({
               message: rate.error.message,
               cause: rate.error
             });
@@ -1571,15 +1571,15 @@ export const updateReturnOrders = defineServiceFn({
       // Missing rate = refusal, never a stale rate or 1.
       const rate = await getExchangeRate(client, companyId, value);
       if (rate.error)
-        return new RuleRefusal({
+        return new RuleError({
           message: rate.error.message,
           cause: rate.error
         });
       patch = { currencyCode: value, exchangeRate: rate.data };
     } else if (field === "currencyCode") {
-      return new ValidationRefusal({ message: "Currency is required" });
+      return new ValidationError({ message: "Currency is required" });
     } else if (field === "orderDate" && !value) {
-      return new ValidationRefusal({ message: "Order date is required" });
+      return new ValidationError({ message: "Order date is required" });
     } else {
       patch = patchOf(field, value ? value : null);
     }
@@ -1594,7 +1594,7 @@ export const updateReturnOrders = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the return order",
         cause: update.error
       });
@@ -1695,12 +1695,12 @@ export const addReturnOrderLine = defineServiceFn({
 
     const order = await service.getPurchaseReturnOrder(client, orderId);
     if (isPurchaseReturnOrderLocked(order.data?.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot add lines to a completed or cancelled return order."
       });
     }
     if (order.data?.status !== "Draft") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Lines can only be added while the return order is Draft"
       });
     }
@@ -1711,7 +1711,7 @@ export const addReturnOrderLine = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create return order line",
         cause: created.error
       });
@@ -1772,7 +1772,7 @@ export const addReturnOrderLine = defineServiceFn({
         userId
       );
       if (set.error) {
-        return new InternalFailure({
+        return new InternalError({
           message:
             "The line was added, but its tracked entities could not be set",
           cause: set.error
@@ -1808,7 +1808,7 @@ export const updateReturnOrderLine = defineServiceFn({
 
     const order = await service.getPurchaseReturnOrder(client, orderId);
     if (isPurchaseReturnOrderLocked(order.data?.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a completed or cancelled return order."
       });
     }
@@ -1822,7 +1822,7 @@ export const updateReturnOrderLine = defineServiceFn({
       .eq("companyId", companyId)
       .single();
     if (existing.error || existing.data.purchaseReturnOrderId !== orderId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This line does not belong to this return order"
       });
     }
@@ -1830,7 +1830,7 @@ export const updateReturnOrderLine = defineServiceFn({
     if (order.data?.status !== "Draft") {
       const locked = lockedReturnLineField(line, existing.data);
       if (locked) {
-        return new RuleRefusal({
+        return new RuleError({
           message: `${locked} is locked after confirmation`
         });
       }
@@ -1842,7 +1842,7 @@ export const updateReturnOrderLine = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update return order line",
         cause: update.error
       });
@@ -1856,7 +1856,7 @@ export const updateReturnOrderLine = defineServiceFn({
       ctx.auditUserId
     );
     if (set.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to set tracked entities",
         cause: set.error
       });
@@ -2125,7 +2125,7 @@ export const updatePurchaseOrders = defineServiceFn({
         const refusal = statuses
           .map(purchaseOrderPromisedDateRefusal)
           .find((message) => message !== null);
-        if (refusal) return new RuleRefusal({ message: refusal });
+        if (refusal) return new RuleError({ message: refusal });
       } else if (field !== "deliveryDate") {
         const statuses = await service.statusesOf(ctx, "purchaseOrder", ids);
         if (isServiceError(statuses)) return statuses;
@@ -2137,11 +2137,11 @@ export const updatePurchaseOrders = defineServiceFn({
             })
           )
           .find((message) => message !== null);
-        if (refusal) return new RuleRefusal({ message: refusal });
+        if (refusal) return new RuleError({ message: refusal });
       }
 
       const failed = (error: unknown) =>
-        new InternalFailure({
+        new InternalError({
           message: "Failed to update the purchase order",
           cause: error
         });
@@ -2195,7 +2195,7 @@ export const updatePurchaseOrders = defineServiceFn({
           if (currencyCode) {
             const rate = await getExchangeRate(client, companyId, currencyCode);
             if (rate.error)
-              return new RuleRefusal({
+              return new RuleError({
                 message: rate.error.message,
                 cause: rate.error
               });
@@ -2205,7 +2205,7 @@ export const updatePurchaseOrders = defineServiceFn({
       } else if (field === "currencyCode" && value) {
         const rate = await getExchangeRate(client, companyId, value);
         if (rate.error)
-          return new RuleRefusal({
+          return new RuleError({
             message: rate.error.message,
             cause: rate.error
           });
@@ -2213,7 +2213,7 @@ export const updatePurchaseOrders = defineServiceFn({
       } else if (field === "exchangeRate") {
         const exchangeRate = value?.trim() ? Number(value) : null;
         if (exchangeRate !== null && !Number.isFinite(exchangeRate)) {
-          return new ValidationRefusal({
+          return new ValidationError({
             message: "Exchange rate must be a number"
           });
         }
@@ -2321,10 +2321,10 @@ export const updatePurchaseOrderLineDate = defineServiceFn({
       .where("purchaseOrderLine.companyId", "=", companyId)
       .executeTakeFirst();
     if (!line)
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
 
     const refusal = purchaseOrderLineDateRefusal(field, line);
-    if (refusal) return new RuleRefusal({ message: refusal });
+    if (refusal) return new RuleError({ message: refusal });
 
     await db
       .updateTable("purchaseOrderLine")
@@ -2407,7 +2407,7 @@ export const updatePurchaseOrderDelivery = defineServiceFn({
       });
       if (saved.isErr()) {
         return saved.error.category === "internal"
-          ? new InternalFailure({
+          ? new InternalError({
               message: "Failed to update purchase order delivery",
               cause: saved.error.cause
             })
@@ -2450,7 +2450,7 @@ export const deletePurchaseOrders = defineServiceFn({
         .order("id")
     );
     if (orders.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase orders",
         cause: orders.error
       });
@@ -2474,7 +2474,7 @@ export const deletePurchaseOrders = defineServiceFn({
           )
         : null;
     if (pending?.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the approval requests",
         cause: pending.error
       });
@@ -2506,9 +2506,9 @@ export const deletePurchaseOrders = defineServiceFn({
 
     if (deletable.length === 0) {
       if (!refused)
-        return new NotFoundRefusal({ message: "Purchase order not found" });
+        return new NotFoundError({ message: "Purchase order not found" });
       if (refused.refusal === "status") {
-        return new RuleRefusal({
+        return new RuleError({
           message: `Cannot delete purchase order with status "${refused.status ?? "unknown"}". Only Draft, Planned, or Needs Approval (if you're the requester) purchase orders can be deleted.`
         });
       }
@@ -2521,7 +2521,7 @@ export const deletePurchaseOrders = defineServiceFn({
         },
         userId
       );
-      return new ForbiddenRefusal({
+      return new ForbiddenError({
         message: isApprover
           ? "Please reject the approval request instead of deleting"
           : "You do not have permission to delete this purchase order"
@@ -2567,7 +2567,7 @@ export const deletePurchaseOrders = defineServiceFn({
     });
     if (removed.isErr()) {
       return removed.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to delete purchase orders",
             cause: removed.error.cause
           })
@@ -2622,19 +2622,19 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       userId
     );
     if (!isAdmin)
-      return new ForbiddenRefusal({ message: NOT_ADMIN_FORCE_DELETE });
+      return new ForbiddenError({ message: NOT_ADMIN_FORCE_DELETE });
     const notified = forceDeleteNotifiedApproverIds(
       approverIds,
       userId,
       approverId
     );
     if (!notified) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE
       });
     }
     if (notified.length === 0) {
-      return new RuleRefusal({ message: FORCE_DELETE_NO_APPROVER_MESSAGE });
+      return new RuleError({ message: FORCE_DELETE_NO_APPROVER_MESSAGE });
     }
 
     const order = await db
@@ -2644,12 +2644,12 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!order)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
 
     if (
       !isPurchaseOrderForceDeleteConfirmed(confirmation, order.purchaseOrderId)
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: `Type ${order.purchaseOrderId} to confirm the force delete`
       });
     }
@@ -2660,7 +2660,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
         purchaseOrderId
       })
     );
-    if (blocked) return new RuleRefusal({ message: blocked });
+    if (blocked) return new RuleError({ message: blocked });
 
     // What approving would refuse anyway, refused now.
     const receipts = await service.getPurchaseOrderForceDeleteReceipts(db, {
@@ -2674,7 +2674,7 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
         receipts
       }
     );
-    if (receiptRefusal) return new RuleRefusal({ message: receiptRefusal });
+    if (receiptRefusal) return new RuleError({ message: receiptRefusal });
 
     const opened = await ctx.transaction(async (tx) => {
       const request = await tx.asSystem.pg
@@ -2705,17 +2705,17 @@ export const requestPurchaseOrderForceDelete = defineServiceFn({
     });
     if (opened.isErr()) {
       return classify(opened.error.cause)?.kind === "duplicate"
-        ? new ConflictRefusal({
+        ? new ConflictError({
             message:
               "A force delete of this purchase order is already waiting for approval"
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to request the force delete",
             cause: opened.error.cause
           });
     }
     if (!opened.value) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to request the force delete"
       });
     }
@@ -2806,7 +2806,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         }
       );
     if (!isAdmin)
-      return new ForbiddenRefusal({ message: NOT_ADMIN_FORCE_DELETE });
+      return new ForbiddenError({ message: NOT_ADMIN_FORCE_DELETE });
 
     // Step 1 (approve): void the receipts, each in its own posting. Checked
     // first, so a caller who may not decide this request voids nothing; the
@@ -2842,7 +2842,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           .executeTakeFirst();
       const pending = await readPending();
       if (!pending) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
@@ -2853,14 +2853,14 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         userId,
         approverIds
       });
-      if (refusal) return new RuleRefusal({ message: refusal });
+      if (refusal) return new RuleError({ message: refusal });
       const claimed = await service.claimPurchaseOrderForceDeleteRequest(
         system,
         { companyId, requestId, userId }
       );
       if (!claimed) {
         const current = (await readPending()) ?? pending;
-        return new RuleRefusal({
+        return new RuleError({
           message:
             purchaseOrderForceDeleteApprovalRefusal({
               status: current.status,
@@ -2898,10 +2898,10 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
               }
               await release();
               return voided.error.status < 500
-                ? new RuleRefusal({
+                ? new RuleError({
                     message: `${receipt.readableId} could not be reversed: ${voided.error.message}`
                   })
-                : new InternalFailure({
+                : new InternalError({
                     message: `Failed to reverse ${receipt.readableId}`,
                     cause: voided.error
                   });
@@ -2943,13 +2943,13 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!request) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
       if (decision === "approve") {
         if (request.status !== "Approving" || request.decidedBy !== userId) {
-          return new ConflictRefusal({
+          return new ConflictError({
             message:
               "This force delete request is no longer being approved by you"
           });
@@ -2962,7 +2962,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           userId,
           approverIds
         });
-        if (refusal) return new RuleRefusal({ message: refusal });
+        if (refusal) return new RuleError({ message: refusal });
       }
 
       const approval = await db
@@ -2975,7 +2975,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!approval) {
-        return new ConflictRefusal({
+        return new ConflictError({
           message: "This force delete request is no longer waiting for approval"
         });
       }
@@ -2994,7 +2994,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
               .executeTakeFirst()
           : undefined;
         if (!purchaseOrderId || !order) {
-          return new ConflictRefusal({
+          return new ConflictError({
             message: "This purchase order no longer exists"
           });
         }
@@ -3017,7 +3017,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           afterVoid: true
         });
         if (reversible.refusal !== null) {
-          return new RuleRefusal({ message: reversible.refusal });
+          return new RuleError({ message: reversible.refusal });
         }
         const plan = reversible.plan;
         const adjusted = await Result.tryPromise({
@@ -3042,9 +3042,9 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             isServiceError(adjusted.error) &&
             adjusted.error.category === "validation"
           ) {
-            return new RuleRefusal({ message: adjusted.error.message });
+            return new RuleError({ message: adjusted.error.message });
           }
-          return new InternalFailure({
+          return new InternalError({
             message: "Cannot force delete",
             cause: adjusted.error
           });
@@ -3069,7 +3069,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
             purchaseOrderId
           })
         );
-        if (blocked) return new RuleRefusal({ message: blocked });
+        if (blocked) return new RuleError({ message: blocked });
       }
 
       await db
@@ -3186,7 +3186,7 @@ export const cancelPurchaseOrderForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!request) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
@@ -3284,13 +3284,13 @@ export const reopenPurchaseOrder = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (current.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order",
         cause: current.error
       });
     }
     if (!current.data)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     const currentStatus = current.data.status;
 
     // Checked BEFORE the approvals are cancelled below: a request about to
@@ -3303,7 +3303,7 @@ export const reopenPurchaseOrder = defineServiceFn({
         orderDate: current.data.orderDate
       })
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a released purchase order can be revised"
       });
     }
@@ -3323,7 +3323,7 @@ export const reopenPurchaseOrder = defineServiceFn({
         .limit(1)
         .maybeSingle();
       if (latest.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the approval requests",
           cause: latest.error
         });
@@ -3343,7 +3343,7 @@ export const reopenPurchaseOrder = defineServiceFn({
           userId
         ))
       ) {
-        return new ForbiddenRefusal({
+        return new ForbiddenError({
           message: "You do not have permission to reopen this purchase order"
         });
       }
@@ -3366,7 +3366,7 @@ export const reopenPurchaseOrder = defineServiceFn({
           updatedBy: userId
         });
         return rows === 0
-          ? new RuleRefusal({
+          ? new RuleError({
               message: purchaseOrderStatus.refusal(currentStatus, status)
             })
           : false;
@@ -3378,14 +3378,14 @@ export const reopenPurchaseOrder = defineServiceFn({
         status
       });
       return rows === 0
-        ? new ConflictRefusal({
+        ? new ConflictError({
             message: "Only a released purchase order can be revised"
           })
         : true;
     });
     if (reopened.isErr()) {
       return reopened.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: createRevision
               ? "Failed to create revision"
               : "Failed to update purchasing order status",
@@ -3446,7 +3446,7 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
         updatedBy: ctx.auditUserId
       });
       if (rows === 0) {
-        return new RuleRefusal({
+        return new RuleError({
           message: purchaseOrderStatus.refusal(null, "Closed")
         });
       }
@@ -3454,7 +3454,7 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
     });
     if (closed.isErr()) {
       return closed.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to update purchasing order status",
             cause: closed.error.cause
           })
@@ -3536,13 +3536,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       purchaseOrderId
     );
     if (purchaseOrder.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get purchase order",
         cause: purchaseOrder.error
       });
     }
     if (purchaseOrder.data.companyId !== companyId) {
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     }
 
     const line = await ctx.asSystem.pg
@@ -3553,14 +3553,14 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       .limit(1)
       .executeTakeFirst();
     if (!line) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Add at least one line before you finalize this purchase order."
       });
     }
 
     if (notification === "Email" && !supplierContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Supplier contact is required for email"
       });
     }
@@ -3574,7 +3574,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         companyId
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "The supplier contact has no email address. Pick another contact, or send without email."
       });
@@ -3585,13 +3585,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       companyId,
       { kind: "supplier", id: purchaseOrder.data.supplierId }
     );
-    if (contactRule) return new RuleRefusal({ message: contactRule });
+    if (contactRule) return new RuleError({ message: contactRule });
 
     const promisedDateRule = await service.requiredPromisedDateRefusal(
       ctx,
       purchaseOrderId
     );
-    if (promisedDateRule) return new RuleRefusal({ message: promisedDateRule });
+    if (promisedDateRule) return new RuleError({ message: promisedDateRule });
 
     if (
       purchaseOrder.data.supplierId &&
@@ -3602,7 +3602,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
         purchaseOrder.data.supplierId
       );
       if (supplier.data?.status !== "Active") {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Cannot finalize: supplier is not approved (Active)"
         });
       }
@@ -3676,7 +3676,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       }
     );
     if (budget.status === "block")
-      return new RuleRefusal({ message: budget.message });
+      return new RuleError({ message: budget.message });
     const budgetWarning = budget.status === "warn" ? budget.message : null;
 
     // The PDF, the email and the prices wait for the approval. The order is
@@ -3698,13 +3698,13 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       if (submitted.isErr()) {
         const { category, cause } = submitted.error;
         if (category === "validation") {
-          return new RuleRefusal({
+          return new RuleError({
             message: submitted.error.message,
             cause: submitted.error
           });
         }
         return category === "internal"
-          ? new InternalFailure({
+          ? new InternalError({
               message: "Failed to submit the purchase order for approval",
               cause
             })
@@ -3757,11 +3757,11 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
     if (finalize.error) {
       return isServiceError(finalize.error) &&
         finalize.error.category === "validation"
-        ? new RuleRefusal({
+        ? new RuleError({
             message: finalize.error.message,
             cause: finalize.error
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to finalize purchase order",
             cause: finalize.error
           });
@@ -3822,7 +3822,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
               ? pdf.size + defaults.reduce((sum, r) => sum + (r.size ?? 0), 0)
               : 0;
             if (totalKb > PO_EMAIL_ATTACHMENT_LIMIT_MB * 1024) {
-              return new RuleRefusal({
+              return new RuleError({
                 message: `Total attachments exceed ${PO_EMAIL_ATTACHMENT_LIMIT_MB} MB limit`
               });
             }
@@ -3842,7 +3842,7 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
           return null;
         },
         catch: (cause) =>
-          new InternalFailure({ message: "Failed to send email", cause })
+          new InternalError({ message: "Failed to send email", cause })
       });
       if (sent.isErr()) return sent.error;
       if (sent.value) return sent.value;
@@ -3899,7 +3899,7 @@ export const decidePurchaseOrderApproval = defineServiceFn({
       request.data.id !== input.approvalRequestId ||
       request.data.companyId !== ctx.company.id
     ) {
-      return new NotFoundRefusal({ message: "Approval request not found" });
+      return new NotFoundError({ message: "Approval request not found" });
     }
     return service.decidePendingPurchaseOrderRequest(ctx, request.data, input);
   }
@@ -3955,7 +3955,7 @@ export const approvePurchaseOrders = defineServiceFn({
         .order("requestedAt", { ascending: false })
     ]);
     if (orders.error || requests.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase orders",
         cause: orders.error ?? requests.error
       });
@@ -3995,7 +3995,7 @@ export const approvePurchaseOrders = defineServiceFn({
         catch: (error) => error
       });
       const decided = attempt.isErr()
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to approve the purchase order",
             cause: attempt.error
           })
@@ -4048,13 +4048,13 @@ export const confirmReturnOrder = defineServiceFn({
       purchaseReturnOrderId
     );
     if (order.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load purchase return order",
         cause: order.error
       });
     }
     if (order.data.companyId !== companyId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Purchase return order not found"
       });
     }
@@ -4194,7 +4194,7 @@ export const orderPlannedPurchases = defineServiceFn({
         item.orders.some((o) => o.existingLineId || o.existingId)
       )
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Existing orders are changed from the Open Orders list"
       });
     }
@@ -4283,7 +4283,7 @@ export const orderPlannedPurchases = defineServiceFn({
         itemIds: Array.from(itemIds),
         error: ownedItems.error
       });
-      return new NotFoundRefusal({ message: "Item not found" });
+      return new NotFoundError({ message: "Item not found" });
     }
     const readableIdByItem = new Map(
       ownedItems.data.map((item) => [
@@ -4378,7 +4378,7 @@ export const orderPlannedPurchases = defineServiceFn({
         segmentIds: segments.unknownIds,
         error: segments.error
       });
-      return new NotFoundRefusal({ message: "Project not found" });
+      return new NotFoundError({ message: "Project not found" });
     }
 
     const [
@@ -4417,19 +4417,19 @@ export const orderPlannedPurchases = defineServiceFn({
       )
     ]);
     if (suppliers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve supplier information from database",
         cause: suppliers.error
       });
     }
     if (supplierParts.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve supplier part information from database",
         cause: supplierParts.error
       });
     }
     if (company.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve company information from database",
         cause: company.error
       });
@@ -4474,7 +4474,7 @@ export const orderPlannedPurchases = defineServiceFn({
     // A retired code a supplier still names keeps resolving, as everywhere.
     const taxCodes = await getTaxCodeInputs(client, companyId, taxCodeIds);
     if (supplierTaxes.error || taxCodes.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve supplier tax codes from database",
         cause: supplierTaxes.error ?? taxCodes.error
       });
@@ -4503,7 +4503,7 @@ export const orderPlannedPurchases = defineServiceFn({
       .eq("purchaseOrderDelivery.locationId", locationId)
       .order("createdAt", { ascending: true });
     if (openPurchaseOrders.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to retrieve open purchase orders from database",
         cause: openPurchaseOrders.error
       });
@@ -4871,7 +4871,7 @@ export const orderPlannedPurchases = defineServiceFn({
           periodIds: Array.from(periodIds),
           errors
         });
-      return new RuleRefusal({
+      return new RuleError({
         message:
           problems.length === 0
             ? "There were no orders to place"
@@ -4933,7 +4933,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
   async run(ctx, { locationId, line }) {
     const companyId = ctx.company.id;
     const committed = () =>
-      new ConflictRefusal({
+      new ConflictError({
         message:
           "This purchase order is in approval or has been sent to the supplier. Change it on the order."
       });
@@ -4947,7 +4947,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (target.error || !target.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Purchase order line not found",
         cause: target.error
       });
@@ -4955,7 +4955,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
     // The drawer lists one location's orders; a request for another
     // location's line did not come from it.
     if (target.data.locationId !== locationId) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "This purchase order line is for another location."
       });
     }
@@ -4972,7 +4972,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
           target.data.purchaseOrder?.purchaseOrderDelivery?.receiptPromisedDate
       }) !== null
     ) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "The supplier has promised a date for this line. Change it on the order."
       });
@@ -4992,7 +4992,7 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
       }
     );
     if (saved.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update purchase order line",
         cause: saved.error
       });
@@ -5088,7 +5088,7 @@ export const applyPlanningActions = defineServiceFn({
       // `errors` line in the answer, never an error that hides `applied`.
       const actionRows = await getPlanningActionsByIds(db, { ids, companyId });
       if (actionRows.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read planning actions",
           cause: actionRows.error
         });
@@ -5208,7 +5208,7 @@ export const applyPlanningActions = defineServiceFn({
           return new Map(lines.map((line) => [line.id, line]));
         },
         catch: (cause) =>
-          new InternalFailure({
+          new InternalError({
             message:
               "Failed to read the planning actions' purchase order lines",
             cause
@@ -5384,7 +5384,7 @@ export const dismissPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to dismiss planning actions",
         cause: result.error
       });
@@ -5419,7 +5419,7 @@ export const reopenPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to reopen planning actions",
         cause: result.error
       });
@@ -5458,7 +5458,7 @@ export const assignPurchasingPlanningActions = defineServiceFn({
         assignee
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Choose an employee of this company"
       });
     }
@@ -5470,7 +5470,7 @@ export const assignPurchasingPlanningActions = defineServiceFn({
       kind: "Buy"
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to assign planning actions",
         cause: result.error
       });
@@ -5514,7 +5514,7 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (quote.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the supplier quote",
         cause: quote.error
       });
@@ -5525,7 +5525,7 @@ export const convertSupplierQuoteToOrder = defineServiceFn({
     ) {
       const supplier = await service.getSupplier(system, quote.data.supplierId);
       if (supplier.data?.status !== "Active") {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Cannot convert to order: supplier is not approved (Active)"
         });
       }
@@ -5561,13 +5561,13 @@ export const deletePurchaseOrderLine = defineServiceFn({
       input.purchaseOrderLineId
     );
     if (line.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order line",
         cause: line.error
       });
     }
     if (!line.data) {
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
     }
     return service.amendPurchaseOrder(
       ctx,
@@ -5944,13 +5944,13 @@ export const getPurchaseOrderApproval = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (order.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load purchase order",
         cause: order.error
       });
     }
     if (!order.data) {
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     }
 
     const approval = await service.getPurchaseOrderApproval(
@@ -6967,7 +6967,7 @@ export const updateSupplierContact = defineServiceFn({
     if (settled.isErr()) return settled.error;
     return (
       settled.value ??
-      new NotFoundRefusal({
+      new NotFoundError({
         message: "No supplier contact has this contact id"
       })
     );
@@ -7012,7 +7012,7 @@ export const updateSupplierLocation = defineServiceFn({
     if (settled.isErr()) return settled.error;
     return (
       settled.value ??
-      new NotFoundRefusal({
+      new NotFoundError({
         message: "No supplier location has this address id"
       })
     );
@@ -7250,22 +7250,22 @@ export const assignSupplierTaxCode = defineServiceFn({
         .eq("companyId", companyId)
     ]);
     if (taxCode.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: taxCode.error.message,
         cause: taxCode.error
       });
     }
     if (!taxCode.data)
-      return new NotFoundRefusal({ message: "Tax code not found" });
+      return new NotFoundError({ message: "Tax code not found" });
     if (suppliers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: suppliers.error.message,
         cause: suppliers.error
       });
     }
     const supplierIds = suppliers.data.map((supplier) => supplier.id);
     if (supplierIds.length === 0) {
-      return new NotFoundRefusal({ message: "No suppliers found" });
+      return new NotFoundError({ message: "No suppliers found" });
     }
 
     const upsert = await service.upsertSupplierTaxCodes(ctx.asSystem.supabase, {
@@ -7275,7 +7275,7 @@ export const assignSupplierTaxCode = defineServiceFn({
       userId: ctx.auditUserId
     });
     if (upsert.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: upsert.error.message,
         cause: upsert.error
       });
@@ -7557,8 +7557,7 @@ export const createPurchaseOrderLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     return service.amendPurchaseOrder(
       ctx,
       input.purchaseOrderId,
@@ -7660,13 +7659,13 @@ export const updatePurchaseOrderLine = defineServiceFn({
     const input = jobId ? { ...fields, jobId } : fields;
     const line = await service.getPurchaseOrderLineForAmendment(ctx, input.id);
     if (line.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the purchase order line",
         cause: line.error
       });
     }
     if (!line.data || line.data.purchaseOrderId !== input.purchaseOrderId) {
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
     }
     // A non-taxable item carries no tax, a code its rate, and a Reverse
     // Charge code no supplier tax. A field left out keeps its stored value.
@@ -7686,8 +7685,7 @@ export const updatePurchaseOrderLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     if (input.itemId !== undefined && input.itemId !== line.data.itemId) {
       const held = await service.unreleasedChangeOrderRefusal(
         ctx,
@@ -7783,7 +7781,7 @@ export const getOutsideProcessingRepricing = defineServiceFn({
       purchaseOrderId
     );
     if (!repricing)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     return repricing;
   }
 });
@@ -7846,7 +7844,7 @@ export const getOutsideProcessingMoveTargets = defineServiceFn({
       purchaseOrderId
     );
     if (!targets)
-      return new NotFoundRefusal({ message: "Purchase order not found" });
+      return new NotFoundError({ message: "Purchase order not found" });
     return targets;
   }
 });
@@ -7910,9 +7908,9 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
       intent
     });
     if (!result.found) {
-      return new NotFoundRefusal({ message: "Purchase order line not found" });
+      return new NotFoundError({ message: "Purchase order line not found" });
     }
-    if (result.refusal) return new RuleRefusal({ message: result.refusal });
+    if (result.refusal) return new RuleError({ message: result.refusal });
     return { purchaseOrderId, lineId, status: result.status };
   }
 });
@@ -9908,7 +9906,7 @@ export const getRequestQuoteRows = defineServiceFn({
       .eq("id", itemId)
       .eq("companyId", companyId)
       .single();
-    if (item.error) return new NotFoundRefusal({ message: "Item not found" });
+    if (item.error) return new NotFoundError({ message: "Item not found" });
 
     const methods = await client
       .from("makeMethod")
@@ -9917,7 +9915,7 @@ export const getRequestQuoteRows = defineServiceFn({
       .eq("companyId", companyId)
       .order("version", { ascending: false });
     if (methods.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the methods",
         cause: methods.error
       });
@@ -9929,7 +9927,7 @@ export const getRequestQuoteRows = defineServiceFn({
     if (method) {
       const tree = await getMethodTreeArray(client, method.id);
       if (tree.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the Bill of Material",
           cause: tree.error
         });
@@ -9961,7 +9959,7 @@ export const getRequestQuoteRows = defineServiceFn({
       )
     ]);
     if (replenishment.error || supplierParts.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the suppliers",
         cause: replenishment.error ?? supplierParts.error
       });
@@ -10076,7 +10074,7 @@ export const createPurchaseRequisition = defineServiceFn({
       requisition
     });
     if (!created) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The part, location or job was not found"
       });
     }
@@ -10112,7 +10110,7 @@ export const getPurchaseRequisition = defineServiceFn({
       (requisition.requestedBy !== ctx.auditUserId &&
         !ctx.can({ "purchasing.purchaseOrders": "View" }))
     ) {
-      return new NotFoundRefusal({ message: "The requisition was not found" });
+      return new NotFoundError({ message: "The requisition was not found" });
     }
     return requisition;
   }
@@ -10203,7 +10201,7 @@ export const updatePurchaseRequisition = defineServiceFn({
       note
     });
     if (!updated) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "Only your own open requisition can be changed, before it is ordered"
       });
@@ -10213,7 +10211,7 @@ export const updatePurchaseRequisition = defineServiceFn({
       id
     });
     if (!requisition) {
-      return new NotFoundRefusal({ message: "The requisition was not found" });
+      return new NotFoundError({ message: "The requisition was not found" });
     }
     return requisition;
   }
@@ -10299,7 +10297,7 @@ export const cancelPurchaseRequisition = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (changed.length === 0) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "Only your own open requisition can be cancelled, before it is ordered"
       });
@@ -10349,7 +10347,7 @@ export const orderPurchaseRequisitions = defineServiceFn({
       client.rpc("get_exchange_rates", { p_company_id: companyId })
     ]);
     if (company.error || exchangeRates.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the currencies to price the orders",
         cause: company.error ?? exchangeRates.error
       });
@@ -10514,7 +10512,7 @@ export const orderPurchaseRequisitions = defineServiceFn({
         })
     );
     if (settled.isErr()) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to order the requisitions",
         cause: settled.error
       });

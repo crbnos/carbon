@@ -20,11 +20,7 @@ import {
 } from "@carbon/database/client";
 import { toJson } from "@carbon/database/json";
 import { Result } from "@carbon/database/postgrest";
-import {
-  InternalFailure,
-  refusal,
-  type ServiceError
-} from "@carbon/database/refusal";
+import { InternalError, refusal, type ServiceError } from "@carbon/errors";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
@@ -196,7 +192,7 @@ type PortalRole = Exclude<CompanyRole, "employee">;
 /**
  * A deactivation: what it did, or why the user keeps their access. The last
  * active Admin is refused (`forbidden`, or `conflict` when their type changed
- * meanwhile); a failed write is an `InternalFailure`, logged here because the
+ * meanwhile); a failed write is an `InternalError`, logged here because the
  * account rollbacks that call these read nothing back.
  */
 export type DeactivationResult = Result<{ message: string }, ServiceError>;
@@ -207,7 +203,7 @@ function deactivationFailed(
   context?: Record<string, unknown>
 ): DeactivationResult {
   log.error(message, { ...context, error: cause });
-  return Result.err(new InternalFailure({ message, cause }));
+  return Result.err(new InternalError({ message, cause }));
 }
 
 /** What a portal account's deactivation removes beside the membership, with the error each answers. */

@@ -15,12 +15,13 @@
 import { posting } from "@carbon/api/postings.server";
 import { type Database, fetchAllFromTable } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { EntitlementError } from "@carbon/errors";
 import { datetime } from "@carbon/utils/datetime";
 import { formatPercent, formatQuantity } from "@carbon/utils/format";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import type { z } from "zod";
-import { EntitlementError, requireEntitlement } from "../entitlements.server";
+import { requireEntitlement } from "../entitlements.server";
 import {
   type BurdenBillingAdjustment,
   burdenBillingAdjustments,

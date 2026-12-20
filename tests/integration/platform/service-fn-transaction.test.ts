@@ -9,7 +9,7 @@ import {
   defineServiceFn
 } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { ConflictRefusal, RuleRefusal } from "@carbon/database/refusal";
+import { ConflictError, RuleError } from "@carbon/errors";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -46,7 +46,7 @@ const writeThenRefuse = defineServiceFn({
       ctx.asSystem.pg
     );
     return refuse
-      ? new RuleRefusal({ message: "Refused after writing" })
+      ? new RuleError({ message: "Refused after writing" })
       : { id };
   }
 });
@@ -155,7 +155,7 @@ describe("ctx.transaction with a composed service function", () => {
     const id = crypto.randomUUID();
     const result = await contextOn(db).transaction(async (tx) => {
       await writeThenRefuse(tx, { id, refuse: false });
-      return new ConflictRefusal({ message: "Job unavailable" });
+      return new ConflictError({ message: "Job unavailable" });
     });
     expect(result).toBeRefused({
       category: "conflict",

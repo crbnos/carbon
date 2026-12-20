@@ -4,7 +4,7 @@
 
 import { toDatabaseError } from "@carbon/database/database-error";
 import { MoveRefusedError } from "@carbon/database/lifecycle";
-import { InternalFailure, NotFoundRefusal } from "@carbon/database/refusal";
+import { InternalError, NotFoundError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import { engineRefusal, failedOnServer } from "./errors";
 
@@ -21,14 +21,14 @@ describe("engineRefusal", () => {
   });
 
   it("gives back a refusal the engine threw as it is", () => {
-    const thrown = new NotFoundRefusal({ message: "Receipt not found" });
+    const thrown = new NotFoundError({ message: "Receipt not found" });
     const { error, status } = engineRefusal(thrown);
     expect(error).toBe(thrown);
     expect(status).toBe(404);
   });
 
   it("takes the message off an internal failure the engine threw, keeping it as the cause", () => {
-    const thrown = new InternalFailure({
+    const thrown = new InternalError({
       message: "Failed to create supplier part"
     });
     const { error, status } = engineRefusal(thrown);

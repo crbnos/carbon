@@ -8,7 +8,7 @@ import {
   type Postings,
   registerPostings
 } from "@carbon/api/postings.server";
-import { InternalFailure, Refusal } from "@carbon/database/refusal";
+import { defineServiceError, InternalError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import { action } from "./internal.postings.$name";
 
@@ -99,7 +99,7 @@ describe("the internal postings endpoint", () => {
   });
 
   it("sends a refusal's status, message, code, category and own fields", async () => {
-    class OverIssue extends Refusal("OverIssue", "validation")<{
+    class OverIssue extends defineServiceError("OverIssue", "validation")<{
       overIssue: true;
     }> {}
     answer = {
@@ -127,7 +127,7 @@ describe("the internal postings endpoint", () => {
   it("sends an internal failure without its message", async () => {
     answer = {
       data: null,
-      error: new InternalFailure({ message: "Failed to create supplier part" })
+      error: new InternalError({ message: "Failed to create supplier part" })
     };
     const response = await call("issue", issue).run();
     answer = null;

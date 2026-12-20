@@ -7,7 +7,7 @@
 // agreement, never beside a sold unit, and counts on the customer assets list.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
-import { ValidationRefusal } from "@carbon/database/refusal";
+import { ValidationError } from "@carbon/errors";
 import { unwrap, USER } from "@tests/helpers/company";
 import { createRental, type Rental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
@@ -199,7 +199,7 @@ test("a job is on a sold unit or a rented one, never both", async ({ db }) => {
     ...jobInput(f, f.lineIds[0]!),
     customerAssetId: sold.id
   });
-  expect(result).toBeRefused(ValidationRefusal);
+  expect(result).toBeRefused(ValidationError);
 
   await expect(
     f.db

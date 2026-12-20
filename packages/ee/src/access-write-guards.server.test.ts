@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { accessVersion } from "@carbon/database/access-write";
-import { isServiceError } from "@carbon/database/refusal";
+import { isServiceError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import {
   MOVED_OFF_TYPE_MESSAGE,

@@ -5,8 +5,8 @@
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { Result } from "@carbon/database/postgrest";
-import { InternalFailure } from "@carbon/database/refusal";
 import { ASSEMBLER_SERVICE_API_KEY, ASSEMBLER_SERVICE_URL } from "@carbon/env";
+import { InternalError } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
@@ -50,7 +50,7 @@ export const regenerateModelThumbnail = defineServiceFn({
       .eq("companyId", companyId)
       .not("thumbnailPath", "is", null);
     if (owned.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the parts",
         cause: owned.error
       });
@@ -67,7 +67,7 @@ export const regenerateModelThumbnail = defineServiceFn({
         .eq("modelUploadId", modelUploadId)
         .eq("companyId", companyId);
       if (cleared.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to clear the part's thumbnail",
           cause: cleared.error
         });
@@ -165,7 +165,7 @@ export const cancelModelOptimize = defineServiceFn({
       .in("optimizeStatus", ["Queued", "Processing"])
       .select("id");
     if (cancelled.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to cancel the optimisation",
         cause: cancelled.error
       });
@@ -229,7 +229,7 @@ export const recordDocumentDownload = defineServiceFn({
         userId: ctx.auditUserId
       });
     if (recorded.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to record the download",
         cause: recorded.error
       });

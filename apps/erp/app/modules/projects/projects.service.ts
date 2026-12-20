@@ -62,14 +62,6 @@ import {
   EPSILON
 } from "@carbon/database/precision";
 import { completedAtForGroup } from "@carbon/database/project-plan";
-import {
-  type ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/database/refusal";
 import { inOrder, rpcRows, single } from "@carbon/database/rows";
 import { getStrictBackflushSettings } from "@carbon/database/strict-backflush";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
@@ -82,6 +74,14 @@ import {
   checkTimesheetBudget,
   formatBudgetCheckMessage
 } from "@carbon/ee/project-control.server";
+import {
+  type ForbiddenError,
+  InternalError,
+  NotFoundError,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
@@ -5576,7 +5576,7 @@ export const TIMESHEET_CERTIFICATION_MISSING =
   "Set the certification text in Settings → Time before you submit";
 
 /** A refusal the caller can fix: returned as a 422 with its message. */
-class TimesheetRefusal extends RuleRefusal {
+class TimesheetRefusal extends RuleError {
   constructor(message: string) {
     super({ message });
   }
@@ -6126,7 +6126,7 @@ async function assertProjectTakesTime(trx: Transaction<DB>, input: SaveInput) {
     .where("companyId", "=", input.companyId)
     .executeTakeFirst();
   if (!project)
-    throw new NotFoundRefusal({ message: "The project does not exist" });
+    throw new NotFoundError({ message: "The project does not exist" });
   const refusal = heldProjectRefusal(project, input.entryDate);
   if (refusal) throw new TimesheetRefusal(refusal);
 }
@@ -6163,9 +6163,9 @@ async function checkDcaaEntry(
     () => getCompanyTimeZone(trx, companyId)
   ]);
   if (!project)
-    throw new NotFoundRefusal({ message: "The project does not exist" });
+    throw new NotFoundError({ message: "The project does not exist" });
   if (input.projectElementId && !element) {
-    throw new NotFoundRefusal({ message: "The element does not exist" });
+    throw new NotFoundError({ message: "The element does not exist" });
   }
 
   // 1–2. The entry window.
@@ -7363,8 +7363,7 @@ export async function postProjectExpense(
       .where("companyId", "=", companyId)
       .forUpdate()
       .executeTakeFirst();
-    if (!entry)
-      throw new NotFoundRefusal({ message: "Expense entry not found" });
+    if (!entry) throw new NotFoundError({ message: "Expense entry not found" });
 
     const alreadyPosted = await trx
       .selectFrom("projectLedger")
@@ -7393,7 +7392,7 @@ export async function postProjectExpense(
       projectPostingKey(entry.projectId, entry.projectElementId)
     );
     if (!context)
-      throw new NotFoundRefusal({ message: "Project element not found" });
+      throw new NotFoundError({ message: "Project element not found" });
     assertChargeable(context, isReversal ? "commitment" : "new");
 
     // The original's open ledger row: not reversed by a later row, with the
@@ -7621,7 +7620,7 @@ async function planProjectIssueDraw(
     stripes
   });
   if (args.refuseShort && planned.available < round(quantity)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `${args.itemLabel} has ${planned.available} on hand in the storage units it can be taken from, not ${quantity}. Prevent negative stock is on.`
     });
   }
@@ -7720,7 +7719,7 @@ export async function postProjectIssue(
   const isIssue = direction === "Issue";
   // A quantity that rounds to 0 books nothing.
   if (round(quantity) <= 0) {
-    throw new ValidationRefusal({ message: "Enter a quantity above 0" });
+    throw new ValidationError({ message: "Enter a quantity above 0" });
   }
 
   // The ids come from the caller: re-read them under companyId.
@@ -7834,7 +7833,7 @@ export async function postProjectIssue(
     itemResult.data.itemTrackingType === "Serial" ||
     itemResult.data.itemTrackingType === "Batch";
   if (isTracked && !trackedEntityId) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `Select the ${itemResult.data.itemTrackingType === "Serial" ? "serial number" : "batch"} to ${isIssue ? "issue" : "return"}`
     });
   }
@@ -7894,7 +7893,7 @@ export async function postProjectIssue(
           );
     // A serial or batch is one real unit: it never goes below zero.
     if (round(quantity) > round(source?.quantity ?? 0)) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `${itemLabel} has ${round(source?.quantity ?? 0)} of this ${
           itemResult.data.itemTrackingType === "Serial" ? "serial" : "batch"
         } on hand, not ${quantity}`
@@ -7957,7 +7956,7 @@ export async function postProjectIssue(
         const onHand = round(
           available.reduce((sum, stripe) => sum + stripe.quantity, 0)
         );
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `${itemLabel} has ${onHand} on hand ${
             storageUnitId ? "in this storage unit" : "outside a storage unit"
           }, not ${quantity}. Prevent negative stock is on.`
@@ -8004,7 +8003,7 @@ export async function postProjectIssue(
       projectPostingKey(projectId, projectElementId)
     );
     if (!context)
-      throw new NotFoundRefusal({ message: "Project element not found" });
+      throw new NotFoundError({ message: "Project element not found" });
     assertChargeable(context, isIssue ? "new" : "commitment");
 
     const resolved = resolveProjectPostingAccount(context, postingDate);
@@ -8210,7 +8209,7 @@ export async function postProjectIssue(
       const stockAtZero =
         (costingMethod === "FIFO" || costingMethod === "LIFO") &&
         Number(unitCost ?? 0) > 0;
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: stockAtZero
           ? `${itemLabel} has no cost: its stock on hand came in at no cost and keeps that cost, even with a Unit Cost set.`
           : `${itemLabel} has no cost. Set Unit Cost on the item's Accounting tab (Costing & Posting), then issue it.`
@@ -8439,11 +8438,11 @@ export async function postProjectStockTransfer(
       .forUpdate()
       .executeTakeFirst();
     if (!header)
-      throw new NotFoundRefusal({
+      throw new NotFoundError({
         message: "Project stock transfer not found"
       });
     if (header.status !== "Approved") {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: `Only an approved transfer can be posted; this one is ${header.status}`
       });
     }
@@ -8457,7 +8456,7 @@ export async function postProjectStockTransfer(
       .orderBy("id")
       .execute();
     if (lines.length === 0) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "Add a line before you post the transfer"
       });
     }
@@ -8473,9 +8472,9 @@ export async function postProjectStockTransfer(
         .where("id", "=", header.settlesBorrowId!)
         .where("companyId", "=", companyId)
         .executeTakeFirst();
-      if (!borrow) throw new NotFoundRefusal({ message: "Borrow not found" });
+      if (!borrow) throw new NotFoundError({ message: "Borrow not found" });
       if (borrow.status !== "Open") {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "The borrow is already paid back"
         });
       }
@@ -8484,7 +8483,7 @@ export async function postProjectStockTransfer(
           header.fromProjectId !== borrow.borrowerProjectId) ||
         (header.toProjectId && header.toProjectId !== borrow.lenderProjectId)
       ) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "A payback runs from the borrower back to the lender"
         });
       }
@@ -8492,7 +8491,7 @@ export async function postProjectStockTransfer(
       toProjectId = borrow.lenderProjectId;
     }
     if (fromProjectId === toProjectId) {
-      throw new ValidationRefusal({
+      throw new ValidationError({
         message: "The transfer needs two different owners"
       });
     }
@@ -8524,7 +8523,7 @@ export async function postProjectStockTransfer(
         !fromProject.customerId ||
         toProject.customerId !== fromProject.customerId
       ) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `Government-furnished stock of project ${
             fromProject.identifier || fromProject.name
           } can only move to a project of the same customer`
@@ -8587,14 +8586,14 @@ export async function postProjectStockTransfer(
     for (const line of lines) {
       const item = itemById.get(line.itemId);
       if (!item || item.itemTrackingType === "Non-Inventory") {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "Only stocked items can be transferred"
         });
       }
       const tracked =
         item.itemTrackingType === "Serial" || item.itemTrackingType === "Batch";
       if (tracked && !line.trackedEntityId) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: "Select the lot or serial number of every tracked line"
         });
       }
@@ -8607,7 +8606,7 @@ export async function postProjectStockTransfer(
     }
     for (const [key, quantity] of requested) {
       if (round(quantity) > round(available.get(key) ?? 0)) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: `Insufficient quantity in the ${
             fromProject
               ? `stock of project ${fromProject.identifier || fromProject.name}`
@@ -9014,9 +9013,9 @@ export async function postProjectBurden(
       .forUpdate()
       .executeTakeFirst();
     if (!period)
-      throw new NotFoundRefusal({ message: "Accounting period not found" });
+      throw new NotFoundError({ message: "Accounting period not found" });
     if (period.closeStatus === "Closed" || period.closedAt !== null) {
-      throw new RuleRefusal({ message: ACCOUNTING_PERIOD_CLOSED });
+      throw new RuleError({ message: ACCOUNTING_PERIOD_CLOSED });
     }
 
     const run = await trx
@@ -9026,7 +9025,7 @@ export async function postProjectBurden(
       .where("companyId", "=", companyId)
       .executeTakeFirst();
     if (!run)
-      throw new NotFoundRefusal({ message: "Indirect rate run not found" });
+      throw new NotFoundError({ message: "Indirect rate run not found" });
 
     if (rows.length === 0) {
       return { success: true, journalId: null, projectLedgerIds: [] };
@@ -9051,7 +9050,7 @@ export async function postProjectBurden(
           .execute()
     ]);
     if (pools.length !== poolIds.length) {
-      throw new NotFoundRefusal({ message: "Indirect pool not found" });
+      throw new NotFoundError({ message: "Indirect pool not found" });
     }
     const poolById = new Map(pools.map((pool) => [pool.id, pool]));
 
@@ -9063,7 +9062,7 @@ export async function postProjectBurden(
         projectPostingKey(row.projectId, row.projectElementId)
       );
       if (!context)
-        throw new NotFoundRefusal({ message: "Project element not found" });
+        throw new NotFoundError({ message: "Project element not found" });
       return context;
     };
 
@@ -9209,7 +9208,7 @@ async function postAppliedBurdenJournal(
   const accountType = (accountId: string) => {
     const accountClass = classById.get(accountId);
     if (!accountClass)
-      throw new NotFoundRefusal({ message: "Account not found" });
+      throw new NotFoundError({ message: "Account not found" });
     return accountTypeFromClass(accountClass);
   };
 
@@ -10756,20 +10755,20 @@ export async function planLineWriteRefusal(
     args.projectId
   );
   if (project.error || !project.data) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the project",
       cause: project.error
     });
   }
   if (project.data.status === "Closed") {
-    return new RuleRefusal({ message: "A Closed project cannot change" });
+    return new RuleError({ message: "A Closed project cannot change" });
   }
   const locked = await requireProjectPlanEditable(ctx.asCaller.supabase, {
     projectId: args.projectId,
     companyId: ctx.company.id,
     changeRequestId: args.changeRequestId
   });
-  return locked ? new RuleRefusal({ message: locked }) : null;
+  return locked ? new RuleError({ message: locked }) : null;
 }
 
 /**
@@ -10810,9 +10809,9 @@ export async function stagePlanLineChange(
     });
   } catch (err) {
     if (err instanceof ProjectChangeRequestError) {
-      return new RuleRefusal({ message: err.message });
+      return new RuleError({ message: err.message });
     }
-    return new InternalFailure({
+    return new InternalError({
       message: err instanceof Error ? err.message : fallback,
       cause: err
     });
@@ -12004,7 +12003,7 @@ export async function createProjectJob(
     .eq("companyId", companyId)
     .maybeSingle();
   if (item.error || !item.data) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "The part could not be found",
       cause: item.error
     });
@@ -12016,10 +12015,10 @@ export async function createProjectJob(
     projectElementId: elementId
   });
   if (!target)
-    return new NotFoundRefusal({ message: "The project does not exist" });
+    return new NotFoundError({ message: "The project does not exist" });
   const isCapital = target.costTreatment === "Capitalize";
   if (isCapital && !target.fixedAssetId) {
-    return new RuleRefusal({
+    return new RuleError({
       message:
         "Release the project first: its assets under construction are created on release"
     });
@@ -12044,8 +12043,7 @@ export async function createProjectJob(
     projectElementId: elementId,
     consumeToProject
   });
-  if (chargeError)
-    return new ValidationRefusal({ message: chargeError.message });
+  if (chargeError) return new ValidationError({ message: chargeError.message });
 
   // Build adds the plan line the job reports to. The service role: making a
   // job needs no right to edit the plan, but a locked plan still refuses.
@@ -12057,7 +12055,7 @@ export async function createProjectJob(
       companyId,
       changeRequestId: null
     });
-    if (locked) return new RuleRefusal({ message: locked });
+    if (locked) return new RuleError({ message: locked });
     const cost = await serviceRole
       .from("itemCost")
       .select("unitCost")
@@ -12080,7 +12078,7 @@ export async function createProjectJob(
       createdBy: ctx.auditUserId
     });
     if (line.error || !line.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to add the plan line for the job",
         cause: line.error
       });
@@ -12125,7 +12123,7 @@ export async function createProjectJob(
         });
       }
     }
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create the job",
       cause: job.error
     });
@@ -13388,13 +13386,13 @@ export async function requireOpenProject(
     projectId
   );
   if (project.error || !project.data) {
-    return new NotFoundRefusal({
+    return new NotFoundError({
       message: "Failed to load the project",
       cause: project.error
     });
   }
   if (project.data.status === "Closed")
-    return new RuleRefusal({ message: closedMessage });
+    return new RuleError({ message: closedMessage });
   return project.data;
 }
 
@@ -15929,7 +15927,7 @@ export async function getProjectJobs(
 export function refuseContractBilling(
   ctx: ServiceContext,
   level: "View" | "Edit"
-): ForbiddenRefusal | null {
+): ForbiddenError | null {
   return (
     ctx.lacks({ "projects.approvals": level }) ?? ctx.lacks(CONTRACT_READ_GATE)
   );
@@ -16606,7 +16604,7 @@ export function planBorrowMatching(
     0
   );
   if (round(quantity) > round(owed)) {
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message: `The payback of ${round(quantity)} is more than the ${round(owed)} still borrowed`
     });
   }

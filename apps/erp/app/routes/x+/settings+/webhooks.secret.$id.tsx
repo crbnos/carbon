@@ -4,11 +4,11 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import {
   revealWebhookSigningSecret,
   rotateWebhookSigningSecret
 } from "@carbon/ee/webhooks.server";
+import { EntitlementError } from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";

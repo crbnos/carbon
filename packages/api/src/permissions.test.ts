@@ -3,11 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { holdsGate } from "@carbon/database/access";
-import {
-  ForbiddenRefusal,
-  NotFoundRefusal,
-  ValidationRefusal
-} from "@carbon/database/refusal";
+import { ForbiddenError, NotFoundError, ValidationError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import {
   anyOfRule,
@@ -37,7 +33,7 @@ describe("resolvePermissions", () => {
 
   it("refuses an inherited key as invalid input naming the field", () => {
     const err = refusal({ type: "constructor" });
-    expect(err).toBeInstanceOf(ValidationRefusal);
+    expect(err).toBeInstanceOf(ValidationError);
     expect(err).toMatchObject({
       status: 400,
       message: "Invalid input — type: expected one of post, void"
@@ -81,12 +77,12 @@ describe("a row rule", () => {
     const list = rowRule("item", "View", { id: "ids" });
     const invalid = (input: unknown) => () =>
       resolvePermissions(list, input as { ids: string[] });
-    expect(invalid({ ids: [] })).toThrow(ValidationRefusal);
+    expect(invalid({ ids: [] })).toThrow(ValidationError);
     expect(invalid({ ids: [] })).toThrow(
       "Invalid input — ids: expected an id or a list of ids"
     );
-    expect(invalid({})).toThrow(ValidationRefusal);
-    expect(invalid({ ids: [1] })).toThrow(ValidationRefusal);
+    expect(invalid({})).toThrow(ValidationError);
+    expect(invalid({ ids: [1] })).toThrow(ValidationError);
   });
 
   it("matches a case without a value when its column is set", () => {
@@ -107,7 +103,7 @@ describe("a row rule", () => {
       requirementOfRows({ row: rule.row, ids: ["i1", "i2"] }, [
         { id: "i1", type: "Part" }
       ])
-    ).toThrow(NotFoundRefusal);
+    ).toThrow(NotFoundError);
     expect(() =>
       requirementOfRows({ row: rule.row, ids: ["i1", "i2"] }, [
         { id: "i1", type: "Part" }
@@ -120,7 +116,7 @@ describe("a row rule", () => {
       requirementOfRows({ row: rule.row, ids: ["i1"] }, [
         { id: "i1", type: "Fixture" }
       ])
-    ).toThrow(ForbiddenRefusal);
+    ).toThrow(ForbiddenError);
   });
 });
 

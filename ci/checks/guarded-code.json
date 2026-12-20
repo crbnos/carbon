@@ -241,7 +241,7 @@
     },
     {
       "file": "packages/auth/src/services/users.server.ts",
-      "functions": ["deactivateEmployeeAs"],
+      "functions": ["deactivateEmployee"],
       "tests": ["tests/integration/users/last-admin-concurrency.ee.test.ts"]
     },
     {

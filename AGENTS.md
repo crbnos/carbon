@@ -113,7 +113,7 @@ Skills: `.claude/skills/<name>/SKILL.md`, index `.claude/skills/README.md`.
 
 ## Architecture Quick Reference
 
-- pnpm + Turborepo: 30 packages in `packages/`, `@carbon/checks` in `ci/checks`, `@carbon/content` in `docs/content`.
+- pnpm + Turborepo: 31 packages in `packages/`, `@carbon/checks` in `ci/checks`, `@carbon/content` in `docs/content`.
 - React Router v7 (not Remix), flat routes. Supabase Postgres with RLS, typed via `@carbon/database` + Kysely. Inngest jobs.
 - Every table has `companyId` and a composite PK `("id", "companyId")`. IDs default to `id('prefix')`.
 - Imports: `~/*` is app code; the MES uses `#/*`, and `tests/` imports it as `@mes/*`. `@carbon/*`: packages.

@@ -5,7 +5,7 @@
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { InternalFailure, type ServiceError } from "@carbon/database/refusal";
+import { InternalError, type ServiceError } from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { randomDigits } from "@carbon/utils/random";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -183,7 +183,7 @@ export async function updateConsoleSetting(
       .execute();
   } catch (err) {
     return {
-      error: new InternalFailure({
+      error: new InternalError({
         message: "Failed to update console mode",
         cause: err
       }),
@@ -250,7 +250,7 @@ async function provisionConsoleOperator(
     };
   } catch (err) {
     return {
-      error: new InternalFailure({
+      error: new InternalError({
         message: "Failed to read the Console Operator type",
         cause: err
       })

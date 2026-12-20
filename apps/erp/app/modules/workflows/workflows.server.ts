@@ -4,8 +4,8 @@
 
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { Json } from "@carbon/database";
-import { InternalFailure } from "@carbon/database/refusal";
 import { CURRENT_DEFINITION_FORMAT_VERSION } from "@carbon/ee/workflows";
+import { InternalError } from "@carbon/errors";
 import { z } from "zod";
 import { createNode, TRIGGER_POSITION } from "./ui/Builder/graph";
 import * as service from "./workflows.service";
@@ -40,7 +40,7 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create workflow",
         cause: created.error
       });
@@ -58,7 +58,7 @@ export const createWorkflow = defineServiceFn({
       createdBy: userId
     });
     if (version.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create the first workflow version",
         cause: version.error
       });
@@ -92,7 +92,7 @@ export const deleteWorkflow = defineServiceFn({
       ctx.company.id
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete workflow",
         cause: deleted.error
       });

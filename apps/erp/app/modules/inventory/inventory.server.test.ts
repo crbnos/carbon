@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InternalFailure, ValidationRefusal } from "@carbon/database/refusal";
+import { InternalError, ValidationError } from "@carbon/errors";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { adjustInventory } from "~/modules/inventory/inventory.server";
@@ -85,7 +85,7 @@ describe("pickRefusal", () => {
     expect(
       pickRefusal(
         ctx(),
-        new ValidationRefusal({ message: "Cannot pick more than 3" })
+        new ValidationError({ message: "Cannot pick more than 3" })
       )
     ).toMatchObject({
       category: "validation",
@@ -107,7 +107,7 @@ describe("pickRefusal", () => {
     expect(
       pickRefusal(
         ctx(),
-        new InternalFailure({ message: "relation does not exist" })
+        new InternalError({ message: "relation does not exist" })
       )
     ).toMatchObject({ category: "internal", message: "Failed to pick line" });
   });

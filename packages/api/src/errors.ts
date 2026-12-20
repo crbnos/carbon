@@ -7,15 +7,15 @@ import {
   isNetworkFailure,
   rawDatabaseError
 } from "@carbon/database/database-error";
-import { databaseRefusal } from "@carbon/database/database-refusal";
-import { categoryOfStatus } from "@carbon/database/error-status";
 import {
-  InternalFailure,
+  InternalError,
   isServiceError,
   refusal,
   type ServiceError,
-  ValidationRefusal
-} from "@carbon/database/refusal";
+  ValidationError
+} from "@carbon/errors";
+import { databaseRefusal } from "@carbon/errors/database-refusal";
+import { categoryOfStatus } from "@carbon/errors/error-status";
 import { isZodError, summarizeZodIssues } from "@carbon/utils/error-reason";
 
 /**
@@ -97,7 +97,7 @@ export function engineRefusal(
   }
   if (isZodError(err)) {
     return refused(
-      new ValidationRefusal({ message: summarizeZodIssues(err), cause: err })
+      new ValidationError({ message: summarizeZodIssues(err), cause: err })
     );
   }
   const kind = classify(err)?.kind;
@@ -153,7 +153,7 @@ function refused(error: ServiceError) {
  */
 function internal(cause: unknown, status: number) {
   return {
-    error: new InternalFailure({ message: "", cause }),
+    error: new InternalError({ message: "", cause }),
     status
   };
 }

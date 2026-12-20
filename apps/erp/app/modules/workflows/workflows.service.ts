@@ -13,7 +13,6 @@ import {
   isFkDisplayTable
 } from "@carbon/database/audit.config";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { EntitlementRefusal } from "@carbon/database/refusal";
 import {
   needsReconnect,
   readConnections,
@@ -31,6 +30,7 @@ import {
   validateDefinition
 } from "@carbon/ee/workflows";
 import { requireWorkflowsEntitlement } from "@carbon/ee/workflows.server";
+import { EntitlementError } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import {
   CONNECTION_PROVIDER,
@@ -804,7 +804,7 @@ export async function refuseUnlessWorkflowsEnabled(ctx: ServiceContext) {
     feature: "WORKFLOWS"
   });
   if (enabled) return null;
-  return new EntitlementRefusal({
+  return new EntitlementError({
     message: defaultUpgradeMessage(resolveRequirement({ feature: "WORKFLOWS" }))
   });
 }

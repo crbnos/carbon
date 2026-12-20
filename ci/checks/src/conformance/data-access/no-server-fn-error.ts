@@ -7,18 +7,18 @@ import { typescript } from "../../sources/inputs";
 
 // A second error family next to the refusals meant a failure was translated
 // three ways (the engines, the operations, the gate) that disagreed, and a
-// thrown `NotFoundError` reached the person as "Something went wrong" unless
+// thrown `ServerFnError` reached the person as "Something went wrong" unless
 // its caller caught it by hand.
 export const noServerFnError = defineCheck({
   files: typescript,
   id: "no-server-fn-error",
   description:
-    "A building block or posting engine refuses with a refusal from @carbon/database/refusal, never a ServerFnError",
+    "A building block or posting engine refuses with a refusal from @carbon/errors, never a ServerFnError",
   provenance: {
     deprecates:
-      "ServerFnError, InvalidInputError, NotFoundError and ForbiddenError, and the bridges that turned them into refusals",
+      "ServerFnError, InvalidInputError, their string-message NotFoundError and ForbiddenError, and the bridges that turned them into refusals",
     replacedBy:
-      "throw new NotFoundRefusal({ message }) (@carbon/database/refusal); a posting's throw becomes its refusal in engineRefusal",
+      "throw new NotFoundError({ message }) (@carbon/errors); a posting's throw becomes its refusal in engineRefusal",
     since: "2026-12-14",
     guards: {
       rule: ".claude/rules/conventions-services.md",
@@ -33,12 +33,7 @@ export const noServerFnError = defineCheck({
       pattern:
         /\b(?:ServerFnError|InvalidInputError|toServerFnError|serverFnRefusal|serverFnFailure|fromServerFn)\b/g,
       message:
-        "Refuse with a refusal from @carbon/database/refusal: throw new ValidationRefusal({ message }), NotFoundRefusal, RuleRefusal, InternalFailure"
-    },
-    {
-      pattern: /\b(?:new|class)\s+(?:NotFoundError|ForbiddenError)\b/g,
-      message:
-        "Refuse with NotFoundRefusal or ForbiddenRefusal from @carbon/database/refusal"
+        "Refuse with a refusal from @carbon/errors: throw new ValidationError({ message }), NotFoundError, RuleError, InternalError"
     }
   ]
 });

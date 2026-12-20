@@ -6,13 +6,13 @@ import { assertIsPost, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { classify } from "@carbon/database/database-error";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { contractRateCeilingValidator } from "@carbon/ee/indirect-rates";
 import {
   deleteContractRateCeiling,
   upsertContractRateCeiling
 } from "@carbon/ee/indirect-rates.server";
 import { requireFeature } from "@carbon/ee/plan.server";
+import { EntitlementError } from "@carbon/errors";
 import { validationError, validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";

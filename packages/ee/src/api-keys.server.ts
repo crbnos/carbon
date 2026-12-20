@@ -6,13 +6,13 @@ import type { Actor } from "@carbon/api/service-fn.server";
 import { bustApiKeyCache } from "@carbon/auth/auth.server";
 import type { GrantInput } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import {
-  InternalFailure,
-  NotFoundRefusal,
-  type ServiceError
-} from "@carbon/database/refusal";
 import { newIds } from "@carbon/database/rows";
 import { SINGLE_TENANT } from "@carbon/env";
+import {
+  InternalError,
+  NotFoundError,
+  type ServiceError
+} from "@carbon/errors";
 import { SUBJECT_RULES } from "./permission-grants";
 import { subjectEntitlement, writeAccessGrants } from "./permissions.server";
 
@@ -139,12 +139,12 @@ export async function deleteApiKey(
       .executeTakeFirst();
   } catch (cause) {
     return {
-      error: new InternalFailure({ message: "Failed to delete API key", cause })
+      error: new InternalError({ message: "Failed to delete API key", cause })
     };
   }
   if (!deleted) {
     return {
-      error: new NotFoundRefusal({ message: SUBJECT_RULES.key.notFound })
+      error: new NotFoundError({ message: SUBJECT_RULES.key.notFound })
     };
   }
   await bustApiKeyCache(deleted.keyHash);

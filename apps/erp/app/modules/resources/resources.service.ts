@@ -20,11 +20,11 @@ import {
 import { Result } from "@carbon/database/postgrest";
 import { EPSILON, round } from "@carbon/database/precision";
 import {
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/database/refusal";
+  InternalError,
+  NotFoundError,
+  RuleError,
+  ValidationError
+} from "@carbon/errors";
 import { storage } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
@@ -2949,7 +2949,7 @@ export async function saveEmployeeAbility(
     expiresAt
   });
   if (upsert.error)
-    return new InternalFailure({ message: failure, cause: upsert.error });
+    return new InternalError({ message: failure, cause: upsert.error });
 
   await notifyScheduleInputsChanged(
     ctx.company.id,
@@ -2979,15 +2979,15 @@ export async function editableDispatch(
     .eq("companyId", ctx.company.id)
     .maybeSingle();
   if (dispatch.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to load the dispatch",
       cause: dispatch.error
     });
   }
   if (!dispatch.data)
-    return new NotFoundRefusal({ message: "Dispatch not found" });
+    return new NotFoundError({ message: "Dispatch not found" });
   if (isMaintenanceDispatchLocked(dispatch.data.status)) {
-    return new RuleRefusal({ message: DISPATCH_LOCKED });
+    return new RuleError({ message: DISPATCH_LOCKED });
   }
   return dispatch.data;
 }
@@ -3179,7 +3179,7 @@ export async function postMaintenanceEvent(
       .forUpdate()
       .execute();
     if (dispatches.length !== dispatchIds.length) {
-      throw new NotFoundRefusal({ message: "Maintenance dispatch not found" });
+      throw new NotFoundError({ message: "Maintenance dispatch not found" });
     }
 
     const [events, priorLines, supersededLines, accountDefaults, dimensions] =
@@ -3375,7 +3375,7 @@ export async function postMaintenanceEvent(
         new Set([accountDefaults.maintenanceAccount])
       );
       if (desired.changed.length > 0) {
-        throw new ValidationRefusal({
+        throw new ValidationError({
           message: TIME_ENTRY_BEFORE_CUTOVER_ERROR
         });
       }
@@ -3472,7 +3472,7 @@ export async function refuseForeignTimecard(
       timecard.employeeId
     ))
   ) {
-    return new RuleRefusal({ message: "Choose an employee of this company" });
+    return new RuleError({ message: "Choose an employee of this company" });
   }
   return refuseUnlessOwned(ctx, "workCenter", { id: timecard.workCenterId });
 }
@@ -3508,9 +3508,9 @@ export function dispatchPatch(
     | (typeof dispatchValueFields)[number]
     | (typeof dispatchTimeFields)[number],
   value: string | null
-): DispatchUpdate | ValidationRefusal {
+): DispatchUpdate | ValidationError {
   const invalid = (name: string) =>
-    new ValidationRefusal({ message: `Invalid ${name}` });
+    new ValidationError({ message: `Invalid ${name}` });
   switch (field) {
     case "priority": {
       const parsed = z.enum(maintenanceDispatchPriority).safeParse(value);
@@ -3564,9 +3564,9 @@ export type TrainingUpdate = Database["public"]["Tables"]["training"]["Update"];
 export function trainingPatch(
   field: Exclude<(typeof trainingFields)[number], "guidePath" | "videoUrl">,
   value: string
-): TrainingUpdate | ValidationRefusal {
+): TrainingUpdate | ValidationError {
   const invalid = (name: string) =>
-    new ValidationRefusal({ message: `Invalid training ${name}` });
+    new ValidationError({ message: `Invalid training ${name}` });
   switch (field) {
     case "content": {
       const parsed = Result.try({

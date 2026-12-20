@@ -6,7 +6,7 @@ import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { InternalFailure, RuleRefusal } from "@carbon/database/refusal";
+import { InternalError, RuleError } from "@carbon/errors";
 import { datetime } from "@carbon/utils/datetime";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { searchFilter } from "@carbon/utils/supabase";
@@ -1185,6 +1185,6 @@ export function timeCardError(
   message: string
 ) {
   return "code" in error
-    ? new InternalFailure({ message: message, cause: error })
-    : new RuleRefusal({ message: error.message });
+    ? new InternalError({ message: message, cause: error })
+    : new RuleError({ message: error.message });
 }

@@ -18,15 +18,12 @@ import {
 } from "@carbon/auth";
 import type { Database } from "@carbon/database";
 import {
-  categoryOfStatus,
-  isErrorCategory
-} from "@carbon/database/error-status";
-import {
-  ForbiddenRefusal,
-  InternalFailure,
+  ForbiddenError,
+  InternalError,
   refusal,
-  UnavailableRefusal
-} from "@carbon/database/refusal";
+  UnavailableError
+} from "@carbon/errors";
+import { categoryOfStatus, isErrorCategory } from "@carbon/errors/error-status";
 import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import { Edition } from "@carbon/utils/types";
@@ -102,7 +99,7 @@ export async function erpPostingAs<K extends MesPostingName>(
   if (credential.apiKey) {
     return {
       data: null,
-      error: new ForbiddenRefusal({
+      error: new ForbiddenError({
         message: "An API key cannot post from MES"
       })
     };
@@ -130,7 +127,7 @@ export async function erpPostingAs<K extends MesPostingName>(
     });
     return {
       data: null,
-      error: new InternalFailure({
+      error: new InternalError({
         message:
           "MES is not configured to post to the ERP. Ask an administrator to check its configuration.",
         cause
@@ -169,7 +166,7 @@ export async function erpPostingAs<K extends MesPostingName>(
     });
     return {
       data: null,
-      error: new UnavailableRefusal({
+      error: new UnavailableError({
         message: "Could not reach the ERP",
         cause
       })

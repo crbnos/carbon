@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { EntitlementError } from "@carbon/errors";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Feature } from "./plan";
 import { companyHasFeature } from "./plan.server";
@@ -33,22 +34,17 @@ import { companyHasFeature } from "./plan.server";
  *
  * The open route may ALSO call `requireFeature` (`plan.server`) for a friendly
  * upgrade redirect — that is UX only; this is the enforcement.
+ *
+ * @throws EntitlementError (`@carbon/errors`), with the `feature`, when the company's plan lacks it.
  */
-export class EntitlementError extends Error {
-  readonly feature: Feature;
-
-  constructor(feature: Feature, message?: string) {
-    super(message ?? `${feature} requires an upgraded plan`);
-    this.name = "EntitlementError";
-    this.feature = feature;
-  }
-}
-
 export async function requireEntitlement(
   client: SupabaseClient<Database>,
   companyId: string,
   feature: Feature
 ): Promise<void> {
   if (await companyHasFeature(companyId, { feature })) return;
-  throw new EntitlementError(feature);
+  throw new EntitlementError({
+    feature,
+    message: `${feature} requires an upgraded plan`
+  });
 }

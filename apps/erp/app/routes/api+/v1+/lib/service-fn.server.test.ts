@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { defineServiceFn } from "@carbon/api/service-fn.server";
-import { ConflictRefusal } from "@carbon/database/refusal";
+import { ConflictError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { AuthedContext } from "./base.server";
@@ -14,7 +14,7 @@ const cancel = defineServiceFn({
   permission: { "production.jobs": "Edit" },
   async run(ctx, { jobId }) {
     if (jobId === "moved") {
-      return new ConflictRefusal({ message: "The job's status changed" });
+      return new ConflictError({ message: "The job's status changed" });
     }
     return { jobId, actor: ctx.actor.type, by: ctx.auditUserId };
   }

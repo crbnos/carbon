@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { ManifestEntry } from "@carbon/api";
-import { EntitlementError } from "@carbon/ee/entitlements.server";
 import { createCatalogSearch, type McpServerDeps } from "@carbon/ee/mcp";
 import { serveMcpRequest } from "@carbon/ee/mcp.server";
 import { getAppUrl } from "@carbon/env";
+import { EntitlementError } from "@carbon/errors";
 import { addLogContext } from "@carbon/logger/context.server";
 import { datetime } from "@carbon/utils/datetime";
 import { getRequestOrigin } from "@carbon/utils/headers";

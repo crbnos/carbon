@@ -20,10 +20,10 @@ import {
 } from "@carbon/database/access-write";
 import type { KyselyTx } from "@carbon/database/client";
 import {
-  ConflictRefusal,
-  type EntitlementRefusal,
-  ForbiddenRefusal
-} from "@carbon/database/refusal";
+  ConflictError,
+  type EntitlementError,
+  ForbiddenError
+} from "@carbon/errors";
 import {
   keyGrantsAboveActor,
   overrideSubject,
@@ -91,7 +91,7 @@ const ADMIN_ROLE_READ_ONLY =
 /** The Admin role is read-only: its grants and, through `subjectRow`, its name. */
 export function refuseAdminRole(row: SubjectRow) {
   if (row.systemType === "Admin") {
-    throw new ForbiddenRefusal({ message: ADMIN_ROLE_READ_ONLY });
+    throw new ForbiddenError({ message: ADMIN_ROLE_READ_ONLY });
   }
 }
 
@@ -107,7 +107,7 @@ export function refuseStaleVersion(
   if (expectedVersion === undefined) return;
   const extra = accessVersionExtra(subject, row);
   if (accessVersion(before, extra) !== expectedVersion) {
-    throw new ConflictRefusal({
+    throw new ConflictError({
       message: "Someone changed this since you opened it. Reload and try again."
     });
   }
@@ -119,7 +119,7 @@ export const MOVED_OFF_TYPE_MESSAGE =
 /** A write meant for the people on one role, over a person who moved off it since it was decided. */
 export function refuseOtherType(row: SubjectRow, expectedType?: string) {
   if (expectedType !== undefined && row.employeeTypeId !== expectedType) {
-    throw new ConflictRefusal({ message: MOVED_OFF_TYPE_MESSAGE });
+    throw new ConflictError({ message: MOVED_OFF_TYPE_MESSAGE });
   }
 }
 
@@ -144,7 +144,7 @@ function onlyRemoves(
 
 /** On a plan without the feature, a person's `set` may only take grants away. */
 export function refuseUnentitledSet(
-  unentitled: EntitlementRefusal | null,
+  unentitled: EntitlementError | null,
   change: AccessChange,
   before: readonly StoredGrant[]
 ) {
@@ -178,7 +178,7 @@ export function refuseKeyAboveActor({
   if (!above.length) return;
   const shown = above.slice(0, 5).map(pageName).join(", ");
   const more = above.length > 5 ? ` and ${above.length - 5} more` : "";
-  throw new ForbiddenRefusal({
+  throw new ForbiddenError({
     message: `An API key cannot have more access than you: ${shown}${more}`
   });
 }
@@ -269,7 +269,7 @@ export async function refuseSelfLockout(
       !levelReaches(now?.levels[i] ?? "None", "Edit")
   );
   if (lost) {
-    throw new ForbiddenRefusal({
+    throw new ForbiddenError({
       message: "This change removes your own access to manage users."
     });
   }

@@ -8,7 +8,7 @@
 // is also posted, so payables and the invoice balance follow it.
 
 import { round } from "@carbon/database/precision";
-import { isServiceError } from "@carbon/database/refusal";
+import { isServiceError } from "@carbon/errors";
 import {
   type Company,
   stampCutover,

@@ -25,17 +25,6 @@ import {
 import * as paymentRequests from "@carbon/database/payment-requests";
 import { Result } from "@carbon/database/postgrest";
 import { deriveRate } from "@carbon/database/precision";
-import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  refusal,
-  ValidationRefusal,
-  withFailureMessage
-} from "@carbon/database/refusal";
 import { getAdminApprovers, isCompanyAdmin } from "@carbon/ee/approvals.server";
 import {
   linkFinancingPayment,
@@ -54,6 +43,17 @@ import {
   resolveSalesInvoiceShipTo,
   resolveSalesOrderShipTo
 } from "@carbon/ee/rules.server";
+import {
+  ConflictError,
+  ForbiddenError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  refusal,
+  ValidationError,
+  withFailureMessage
+} from "@carbon/errors";
 import { storage } from "@carbon/files";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
@@ -186,7 +186,7 @@ export const updateSalesInvoiceField = defineServiceFn({
     if (field === "customerId") {
       // The panel's customer field is required, as the column is.
       if (!value)
-        return new ValidationRefusal({ message: "Customer is required" });
+        return new ValidationError({ message: "Customer is required" });
       // A customer's company never changes, so this read needs no lock.
       const refused = await refuseUnlessOwned(ctx, "customer", { id: value });
       if (refused) return refused;
@@ -231,7 +231,7 @@ export const createSalesInvoiceLine = defineServiceFn({
     const line = service.salesInvoiceLineRow(input);
     // Only service job invoicing writes a Service line with no item.
     if (line.invoiceLineType === "Service" && !line.itemId) {
-      return new ValidationRefusal({ message: "Item is required" });
+      return new ValidationError({ message: "Item is required" });
     }
     const locked = await service.unlockedSalesInvoice(
       ctx,
@@ -274,8 +274,7 @@ export const createSalesInvoiceLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
 
     const created = await service.upsertSalesInvoiceLine(
       ctx.asCaller.supabase,
@@ -288,7 +287,7 @@ export const createSalesInvoiceLine = defineServiceFn({
       }
     );
     if (created.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create sales invoice line.",
         cause: created.error
       });
@@ -349,13 +348,13 @@ export const updateSalesInvoiceLine = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .single();
       if (stored.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the sales invoice line",
           cause: stored.error
         });
       }
       if (stored.data.itemId) {
-        return new ValidationRefusal({ message: "Item is required" });
+        return new ValidationError({ message: "Item is required" });
       }
     }
 
@@ -370,7 +369,7 @@ export const updateSalesInvoiceLine = defineServiceFn({
         .maybeSingle();
       if (existing.error) {
         // A failed read must not evaluate the wrong destination.
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the sales invoice line",
           cause: existing.error
         });
@@ -412,8 +411,7 @@ export const updateSalesInvoiceLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
 
     const updated = await service.upsertSalesInvoiceLine(
       ctx.asCaller.supabase,
@@ -426,7 +424,7 @@ export const updateSalesInvoiceLine = defineServiceFn({
       }
     );
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update sales invoice line",
         cause: updated.error
       });
@@ -474,7 +472,7 @@ export const deleteDraftSalesInvoiceLine = defineServiceFn({
           userId: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({
+        new InternalError({
           message: "Failed to delete sales invoice line",
           cause
         })
@@ -516,9 +514,9 @@ export const recalculateSalesInvoiceTaxes = defineServiceFn({
         documentId: invoiceId
       }
     );
-    if (result.refused) return new RuleRefusal({ message: result.error });
+    if (result.refused) return new RuleError({ message: result.error });
     if (result.error !== null) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to recalculate taxes",
         cause: result.error
       });
@@ -556,7 +554,7 @@ export const deleteDraftSalesInvoice = defineServiceFn({
           userId: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({
+        new InternalError({
           message: "Failed to delete sales invoice",
           cause
         })
@@ -592,18 +590,18 @@ export const voidSalesInvoice = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (invoice.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to void sales invoice",
         cause: invoice.error
       });
     }
     if (!invoice.data)
-      return new NotFoundRefusal({ message: "Sales invoice not found" });
+      return new NotFoundError({ message: "Sales invoice not found" });
     if (!invoice.data.postingDate) {
-      return new RuleRefusal({ message: "Can only void posted invoices" });
+      return new RuleError({ message: "Can only void posted invoices" });
     }
     if (invoice.data.status === "Voided") {
-      return new RuleRefusal({ message: "Sales invoice is already voided" });
+      return new RuleError({ message: "Sales invoice is already voided" });
     }
     if (
       service.isPaidStatus(invoice.data.status) ||
@@ -614,7 +612,7 @@ export const voidSalesInvoice = defineServiceFn({
         invoiceId
       ))
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: service.SALES_INVOICE_SETTLED_VOID_ERROR
       });
     }
@@ -677,22 +675,22 @@ export const sendSalesInvoice = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (read.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load sales invoice",
         cause: read.error
       });
     }
     const invoice = read.data;
     if (!invoice) {
-      return new NotFoundRefusal({ message: "Sales invoice not found" });
+      return new NotFoundError({ message: "Sales invoice not found" });
     }
 
     // Posted, as the header reads it: has a posting date and is not voided.
     if (!invoice.postingDate || invoice.status === "Voided") {
-      return new RuleRefusal({ message: "Only a posted invoice can be sent" });
+      return new RuleError({ message: "Only a posted invoice can be sent" });
     }
     if (invoice.sentAt) {
-      return new RuleRefusal({ message: service.SALES_INVOICE_ALREADY_SENT });
+      return new RuleError({ message: service.SALES_INVOICE_ALREADY_SENT });
     }
 
     let viaStripe = via === "Stripe";
@@ -701,7 +699,7 @@ export const sendSalesInvoice = defineServiceFn({
         try: () =>
           salesInvoiceSendsViaStripe(ctx.asSystem.supabase, companyId, invoice),
         catch: (cause) =>
-          new InternalFailure({
+          new InternalError({
             message: "Failed to read how the invoice is sent",
             cause
           })
@@ -716,11 +714,11 @@ export const sendSalesInvoice = defineServiceFn({
       (customerContact !== undefined || cc !== undefined || bcc !== undefined)
     ) {
       return via === "Stripe"
-        ? new ValidationRefusal({
+        ? new ValidationError({
             message:
               "A send via Stripe goes to the Stripe customer: it takes no contact, CC or BCC"
           })
-        : new RuleRefusal({
+        : new RuleError({
             message:
               'This invoice is sent via Stripe. To email it to a contact instead, send it with via "Email"'
           });
@@ -748,7 +746,7 @@ export const sendSalesInvoice = defineServiceFn({
     const customerContactId =
       customerContact ?? invoice.invoiceCustomerContactId;
     if (!customerContactId) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Choose a contact to email the invoice to"
       });
     }
@@ -889,7 +887,7 @@ export const postSalesInvoice = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (invoiceCustomer.error || !invoiceCustomer.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to post sales invoice",
         cause: invoiceCustomer.error
       });
@@ -899,7 +897,7 @@ export const postSalesInvoice = defineServiceFn({
       companyId,
       { kind: "customer", id: invoiceCustomer.data.customerId }
     );
-    if (contactRequired) return new RuleRefusal({ message: contactRequired });
+    if (contactRequired) return new RuleError({ message: contactRequired });
 
     // The revenue checkpoint, and the only gate a standalone invoice passes:
     // lines arrive from convert, the API and MCP without the per-line check.
@@ -914,7 +912,7 @@ export const postSalesInvoice = defineServiceFn({
           documentId: invoiceId
         }),
       catch: (cause) =>
-        new InternalFailure({
+        new InternalError({
           message: "Invoice not posted — sales rule evaluation failed",
           cause
         })
@@ -942,7 +940,7 @@ export const postSalesInvoice = defineServiceFn({
 
     if (notification === "Email") {
       if (!customerContact) {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Invoice not posted. Choose a contact to email it to."
         });
       }
@@ -956,8 +954,8 @@ export const postSalesInvoice = defineServiceFn({
             invoiceCustomer.data.customerId
         }
       );
-      if (unemailable instanceof RuleRefusal) {
-        return new RuleRefusal({
+      if (unemailable instanceof RuleError) {
+        return new RuleError({
           message: `Invoice not posted. ${unemailable.message}.`
         });
       }
@@ -986,7 +984,7 @@ export const postSalesInvoice = defineServiceFn({
           }) as const
       });
       if (!preflight.ok) {
-        return new RuleRefusal({
+        return new RuleError({
           message: `Invoice not posted — ${preflight.message}`
         });
       }
@@ -1004,13 +1002,13 @@ export const postSalesInvoice = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (claimed.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update sales invoice status",
         cause: claimed.error
       });
     }
     if (!claimed.data) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "This invoice is no longer a draft — it may be posting already"
       });
     }
@@ -1134,7 +1132,7 @@ export const createPurchaseInvoice = defineServiceFn({
       customFields
     });
     if (result.error || !result.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert purchase invoice",
         cause: result.error
       });
@@ -1354,7 +1352,7 @@ export const postPurchaseInvoice = defineServiceFn({
       .eq("companyId", companyId)
       .maybeSingle();
     if (invoiceSupplier.error || !invoiceSupplier.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to post purchase invoice",
         cause: invoiceSupplier.error
       });
@@ -1364,7 +1362,7 @@ export const postPurchaseInvoice = defineServiceFn({
       companyId,
       { kind: "supplier", id: invoiceSupplier.data.supplierId }
     );
-    if (contactRequired) return new RuleRefusal({ message: contactRequired });
+    if (contactRequired) return new RuleError({ message: contactRequired });
 
     // The funds gate (approved, released orders within their approved
     // amounts) runs in the posting itself, so Ramp's bill sync and every
@@ -1381,13 +1379,13 @@ export const postPurchaseInvoice = defineServiceFn({
       .in("status", purchaseInvoiceStatus.from("Pending", ["Draft"]))
       .select("id");
     if (claimed.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to post purchase invoice",
         cause: claimed.error
       });
     }
     if (!claimed.data.length) {
-      return new ConflictRefusal({
+      return new ConflictError({
         message:
           "This purchase invoice is no longer a draft — it may be posting already"
       });
@@ -1479,7 +1477,7 @@ export const postPurchaseInvoice = defineServiceFn({
     });
     if (posting.isErr()) {
       await backToDraft();
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to post purchase invoice",
         cause: posting.error
       });
@@ -1539,22 +1537,22 @@ export const voidPurchaseInvoice = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (invoice.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to void purchase invoice",
         cause: invoice.error
       });
     }
     if (!invoice.data) {
-      return new NotFoundRefusal({ message: "Purchase invoice not found" });
+      return new NotFoundError({ message: "Purchase invoice not found" });
     }
     const { status, postingDate } = invoice.data;
     if (!postingDate) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Can only void posted purchase invoices"
       });
     }
     if (status === "Voided") {
-      return new RuleRefusal({ message: "Purchase invoice is already voided" });
+      return new RuleError({ message: "Purchase invoice is already voided" });
     }
     if (
       service.isPaidStatus(status) ||
@@ -1565,7 +1563,7 @@ export const voidPurchaseInvoice = defineServiceFn({
         invoiceId
       ))
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: service.PURCHASE_INVOICE_SETTLED_VOID_ERROR
       });
     }
@@ -1618,7 +1616,7 @@ export const deleteDraftPurchaseInvoice = defineServiceFn({
           userId: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({
+        new InternalError({
           message: "Failed to delete purchase invoice",
           cause
         })
@@ -1657,7 +1655,7 @@ export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
           userId: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({
+        new InternalError({
           message: "Failed to delete purchase invoice line",
           cause
         })
@@ -1731,7 +1729,7 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
           lineIds,
           error: lines.error
         });
-        return new NotFoundRefusal({ message: "Invoice line not found" });
+        return new NotFoundError({ message: "Invoice line not found" });
       }
     }
     if (itemIds.length > 0) {
@@ -1747,7 +1745,7 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
           itemIds,
           error: items.error
         });
-        return new NotFoundRefusal({ message: "Item not found" });
+        return new NotFoundError({ message: "Item not found" });
       }
     }
 
@@ -1882,7 +1880,7 @@ export const createPayment = defineServiceFn({
       companyId,
       payment
     );
-    if (depositError) return new ValidationRefusal({ message: depositError });
+    if (depositError) return new ValidationError({ message: depositError });
 
     const configured = await Result.tryPromise({
       try: () =>
@@ -1894,7 +1892,7 @@ export const createPayment = defineServiceFn({
       catch: (error) => error
     });
     if (configured.isErr()) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           configured.error,
           "Invalid currency configuration"
@@ -1907,7 +1905,7 @@ export const createPayment = defineServiceFn({
     if (!paymentId) {
       const next = await getNextSequence(client, "payment", companyId);
       if (next.error || !next.data) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to allocate payment id",
           cause: next.error
         });
@@ -1923,7 +1921,7 @@ export const createPayment = defineServiceFn({
       customFields
     });
     if (inserted.error || !inserted.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create payment",
         cause: inserted.error
       });
@@ -2181,14 +2179,14 @@ export const deleteDraftMemo = defineServiceFn({
     const companyId = ctx.company.id;
     const memo = await service.getMemo(client, memoId, companyId);
     if (memo.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete memo",
         cause: memo.error
       });
     }
-    if (!memo.data) return new NotFoundRefusal({ message: "Memo not found" });
+    if (!memo.data) return new NotFoundError({ message: "Memo not found" });
     if (isMemoLocked(memo.data.status)) {
-      return new RuleRefusal({ message: "Only a Draft memo can be deleted" });
+      return new RuleError({ message: "Only a Draft memo can be deleted" });
     }
     const party = memo.data.supplierId ? "supplier" : "customer";
 
@@ -2201,7 +2199,7 @@ export const deleteDraftMemo = defineServiceFn({
             userId: ctx.auditUserId
           }),
         catch: (cause) =>
-          new InternalFailure({ message: "Failed to delete memo", cause })
+          new InternalError({ message: "Failed to delete memo", cause })
       });
       if (deleted.isErr()) return deleted.error;
       return { memoId, party };
@@ -2209,7 +2207,7 @@ export const deleteDraftMemo = defineServiceFn({
 
     const removed = await service.deleteMemo(client, memoId, companyId);
     if (removed.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete memo",
         cause: removed.error
       });
@@ -2320,13 +2318,13 @@ export const saveReimbursement = defineServiceFn({
       ctx.company.id,
       lines
     );
-    if (chargeError) return new ValidationRefusal({ message: chargeError });
+    if (chargeError) return new ValidationError({ message: chargeError });
 
     const existing = await service.loadReimbursement(ctx, header.id);
     if (existing instanceof Error) return existing;
     // A readable refusal beats the raw 55000 the draft guard trigger raises.
     if (existing.status !== "Draft") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "A posted reimbursement cannot be edited"
       });
     }
@@ -2338,7 +2336,7 @@ export const saveReimbursement = defineServiceFn({
       customFields
     });
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update reimbursement",
         cause: updated.error
       });
@@ -2353,7 +2351,7 @@ export const saveReimbursement = defineServiceFn({
           lines
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to save coding lines", cause })
+        new InternalError({ message: "Failed to save coding lines", cause })
     });
     if (savedLines.isErr()) return savedLines.error;
     return { reimbursementId: header.id };
@@ -2381,7 +2379,7 @@ export const saveAndPostReimbursement = defineServiceFn({
         input.lines.map((line) => line.amount)
       )
     ) {
-      return new RuleRefusal({ message: REIMBURSEMENT_UNBALANCED_MESSAGE });
+      return new RuleError({ message: REIMBURSEMENT_UNBALANCED_MESSAGE });
     }
     const updated = await saveReimbursement(ctx, input);
     if (updated.isErr()) return updated.error;
@@ -2409,7 +2407,7 @@ export const postReimbursement = defineServiceFn({
     const reimbursement = await service.loadReimbursement(ctx, reimbursementId);
     if (reimbursement instanceof Error) return reimbursement;
     if (reimbursement.status !== "Draft") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a Draft reimbursement can be posted"
       });
     }
@@ -2421,7 +2419,7 @@ export const postReimbursement = defineServiceFn({
         lines.map((line) => Number(line.amount))
       )
     ) {
-      return new RuleRefusal({ message: REIMBURSEMENT_UNBALANCED_MESSAGE });
+      return new RuleError({ message: REIMBURSEMENT_UNBALANCED_MESSAGE });
     }
 
     const posted = await invokePosting(
@@ -2500,7 +2498,7 @@ export const payReimbursement = defineServiceFn({
     const reimbursement = await service.loadReimbursement(ctx, reimbursementId);
     if (reimbursement instanceof Error) return reimbursement;
     if (reimbursement.status !== "Posted") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a posted reimbursement can be paid"
       });
     }
@@ -2514,17 +2512,17 @@ export const payReimbursement = defineServiceFn({
       reimbursement.currencyCode
     );
     if (open.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the balance due",
         cause: open.error
       });
     }
     const balance = (open.data ?? []).find((r) => r.id === reimbursementId);
     if (!balance) {
-      return new RuleRefusal({ message: "This reimbursement is fully paid" });
+      return new RuleError({ message: "This reimbursement is fully paid" });
     }
     if (amount > balance.remainingDocument) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "The amount exceeds the reimbursement's balance due"
       });
     }
@@ -2539,7 +2537,7 @@ export const payReimbursement = defineServiceFn({
       catch: (error) => error
     });
     if (configured.isErr()) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           configured.error,
           "Invalid currency configuration"
@@ -2550,7 +2548,7 @@ export const payReimbursement = defineServiceFn({
 
     const next = await getNextSequence(client, "payment", companyId);
     if (next.error || !next.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to allocate payment id",
         cause: next.error
       });
@@ -2571,7 +2569,7 @@ export const payReimbursement = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (payment.error || !payment.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create the payment",
         cause: payment.error
       });
@@ -3025,7 +3023,7 @@ export const updatePurchaseInvoice = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load the purchase invoice",
           cause: current.error
         });
@@ -3033,7 +3031,7 @@ export const updatePurchaseInvoice = defineServiceFn({
       if (current.data && isPurchaseInvoiceLocked(current.data.status)) {
         const { supplierId, currencyCode, exchangeRate } = current.data;
         if ((input.supplierId ?? supplierId) !== supplierId) {
-          return new RuleRefusal({
+          return new RuleError({
             message:
               "Cannot change the supplier of a confirmed purchase invoice."
           });
@@ -3042,7 +3040,7 @@ export const updatePurchaseInvoice = defineServiceFn({
           (input.currencyCode ?? currencyCode) !== currencyCode ||
           (input.exchangeRate ?? exchangeRate) !== exchangeRate
         ) {
-          return new RuleRefusal({
+          return new RuleError({
             message: service.POSTED_PURCHASE_INVOICE_ERROR
           });
         }
@@ -3214,7 +3212,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
     // The charge number: the company's project, and an element of it.
     const chargeError = await chargeNumberError(client, companyId, input);
     if (chargeError)
-      return new ValidationRefusal({ message: chargeError.message });
+      return new ValidationError({ message: chargeError.message });
 
     const refused = await purchaseOrderFundsGate(ctx, input.purchaseOrderId, {
       intent: "invoice",
@@ -3239,8 +3237,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     // A posted invoice's lines are what its journal booked: the write is
     // refused once the invoice is not a Draft (see the service).
     const line = payload(ctx, {
@@ -3346,7 +3343,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
     // The charge number: the company's project, and an element of it.
     const chargeError = await chargeNumberError(client, ctx.company.id, input);
     if (chargeError)
-      return new ValidationRefusal({ message: chargeError.message });
+      return new ValidationError({ message: chargeError.message });
 
     // An update that leaves an order reference out keeps the stored one, so
     // the gate reads it: a price edit still bills the order's line, and an
@@ -3360,13 +3357,13 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (stored.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the purchase invoice line",
           cause: stored.error
         });
       }
       if (!stored.data) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Purchase invoice line not found"
         });
       }
@@ -3396,8 +3393,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
         supplierTaxAmount: input.supplierTaxAmount
       }
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     // Refused once the invoice is not a Draft (see the service).
     const line = payload(ctx, {
       ...input,
@@ -4159,7 +4155,7 @@ export const createMemo = defineServiceFn({
         ctx.company.id
       );
       if (next.error || !next.data) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to allocate memo id",
           cause: next.error
         });
@@ -4544,7 +4540,7 @@ export const requestDocumentForceDelete = defineServiceFn({
       userId
     );
     if (!isAdmin) {
-      return new ForbiddenRefusal({ message: NOT_ADMIN_DOCUMENT_FORCE_DELETE });
+      return new ForbiddenError({ message: NOT_ADMIN_DOCUMENT_FORCE_DELETE });
     }
     const notified = forceDeleteNotifiedApproverIds(
       approverIds,
@@ -4552,12 +4548,12 @@ export const requestDocumentForceDelete = defineServiceFn({
       approverId
     );
     if (!notified) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: FORCE_DELETE_UNKNOWN_APPROVER_MESSAGE
       });
     }
     if (notified.length === 0) {
-      return new RuleRefusal({ message: FORCE_DELETE_NO_APPROVER_MESSAGE });
+      return new RuleError({ message: FORCE_DELETE_NO_APPROVER_MESSAGE });
     }
 
     const document = await service.getForceDeleteDocument(db, {
@@ -4566,12 +4562,12 @@ export const requestDocumentForceDelete = defineServiceFn({
       documentId
     });
     if (!document) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: `The ${forceDeleteDocumentLabel[documentType]} was not found`
       });
     }
     if (!isForceDeleteConfirmed(confirmation, document.readableId)) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: `Type ${document.readableId} to confirm the force delete`
       });
     }
@@ -4579,7 +4575,7 @@ export const requestDocumentForceDelete = defineServiceFn({
     const refusal =
       forceDeleteStatusRefusal(document.status, document.readableId) ??
       (await service.getForceDeleteRefusal(db, { companyId, document }));
-    if (refusal) return new RuleRefusal({ message: refusal });
+    if (refusal) return new RuleError({ message: refusal });
 
     const opened = await ctx.transaction(async (tx) => {
       const request = await tx.asSystem.pg
@@ -4611,16 +4607,16 @@ export const requestDocumentForceDelete = defineServiceFn({
     });
     if (opened.isErr()) {
       return classify(opened.error.cause)?.kind === "duplicate"
-        ? new ConflictRefusal({
+        ? new ConflictError({
             message: `A force delete of ${document.readableId} is already waiting for approval`
           })
-        : new InternalFailure({
+        : new InternalError({
             message: "Failed to request the force delete",
             cause: opened.error.cause
           });
     }
     if (!opened.value) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to request the force delete"
       });
     }
@@ -4710,7 +4706,7 @@ export const decideDocumentForceDelete = defineServiceFn({
         requestId
       });
     if (!isAdmin)
-      return new ForbiddenRefusal({ message: NOT_ADMIN_DOCUMENT_FORCE_DELETE });
+      return new ForbiddenError({ message: NOT_ADMIN_DOCUMENT_FORCE_DELETE });
 
     const readRequest = (db: typeof system, lock: boolean) => {
       const query = db
@@ -4737,7 +4733,7 @@ export const decideDocumentForceDelete = defineServiceFn({
     if (decision === "approve") {
       const pending = await readRequest(system, false);
       if (!pending) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
@@ -4748,7 +4744,7 @@ export const decideDocumentForceDelete = defineServiceFn({
         userId,
         approverIds
       });
-      if (refusal) return new RuleRefusal({ message: refusal });
+      if (refusal) return new RuleError({ message: refusal });
       const claimed = await service.claimForceDeleteRequest(system, {
         companyId,
         requestId,
@@ -4758,11 +4754,11 @@ export const decideDocumentForceDelete = defineServiceFn({
       if (!claimed) {
         const request = await readRequest(system, false);
         if (!request) {
-          return new NotFoundRefusal({
+          return new NotFoundError({
             message: "Force delete request not found"
           });
         }
-        return new RuleRefusal({
+        return new RuleError({
           message:
             forceDeleteApprovalRefusal({
               status: request.status,
@@ -4811,7 +4807,7 @@ export const decideDocumentForceDelete = defineServiceFn({
             });
             if (blocked) {
               await release();
-              return new RuleRefusal({ message: blocked });
+              return new RuleError({ message: blocked });
             }
             reversal =
               await purchasingPostings.resolveForceDeleteReversalAccounting(
@@ -4863,9 +4859,9 @@ export const decideDocumentForceDelete = defineServiceFn({
           isServiceError(stepOne.error) &&
           stepOne.error.category === "validation"
         ) {
-          return new RuleRefusal({ message: stepOne.error.message });
+          return new RuleError({ message: stepOne.error.message });
         }
-        return new InternalFailure({
+        return new InternalError({
           message: "Cannot force delete",
           cause: stepOne.error
         });
@@ -4877,13 +4873,13 @@ export const decideDocumentForceDelete = defineServiceFn({
       const db = tx.asSystem.pg;
       const request = await readRequest(db, true);
       if (!request) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
       if (decision === "approve") {
         if (request.status !== "Approving" || request.decidedBy !== userId) {
-          return new ConflictRefusal({
+          return new ConflictError({
             message:
               "This force delete request is no longer being approved by you"
           });
@@ -4896,7 +4892,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           userId,
           approverIds
         });
-        if (refusal) return new RuleRefusal({ message: refusal });
+        if (refusal) return new RuleError({ message: refusal });
       }
 
       const approval = await db
@@ -4909,7 +4905,7 @@ export const decideDocumentForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!approval) {
-        return new ConflictRefusal({
+        return new ConflictError({
           message: "This force delete request is no longer waiting for approval"
         });
       }
@@ -4922,7 +4918,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           lock: true
         });
         if (!document) {
-          return new ConflictRefusal({
+          return new ConflictError({
             message: `${request.documentReadableId} no longer exists`
           });
         }
@@ -4930,7 +4926,7 @@ export const decideDocumentForceDelete = defineServiceFn({
           companyId,
           document
         });
-        if (blocked) return new RuleRefusal({ message: blocked });
+        if (blocked) return new RuleError({ message: blocked });
         if (reversal) {
           await assertPostingStatusUnchanged(
             db,
@@ -4969,9 +4965,9 @@ export const decideDocumentForceDelete = defineServiceFn({
             isServiceError(deleted.error) &&
             deleted.error.category === "validation"
           ) {
-            return new RuleRefusal({ message: deleted.error.message });
+            return new RuleError({ message: deleted.error.message });
           }
-          return new InternalFailure({
+          return new InternalError({
             message: "Cannot force delete",
             cause: deleted.error
           });
@@ -5084,7 +5080,7 @@ export const cancelDocumentForceDelete = defineServiceFn({
         .forUpdate()
         .executeTakeFirst();
       if (!request) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Force delete request not found"
         });
       }
@@ -5761,7 +5757,7 @@ export const cancelPaymentRequest = defineServiceFn({
         .where("companyId", "=", ctx.company.id)
         .executeTakeFirst();
       if (!before)
-        return new NotFoundRefusal({ message: "Payment request not found" });
+        return new NotFoundError({ message: "Payment request not found" });
       const request = await paymentRequests.transitionPaymentRequest(db, {
         companyId: ctx.company.id,
         userId: ctx.auditUserId,

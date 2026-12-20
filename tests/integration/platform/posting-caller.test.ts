@@ -7,8 +7,8 @@ import { resolvePermissions } from "@carbon/api/permissions";
 import type { Database } from "@carbon/database";
 import { type PageGate, pageById } from "@carbon/database/access";
 import type { KyselyDatabase } from "@carbon/database/client";
-import { ForbiddenRefusal } from "@carbon/database/refusal";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
+import { ForbiddenError } from "@carbon/errors";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { insertCompany } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
@@ -114,11 +114,11 @@ describe("postingCredential", () => {
       Authorization: `Bearer ${jwt({ sub: "u2", role: "authenticated" })}`
     });
     expect(() => postingCredential(other, fields.userId)).toThrow(
-      ForbiddenRefusal
+      ForbiddenError
     );
     expect(() =>
       postingCredential(clientWith("anon-key"), fields.userId)
-    ).toThrow(ForbiddenRefusal);
+    ).toThrow(ForbiddenError);
   });
 });
 

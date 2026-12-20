@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { toDatabaseError } from "@carbon/database/database-error";
-import { isServiceError } from "@carbon/database/refusal";
+import { isServiceError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import { createServiceContext } from "./service-fn.server";
 import { paged, payload, run, unwrap } from "./service-tools.server";

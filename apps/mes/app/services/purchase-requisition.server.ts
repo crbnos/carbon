@@ -4,11 +4,7 @@
 
 import type { KyselyDatabase } from "@carbon/database/client";
 import { Result } from "@carbon/database/postgrest";
-import {
-  ConflictRefusal,
-  NotFoundRefusal,
-  RuleRefusal
-} from "@carbon/database/refusal";
+import { ConflictError, NotFoundError, RuleError } from "@carbon/errors";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 
@@ -35,10 +31,7 @@ export async function hasOpenPurchaseRequisition(
 export type PurchaseRequested = { id: string; created: boolean };
 
 /** Why a requisition cannot be made for the request; each message is shown to the feeder. */
-export type PurchaseRequestRefusal =
-  | NotFoundRefusal
-  | RuleRefusal
-  | ConflictRefusal;
+export type PurchaseRequestRefusal = NotFoundError | RuleError | ConflictError;
 
 /**
  * Asks purchasing for the part an open material request is waiting on: what
@@ -139,7 +132,7 @@ export async function requestPurchaseForMaterialRequest(
     .executeTakeFirst();
   if (!request) {
     return Result.err(
-      new NotFoundRefusal({ message: "Material request not found" })
+      new NotFoundError({ message: "Material request not found" })
     );
   }
   if (request.purchaseRequisitionId) {
@@ -147,16 +140,16 @@ export async function requestPurchaseForMaterialRequest(
   }
   if (request.status !== "Open") {
     return Result.err(
-      new RuleRefusal({ message: "This request is already closed" })
+      new RuleError({ message: "This request is already closed" })
     );
   }
   if (!request.itemId) {
     return Result.err(
-      new RuleRefusal({ message: "This request names no part to buy" })
+      new RuleError({ message: "This request names no part to buy" })
     );
   }
   // The requisition that blocked the insert closed before it was read.
   return Result.err(
-    new ConflictRefusal({ message: "The request changed. Try again." })
+    new ConflictError({ message: "The request changed. Try again." })
   );
 }

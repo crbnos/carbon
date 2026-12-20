@@ -15,16 +15,6 @@ import {
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
-import {
-  ConflictRefusal,
-  EntitlementRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/database/refusal";
 import { getQuoteDisplayId } from "@carbon/documents/pdf";
 import { PART_NUMBER_DISPLAYS } from "@carbon/documents/utils";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";
@@ -36,6 +26,16 @@ import {
   unassignSalesRule as eeUnassignSalesRule,
   upsertEnforcementRule
 } from "@carbon/ee/rules.server";
+import {
+  ConflictError,
+  EntitlementError,
+  ForbiddenError,
+  InternalError,
+  isServiceError,
+  NotFoundError,
+  RuleError,
+  ValidationError
+} from "@carbon/errors";
 import { safeStorageFileName, storage } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { TiptapText } from "@carbon/files/markdown";
@@ -269,7 +269,7 @@ export const createSalesRfq = defineServiceFn({
       customFields
     });
     if (result.error || !result.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert RFQ",
         cause: result.error
       });
@@ -378,17 +378,17 @@ export const updateSalesRfqField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (rfqs.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the RFQs",
         cause: rfqs.error
       });
     }
     if (rfqs.data.some((rfq) => isSalesRfqLocked(rfq.status))) {
-      return new RuleRefusal({ message: "Cannot modify a locked RFQ." });
+      return new RuleError({ message: "Cannot modify a locked RFQ." });
     }
 
     if (field === "rfqDate" && !value) {
-      return new ValidationRefusal({ message: "RFQ date is required" });
+      return new ValidationError({ message: "RFQ date is required" });
     }
     const patch: Database["public"]["Tables"]["salesRfq"]["Update"] = patchOf(
       field,
@@ -404,7 +404,7 @@ export const updateSalesRfqField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", ctx.company.id);
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the RFQs",
         cause: update.error
       });
@@ -454,7 +454,7 @@ export const setSalesRfqStatus = defineServiceFn({
               recipient: { type: "group", groupIds }
             }),
           catch: (cause) =>
-            new InternalFailure({
+            new InternalError({
               message: "Failed to send notification",
               cause
             })
@@ -471,7 +471,7 @@ export const setSalesRfqStatus = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update RFQ status",
         cause: update.error
       });
@@ -484,14 +484,13 @@ export const setSalesRfqStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read rfq status",
           cause: current.error
         });
       }
-      if (!current.data)
-        return new NotFoundRefusal({ message: "RFQ not found" });
-      return new RuleRefusal({
+      if (!current.data) return new NotFoundError({ message: "RFQ not found" });
+      return new RuleError({
         message: salesRfqStatus.refusal(current.data.status, status)
       });
     }
@@ -540,7 +539,7 @@ export const convertSalesRfq = defineServiceFn({
       }
     );
     if (convert.error || !convert.data?.convertedId) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to convert RFQ",
         cause: convert.error
       });
@@ -637,7 +636,7 @@ export const attachSalesRfqFile = defineServiceFn({
         customFields: {}
       });
       if (inserted.error || !inserted.data?.id) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to insert RFQ line",
           cause: inserted.error
         });
@@ -722,7 +721,7 @@ export const mapSalesRfqLines = defineServiceFn({
           lineIds,
           error: lines.error
         });
-        return new NotFoundRefusal({ message: "RFQ line not found" });
+        return new NotFoundError({ message: "RFQ line not found" });
       }
     }
     if (itemIds.length > 0) {
@@ -738,7 +737,7 @@ export const mapSalesRfqLines = defineServiceFn({
           itemIds,
           error: items.error
         });
-        return new NotFoundRefusal({ message: "Item not found" });
+        return new NotFoundError({ message: "Item not found" });
       }
     }
     if (customerId) {
@@ -768,7 +767,7 @@ export const mapSalesRfqLines = defineServiceFn({
         .eq("companyId", companyId)
         .in("readableId", [...toCreate.keys()]);
       if (existing.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to load items",
           cause: existing.error
         });
@@ -934,13 +933,13 @@ export const updateQuoteField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (quotes.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the quotes",
         cause: quotes.error
       });
     }
     if (quotes.data.some((quote) => isQuoteLocked(quote.status))) {
-      return new RuleRefusal({ message: service.quoteLocked });
+      return new RuleError({ message: service.quoteLocked });
     }
 
     const refused = await service.refuseForeignReference(
@@ -956,7 +955,7 @@ export const updateQuoteField = defineServiceFn({
     if (field === "customerId") {
       // The panel's customer field is required, as the column is.
       if (!value)
-        return new ValidationRefusal({ message: "Customer is required" });
+        return new ValidationError({ message: "Customer is required" });
       changes = { customerId: value };
       if (ids.length === 1) {
         const customer = await client
@@ -980,7 +979,7 @@ export const updateQuoteField = defineServiceFn({
         currencyCode
       );
       if (exchangeRate.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to get the exchange rate",
           cause: exchangeRate.error
         });
@@ -1071,8 +1070,7 @@ export const createQuoteLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
 
     const created = await service.upsertQuoteLine(serviceRole, {
       ...line,
@@ -1083,7 +1081,7 @@ export const createQuoteLine = defineServiceFn({
       customFields
     });
     if (created.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create quote line.",
         cause: created.error
       });
@@ -1174,8 +1172,7 @@ export const updateQuoteLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     Object.assign(line, lineTaxForUpsert(tax.data));
 
     const existing = await serviceRole
@@ -1184,7 +1181,7 @@ export const updateQuoteLine = defineServiceFn({
       .eq("quoteLineId", lineId)
       .eq("companyId", companyId);
     if (existing.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read existing quote line prices",
         cause: existing.error
       });
@@ -1233,7 +1230,7 @@ export const updateQuoteLine = defineServiceFn({
                 )
               : null;
       if (built?.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: `Failed to calculate ${line.methodType} prices for new quantities`,
           cause: built.error
         });
@@ -1258,7 +1255,7 @@ export const updateQuoteLine = defineServiceFn({
     });
     if (saved.isErr()) {
       // A rollback: nothing was written.
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update quote line",
         cause: saved.error
       });
@@ -1311,7 +1308,7 @@ export const finalizeAndSendQuote = defineServiceFn({
     const companyId = ctx.company.id;
     const userId = ctx.auditUserId;
     if (notification === "Email" && !customerContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Customer contact is required for email"
       });
     }
@@ -1325,7 +1322,7 @@ export const finalizeAndSendQuote = defineServiceFn({
         companyId
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "The customer contact has no email address. Pick another contact, or send without email."
       });
@@ -1335,13 +1332,13 @@ export const finalizeAndSendQuote = defineServiceFn({
     if (refused) return refused;
     const quote = await service.getQuote(serviceRole, quoteId);
     if (quote.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get quote",
         cause: quote.error
       });
     }
     if (quote.data.status && !quoteStatus.can(quote.data.status, "Sent")) {
-      return new RuleRefusal({
+      return new RuleError({
         message: quoteStatus.refusal(quote.data.status, "Sent")
       });
     }
@@ -1354,7 +1351,7 @@ export const finalizeAndSendQuote = defineServiceFn({
       companyId,
       { kind: "customer", id: quote.data.customerId }
     );
-    if (contactRequired) return new RuleRefusal({ message: contactRequired });
+    if (contactRequired) return new RuleError({ message: contactRequired });
 
     // Before the share link and the PDF, so a blocked quote produces neither.
     const gate = await service.salesDocumentGate(ctx, {
@@ -1399,7 +1396,7 @@ export const finalizeAndSendQuote = defineServiceFn({
           })
         ),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to generate PDF", cause })
+        new InternalError({ message: "Failed to generate PDF", cause })
     });
     if (attached.isErr()) return attached.error;
     // A failure it returns already names what failed.
@@ -1417,7 +1414,7 @@ export const finalizeAndSendQuote = defineServiceFn({
       }
     );
     if (finalized.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to finalize quote",
         cause: finalized.error
       });
@@ -1498,7 +1495,7 @@ export const convertQuote = defineServiceFn({
     if (refused) return refused;
 
     if (notification === "Email" && !customerContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Customer contact is required for email"
       });
     }
@@ -1512,7 +1509,7 @@ export const convertQuote = defineServiceFn({
         companyId
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "The customer contact has no email address. Pick another contact, or send without email."
       });
@@ -1540,7 +1537,7 @@ export const convertQuote = defineServiceFn({
       }
     );
     if (convert.error || !convert.data?.convertedId) {
-      return new InternalFailure({
+      return new InternalError({
         message: getErrorMessage(
           convert.error,
           "Failed to convert quote to order"
@@ -1660,13 +1657,13 @@ export const configureQuoteLine = defineServiceFn({
       client.from("quoteLinePrice").delete().eq("quoteLineId", lineId)
     ]);
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update quote line",
         cause: updated.error
       });
     }
     if (quoteLine.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get quote line",
         cause: quoteLine.error
       });
@@ -1685,7 +1682,7 @@ export const configureQuoteLine = defineServiceFn({
       }
     );
     if (method.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update quote line method",
         cause: method.error
       });
@@ -1780,7 +1777,7 @@ export const attachQuoteFile = defineServiceFn({
         .eq("companyId", companyId)
         .single();
       if (existing.error || !existing.data) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Failed to find quote line",
           cause: existing.error
         });
@@ -1857,7 +1854,7 @@ export const acceptDigitalQuote = defineServiceFn({
 
     const accepted = service.convertingLineIds(selectedLines);
     if (accepted.size === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Select at least one item to accept the quote."
       });
     }
@@ -1870,7 +1867,7 @@ export const acceptDigitalQuote = defineServiceFn({
         companyId,
         fileName: file.name
       });
-      return new ValidationRefusal({ message: "Invalid file name" });
+      return new ValidationError({ message: "Invalid file name" });
     }
     const purchaseOrderNumber =
       file && file.name.toLowerCase().endsWith(".pdf")
@@ -1890,7 +1887,7 @@ export const acceptDigitalQuote = defineServiceFn({
         companyId,
         violations: gate.blocked.violations
       });
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "This quote can no longer be accepted online. Please contact your sales representative."
       });
@@ -1917,7 +1914,7 @@ export const acceptDigitalQuote = defineServiceFn({
       }
     );
     if (convert.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to convert quote to order",
         cause: convert.error
       });
@@ -1959,7 +1956,7 @@ export const acceptDigitalQuote = defineServiceFn({
         .company(companyId)
         .upload(purchaseOrderDocumentPath, file);
       if (upload.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to upload file",
           cause: upload.error
         });
@@ -2012,13 +2009,13 @@ export const rejectDigitalQuote = defineServiceFn({
       .in("status", quoteStatus.from("Lost", ["Sent"]))
       .select("id");
     if (rejected.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to reject quote",
         cause: rejected.error
       });
     }
     if (rejected.data.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: quoteStatus.refusal(quote.status, "Lost")
       });
     }
@@ -2066,7 +2063,7 @@ export const setQuoteStatus = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update quote status",
         cause: update.error
       });
@@ -2079,14 +2076,14 @@ export const setQuoteStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read quote status",
           cause: current.error
         });
       }
       if (!current.data)
-        return new NotFoundRefusal({ message: "Quote not found" });
-      return new RuleRefusal({
+        return new NotFoundError({ message: "Quote not found" });
+      return new RuleError({
         message: quoteStatus.refusal(current.data.status, status)
       });
     }
@@ -2139,7 +2136,7 @@ export const updateQuoteDetails = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update quote",
         cause: result.error
       });
@@ -2180,7 +2177,7 @@ export const setSalesOrderStatus = defineServiceFn({
         userId: ctx.auditUserId,
         jobs: cancelJobIds
       });
-      if (!result.success) return new RuleRefusal({ message: result.message });
+      if (!result.success) return new RuleError({ message: result.message });
       return { salesOrderId, status, message: result.message };
     }
 
@@ -2199,7 +2196,7 @@ export const setSalesOrderStatus = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update sales order status",
         cause: update.error
       });
@@ -2212,14 +2209,14 @@ export const setSalesOrderStatus = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .maybeSingle();
       if (current.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read sales order status",
           cause: current.error
         });
       }
       if (!current.data)
-        return new NotFoundRefusal({ message: "Sales order not found" });
-      return new RuleRefusal({
+        return new NotFoundError({ message: "Sales order not found" });
+      return new RuleError({
         message: salesOrderStatus.refusal(current.data.status, status)
       });
     }
@@ -2284,13 +2281,13 @@ export const updateSalesOrderField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (orders.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the orders",
         cause: orders.error
       });
     }
     if (orders.data.some((order) => isSalesOrderLocked(order.status))) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a confirmed sales order."
       });
     }
@@ -2302,7 +2299,7 @@ export const updateSalesOrderField = defineServiceFn({
     const withRate = async (currencyCode: string) => {
       const rate = await getExchangeRate(client, companyId, currencyCode);
       return rate.error
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to get the exchange rate",
             cause: rate.error
           })
@@ -2336,7 +2333,7 @@ export const updateSalesOrderField = defineServiceFn({
     if (field === "customerId") {
       // The panel's customer field is required, as the column is.
       if (!value)
-        return new ValidationRefusal({ message: "Customer is required" });
+        return new ValidationError({ message: "Customer is required" });
       changes = { customerId: value };
       if (ids.length === 1) {
         const customer = await client
@@ -2353,14 +2350,14 @@ export const updateSalesOrderField = defineServiceFn({
       }
     } else if (field === "currencyCode") {
       if (!value)
-        return new ValidationRefusal({ message: "Currency is required" });
+        return new ValidationError({ message: "Currency is required" });
       const currency = await withRate(value);
       if (currency instanceof Error) return currency;
       changes = currency;
     } else if (field === "exchangeRate") {
       const exchangeRate = value?.trim() ? Number(value) : null;
       if (exchangeRate !== null && !Number.isFinite(exchangeRate)) {
-        return new ValidationRefusal({
+        return new ValidationError({
           message: "Exchange rate must be a number"
         });
       }
@@ -2402,15 +2399,15 @@ export const updateSalesOrderShipping = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (order.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the order",
         cause: order.error
       });
     }
     if (!order.data)
-      return new NotFoundRefusal({ message: "Sales order not found" });
+      return new NotFoundError({ message: "Sales order not found" });
     if (isSalesOrderLocked(order.data.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a locked sales order. Reopen it first."
       });
     }
@@ -2493,7 +2490,7 @@ export const confirmSalesOrder = defineServiceFn({
     if (refused) return refused;
 
     if (notification === "Email" && !customerContact) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "Customer contact is required for email"
       });
     }
@@ -2507,14 +2504,14 @@ export const confirmSalesOrder = defineServiceFn({
         companyId
       ))
     ) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           "The customer contact has no email address. Pick another contact, or send without email."
       });
     }
     const order = await service.getSalesOrder(serviceRole, salesOrderId);
     if (order.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get sales order",
         cause: order.error
       });
@@ -2526,7 +2523,7 @@ export const confirmSalesOrder = defineServiceFn({
       companyId,
       { kind: "customer", id: order.data.customerId }
     );
-    if (contactRequired) return new RuleRefusal({ message: contactRequired });
+    if (contactRequired) return new RuleError({ message: contactRequired });
 
     // Before the PDF, so a blocked order does not get one.
     const gate = await service.salesDocumentGate(ctx, {
@@ -2542,7 +2539,7 @@ export const confirmSalesOrder = defineServiceFn({
           salesOrderId
         }),
       catch: (cause) =>
-        new InternalFailure({ message: "Failed to generate PDF", cause })
+        new InternalError({ message: "Failed to generate PDF", cause })
     });
     if (attached.isErr()) return attached.error;
     // A failure it returns already names what failed.
@@ -2551,7 +2548,7 @@ export const confirmSalesOrder = defineServiceFn({
 
     if (notification === "Email") {
       if (!customerContact) {
-        return new ValidationRefusal({
+        return new ValidationError({
           message: "Customer contact is required"
         });
       }
@@ -2575,7 +2572,7 @@ export const confirmSalesOrder = defineServiceFn({
         ? emailed.value
         : { success: false, message: undefined, error: emailed.error };
       if (!sent.success) {
-        return new InternalFailure({
+        return new InternalError({
           message: sent.message ?? "Failed to send email"
         });
       }
@@ -2599,13 +2596,13 @@ export const confirmSalesOrder = defineServiceFn({
       .in("status", salesOrderStatus.from(status))
       .select("id");
     if (confirmed.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to confirm sales order",
         cause: confirmed.error
       });
     }
     if (confirmed.data.length === 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: salesOrderStatus.refusal(order.data.status, status)
       });
     }
@@ -2688,7 +2685,7 @@ export const updateSalesOrderDetails = defineServiceFn({
       ctx.asSystem.supabase
     );
     if (result.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update order",
         cause: result.error
       });
@@ -2728,7 +2725,7 @@ export const checkSalesOrderLineDeliveryDate = defineServiceFn({
       input.salesOrderId
     );
     if (order.error || !order.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Failed to load sales order",
         cause: order.error
       });
@@ -2746,7 +2743,7 @@ export const checkSalesOrderLineDeliveryDate = defineServiceFn({
         existing.data.companyId !== ctx.company.id ||
         existing.data.salesOrderId !== input.salesOrderId
       ) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Failed to load sales order line",
           cause: existing.error
         });
@@ -2869,7 +2866,7 @@ export const createSalesOrderLine = defineServiceFn({
         { itemId: line.itemId, companyId }
       );
       if (unreleased) {
-        return new RuleRefusal({
+        return new RuleError({
           message: `${unreleased} It cannot be ordered.`
         });
       }
@@ -2896,8 +2893,7 @@ export const createSalesOrderLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
 
     const deliveryDate = await service.deliveryDateForSave(ctx, {
       salesOrderId: line.salesOrderId,
@@ -2913,7 +2909,7 @@ export const createSalesOrderLine = defineServiceFn({
       customFields
     });
     if (created.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create sales order line.",
         cause: created.error
       });
@@ -2991,8 +2987,7 @@ export const updateSalesOrderLine = defineServiceFn({
         taxPercent: line.taxPercent
       }
     );
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
 
     const deliveryDate = await service.deliveryDateForSave(ctx, {
       salesOrderId: line.salesOrderId,
@@ -3008,7 +3003,7 @@ export const updateSalesOrderLine = defineServiceFn({
       customFields
     });
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update sales order line",
         cause: updated.error
       });
@@ -3071,9 +3066,9 @@ export const recalculateSalesOrderTaxes = defineServiceFn({
         documentId: salesOrderId
       }
     );
-    if (result.refused) return new RuleRefusal({ message: result.error });
+    if (result.refused) return new RuleError({ message: result.error });
     if (result.error !== null) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to recalculate taxes",
         cause: result.error
       });
@@ -3103,13 +3098,13 @@ export const shipSalesOrderLine = defineServiceFn({
       salesOrderLineId
     );
     if (line.error || line.data.companyId !== companyId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Failed to get sales order line",
         cause: line.error
       });
     }
     if (!line.data.locationId) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Set a location on this sales order line before creating a shipment"
       });
@@ -3128,7 +3123,7 @@ export const shipSalesOrderLine = defineServiceFn({
       return shipment.error;
     }
     if (!shipment.data || shipment.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create shipment",
         cause: shipment.error
       });
@@ -3186,13 +3181,13 @@ export const updateSalesReturnOrderField = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (orders.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the return orders",
         cause: orders.error
       });
     }
     if (orders.data.some((order) => isSalesReturnOrderLocked(order.status))) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a completed or cancelled return order."
       });
     }
@@ -3200,7 +3195,7 @@ export const updateSalesReturnOrderField = defineServiceFn({
     const withRate = async (currencyCode: string) => {
       const rate = await getExchangeRate(client, companyId, currencyCode);
       return rate.error
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to get the exchange rate",
             cause: rate.error
           })
@@ -3209,7 +3204,7 @@ export const updateSalesReturnOrderField = defineServiceFn({
 
     // The panel's customer field is required, as the column is.
     if (field === "customerId" && !value) {
-      return new ValidationRefusal({ message: "Customer is required" });
+      return new ValidationError({ message: "Customer is required" });
     }
     const refused = await service.refuseForeignReference(
       ctx,
@@ -3237,12 +3232,12 @@ export const updateSalesReturnOrderField = defineServiceFn({
       }
     } else if (field === "currencyCode") {
       if (!value)
-        return new ValidationRefusal({ message: "Currency is required" });
+        return new ValidationError({ message: "Currency is required" });
       const currency = await withRate(value);
       if (currency instanceof Error) return currency;
       changes = currency;
     } else if (field === "orderDate" && !value) {
-      return new ValidationRefusal({ message: "Order date is required" });
+      return new ValidationError({ message: "Order date is required" });
     } else {
       changes = patchOf(field, value || null);
     }
@@ -3287,13 +3282,13 @@ export const confirmReturnOrder = defineServiceFn({
     const companyId = ctx.company.id;
     const order = await service.getSalesReturnOrder(ctx.asSystem.supabase, id);
     if (order.error || !order.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load sales return order",
         cause: order.error
       });
     }
     if (order.data.companyId !== companyId) {
-      return new ForbiddenRefusal({
+      return new ForbiddenError({
         message: "You are not authorized to confirm this return order"
       });
     }
@@ -3309,7 +3304,7 @@ export const confirmReturnOrder = defineServiceFn({
     });
     if (confirmed.isErr()) {
       // Its refusals (a quantity over the source's cap) are thrown.
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           confirmed.error,
           "Failed to confirm return order"
@@ -3381,12 +3376,12 @@ export const createReturnOrderLine = defineServiceFn({
     if (refused) return refused;
     const order = await service.getSalesReturnOrder(client, orderId);
     if (isSalesReturnOrderLocked(order.data?.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot add lines to a completed or cancelled return order."
       });
     }
     if (order.data?.status !== "Draft") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Lines can only be added while the return order is Draft"
       });
     }
@@ -3403,7 +3398,7 @@ export const createReturnOrderLine = defineServiceFn({
       customFields
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create return order line",
         cause: created.error
       });
@@ -3467,13 +3462,13 @@ export const escalateReturnOrderLine = defineServiceFn({
       service.getSalesReturnOrderLine(client, lineId)
     ]);
     if (order.error || !order.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load return order",
         cause: order.error
       });
     }
     if (line.error || !line.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load return order line",
         cause: line.error
       });
@@ -3482,13 +3477,13 @@ export const escalateReturnOrderLine = defineServiceFn({
       line.data.salesReturnOrderId !== id ||
       order.data.companyId !== companyId
     ) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This line does not belong to this return order"
       });
     }
     const quantityReceived = Number(line.data.quantityReceived ?? 0);
     if (quantityReceived <= 0) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot set a disposition before any quantity is received"
       });
     }
@@ -3518,7 +3513,7 @@ export const escalateReturnOrderLine = defineServiceFn({
     const locationId =
       order.data.locationId ?? userDefaults.data?.locationId ?? null;
     if (!issueType || !locationId) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Configure at least one Issue Type and a location to escalate this line to an Issue"
       });
@@ -3533,7 +3528,7 @@ export const escalateReturnOrderLine = defineServiceFn({
       .eq("salesReturnOrderLineId", lineId)
       .eq("companyId", companyId);
     if (existingLink.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to check for an existing Issue",
         cause: existingLink.error
       });
@@ -3592,7 +3587,7 @@ export const escalateReturnOrderLine = defineServiceFn({
       createdBy: userId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create Issue",
         cause: created.error
       });
@@ -3622,7 +3617,7 @@ export const escalateReturnOrderLine = defineServiceFn({
     );
     if (tasks.error) {
       await deleteIssue(ctx, issueId);
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create Issue tasks",
         cause: tasks.error
       });
@@ -3667,7 +3662,7 @@ export const updateReturnOrderLine = defineServiceFn({
 
     const order = await service.getSalesReturnOrder(client, orderId);
     if (isSalesReturnOrderLocked(order.data?.status)) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Cannot modify a completed or cancelled return order."
       });
     }
@@ -3681,7 +3676,7 @@ export const updateReturnOrderLine = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .single();
     if (existing.error || existing.data.salesReturnOrderId !== orderId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This line does not belong to this return order"
       });
     }
@@ -3690,7 +3685,7 @@ export const updateReturnOrderLine = defineServiceFn({
     // are fixed once anything is received.
     if (Number(existing.data.quantityReceived) > 0) {
       if (line.returnType && line.returnType !== existing.data.returnType) {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Return type is locked after receipt"
         });
       }
@@ -3698,7 +3693,7 @@ export const updateReturnOrderLine = defineServiceFn({
         line.customerAssetId &&
         line.customerAssetId !== existing.data.customerAssetId
       ) {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Customer asset is locked after receipt"
         });
       }
@@ -3756,7 +3751,7 @@ export const updateReturnOrderLine = defineServiceFn({
         ([, next, now]) => next !== undefined && next !== now
       );
       if (changed) {
-        return new RuleRefusal({
+        return new RuleError({
           message: `${changed[0]} is locked after confirmation`
         });
       }
@@ -3769,7 +3764,7 @@ export const updateReturnOrderLine = defineServiceFn({
       customFields
     });
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update return order line",
         cause: updated.error
       });
@@ -3895,23 +3890,23 @@ export const replaceReturnedUnit = defineServiceFn({
         .maybeSingle()
     ]);
     if (line.error || job.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the return line",
         cause: line.error ?? job.error
       });
     }
     if (!line.data || line.data.salesReturnOrderId !== salesReturnOrderId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This line does not belong to this return order"
       });
     }
     if (line.data.returnType !== "Return for Warranty") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a Return for Warranty line is replaced at no charge"
       });
     }
     if (job.data?.status !== "Completed" || job.data.repairable !== false) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Complete the service job as not repairable before replacing the unit"
       });
@@ -3925,7 +3920,7 @@ export const replaceReturnedUnit = defineServiceFn({
       lineIds: [lineId]
     });
     if (replacement.error || !replacement.data) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           replacement.error?.message ?? "Failed to create the replacement"
       });
@@ -3987,7 +3982,7 @@ export const changeReturnLineToService = defineServiceFn({
       postServiceJob
     );
     if (coverage.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           coverage.error,
           "Failed to change the job's coverage"
@@ -4053,7 +4048,7 @@ export const copyItemMethodToQuoteLine = defineServiceFn({
       }
     );
     if (method.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get quote line method",
         cause: method.error
       });
@@ -4063,7 +4058,7 @@ export const copyItemMethodToQuoteLine = defineServiceFn({
       quoteLineId
     });
     if (priced?.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to recalculate quote line prices"
       });
     }
@@ -4092,7 +4087,7 @@ export const copyQuoteLineMethod = defineServiceFn({
   async run(ctx, { sourceId, targetId, parts }) {
     const [quoteId, quoteLineId] = targetId.split(":");
     if (!quoteId || !quoteLineId) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "targetId must be quoteId:quoteLineId"
       });
     }
@@ -4115,7 +4110,7 @@ export const copyQuoteLineMethod = defineServiceFn({
       }
     );
     if (copied.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to copy quote line",
         cause: copied.error
       });
@@ -4125,7 +4120,7 @@ export const copyQuoteLineMethod = defineServiceFn({
       quoteLineId
     });
     if (priced?.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to recalculate quote line prices"
       });
     }
@@ -4165,7 +4160,7 @@ export const copyItemMethodToQuoteMaterial = defineServiceFn({
       }
     );
     if (method.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert quote material make method",
         cause: method.error
       });
@@ -4215,7 +4210,7 @@ export const createQuoteMaterial = defineServiceFn({
       customFields
     });
     if (inserted.error || !inserted.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert quote material",
         cause: inserted.error
       });
@@ -4231,7 +4226,7 @@ export const createQuoteMaterial = defineServiceFn({
         .eq("companyId", ctx.company.id)
         .single();
       if (withMethod.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to get material make method",
           cause: withMethod.error
         });
@@ -4292,7 +4287,7 @@ export const updateQuoteMaterial = defineServiceFn({
       customFields
     });
     if (updated.error || !updated.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update quote material",
         cause: updated.error
       });
@@ -4333,7 +4328,7 @@ export const deleteQuoteMaterialAndReprice = defineServiceFn({
       id
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete quote material",
         cause: deleted.error
       });
@@ -4373,7 +4368,7 @@ export const deleteQuoteMaterialsAndReprice = defineServiceFn({
       .eq("quoteLineId", quoteLineId)
       .eq("companyId", ctx.company.id);
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete quote materials",
         cause: deleted.error
       });
@@ -4434,7 +4429,7 @@ export const createQuoteOperation = defineServiceFn({
     const row = unwrap(ctx, inserted);
     if (isServiceError(row)) return row;
     if (!row)
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to insert quote operation"
       });
     await service.repriceQuoteLine(ctx, { quoteId, quoteLineId });
@@ -4475,7 +4470,7 @@ export const updateQuoteOperation = defineServiceFn({
       ...(customFields !== undefined && { customFields })
     });
     if (updated.error || !updated.data?.id) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update quote operation",
         cause: updated.error
       });
@@ -4542,7 +4537,7 @@ export const deleteQuoteOperationAndReprice = defineServiceFn({
         .select("id")
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete quote operation",
         cause: deleted.error
       });
@@ -4573,7 +4568,7 @@ export const deleteQuoteOperationsAndReprice = defineServiceFn({
       .in("id", ids)
       .eq("companyId", companyId);
     if (operations.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the quote operations",
         cause: operations.error
       });
@@ -4582,7 +4577,7 @@ export const deleteQuoteOperationsAndReprice = defineServiceFn({
       operations.data.map((op) => [op.quoteLineId, op.quoteId])
     );
     if (lines.size !== 1) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message: "The operations must belong to one quote line"
       });
     }
@@ -4595,7 +4590,7 @@ export const deleteQuoteOperationsAndReprice = defineServiceFn({
       .eq("quoteLineId", quoteLineId)
       .eq("companyId", companyId);
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete quote operations",
         cause: deleted.error
       });
@@ -4660,7 +4655,7 @@ export const createContract = defineServiceFn({
         data.customerId
       );
       if (previous.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the customer's contracts",
           cause: previous.error
         });
@@ -4679,7 +4674,7 @@ export const createContract = defineServiceFn({
       companyId
     );
     if (sequence.error || !sequence.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get the next contract number",
         cause: sequence.error
       });
@@ -4691,7 +4686,7 @@ export const createContract = defineServiceFn({
       data.currencyCode
     );
     if (exchangeRate.error || !exchangeRate.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get the exchange rate",
         cause: exchangeRate.error
       });
@@ -4715,7 +4710,7 @@ export const createContract = defineServiceFn({
       customFields
     });
     if (contract.error || !contract.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create contract",
         cause: contract.error
       });
@@ -4747,7 +4742,7 @@ export const createContractFromSalesOrder = defineServiceFn({
       catch: (error) => error
     });
     if (created.isErr()) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(created.error, "Failed to create contract"),
         cause: created.error
       });
@@ -4786,7 +4781,7 @@ export const updateContractTerms = defineServiceFn({
 
     const current = await service.getContract(client, id, companyId);
     if (current.error || current.data?.companyId !== companyId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Contract not found",
         cause: current.error
       });
@@ -4801,7 +4796,7 @@ export const updateContractTerms = defineServiceFn({
     if (data.currencyCode !== current.data.currencyCode) {
       const rate = await getExchangeRate(client, companyId, data.currencyCode);
       if (rate.error || !rate.data) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to get the exchange rate",
           cause: rate.error
         });
@@ -4822,7 +4817,7 @@ export const updateContractTerms = defineServiceFn({
       } as NonNullable<Json>
     });
     if (update.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: update.error.message || "Failed to update contract",
         cause: update.error
       });
@@ -4865,7 +4860,7 @@ export const setContractTerm = defineServiceFn({
         id,
         error: current.error
       });
-      return new NotFoundRefusal({ message: "Contract not found" });
+      return new NotFoundError({ message: "Contract not found" });
     }
     const contract = current.data;
     // Notes are a plain textarea read back with `TiptapText(…).toString()`,
@@ -4876,7 +4871,7 @@ export const setContractTerm = defineServiceFn({
 
     if (contract.status !== "Draft") {
       if (field !== "notes") {
-        return new RuleRefusal({
+        return new RuleError({
           message: "Only a Draft contract's terms can be edited — use Amend"
         });
       }
@@ -4888,7 +4883,7 @@ export const setContractTerm = defineServiceFn({
         updatedBy: userId
       });
       if (update.error) {
-        return new RuleRefusal({
+        return new RuleError({
           message: update.error.message || "Failed to update notes",
           cause: update.error
         });
@@ -4971,7 +4966,7 @@ export const setContractTerm = defineServiceFn({
     if (field === "currencyCode" && value && value !== contract.currencyCode) {
       const rate = await getExchangeRate(client, companyId, value);
       if (rate.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to get the exchange rate",
           cause: rate.error
         });
@@ -4983,7 +4978,7 @@ export const setContractTerm = defineServiceFn({
       merged
     );
     if (validation.error) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           Object.values(validation.error.fieldErrors)[0] ??
           "These terms are not valid"
@@ -5010,7 +5005,7 @@ export const setContractTerm = defineServiceFn({
         field,
         error: update.error
       });
-      return new RuleRefusal({
+      return new RuleError({
         message: update.error.message || "Failed to update contract",
         cause: update.error
       });
@@ -5042,7 +5037,7 @@ export const setContractType = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: update.error.message || "Failed to update contract type",
         cause: update.error
       });
@@ -5076,7 +5071,7 @@ export const setContractInvoiceAutomation = defineServiceFn({
       invoiceAutomation === "Post and Send via Stripe" &&
       !(await getStripeConnectAccountId(ctx.asSystem.supabase, companyId))
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Connect Stripe in Integrations first"
       });
     }
@@ -5084,7 +5079,7 @@ export const setContractInvoiceAutomation = defineServiceFn({
     if (invoiceAutomation !== "Draft Only") {
       const current = await service.getContract(client, id, companyId);
       if (current.error || current.data?.companyId !== companyId) {
-        return new NotFoundRefusal({ message: "Contract not found" });
+        return new NotFoundError({ message: "Contract not found" });
       }
       if (current.data.status !== "Draft") {
         // An unreadable company setting is treated as posting.
@@ -5105,7 +5100,7 @@ export const setContractInvoiceAutomation = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (update.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: update.error.message || "Failed to update invoicing",
         cause: update.error
       });
@@ -5141,13 +5136,13 @@ export const confirmContract = defineServiceFn({
     const companyId = ctx.company.id;
     const contract = await service.getContract(client, id, companyId);
     if (contract.error || contract.data?.companyId !== companyId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "Contract not found",
         cause: contract.error
       });
     }
     if (contract.data.status !== "Draft") {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "Only a Draft contract can be confirmed"
       });
     }
@@ -5196,7 +5191,7 @@ export const confirmContract = defineServiceFn({
         message = linking.value.message;
       }
       if (message) {
-        return new RuleRefusal({
+        return new RuleError({
           message: `Contract not confirmed — ${message}`
         });
       }
@@ -5208,7 +5203,7 @@ export const confirmContract = defineServiceFn({
       asOf: await service.companyToday(ctx)
     });
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           result.error,
           "Failed to confirm the contract"
@@ -5254,7 +5249,7 @@ export const previewContractAmendment = defineServiceFn({
       preview: true
     });
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           result.error,
           "Failed to preview the amendment"
@@ -5294,7 +5289,7 @@ export const amendContract = defineServiceFn({
             : []
       )
     );
-    if (upgrade) return new EntitlementRefusal({ message: upgrade });
+    if (upgrade) return new EntitlementError({ message: upgrade });
 
     const result = await service.postContract(ctx, {
       type: "amend",
@@ -5302,7 +5297,7 @@ export const amendContract = defineServiceFn({
       ...input
     });
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, "Failed to amend the contract"),
         cause: result.error
       });
@@ -5336,7 +5331,7 @@ export const previewContractCancellation = defineServiceFn({
       preview: true
     });
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           result.error,
           "Failed to preview the cancellation"
@@ -5351,7 +5346,7 @@ export const previewContractCancellation = defineServiceFn({
       !("creditAvailable" in preview) ||
       !("credit" in preview)
     ) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to preview the cancellation"
       });
     }
@@ -5393,7 +5388,7 @@ export const cancelContract = defineServiceFn({
       ...input
     });
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, "Failed to cancel the contract"),
         cause: result.error
       });
@@ -5443,7 +5438,7 @@ export const revertContractCancellation = defineServiceFn({
       asOf: await service.companyToday(ctx)
     });
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           result.error,
           "Failed to revert the cancellation"
@@ -5529,8 +5524,7 @@ export const createRentalAgreement = defineServiceFn({
       partyDecision: party?.data ?? null,
       date: data.startDate
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     if (tax.data.taxCodeId !== undefined) {
       data.taxCodeId = tax.data.taxCodeId ?? undefined;
     }
@@ -5554,7 +5548,7 @@ export const createRentalAgreement = defineServiceFn({
         }
       );
       if (checked.error) {
-        return new RuleRefusal({
+        return new RuleError({
           message: checked.error.message,
           cause: checked.error
         });
@@ -5567,7 +5561,7 @@ export const createRentalAgreement = defineServiceFn({
       companyId
     );
     if (sequence.error || !sequence.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to get the next rental agreement number",
         cause: sequence.error
       });
@@ -5580,7 +5574,7 @@ export const createRentalAgreement = defineServiceFn({
       customFields
     });
     if (agreement.error || !agreement.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create rental agreement",
         cause: agreement.error
       });
@@ -5701,7 +5695,7 @@ export const setRentalAgreementTerm = defineServiceFn({
         ? rentalActiveTerms.find((term) => term === field)
         : undefined;
     if (agreement.status !== "Draft" && !activeTerm) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           agreement.status === "Active"
             ? "Only the payment terms, customer PO, tax and Rental Site of an Active rental agreement can be changed"
@@ -5749,7 +5743,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       const taxCodeId = String(terms.taxCodeId);
       const codes = await getTaxCodeInputs(client, companyId, [taxCodeId]);
       if (codes.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to read the tax code",
           cause: codes.error
         });
@@ -5771,7 +5765,7 @@ export const setRentalAgreementTerm = defineServiceFn({
         }
       });
       if (tax.error !== null)
-        return new ValidationRefusal({ message: tax.error });
+        return new ValidationError({ message: tax.error });
       if (tax.data.taxPercent !== undefined) {
         terms.taxPercent = tax.data.taxPercent;
       }
@@ -5795,7 +5789,7 @@ export const setRentalAgreementTerm = defineServiceFn({
     if (field === "currencyCode" && value && value !== agreement.currencyCode) {
       const rate = await getExchangeRate(client, companyId, value);
       if (rate.error) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to get the exchange rate",
           cause: rate.error
         });
@@ -5807,7 +5801,7 @@ export const setRentalAgreementTerm = defineServiceFn({
       merged
     );
     if (validation.error) {
-      return new ValidationRefusal({
+      return new ValidationError({
         message:
           Object.values(validation.error.fieldErrors)[0] ??
           "These terms are not valid"
@@ -5861,7 +5855,7 @@ export const setRentalAgreementTerm = defineServiceFn({
         field,
         error: update.error
       });
-      return new RuleRefusal({
+      return new RuleError({
         message: update.error.message || "Failed to update rental agreement",
         cause: update.error
       });
@@ -5893,7 +5887,7 @@ export const setRentalInvoiceAutomation = defineServiceFn({
       invoiceAutomation === "Post and Send via Stripe" &&
       !(await getStripeConnectAccountId(ctx.asSystem.supabase, ctx.company.id))
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Connect Stripe in Integrations first"
       });
     }
@@ -5907,7 +5901,7 @@ export const setRentalInvoiceAutomation = defineServiceFn({
       }
     );
     if (update.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: update.error.message || "Failed to update invoicing",
         cause: update.error
       });
@@ -5969,12 +5963,12 @@ export const activateRentalAgreement = defineServiceFn({
     const agreement = await service.ownRentalAgreement(ctx, id);
     if (agreement instanceof Error) return agreement;
     if (agreement.status !== "Draft") {
-      return new ConflictRefusal({
+      return new ConflictError({
         message: "Only a Draft rental agreement can be activated"
       });
     }
     if (!agreement.lineCount) {
-      return new RuleRefusal({ message: "Add a unit before activating" });
+      return new RuleError({ message: "Add a unit before activating" });
     }
 
     const result = await invokePosting(
@@ -5987,7 +5981,7 @@ export const activateRentalAgreement = defineServiceFn({
       service.postRentalAgreement
     );
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           result.error,
           "Failed to activate rental agreement"
@@ -6030,7 +6024,7 @@ export const setRentalAgreementStatus = defineServiceFn({
       service.postRentalAgreement
     );
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(
           result.error,
           intent === "close"
@@ -6073,7 +6067,7 @@ export const releaseRentalUnit = defineServiceFn({
       service.postRentalAgreement
     );
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, "Failed to release the unit"),
         cause: result.error
       });
@@ -6112,7 +6106,7 @@ export const deliverRentalUnit = defineServiceFn({
       { type: "shipmentFromRentalAgreement", ...input }
     );
     if (result.error || !result.data) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, "Failed to create the shipment"),
         cause: result.error
       });
@@ -6153,7 +6147,7 @@ export const deliverContractLine = defineServiceFn({
       { type: "shipmentFromCustomerContract", ...input }
     );
     if (result.error || !result.data) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, "Failed to create the delivery"),
         cause: result.error
       });
@@ -6192,7 +6186,7 @@ export const returnRentalUnit = defineServiceFn({
       { type: "receiptFromRentalAgreement", ...input }
     );
     if (result.error || !result.data) {
-      return new RuleRefusal({
+      return new RuleError({
         message: getErrorMessage(result.error, "Failed to create the receipt"),
         cause: result.error
       });
@@ -6249,13 +6243,13 @@ export const classifyRentalUnit = defineServiceFn({
         .maybeSingle()
     ]);
     if (agreement.error || !agreement.data || line.error || !line.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This unit does not belong to this rental agreement",
         cause: agreement.error ?? line.error
       });
     }
     if (agreement.data.status !== "Draft")
-      return new RuleRefusal({ message: fixed });
+      return new RuleError({ message: fixed });
 
     // Activation stamps `classificationInputs`: an agreement activated since
     // the read above matches no row.
@@ -6274,12 +6268,12 @@ export const classifyRentalUnit = defineServiceFn({
       .select("id")
       .maybeSingle();
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to override the classification",
         cause: update.error
       });
     }
-    if (!update.data) return new ConflictRefusal({ message: fixed });
+    if (!update.data) return new ConflictError({ message: fixed });
 
     // Best-effort: a failed audit write never undoes the override.
     const previous = line.data;
@@ -6356,7 +6350,7 @@ export const sellRentalUnit = defineServiceFn({
       line.error ||
       line.data.rentalAgreementId !== id
     ) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "This unit does not belong to this rental agreement"
       });
     }
@@ -6368,7 +6362,7 @@ export const sellRentalUnit = defineServiceFn({
       line.data.status !== "On Rent" ||
       !amount
     ) {
-      return new RuleRefusal({
+      return new RuleError({
         message:
           "Only a unit treated as a sale, on rent under an agreement with a purchase option, can be sold"
       });
@@ -6383,19 +6377,18 @@ export const sellRentalUnit = defineServiceFn({
       .eq("chargeType", "Purchase Option")
       .limit(1);
     if (existing.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to check the purchase option",
         cause: existing.error
       });
     }
-    if (existing.data.length > 0)
-      return new ConflictRefusal({ message: billed });
+    if (existing.data.length > 0) return new ConflictError({ message: billed });
 
     const today = await service.companyToday(ctx);
     // The schedule and the remaining rent run to the end date.
     const endDate = agreement.data.endDate;
     if (endDate && today < endDate) {
-      return new RuleRefusal({
+      return new RuleError({
         message: `The purchase option is exercised at the end of the term (${endDate}); ending a rental treated as a sale early is a manual journal`
       });
     }
@@ -6413,8 +6406,8 @@ export const sellRentalUnit = defineServiceFn({
     if (charge.error) {
       // A duplicate: a concurrent request billed it first.
       return classify(charge.error)?.kind === "duplicate"
-        ? new ConflictRefusal({ message: billed })
-        : new InternalFailure({
+        ? new ConflictError({ message: billed })
+        : new InternalError({
             message: "Failed to bill the purchase option",
             cause: charge.error
           });
@@ -6429,7 +6422,7 @@ export const sellRentalUnit = defineServiceFn({
           userId: ctx.auditUserId
         }),
       catch: (cause) =>
-        new InternalFailure({
+        new InternalError({
           message:
             "The purchase option was billed but its invoice was not drafted",
           cause
@@ -7313,22 +7306,22 @@ export const assignCustomerTaxCode = defineServiceFn({
         .eq("companyId", companyId)
     ]);
     if (taxCode.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the tax code",
         cause: taxCode.error
       });
     }
     if (!taxCode.data)
-      return new NotFoundRefusal({ message: "Tax code not found" });
+      return new NotFoundError({ message: "Tax code not found" });
     if (customers.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the customers",
         cause: customers.error
       });
     }
     const customerIds = customers.data.map((customer) => customer.id);
     if (customerIds.length === 0) {
-      return new NotFoundRefusal({ message: "No customers found" });
+      return new NotFoundError({ message: "No customers found" });
     }
 
     const update = await service.upsertCustomersTaxCode(ctx.asSystem.supabase, {
@@ -7338,7 +7331,7 @@ export const assignCustomerTaxCode = defineServiceFn({
       taxCodeId: taxCode.data.id
     });
     if (update.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update the customers",
         cause: update.error
       });
@@ -8637,7 +8630,7 @@ export const resolvePriceList = defineServiceFn({
       payload(ctx, input).build()
     );
     if (error)
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the price list",
         cause: error
       });
@@ -8668,7 +8661,7 @@ export const getBaseCatalog = defineServiceFn({
       payload(ctx, input).build()
     );
     if (error)
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the catalog",
         cause: error
       });
@@ -8939,7 +8932,7 @@ export const updateCustomerContact = defineServiceFn({
     if (settled.isErr()) return settled.error;
     return (
       settled.value ??
-      new NotFoundRefusal({
+      new NotFoundError({
         message: "No customer contact has this contact id"
       })
     );
@@ -8986,7 +8979,7 @@ export const updateCustomerLocation = defineServiceFn({
         .maybeSingle();
       if (taxCode.error) return unwrap(ctx, taxCode);
       if (!taxCode.data)
-        return new NotFoundRefusal({ message: "Tax code not found" });
+        return new NotFoundError({ message: "Tax code not found" });
     }
     const settled = await ctx.transaction((tx) =>
       service.updateCustomerLocation(tx.asSystem.pg, companyId, {
@@ -9000,7 +8993,7 @@ export const updateCustomerLocation = defineServiceFn({
     if (settled.isErr()) return settled.error;
     return (
       settled.value ??
-      new NotFoundRefusal({
+      new NotFoundError({
         message: "No customer location has this address id"
       })
     );
@@ -11573,8 +11566,8 @@ export const deleteRentalAgreement = defineServiceFn({
       );
       if (!refusal) return { id };
       return refusal.category === "notFound"
-        ? new NotFoundRefusal({ message: refusal.message })
-        : new RuleRefusal({ message: refusal.message });
+        ? new NotFoundError({ message: refusal.message })
+        : new RuleError({ message: refusal.message });
     });
     return settled.isErr() ? settled.error : settled.value;
   }
@@ -11783,7 +11776,7 @@ export const createRentalAgreementCharge = defineServiceFn({
         .eq("companyId", companyId)
         .single();
       if (line.error) {
-        return new NotFoundRefusal({
+        return new NotFoundError({
           message: "Rental agreement line not found",
           cause: line.error
         });
@@ -11792,7 +11785,7 @@ export const createRentalAgreementCharge = defineServiceFn({
     }
     const codes = await getTaxCodeInputs(client, companyId, [taxCodeId]);
     if (codes.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the tax code",
         cause: codes.error
       });
@@ -11806,8 +11799,7 @@ export const createRentalAgreementCharge = defineServiceFn({
       partyDecision: null,
       date: input.chargeDate
     });
-    if (tax.error !== null)
-      return new ValidationRefusal({ message: tax.error });
+    if (tax.error !== null) return new ValidationError({ message: tax.error });
     return unwrap(
       ctx,
       await service.upsertRentalAgreementCharge(
@@ -12267,24 +12259,24 @@ export const buildContractLineJob = defineServiceFn({
       !contract.data ||
       line.data.customerContractId !== input.customerContractId
     ) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The line was not found",
         cause: line.error ?? contract.error
       });
     }
     if (line.data.item?.type !== "Part") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Only a line that names a part is built"
       });
     }
     if (contract.data.status !== "Active") {
-      return new RuleRefusal({
+      return new RuleError({
         message: "Confirm the contract before you build"
       });
     }
     const projectId = line.data.projectId ?? contract.data.projectId;
     if (!projectId)
-      return new RuleRefusal({ message: "The line has no project" });
+      return new RuleError({ message: "The line has no project" });
 
     return createProjectJob(ctx, {
       projectId,
@@ -12319,7 +12311,7 @@ export const getContractInvoiceSchedule = defineServiceFn({
       ctx.company.id
     );
     if (schedule.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to load the invoice schedule",
         cause: schedule.error
       });
@@ -12330,7 +12322,7 @@ export const getContractInvoiceSchedule = defineServiceFn({
       schedule.data.invoices.length
     );
     if (planned.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to plan the schedule",
         cause: planned.error
       });
@@ -12374,7 +12366,7 @@ export const editContractSchedule = defineServiceFn({
     });
     if (result.error) {
       return result.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to edit the invoice schedule",
             cause: result.error
           })
@@ -12406,7 +12398,7 @@ export const resetContractSchedule = defineServiceFn({
     });
     if (result.error) {
       return result.error.category === "internal"
-        ? new InternalFailure({
+        ? new InternalError({
             message: "Failed to reset the invoice schedule",
             cause: result.error
           })
@@ -12508,7 +12500,7 @@ export const createContractLine = defineServiceFn({
       ctx.company.id,
       [input]
     );
-    if (upgrade) return new EntitlementRefusal({ message: upgrade });
+    if (upgrade) return new EntitlementError({ message: upgrade });
     const saved = await service.insertContractLine(
       ctx.asCaller.supabase,
       // Written under the contract's lock, so a Confirm cannot commit
@@ -12579,13 +12571,13 @@ export const updateContractLine = defineServiceFn({
       service.getContract(client, customerContractId, ctx.company.id)
     ]);
     if (stored.error || stored.data.customerContractId !== customerContractId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The line was not found",
         cause: stored.error
       });
     }
     if (contract.error) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The contract was not found",
         cause: contract.error
       });
@@ -12599,7 +12591,7 @@ export const updateContractLine = defineServiceFn({
     if (!merged.success) {
       // The first issue, as the line form shows it beside its field.
       const issue = merged.error.issues[0];
-      return new ValidationRefusal({
+      return new ValidationError({
         message: issue
           ? `${issue.path.join(".") || "line"}: ${issue.message}`
           : "The line is not valid"
@@ -12612,7 +12604,7 @@ export const updateContractLine = defineServiceFn({
       ctx.company.id,
       [line]
     );
-    if (upgrade) return new EntitlementRefusal({ message: upgrade });
+    if (upgrade) return new EntitlementError({ message: upgrade });
     const saved = await service.updateContractLine(
       client,
       // Written under the contract's lock, so a Confirm cannot commit
@@ -12685,7 +12677,7 @@ export const generateContractBillableItems = defineServiceFn({
       companyId
     );
     if (line.error || line.data.customerContractId !== customerContractId) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The line was not found",
         cause: line.error
       });
@@ -12709,14 +12701,14 @@ export const generateContractBillableItems = defineServiceFn({
           customerContractLineId,
           error: generating.error
         });
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to generate billable items",
           cause: generating.error
         });
       }
       const result = generating.value;
       if (result.gated) {
-        return new EntitlementRefusal({
+        return new EntitlementError({
           message: defaultUpgradeMessage(
             resolveRequirement({ feature: "PROJECT_REVENUE" })
           )
@@ -12775,7 +12767,7 @@ export const updateContractResearchFlags = defineServiceFn({
         id: input.id,
         error: update.error
       });
-      return new RuleRefusal({
+      return new RuleError({
         message: update.error.message || "Failed to update the research flag",
         cause: update.error
       });
@@ -12880,7 +12872,7 @@ export const deleteContractLaborRate = defineServiceFn({
       ctx.company.id
     );
     if (result.error) {
-      return new RuleRefusal({
+      return new RuleError({
         message: result.error.message || "Failed to delete the bill rate",
         cause: result.error
       });
@@ -13287,13 +13279,13 @@ export const unassignSalesRule = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (pin.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to read the pin",
         cause: pin.error
       });
     }
     if (!pin.data) {
-      return new NotFoundRefusal({
+      return new NotFoundError({
         message: "The item is not pinned to this rule"
       });
     }

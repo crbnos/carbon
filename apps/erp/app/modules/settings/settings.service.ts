@@ -39,14 +39,6 @@ import {
   withTransaction
 } from "@carbon/database/client";
 import { accountingSyncOperationStatus } from "@carbon/database/lifecycle";
-import {
-  ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/database/refusal";
 import { single } from "@carbon/database/rows";
 import {
   accountDefaults,
@@ -262,6 +254,14 @@ import {
 import { patchRampSettings } from "@carbon/ee/ramp.server";
 import { resolveCapabilities } from "@carbon/ee/sync";
 import { flags } from "@carbon/env/flags.server";
+import {
+  ForbiddenError,
+  InternalError,
+  NotFoundError,
+  RuleError,
+  type ServiceError,
+  ValidationError
+} from "@carbon/errors";
 import { isStorageNotFound } from "@carbon/files";
 import { type Events, trigger } from "@carbon/jobs";
 import {
@@ -1738,7 +1738,7 @@ export async function getBaseCurrencyChangePreview(
     `.execute(db)
   ]);
   const row = counts.rows[0];
-  if (!row) throw new NotFoundRefusal({ message: "Company not found" });
+  if (!row) throw new NotFoundError({ message: "Company not found" });
   const { baseCurrencyCode, ...relabel } = row;
   return { baseCurrencyCode, blockers, ...relabel };
 }
@@ -3918,7 +3918,7 @@ export function nothingSent(
   input: object
 ): ServiceError | null {
   return Object.keys(sentFields(input)).length === 0
-    ? new ValidationRefusal({ message: "Send at least one setting to change" })
+    ? new ValidationError({ message: "Send at least one setting to change" })
     : null;
 }
 
@@ -3936,7 +3936,7 @@ export async function refuseUnlessCarbonStaff(
   ctx: ServiceContext
 ): Promise<ServiceError | null> {
   if (ctx.actor.type !== "user") {
-    return new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+    return new ForbiddenError({ message: SANDBOX_STAFF_ONLY });
   }
   const user = await ctx.asSystem.supabase
     .from("user")
@@ -3944,14 +3944,14 @@ export async function refuseUnlessCarbonStaff(
     .eq("id", ctx.actor.userId)
     .single();
   if (user.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the user",
       cause: user.error
     });
   }
   return isInternalEmail(user.data.email)
     ? null
-    : new ForbiddenRefusal({ message: SANDBOX_STAFF_ONLY });
+    : new ForbiddenError({ message: SANDBOX_STAFF_ONLY });
 }
 
 /**
@@ -3987,7 +3987,7 @@ export async function saveCompanySandbox(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? new InternalFailure({ message: failure, cause: error }) : null;
+  return error ? new InternalError({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4010,7 +4010,7 @@ export async function saveCompanySettings(
       .eq("id", ctx.company.id)
       .select("id")
   );
-  return error ? new InternalFailure({ message: failure, cause: error }) : null;
+  return error ? new InternalError({ message: failure, cause: error }) : null;
 }
 
 /**
@@ -4317,7 +4317,7 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: current.error
     });
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to read the timekeeping settings",
       cause: current.error
     });
@@ -4328,7 +4328,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextExempt
       : current.data?.certificationTextExempt;
   if (!exempt) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "DCAA mode needs the certification text for exempt staff"
     });
   }
@@ -4337,7 +4337,7 @@ export async function dcaaTimekeepingRefusal(
       ? sent.certificationTextNonExempt
       : current.data?.certificationTextNonExempt;
   if (!nonExempt) {
-    return new ValidationRefusal({
+    return new ValidationError({
       message: "DCAA mode needs the certification text for non-exempt staff"
     });
   }
@@ -4356,7 +4356,7 @@ export async function dcaaTimekeepingRefusal(
       companyId,
       error: missing.error
     });
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to check the projects' cost objectives",
       cause: missing.error
     });
@@ -4370,7 +4370,7 @@ export async function dcaaTimekeepingRefusal(
       .filter(Boolean)
       .join(", ");
     const more = count > 3 ? ` and ${count - 3} more` : "";
-    return new RuleRefusal({
+    return new RuleError({
       message: `Set a cost objective on ${count} ${
         count === 1 ? "project" : "projects"
       } first${named ? ` (${named}${more})` : ""}`
@@ -4405,7 +4405,7 @@ export async function refuseBaseCurrencyChange(
     companyId
   );
   if (blockers.length === 0) return null;
-  return new RuleRefusal({
+  return new RuleError({
     message: `The base currency can't change: ${blockers
       .map((blocker) => BASE_CURRENCY_BLOCKER_MESSAGES[blocker])
       .join("; ")}.`
@@ -4416,7 +4416,7 @@ export async function refuseBaseCurrencyChange(
 export async function refuseUnlessCanManageCompanies(
   ctx: ServiceContext
 ): Promise<ServiceError | null> {
-  const refused = new ForbiddenRefusal({
+  const refused = new ForbiddenError({
     message: "Managing companies is not available to this account"
   });
   if (ctx.actor.type !== "user") return refused;
@@ -4463,7 +4463,7 @@ export async function createHeadquarters(
     createdBy: ctx.auditUserId
   });
   if (headquarters.error || !headquarters.data?.id) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create headquarters location",
       cause: headquarters.error
     });
@@ -4477,7 +4477,7 @@ export async function createHeadquarters(
     locationId: headquarters.data.id
   });
   if (job.error) {
-    return new InternalFailure({
+    return new InternalError({
       message: "Failed to create employee job record",
       cause: job.error
     });
@@ -4533,7 +4533,7 @@ export async function saveIntegrationMetadata(
     updatedBy: ctx.auditUserId
   });
   if (update.error)
-    return new InternalFailure({ message: failure, cause: update.error });
+    return new InternalError({ message: failure, cause: update.error });
   await invalidateIntegrationHealthCache(integrationId, ctx.company.id);
   return null;
 }
@@ -4623,8 +4623,7 @@ export async function seedCompany(
 
   const company = await single(db, "company", { id: companyId });
   if (company.error) throw new Error(company.error.message);
-  if (!company.data)
-    throw new NotFoundRefusal({ message: "Company not found" });
+  if (!company.data) throw new NotFoundError({ message: "Company not found" });
 
   // Idempotency guard. The whole seed runs in a single transaction, so a
   // committed run has inserted `userToCompany(userId, companyId)`. A caller

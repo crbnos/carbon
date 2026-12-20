@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidationRefusal } from "@carbon/database/refusal";
+import { ValidationError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import {
   assertEntitiesAtLocation,
@@ -86,7 +86,7 @@ describe("assertEntitiesAtLocation", () => {
   it("refuses a lot whose stock is at another location", () => {
     expect(() =>
       assertEntitiesAtLocation([row("cdmx", 40)], [lot], "ccb1")
-    ).toThrow(ValidationRefusal);
+    ).toThrow(ValidationError);
   });
 
   it("refuses a lot that was moved out to another location", () => {
@@ -96,7 +96,7 @@ describe("assertEntitiesAtLocation", () => {
         [lot],
         "ccb1"
       )
-    ).toThrow(ValidationRefusal);
+    ).toThrow(ValidationError);
   });
 
   it("refuses a draw the stock here does not cover when the rest is elsewhere", () => {
@@ -106,7 +106,7 @@ describe("assertEntitiesAtLocation", () => {
         [{ ...lot, quantity: 5 }],
         "ccb1"
       )
-    ).toThrow(ValidationRefusal);
+    ).toThrow(ValidationError);
   });
 
   it("allows a draw the stock here covers", () => {

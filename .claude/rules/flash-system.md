@@ -20,7 +20,7 @@ Applies when an action, loader or component tells the user that something succee
 - Send one flash per response: the cookie holds a single message.
 - Return a validation failure with `validationError(…)`, not a flash.
 - Give every error toast a title (what failed) and, when the cause says something, a second line (why). The why travels as data, a `FailureReason` `reason` (`code` + `values`), and `reasonText` renders it in English; reasons are not translated. A `raw` reason (a SQL `RAISE`, an exception's message) shows as it is.
-- In a service function, fail with `new InternalFailure("Failed to …", { cause })`; `toResult` sends the title and the reason.
+- In a service function, fail with `new InternalError("Failed to …", { cause })`; `toResult` sends the title and the reason.
 - In a custom `useAction` `onError`, call `toastServiceError(data)` (`@carbon/query`).
 - In a browser `catch`, a storage upload or a fetcher result, call `toastError(title, cause)` (`@carbon/react`).
 - Add nothing to a refused gate, route or service function: the refusal carries a `needsAccess` reason naming the pages the caller needs (`refusalReason`, `@carbon/database/access`), shown as "You need {Module} › {Page}: {Level}". Its `values` are `pages: [{ page, level }]` and `match: "all" | "any"`.

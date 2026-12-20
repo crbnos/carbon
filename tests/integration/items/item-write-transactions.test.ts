@@ -8,7 +8,7 @@
 import { createServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
-import { SERVICE_RULE_ERROR_CODE } from "@carbon/database/rule-error";
+import { SERVICE_RULE_ERROR_CODE } from "@carbon/errors/rule-error";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { insertCompany, locationOf, seed } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";

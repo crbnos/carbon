@@ -2,23 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Result, toDatabaseError } from "@carbon/database/postgrest";
 import { describe, expect, it } from "vitest";
 import { ERROR_STATUS, isErrorCategory } from "./error-status";
-import { Result, toDatabaseError } from "./postgrest";
 import {
-  InternalFailure,
+  InternalError,
   isServiceError,
-  NotFoundRefusal,
-  REFUSALS,
-  Refusal,
-  RuleRefusal,
+  NotFoundError,
+  SERVICE_ERRORS,
+  defineServiceError,
+  RuleError,
   refusal,
   withFailureMessage
-} from "./refusal";
+} from "./service-error";
 
 describe("a refusal", () => {
   it("is tagged and refuses as its category, with that category's status", () => {
-    for (const [category, Class] of Object.entries(REFUSALS)) {
+    for (const [category, Class] of Object.entries(SERVICE_ERRORS)) {
       const error = new Class({ message: "Nope" });
       expect(error.category).toBe(category);
       expect(error.status).toBe(
@@ -28,21 +28,19 @@ describe("a refusal", () => {
       expect(typeof error._tag).toBe("string");
       expect(error).toBeInstanceOf(Error);
     }
-    expect(new RuleRefusal({ message: "x" })._tag).toBe("Rule");
-    expect(new NotFoundRefusal({ message: "x" })._tag).toBe("NotFound");
+    expect(new RuleError({ message: "x" })._tag).toBe("Rule");
+    expect(new NotFoundError({ message: "x" })._tag).toBe("NotFound");
   });
 
   it("captures no stack, while an internal failure does", () => {
-    expect(new RuleRefusal({ message: "x" }).stack?.split("\n")).toHaveLength(
-      1
-    );
+    expect(new RuleError({ message: "x" }).stack?.split("\n")).toHaveLength(1);
     expect(
-      new InternalFailure({ message: "x" }).stack?.split("\n").length
+      new InternalError({ message: "x" }).stack?.split("\n").length
     ).toBeGreaterThan(1);
   });
 
   it("reads an internal failure's reason from its cause, and titles it with its message", () => {
-    const failure = new InternalFailure({
+    const failure = new InternalError({
       message: "Failed to post the invoice",
       cause: new Error("connection reset")
     });
@@ -51,13 +49,13 @@ describe("a refusal", () => {
       values: { text: "connection reset" }
     });
     expect(failure.title).toBe("Failed to post the invoice");
-    expect(
-      new RuleRefusal({ message: "x", cause: new Error("y") }).reason
-    ).toBe(undefined);
+    expect(new RuleError({ message: "x", cause: new Error("y") }).reason).toBe(
+      undefined
+    );
   });
 
   it("serializes its fields, never its cause or stack", () => {
-    const error = new RuleRefusal({
+    const error = new RuleError({
       message: "Close the period first",
       cause: new Error("secret schema text")
     });
@@ -70,7 +68,7 @@ describe("a refusal", () => {
 
   it("is an Err in Result.gen when yielded", () => {
     const result = Result.gen(function* () {
-      yield* new RuleRefusal({ message: "Close the period first" });
+      yield* new RuleError({ message: "Close the period first" });
       return Result.ok(1);
     });
     expect(result.isErr() && result.error._tag).toBe("Rule");
@@ -79,8 +77,8 @@ describe("a refusal", () => {
 
 describe("isServiceError", () => {
   it("is true for a category class and a named refusal, false for anything else", () => {
-    class PeriodClosed extends Refusal("PeriodClosed", "rule") {}
-    expect(isServiceError(new RuleRefusal({ message: "x" }))).toBe(true);
+    class PeriodClosed extends defineServiceError("PeriodClosed", "rule") {}
+    expect(isServiceError(new RuleError({ message: "x" }))).toBe(true);
     expect(isServiceError(new PeriodClosed({ message: "x" }))).toBe(true);
     expect(isServiceError(toDatabaseError(new Error("x")))).toBe(false);
     expect(isServiceError(new Error("x"))).toBe(false);
@@ -97,7 +95,7 @@ describe("isErrorCategory", () => {
 });
 
 describe("a named refusal", () => {
-  class PeriodClosed extends Refusal("PeriodClosed", "rule")<{
+  class PeriodClosed extends defineServiceError("PeriodClosed", "rule")<{
     periodId: string;
   }> {}
 
@@ -129,13 +127,13 @@ describe("a named refusal", () => {
       cause: new Error("secret schema text")
     });
     expect(error.fields()).toEqual({ periodId: "p-1" });
-    expect(new RuleRefusal({ message: "x" }).fields()).toEqual({});
+    expect(new RuleError({ message: "x" }).fields()).toEqual({});
   });
 
   it("is matched by its tag", () => {
     const error = new PeriodClosed({ periodId: "p-1", message: "x" }) as
       | PeriodClosed
-      | InstanceType<typeof RuleRefusal>;
+      | InstanceType<typeof RuleError>;
     expect(
       error.match({ PeriodClosed: (e) => e.periodId, Rule: () => "rule" })
     ).toBe("p-1");
@@ -152,7 +150,7 @@ describe("refusal", () => {
 
 describe("withFailureMessage", () => {
   it("passes a refusal written for the person through as it is", () => {
-    const refused = new RuleRefusal({ message: "Charge is already voided" });
+    const refused = new RuleError({ message: "Charge is already voided" });
     expect(withFailureMessage(refused, "Failed to void charge")).toBe(refused);
   });
 });

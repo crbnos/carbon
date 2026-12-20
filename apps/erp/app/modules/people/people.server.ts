@@ -4,11 +4,7 @@
 
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
-import {
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal
-} from "@carbon/database/refusal";
+import { InternalError, isServiceError, NotFoundError } from "@carbon/errors";
 import { z } from "zod";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
 import { employeeJobValidator, timecardsViewGate } from "./people.models";
@@ -59,7 +55,7 @@ export const createShift = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error || !created.data) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to create shift",
         cause: created.error
       });
@@ -100,7 +96,7 @@ export const updateShift = defineServiceFn({
       .eq("companyId", ctx.company.id)
       .maybeSingle();
     if (previous.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update shift",
         cause: previous.error
       });
@@ -111,13 +107,12 @@ export const updateShift = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update shift",
         cause: updated.error
       });
     }
-    if (!updated.data)
-      return new NotFoundRefusal({ message: "Shift not found" });
+    if (!updated.data) return new NotFoundError({ message: "Shift not found" });
     // A shift moved to another location also changes the hours of the
     // stations it leaves behind, which the shift-scoped notice cannot see.
     const moved =
@@ -165,7 +160,7 @@ export const updatePersonJob = defineServiceFn({
       }
     );
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update job",
         cause: updated.error
       });
@@ -238,7 +233,7 @@ export const addPersonTimeCardEntry = defineServiceFn({
       createdBy: ctx.auditUserId
     });
     if (created.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to add entry",
         cause: created.error
       });
@@ -265,7 +260,7 @@ export const updatePersonTimeCardEntry = defineServiceFn({
       updatedBy: ctx.auditUserId
     });
     if (updated.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to update entry",
         cause: updated.error
       });
@@ -284,7 +279,7 @@ export const deletePersonTimeCardEntry = defineServiceFn({
       entryId
     );
     if (deleted.error) {
-      return new InternalFailure({
+      return new InternalError({
         message: "Failed to delete entry",
         cause: deleted.error
       });

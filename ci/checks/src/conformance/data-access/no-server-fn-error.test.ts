@@ -11,9 +11,6 @@ describe("noServerFnError", () => {
 
   it("no-server-fn-error flags the old error family and its bridges", () => {
     expect(
-      scan(`  if (!order) throw new NotFoundError("Order not found");`)
-    ).toHaveLength(1);
-    expect(
       scan(`  throw new InvalidInputError("The order is cancelled");`)
     ).toHaveLength(1);
     expect(
@@ -29,7 +26,7 @@ describe("noServerFnError", () => {
   it("accepts a refusal, and another package's error of a similar name", () => {
     expect(
       scan(
-        `  if (!order) throw new NotFoundRefusal({ message: "Order not found" });`
+        `  if (!order) throw new NotFoundError({ message: "Order not found" });`
       )
     ).toHaveLength(0);
     expect(

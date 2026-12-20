@@ -18,7 +18,7 @@ import type {
   Kysely,
   KyselyTx
 } from "@carbon/database/client";
-import { ValidationRefusal } from "@carbon/database/refusal";
+import { ValidationError } from "@carbon/errors";
 
 /** A stock stripe: a project id, or null for common stock. */
 export type StockStripe = string | null;
@@ -167,7 +167,7 @@ export function assertEntitiesAtLocation(
   if (refused) {
     const lot = refused.readableId ?? "The selected lot";
     const onHand = here.get(refused.id) ?? 0;
-    throw new ValidationRefusal({
+    throw new ValidationError({
       message:
         onHand > EPSILON
           ? `${lot} has only ${onHand} in stock at this location. Transfer the rest here first.`
@@ -211,7 +211,7 @@ export async function assertEntitiesInStripes(
   };
   const first = refused[0]!;
   const entity = first.readableId ?? "The selected lot";
-  throw new ValidationRefusal({
+  throw new ValidationError({
     message: first.stripe
       ? `${entity} is in the stock of project ${labelOf(first.stripe)}. Transfer it first.`
       : `${entity} is in unassigned stock, which this demand cannot draw.`

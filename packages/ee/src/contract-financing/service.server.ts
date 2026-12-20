@@ -23,11 +23,12 @@ import {
 } from "@carbon/database/deposit-scope";
 import { toJson } from "@carbon/database/json";
 import { contractFinancingRequestStatus } from "@carbon/database/lifecycle";
+import { EntitlementError } from "@carbon/errors";
 import { datetime } from "@carbon/utils/datetime";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sql } from "kysely";
 import type { z } from "zod";
-import { EntitlementError, requireEntitlement } from "../entitlements.server";
+import { requireEntitlement } from "../entitlements.server";
 import { companyHasFeature } from "../plan.server";
 import {
   buildPbpRequest,

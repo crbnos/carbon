@@ -7,11 +7,11 @@ import {
   toDatabaseError
 } from "@carbon/database/postgrest";
 import {
-  InternalFailure,
+  InternalError,
   isServiceError,
-  NotFoundRefusal,
-  RuleRefusal
-} from "@carbon/database/refusal";
+  NotFoundError,
+  RuleError
+} from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
@@ -59,8 +59,7 @@ describe("defineServiceFn", () => {
     input: z.object({ by: z.number().default(2) }),
     permission: { "production.jobs": "View" },
     async run(ctx, { by }) {
-      if (by === 0)
-        return new RuleRefusal({ message: "Cannot divide by zero" });
+      if (by === 0) return new RuleError({ message: "Cannot divide by zero" });
       if (by < 0) throw new Error("negative");
       return { result: 10 / by };
     }
@@ -79,7 +78,7 @@ describe("defineServiceFn", () => {
       input: z.object({}),
       permission: { "production.jobs": "View" },
       async run() {
-        return new InternalFailure({ message: "" });
+        return new InternalError({ message: "" });
       }
     });
     const { error } = toResult(await failing(ctx, {}));
@@ -155,7 +154,7 @@ describe("toResult", () => {
 
 describe("toPublicResult", () => {
   it("sends an internal error as a generic message, without its cause's text", () => {
-    const error = new InternalFailure({
+    const error = new InternalError({
       message: "Failed to update the task",
       cause: {
         code: "P0001",
@@ -174,7 +173,7 @@ describe("toPublicResult", () => {
   });
 
   it("keeps a refusal's own message", () => {
-    const error = new RuleRefusal({
+    const error = new RuleError({
       message: "Issue has been closed already. Unable to make changes"
     });
     expect(toPublicResult(QueryResult.err(error))).toEqual({
@@ -195,7 +194,7 @@ describe("an internal failure's reason", () => {
       input: z.object({}),
       permission: {},
       async run(ctx) {
-        return new InternalFailure({
+        return new InternalError({
           message: "Failed to update the purchase order",
           cause: cause
         });
@@ -356,7 +355,7 @@ describe("a body whose Kysely query throws", () => {
 
 describe("transactionFailure", () => {
   it("gives back a refusal its body throws, not an internal failure", () => {
-    const thrown = new NotFoundRefusal({ message: "Saved view not found" });
+    const thrown = new NotFoundError({ message: "Saved view not found" });
     expect(transactionFailure(thrown)).toBe(thrown);
   });
 });
