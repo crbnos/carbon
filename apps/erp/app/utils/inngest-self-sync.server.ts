@@ -4,6 +4,7 @@
 
 import { CARBON_COMMIT_SHA } from "@carbon/env";
 import { sleep } from "@carbon/lib/async";
+import { PERMISSION_CACHE_FLUSH_EVENT } from "@carbon/lib/events";
 import { getLogger } from "@carbon/logger";
 
 const log = getLogger("erp", "inngest-self-sync");
@@ -11,10 +12,8 @@ const log = getLogger("erp", "inngest-self-sync");
 const MAX_ATTEMPTS = 10;
 const RETRY_DELAY_MS = 2_000;
 
-const PERMISSION_CACHE_FLUSH = "carbon/permission-cache.flush";
-
 type PermissionCacheFlushEvent = {
-  name: typeof PERMISSION_CACHE_FLUSH;
+  name: typeof PERMISSION_CACHE_FLUSH_EVENT;
   id?: string;
   data: Record<string, never>;
 };
@@ -29,11 +28,11 @@ export function permissionCacheFlushEvent(
 ): PermissionCacheFlushEvent {
   return buildId
     ? {
-        name: PERMISSION_CACHE_FLUSH,
+        name: PERMISSION_CACHE_FLUSH_EVENT,
         id: `permission-cache-flush:${buildId}`,
         data: {}
       }
-    : { name: PERMISSION_CACHE_FLUSH, data: {} };
+    : { name: PERMISSION_CACHE_FLUSH_EVENT, data: {} };
 }
 
 // A PUT to our own serve endpoint is Inngest's registration handshake — the

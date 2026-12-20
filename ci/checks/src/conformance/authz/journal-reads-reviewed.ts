@@ -4,26 +4,21 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Node as SqlNode } from "libpg-query";
 import type { Directive, Node, Statement } from "oxc-parser";
 import { defineCheck, type Violation } from "../../check";
 import { blankComments } from "../../sources/comments";
 import { requestHandlingTypescript } from "../../sources/inputs";
+import { nodesIn, sqlFragments } from "../../sources/sql";
 import { declarationOf, parseTypescript, walk } from "../../sources/syntax";
 import { lineOf } from "../../sources/text";
-
-const LIST = "ci/checks/src/conformance/authz/journal-reads.json";
-
-/** The reviewed reads of journal records `journal-reads.json` holds: by file, then function, the reason. */
-export type ReviewedJournalReads = Record<
-  string,
-  Record<string, { reason: string }>
->;
 
 // Journal RLS stays module-wide on purpose (reports and close checks read it under other pages), so a
 // journal read under another page's gate shows records to a person with None on Journal Entries. A
 // function that reads journal records gates on Journal Entries itself, writes or locks them (a
 // posting, a void), or has a reviewed entry in `journal-reads.json`. A gate set by a caller is not
-// seen, so a building block read through one still needs its entry.
+// seen, so a building block read through one still needs its entry, and its reason says only what
+// the function does with the rows: a caller's gate named there would go stale unseen.
 export const journalReadsReviewed = defineCheck({
   id: "journal-reads-reviewed",
   description:
@@ -31,7 +26,8 @@ export const journalReadsReviewed = defineCheck({
   provenance: {
     deprecates:
       "a read of journal records under another page's gate, which RLS (module-wide) lets through",
-    replacedBy: `gate the read on accounting.journalEntries, or add the function to ${LIST} with the reason`,
+    replacedBy:
+      "gate the read on accounting.journalEntries, or add the function to ci/checks/src/conformance/authz/journal-reads.json with the reason",
     since: "2026-11-30",
     guards: {
       rule: ".claude/rules/authz-manifest.md",
@@ -41,10 +37,19 @@ export const journalReadsReviewed = defineCheck({
   },
   reads: {
     files: requestHandlingTypescript,
-    reviewed: (root: string): ReviewedJournalReads =>
-      JSON.parse(readFileSync(join(root, LIST), "utf8"))
+    // The reviewed reads: by file, then function, the reason.
+    reviewed: (
+      root: string
+    ): Record<string, Record<string, { reason: string }>> =>
+      JSON.parse(
+        readFileSync(
+          join(root, "ci/checks/src/conformance/authz/journal-reads.json"),
+          "utf8"
+        )
+      )
   },
   rule() {
+    const LIST = "ci/checks/src/conformance/authz/journal-reads.json";
     const ROOTS = ["apps/erp/app/", "packages/ee/src/"];
     // The views (`journalLines`, `journalEntries`) are read, never written.
     const WRITABLE_TABLES = ["journal", "journalLine", "journalLineDimension"];
@@ -72,16 +77,36 @@ export const journalReadsReviewed = defineCheck({
     // An embed: `journalLine(`, `journal!inner(`, `journal:journalId(`.
     const EMBED = /(?:^|[\s,(])(?:(\w+):)?(\w+)(?:!\w+)?\s*\(/g;
     const JOURNAL_FK = /^(?:journal|\w+Journal)(?:Line)?Id$/;
-    const sqlTable = (tables: Iterable<string>) =>
-      String.raw`(?:"?public"?\s*\.\s*)?"?(${[...tables].join("|")})"?(?![\w"])`;
-    const SQL_READ = new RegExp(
-      String.raw`\b(?:FROM|JOIN)\s+${sqlTable(TABLES)}`,
-      "i"
-    );
-    const SQL_WRITE = new RegExp(
-      String.raw`^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+${sqlTable(WRITABLE_TABLES)}`,
-      "i"
-    );
+
+    /**
+     * The statements of a sql`` template. A hole is read as a parameter; failing that, one hole
+     * at a time as nothing (an optional clause), a subquery or a row, and the whole as an
+     * expression (`EXISTS (…)`, `CASE …`) after `SELECT`.
+     */
+    const sqlStatements = (quasis: string[]) => {
+      for (const prefix of ["", "SELECT "]) {
+        for (let hole = -1; hole < quasis.length - 1; hole++) {
+          for (const fill of hole < 0 ? [""] : ["", "(SELECT 1)", "(1)"]) {
+            const text = quasis.reduce(
+              (sql, next, i) =>
+                `${sql}${i - 1 === hole ? fill : `$${i}`}${next}`
+            );
+            const statements = sqlFragments(prefix + text).flatMap(
+              (fragment) => fragment.statements
+            );
+            if (statements.length > 0) return statements;
+          }
+        }
+      }
+      return [];
+    };
+    // A journal relation, unqualified or in `public`.
+    const journalRelation = (node: SqlNode) =>
+      "RangeVar" in node &&
+      TABLES.has(node.RangeVar.relname ?? "") &&
+      (node.RangeVar.schemaname ?? "public") === "public"
+        ? node.RangeVar
+        : undefined;
 
     type Scope = { name: string; node: Node };
     type Site = {
@@ -197,14 +222,38 @@ export const journalReadsReviewed = defineCheck({
                   tag.object.type === "Identifier" &&
                   tag.object.name === "sql");
               if (!isSql) return;
-              const sql = node.quasi.quasis
-                .map((q) => q.value.cooked ?? "")
-                .join(" ? ")
-                .replace(/--[^\n]*/g, "");
-              if (SQL_WRITE.test(sql)) writers.add(scope.name);
-              if (/^\s*(?:UPDATE|DELETE|INSERT)\b/i.test(sql)) return;
-              const match = SQL_READ.exec(sql);
-              if (match) add(node, `sql\`… ${match[0]} …\``);
+              const quasis = node.quasi.quasis.map((q) => q.value.cooked ?? "");
+              // The first journal relation a statement reads, as written: `FROM "journal"`.
+              let read: { at: number; what: string } | undefined;
+              for (const { node: statement } of sqlStatements(quasis)) {
+                const written =
+                  ("InsertStmt" in statement && statement.InsertStmt) ||
+                  ("UpdateStmt" in statement && statement.UpdateStmt) ||
+                  ("DeleteStmt" in statement && statement.DeleteStmt);
+                if (written) {
+                  const relation = written.relation;
+                  if (
+                    relation &&
+                    WRITABLE_TABLES.includes(relation.relname ?? "")
+                  )
+                    writers.add(scope.name);
+                  continue;
+                }
+                for (const { node: found, parent } of nodesIn(statement)) {
+                  const relation = journalRelation(found);
+                  const at = relation?.location ?? 0;
+                  if (!relation || (read && read.at <= at)) continue;
+                  const joined =
+                    parent && "JoinExpr" in parent.node
+                      ? parent.node.JoinExpr.rarg === found
+                      : false;
+                  read = {
+                    at,
+                    what: `sql\`… ${joined ? "JOIN" : "FROM"} "${relation.relname}" …\``
+                  };
+                }
+              }
+              if (read) add(node, read.what);
               return;
             }
             const name = nameOf(node);
@@ -270,7 +319,7 @@ export const journalReadsReviewed = defineCheck({
      */
     function reconcile(
       reads: readonly Site[],
-      reviewed: ReviewedJournalReads
+      reviewed: Record<string, Record<string, { reason: string }>>
     ): Violation[] {
       const violations: Violation[] = [];
       const read = new Set<string>();

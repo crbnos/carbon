@@ -1001,9 +1001,6 @@ msgstr "Connecting"
 msgid "Console Mode"
 msgstr "Console Mode"
 
-msgid "Console mode is not turned on for this company."
-msgstr "Console mode is not turned on for this company."
-
 msgid "Console mode was not changed"
 msgstr "Console mode was not changed"
 
@@ -2911,9 +2908,6 @@ msgstr "picking in place of {substitutedFrom}, the item on the job, for {substit
 msgid "PIN"
 msgstr "PIN"
 
-msgid "Pin in as the station account to leave console mode."
-msgstr "Pin in as the station account to leave console mode."
-
 msgid "Pin in to continue."
 msgstr "Pin in to continue."
 
@@ -3698,9 +3692,6 @@ msgstr "Set up two-factor authentication"
 msgid "Set when the batch was planned."
 msgstr "Set when the batch was planned."
 
-msgid "Set your console PIN in the ERP before you turn on console mode."
-msgstr "Set your console PIN in the ERP before you turn on console mode."
-
 msgid "Setup"
 msgstr "Setup"
 
@@ -4169,9 +4160,6 @@ msgstr "This batch has no work instructions."
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "This browser becomes a shared terminal. To leave it, you need your console PIN."
-
-msgid "This browser is a console terminal for another company."
-msgstr "This browser is a console terminal for another company."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "This closes and your timer stops in {seconds} seconds unless you answer."

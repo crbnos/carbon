@@ -1001,11 +1001,8 @@ msgstr "Подключение"
 msgid "Console Mode"
 msgstr "Режим консоли"
 
-msgid "Console mode is not turned on for this company."
-msgstr ""
-
 msgid "Console mode was not changed"
-msgstr ""
+msgstr "Режим консоли не изменён"
 
 msgid "Consumed"
 msgstr "Использовано"
@@ -1348,7 +1345,7 @@ msgid "Enter each job's value, or fill every job at once from the first row. Emp
 msgstr "Введите значение для каждого производственного заказа или заполните все производственные заказы одновременно из первой строки. Пустые строки пропускаются."
 
 msgid "Enter PIN for {selectedName}"
-msgstr ""
+msgstr "Введите PIN-код для {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Введите 6-значный код из приложения аутентификатора"
@@ -1357,7 +1354,7 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Введите 6-значный код из приложения аутентификатора для продолжения."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr ""
+msgstr "Введите PIN-код для {selectedName}, чтобы выйти из режима консоли"
 
 msgid "Error"
 msgstr "Ошибка"
@@ -2909,13 +2906,10 @@ msgid "picking in place of {substitutedFrom}, the item on the job, for {substitu
 msgstr "Отбор вместо {substitutedFrom}, номенклатура в производственном заказе, для {substitutedAssemblies} сборок"
 
 msgid "PIN"
-msgstr ""
-
-msgid "Pin in as the station account to leave console mode."
-msgstr ""
+msgstr "PIN-код"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "Войдите с PIN-кодом, чтобы продолжить."
 
 msgid "Pin or unpin"
 msgstr "Закрепить или открепить"
@@ -3698,9 +3692,6 @@ msgstr "Настроить двухфакторную аутентификаци
 msgid "Set when the batch was planned."
 msgstr "Установлено при планировании серии."
 
-msgid "Set your console PIN in the ERP before you turn on console mode."
-msgstr ""
-
 msgid "Setup"
 msgstr "Наладка"
 
@@ -3772,7 +3763,7 @@ msgid "Sign out instead"
 msgstr "Вместо этого выйдите"
 
 msgid "Sign out of this terminal"
-msgstr ""
+msgstr "Выйти из этого терминала"
 
 msgid "Sign-in code"
 msgstr "Код входа"
@@ -4116,7 +4107,7 @@ msgid "The serial lookup failed. Try again."
 msgstr "Поиск по серийному номеру не удался. Попробуйте снова."
 
 msgid "the station account"
-msgstr ""
+msgstr "учётная запись рабочего места"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4169,9 +4160,6 @@ msgstr "Эта серия не имеет рабочих инструкций."
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "Этот браузер станет общим терминалом. Чтобы выйти из режима, нужен PIN-код консоли."
-
-msgid "This browser is a console terminal for another company."
-msgstr ""
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "Если не ответить, через {seconds} с это закроется и таймер остановится."

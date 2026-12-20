@@ -1001,11 +1001,8 @@ msgstr "जुड़ रहा है"
 msgid "Console Mode"
 msgstr "कंसोल मोड"
 
-msgid "Console mode is not turned on for this company."
-msgstr ""
-
 msgid "Console mode was not changed"
-msgstr ""
+msgstr "कंसोल मोड नहीं बदला गया"
 
 msgid "Consumed"
 msgstr "खपत"
@@ -1348,7 +1345,7 @@ msgid "Enter each job's value, or fill every job at once from the first row. Emp
 msgstr "प्रत्येक जॉब का मान दर्ज करें, या पहली पंक्ति से सभी जॉब्स को एक बार में भरें। खाली पंक्तियां छोड़ दी जाती हैं।"
 
 msgid "Enter PIN for {selectedName}"
-msgstr ""
+msgstr "{selectedName} के लिए पिन दर्ज करें"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "अपने ऑथेंटिकेटर ऐप से 6-अंकीय कोड दर्ज करें"
@@ -1357,7 +1354,7 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "अपने प्रमाणक ऐप्लिकेशन से 6-अंकीय कोड दर्ज करें जारी रखने के लिए।"
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr ""
+msgstr "कंसोल मोड से बाहर निकलने के लिए {selectedName} का पिन दर्ज करें"
 
 msgid "Error"
 msgstr "त्रुटि"
@@ -2909,13 +2906,10 @@ msgid "picking in place of {substitutedFrom}, the item on the job, for {substitu
 msgstr "पिकिंग {substitutedFrom} की जगह, जॉब पर आइटम, {substitutedAssemblies} असेंबलीज के लिए"
 
 msgid "PIN"
-msgstr ""
-
-msgid "Pin in as the station account to leave console mode."
-msgstr ""
+msgstr "पिन"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "जारी रखने के लिए पिन दर्ज करें।"
 
 msgid "Pin or unpin"
 msgstr "पिन करें या अनपिन करें"
@@ -3698,9 +3692,6 @@ msgstr "दो-कारक प्रमाणीकरण सेट अप क�
 msgid "Set when the batch was planned."
 msgstr "जब बैच की योजना बनाई गई थी तब सेट करें।"
 
-msgid "Set your console PIN in the ERP before you turn on console mode."
-msgstr ""
-
 msgid "Setup"
 msgstr "सेटअप"
 
@@ -3772,7 +3763,7 @@ msgid "Sign out instead"
 msgstr "इसके बजाय साइन आउट करें"
 
 msgid "Sign out of this terminal"
-msgstr ""
+msgstr "इस टर्मिनल से साइन आउट करें"
 
 msgid "Sign-in code"
 msgstr "साइन-इन कोड"
@@ -4116,7 +4107,7 @@ msgid "The serial lookup failed. Try again."
 msgstr "सीरियल खोज विफल रही। फिर से प्रयास करें।"
 
 msgid "the station account"
-msgstr ""
+msgstr "स्टेशन खाता"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4169,9 +4160,6 @@ msgstr "इस बैच के पास कोई कार्य निर्
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "यह ब्राउज़र एक साझा टर्मिनल बन जाएगा। इससे बाहर निकलने के लिए आपका कंसोल PIN चाहिए।"
-
-msgid "This browser is a console terminal for another company."
-msgstr ""
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "जवाब न देने पर {seconds} सेकंड में यह बंद हो जाएगा और आपका टाइमर रुक जाएगा।"

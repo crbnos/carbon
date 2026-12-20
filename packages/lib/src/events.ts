@@ -69,6 +69,9 @@ export type SalesInvoiceSendRequest = {
     }
 );
 
+/** Drops every cached permission claim. `deploy.sh` and `ci/src/inngest.ts` spell it out. */
+export const PERMISSION_CACHE_FLUSH_EVENT = "carbon/permission-cache.flush";
+
 export type Events = {
   // Notification events
   "carbon/notify": {
@@ -687,7 +690,7 @@ export type Events = {
   // self-host `deploy.sh migrate`), and by a booted ERP once its Inngest
   // self-sync succeeds (`inngest-self-sync.server.ts`; Vercel: `ci/src/post-deploy.ts`):
   // a migration can change anyone's claims and cannot reach Redis.
-  "carbon/permission-cache.flush": {
+  [PERMISSION_CACHE_FLUSH_EVENT]: {
     data: Record<string, never>;
   };
 

@@ -3,17 +3,14 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import {
-  journalReadsReviewed,
-  type ReviewedJournalReads
-} from "./journal-reads-reviewed";
+import { journalReadsReviewed } from "./journal-reads-reviewed";
 
 const SERVICE = "apps/erp/app/modules/sales/sales.service.ts";
 const LIST = "ci/checks/src/conformance/authz/journal-reads.json";
 
 const find = (
   contents: string,
-  reviewed: ReviewedJournalReads = {},
+  reviewed: Parameters<typeof journalReadsReviewed.find>[0]["reviewed"] = {},
   file = SERVICE
 ) => journalReadsReviewed.find({ files: [{ file, contents }], reviewed });
 
@@ -127,7 +124,15 @@ describe("journal-reads-reviewed", () => {
       "a paging helper",
       `fetchAllFromTable(client, "journal", "id, sourceType", (q) => q)`
     ],
-    ["raw SQL", 'sql`SELECT jl."amount" FROM "journalLine" jl`.execute(db)']
+    ["raw SQL", 'sql`SELECT jl."amount" FROM "journalLine" jl`.execute(db)'],
+    [
+      "raw SQL with an optional clause",
+      'sql`SELECT 1 FROM "journal" j WHERE j."id" = ${id} ${and}`.execute(db)'
+    ],
+    [
+      "a raw SQL expression",
+      'sql`EXISTS (SELECT 1 FROM "journalLine" jl WHERE jl."id" = ${id})`'
+    ]
   ])("flags a read through %s", (_name, read) => {
     expect(find(reader(read))).toHaveLength(1);
   });
@@ -155,6 +160,10 @@ describe("journal-reads-reviewed", () => {
     [
       "an UPDATE in raw SQL",
       'sql`UPDATE "journal" SET "status" = 1 FROM "journalLine"`'
+    ],
+    [
+      "raw SQL naming a journal in a string",
+      `sql\`SELECT 'FROM "journal"' AS "note" FROM "salesOrder"\``
     ]
   ])("does not count %s as a read", (_name, call) => {
     expect(find(reader(call))).toEqual([]);

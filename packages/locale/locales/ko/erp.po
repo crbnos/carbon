@@ -8656,7 +8656,7 @@ msgid "Console Operator Created"
 msgstr "콘솔 작업자가 생성되었습니다"
 
 msgid "Console PIN"
-msgstr ""
+msgstr "콘솔 PIN 번호"
 
 msgid "Construction in Progress"
 msgstr "진행 중인 건설"
@@ -24528,7 +24528,7 @@ msgid "Pin {label}"
 msgstr "{label} 고정"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "계속하려면 PIN으로 로그인하세요."
 
 msgid "Pin or unpin"
 msgstr "고정 또는 고정 해제"
@@ -32144,7 +32144,7 @@ msgid "Supplier part actions"
 msgstr "공급업체 부품 작업"
 
 msgid "Supplier part created"
-msgstr ""
+msgstr "공급업체 부품이 생성되었습니다."
 
 msgid "Supplier Part ID"
 msgstr "공급업체 품번"

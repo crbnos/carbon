@@ -8656,7 +8656,7 @@ msgid "Console Operator Created"
 msgstr "Operador de consola creado"
 
 msgid "Console PIN"
-msgstr ""
+msgstr "PIN de consola"
 
 msgid "Construction in Progress"
 msgstr "Construcción en curso"
@@ -24528,7 +24528,7 @@ msgid "Pin {label}"
 msgstr "Fijar {label}"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "Introduzca el PIN para continuar."
 
 msgid "Pin or unpin"
 msgstr "Fijar o desfijar"
@@ -32144,7 +32144,7 @@ msgid "Supplier part actions"
 msgstr "Acciones de piezas de proveedor"
 
 msgid "Supplier part created"
-msgstr ""
+msgstr "Pieza de proveedor creada"
 
 msgid "Supplier Part ID"
 msgstr "Referencia del proveedor"

@@ -75,3 +75,4 @@ pnpm exec turbo run typecheck --filter=@carbon/auth
 
 - Architecture, sign-in flows, claims caching: `.claude/rules/authentication-system.md`
 - Page-level gates: `.ai/specs/implemented/2026-10-18-page-level-permissions.md`
+- Console terminal: `packages/auth/docs/console-terminal.md`

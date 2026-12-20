@@ -8,7 +8,7 @@ paths:
 
 # Authentication System
 
-Sign-in, sessions, MFA, SAML SSO, API keys, the OAuth server for MCP, and the console pin-in, across every app. The route gate and the claims cache are in `packages/auth/AGENTS.md`.
+Sign-in, sessions, MFA, SAML SSO, API keys and the OAuth server for MCP, across every app. The route gate and the claims cache are in `packages/auth/AGENTS.md`; the console pin-in is in `packages/auth/docs/console-terminal.md`.
 
 ## The rules are the test titles
 
@@ -33,9 +33,6 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - `sendMfaRequiredEmails` sends only on the off-to-on change, and never under `CONTROLLED_ENVIRONMENT`.
 - `users_with_verified_mfa` answers nothing unless the company requires MFA.
 - An `auth.sso_domains` row without a `ssoDomain` claim is refused (`enforce_sso_domain_claim`).
-- `resolveConsolePinIn` re-checks the pinned operator once per request, writes included, except on the pin-in and pin-out themselves. It shares `loadPinEligibility` with the pin-in.
-- A pinned operator acts through a token signed with `SUPABASE_JWT_SECRET`, so the server does not start without it (`required: "error"` in `packages/env/src/schema.ts`): no code path checks for it at run time.
-- The ERP shell answers a console session with `ConsoleTerminal` (`apps/erp/app/routes/x+/_layout.tsx`): a console terminal works only in the MES.
 - The MES `userMiddleware` refuses an API key with a 403 on every `x+` and `display+` route.
 
 ## Where to start reading
@@ -57,8 +54,6 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - SSO — Enterprise with `sso` in `AUTH_PROVIDERS` (`isSsoEnabled`). A domain routes SSO only once verified by DNS; the first company to verify it wins. The verified owner controls identity for that domain across the instance. The IdP owns MFA.
 - API key — stored only as `hashApiKey`. Its record is cached 30 seconds, and a grant write or revoke clears it. Cloud companies also share a per-minute total.
 - OAuth token — the MCP remote connector's credential. It carries no permissions; each request re-checks the user's live claims in the token's company.
-- Console pin-in — the operator pinned at a terminal, in a signed cookie bound to the company and the terminal's user. `loadPinEligibility` decides who may be: an active employee with an employee membership, while console mode is on.
-- Console terminal — a browser bound to one company's console mode by the signed `carbon-console-device` cookie. Every sign-in there starts in console mode; only leaving console mode or the company turning it off clears the cookie (`clearConsoleDevice`).
 - CSRF and CSP — the strict Content-Security-Policy is sent as `Content-Security-Policy-Report-Only`, so it blocks nothing yet (`setStrictContentSecurityPolicy`). React Router checks the origin only on document and `.data` actions, never on a resource route: every `api+` action relies on `securityMiddleware` alone.
 - GET writers left unguarded on purpose — `apps/erp/app/routes/api+/link.ts` (the company switch from email links: webmail clicks arrive cross-site) and `apps/erp/app/routes/api+/integrations.stripe-connect.connect.ts` (Stripe's refresh link sends the browser there from stripe.com). Do not add the guard, and do not copy either as a pattern.
 - Self-signup blocklist — Cloud only: a new self-signup on a free email domain is refused (`isSelfSignupBlockedForEmail`).
@@ -81,9 +76,6 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - Widen `allowsBypassSignIn`: `DEV_BYPASS_EMAIL` signs in on a dev server or a local test build only.
 - Memoize claims across an action, re-read claims after `authorize`, or copy `getUserClaims` into an app.
 - Cache a rejected `verifyAuthSession` verdict: a network error also reads as null.
-- Write `companySettings.consoleEnabled` except through `updateConsoleSetting`.
-- Clear `carbon-console-device` or drop `authSession.console` in a sign-out path: console mode belongs to the browser, not the session.
-- Opt a page loader in to `allowUnpinnedConsole` to keep the PIN pad up. Only routes that keep the terminal running and write no business data pass it.
 - Insert a `companyPlan` row to raise a company's API limit: `company-cleanup` treats a plan row as a paying company.
 
 ## How it connects

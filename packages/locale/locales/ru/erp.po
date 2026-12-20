@@ -8656,7 +8656,7 @@ msgid "Console Operator Created"
 msgstr "Оператор консоли создан"
 
 msgid "Console PIN"
-msgstr ""
+msgstr "PIN-код консоли"
 
 msgid "Construction in Progress"
 msgstr "Активы в процессе строительства"
@@ -24528,7 +24528,7 @@ msgid "Pin {label}"
 msgstr "Закрепить {label}"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "Войдите с PIN-кодом, чтобы продолжить."
 
 msgid "Pin or unpin"
 msgstr "Прикрепить или открепить"
@@ -32144,7 +32144,7 @@ msgid "Supplier part actions"
 msgstr "Действия с деталями поставщика"
 
 msgid "Supplier part created"
-msgstr ""
+msgstr "Деталь поставщика создана"
 
 msgid "Supplier Part ID"
 msgstr "Артикул поставщика"

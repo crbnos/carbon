@@ -8656,7 +8656,7 @@ msgid "Console Operator Created"
 msgstr "कंसोल ऑपरेटर बनाया गया"
 
 msgid "Console PIN"
-msgstr ""
+msgstr "कंसोल पिन"
 
 msgid "Construction in Progress"
 msgstr "निर्माण प्रगति में"
@@ -24528,7 +24528,7 @@ msgid "Pin {label}"
 msgstr "{label} को पिन करें"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "जारी रखने के लिए पिन दर्ज करें।"
 
 msgid "Pin or unpin"
 msgstr "पिन करें या अनपिन करें"
@@ -32144,7 +32144,7 @@ msgid "Supplier part actions"
 msgstr "आपूर्तिकर्ता पार्ट क्रियाएं"
 
 msgid "Supplier part created"
-msgstr ""
+msgstr "आपूर्तिकर्ता पार्ट बनाया गया"
 
 msgid "Supplier Part ID"
 msgstr "आपूर्तिकर्ता पार्ट ID"

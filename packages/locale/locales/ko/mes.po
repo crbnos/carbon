@@ -1001,11 +1001,8 @@ msgstr "연결 중"
 msgid "Console Mode"
 msgstr "콘솔 모드"
 
-msgid "Console mode is not turned on for this company."
-msgstr ""
-
 msgid "Console mode was not changed"
-msgstr ""
+msgstr "콘솔 모드가 변경되지 않았습니다."
 
 msgid "Consumed"
 msgstr "소비됨"
@@ -1348,7 +1345,7 @@ msgid "Enter each job's value, or fill every job at once from the first row. Emp
 msgstr "각 작업 지시의 값을 입력하거나, 첫 번째 행에서 모든 작업 지시를 한 번에 채우세요. 빈 행은 건너뜁니다."
 
 msgid "Enter PIN for {selectedName}"
-msgstr ""
+msgstr "{selectedName}의 PIN 번호를 입력하세요"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "인증 앱의 6자리 코드를 입력하세요"
@@ -1357,7 +1354,7 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "인증 앱에서 6자리 코드를 입력하여 계속하세요."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr ""
+msgstr "콘솔 모드를 종료하려면 {selectedName}의 PIN 번호를 입력하세요."
 
 msgid "Error"
 msgstr "오류"
@@ -2909,13 +2906,10 @@ msgid "picking in place of {substitutedFrom}, the item on the job, for {substitu
 msgstr "{substitutedFrom} 대신 피킹, 작업의 품목, {substitutedAssemblies}개 조립"
 
 msgid "PIN"
-msgstr ""
-
-msgid "Pin in as the station account to leave console mode."
-msgstr ""
+msgstr "PIN 번호"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "계속하려면 PIN으로 로그인하세요."
 
 msgid "Pin or unpin"
 msgstr "고정 또는 고정 해제"
@@ -3698,9 +3692,6 @@ msgstr "2단계 인증 설정"
 msgid "Set when the batch was planned."
 msgstr "배치가 계획되었을 때 설정됩니다."
 
-msgid "Set your console PIN in the ERP before you turn on console mode."
-msgstr ""
-
 msgid "Setup"
 msgstr "설정"
 
@@ -3772,7 +3763,7 @@ msgid "Sign out instead"
 msgstr "대신 로그아웃"
 
 msgid "Sign out of this terminal"
-msgstr ""
+msgstr "이 터미널에서 로그아웃"
 
 msgid "Sign-in code"
 msgstr "로그인 코드"
@@ -4116,7 +4107,7 @@ msgid "The serial lookup failed. Try again."
 msgstr "시리얼 번호 조회에 실패했습니다. 다시 시도하세요."
 
 msgid "the station account"
-msgstr ""
+msgstr "작업 스테이션 계정"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4169,9 +4160,6 @@ msgstr "이 배치는 작업 표준서가 없습니다."
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "이 브라우저는 공용 터미널이 됩니다. 나가려면 콘솔 PIN이 필요합니다."
-
-msgid "This browser is a console terminal for another company."
-msgstr ""
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "응답하지 않으면 {seconds}초 후 이 화면이 마감되고 타이머가 멈춥니다."

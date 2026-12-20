@@ -1001,11 +1001,8 @@ msgstr "接続中"
 msgid "Console Mode"
 msgstr "コンソールモード"
 
-msgid "Console mode is not turned on for this company."
-msgstr ""
-
 msgid "Console mode was not changed"
-msgstr ""
+msgstr "コンソールモードは変更されませんでした。"
 
 msgid "Consumed"
 msgstr "消費済み"
@@ -1348,7 +1345,7 @@ msgid "Enter each job's value, or fill every job at once from the first row. Emp
 msgstr "各製造指図の値を入力するか、最初の行からすべての製造指図を一度に入力します。空の行はスキップされます。"
 
 msgid "Enter PIN for {selectedName}"
-msgstr ""
+msgstr "{selectedName} のPINを入力"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "認証器アプリから6桁のコードを入力してください"
@@ -1357,7 +1354,7 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "認証アプリから6桁のコードを入力して再開してください。"
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr ""
+msgstr "コンソールモードを終了するには、{selectedName} のPINを入力してください"
 
 msgid "Error"
 msgstr "エラー"
@@ -2909,13 +2906,10 @@ msgid "picking in place of {substitutedFrom}, the item on the job, for {substitu
 msgstr "{substitutedAssemblies}個のアセンブリ分、{substitutedFrom}の代わりにピッキング、当ジョブ上の品目"
 
 msgid "PIN"
-msgstr ""
-
-msgid "Pin in as the station account to leave console mode."
-msgstr ""
+msgstr "PIN"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "続行するにはPINを入力してください。"
 
 msgid "Pin or unpin"
 msgstr "ピン留めまたはピン留め解除"
@@ -3698,9 +3692,6 @@ msgstr "二要素認証を設定"
 msgid "Set when the batch was planned."
 msgstr "バッチが計画されたときに設定します。"
 
-msgid "Set your console PIN in the ERP before you turn on console mode."
-msgstr ""
-
 msgid "Setup"
 msgstr "段取り"
 
@@ -3772,7 +3763,7 @@ msgid "Sign out instead"
 msgstr "代わりにサインアウト"
 
 msgid "Sign out of this terminal"
-msgstr ""
+msgstr "この端末からサインアウトする"
 
 msgid "Sign-in code"
 msgstr "サインインコード"
@@ -4116,7 +4107,7 @@ msgid "The serial lookup failed. Try again."
 msgstr "シリアル番号の検索に失敗しました。もう一度お試しください。"
 
 msgid "the station account"
-msgstr ""
+msgstr "ステーションアカウント"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4169,9 +4160,6 @@ msgstr "このバッチには作業手順書がありません。"
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "このブラウザは共有端末になります. 終了するには、コンソールのPINが必要です."
-
-msgid "This browser is a console terminal for another company."
-msgstr ""
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "回答がなければ {seconds} 秒後に閉じられ、タイマーも停止します。"

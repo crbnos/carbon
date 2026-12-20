@@ -1001,11 +1001,8 @@ msgstr "Collegamento in corso"
 msgid "Console Mode"
 msgstr "Modalità Console"
 
-msgid "Console mode is not turned on for this company."
-msgstr ""
-
 msgid "Console mode was not changed"
-msgstr ""
+msgstr "La modalità console non è stata modificata"
 
 msgid "Consumed"
 msgstr "Consumato"
@@ -1348,7 +1345,7 @@ msgid "Enter each job's value, or fill every job at once from the first row. Emp
 msgstr "Inserisci il valore di ogni ordine di produzione, o compila ogni ordine di produzione tutto insieme dalla prima riga. Le righe vuote vengono saltate."
 
 msgid "Enter PIN for {selectedName}"
-msgstr ""
+msgstr "Inserisci il PIN di {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Inserisci il codice a 6 cifre dalla tua app di autenticazione"
@@ -1357,7 +1354,7 @@ msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Inserisci il codice a 6 cifre dalla tua app di autenticazione per riprendere."
 
 msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr ""
+msgstr "Inserisci il PIN di {selectedName} per uscire dalla modalità console"
 
 msgid "Error"
 msgstr "Errore"
@@ -2909,13 +2906,10 @@ msgid "picking in place of {substitutedFrom}, the item on the job, for {substitu
 msgstr "Prelievo in luogo di {substitutedFrom}, l'articolo dell'ordine di produzione, per {substitutedAssemblies} assiemi"
 
 msgid "PIN"
-msgstr ""
-
-msgid "Pin in as the station account to leave console mode."
-msgstr ""
+msgstr "PIN"
 
 msgid "Pin in to continue."
-msgstr ""
+msgstr "Inserisci il PIN per continuare."
 
 msgid "Pin or unpin"
 msgstr "Fissa o scollega"
@@ -3698,9 +3692,6 @@ msgstr "Configura autenticazione a due fattori"
 msgid "Set when the batch was planned."
 msgstr "Impostato quando il Lotto di produzione è stato pianificato."
 
-msgid "Set your console PIN in the ERP before you turn on console mode."
-msgstr ""
-
 msgid "Setup"
 msgstr "Attrezzaggio"
 
@@ -3772,7 +3763,7 @@ msgid "Sign out instead"
 msgstr "Esci invece"
 
 msgid "Sign out of this terminal"
-msgstr ""
+msgstr "Esci da questo terminale"
 
 msgid "Sign-in code"
 msgstr "Codice di accesso"
@@ -4116,7 +4107,7 @@ msgid "The serial lookup failed. Try again."
 msgstr "La ricerca del numero di serie non è riuscita. Riprova."
 
 msgid "the station account"
-msgstr ""
+msgstr "l'account della postazione"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4169,9 +4160,6 @@ msgstr "Questo lotto di produzione non ha istruzioni di lavoro."
 
 msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
 msgstr "Questo browser diventa un terminale condiviso. Per uscire ti serve il PIN della console."
-
-msgid "This browser is a console terminal for another company."
-msgstr ""
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "Questa sessione si chiude e il timer si ferma tra {seconds} secondi se non rispondi."

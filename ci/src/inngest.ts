@@ -38,7 +38,7 @@ export async function sendInngestEvent(
   );
 }
 
-// Also named in packages/lib/src/events.ts, the ERP boot self-sync and deploy.sh.
+// `PERMISSION_CACHE_FLUSH_EVENT` (packages/lib/src/events.ts); ci does not depend on @carbon/lib.
 const PERMISSION_CACHE_FLUSH = "carbon/permission-cache.flush";
 
 type FlushTarget = {

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { flushAllClaims } from "@carbon/auth/users.server";
+import { PERMISSION_CACHE_FLUSH_EVENT } from "@carbon/lib/events";
 import { inngest } from "../../client";
 
 /**
@@ -16,7 +17,7 @@ export const permissionCacheFlushFunction = inngest.createFunction(
     id: "permission-cache-flush",
     retries: 3,
     concurrency: { limit: 1 },
-    triggers: { event: "carbon/permission-cache.flush" }
+    triggers: { event: PERMISSION_CACHE_FLUSH_EVENT }
   },
   async ({ step, logger }) => {
     const flushed = await step.run("flush-permission-cache", () =>

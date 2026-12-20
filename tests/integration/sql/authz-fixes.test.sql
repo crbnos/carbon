@@ -300,20 +300,12 @@ BEGIN
   END;
   INSERT INTO "employeeType" (name, "companyId") VALUES ('Authz plain role', company_a) RETURNING id INTO plain_type;
   ASSERT plain_type IS NOT NULL, 'an Employee Types editor still creates a type without a systemType';
+  -- Only the server updates a type (updateEmployeeType): the API roles hold no UPDATE on it.
   BEGIN
-    UPDATE "employeeType" SET "systemType" = 'Admin' WHERE id = role_type AND "companyId" = company_a;
-    RAISE EXCEPTION 'an Employee Types editor made a type Admin through the API';
+    UPDATE "employeeType" SET "protected" = true WHERE id = role_type AND "companyId" = company_a;
+    RAISE EXCEPTION 'an Employee Types editor updated a type through the API';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  -- A rename goes through updateEmployeeType (the server): the API roles hold no UPDATE on name.
-  BEGIN
-    UPDATE "employeeType" SET name = 'Authz role renamed' WHERE id = role_type AND "companyId" = company_a;
-    RAISE EXCEPTION 'an Employee Types editor renamed a type through the API';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
-  UPDATE "employeeType" SET "updatedAt" = now() WHERE id = role_type AND "companyId" = company_a;
-  GET DIAGNOSTICS n = ROW_COUNT;
-  ASSERT n = 1, 'an Employee Types editor still updates a type''s other columns';
   RESET ROLE;
 
   UPDATE "employeeType" SET name = 'Authz role renamed' WHERE id = role_type AND "companyId" = company_a;
@@ -329,16 +321,6 @@ BEGIN
 
   PERFORM pg_temp.act_as(g);
   SET LOCAL ROLE authenticated;
-  BEGIN
-    UPDATE "employeeType" SET "systemType" = NULL WHERE id = role_type AND "companyId" = company_a;
-    RAISE EXCEPTION 'an Employee Types editor cleared the Admin type through the API';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
-  BEGIN
-    UPDATE "employeeType" SET name = 'Authz admin renamed' WHERE id = role_type AND "companyId" = company_a;
-    RAISE EXCEPTION 'an Employee Types editor renamed the Admin type through the API';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
   -- A key acts as its createdBy with its grants, so only the server writes it.
   ASSERT NOT EXISTS (
     SELECT 1 FROM pg_policies
