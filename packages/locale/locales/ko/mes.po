@@ -1347,9 +1347,8 @@ msgstr "공정작업 종료"
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "각 작업 지시의 값을 입력하거나, 첫 번째 행에서 모든 작업 지시를 한 번에 채우세요. 빈 행은 건너뜁니다."
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter PIN for {0}"
-msgstr "{0}의 PIN 입력"
+msgid "Enter PIN for {selectedName}"
+msgstr ""
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "인증 앱의 6자리 코드를 입력하세요"
@@ -1357,7 +1356,7 @@ msgstr "인증 앱의 6자리 코드를 입력하세요"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "인증 앱에서 6자리 코드를 입력하여 계속하세요."
 
-msgid "Enter the PIN for {stationName} to exit console mode"
+msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr ""
 
 msgid "Error"

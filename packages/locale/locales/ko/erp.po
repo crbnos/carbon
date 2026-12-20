@@ -32143,6 +32143,9 @@ msgstr "공급업체 부품"
 msgid "Supplier part actions"
 msgstr "공급업체 부품 작업"
 
+msgid "Supplier part created"
+msgstr ""
+
 msgid "Supplier Part ID"
 msgstr "공급업체 품번"
 

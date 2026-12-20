@@ -1347,9 +1347,8 @@ msgstr "Завершить операции"
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Введите значение для каждого производственного заказа или заполните все производственные заказы одновременно из первой строки. Пустые строки пропускаются."
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter PIN for {0}"
-msgstr "Введите PIN для {0}"
+msgid "Enter PIN for {selectedName}"
+msgstr ""
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Введите 6-значный код из приложения аутентификатора"
@@ -1357,7 +1356,7 @@ msgstr "Введите 6-значный код из приложения аут�
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Введите 6-значный код из приложения аутентификатора для продолжения."
 
-msgid "Enter the PIN for {stationName} to exit console mode"
+msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr ""
 
 msgid "Error"

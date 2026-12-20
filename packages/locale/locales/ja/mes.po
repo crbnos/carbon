@@ -1347,9 +1347,8 @@ msgstr "工程を終了"
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "各製造指図の値を入力するか、最初の行からすべての製造指図を一度に入力します。空の行はスキップされます。"
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter PIN for {0}"
-msgstr "{0} のPINを入力"
+msgid "Enter PIN for {selectedName}"
+msgstr ""
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "認証器アプリから6桁のコードを入力してください"
@@ -1357,7 +1356,7 @@ msgstr "認証器アプリから6桁のコードを入力してください"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "認証アプリから6桁のコードを入力して再開してください。"
 
-msgid "Enter the PIN for {stationName} to exit console mode"
+msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr ""
 
 msgid "Error"

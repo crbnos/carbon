@@ -32143,6 +32143,9 @@ msgstr "供应商零件"
 msgid "Supplier part actions"
 msgstr "供应商零件操作"
 
+msgid "Supplier part created"
+msgstr ""
+
 msgid "Supplier Part ID"
 msgstr "供应商料号"
 

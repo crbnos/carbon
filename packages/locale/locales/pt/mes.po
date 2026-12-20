@@ -1347,9 +1347,8 @@ msgstr "Encerrar Operações"
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Insira o valor de cada ordem de produção ou preencha todas as ordens de produção de uma vez a partir da primeira linha. Linhas vazias são ignoradas."
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter PIN for {0}"
-msgstr "Insira o PIN de {0}"
+msgid "Enter PIN for {selectedName}"
+msgstr ""
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Insira o código de 6 dígitos do seu aplicativo autenticador"
@@ -1357,7 +1356,7 @@ msgstr "Insira o código de 6 dígitos do seu aplicativo autenticador"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Digite o código de 6 dígitos do seu aplicativo autenticador para retomar."
 
-msgid "Enter the PIN for {stationName} to exit console mode"
+msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr ""
 
 msgid "Error"

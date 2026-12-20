@@ -1347,9 +1347,8 @@ msgstr "结束工序"
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "为每个工单输入值，或从第一行同时填充所有工单。空行将被跳过。"
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter PIN for {0}"
-msgstr "输入 {0} 的 PIN 码"
+msgid "Enter PIN for {selectedName}"
+msgstr ""
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "输入您的身份验证器应用中的6位代码"
@@ -1357,7 +1356,7 @@ msgstr "输入您的身份验证器应用中的6位代码"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "请输入身份验证器应用中的 6 位代码以继续。"
 
-msgid "Enter the PIN for {stationName} to exit console mode"
+msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr ""
 
 msgid "Error"

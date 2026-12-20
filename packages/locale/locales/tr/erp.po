@@ -32143,6 +32143,9 @@ msgstr "Tedarikçi Parçası"
 msgid "Supplier part actions"
 msgstr "Tedarikçi parçası işlemleri"
 
+msgid "Supplier part created"
+msgstr ""
+
 msgid "Supplier Part ID"
 msgstr "Tedarikçi parça numarası"
 

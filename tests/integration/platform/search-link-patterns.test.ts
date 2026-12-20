@@ -40,5 +40,5 @@ test("returns the materials a Materials viewer may open when parts rank first", 
 
   expect(await search(null)).toEqual(["p3", "p2"]);
   expect(await search(["/x/material/%"])).toEqual(["m1"]);
-  expect(await search(["/x/part/%", "/x/material/%"])).toHaveLength(2);
+  expect(await search(["/x/part/%", "/x/material/%"])).toEqual(["p3", "p2"]);
 });

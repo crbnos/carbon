@@ -1347,9 +1347,8 @@ msgstr "Operasyonları Sonlandır"
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Her iş emrinin değerini girin veya ilk satırdan tüm iş emirlerini bir kez doldurun. Boş satırlar atlanır."
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter PIN for {0}"
-msgstr "PIN'i {0} için girin"
+msgid "Enter PIN for {selectedName}"
+msgstr ""
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Kimlik doğrulama uygulamanızdan 6 haneli kodu girin"
@@ -1357,7 +1356,7 @@ msgstr "Kimlik doğrulama uygulamanızdan 6 haneli kodu girin"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Devam etmek için kimlik doğrulama uygulamanızdan 6 haneli kodu girin."
 
-msgid "Enter the PIN for {stationName} to exit console mode"
+msgid "Enter the PIN for {selectedName} to exit console mode"
 msgstr ""
 
 msgid "Error"

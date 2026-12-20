@@ -50,18 +50,16 @@ describe("planIndexWrites", () => {
 });
 
 describe("items", () => {
-  it("indexes an item at its type's page and removes a Fixture, which no page opens", () => {
+  it("indexes an item of a type a page opens", () => {
     const plan = planIndexWrites([
-      event("item", "UPDATE", "item_1", { id: "item_1", type: "Material" }),
-      event("item", "UPDATE", "item_2", { id: "item_2", type: "Fixture" })
+      event("item", "UPDATE", "item_1", { id: "item_1", type: "Material" })
     ]);
     expect(plan.upserts.map((u) => u.record.id)).toEqual(["item_1"]);
-    expect(plan.deletes).toEqual([
-      { entity_type: "item", entity_id: "item_2" }
-    ]);
+    expect(plan.deletes).toEqual([]);
   });
 
-  // A type missing from the page map must never be stored as "undefined<id>".
+  // A type missing from the page map, such as a Fixture, which no page opens,
+  // is removed from the index and never stored as "undefined<id>".
   it.each(["Fixture", "constructor", undefined])(
     "builds no link and no index row for an item of type %s",
     (type) => {

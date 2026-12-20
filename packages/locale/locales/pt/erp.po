@@ -32143,6 +32143,9 @@ msgstr "Peça do Fornecedor"
 msgid "Supplier part actions"
 msgstr "Ações de peça de fornecedor"
 
+msgid "Supplier part created"
+msgstr ""
+
 msgid "Supplier Part ID"
 msgstr "Referência do fornecedor"
 

@@ -32143,6 +32143,9 @@ msgstr "Supplier Part"
 msgid "Supplier part actions"
 msgstr "Supplier part actions"
 
+msgid "Supplier part created"
+msgstr "Supplier part created"
+
 msgid "Supplier Part ID"
 msgstr "Supplier Part ID"
 

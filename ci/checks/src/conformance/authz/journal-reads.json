@@ -18,8 +18,7 @@
       "reason": "reads the period's journal ids for the close check's unsynced count; returns a count, no journal rows"
     },
     "computePeriodReadiness": {
-      "reason": "period close: lists the period's Draft journals (number, status) and Posted journal totals for the unbalanced check; the close page loader reads it with accounting.accountingPeriods View (getPeriodCloseChecklist with Edit), not Journal Entries",
-      "knownGap": true
+      "reason": "period close: lists the period's Draft journals (number, status) and Posted journal totals for the unbalanced check; the close page loader reads it with accounting.accountingPeriods View (getPeriodCloseChecklist with Edit), not Journal Entries"
     },
     "getJournalLineDimensions": {
       "reason": "gated on accounting.journalEntries View (the getJournalLineDimensions service function)"
@@ -37,7 +36,7 @@
       "reason": "reads the stored lines of the Draft it saves, to diff them; callers gate on accounting.journalEntries (saveJournalEntry Edit, the journalEntry import Create, adjustTieOut Create)"
     },
     "getPeriodRunRelatedItems": {
-      "reason": "a run's Documents panel: number and status of the ids the caller sends, filtered to run journals (sourceType Asset Depreciation, Revenue Recognition, Lease Run) of the run pages the caller holds at View (RUN_JOURNAL_PAGES); no amounts or lines"
+      "reason": "a run's Documents panel: number and status of the ids the caller sends, filtered to run journals (sourceType Asset Depreciation, Revenue Recognition, Lease Run) whose run page (the `page` of RUN_JOURNAL_SOURCES) the caller holds at View; no amounts or lines"
     },
     "getFixedAssetRelatedItems": {
       "reason": "reads the asset's disposal journal id, number and status for the Documents panel link; no amounts or lines"

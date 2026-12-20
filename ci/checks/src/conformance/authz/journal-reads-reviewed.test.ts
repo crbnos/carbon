@@ -3,17 +3,17 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { journalReadsReviewed } from "./journal-reads-reviewed";
+import {
+  journalReadsReviewed,
+  type ReviewedJournalReads
+} from "./journal-reads-reviewed";
 
 const SERVICE = "apps/erp/app/modules/sales/sales.service.ts";
 const LIST = "ci/checks/src/conformance/authz/journal-reads.json";
 
 const find = (
   contents: string,
-  reviewed: Record<
-    string,
-    Record<string, { reason: string; knownGap?: boolean }>
-  > = {},
+  reviewed: ReviewedJournalReads = {},
   file = SERVICE
 ) => journalReadsReviewed.find({ files: [{ file, contents }], reviewed });
 
@@ -30,6 +30,11 @@ const unlisted = `export async function getOrderJournalLines(client, companyId, 
     .eq("documentId", orderId);
 }
 `;
+
+const readsTwice = `export async function reader(client) {\n  await client.from("journal").select("*");\n  return client.from("journalLine").select("*");\n}\n`;
+
+// A route that gates on Journal Entries itself and reads journals.
+const gatedRoute = `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.journalEntries": "View" });\n  return client.from("journal").select("*");\n}\n`;
 
 describe("journal-reads-reviewed", () => {
   it("journal-reads-reviewed flags an unlisted reader of journal records", () => {
@@ -78,10 +83,7 @@ describe("journal-reads-reviewed", () => {
       "a service function's permission",
       `export const getEntryLines = defineServiceFn({\n  permission: { "accounting.journalEntries": "View" },\n  handler: async (ctx, id) => ctx.asCaller.supabase.from("journalLine").select("*").eq("journalId", id)\n});\n`
     ],
-    [
-      "a route's authorize",
-      `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.journalEntries": "View" });\n  return client.from("journal").select("*");\n}\n`
-    ],
+    ["a route's authorize", gatedRoute],
     [
       "the ledger drill-down's gate",
       `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.reporting": "View", ...accountLedgerPermission });\n  return client.from("journalLine").select("*");\n}\n`
@@ -94,9 +96,8 @@ describe("journal-reads-reviewed", () => {
   );
 
   it("flags a listed function that now gates on Journal Entries", () => {
-    const gated = `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.journalEntries": "View" });\n  return client.from("journal").select("*");\n}\n`;
     expect(
-      find(gated, { [SERVICE]: { loader: { reason: "old" } } })
+      find(gatedRoute, { [SERVICE]: { loader: { reason: "old" } } })
     ).toMatchObject([{ file: LIST, snippet: `${SERVICE}: loader` }]);
   });
 
@@ -205,11 +206,14 @@ describe("journal-reads-reviewed", () => {
     ]);
   });
 
-  it("keys a class method by Class.method and a route by its export", () => {
+  it("keys a class method by Class.method", () => {
     const syncer = `export class JournalSyncer {\n  async fetchLocal(db) {\n    return db.selectFrom("journal").selectAll().execute();\n  }\n}\n`;
     expect(find(syncer).map((v) => v.snippet)).toEqual([
       'JournalSyncer.fetchLocal: selectFrom("journal")'
     ]);
+  });
+
+  it("keys a route by its export", () => {
     const route = `export async function loader({ request }) {\n  const { client } = await authorize(request, { "invoicing.charges": "View" });\n  return client.from("journal").select("id, journalEntryId");\n}\n`;
     expect(
       find(route, {}, "apps/erp/app/routes/x+/invoicing+/charges.$id.tsx").map(
@@ -218,9 +222,15 @@ describe("journal-reads-reviewed", () => {
     ).toEqual(['loader: from("journal")']);
   });
 
-  it("reports one violation per function and skips files outside the ERP and ee", () => {
-    const twice = `export async function reader(client) {\n  await client.from("journal").select("*");\n  return client.from("journalLine").select("*");\n}\n`;
-    expect(find(twice)).toHaveLength(1);
-    expect(find(twice, {}, "packages/jobs/src/inngest/reader.ts")).toEqual([]);
+  it("reports one violation per function", () => {
+    expect(find(readsTwice).map((v) => v.snippet)).toEqual([
+      'reader: from("journal")'
+    ]);
+  });
+
+  it("skips files outside the ERP and ee", () => {
+    expect(find(readsTwice, {}, "packages/jobs/src/inngest/reader.ts")).toEqual(
+      []
+    );
   });
 });

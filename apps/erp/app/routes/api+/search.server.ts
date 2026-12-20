@@ -12,8 +12,9 @@ import {
 /**
  * The record links each `searchIndex` entity type opens (`search-config.ts`).
  * An item opens the page of its type, so it has one link per item page.
+ * `tests/integration/platform/search-entity-links.test.ts` fails when the two disagree.
  */
-const ENTITY_LINKS: Record<string, readonly string[]> = {
+export const ENTITY_LINKS: Record<string, readonly string[]> = {
   employee: ["/x/person/"],
   customer: ["/x/customer/"],
   supplier: ["/x/supplier/"],

@@ -47,7 +47,7 @@ const AS_A_USER = [
   "integration/users/role-override-counts.ee.test.ts",
   "integration/users/attribute-value-as-user.test.ts"
 ];
-const localStack = (): Record<string, string | undefined> => {
+const readEnvLocalFile = (): Record<string, string | undefined> => {
   const file = ["../apps/erp/.env.local", "../.env.local"]
     .map((path) => resolve(import.meta.dirname, path))
     .find(existsSync);
@@ -71,14 +71,18 @@ const STACK_ENV = [
   "SUPABASE_JWT_SECRET",
   "SUPABASE_DB_URL"
 ];
-const localStackEnv = (): Record<string, string> => {
-  const fromFile = localStack();
-  const stack = Object.fromEntries(
+// The STACK_ENV settings that are set, from this process or else `.env.local`.
+const localStackEnv = (): Record<string, string | undefined> => {
+  const fromFile = readEnvLocalFile();
+  return Object.fromEntries(
     STACK_ENV.flatMap((name) => {
       const value = process.env[name] || fromFile[name];
       return value ? [[name, value]] : [];
     })
   );
+};
+const stack = localStackEnv();
+const databaseEnv = ((): Record<string, string> => {
   const { PORT_API, REDIS_URL, SUPABASE_SERVICE_ROLE_KEY } = stack;
   if (!PORT_API || !SUPABASE_SERVICE_ROLE_KEY) return {};
   const url = `http://127.0.0.1:${PORT_API}`;
@@ -89,18 +93,13 @@ const localStackEnv = (): Record<string, string> => {
     ...(REDIS_URL ? { REDIS_URL } : {}),
     CARBON_TEST_STACK_ENV: JSON.stringify(stack)
   };
-};
-const databaseEnv = localStackEnv();
-const asAUserEnv = (): Record<string, string> => {
-  const fromFile = localStack();
-  const SUPABASE_ANON_KEY =
-    process.env.SUPABASE_ANON_KEY || fromFile.SUPABASE_ANON_KEY;
-  const SUPABASE_JWT_SECRET =
-    process.env.SUPABASE_JWT_SECRET || fromFile.SUPABASE_JWT_SECRET;
+})();
+const asAUserEnv = ((): Record<string, string> => {
+  const { SUPABASE_ANON_KEY, SUPABASE_JWT_SECRET } = stack;
   return SUPABASE_ANON_KEY && SUPABASE_JWT_SECRET
     ? { SUPABASE_ANON_KEY, SUPABASE_JWT_SECRET }
     : {};
-};
+})();
 // What every project shares: a file's own environment (`helpers/environment.ts`),
 // and loaded modules. Loading the app's modules afresh for each file was nearly
 // all of the suite's time: the tests ran in 24 of its 400 seconds on CI.
@@ -216,7 +215,7 @@ export default defineConfig({
           include: AS_A_USER,
           ...database,
           setupFiles: ["./helpers/vitest-setup.ts"],
-          env: { ...database.env, ...asAUserEnv() },
+          env: { ...database.env, ...asAUserEnv },
           maxWorkers: DATABASE_WORKERS,
           sequence: { groupOrder: 1 }
         }

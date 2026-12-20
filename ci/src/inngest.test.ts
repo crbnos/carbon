@@ -5,46 +5,57 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-  inngestEventUrl,
-  queuePermissionCacheFlush,
-  sendInngestEvent
-} from "./inngest";
+import { queuePermissionCacheFlush, sendInngestEvent } from "./inngest";
 
-test("builds the event URL on the workspace's base, or Inngest Cloud's", () => {
-  assert.equal(inngestEventUrl(null, "k1"), "https://inn.gs/e/k1");
-  assert.equal(
-    inngestEventUrl("http://inngest:8288/", "k1"),
-    "http://inngest:8288/e/k1"
-  );
-});
-
-test("posts the named event with empty data, retrying a failed answer", async () => {
+/** A fetch that answers each call with the next status, and the requests it got. */
+const answering = (...statuses: number[]) => {
   const sent: { url: string; body: unknown }[] = [];
-  let calls = 0;
+  const fetchFn = async (url: string, init: RequestInit) => {
+    sent.push({ url, body: JSON.parse(String(init.body)) });
+    return new Response(null, { status: statuses[sent.length - 1] ?? 200 });
+  };
+  return { sent, fetchFn };
+};
+
+const noWait = async () => {};
+
+test("posts the named event with empty data to Inngest Cloud, retrying a failed answer", async () => {
+  const { sent, fetchFn } = answering(500, 200);
   await sendInngestEvent(null, "k1", "carbon/permission-cache.flush", {
-    fetchFn: (async (url: string, init: RequestInit) => {
-      sent.push({ url, body: JSON.parse(String(init.body)) });
-      return new Response(null, { status: ++calls < 2 ? 500 : 200 });
-    }) as unknown as typeof fetch,
-    wait: async () => {}
+    fetchFn,
+    wait: noWait
   });
-  assert.equal(sent.length, 2);
-  assert.deepEqual(sent[1], {
+  const request = {
     url: "https://inn.gs/e/k1",
     body: { name: "carbon/permission-cache.flush", data: {} }
-  });
+  };
+  assert.deepEqual(sent, [request, request]);
+});
+
+test("posts to the workspace's own Inngest when it has a base URL", async () => {
+  const { sent, fetchFn } = answering(200);
+  await sendInngestEvent(
+    "http://inngest:8288/",
+    "k1",
+    "carbon/permission-cache.flush",
+    { fetchFn, wait: noWait }
+  );
+  assert.deepEqual(
+    sent.map((request) => request.url),
+    ["http://inngest:8288/e/k1"]
+  );
 });
 
 test("throws once every attempt failed", async () => {
+  const { sent, fetchFn } = answering(401, 401, 401);
   await assert.rejects(
     sendInngestEvent(null, "k1", "carbon/permission-cache.flush", {
-      fetchFn: (async () =>
-        new Response(null, { status: 401 })) as unknown as typeof fetch,
-      wait: async () => {}
+      fetchFn,
+      wait: noWait
     }),
     /Inngest answered 401/
   );
+  assert.equal(sent.length, 3);
 });
 
 const workspace = { id: 7, inngest_base_url: null, inngest_event_key: "k1" };
@@ -59,17 +70,26 @@ test("queues the flush on the workspace's Inngest", async () => {
   assert.deepEqual(sent, ["k1:carbon/permission-cache.flush"]);
 });
 
-test("skips a workspace with no event key, and only warns when the send fails", async () => {
+const failingSend = () => {
   let calls = 0;
   const send = async () => {
     calls++;
     throw new Error("Inngest answered 500");
   };
+  return { send, calls: () => calls };
+};
+
+test("skips a workspace with no event key", async () => {
+  const { send, calls } = failingSend();
   await queuePermissionCacheFlush(
     { ...workspace, inngest_event_key: null },
     { send }
   );
-  assert.equal(calls, 0);
+  assert.equal(calls(), 0);
+});
+
+test("only warns when the send fails", async () => {
+  const { send, calls } = failingSend();
   await assert.doesNotReject(queuePermissionCacheFlush(workspace, { send }));
-  assert.equal(calls, 1);
+  assert.equal(calls(), 1);
 });

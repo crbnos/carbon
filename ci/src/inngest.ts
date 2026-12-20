@@ -5,7 +5,7 @@
 import { withRetry } from "./retry";
 
 /** `<base>/e/<key>`, as the seed builds the database's event URL. */
-export function inngestEventUrl(baseUrl: string | null, eventKey: string) {
+function inngestEventUrl(baseUrl: string | null, eventKey: string) {
   return new URL(`e/${eventKey}`, baseUrl || "https://inn.gs/").href;
 }
 
@@ -18,7 +18,7 @@ export async function sendInngestEvent(
     fetchFn = fetch,
     wait
   }: {
-    fetchFn?: typeof fetch;
+    fetchFn?: (url: string, init: RequestInit) => Promise<Response>;
     wait?: (ms: number) => Promise<unknown>;
   } = {}
 ): Promise<void> {

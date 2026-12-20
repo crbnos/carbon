@@ -1347,9 +1347,8 @@ msgstr "End Operations"
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 
-#. placeholder {0}: selectedPerson.name
-msgid "Enter PIN for {0}"
-msgstr "Enter PIN for {0}"
+msgid "Enter PIN for {selectedName}"
+msgstr "Enter PIN for {selectedName}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Enter the 6-digit code from your authenticator app"
@@ -1357,8 +1356,8 @@ msgstr "Enter the 6-digit code from your authenticator app"
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Enter the 6-digit code from your authenticator app to resume."
 
-msgid "Enter the PIN for {stationName} to exit console mode"
-msgstr "Enter the PIN for {stationName} to exit console mode"
+msgid "Enter the PIN for {selectedName} to exit console mode"
+msgstr "Enter the PIN for {selectedName} to exit console mode"
 
 msgid "Error"
 msgstr "Error"

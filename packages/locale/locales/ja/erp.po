@@ -32143,6 +32143,9 @@ msgstr "仕入先品"
 msgid "Supplier part actions"
 msgstr "仕入先部品の操作"
 
+msgid "Supplier part created"
+msgstr ""
+
 msgid "Supplier Part ID"
 msgstr "仕入先品番"
 
