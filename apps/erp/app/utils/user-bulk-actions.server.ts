@@ -5,7 +5,7 @@
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   bulkEditPeople,
-  type PersonAccessWrite
+  type PersonAccessResult
 } from "@carbon/ee/permissions.server";
 import type {
   TableBulkActionResult,
@@ -31,7 +31,7 @@ const logger = getLogger("erp", "table-jobs");
  * failed (and is logged here); any other error or no change, as skipped.
  */
 async function stepResult(
-  writes: PersonAccessWrite[],
+  writes: PersonAccessResult[],
   companyId: string
 ): Promise<TableBulkActionResult> {
   let done = 0;
@@ -113,19 +113,15 @@ export async function editPermissions(
     companyId,
     actorId: userId
   });
-  const writes = await bulkEditPeople(
-    getCarbonServiceRole(),
-    getDatabaseClient(),
-    {
-      companyId,
-      userIds: selected.allowed,
-      grants,
-      addOnly,
-      actorId: userId,
-      actorClaims: await readClaims(context),
-      ip
-    }
-  );
+  const writes = await bulkEditPeople(getDatabaseClient(), {
+    companyId,
+    userIds: selected.allowed,
+    grants,
+    addOnly,
+    actorId: userId,
+    actorClaims: await readClaims(context),
+    ip
+  });
   const result = await stepResult(writes, companyId);
   return { ...result, skipped: selected.skipped + result.skipped };
 }

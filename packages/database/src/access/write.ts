@@ -222,7 +222,7 @@ export async function lockActiveAdmins(
 export const LAST_ADMIN_MESSAGE =
   "This is the last active Admin. Make someone else an Admin first.";
 
-export const ADMIN_TYPE_CHANGED_MESSAGE =
+const ADMIN_TYPE_CHANGED_MESSAGE =
   "Someone changed this person's employee type at the same time. Reload and try again.";
 
 /** `activeAdmins` is `lockActiveAdmins`'s list, read under its lock. */

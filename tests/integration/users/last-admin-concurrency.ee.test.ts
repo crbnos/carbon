@@ -160,7 +160,7 @@ const moveOffAdmin = async (
   ids: Ids,
   userId: string
 ): Promise<Outcome> => {
-  const result = await writeAccessGrants({} as never, db, {
+  const result = await writeAccessGrants(db, {
     companyId: ids.company,
     subject: { userId },
     change: { keep: true },

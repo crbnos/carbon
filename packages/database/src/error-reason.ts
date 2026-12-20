@@ -15,10 +15,10 @@ import {
   rawReason
 } from "./database-error.ts";
 
+export type { NeedsAccessReason } from "./access/refusal.ts";
 export {
   type FailureReason,
   type FailureReasonCode,
-  type NeedsAccessReason,
   NOT_APPLIED_CODE,
   NOT_APPLIED_TEXT,
   reasonText,

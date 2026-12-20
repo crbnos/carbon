@@ -365,31 +365,6 @@ export type Events = {
     };
   };
 
-  // Permission updates
-  "carbon/update-permissions": {
-    data: {
-      id: string;
-      addOnly: boolean;
-      /** The overrides to apply, one level per module or page. */
-      grants?: {
-        module: string;
-        page: string | null;
-        level: "None" | "View" | "Create" | "Edit" | "Full";
-      }[];
-      /** The checkbox shape sent before grants; still read for a replay. */
-      permissions?: Record<
-        string,
-        { view: boolean; create: boolean; update: boolean; delete: boolean }
-      >;
-      companyId: string;
-      // The acting admin's userId — recorded as the actor on the audit event
-      // (NIST 800-171 3.3.1/3.3.2). Optional for backward-compatible replays.
-      actorId?: string;
-      // Source IP of the request that triggered the change (AU-3 source-of-event).
-      ip?: string;
-    };
-  };
-
   // MES recalculation
   "carbon/recalculate": {
     data: {

@@ -39,7 +39,7 @@ cd tests && pnpm exec vitest list integration/integrations
 ## Domain terms
 
 - Lock, degrade, redirect — three gates. `requireEntitlement` throws and is the lock; it sits at the top of an authoring function in this package. `companyHasFeature` answers false so a runtime path does nothing. `requireFeature` redirects from a route and is only for the person's benefit.
-- Community edition — `companyHasFeature` is false there. `companyHasPlan` and `requirePlan` pass every edition but Cloud, so never use them for a feature Community must not have.
+- Community edition — `companyHasFeature` is false there. `requirePlan` passes every edition but Cloud, so never use them for a feature Community must not have.
 - Feature — a key of `FEATURE_PLANS`, the one list of which plan grants what.
 - Provider role — `providerRole` on an integration: accounting, spend or oee. A company holds one active integration per role; oee may hold several.
 - Mapping — a row of `externalIntegrationMapping`, written through `createMappingService`. It is the only link between a Carbon record and a provider's id.

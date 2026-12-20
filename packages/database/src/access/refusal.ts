@@ -7,10 +7,11 @@
 
 import { type AccessActor, type AccessRequirement, admits } from "./admits";
 import { type GateLevel, lowerLevel } from "./levels";
-import type { AnyGate, PageGate } from "./resolve";
+import { type PageId, pageGate } from "./registry";
+import { alternatives, isAnyOf, type PageGate } from "./resolve";
 
 /** A page a refused caller needs, and the level they need on it. */
-export type NeededPage = { page: string; level: GateLevel };
+type NeededPage = { page: string; level: GateLevel };
 
 /** `match: "all"`: every page is needed; `"any"`: any one of them is enough. */
 export type NeedsAccessReason = {
@@ -18,17 +19,10 @@ export type NeedsAccessReason = {
   values: { pages: NeededPage[]; match: "all" | "any" };
 };
 
-function neededPages(gate: PageGate): NeededPage[] {
-  return (Object.entries(gate) as [string, GateLevel | undefined][]).flatMap(
+function neededPages(gate: PageGate): { page: PageId; level: GateLevel }[] {
+  return (Object.entries(gate) as [PageId, GateLevel | undefined][]).flatMap(
     ([page, level]) => (level ? [{ page, level }] : [])
   );
-}
-
-/** The gates of a list or an `{ anyOf }`, else null. */
-function alternativesOf(gate: AnyGate): readonly PageGate[] | null {
-  if (Array.isArray(gate)) return gate as readonly PageGate[];
-  if ("anyOf" in gate) return (gate as { anyOf: readonly PageGate[] }).anyOf;
-  return null;
 }
 
 /**
@@ -44,10 +38,9 @@ export function refusalReason(
   companyId: string
 ): NeedsAccessReason | null {
   if (typeof gate === "string") return null;
-  const list = alternativesOf(gate);
-  if (list) {
+  if (Array.isArray(gate) || isAnyOf(gate)) {
     const lowest = new Map<string, GateLevel>();
-    for (const { page, level } of list.flatMap(neededPages)) {
+    for (const { page, level } of alternatives(gate).flatMap(neededPages)) {
       const held = lowest.get(page);
       lowest.set(page, held ? (lowerLevel(held, level) as GateLevel) : level);
     }
@@ -58,8 +51,7 @@ export function refusalReason(
   const pages = neededPages(gate as PageGate);
   if (pages.length === 0) return null;
   const lacking = pages.filter(
-    ({ page, level }) =>
-      !admits(actor, companyId, { [page]: level } as PageGate)
+    ({ page, level }) => !admits(actor, companyId, pageGate(page, level))
   );
   return {
     code: "needsAccess",

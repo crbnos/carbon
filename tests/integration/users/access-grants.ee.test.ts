@@ -198,8 +198,8 @@ test.beforeAll(async ({ db: connection }) => {
 });
 
 describe("writeAccessGrants", () => {
-  const write = (args: Partial<Parameters<typeof writeAccessGrants>[2]>) =>
-    writeAccessGrants({} as never, db, {
+  const write = (args: Partial<Parameters<typeof writeAccessGrants>[1]>) =>
+    writeAccessGrants(db, {
       companyId: ids.ours,
       subject: { apiKeyId: ids.ourKey },
       change: { set: [] },
@@ -292,7 +292,7 @@ describe("a role save", () => {
     await redis.set(cached, "{}");
     expect(await redis.get(cached)).toBe("{}");
 
-    const { error } = await writeAccessGrants({} as never, db, {
+    const { error } = await writeAccessGrants(db, {
       companyId: ids.ours,
       subject: { employeeTypeId: ids.ourType },
       change: { set: [{ module: "Sales", page: null, level: "View" }] },
@@ -313,7 +313,7 @@ describe("a type move that keeps the grants", () => {
       .where("id", "=", ids.mover)
       .execute();
   const move = (employeeType: string, lastName = "Moved") =>
-    writeAccessGrants({} as never, db, {
+    writeAccessGrants(db, {
       companyId: ids.ours,
       subject: { userId: ids.mover },
       change: { keep: true },
@@ -338,7 +338,7 @@ describe("a type move that keeps the grants", () => {
       .execute();
 
   test("moves the person and writes their row, keeping their own grants", async () => {
-    const own = await writeAccessGrants({} as never, db, {
+    const own = await writeAccessGrants(db, {
       companyId: ids.ours,
       subject: { userId: ids.mover },
       change: { set: [{ module: "Sales", page: null, level: "View" }] },
@@ -368,7 +368,7 @@ describe("a type move that keeps the grants", () => {
       { subject: { userId: ids.mover } },
       { subject: { employeeTypeId: ids.ourType }, employeeType: ids.otherType }
     ]) {
-      const { error } = await writeAccessGrants({} as never, db, {
+      const { error } = await writeAccessGrants(db, {
         companyId: ids.ours,
         change: { keep: true },
         actorId: ids.user,
@@ -398,10 +398,10 @@ describe("a move onto or off the Admin type", () => {
     permissions: {}
   } as const;
   const moveAs = (
-    actor: Parameters<typeof writeAccessGrants>[2]["actor"],
+    actor: Parameters<typeof writeAccessGrants>[1]["actor"],
     employeeType: string
   ) =>
-    writeAccessGrants({} as never, db, {
+    writeAccessGrants(db, {
       companyId: ids.ours,
       subject: { userId: ids.mover },
       change: { keep: true },
@@ -508,7 +508,7 @@ describe("a bulk edit beside a single-person save", () => {
       .insertInto("userToCompany")
       .values({ userId: ids.user, companyId: ids.ours, role: "employee" })
       .execute();
-    const actor = await writeAccessGrants({} as never, db, {
+    const actor = await writeAccessGrants(db, {
       companyId: ids.ours,
       subject: { userId: ids.user },
       change: {
@@ -539,7 +539,7 @@ describe("a bulk edit beside a single-person save", () => {
           .forUpdate()
           .execute();
         // The table job's "Edit permissions" step, as the actor's claims give them.
-        bulk = bulkEditPeople({} as never, bulkDb, {
+        bulk = bulkEditPeople(bulkDb, {
           companyId: ids.ours,
           userIds: [ids.mover],
           grants: [{ module: "Purchasing", page: null, level: "View" }],
@@ -585,8 +585,8 @@ describe("the guards inside a grant write", () => {
     userId: ids.self,
     permissions: {}
   } as const;
-  const write = (args: Partial<Parameters<typeof writeAccessGrants>[2]>) =>
-    writeAccessGrants({} as never, db, {
+  const write = (args: Partial<Parameters<typeof writeAccessGrants>[1]>) =>
+    writeAccessGrants(db, {
       companyId: ids.ours,
       subject: { userId: ids.self },
       change: { set: [] },
@@ -646,7 +646,7 @@ describe("the guards inside a grant write", () => {
       ).error?.code
     ).toBe("forbidden");
 
-    const renamed = await saveEmployeeType({} as never, db, {
+    const renamed = await saveEmployeeType(db, {
       companyId: ids.ours,
       employeeType: { id: ids.adminType, name: `${prefix}-renamed` },
       grants: [],

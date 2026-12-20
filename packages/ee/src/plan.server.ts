@@ -87,7 +87,7 @@ async function getCompanyPlan(
  * Business" overlay with their API keys hidden, while their keys still worked
  * because the API auth path reads `companyPlan` directly.
  *
- * Precedence mirrors `companyHasPlan`: bypass → companyPlan → carbon-owned.
+ * Precedence mirrors `companyPlanState`: bypass → companyPlan → carbon-owned.
  * Returns `null` off Cloud (the client neutralizes gating there anyway).
  */
 export async function getPlan(
@@ -108,15 +108,11 @@ export async function getPlan(
   return null;
 }
 
-/** Self-hosted and bypass-listed companies always pass. */
-export async function companyHasPlan(
-  companyId: string,
-  spec: GateSpec
-): Promise<boolean> {
-  return (await companyPlanState(companyId, spec)) === true;
-}
-
-/** `null` when the plan read failed: a caller that tears something down on `false` must not on a blip. */
+/**
+ * Whether the company's plan meets `spec`; self-hosted and bypass-listed
+ * companies always pass. `null` when the plan read failed: a caller that tears
+ * something down on `false` must not on a blip.
+ */
 async function companyPlanState(
   companyId: string,
   spec: GateSpec
@@ -168,15 +164,15 @@ export async function requirePlan({
 }
 
 /**
- * Like `companyHasPlan`, but the **Community** edition is ALWAYS gated: it has no
- * license, so a plan-gated feature is off regardless of the (absent) plan row.
- * Enterprise/Test self-hosted PASS; Cloud is plan-based; bypass/carbon-owned as
- * in `companyHasPlan`.
+ * Whether the company's plan meets `spec`, with the **Community** edition ALWAYS
+ * gated: it has no license, so a plan-gated feature is off regardless of the
+ * (absent) plan row. Enterprise/Test self-hosted PASS; Cloud is plan-based;
+ * bypass-listed and carbon-owned companies pass.
  *
- * Use this (not `companyHasPlan`/`requirePlan`) for features that must be BLOCKED
- * on Community — RBAC authoring, console/kiosk mode — rather than merely paywalled
- * on Cloud. `companyHasPlan` deliberately returns true for every non-Cloud edition
- * (a self-hosted feature toggle), which is wrong for these.
+ * Use this (not `requirePlan`) for features that must be BLOCKED on Community —
+ * RBAC authoring, console/kiosk mode — rather than merely paywalled on Cloud.
+ * `requirePlan` deliberately passes every non-Cloud edition (a self-hosted
+ * feature toggle), which is wrong for these.
  *
  * A failed plan read answers false, so a runtime path degrades. A lock that
  * must report a failed read as an error, not as "not entitled", reads

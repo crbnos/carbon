@@ -35,5 +35,4 @@ export { salesInvoiceSendFunction } from "./sales-invoice-send";
 export { salesOrderDeliveryDateCheckFunction } from "./sales-order-delivery-date-check";
 export { tableBulkActionFunction } from "./table-bulk-action";
 export { tableExportFunction } from "./table-export";
-export { updatePermissionsFunction } from "./update-permissions";
 export { userAdminFunction } from "./user-admin";

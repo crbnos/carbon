@@ -169,16 +169,11 @@ export async function updateConsoleSetting(
   pin: string | null;
   pinError: string | null;
 }> {
-  const unentitled = await subjectEntitlement(client, companyId, "role");
+  const unentitled = await subjectEntitlement(companyId, "role");
   if (unentitled) return { error: unentitled, pin: null, pinError: null };
 
   if (consoleEnabled) {
-    const provisioned = await provisionConsoleOperator(
-      client,
-      db,
-      companyId,
-      actorId
-    );
+    const provisioned = await provisionConsoleOperator(db, companyId, actorId);
     if (provisioned.error) {
       return { error: provisioned.error, pin: null, pinError: null };
     }
@@ -241,7 +236,6 @@ export async function updateConsoleSetting(
  * for this company only.
  */
 async function provisionConsoleOperator(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   companyId: string,
   actorId: string
@@ -272,7 +266,7 @@ async function provisionConsoleOperator(
   const work = consoleOperatorWork(existing);
   if (!work) return { error: null };
   const id = existing?.id ?? crypto.randomUUID();
-  return writeAccessGrants(client, db, {
+  return writeAccessGrants(db, {
     companyId,
     subject: { employeeTypeId: id },
     change: { set: CONSOLE_OPERATOR_GRANTS },

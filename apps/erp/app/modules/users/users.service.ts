@@ -71,7 +71,7 @@ import {
   type AccessChange,
   grantWriteRefusal,
   type PeopleAccessWrite,
-  type PersonAccessWrite,
+  type PersonAccessResult,
   saveEmployeeType,
   writeAccessGrants,
   writePeopleAccess
@@ -2232,37 +2232,33 @@ export async function convertConsoleOperatorToUser(
     });
   }
 
-  const written = await writeAccessGrants(
-    ctx.asCaller.supabase,
-    ctx.asSystem.pg,
-    {
-      companyId,
-      subject: { userId },
-      change: { keep: true },
-      employeeType,
-      subjectRow: async (tx) => {
-        const updated = await tx
-          .updateTable("user")
-          .set({ email: email.toLowerCase(), isConsoleOperator: false })
-          .where("id", "in", (eb) =>
-            eb
-              .selectFrom("employee")
-              .select("id")
-              .where("id", "=", userId)
-              .where("companyId", "=", companyId)
-          )
-          .where("isConsoleOperator", "=", true)
-          .executeTakeFirst();
-        if (!updated.numUpdatedRows) {
-          throw new Error("The operator is no longer a console operator");
-        }
-      },
-      actor: ctx.actor,
-      actorId: createdBy,
-      ip,
-      reason: "Console operator converted to a user"
-    }
-  );
+  const written = await writeAccessGrants(ctx.asSystem.pg, {
+    companyId,
+    subject: { userId },
+    change: { keep: true },
+    employeeType,
+    subjectRow: async (tx) => {
+      const updated = await tx
+        .updateTable("user")
+        .set({ email: email.toLowerCase(), isConsoleOperator: false })
+        .where("id", "in", (eb) =>
+          eb
+            .selectFrom("employee")
+            .select("id")
+            .where("id", "=", userId)
+            .where("companyId", "=", companyId)
+        )
+        .where("isConsoleOperator", "=", true)
+        .executeTakeFirst();
+      if (!updated.numUpdatedRows) {
+        throw new Error("The operator is no longer a console operator");
+      }
+    },
+    actor: ctx.actor,
+    actorId: createdBy,
+    ip,
+    reason: "Console operator converted to a user"
+  });
   if (written.error) {
     // Only the new sign-in: the user row is the operator's and was rolled back.
     const removed = await serviceRole.auth.admin.deleteUser(userId);
@@ -3459,8 +3455,8 @@ export function resetPeopleToRole(
   }: Omit<PeopleAccessWrite, "change" | "reason" | "expectedType"> & {
     employeeTypeId: string;
   }
-): Promise<PersonAccessWrite[]> {
-  return writePeopleAccess(client, db, {
+): Promise<PersonAccessResult[]> {
+  return writePeopleAccess(db, {
     ...write,
     change: { set: [] },
     expectedType: employeeTypeId,
@@ -3543,7 +3539,7 @@ export async function saveAccessGrants(
   }
 ): Promise<ServiceError | null> {
   return grantWriteRefusal(
-    writeAccessGrants(ctx.asCaller.supabase, ctx.asSystem.pg, {
+    writeAccessGrants(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       subject: accessSubject(subjectType, subjectId),
       change,
@@ -3560,20 +3556,16 @@ export async function saveAccessGrants(
 export async function writeEmployeeType(
   ctx: ServiceContext,
   input: Pick<
-    Parameters<typeof saveEmployeeType>[2],
+    Parameters<typeof saveEmployeeType>[1],
     "employeeType" | "grants" | "expectedVersion" | "ip"
   >
 ): Promise<{ id: string } | ServiceError> {
-  const written = await saveEmployeeType(
-    ctx.asCaller.supabase,
-    ctx.asSystem.pg,
-    {
-      ...input,
-      companyId: ctx.company.id,
-      actor: ctx.actor,
-      actorId: ctx.auditUserId
-    }
-  );
+  const written = await saveEmployeeType(ctx.asSystem.pg, {
+    ...input,
+    companyId: ctx.company.id,
+    actor: ctx.actor,
+    actorId: ctx.auditUserId
+  });
   if (written.error) return grantWriteRefusal(written.error);
   return { id: written.id };
 }

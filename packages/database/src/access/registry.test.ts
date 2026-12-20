@@ -7,6 +7,8 @@ import { Constants } from "../constants";
 import {
   PAGES,
   type Page,
+  type PageId,
+  pageGate,
   pageOfRow,
   pageOfTable,
   pageOfUrl,
@@ -160,7 +162,7 @@ describe("pageOfTable", () => {
 });
 
 // A private table and its page, beside another page of the same module.
-const PRIVATE_READS = [
+const PRIVATE_READS: [string, PageId, PageId][] = [
   ["apiKey", "settings.apiKeys", "settings.printing"],
   ["apiKeyRateLimit", "settings.apiKeys", "settings.printing"],
   ["webhook", "settings.webhooks", "settings.printing"],
@@ -188,7 +190,7 @@ describe("privateReads", () => {
   it.each(PRIVATE_READS)(
     "does not widen a View gate on %s's page %s to its module",
     (_table, page) => {
-      const gate = { [page]: "View" } as PageGate;
+      const gate = pageGate(page, "View");
       expect(widenReads(gate)).toBe(gate);
     }
   );

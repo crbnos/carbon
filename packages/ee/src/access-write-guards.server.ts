@@ -37,10 +37,11 @@ export class Refusal extends Error {
   }
 }
 
-/** The company's Admin type id, read once per write and only when a guard asks. */
-export type AdminTypeId = () => Promise<string | null>;
+/** Reads the company's Admin type id, once per write and only when a guard asks. */
+export type ReadAdminTypeId = () => Promise<string | null>;
 
-export type OwnedSubject = {
+/** The subject's own row, as `lockSubjectRow` read it under its lock. */
+export type SubjectRow = {
   employeeTypeId?: string | null;
   keyHash?: string;
   /** A role's `Admin` system type is read-only. */
@@ -52,11 +53,11 @@ export type OwnedSubject = {
  * Every guard reads under this lock. `FOR NO KEY UPDATE` waits for every other writer and a
  * deactivation, but lets a foreign-key check on the row (an invite onto the role) pass.
  */
-export async function ownedSubject(
+export async function lockSubjectRow(
   tx: KyselyTx,
   companyId: string,
   subject: GrantSubject
-): Promise<OwnedSubject | null> {
+): Promise<SubjectRow | null> {
   if ("userId" in subject) {
     const employee = await tx
       .selectFrom("employee")
@@ -91,8 +92,8 @@ const ADMIN_ROLE_READ_ONLY =
   "The Admin role always has full access. Create a new role instead.";
 
 /** The Admin role is read-only: its grants and, through `subjectRow`, its name. */
-export function refuseAdminRole(owned: OwnedSubject) {
-  if (owned.systemType === "Admin") {
+export function refuseAdminRole(row: SubjectRow) {
+  if (row.systemType === "Admin") {
     throw new Refusal("forbidden", ADMIN_ROLE_READ_ONLY);
   }
 }
@@ -100,14 +101,14 @@ export function refuseAdminRole(owned: OwnedSubject) {
 /** A save over a subject that changed since the editor loaded it (`accessVersion`). */
 export function refuseStaleVersion(
   before: readonly StoredGrant[],
-  owned: OwnedSubject,
+  row: SubjectRow,
   {
     subject,
     expectedVersion
   }: { subject: GrantSubject; expectedVersion?: string }
 ) {
   if (expectedVersion === undefined) return;
-  const extra = accessVersionExtra(subject, owned);
+  const extra = accessVersionExtra(subject, row);
   if (accessVersion(before, extra) !== expectedVersion) {
     throw new Refusal(
       "conflict",
@@ -120,8 +121,8 @@ export const MOVED_OFF_TYPE_MESSAGE =
   "Moved to another employee type since the change started";
 
 /** A write meant for the people on one role, over a person who moved off it since it was decided. */
-export function refuseOtherType(owned: OwnedSubject, expectedType?: string) {
-  if (expectedType !== undefined && owned.employeeTypeId !== expectedType) {
+export function refuseOtherType(row: SubjectRow, expectedType?: string) {
+  if (expectedType !== undefined && row.employeeTypeId !== expectedType) {
     throw new Refusal("conflict", MOVED_OFF_TYPE_MESSAGE);
   }
 }
@@ -198,7 +199,7 @@ async function userManagementLevels(
   tx: KyselyTx,
   companyId: string,
   userId: string,
-  adminTypeId: AdminTypeId
+  readAdminTypeId: ReadAdminTypeId
 ): Promise<{ employeeTypeId: string | null; levels: Level[] } | null> {
   const employee = await tx
     .selectFrom("employee")
@@ -212,7 +213,7 @@ async function userManagementLevels(
   const inherited = typeId
     ? await readGrants(tx, companyId, { employeeTypeId: typeId })
     : [];
-  const admin = !!typeId && typeId === (await adminTypeId());
+  const admin = !!typeId && typeId === (await readAdminTypeId());
   const subject = overrideSubject({ own, inherited, admin });
   return {
     employeeTypeId: typeId,
@@ -221,7 +222,7 @@ async function userManagementLevels(
 }
 
 /** What a user actor holds on the user-management pages before a write that touches them. */
-export type SelfAccess = { userId: string; levels: Level[] };
+type SelfAccess = { userId: string; levels: Level[] };
 
 /** Null, reading nothing, unless the write is to the actor's own person or role. */
 export async function selfAccessBefore(
@@ -230,33 +231,26 @@ export async function selfAccessBefore(
     companyId,
     actor,
     subject,
-    adminTypeId
+    readAdminTypeId
   }: {
     companyId: string;
     actor?: Actor;
     subject: GrantSubject;
-    adminTypeId: AdminTypeId;
+    readAdminTypeId: ReadAdminTypeId;
   }
 ): Promise<SelfAccess | null> {
   if (actor?.type !== "user") return null;
   const ownPerson = "userId" in subject && subject.userId === actor.userId;
-  if (!ownPerson && !("employeeTypeId" in subject)) return null;
+  const roleId = "employeeTypeId" in subject ? subject.employeeTypeId : null;
+  if (!ownPerson && roleId === null) return null;
   const self = await userManagementLevels(
     tx,
     companyId,
     actor.userId,
-    adminTypeId
+    readAdminTypeId
   );
   if (!self) return null;
-  if (
-    !ownPerson &&
-    !(
-      "employeeTypeId" in subject &&
-      self.employeeTypeId === subject.employeeTypeId
-    )
-  ) {
-    return null;
-  }
+  if (!ownPerson && self.employeeTypeId !== roleId) return null;
   return { userId: actor.userId, levels: self.levels };
 }
 
@@ -265,14 +259,14 @@ export async function refuseSelfLockout(
   tx: KyselyTx,
   companyId: string,
   self: SelfAccess | null,
-  adminTypeId: AdminTypeId
+  readAdminTypeId: ReadAdminTypeId
 ) {
   if (!self) return;
   const now = await userManagementLevels(
     tx,
     companyId,
     self.userId,
-    adminTypeId
+    readAdminTypeId
   );
   const lost = self.levels.some(
     (level, i) =>

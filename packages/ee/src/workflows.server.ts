@@ -26,7 +26,6 @@ import { companyHasFeature } from "./plan.server";
 export async function workflowsEnabledForCompany(
   companyId: string
 ): Promise<boolean> {
-  // The plan read goes through the service role in `plan.server`.
   return companyHasFeature(companyId, { feature: "WORKFLOWS" });
 }
 

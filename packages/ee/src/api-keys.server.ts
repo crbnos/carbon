@@ -85,7 +85,7 @@ export async function saveApiKey(
     ...ownRateLimit(key.rateLimit)
   };
   const id = "id" in key ? key.id : (await newIds(db, "api", 1))[0]!;
-  return writeAccessGrants(client, db, {
+  return writeAccessGrants(db, {
     companyId,
     subject: { apiKeyId: id },
     change: { set: grants },
@@ -125,7 +125,7 @@ export async function deleteApiKey(
   db: Kysely<KyselyDatabase>,
   { companyId, id }: { companyId: string; id: string }
 ): Promise<{ error: AccessWriteError | null }> {
-  const unentitled = await subjectEntitlement(client, companyId, "key");
+  const unentitled = await subjectEntitlement(companyId, "key");
   if (unentitled) return { error: unentitled };
 
   let deleted: { keyHash: string } | undefined;

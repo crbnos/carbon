@@ -147,7 +147,6 @@ import {
   salesOrderDeliveryDateCheckFunction,
   tableBulkActionFunction,
   tableExportFunction,
-  updatePermissionsFunction,
   userAdminFunction
 } from "./functions/tasks";
 import {
@@ -199,7 +198,6 @@ export const functions = [
   modelOptimizeFunction,
   modelThumbnailFunction,
   pmiInspectionPlanFunction,
-  updatePermissionsFunction,
   permissionCacheFlushFunction,
   recalculateFunction,
   indirectRatesFunction,

@@ -8,7 +8,11 @@
 // type/enum/anyOf/properties/required/items/additionalProperties, so the type
 // says everything the JSON Schema does in about a third of the characters.
 import type { ManifestEntry } from "@carbon/api";
-import { type GateLevel, LEVEL_ACTION } from "@carbon/database/access";
+import {
+  type GateLevel,
+  LEVEL_ACTION,
+  permissionKey
+} from "@carbon/database/access";
 import { MCP_DEFAULT_LIMIT } from "./format-result";
 
 /**
@@ -259,8 +263,8 @@ export function formatToolDescription(
   const action = tool.permission.actions.at(-1);
   const { oneOf, allOf } = tool.permission;
   if (allOf) {
-    const scopes = allOf.map(
-      ({ page, level }) => `${page}_${LEVEL_ACTION[level as GateLevel]}`
+    const scopes = allOf.map(({ page, level }) =>
+      permissionKey(page, LEVEL_ACTION[level as GateLevel])
     );
     output += `Permission: ${scopes.join(" and ")}\n`;
   } else if (oneOf) {

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { type Action, type Level, lowerLevel } from "./levels";
+import { type Action, type GateLevel, type Level, lowerLevel } from "./levels";
 import * as accounting from "./pages/accounting";
 import * as documents from "./pages/documents";
 import * as inventory from "./pages/inventory";
@@ -359,7 +359,14 @@ export function readAccessOf(table: string): {
 export function tableReadGate(table: string): AnyOfGate {
   const { modules, readers } = readAccessOf(table);
   const pages = new Set<PageId>([...modules.flatMap(pagesOf), ...readers]);
-  return { anyOf: [...pages].map((page) => ({ [page]: "View" }) as PageGate) };
+  return { anyOf: [...pages].map((page) => pageGate(page, "View")) };
+}
+
+/** `{ "<page>": level }`: a gate on one page. */
+export function pageGate(page: PageId, level: GateLevel): PageGate {
+  const gate: PageGate = {};
+  gate[page] = level;
+  return gate;
 }
 
 /** `privateReads` or `exactReads`: `widenReads` leaves a gate naming the page as written. */

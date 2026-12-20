@@ -279,6 +279,19 @@ export function refusedModules(
   return [...refused];
 }
 
+/** `refusedModules` as a grant write's `validation` refusal; null when the subject may hold every module. */
+export function refusedModulesError(
+  type: AccessSubjectType,
+  grants: readonly GrantInput[]
+): { code: "validation"; message: string } | null {
+  const refused = refusedModules(type, grants);
+  if (!refused.length) return null;
+  return {
+    code: "validation",
+    message: `${refused.join(", ")} cannot be granted to ${SUBJECT_RULES[type].noun}`
+  };
+}
+
 /** Whether claims (`claimsFor`) hold Users → Accounts at Edit in the company: who may bulk-edit people. */
 export function claimsMayEditAccounts(
   claims: { permissions: ExpandedClaims },

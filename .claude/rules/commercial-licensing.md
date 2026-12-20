@@ -34,7 +34,7 @@ Applies when you build, move or gate a commercial feature, or touch `packages/ee
 ## Never
 
 - Gate a feature only with `usePlanGate`, or only with `requireFeature` or `requirePlan` in an open route, while its body is community code. That is UX, not a lock.
-- Use `companyHasPlan` or `requirePlan` for a feature Community must not have. Off Cloud they pass. Use `companyHasFeature` and `requireEntitlement`.
+- Use `requirePlan` for a feature Community must not have. Off Cloud they pass. Use `companyHasFeature` and `requireEntitlement`.
 - Put `requireEntitlement` in an `apps/erp` file.
 - Reimplement a commercial engine in community code to avoid the import.
 - Hide a gated feature from the nav, or redirect its page away.

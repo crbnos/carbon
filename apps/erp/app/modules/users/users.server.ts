@@ -662,7 +662,7 @@ export const bulkUpdatePermissions = defineServiceFn({
   permission: bulkPermissionsGate,
   async run(ctx, { editType, userIds, grants }) {
     const unentitled = await grantWriteRefusal(
-      await subjectEntitlement(ctx.asCaller.supabase, ctx.company.id, "person")
+      await subjectEntitlement(ctx.company.id, "person")
     );
     if (unentitled) return unentitled;
     return service.startUsersBulkAction(

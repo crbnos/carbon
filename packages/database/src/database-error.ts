@@ -42,8 +42,6 @@ export type ValueReason = {
   values: Record<string, string>;
 };
 
-export type { NeedsAccessReason };
-
 export type FailureReason = ValueReason | NeedsAccessReason;
 
 /**

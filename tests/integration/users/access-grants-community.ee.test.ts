@@ -60,10 +60,10 @@ test("without the Permissions plan a person moves type keeping their grants, and
       .execute();
   });
   const write = (
-    change: Parameters<typeof writeAccessGrants>[2]["change"],
+    change: Parameters<typeof writeAccessGrants>[1]["change"],
     employeeType?: string
   ) =>
-    writeAccessGrants({} as never, db, {
+    writeAccessGrants(db, {
       companyId: company.companyId,
       subject: { userId: person },
       change,
@@ -151,12 +151,12 @@ test("without the Permissions plan a person's settings can be taken away, never 
       .execute();
   });
   const write = (
-    change: Parameters<typeof writeAccessGrants>[2]["change"],
-    subject: Parameters<typeof writeAccessGrants>[2]["subject"] = {
+    change: Parameters<typeof writeAccessGrants>[1]["change"],
+    subject: Parameters<typeof writeAccessGrants>[1]["subject"] = {
       userId: person
     }
   ) =>
-    writeAccessGrants({} as never, db, {
+    writeAccessGrants(db, {
       companyId: company.companyId,
       subject,
       change,

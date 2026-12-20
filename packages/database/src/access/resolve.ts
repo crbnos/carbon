@@ -25,6 +25,7 @@ import {
   PAGES,
   type PageId,
   pageById,
+  pageGate,
   pagesOf,
   readPages,
   readsOnItsOwnPage
@@ -326,14 +327,15 @@ export type AnyGate = Gate | AnyOfGate;
 
 /** A gate that any one of the pages passes at the level. */
 export function anyOf(pages: readonly PageId[], level: GateLevel): PageGate[] {
-  return pages.map((page) => ({ [page]: level }) as PageGate);
+  return pages.map((page) => pageGate(page, level));
 }
 
-const isAnyOf = (gate: AnyGate): gate is AnyOfGate =>
+/** Whether the gate is `{ anyOf }`. */
+export const isAnyOf = (gate: AnyGate): gate is AnyOfGate =>
   typeof gate === "object" && gate !== null && "anyOf" in gate;
 
-/** The gates of which any one passes. */
-function alternatives(gate: AnyGate): readonly PageGate[] {
+/** The gates of which any one passes: a list's, an `{ anyOf }`'s, or the one gate. */
+export function alternatives(gate: AnyGate): readonly PageGate[] {
   if (Array.isArray(gate)) return gate;
   return isAnyOf(gate) ? gate.anyOf : [gate as PageGate];
 }
