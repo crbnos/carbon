@@ -4,6 +4,7 @@
 
 // The journal is booked as the system, past RLS, so the function itself refuses a target
 // outside the group, and in one transaction, so a refused write takes no journal number.
+import { Permissions } from "@carbon/database/access";
 import { type callersOf, keyCaller } from "@tests/helpers/callers";
 import { type Company, insertCompany, seed } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
@@ -74,7 +75,10 @@ async function intercompanyOnly(
   return as.employee(
     { "accounting.intercompany": ["view", "create"] },
     {
-      caller: await keyCaller(company, { "accounting.intercompany": "Create" })
+      caller: await keyCaller(
+        company,
+        Permissions.Accounting.Intercompany.Create
+      )
     }
   );
 }

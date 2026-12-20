@@ -5,6 +5,7 @@
 // Postgres leaves the key out of a refusal's detail under row-level security.
 // The columns then come from the constraint it named, in the real catalog.
 import { refusalDetail, defineServiceFn } from "@carbon/api/service-fn.server";
+import { Permissions } from "@carbon/database/access";
 import { InternalError } from "@carbon/errors";
 import {
   databaseRefusal,
@@ -19,7 +20,7 @@ test("a write refused under row-level security names the field, the record and t
   as,
   company
 }) => {
-  const asKey = await keyCaller(company, { "parts.parts": "Full" });
+  const asKey = await keyCaller(company, Permissions.Parts.Parts.Full);
   const create = defineServiceFn({
     input: z.object({ id: z.string(), unitOfMeasureCode: z.string() }),
     permission: {},

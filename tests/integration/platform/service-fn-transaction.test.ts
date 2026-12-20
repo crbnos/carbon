@@ -8,6 +8,7 @@ import {
   createServiceContext,
   defineServiceFn
 } from "@carbon/api/service-fn.server";
+import { Permissions } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { ConflictError, RuleError } from "@carbon/errors";
 import { needsAccess } from "@tests/helpers/page-claims";
@@ -61,7 +62,7 @@ const writeThenRequire = defineServiceFn({
       await sql`INSERT INTO service_fn_tx_probe (id) VALUES (${id})`.execute(
         tx.asSystem.pg
       );
-      const lacking = tx.lacks({ "accounting.journalEntries": "Edit" });
+      const lacking = tx.lacks(Permissions.Accounting.JournalEntries.Edit);
       if (lacking) return lacking;
       return { id };
     });

@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { createClient } from "@supabase/supabase-js";
 import { insertCompany } from "@tests/helpers/company";
@@ -98,7 +99,7 @@ test("refuses a caller whose key lacks the posting's permission", ({ db }) =>
       "test-posting",
       {},
       whoRan,
-      { as: { "inventory.quantities": "Edit" } }
+      { as: Permissions.Inventory.Quantities.Edit }
     );
     expect(result.data).toBeNull();
     expect(result.error).toMatchObject({ status: 403 });
@@ -114,7 +115,7 @@ test("runs as the system once the caller holds the permission", ({ db }) =>
         "test-posting",
         {},
         whoRan,
-        { as: { "inventory.quantities": "Edit" } }
+        { as: Permissions.Inventory.Quantities.Edit }
       );
       // The group is read from the company when the handles carry none.
       expect(result).toEqual({
@@ -137,7 +138,7 @@ test("refuses a keyed value with no rule as invalid input", ({ db }) =>
         {
           as: {
             by: "mode",
-            rules: { scan: { "inventory.kanbans": "Create" } }
+            rules: { scan: Permissions.Inventory.Kanbans.Create }
           }
         }
       );

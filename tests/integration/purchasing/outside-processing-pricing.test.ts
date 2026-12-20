@@ -6,6 +6,7 @@
 // time in the supplier's currency; by Reprice, one minimum for each process
 // on an order; and what Move lines carries from one order to another.
 
+import { Permissions } from "@carbon/database/access";
 import { type callersOf, keyCaller } from "@tests/helpers/callers";
 import { type Company, createJob, seed, USER } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
@@ -40,9 +41,9 @@ const lockedEditor = async (
  * but no Purchasing, so no supplier is visible to it.
  */
 const PLANNER = {
-  "production.jobs": "View",
-  "resources.processes": "View",
-  "inventory.receipts": "View"
+  ...Permissions.Production.Jobs.View,
+  ...Permissions.Resources.Processes.View,
+  ...Permissions.Inventory.Receipts.View
 } as const;
 
 type Cost = { quantity: number; unitCost: number; minimumCost: number };

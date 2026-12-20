@@ -7,6 +7,7 @@
 // is refused, never served an empty picker. Each caller's client is an API key
 // RLS holds to its grant.
 
+import { Permissions } from "@carbon/database/access";
 import { keyCaller } from "@tests/helpers/callers";
 import { type Company, seedBatch } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
@@ -100,7 +101,12 @@ test.for(parties)(
       await party.locations(
         as.apiKey(
           { "inventory.receipts": ["view"] },
-          { caller: await keyCaller(company, { "inventory.receipts": "View" }) }
+          {
+            caller: await keyCaller(
+              company,
+              Permissions.Inventory.Receipts.View
+            )
+          }
         ),
         company
       )

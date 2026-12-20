@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { parseDate } from "@internationalized/date";
 import { keyCaller } from "@tests/helpers/callers";
 import {
@@ -385,9 +386,10 @@ test("a direct invoice posting with a caller client requires that key's Edit on 
   as
 }) => {
   const { invoiceId } = await draftOrderInvoice(company, as.system());
-  const client = await keyCaller(company, {
-    "invoicing.salesInvoices": "Edit"
-  });
+  const client = await keyCaller(
+    company,
+    Permissions.Invoicing.SalesInvoices.Edit
+  );
   const before = await footprint(company, invoiceId);
   const result = await postings["post-sales-invoice"](
     { ...company.ctx, client },
