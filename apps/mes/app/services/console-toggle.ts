@@ -2,8 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
+
 /** The page that turns console mode on or off, both ways. */
-export const consoleTogglePermission = { "settings.people": "Edit" } as const;
+export const consoleTogglePermission = Permissions.Settings.People.Edit;
 
 /**
  * Marks the picker's "Sign out of this terminal": `logout` also forgets that

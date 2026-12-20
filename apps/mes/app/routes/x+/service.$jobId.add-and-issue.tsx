@@ -2,9 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { combineGates, serviceJobEditPermission } from "@carbon/api/postings";
+import { serviceJobEditPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -31,10 +32,10 @@ const addAndIssueValidator = z.object({
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, userId, companyId } = await authorize(
-    request,
-    combineGates(serviceJobEditPermission, { "mes.service": "View" })
-  );
+  const { client, userId, companyId } = await authorize(request, {
+    ...serviceJobEditPermission,
+    ...Permissions.Mes.Service.View
+  });
   const { jobId } = params;
 
   if (!jobId) {

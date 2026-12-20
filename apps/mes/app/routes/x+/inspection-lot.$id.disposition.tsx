@@ -11,7 +11,8 @@ import {
   holdsGate,
   type PageGate,
   refusalReason,
-  userActor
+  userActor,
+  Permissions
 } from "@carbon/database/access";
 import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
@@ -54,9 +55,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, companyId, userId, permissions, role } = await authorize(
     request,
-    {
-      "quality.inspections": "Edit"
-    }
+    Permissions.Quality.Inspections.Edit
   );
   const { id } = params;
   if (!id) throw new Error("id is required");

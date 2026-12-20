@@ -6,6 +6,7 @@ import { pickingPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { userContext } from "#/context";
@@ -25,9 +26,10 @@ const logger = getLogger("mes", "picking-tracked-line");
  * smart-ordered for the TrackedEntityPicker. POST: pick/unpick a chosen lot.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "mes.picking": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Mes.Picking.View
+  );
   const { lineId } = params;
   if (!lineId) throw new Response("Not found", { status: 404 });
 

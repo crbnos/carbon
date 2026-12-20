@@ -6,6 +6,7 @@ import { pickingPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
@@ -17,9 +18,10 @@ import { queueWriteGate } from "#/utils/queues";
 
 /** A scan on the picking list: what to take, and for which kits. Reads only. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "mes.picking": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Mes.Picking.View
+  );
   const code = new URL(request.url).searchParams.get("code") ?? "";
   if (!code.trim()) {
     return Response.json({ message: "Missing code" }, { status: 400 });

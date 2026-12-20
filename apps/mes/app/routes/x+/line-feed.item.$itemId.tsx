@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -14,8 +15,8 @@ const logger = getLogger("mes", "line-feed");
 /** The line feed's part card: the item and its stock at the user's location. */
 export async function loader({ request, params, context }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
-    "mes.lineFeed": "View",
-    "inventory.pickingLists": "View"
+    ...Permissions.Mes.LineFeed.View,
+    ...Permissions.Inventory.PickingLists.View
   });
   const { itemId } = params;
   const locationId = context.get(userContext)?.locationId;
