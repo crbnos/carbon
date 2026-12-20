@@ -52,9 +52,11 @@ import { data, useFetcher, useLoaderData } from "react-router";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { PinnedCard, PinToggle } from "~/components/ReportPin";
 import { useDrawerItem, usePermissions } from "~/hooks";
-import { reportPinValidator } from "~/modules/accounting/accounting.models";
+import {
+  journalLinesReadGate,
+  reportPinValidator
+} from "~/modules/accounting/accounting.models";
 import { upsertReportPin } from "~/modules/accounting/accounting.service";
-import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 import { reportViewPath } from "~/modules/accounting/ui/Reports/CloseReports/closeReportLinks";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
@@ -202,7 +204,7 @@ export default function ReportsIndexRoute() {
           icon: LuBookOpen,
           category: t`Close Reports`,
           defaultPinned: false,
-          requires: accountLedgerPermission
+          requires: journalLinesReadGate
         },
         {
           key: "sales-detail",

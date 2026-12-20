@@ -3,6 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { Result } from "@carbon/database/postgrest";
+import {
+  ConflictRefusal,
+  NotFoundRefusal,
+  RuleRefusal
+} from "@carbon/database/refusal";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 
@@ -25,9 +31,14 @@ export async function hasOpenPurchaseRequisition(
   return !!open;
 }
 
-export type PurchaseRequest =
-  | { ok: true; id: string; created: boolean }
-  | { ok: false; refusal: "notFound" | "notOpen" | "noPart" | "changed" };
+/** The requisition out for the request, and whether this call made it. */
+export type PurchaseRequested = { id: string; created: boolean };
+
+/** Why a requisition cannot be made for the request; each message is shown to the feeder. */
+export type PurchaseRequestRefusal =
+  | NotFoundRefusal
+  | RuleRefusal
+  | ConflictRefusal;
 
 /**
  * Asks purchasing for the part an open material request is waiting on: what
@@ -39,11 +50,13 @@ export type PurchaseRequest =
  * on a request's live requisition settles two feeders asking at once and
  * makes a retry safe: the loser inserts nothing and is told the requisition
  * that is already there.
+ *
+ * @throws When the database fails: the caller logs it.
  */
 export async function requestPurchaseForMaterialRequest(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; userId: string; materialRequestId: string }
-): Promise<PurchaseRequest> {
+): Promise<Result<PurchaseRequested, PurchaseRequestRefusal>> {
   const { companyId, userId, materialRequestId } = args;
   const inserted = await db
     .insertInto("purchaseRequisition")
@@ -108,7 +121,7 @@ export async function requestPurchaseForMaterialRequest(
     )
     .returning("id")
     .executeTakeFirst();
-  if (inserted) return { ok: true, id: inserted.id, created: true };
+  if (inserted) return Result.ok({ id: inserted.id, created: true });
 
   // Nothing was inserted: the requisition is already out, or the request
   // cannot have one.
@@ -124,12 +137,26 @@ export async function requestPurchaseForMaterialRequest(
     .where("mr.id", "=", materialRequestId)
     .where("mr.companyId", "=", companyId)
     .executeTakeFirst();
-  if (!request) return { ok: false, refusal: "notFound" };
-  if (request.purchaseRequisitionId) {
-    return { ok: true, id: request.purchaseRequisitionId, created: false };
+  if (!request) {
+    return Result.err(
+      new NotFoundRefusal({ message: "Material request not found" })
+    );
   }
-  if (request.status !== "Open") return { ok: false, refusal: "notOpen" };
-  if (!request.itemId) return { ok: false, refusal: "noPart" };
+  if (request.purchaseRequisitionId) {
+    return Result.ok({ id: request.purchaseRequisitionId, created: false });
+  }
+  if (request.status !== "Open") {
+    return Result.err(
+      new RuleRefusal({ message: "This request is already closed" })
+    );
+  }
+  if (!request.itemId) {
+    return Result.err(
+      new RuleRefusal({ message: "This request names no part to buy" })
+    );
+  }
   // The requisition that blocked the insert closed before it was read.
-  return { ok: false, refusal: "changed" };
+  return Result.err(
+    new ConflictRefusal({ message: "The request changed. Try again." })
+  );
 }

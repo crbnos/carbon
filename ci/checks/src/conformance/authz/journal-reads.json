@@ -57,31 +57,31 @@
       "reason": "runs as the system inside the revenue recognition synthesizers (Kysely); reads ledger rows' journal accounts to write cost relief rows"
     },
     "readVoidDates": {
-      "reason": "the Sales Detail report (getSalesDetail, getSalesDetailSummary, getSalesDetailReport: accounting.reporting View, refuseWithoutReporting); reads the date each voided invoice or memo's void posted, per document; no journal rows"
+      "reason": "the Sales Detail report (getSalesDetail, getSalesDetailSummary, getSalesDetailReport: accounting.reporting View, ctx.lacks(reportingViewGate)); reads the date each voided invoice or memo's void posted, per document; no journal rows"
     },
     "documentsVoidedIn": {
-      "reason": "the Sales Detail report (accounting.reporting View, refuseWithoutReporting); a subquery of the ids of the invoices and memos voided in the period; no journal rows"
+      "reason": "the Sales Detail report (accounting.reporting View, ctx.lacks(reportingViewGate)); a subquery of the ids of the invoices and memos voided in the period; no journal rows"
     },
     "readSalesDetailTieOut": {
-      "reason": "the Sales Detail tie-out (getSalesDetailSummary, getSalesDetailReport: accounting.reporting View, refuseWithoutReporting); sums the period's sales journals by account and by document against the Trial Balance; returns totals and per-document differences, no journal rows"
+      "reason": "the Sales Detail tie-out (getSalesDetailSummary, getSalesDetailReport: accounting.reporting View, ctx.lacks(reportingViewGate)); sums the period's sales journals by account and by document against the Trial Balance; returns totals and per-document differences, no journal rows"
     },
     "selectWipLines": {
-      "reason": "a Kysely query builder of the Production report's reads (accounting.reporting View, refuseWithoutReporting); executes nothing itself, each caller picks its columns and has its own entry"
+      "reason": "a Kysely query builder of the Production report's reads (accounting.reporting View, ctx.lacks(reportingViewGate)); executes nothing itself, each caller picks its columns and has its own entry"
     },
     "readWipTimeReversals": {
-      "reason": "the Production report (accounting.reporting View, refuseWithoutReporting); splits each edited time entry's reversal amount by job, keyed by WIP line id, for the By Job totals and the Lines tab rows (see readProductionLines); returns amounts, no journal rows"
+      "reason": "the Production report (accounting.reporting View, ctx.lacks(reportingViewGate)); splits each edited time entry's reversal amount by job, keyed by WIP line id, for the By Job totals and the Lines tab rows (see readProductionLines); returns amounts, no journal rows"
     },
     "readJobStockLines": {
-      "reason": "the Production report's By Item list and tie-out (accounting.reporting View, refuseWithoutReporting); sums job issue and receipt lines by account and item; totals, no journal rows"
+      "reason": "the Production report's By Item list and tie-out (accounting.reporting View, ctx.lacks(reportingViewGate)); sums job issue and receipt lines by account and item; totals, no journal rows"
     },
     "readProductionTieOut": {
-      "reason": "the Production tie-out (getProductionReport: accounting.reporting View, refuseWithoutReporting); sums the absorption accounts' lines by source against the Trial Balance; totals, no journal rows"
+      "reason": "the Production tie-out (getProductionReport: accounting.reporting View, ctx.lacks(reportingViewGate)); sums the absorption accounts' lines by source against the Trial Balance; totals, no journal rows"
     },
     "readProductionLines": {
-      "reason": "the Production report's Lines tab and its CSV and XLSX list each WIP journal line; gated on accounting.reporting and accounting.journalEntries View (accountLedgerPermission): getProductionReportLines' gate, and getProductionReportTab refuses the lines tab with ctx.lacks"
+      "reason": "the Production report's Lines tab and its CSV and XLSX list each WIP journal line; gated on accounting.reporting and accounting.journalEntries View (journalLinesReadGate): getProductionReportLines' gate, and getProductionReportTab refuses the lines tab with ctx.lacks"
     },
     "readProductionExceptions": {
-      "reason": "the Production report's Exceptions list (accounting.reporting View, refuseWithoutReporting); tests whether a time entry has a journal line; returns production events, stock movements and closed jobs' WIP balances, no journal rows"
+      "reason": "the Production report's Exceptions list (accounting.reporting View, ctx.lacks(reportingViewGate)); tests whether a time entry has a journal line; returns production events, stock movements and closed jobs' WIP balances, no journal rows"
     }
   },
   "apps/erp/app/modules/invoicing/invoicing.service.ts": {

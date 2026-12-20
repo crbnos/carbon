@@ -66,9 +66,9 @@ export const journalReadsReviewed = defineCheck({
       "forUpdate",
       "forNoKeyUpdate"
     ]);
-    // A gate object keyed on the page, or the ledger drill-down's gate that spreads one.
+    // A gate object keyed on the page, or the journal-line read gate that spreads one.
     const GATE =
-      /["']accounting\.journalEntries["']\s*:|\baccountLedgerPermission\b/;
+      /["']accounting\.journalEntries["']\s*:|\bjournalLinesReadGate\b/;
     // An embed: `journalLine(`, `journal!inner(`, `journal:journalId(`.
     const EMBED = /(?:^|[\s,(])(?:(\w+):)?(\w+)(?:!\w+)?\s*\(/g;
     const JOURNAL_FK = /^(?:journal|\w+Journal)(?:Line)?Id$/;

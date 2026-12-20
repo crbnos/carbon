@@ -4,7 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
-import type { GateLevel } from "@carbon/database/access";
+import type { GateLevel, PageGate } from "@carbon/database/access";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -13,9 +13,37 @@ import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
 } from "../inventory/inventory.models";
-import { macrsConventions, macrsPropertyClasses } from "./accounting.utils";
 
-export { macrsConventions, macrsPropertyClasses };
+export const macrsPropertyClasses = [
+  "3",
+  "5",
+  "7",
+  "10",
+  "15",
+  "20",
+  "27.5",
+  "39"
+] as const;
+
+export const macrsConventions = ["Half-Year", "Mid-Quarter"] as const;
+
+/**
+ * What every read of journal lines needs on top of its own page: the ledger
+ * drawers, the General Ledger, the Tie-Out's General Ledger link, a sync
+ * tie-out cell and the Production report's Lines.
+ */
+export const journalLinesReadGate = {
+  "accounting.journalEntries": "View"
+} as const satisfies PageGate;
+
+/**
+ * What a close report needs. A read's gate also admits View on any other
+ * accounting page and on the item pages (`readGate`), so a close report, which
+ * reads as the system, checks this page itself.
+ */
+export const reportingViewGate = {
+  "accounting.reporting": "View"
+} as const satisfies PageGate;
 
 /** Government Contracting 5a: FAR 31.201-6 allowability of an account. */
 export const accountAllowabilities = [

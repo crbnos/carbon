@@ -23,7 +23,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - Only the latest posted depreciation run can be reversed (`reverseDepreciationRun`).
 - A depreciation run is refused when it has nothing to depreciate (`createDepreciationRun`).
 - The figures of the Net Investment in Leases and Rental Utilization reports (`getLeaseNetInvestment`, `getRentalUtilization`).
-- Every ledger drawer and the General Ledger refuse a person without Journal Entries View (`accountLedgerPermission`).
+- Every ledger drawer and the General Ledger refuse a person without Journal Entries View (`journalLinesReadGate`).
 
 ## Where to start reading
 
@@ -32,7 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 - What a run claims and posts: `proposeRevenueRecognitionRun` (`accounting.service.ts`), `postRevenueRecognitionRun` (`accounting.server.ts`).
 - Period close and its snapshot: `closeAccountingPeriod` (`accounting.service.ts`).
 - The tax a written line takes: `decideWrittenLineTax` (`accounting.utils.ts`).
-- Who reads journal lines: `accountLedgerPermission` and `ledgerPathFor` (`accounting.utils.ts`); every other reader is in `ci/checks/src/conformance/authz/journal-reads.json`.
+- Who reads journal lines: `journalLinesReadGate` (`accounting.models.ts`) and `ledgerPathFor` (`accounting.utils.ts`); every other reader is in `ci/checks/src/conformance/authz/journal-reads.json`.
 - Every inventory to asset move: `postAssetTransfer` (`accounting.service.ts`).
 - The Sales Detail and Production reports: `loadSalesDetail`, `loadProductionReport` (`accounting.service.ts`).
 - Open AR/AP loaded before accounting setup (a past `postingDate`), and the date a void reverses on: `backdatedPostingDate`, `voidPostingDate` (`shared.service.ts`).

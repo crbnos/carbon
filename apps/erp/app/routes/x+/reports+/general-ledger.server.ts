@@ -13,9 +13,11 @@ import { getLogger } from "@carbon/logger";
 import { defaultReportRange } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
-import { financialReportParamsValidator } from "~/modules/accounting/accounting.models";
+import {
+  financialReportParamsValidator,
+  journalLinesReadGate
+} from "~/modules/accounting/accounting.models";
 import { getFiscalYearSettings } from "~/modules/accounting/accounting.service";
-import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 import { months } from "~/modules/shared/shared.models";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
 import { path } from "~/utils/path";
@@ -26,7 +28,7 @@ const logger = getLogger("erp", "reports-general-ledger");
 export async function resolveGeneralLedgerRequest(request: Request) {
   const { api, client, companyId, companyGroupId } = await authorize(request, {
     "accounting.reporting": "View",
-    ...accountLedgerPermission
+    ...journalLinesReadGate
   });
 
   const url = new URL(request.url);

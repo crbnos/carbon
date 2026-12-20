@@ -26341,16 +26341,6 @@ type ReportPeriodArgs = {
 };
 
 /**
- * The refusal of a close report to a caller without View on Reporting, or null.
- * A read's gate also admits View on any other accounting page and on the item
- * pages (`readGate`), and leaves the rows to row-level security. A close report
- * reads without it, so it checks the page itself.
- */
-export function refuseWithoutReporting(ctx: ServiceContext) {
-  return ctx.lacks({ "accounting.reporting": "View" });
-}
-
-/**
  * Runs a close report's reads in one snapshot: a report and its tie-out read
  * at different moments would show a difference for whatever posted between.
  */

@@ -9,8 +9,8 @@ import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
+import { journalLinesReadGate } from "~/modules/accounting/accounting.models";
 import { getAccountLedgerPage } from "~/modules/accounting/accounting.service";
-import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 import { AccountLedgerDrawer } from "~/modules/accounting/ui/Reports";
 import { path } from "~/utils/path";
 
@@ -21,7 +21,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // company in the group regardless of the user's per-company roles
   const { client, companyGroupId, api } = await authorize(
     request,
-    { "accounting.chartOfAccounts": "View", ...accountLedgerPermission },
+    { "accounting.chartOfAccounts": "View", ...journalLinesReadGate },
     { bypassRls: true }
   );
 

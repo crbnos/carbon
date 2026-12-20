@@ -8,10 +8,10 @@ import type { PivotState } from "~/modules/accounting/accounting.models";
 import {
   analyticsReportKeys,
   analyticsReports,
+  journalLinesReadGate,
   pivotStateValidator
 } from "~/modules/accounting/accounting.models";
 import { getDimensionPivotLines } from "~/modules/accounting/accounting.service";
-import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 
 /**
  * Fetcher endpoint for the analytics pivot drill-through drawer
@@ -34,7 +34,7 @@ import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, api } = await authorize(request, {
     "accounting.reporting": "View",
-    ...accountLedgerPermission
+    ...journalLinesReadGate
   });
 
   const url = new URL(request.url);

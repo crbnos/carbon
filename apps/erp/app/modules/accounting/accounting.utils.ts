@@ -53,6 +53,11 @@ import {
   today
 } from "@internationalized/date";
 import { z } from "zod";
+import {
+  journalLinesReadGate,
+  type macrsConventions,
+  type macrsPropertyClasses
+} from "./accounting.models";
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
@@ -153,19 +158,6 @@ export function acquisitionLines(
   });
   return lines;
 }
-
-export const macrsPropertyClasses = [
-  "3",
-  "5",
-  "7",
-  "10",
-  "15",
-  "20",
-  "27.5",
-  "39"
-] as const;
-
-export const macrsConventions = ["Half-Year", "Mid-Quarter"] as const;
 
 export type MacrsPropertyClass = (typeof macrsPropertyClasses)[number];
 export type MacrsConvention = (typeof macrsConventions)[number];
@@ -1857,11 +1849,6 @@ export const importChartOfAccountsPermission = {
   "accounting.assetClasses": "Edit"
 } satisfies PageGate;
 
-/** What an account's ledger drawer needs on top of its report: the lines are journal lines. */
-export const accountLedgerPermission = {
-  "accounting.journalEntries": "View"
-} satisfies PageGate;
-
 /** A drill-down link to an account's ledger drawer, made only by `ledgerPathFor`. */
 export type LedgerPath = ((accountId: string) => string) & {
   readonly ledgerChecked: true;
@@ -1872,7 +1859,7 @@ export function ledgerPathFor(
   has: (gate: PageGate) => boolean,
   to: (accountId: string) => string
 ): LedgerPath | undefined {
-  return has(accountLedgerPermission) ? (to as LedgerPath) : undefined;
+  return has(journalLinesReadGate) ? (to as LedgerPath) : undefined;
 }
 
 // Trial balance

@@ -35,9 +35,10 @@ import { path } from "~/utils/path";
 import {
   depreciationMethods,
   fixedAssetClassValidator,
+  macrsConventions,
+  macrsPropertyClasses,
   taxDepreciationMethods
 } from "../../accounting.models";
-import { macrsConventions, macrsPropertyClasses } from "../../accounting.utils";
 
 type AssetClassFormProps = {
   initialValues: z.infer<typeof fixedAssetClassValidator>;

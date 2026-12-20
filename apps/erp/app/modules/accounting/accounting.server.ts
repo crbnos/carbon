@@ -55,7 +55,9 @@ import {
   accountingActivationGate,
   fixedAssetClassValidator,
   isRunJournalSource,
+  journalLinesReadGate,
   RUN_JOURNAL_SOURCES,
+  reportingViewGate,
   reportPeriodInput,
   reportRowsInput,
   taxAuthorityFields,
@@ -66,7 +68,6 @@ import {
 } from "./accounting.models";
 import * as service from "./accounting.service";
 import {
-  accountLedgerPermission,
   accountMoveRefusal,
   depreciationRunLinesMatch,
   getNextPeriodEnd,
@@ -2433,7 +2434,7 @@ export const getAccountLedger = defineServiceFn({
     limit: z.number(),
     offset: z.number()
   }),
-  // Two pages are never widened: the ledger lists journal lines.
+  // The ledger lists journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
     "accounting.chartOfAccounts": "View",
     "accounting.journalEntries": "View"
@@ -2882,7 +2883,7 @@ export const getDimensionPivotLines = defineServiceFn({
     columnPeriodEnd: z.string().optional(),
     accountIds: z.array(z.string()).optional()
   }),
-  // Two pages are never widened: the pivot lists journal lines.
+  // The pivot lists journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
     "accounting.dimensions": "View",
     "accounting.journalEntries": "View"
@@ -5618,7 +5619,7 @@ export const getAccountingSyncTieOut = defineServiceFn({
  */
 export const getAccountingSyncTieOutCell = defineServiceFn({
   input: z.looseObject({ cellId: z.string() }),
-  // Two pages are never widened: the cell lists journal lines.
+  // The cell lists journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
     "accounting.syncTieOut": "View",
     "accounting.journalEntries": "View"
@@ -6161,7 +6162,7 @@ export const getSalesDetail = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadSalesDetail(
       ctx.asSystem.pg,
@@ -6192,7 +6193,7 @@ export const getSalesDetailSummary = defineServiceFn({
   input: reportPeriodInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows, tieOut } = await service.loadSalesDetail(
       ctx.asSystem.pg,
@@ -6217,7 +6218,7 @@ export const getSalesDetailReport = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { all, rows, tieOut } = await service.loadSalesDetail(
       ctx.asSystem.pg,
@@ -6260,7 +6261,7 @@ export const getProductionReport = defineServiceFn({
   input: z.object({ startDate: z.iso.date(), endDate: z.iso.date() }),
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     return service.loadProductionReport(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -6288,7 +6289,7 @@ export const getProductionReportJobs = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadProductionReportJobs(
       ctx.asSystem.pg,
@@ -6317,7 +6318,7 @@ export const getProductionReportItems = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadProductionReportItems(
       ctx.asSystem.pg,
@@ -6345,8 +6346,7 @@ export const getProductionReportItems = defineServiceFn({
  */
 export const getProductionReportLines = defineServiceFn({
   input: reportRowsInput,
-  // Two pages are never widened: the rows are journal lines
-  // (accountLedgerPermission, written out for the manifest).
+  // The rows are journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
     "accounting.reporting": "View",
     "accounting.journalEntries": "View"
@@ -6382,7 +6382,7 @@ export const getProductionReportExceptions = defineServiceFn({
   input: reportRowsInput,
   permission: { "accounting.reporting": "View" },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const { rows } = await service.loadProductionReportExceptions(
       ctx.asSystem.pg,
@@ -6405,7 +6405,7 @@ export const getProductionReportTab = defineServiceFn({
   }),
   permission: { "accounting.reporting": "View" },
   async run(ctx, { tab, startDate, endDate, limit, offset, ...query }) {
-    const refused = service.refuseWithoutReporting(ctx);
+    const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
     const db = ctx.asSystem.pg;
     const args = { companyId: ctx.company.id, startDate, endDate };
@@ -6448,7 +6448,7 @@ export const getProductionReportTab = defineServiceFn({
         };
       }
       case "lines": {
-        const lacking = ctx.lacks(accountLedgerPermission);
+        const lacking = ctx.lacks(journalLinesReadGate);
         if (lacking) return lacking;
         const { all, rows } = await service.loadProductionReportLines(
           db,

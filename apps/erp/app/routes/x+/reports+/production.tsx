@@ -16,9 +16,11 @@ import type {
 import { useLoaderData } from "react-router";
 import { DateTime } from "~/components";
 import { useSettings } from "~/hooks";
-import { closeReportViewValidator } from "~/modules/accounting/accounting.models";
 import {
-  accountLedgerPermission,
+  closeReportViewValidator,
+  journalLinesReadGate
+} from "~/modules/accounting/accounting.models";
+import {
   productionTies,
   wipMovements
 } from "~/modules/accounting/accounting.utils";
@@ -71,7 +73,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // Summary for a person without Journal Entries: a refusal would replace the page.
   if (
     tab === "lines" &&
-    !holdsGate(permissions, accountLedgerPermission, companyId)
+    !holdsGate(permissions, journalLinesReadGate, companyId)
   ) {
     throw redirect(
       closeReportPath("production", {}, new URL(request.url).searchParams)
