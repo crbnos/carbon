@@ -15417,10 +15417,16 @@ export async function getPurchaseRequisition(
 /** One user's requisitions, newest first. */
 export async function getMyPurchaseRequisitions(
   db: Kysely<KyselyDatabase>,
-  args: { companyId: string; userId: string; limit: number }
+  args: {
+    companyId: string;
+    userId: string;
+    status?: PurchaseRequisitionState;
+    limit: number;
+  }
 ): Promise<PurchaseRequisition[]> {
   const rows = await selectPurchaseRequisitions(db, args.companyId)
     .where("pr.createdBy", "=", args.userId)
+    .$if(!!args.status, (q) => q.where("pr.status", "=", args.status!))
     .orderBy("pr.createdAt", "desc")
     .limit(args.limit)
     .execute();

@@ -29,6 +29,7 @@ import {
   approvalRequestStatus,
   purchaseOrderForceDeleteRequestStatus,
   purchaseOrderStatus,
+  purchaseRequisitionStatus,
   supplierQuoteStatus,
   supplierSupplierStatus
 } from "@carbon/database/lifecycle";
@@ -10194,21 +10195,24 @@ export const getPurchaseRequisitions = defineServiceFn({
  * List my purchase requisitions.
  *
  * @remarks
- * The caller's own requisitions, newest first: Open, Ordered (with its PO),
- * Dismissed (with the buyer's reason) or Cancelled.
+ * The caller's own requisitions, newest first, optionally of one status:
+ * Open, Ordered or Received (with its PO), Dismissed (with the buyer's
+ * reason) or Cancelled.
  *
  * @mcp read
  */
 export const getMyPurchaseRequisitions = defineServiceFn({
   input: z.object({
+    status: z.enum(purchaseRequisitionStatus.states).optional(),
     limit: z.number().int().min(1).max(200).default(100)
   }),
   permission: "employee",
 
-  async run(ctx, { limit }) {
+  async run(ctx, { status, limit }) {
     return service.getMyPurchaseRequisitions(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       userId: ctx.auditUserId,
+      status,
       limit
     });
   }

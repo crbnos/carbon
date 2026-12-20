@@ -237,6 +237,10 @@ test("ordering puts the requisition on a Draft PO line in the supplier's unit, a
       purchaseOrderId: lines[0]!.purchaseOrderId
     })
   ]);
+  const mine = (status: "Open" | "Ordered") =>
+    getMyPurchaseRequisitions(as.employee(SUPERVISOR), { status });
+  expect(unwrap(await mine("Open"))).toEqual([]);
+  expect(unwrap(await mine("Ordered")).map((r) => r.id)).toEqual([id]);
 });
 
 test("a small requisition is raised to the supplier's minimum", async ({

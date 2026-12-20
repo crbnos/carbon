@@ -20940,6 +20940,9 @@ msgstr "अभी कोई {0} नहीं"
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "इस स्थान पर कोई {departmentName} कार्य निर्धारित नहीं है।"
 
+msgid "No {statusName} requisitions"
+msgstr ""
+
 msgid "No {title} yet"
 msgstr "अभी {title} नहीं है"
 
@@ -38477,9 +38480,6 @@ msgstr "आपके पास {0} लाइनें हैं जो PDF स�
 
 msgid "You haven't created any contacts yet."
 msgstr "आपने अभी तक कोई संपर्क नहीं बनाया है।"
-
-msgid "You haven't requested anything yet"
-msgstr "आपने अभी तक कोई अनुरोध नहीं किया है"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "आप इकाई को अपनी किताबों में रखते हैं और इसका मूल्यह्रास करते हैं। किराया राजस्व है क्योंकि यह अर्जित किया जाता है।"

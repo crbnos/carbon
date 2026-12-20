@@ -20940,6 +20940,9 @@ msgstr "Pas encore de {0}"
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Aucun travail {departmentName} n'est planifié à ce site."
 
+msgid "No {statusName} requisitions"
+msgstr ""
+
 msgid "No {title} yet"
 msgstr "Aucun {title} pour le moment"
 
@@ -38480,9 +38483,6 @@ msgstr "Vous avez {0} lignes extraites d'un PDF qui ne sont mappées à aucun ar
 
 msgid "You haven't created any contacts yet."
 msgstr "Vous n'avez pas encore créé de contacts."
-
-msgid "You haven't requested anything yet"
-msgstr "Vous n'avez encore rien demandé"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Vous conservez l'unité dans vos registres et l'amortissez. Le loyer est un revenu à mesure qu'il est gagné."

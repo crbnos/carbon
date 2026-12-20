@@ -20940,6 +20940,9 @@ msgstr "还没有{0}"
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "此地点没有安排{departmentName}工作。"
 
+msgid "No {statusName} requisitions"
+msgstr ""
+
 msgid "No {title} yet"
 msgstr "暂无 {title}"
 
@@ -38478,9 +38481,6 @@ msgstr "您有从 PDF 中提取的 {0} 行未映射到任何库存物料。"
 
 msgid "You haven't created any contacts yet."
 msgstr "你还没有创建任何联系人。"
-
-msgid "You haven't requested anything yet"
-msgstr "您还没有提交任何申请。"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"

@@ -20940,6 +20940,9 @@ msgstr "아직 {0}이(가) 없습니다"
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "{departmentName} 작업이 이 사업장에서 예약되지 않았습니다."
 
+msgid "No {statusName} requisitions"
+msgstr ""
+
 msgid "No {title} yet"
 msgstr "아직 {title} 없음"
 
@@ -38477,9 +38480,6 @@ msgstr "PDF에서 추출된 라인 중 {0}개가 재고 품목에 매핑되지 �
 
 msgid "You haven't created any contacts yet."
 msgstr "아직 담당자를 생성하지 않았습니다."
-
-msgid "You haven't requested anything yet"
-msgstr "아직 요청한 항목이 없습니다"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "단위를 장부에 보관하고 감가상각합니다. 임차료는 발생할 때 매출입니다."

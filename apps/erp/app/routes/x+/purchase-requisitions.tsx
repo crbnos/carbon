@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { purchaseRequisitionStatus } from "@carbon/database/lifecycle";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -11,6 +12,9 @@ import {
   HStack,
   RecordOutlet,
   Table,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   Tbody,
   Td,
   Th,
@@ -20,9 +24,9 @@ import {
 } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { msg } from "@lingui/core/macro";
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, Link, useLoaderData } from "react-router";
+import { data, Link, useLoaderData, useSearchParams } from "react-router";
 import { z } from "zod";
 import { Hyperlink } from "~/components";
 import { usePermissions, useQuantityFormatter } from "~/hooks";
@@ -39,13 +43,25 @@ export const handle: Handle = {
   to: path.to.myPurchaseRequisitions
 };
 
+const statuses = purchaseRequisitionStatus.states;
+type Status = (typeof statuses)[number];
+
+function statusFrom(params: URLSearchParams): Status {
+  const status = params.get("status");
+  return statuses.find((s) => s === status) ?? "Open";
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const { api } = await authorize(request);
-  const mine = await api.purchasing.getMyPurchaseRequisitions({ limit: 100 });
+  const status = statusFrom(new URL(request.url).searchParams);
+  const mine = await api.purchasing.getMyPurchaseRequisitions({
+    status,
+    limit: 100
+  });
   if (mine.error) {
     throw data(mine.error.message, { status: mine.error.status });
   }
-  return { rows: mine.data };
+  return { rows: mine.data, status };
 }
 
 export async function action(args: ActionFunctionArgs) {
@@ -66,8 +82,19 @@ const statusVariant = {
   Cancelled: "gray"
 } as const;
 
+const statusLabel = {
+  Open: msg`Open`,
+  Ordered: msg`Ordered`,
+  Received: msg`Received`,
+  Dismissed: msg`Dismissed`,
+  Cancelled: msg`Cancelled`
+} as const;
+
 export default function MyPurchaseRequisitionsRoute() {
-  const { rows } = useLoaderData<typeof loader>();
+  const { rows, status } = useLoaderData<typeof loader>();
+  const [, setSearchParams] = useSearchParams();
+  const { t } = useLingui();
+  const statusName = t(statusLabel[status]);
   const formatQuantity = useQuantityFormatter();
   const permissions = usePermissions();
   const isBuyer = permissions.has({ "purchasing.purchaseOrders": "View" });
@@ -85,6 +112,19 @@ export default function MyPurchaseRequisitionsRoute() {
           </Link>
         </Button>
       </HStack>
+      <Tabs
+        value={status}
+        onValueChange={(value) => setSearchParams({ status: value })}
+        className="px-4 pt-3"
+      >
+        <TabsList>
+          {statuses.map((s) => (
+            <TabsTrigger key={s} value={s}>
+              {t(statusLabel[s])}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <Table>
         <Thead>
           <Tr>
@@ -113,7 +153,7 @@ export default function MyPurchaseRequisitionsRoute() {
                 colSpan={6}
                 className="py-8 text-center text-muted-foreground"
               >
-                <Trans>You haven't requested anything yet</Trans>
+                <Trans>No {statusName} requisitions</Trans>
               </Td>
             </Tr>
           )}
@@ -135,7 +175,7 @@ export default function MyPurchaseRequisitionsRoute() {
               <Td>
                 <div className="flex flex-col items-start gap-1">
                   <Badge variant={statusVariant[row.status]}>
-                    {row.status}
+                    {t(statusLabel[row.status])}
                   </Badge>
                   {row.purchaseOrderId &&
                     (isBuyer ? (

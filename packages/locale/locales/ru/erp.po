@@ -20940,6 +20940,9 @@ msgstr "Пока нет {0}"
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Работа отдела {departmentName} не запланирована на этой площадке."
 
+msgid "No {statusName} requisitions"
+msgstr ""
+
 msgid "No {title} yet"
 msgstr "Нет {title} ещё"
 
@@ -38477,9 +38480,6 @@ msgstr "У вас есть {0} строк, извлеченных из PDF, ко
 
 msgid "You haven't created any contacts yet."
 msgstr "Вы еще не создали контактных лиц."
-
-msgid "You haven't requested anything yet"
-msgstr "Вы пока не создали ни одной заявки"
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Вы ведете единицу в своих книгах и амортизируете ее. Аренда - это выручка по мере её получения."
