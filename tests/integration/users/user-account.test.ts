@@ -8,6 +8,7 @@
 import { clientRefusing } from "@tests/helpers/callers";
 import { type Company, seedBatch } from "@tests/helpers/company";
 import { testId } from "@tests/helpers/database";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { DataType } from "~/modules/shared/types";
@@ -144,13 +145,7 @@ describe("an attribute's value", () => {
       .where("userAttributeId", "=", userAttributeId)
       .execute();
   // A refusal names the page that would admit the change.
-  const NEEDS_ATTRIBUTES_EDIT = {
-    code: "needsAccess",
-    values: {
-      pages: [{ page: "people.attributes", level: "Edit" }],
-      match: "all"
-    }
-  };
+  const NEEDS_ATTRIBUTES_EDIT = needsAccess("people.attributes", "Edit");
   const value = (userAttributeId: string, userId: string) => ({
     userAttributeId,
     userId,

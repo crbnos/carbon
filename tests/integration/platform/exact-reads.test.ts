@@ -6,7 +6,8 @@
 // only: View on another page of the module reads no journal lines or time cards.
 import { claimsFor } from "@carbon/database/access";
 import { insertCompany } from "@tests/helpers/company";
-import { type Db, testId } from "@tests/helpers/database";
+import { type Db, testId, withoutTriggers } from "@tests/helpers/database";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import { testContext } from "@tests/helpers/test-context";
 import { sql } from "kysely";
@@ -22,8 +23,7 @@ async function withGrants(db: Db, grants: readonly Grant[]) {
   const companyId = `${prefix}-company`;
   const groupId = `${prefix}-group`;
   const userId = `${prefix}-user`;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+  await withoutTriggers(db, async (trx) => {
     await trx
       .insertInto("user")
       .values({ id: userId, email: `${prefix}@example.com` })
@@ -33,20 +33,19 @@ async function withGrants(db: Db, grants: readonly Grant[]) {
       .insertInto("userToCompany")
       .values({ userId, companyId, role: "employee" })
       .execute();
-    await sql`SET LOCAL session_replication_role = origin`.execute(trx);
-    for (const [module, page] of grants)
-      await trx
-        .insertInto("permission")
-        .values({
-          companyId,
-          userId,
-          module,
-          page,
-          level: "View",
-          createdBy: userId
-        } as never)
-        .execute();
   });
+  for (const [module, page] of grants)
+    await db
+      .insertInto("permission")
+      .values({
+        companyId,
+        userId,
+        module,
+        page,
+        level: "View",
+        createdBy: userId
+      } as never)
+      .execute();
   const { rows } = await sql<{ claims: unknown }>`
     SELECT get_claims(${userId}, ${companyId}) AS claims
   `.execute(db);
@@ -62,13 +61,7 @@ async function withGrants(db: Db, grants: readonly Grant[]) {
   });
 }
 
-const needsJournalEntries = {
-  code: "needsAccess",
-  values: {
-    pages: [{ page: "accounting.journalEntries", level: "View" }],
-    match: "all"
-  }
-};
+const needsJournalEntries = needsAccess("accounting.journalEntries", "View");
 
 const ledgerInput = {
   accountId: "account-1",
@@ -101,10 +94,7 @@ test("lets Depreciation read a run's related items", async ({ db }) => {
   ).toBeNull();
 });
 
-const needsTimecards = {
-  code: "needsAccess",
-  values: { pages: [{ page: "people.timecards", level: "View" }], match: "all" }
-};
+const needsTimecards = needsAccess("people.timecards", "View");
 
 test("refuses Employees a person's entries and the clock", async ({ db }) => {
   const ctx = await withGrants(db, [["People", "people.employees"]]);

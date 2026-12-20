@@ -33,6 +33,7 @@ import {
 } from "@tests/helpers/documents";
 import { handlesOf } from "@tests/helpers/handles";
 import { createLease } from "@tests/helpers/lease";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { createProjectCompany } from "@tests/helpers/project";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -1381,13 +1382,7 @@ test.for([
     const refused = await post(caller, { invoiceId, postingDate: POSTED });
     expect(refused).toBeRefused({
       status: 403,
-      reason: {
-        code: "needsAccess",
-        values: {
-          pages: [{ page: "accounting.journalEntries", level: "Edit" }],
-          match: "all"
-        }
-      }
+      reason: needsAccess("accounting.journalEntries", "Edit")
     });
     // The refused post gives the claim back.
     expect((await datesOf(company, table, invoiceId)).status).toBe("Draft");

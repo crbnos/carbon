@@ -5,18 +5,16 @@
 // A pinned console operator's client signs its own token: the vitest config
 // gives this file the local stack's anon key and JWT secret (`AS_A_USER`).
 import { getUserScopedClient } from "@carbon/auth/client.server";
-import { type Company, seed } from "@tests/helpers/company";
-import { testId } from "@tests/helpers/database";
+import { type Company } from "@tests/helpers/company";
+import { testId, withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { sql } from "kysely";
 import { describe } from "vitest";
 
 /** A console operator of the company: a `user` row and a membership, no auth.users row. */
 async function consoleOperator(company: Company) {
   // A user id is a uuid (the token's `auth.uid()`); the email names the run.
   const operatorId = crypto.randomUUID();
-  await seed(company, async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
+  await withoutTriggers(company.db, async (trx) => {
     await trx
       .insertInto("user")
       .values({

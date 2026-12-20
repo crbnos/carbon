@@ -7,6 +7,8 @@
 // by the page, not fail on the read.
 import "~/modules/carbon.server";
 import { seed } from "@tests/helpers/company";
+import { needsAccess } from "@tests/helpers/page-claims";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { DataType } from "~/modules/shared/types";
@@ -46,26 +48,20 @@ test("refuses a person their own value of a managed attribute, naming the page t
   body.set("type", "text");
   body.set("userAttributeId", managed);
   body.set("value", "Blue");
-  const refused = await upsertValue({
-    request: new Request(`http://localhost/x/account/${userId}/attribute`, {
+  const refused = await callRoute(
+    upsertValue,
+    new Request(`http://localhost/x/account/${userId}/attribute`, {
       method: "POST",
       headers,
       body
     }),
-    params: { userId },
-    context: {}
-  } as unknown as Parameters<typeof upsertValue>[0]);
+    { params: { userId } }
+  );
 
   expect(refused).toMatchObject({
     error: {
       category: "forbidden",
-      reason: {
-        code: "needsAccess",
-        values: {
-          pages: [{ page: "people.attributes", level: "Edit" }],
-          match: "all"
-        }
-      }
+      reason: needsAccess("people.attributes", "Edit")
     }
   });
 });

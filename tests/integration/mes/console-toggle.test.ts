@@ -17,6 +17,7 @@ import { action } from "@mes/routes/x+/console.toggle";
 import { forgetTerminal } from "@mes/services/console-toggle";
 import type { Company } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { describe, vi } from "vitest";
@@ -81,17 +82,10 @@ function toggle(cookie: string, consoleMode: boolean, pin?: string) {
   const body = new FormData();
   body.set("consoleMode", consoleMode ? "true" : "false");
   if (pin !== undefined) body.set("pin", pin);
-  return action({
-    params: {},
-    url,
-    pattern: "/x/console/toggle",
-    context: {},
-    request: new Request(url, {
-      method: "POST",
-      headers: { Cookie: cookie },
-      body
-    })
-  } as never).catch((thrown: unknown) => thrown);
+  return callRoute(
+    action,
+    new Request(url, { method: "POST", headers: { Cookie: cookie }, body })
+  ).catch((thrown: unknown) => thrown);
 }
 
 type Outcome = {
@@ -416,17 +410,10 @@ function signOut(cookie: string, forget: boolean) {
   const url = new URL("/logout", "http://mes.test");
   const body = new FormData();
   if (forget) body.set(forgetTerminal.name, forgetTerminal.value);
-  return logoutAction({
-    params: {},
-    url,
-    pattern: "/logout",
-    context: {},
-    request: new Request(url, {
-      method: "POST",
-      headers: { Cookie: cookie },
-      body
-    })
-  } as never);
+  return callRoute(
+    logoutAction,
+    new Request(url, { method: "POST", headers: { Cookie: cookie }, body })
+  );
 }
 
 describe("signing out at a terminal", () => {

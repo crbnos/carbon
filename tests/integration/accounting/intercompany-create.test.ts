@@ -5,7 +5,7 @@
 // The journal is booked as the system, past RLS, so the function itself refuses a target
 // outside the group, and in one transaction, so a refused write takes no journal number.
 import { type callersOf, keyCaller } from "@tests/helpers/callers";
-import { type Company, seed, TIME_ZONE } from "@tests/helpers/company";
+import { type Company, insertCompany, seed } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -15,16 +15,15 @@ import * as accounting from "~/modules/accounting/accounting.server";
 async function partnerOf(company: Company) {
   const id = `${company.prefix}-company-2`;
   await seed(company, (trx) =>
-    trx
-      .insertInto("company")
-      .values({
-        id,
-        name: `${company.prefix}-2`,
-        companyGroupId: company.groupId,
-        baseCurrencyCode: "USD",
-        timezone: TIME_ZONE
-      })
-      .execute()
+    insertCompany(
+      trx,
+      {
+        prefix: `${company.prefix}-2`,
+        companyId: id,
+        groupId: company.groupId
+      },
+      { joinsGroup: true }
+    )
   );
   return id;
 }

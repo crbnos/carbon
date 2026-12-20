@@ -7,9 +7,9 @@
 // that comes with a grant set, does.
 
 import { writeAccessGrants } from "@carbon/ee/permissions.server";
-import { USER } from "@tests/helpers/company";
+import { insertMembers, USER } from "@tests/helpers/company";
+import { withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { sql } from "kysely";
 
 test("without the Permissions plan a person moves type keeping their grants, and nobody changes the grants or moves them with a grant set", async ({
   company,
@@ -17,18 +17,8 @@ test("without the Permissions plan a person moves type keeping their grants, and
 }) => {
   const person = `${company.companyId}-person`;
   const [from, to] = [`${company.companyId}-from`, `${company.companyId}-to`];
-  await db.transaction().execute(async (trx) => {
-    // The bare fixture company has no groups for the sync triggers.
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("user")
-      .values({
-        id: person,
-        email: `${person}@carbon.ms`,
-        firstName: "Grants",
-        lastName: "Test"
-      })
-      .execute();
+  // The bare fixture company has no groups for the sync triggers.
+  await withoutTriggers(db, async (trx) => {
     await trx
       .insertInto("employeeType")
       .values(
@@ -39,15 +29,9 @@ test("without the Permissions plan a person moves type keeping their grants, and
         }))
       )
       .execute();
-    await trx
-      .insertInto("employee")
-      .values({
-        id: person,
-        companyId: company.companyId,
-        employeeTypeId: from!,
-        active: true
-      })
-      .execute();
+    await insertMembers(trx, company.companyId, [
+      { id: person, employeeTypeId: from! }
+    ]);
     await trx
       .insertInto("permission")
       .values({
@@ -112,30 +96,14 @@ test("without the Permissions plan a person's settings can be taken away, never 
 }) => {
   const person = `${company.companyId}-person`;
   const role = `${company.companyId}-role`;
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("user")
-      .values({
-        id: person,
-        email: `${person}@carbon.ms`,
-        firstName: "Grants",
-        lastName: "Test"
-      })
-      .execute();
+  await withoutTriggers(db, async (trx) => {
     await trx
       .insertInto("employeeType")
       .values({ id: role, name: role, companyId: company.companyId })
       .execute();
-    await trx
-      .insertInto("employee")
-      .values({
-        id: person,
-        companyId: company.companyId,
-        employeeTypeId: role,
-        active: true
-      })
-      .execute();
+    await insertMembers(trx, company.companyId, [
+      { id: person, employeeTypeId: role }
+    ]);
     await trx
       .insertInto("permission")
       .values(

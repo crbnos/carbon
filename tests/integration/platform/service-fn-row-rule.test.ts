@@ -9,6 +9,7 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { KyselyDatabase } from "@carbon/database/client";
 import { type TwoCompanies } from "@tests/helpers/callers";
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import type { Insertable } from "kysely";
 import { z } from "zod";
@@ -98,10 +99,7 @@ test("a row is checked against the page of its type", async ({
     await setCost(ctx, { itemId: await item(company, "Part") })
   ).toBeRefused({
     ...FORBIDDEN,
-    reason: {
-      code: "needsAccess",
-      values: { pages: [{ page: "parts.parts", level: "Edit" }], match: "all" }
-    }
+    reason: needsAccess("parts.parts", "Edit")
   });
   // No page owns a fixture, so nothing the caller holds reaches it.
   expect(

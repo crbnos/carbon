@@ -9,6 +9,7 @@
 import { getSessionFlash } from "@carbon/auth/session.server";
 import { action as adjust } from "@mes/routes/x+/adjustment";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -31,15 +32,14 @@ async function adjustAs(
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   try {
-    await adjust({
-      request: new Request("http://mes.test/x/adjustment", {
+    await callRoute(
+      adjust,
+      new Request("http://mes.test/x/adjustment", {
         method: "POST",
         headers,
         body
-      }),
-      params: {},
-      context: {}
-    } as unknown as Parameters<typeof adjust>[0]);
+      })
+    );
     return "answered";
   } catch (thrown) {
     if (!(thrown instanceof Response)) throw thrown;

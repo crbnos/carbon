@@ -11,6 +11,7 @@ import { claimsFor } from "@carbon/database/access";
 import "~/modules/carbon.server";
 import { type Company, USER, seedBatch } from "@tests/helpers/company";
 import { withRefusedWrites } from "@tests/helpers/database";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import {
   getTestAnonClient,
@@ -575,8 +576,9 @@ test("is activated only by someone with Edit on the item type's page", async ({
     employeeSession(company, [{ module: "Parts", page, level: "Edit" }]);
 
   const { headers } = await edits("parts.tools");
-  const refusal = await activate({
-    request: new Request(
+  const refusal = await callRoute(
+    activate,
+    new Request(
       `http://localhost/x/items/methods/versions/activate/${draftId}?methodToReplace=${source}`,
       {
         method: "POST",
@@ -586,9 +588,8 @@ test("is activated only by someone with Edit on the item type's page", async ({
         }
       }
     ),
-    params: { id: draftId },
-    context: {}
-  } as unknown as Parameters<typeof activate>[0]);
+    { params: { id: draftId } }
+  );
   expect(refusal).toEqual({
     success: false,
     message: "You need Items › Parts: Update"

@@ -15,6 +15,7 @@ import {
 } from "@carbon/utils/rental-invoice-plan";
 import { findInvoicesToAutomate } from "@packages/jobs/src/invoicing/automate-invoice";
 import { seedBatch } from "@tests/helpers/company";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { createRental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -836,13 +837,7 @@ test("an early invoice with an early-return credit due needs permission to creat
   );
   expect(refused).toBeRefused({
     category: "forbidden",
-    reason: {
-      code: "needsAccess",
-      values: {
-        pages: [{ page: "invoicing.creditMemos", level: "Create" }],
-        match: "all"
-      }
-    }
+    reason: needsAccess("invoicing.creditMemos", "Create")
   });
   expect(await writtenRows(rental)).toEqual(before);
 

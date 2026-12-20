@@ -7,12 +7,11 @@
 import { deactivateEmployee, deactivateUser } from "@carbon/auth/users.server";
 import { LAST_ADMIN_MESSAGE } from "@carbon/database/access-write";
 import { writeAccessGrants } from "@carbon/ee/permissions.server";
-import { insertCompany } from "@tests/helpers/company";
-import { type Connect, type Db, testId } from "@tests/helpers/database";
-import { backendPid } from "@tests/helpers/row-lock-race";
+import { insertCompany, insertMembers } from "@tests/helpers/company";
+import { type Db, testId, withoutTriggers } from "@tests/helpers/database";
+import { raceBehindRowLock } from "@tests/helpers/row-lock-race";
 import { operationContext } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
-import { sql } from "kysely";
 import { describe } from "vitest";
 import { deactivateUsers } from "~/modules/users/users.server";
 
@@ -30,19 +29,7 @@ async function twoAdmins(db: Db) {
     a: `${prefix}-a`,
     b: `${prefix}-b`
   };
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("user")
-      .values(
-        [ids.a, ids.b].map((id) => ({
-          id,
-          email: `${id}@carbon.ms`,
-          firstName: "Last",
-          lastName: "Admin"
-        }))
-      )
-      .execute();
+  await withoutTriggers(db, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId: ids.company,
@@ -60,27 +47,11 @@ async function twoAdmins(db: Db) {
         { id: ids.otherType, name: prefix, companyId: ids.company }
       ])
       .execute();
-    await trx
-      .insertInto("employee")
-      .values(
-        [ids.a, ids.b].map((id) => ({
-          id,
-          companyId: ids.company,
-          employeeTypeId: ids.adminType,
-          active: true
-        }))
-      )
-      .execute();
-    await trx
-      .insertInto("userToCompany")
-      .values(
-        [ids.a, ids.b].map((userId) => ({
-          userId,
-          companyId: ids.company,
-          role: "employee" as const
-        }))
-      )
-      .execute();
+    await insertMembers(
+      trx,
+      ids.company,
+      [ids.a, ids.b].map((id) => ({ id, employeeTypeId: ids.adminType }))
+    );
   });
   return ids;
 }
@@ -100,59 +71,6 @@ async function activeAdmins(db: Db, ids: Ids) {
     .where("employee.active", "=", true)
     .execute();
   return rows.map((row) => row.id);
-}
-
-/** Starts the writes in order, each once the one before waits, while another connection
- *  holds Admin `held`'s row, then releases it: each reads the Admins before either commits unless it locks them. */
-async function raceBehindAdminRow(
-  monitor: Db,
-  connect: Connect,
-  ids: Ids,
-  held: string,
-  writes: Array<() => Promise<Outcome>>
-) {
-  const holder = await connect();
-  const holderPid = await backendPid(holder);
-  const started: Promise<Outcome>[] = [];
-  let settled = 0;
-  const waitForWaiters = async (expected: number) => {
-    const deadline = performance.now() + 15_000;
-    while (performance.now() < deadline) {
-      // A second waiter on a row queues behind the first, not the holder.
-      const { rows } = await sql<{ count: number }>`
-        SELECT count(*)::int AS count FROM pg_stat_activity waiter
-        WHERE ${holderPid} = ANY(pg_blocking_pids(waiter.pid))
-           OR EXISTS (
-             SELECT 1 FROM unnest(pg_blocking_pids(waiter.pid)) AS ahead(pid)
-             WHERE ${holderPid} = ANY(pg_blocking_pids(ahead.pid))
-           )`.execute(monitor);
-      if (rows[0]!.count + settled >= expected) return;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    throw new Error("The writes never waited on the Admin lock");
-  };
-  try {
-    await holder.transaction().execute(async (trx) => {
-      await trx
-        .selectFrom("employee")
-        .select("id")
-        .where("id", "=", held)
-        .where("companyId", "=", ids.company)
-        .forUpdate()
-        .execute();
-      for (const write of writes) {
-        started.push(
-          write().finally(() => {
-            settled++;
-          })
-        );
-        await waitForWaiters(started.length);
-      }
-    });
-    return await Promise.all(started);
-  } finally {
-    await Promise.allSettled(started);
-  }
 }
 
 const moveOffAdmin = async (
@@ -191,12 +109,15 @@ const refused = { committed: false, message: LAST_ADMIN_MESSAGE };
 describe("the last active Admin", () => {
   test("survives two moves off Admin at once", async ({ db, connect }) => {
     const ids = await twoAdmins(db);
-    const [first, second] = await Promise.all([connect(), connect()]);
 
-    const outcomes = await raceBehindAdminRow(db, connect, ids, ids.a, [
-      () => moveOffAdmin(first, ids, ids.a),
-      () => moveOffAdmin(second, ids, ids.b)
-    ]);
+    const outcomes = await raceBehindRowLock(
+      connect,
+      { table: "employee", id: ids.a },
+      [
+        (first) => moveOffAdmin(first, ids, ids.a),
+        (second) => moveOffAdmin(second, ids, ids.b)
+      ]
+    );
 
     expect(outcomes).toEqual(
       expect.arrayContaining([{ committed: true, message: null }, refused])
@@ -211,12 +132,15 @@ describe("the last active Admin", () => {
     connect
   }) => {
     const ids = await twoAdmins(db);
-    const [mover, deactivator] = await Promise.all([connect(), connect()]);
 
-    const outcomes = await raceBehindAdminRow(db, connect, ids, ids.b, [
-      () => moveOffAdmin(mover, ids, ids.a),
-      () => deactivate(deactivator, ids, ids.b)
-    ]);
+    const outcomes = await raceBehindRowLock(
+      connect,
+      { table: "employee", id: ids.b },
+      [
+        (mover) => moveOffAdmin(mover, ids, ids.a),
+        (deactivator) => deactivate(deactivator, ids, ids.b)
+      ]
+    );
 
     expect(outcomes).toEqual([{ committed: true, message: null }, refused]);
     expect(await activeAdmins(db, ids)).toEqual([ids.b]);

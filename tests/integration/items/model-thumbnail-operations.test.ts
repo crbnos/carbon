@@ -14,6 +14,7 @@ import {
 } from "@tests/helpers/company";
 import { type Db } from "@tests/helpers/database";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test as base } from "@tests/helpers/test";
 import { describe } from "vitest";
 import { regenerateModelThumbnail } from "~/modules/documents/documents.server";
@@ -103,13 +104,7 @@ describe("regenerateModelThumbnail", () => {
 
     expect(result).toBeRefused({
       category: "forbidden",
-      reason: {
-        code: "needsAccess",
-        values: {
-          pages: [{ page: "parts.parts", level: "Edit" }],
-          match: "all"
-        }
-      }
+      reason: needsAccess("parts.parts", "Edit")
     });
     expect(await partThumbnail(part)).toBe(ownThumbnail(part));
     expect(await renders(part.modelUploadId)).toEqual([]);

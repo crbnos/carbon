@@ -6,10 +6,9 @@
 // gets real tokens from the vitest config (`AS_A_USER`).
 import { replaceGrants } from "@carbon/database/access-write";
 import { MOVED_OFF_TYPE_MESSAGE } from "@packages/ee/src/access-write-guards.server";
-import { insertCompany } from "@tests/helpers/company";
-import { type Db, testId } from "@tests/helpers/database";
+import { insertCompany, insertMembers } from "@tests/helpers/company";
+import { type Db, testId, withoutTriggers } from "@tests/helpers/database";
 import { expect, test } from "@tests/helpers/test";
-import { sql } from "kysely";
 import {
   readRoleOverrideCounts,
   readRoleOverrideIds,
@@ -40,20 +39,7 @@ async function roleWithOverrides(db: Db) {
   const typeOf = (id: string) =>
     id === ids.actor ? ids.manager : id === ids.moved ? ids.other : ids.role;
   const everyone = [ids.actor, ids.a, ids.b, ids.c, ids.gone, ids.moved];
-  await db.transaction().execute(async (trx) => {
-    await sql`SET LOCAL session_replication_role = replica`.execute(trx);
-    await trx
-      .insertInto("user")
-      .values(
-        everyone.map((id, i) => ({
-          id,
-          // The email names the run, by which its teardown finds a uuid user.
-          email: `${prefix}-${i}@carbon.ms`,
-          firstName: "Override",
-          lastName: String(i)
-        }))
-      )
-      .execute();
+  await withoutTriggers(db, async (trx) => {
     await insertCompany(trx, {
       prefix,
       companyId: ids.company,
@@ -69,27 +55,19 @@ async function roleWithOverrides(db: Db) {
         }))
       )
       .execute();
-    await trx
-      .insertInto("employee")
-      .values(
-        everyone.map((id) => ({
-          id,
-          companyId: ids.company,
-          employeeTypeId: typeOf(id),
-          active: id !== ids.gone
-        }))
-      )
-      .execute();
-    await trx
-      .insertInto("userToCompany")
-      .values(
-        everyone.map((userId) => ({
-          userId,
-          companyId: ids.company,
-          role: "employee" as const
-        }))
-      )
-      .execute();
+    await insertMembers(
+      trx,
+      ids.company,
+      everyone.map((id, i) => ({
+        id,
+        // The email names the run, by which its teardown finds a uuid user.
+        email: `${prefix}-${i}@carbon.ms`,
+        firstName: "Override",
+        lastName: String(i),
+        employeeTypeId: typeOf(id),
+        active: id !== ids.gone
+      }))
+    );
     await replaceGrants(trx, {
       companyId: ids.company,
       subject: { employeeTypeId: ids.manager },

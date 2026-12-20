@@ -5,6 +5,7 @@
 // A New Part creates an item, so it needs Create on that item type's page as well as on
 // Change Notices, refused before anything is written.
 import { type Company, seed, USER } from "@tests/helpers/company";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import { describe } from "vitest";
 import * as items from "~/modules/items/items.server";
@@ -68,13 +69,7 @@ describe("addChangeNoticeAffectedItem with a New Part", () => {
 
     expect(result).toBeRefused({
       category: "forbidden",
-      reason: {
-        code: "needsAccess",
-        values: {
-          pages: [{ page: "parts.parts", level: "Create" }],
-          match: "all"
-        }
-      }
+      reason: needsAccess("parts.parts", "Create")
     });
     expect(await itemsNamed(company, readableId)).toEqual([]);
   });

@@ -10,6 +10,7 @@ import {
 } from "@carbon/api/service-fn.server";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { ConflictError, RuleError } from "@carbon/errors";
+import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
@@ -179,13 +180,7 @@ describe("ctx.transaction with a composed service function", () => {
     expect(result).toBeRefused({
       category: "forbidden",
       status: 403,
-      reason: {
-        code: "needsAccess",
-        values: {
-          pages: [{ page: "accounting.journalEntries", level: "Edit" }],
-          match: "all"
-        }
-      }
+      reason: needsAccess("accounting.journalEntries", "Edit")
     });
     expect(await written(id)).toBe(0);
   });

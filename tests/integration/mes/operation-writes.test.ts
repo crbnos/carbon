@@ -33,6 +33,7 @@ import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { receivedEvents } from "@tests/helpers/inngest-receiver";
 import { holdUnits, raiseIssue } from "@tests/helpers/job-unit-hold";
 import { addActivity, mesFloor } from "@tests/helpers/mes-floor";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
@@ -503,12 +504,9 @@ test("the event route runs no timer for an operator who cannot create jobs", asy
   body.set("jobOperationId", scene.op);
   body.set("action", "Start");
   body.set("type", "Labor");
-  const refusal = await eventRoute({
-    params: {},
-    url,
-    pattern: "/x/event",
-    context: {},
-    request: new Request(url, {
+  const refusal = await callRoute(
+    eventRoute,
+    new Request(url, {
       method: "POST",
       headers: {
         ...viewer.headers,
@@ -516,7 +514,7 @@ test("the event route runs no timer for an operator who cannot create jobs", asy
       },
       body
     })
-  } as never).catch((thrown: unknown) => thrown);
+  ).catch((thrown: unknown) => thrown);
   // Back on the operation screen, not home or the sign-in page.
   expect((refusal as Response).status).toBe(302);
   expect(location(refusal)).toBe(`/x/operation/${scene.op}`);
