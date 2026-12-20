@@ -6,8 +6,13 @@ import type { JSONContent } from "@carbon/react";
 import { z } from "zod";
 import { formatOverridesSchema, mergeFormatOverrides } from "../utils/formats";
 import type { PartNumberDisplay } from "../utils/part-number";
-import { BLOCK_META } from "./blockMeta";
+import { BLOCK_META, isBuiltInBlock } from "./blockMeta";
 import { extensionSupport, withFixedPlaces } from "./defaults";
+import {
+  DOCUMENT_TEMPLATE_TYPES,
+  type DocumentEditType,
+  documentDefinition
+} from "./documents";
 import { lockedTokens } from "./mergeFields";
 import type {
   DocumentBlock,
@@ -25,11 +30,6 @@ import type { TextEntry } from "./texts/types";
 import { type TextProblem, validateTemplateText } from "./texts/validate";
 import { isEmptyValueEdits } from "./values";
 
-/**
- * Edits to one document (one PO, one invoice...) on top of the company template.
- * Only the changes are kept, in the template's own shape, so a word the document
- * did not change still follows the template. Stored in `documentEdit`.
- */
 /**
  * A block's own printed fields for this document (`OWN_EDIT_FIELDS`). Null
  * clears the template's: the Terms block then prints the company's terms.
@@ -73,6 +73,11 @@ export function ownEditFields(
   return OWN_EDIT_FIELDS[type] ?? [];
 }
 
+/**
+ * Edits to one document (one PO, one invoice...) on top of the company template.
+ * Only the changes are kept, in the template's own shape, so a word the document
+ * did not change still follows the template. Stored in `documentEdit`.
+ */
 export const documentEditSchema = z.object({
   /** Keyed by the template's block id (a built-in block's id is its type). */
   blocks: z.record(z.string(), blockEditSchema).default({}),
@@ -107,66 +112,37 @@ export type DocumentEdit = z.infer<typeof documentEditSchema> & {
   partNumberDisplay?: PartNumberDisplay;
 };
 
-/** The documents one record can edit; labels belong to an item, not a document. */
-export const DOCUMENT_EDIT_TYPES = [
-  "purchaseOrder",
-  "purchaseReturnOrder",
-  "purchasingRfq",
-  "quote",
-  "salesOrder",
-  "salesReturnOrder",
-  "salesInvoice",
-  "packingSlip",
-  "stockTransfer",
-  "jobTraveler",
-  "issue",
-  "productionRecord",
-  "rentalAgreementInvoice"
-] as const;
+/** The documents one record can edit, from the definitions' `editTypes`. */
+const EDIT_TYPE_TEMPLATES = new Map(
+  DOCUMENT_TEMPLATE_TYPES.flatMap((templateType) =>
+    Object.entries(documentDefinition(templateType).editTypes).map(
+      ([editType, edit]) => [editType, { templateType, edit }] as const
+    )
+  )
+);
 
-export type DocumentEditType = (typeof DOCUMENT_EDIT_TYPES)[number];
-
-/** The template each edit prints with. A rental agreement's edit prints its invoices. */
-const DOCUMENT_EDIT_TEMPLATE_TYPES: Record<
+export const DOCUMENT_EDIT_TYPES = [...EDIT_TYPE_TEMPLATES.keys()] as [
   DocumentEditType,
-  DocumentTemplateType
-> = {
-  purchaseOrder: "purchaseOrder",
-  purchaseReturnOrder: "purchaseReturnOrder",
-  purchasingRfq: "purchasingRfq",
-  quote: "quote",
-  salesOrder: "salesOrder",
-  salesReturnOrder: "salesReturnOrder",
-  salesInvoice: "salesInvoice",
-  packingSlip: "packingSlip",
-  stockTransfer: "stockTransfer",
-  jobTraveler: "jobTraveler",
-  issue: "issue",
-  productionRecord: "productionRecord",
-  rentalAgreementInvoice: "salesInvoice"
-};
+  ...DocumentEditType[]
+];
+
+function editTypeDefinition(documentType: DocumentEditType) {
+  const found = EDIT_TYPE_TEMPLATES.get(documentType);
+  if (!found) throw new Error(`No document definition edits ${documentType}`);
+  return found;
+}
 
 /** The template type an edit type prints with. */
 export function documentEditTemplateType(
   documentType: DocumentEditType
 ): DocumentTemplateType {
-  return DOCUMENT_EDIT_TEMPLATE_TYPES[documentType];
+  return editTypeDefinition(documentType).templateType;
 }
-
-/** Values an edit type keeps as each record prints them, though its template lets one document change them. */
-const EDIT_TYPE_LOCKED_TOKENS: Partial<
-  Record<DocumentEditType, readonly string[]>
-> = {
-  // Each invoice the agreement drafts prints its own dates.
-  rentalAgreementInvoice: ["invoice.dateIssued", "invoice.dateDue"]
-};
 
 /** The values an edit of this type cannot change: its template's locked ones and its own. */
 export function editLockedTokens(documentType: DocumentEditType): Set<string> {
-  return new Set([
-    ...lockedTokens(documentEditTemplateType(documentType)),
-    ...(EDIT_TYPE_LOCKED_TOKENS[documentType] ?? [])
-  ]);
+  const { templateType, edit } = editTypeDefinition(documentType);
+  return new Set([...lockedTokens(templateType), ...(edit.lockedTokens ?? [])]);
 }
 
 export function isDocumentEditType(type: string): type is DocumentEditType {
@@ -355,8 +331,9 @@ export function diffDocumentEdit(
   edited: Pick<DocumentTemplate, "blocks" | "settings">
 ): DocumentEdit {
   const blocks: Record<string, BlockEdit> = {};
+  const editedById = new Map(edited.blocks.map((b) => [b.id, b]));
   for (const block of base.blocks) {
-    const after = edited.blocks.find((b) => b.id === block.id);
+    const after = editedById.get(block.id);
     if (!after) continue;
     const change: BlockEdit = hiddenChange(block.hidden, after.hidden);
     const text = changedText(
@@ -450,9 +427,10 @@ function hiddenBlockProblems(
   template: Pick<DocumentTemplate, "blocks">,
   edit: DocumentEdit
 ): TextProblem[] {
+  const typeById = new Map(template.blocks.map((b) => [b.id, b.type]));
   return Object.entries(edit.blocks).flatMap(([blockId, change]) => {
     if (change.visible !== false) return [];
-    const type = template.blocks.find((block) => block.id === blockId)?.type;
+    const type = typeById.get(blockId);
     if (!type || BLOCK_META[type].hideable) return [];
     return [
       {
@@ -482,8 +460,8 @@ function layoutProblems(
   });
   const problems: TextProblem[] = [];
   for (const block of added) {
-    const { label, isBuiltIn } = BLOCK_META[block.type];
-    if (isBuiltIn) {
+    const { label } = BLOCK_META[block.type];
+    if (isBuiltInBlock(block.type)) {
       problems.push(
         problem(block.id, "added", `${label}: cannot be added to one document`)
       );
@@ -521,6 +499,8 @@ function editTextProblems(
   edit: DocumentEdit,
   printed: Pick<DocumentTemplate, "blocks" | "settings">
 ): TextProblem[] {
+  const printedTypeById = new Map(printed.blocks.map((b) => [b.id, b.type]));
+  const templateById = new Map(template.blocks.map((b) => [b.id, b]));
   // Template type and locks both from the edit type, so no caller can check
   // an edit without its locks.
   return validateTemplateText(
@@ -544,7 +524,7 @@ function editTextProblems(
     if (!change) return false;
     // An own field's problem is named by the field, or by a piece of it ("rows.0.label").
     const [head, index] = field.split(".");
-    const type = printed.blocks.find((b) => b.id === blockId)?.type;
+    const type = printedTypeById.get(blockId);
     const own = type ? ownEditFields(type).find((f) => f === head) : undefined;
     if (
       change.text?.[field] !== undefined ||
@@ -556,7 +536,7 @@ function editTextProblems(
     if (own !== "rows") return true;
     // A row the template also has keeps the template's problem, wherever
     // the edit moved it.
-    const base = template.blocks.find((b) => b.id === blockId);
+    const base = templateById.get(blockId);
     const baseRows = new Set(
       (base?.type === "keyValue" ? base.rows : []).map((row) =>
         JSON.stringify(row)
