@@ -599,6 +599,15 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
     permission: "purchasing.purchaseOrders",
     match: { moment: "purchasing.requisitionOrdered" }
   },
+  "purchasing.requisitionReceived": {
+    outputs: {
+      purchaseRequisition: { kind: "entity", of: "purchaseRequisition" },
+      purchaseOrder: { kind: "entity", of: "purchaseOrder" },
+      receivedBy: { kind: "entity", of: "user" }
+    },
+    permission: "purchasing.purchaseOrders",
+    match: { moment: "purchasing.requisitionReceived" }
+  },
   "quote.assignee.changed": {
     outputs: {
       record: { kind: "entity", of: "quote" },
@@ -1733,7 +1742,7 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
     purchaseOrderType: ["Purchase", "Return", "Outside Processing"]
   },
   purchaseRequisition: {
-    status: ["Open", "Ordered", "Dismissed", "Cancelled"]
+    status: ["Open", "Ordered", "Received", "Dismissed", "Cancelled"]
   },
   quote: {
     status: [

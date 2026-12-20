@@ -29,6 +29,11 @@ export const MOMENT_OUTPUT_KEYS = {
     "purchaseOrder",
     "orderedBy"
   ],
+  "purchasing.requisitionReceived": [
+    "purchaseRequisition",
+    "purchaseOrder",
+    "receivedBy"
+  ],
   "invoicing.salesInvoicePosted": ["salesInvoice", "postedBy"],
   "invoicing.purchaseInvoicePosted": ["purchaseInvoice", "postedBy"]
 } as const;

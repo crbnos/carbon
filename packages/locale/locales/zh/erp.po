@@ -2415,6 +2415,9 @@ msgstr "采购订单的类型已变更"
 msgid "A purchase requisition is ordered"
 msgstr ""
 
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "一个质量问题——一条记录的偏差许可或缺陷，具有可配置的调查和行动任务工作流。"
 

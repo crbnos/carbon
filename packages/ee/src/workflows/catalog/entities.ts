@@ -247,7 +247,7 @@ export const WORKFLOW_ENTITY_REGISTRY = {
     label: "Purchase requisition",
     display: ["note"],
     describe: {
-      status: "Open until it is ordered, dismissed or cancelled",
+      status: "Open, then Ordered and Received; or Dismissed or Cancelled",
       itemId: "The item requested",
       quantity: "How many were requested",
       neededBy: "When the item is needed",

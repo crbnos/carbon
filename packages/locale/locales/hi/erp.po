@@ -2415,6 +2415,9 @@ msgstr "किसी क्रय आदेश के प्रकार मे�
 msgid "A purchase requisition is ordered"
 msgstr ""
 
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "एक गुणवत्ता समस्या — एक लॉग किया गया विचलन अनुमति या दोष जांच और कार्य कार्य की एक कॉन्फ़िगरेबल वर्कफ़्लो के साथ।"
 

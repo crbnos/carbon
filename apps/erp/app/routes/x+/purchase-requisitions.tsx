@@ -60,7 +60,8 @@ export async function action(args: ActionFunctionArgs) {
 
 const statusVariant = {
   Open: "blue",
-  Ordered: "green",
+  Ordered: "yellow",
+  Received: "green",
   Dismissed: "red",
   Cancelled: "gray"
 } as const;
@@ -136,8 +137,7 @@ export default function MyPurchaseRequisitionsRoute() {
                   <Badge variant={statusVariant[row.status]}>
                     {row.status}
                   </Badge>
-                  {row.status === "Ordered" &&
-                    row.purchaseOrderId &&
+                  {row.purchaseOrderId &&
                     (isBuyer ? (
                       <Hyperlink
                         to={path.to.purchaseOrder(row.purchaseOrderId)}

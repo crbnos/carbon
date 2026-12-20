@@ -34,7 +34,7 @@ import {
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
-import { reopenOrderedPurchaseRequisitions } from "@carbon/database/purchase-requisition";
+import { releasePurchaseRequisitions } from "@carbon/database/purchase-requisition";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -2567,7 +2567,7 @@ export const deletePurchaseOrders = defineServiceFn({
         .execute();
       if (locked.length === 0) return [];
       const purchaseOrderIds = locked.map((order) => order.id);
-      await reopenOrderedPurchaseRequisitions(tx.asSystem.pg, {
+      await releasePurchaseRequisitions(tx.asSystem.pg, {
         companyId,
         userId,
         at: datetime.timestamp(),
@@ -3136,7 +3136,7 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           userId,
           purchaseOrderIds: [request.purchaseOrderId]
         });
-        await reopenOrderedPurchaseRequisitions(db, {
+        await releasePurchaseRequisitions(db, {
           companyId,
           userId,
           at: now,
@@ -7939,7 +7939,22 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
     if (!result.found) {
       return new NotFoundRefusal({ message: "Purchase order line not found" });
     }
-    if (result.refusal) return new RuleRefusal({ message: result.refusal });
+    if (result.refusal !== null)
+      return new RuleRefusal({ message: result.refusal });
+    // A close after a partial receipt is the most that will come in.
+    await Promise.all(
+      result.requisitionsReceived.map((requisition) =>
+        raiseMoment("purchasing.requisitionReceived", {
+          outputs: {
+            purchaseRequisition: { id: requisition.id },
+            purchaseOrder: { id: requisition.purchaseOrderId },
+            receivedBy: { id: ctx.auditUserId }
+          },
+          companyId: ctx.company.id,
+          actorId: ctx.auditUserId
+        })
+      )
+    );
     return { purchaseOrderId, lineId, status: result.status };
   }
 });

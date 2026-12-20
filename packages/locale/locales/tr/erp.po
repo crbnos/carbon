@@ -2415,6 +2415,9 @@ msgstr "Bir satın alma siparişinin türü değiştirildi"
 msgid "A purchase requisition is ordered"
 msgstr ""
 
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Bir kalite sorunu — kaydedilen bir sapma izni veya kusur, yapılandırılabilir araştırma ve eylem görevleri iş akışı ile."
 

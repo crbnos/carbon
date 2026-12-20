@@ -66,7 +66,10 @@ import {
   EPSILON,
   round
 } from "@carbon/database/precision";
-import { reopenOrderedPurchaseRequisitions } from "@carbon/database/purchase-requisition";
+import {
+  releasePurchaseRequisitions,
+  syncReceivedPurchaseRequisitions
+} from "@carbon/database/purchase-requisition";
 import { withInspectionRelease } from "@carbon/database/quality";
 import {
   gte,
@@ -426,7 +429,7 @@ export async function deletePurchaseOrderLine(
   if (cleared.error) return refusal(cleared.error);
   const companyId = ctx.company.id;
   const deleted = await ctx.transaction(async (tx) => {
-    await reopenOrderedPurchaseRequisitions(tx.asSystem.pg, {
+    await releasePurchaseRequisitions(tx.asSystem.pg, {
       companyId,
       userId: ctx.auditUserId,
       at: datetime.timestamp(),
@@ -2483,7 +2486,7 @@ export async function restorePurchaseOrderVersion(
 
     const stamp = { updatedBy: userId, updatedAt: datetime.timestamp() };
     if (plan.deleteIds.length > 0) {
-      await reopenOrderedPurchaseRequisitions(trx, {
+      await releasePurchaseRequisitions(trx, {
         companyId,
         userId,
         at: stamp.updatedAt,
@@ -4775,7 +4778,13 @@ export async function shortClosePurchaseOrderLine(
 ): Promise<
   | { found: false; refusal: null; status: null }
   | { found: true; refusal: string; status: null }
-  | { found: true; refusal: null; status: PurchaseOrderStatus }
+  | {
+      found: true;
+      refusal: null;
+      status: PurchaseOrderStatus;
+      /** Requisitions the close made Received. */
+      requisitionsReceived: { id: string; purchaseOrderId: string }[];
+    }
 > {
   return db.transaction().execute(async (trx) => {
     // The order before the line, as every writer of the line's counters
@@ -4842,6 +4851,12 @@ export async function shortClosePurchaseOrderLine(
       .where("purchaseOrderId", "=", purchaseOrderId)
       .where("companyId", "=", companyId)
       .execute();
+    const requisitionsReceived = await syncReceivedPurchaseRequisitions(trx, {
+      companyId,
+      userId,
+      at: datetime.timestamp(),
+      purchaseOrderLineIds: [lineId]
+    });
 
     const lines = await trx
       .selectFrom("purchaseOrderLine")
@@ -4864,7 +4879,7 @@ export async function shortClosePurchaseOrderLine(
       .where("status", "in", purchaseOrderStatus.from(status))
       .execute();
 
-    return { found: true, refusal: null, status };
+    return { found: true, refusal: null, status, requisitionsReceived };
   });
 }
 
@@ -5158,7 +5173,7 @@ export async function applyPurchasingPlanningActions(
         .execute();
       const deletedIds = deletable.map((row) => row.id);
       if (deletedIds.length > 0) {
-        await reopenOrderedPurchaseRequisitions(trx, {
+        await releasePurchaseRequisitions(trx, {
           companyId,
           userId,
           at: datetime.timestamp(),
@@ -15205,7 +15220,7 @@ export async function createLeaseInvoices(
 
 // ── Purchase requisitions ───────────────────────────────────────────────────
 // A requisition is Ordered exactly while it points at a PO line. Deleting the
-// line reopens it first (`reopenOrderedPurchaseRequisitions`), so it is back in
+// line reopens it first (`releasePurchaseRequisitions`), so it is back in
 // the queue.
 
 /** The PO statuses whose unreceived lines count as already on order. */

@@ -9,10 +9,12 @@ type PurchaseRequisitionStatus =
   Database["public"]["Enums"]["purchaseRequisitionStatus"];
 
 /**
- * A purchase requisition: ordered onto a PO line by a buyer, dismissed by a
- * buyer, or cancelled by its requester. Ordered holds exactly while it points
- * at a PO line (`purchaseRequisition_ordered_check`); deleting that line moves
- * it back to Open (`reopenOrderedPurchaseRequisitions`).
+ * A purchase requisition: ordered onto a PO line by a buyer, received when
+ * that line is, dismissed by a buyer, or cancelled by its requester. Ordered
+ * holds only while it points at a PO line (`purchaseRequisition_ordered_check`);
+ * deleting that line moves it back to Open (`releasePurchaseRequisitions`).
+ * Receiving follows the line both ways (`syncReceivedPurchaseRequisitions`):
+ * a voided receipt moves it back to Ordered.
  */
 export const purchaseRequisitionStatus = /* @__PURE__ */ defineMachine<
   PurchaseRequisitionStatus,
@@ -21,11 +23,12 @@ export const purchaseRequisitionStatus = /* @__PURE__ */ defineMachine<
   table: "purchaseRequisition",
   column: "status",
   noun: "purchase requisition",
-  states: ["Open", "Ordered", "Dismissed", "Cancelled"],
+  states: ["Open", "Ordered", "Received", "Dismissed", "Cancelled"],
   initial: ["Open"],
   moves: {
     Open: ["Ordered", "Dismissed", "Cancelled"],
-    Ordered: ["Open"],
+    Ordered: ["Open", "Received"],
+    Received: ["Ordered"],
     Dismissed: [],
     Cancelled: []
   },

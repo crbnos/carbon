@@ -2415,6 +2415,9 @@ msgstr "A purchase order's type changes"
 msgid "A purchase requisition is ordered"
 msgstr "A purchase requisition is ordered"
 
+msgid "A purchase requisition is received"
+msgstr "A purchase requisition is received"
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 

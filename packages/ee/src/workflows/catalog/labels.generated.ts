@@ -756,6 +756,7 @@ export const WORKFLOW_LABELS: Record<string, MessageDescriptor> = {
   "purchaseOrder.total": msg`Total`,
   "purchaseOrder.update": msg`Update a purchase order`,
   "purchasing.requisitionOrdered": msg`A purchase requisition is ordered`,
+  "purchasing.requisitionReceived": msg`A purchase requisition is received`,
   "quote.assignee.changed": msg`A quote's assignee changes`,
   "quote.completedDate.changed": msg`A quote's completed date changes`,
   "quote.created": msg`A quote is created`,

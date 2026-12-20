@@ -102,6 +102,7 @@ import {
   splitTakeByBin
 } from "@carbon/database/picked-consumption";
 import { EPSILON, equals, round } from "@carbon/database/precision";
+import { syncReceivedPurchaseRequisitions } from "@carbon/database/purchase-requisition";
 import {
   lockHeldUnits,
   setInspectionRelease,
@@ -17747,6 +17748,12 @@ export async function postReceipt(
               data
             }))
           );
+          await syncReceivedPurchaseRequisitions(trx, {
+            companyId,
+            userId,
+            at: datetime.timestamp(),
+            purchaseOrderLineIds: Object.keys(purchaseOrderLineUpdatesVoid)
+          });
           await restateOutsideOperations(
             trx,
             companyId,
@@ -19063,6 +19070,8 @@ export async function postReceipt(
           (line) => line.id in purchaseOrderLineUpdates
         );
         const orderLinesRead = purchaseOrderLines.data;
+        let requisitionsReceived: { id: string; purchaseOrderId: string }[] =
+          [];
         await db.transaction().execute(async (trx) => {
           await lockPostable(trx, "receipt", receiptId, companyId);
           await refuseLostReceiptClaim(trx, companyId, receiptId, claim);
@@ -19399,6 +19408,12 @@ export async function postReceipt(
               data
             }))
           );
+          requisitionsReceived = await syncReceivedPurchaseRequisitions(trx, {
+            companyId,
+            userId,
+            at: datetime.timestamp(),
+            purchaseOrderLineIds: Object.keys(purchaseOrderLineUpdates)
+          });
 
           const purchaseOrderLines = await trx
             .selectFrom("purchaseOrderLine")
@@ -19778,6 +19793,21 @@ export async function postReceipt(
             }
           }
         });
+        // After the commit, keyed by the receipt: a retried post dedupes.
+        await Promise.all(
+          requisitionsReceived.map((requisition) =>
+            raiseMoment("purchasing.requisitionReceived", {
+              outputs: {
+                purchaseRequisition: { id: requisition.id },
+                purchaseOrder: { id: requisition.purchaseOrderId },
+                receivedBy: { id: userId }
+              },
+              companyId,
+              actorId: userId,
+              momentId: `requisition-received:${requisition.id}:${receiptId}`
+            })
+          )
+        );
         break;
       }
       case "Sales Return Order": {
