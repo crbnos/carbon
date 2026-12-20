@@ -12,6 +12,8 @@ export type ErrorAction = {
   label: string;
   to?: string;
   onClick?: () => void;
+  /** Posts to this route as a full page load (sign out). */
+  formAction?: string;
   variant?: "solid" | "ghost";
 };
 
@@ -99,6 +101,7 @@ export function ErrorScreen({
               key={action.label}
               to={action.to}
               onClick={action.onClick}
+              formAction={action.formAction}
               variant={action.variant}
             >
               {action.label}
