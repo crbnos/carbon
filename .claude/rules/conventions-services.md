@@ -14,14 +14,14 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 
 - Put MES services flat in `apps/mes/app/services/{name}.service.ts`, and MES server-only helpers in `{name}.server.ts` beside them. MES has no `modules/` tree.
 - In `run`, return the value or a refusal from `@carbon/errors`. Callers get a `Result`, never a throw.
-- Give `permission` each page the function needs and the lowest level there: `{ "inventory.receipts": "Edit" }`. The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
+- Give `permission` each page the function needs and the lowest level there, named through `Permissions` (`Permissions.Inventory.Receipts.Edit`); several pages are a spread (`{ ...Permissions.Sales.Returns.Edit, ...Permissions.Quality.Issues.Create }`). Never write the literal (`gate-via-permissions`). The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
 - Check an id that only `run` can name (one inside a list of objects) with `ctx.check(rule, input)`.
 - In a write gated on `"employee"`, or gated narrower than its writes need, also return the refusal of `refuseKeyWithout(ctx, required)` so a read-only API key cannot write.
 - Refuse on a gate the data decides (a contract's posting mode in `confirmContract`, reopening a completed transfer in `setStockTransferStatus`) with `ctx.lacks(gate)`: it gives the `ForbiddenError` that names the pages the caller needs, or null; return it. Never hand-write a forbidden after `ctx.can`. Keep `ctx.can(required)` for a decision that is not a refusal.
 - Gate an action on the page it is done on. Creating a record another page owns needs that page too (`ctx.lacks`, or both pages in the gate). A side effect another page owns (a journal, the inventory ledger, a posting) is written as the system once the gate passed.
-- Export a gate that a button and a function share once, as a literal in `{module}.models.ts` (`returnLineEscalateGate`), so the MCP manifest can read it.
+- Export a gate that a button and a function share once, in `{module}.models.ts`, as an alias of its `Permissions` entries (`returnLineEscalateGate`).
 - Before an RLS-bypassing write keyed on an id the caller sent, call `refuseUnlessOwned(ctx, table, match)`.
 - Scope every `ctx.asSystem.supabase` or `ctx.asSystem.pg` query by `ctx.company.id`. Neither applies RLS.
 - Write `ctx.auditUserId` to `createdBy` and `updatedBy`. Pass `ctx.company.id` and `ctx.auditUserId` to building blocks, never values from the input.

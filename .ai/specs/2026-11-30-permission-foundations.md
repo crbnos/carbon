@@ -841,6 +841,8 @@ Decided while writing the implementation plan and in review, in autonomous mode.
 - [x] Is the intercompany source company an input (review fix D)? — **Autonomous:** no. The function books in `ctx.company.id` and ignores a sent `sourceCompanyId`. It refuses the current company as the target and the same account on both lines. — The field could only ever hold one value. This changes the published MCP and HTTP input.
 - [x] How does a refused link to a document (a `file+` PDF) answer (review fix D)? — **Autonomous:** with a plain-text 403 whose body is the `needsAccess` sentence. — A thrown `data()` in a resource route reached the browser as raw JSON.
 
+- [x] How is a gate written (user decision, 2026-12-21)? — **User decision:** through one namespace, `Permissions.<Module>.<Page>.<Level>` from `@carbon/database/access`, never as a literal. The tree is built from `PAGES` when the module loads and typed by a mapped type over the registry, so a new page is an entry and a level above a page's `maxLevel` is a type error. Several pages, all held, are a spread. The about 40 named gates stay as aliases of their entries. `@carbon/api`'s `type Permissions` is now `Permission`. The MCP generator reads an entry through the type checker, and `gate-via-permissions` refuses a new literal. — The same page and level was written about 4,900 times in 1,600 files.
+
 ## Changelog
 
 - 2026-11-30: Created from the foundation plan, its review and four research files. Nine product decisions answered by the user. Four points decided while writing from the code: no accounting write in `updateProductionQuantity`, the composite FK prerequisite, the lock helper's package, and the MES shell opt-ins and ungated suggestions.
@@ -860,3 +862,4 @@ Decided while writing the implementation plan and in review, in autonomous mode.
 - 2026-12-21: `@carbon/errors` holds the service errors: `ForbiddenError`, `NotFoundError`, `ConflictError`, `ValidationError` and the others. The access-write guards throw them.
 - 2026-12-21: End shift and idle stop gate as a timer End and write with the operator's client. The pinned operator is re-checked on every request, pin-in and pin-out included. The MES timesheet post still runs as the system (open item).
 - 2026-12-21: Decisions D1 (`"employeeType"` UPDATE refused to the API roles), D2 (the role guard on `search_company_index`) and D3 (three kept changes). The migration list names the 13 migrations of the branch. Deleted the tests that re-ran one-off migrations. Status: Implemented.
+- 2026-12-21: Every gate is named through `Permissions` (about 4,900 literals rewritten); `gate-via-permissions` refuses a new literal. `@carbon/api`'s `type Permissions` is `Permission`.

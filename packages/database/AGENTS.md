@@ -34,7 +34,7 @@ cd packages/database && pnpm exec vitest list src/access
 - PostgREST-shaped reads and writes over Kysely: `selectRows` (`src/rows.ts`).
 - A failed query from either client is a `DatabaseError`; `classify` gives its `kind` and `reason`, the one place a SQLSTATE is read (`src/database-error.ts`). From anything a caller holds: `describeCause` (`src/error-reason.ts`).
 - A PostgREST query whose `await` gives a `Result`: `database(client)` (`src/postgrest/`).
-- May this caller do this: `admits`, then `holdsGate` and `levelOf` (`src/access/resolve.ts`).
+- A gate: `Permissions` (`src/access/permissions.ts`). May this caller do this: `admits`, then `holdsGate`, `levelOf`.
 - The pages a refused caller needs, and their sentence: `refusalReason`, `needsAccessText` (`src/access/needs-access.ts`).
 - A table's policies: its rule in `src/authz/manifest.ts`.
 - What fires on a table: its entry in `src/event-system/attachments.ts`.
@@ -43,14 +43,14 @@ cd packages/database && pnpm exec vitest list src/access
 
 ## Domain terms
 
-- Generated — `src/types.ts` and `src/constants.ts`, written by `pnpm run generate:types`, which `pnpm db:migrate` also runs.
+- Generated — `src/types.ts` and `src/constants.ts`, by `pnpm run generate:types` (`pnpm db:migrate` runs it).
 - Managed SQL — SQL whose source is a file here, not a migration: the policies (`src/authz/manifest.ts`), the RLS helpers (`src/authz/helpers/`), the event-system functions (`src/event-system/functions/`), and the triggers (`src/event-system/attachments.ts`, bodies in `src/event-system/handlers/`). `pnpm db:migrate` syncs them locally. `pnpm --filter @carbon/database authz migration <name>` writes the migration that ships them; `authz check` reports drift.
 - Client-safe — a subpath with no `pg` import, safe in a browser bundle (`./postgrest`, `./database-error` and `./error-reason` are). The server half of a pair has a different name: `./access` and `./access-write`, `./account-import` and `./account-import-reads`, `./accounting-cutover` and `./accounting-cutover-reads`, `./inspection-verdict` and `./quality`, `./sequence-tokens` and `./sequence`.
 - SQL twin — a rule written once in TypeScript and once in SQL. Change both: `levelOf` and `util.access_level` (both pass `src/access/cases.json`), `interpolateSequenceDate` and `interpolate_sequence_date`, `planStripedUntrackedDraw` and `backflush_job_materials`.
 - Page — the unit of permission. The registry is one file per module in `src/access/pages/`. A table belongs to a page, and RLS reads the same registry.
 - Private read — a table in its page's `privateReads`: RLS reads it there alone (`isPrivateRead`). `exactReads` (Journal Entries) and a `tableReadGate` are exact in service functions only.
 - Work center occupancy — `workCenterOccupancy`, one row per open Machine event on a work center, an operator's or the sensor's. Busy is derived from it, never stored.
-- Realtime table — a table whose attachments entry lists `broadcast_table_changes`. `REALTIME_TABLES` is derived from it.
+- Realtime table — a table whose attachments entry lists `broadcast_table_changes` (`REALTIME_TABLES`).
 - Business date — today in the company's or the location's time zone: `getCompanyTimeZone` in TypeScript, `company_today` and `location_today` in SQL. `CURRENT_DATE` is the UTC date.
 - Tables outside the convention — `scriptRun` has no `companyId`: it is the per-database ledger of one-off scripts. `notificationPreference`, `userModulePreference` and `pushSubscription` belong to one user: a single-column key, no `createdBy`, policy `owner("userId")`.
 - `fetchAll` and `fetchAllRecords` — both page a query factory. `fetchAll` (`./fetch-all`) is serial; `fetchAllRecords` (root) is concurrent. An id list that grows with the data goes through `fetchAllByIds`.

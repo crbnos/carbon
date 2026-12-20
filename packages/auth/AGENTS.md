@@ -33,7 +33,7 @@ cd packages/auth && pnpm exec vitest list
 
 ## Domain terms
 
-- Gate — pages and levels: `{ "inventory.receipts": "Edit" }`. Two entries need both; `anyOf` passes on any one. `{}` asks only for membership. No gate names a module.
+- Gate — pages and levels, named through `Permissions` (`@carbon/database/access`): `Permissions.Inventory.Receipts.Edit` is `{ "inventory.receipts": "Edit" }`; spread entries for several pages. Two entries need both; `anyOf` passes on any one. `{}` asks only for membership. No gate names a module.
 - Member — a user whose role in the company is employee, or an API key holding some grant there. A key with no grants is admitted nowhere.
 - Portal account — a customer or supplier user. A member of the company with a few permissions, but no route of the apps is theirs.
 - `allowPortalAccounts` — admits any signed-in user whatever their role. Only for a route that acts on the user's own identity (onboarding, company switch), never one that returns company data.
