@@ -206,7 +206,7 @@
       "functions": [
         "lockActiveAdmins",
         "lockAdminsIfChanged",
-        "refuseLastAdmin"
+        "lastAdminBlock"
       ],
       "tests": ["tests/integration/users/last-admin-concurrency.ee.test.ts"]
     },
@@ -241,7 +241,7 @@
     },
     {
       "file": "packages/auth/src/services/users.server.ts",
-      "functions": ["deactivateEmployee"],
+      "functions": ["deactivateAs"],
       "tests": ["tests/integration/users/last-admin-concurrency.ee.test.ts"]
     },
     {

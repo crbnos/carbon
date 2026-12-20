@@ -3,12 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { withoutCompany } from "./user-permission-keys";
+import { removeCompanyFromKeys } from "./user-permission-keys";
 
-describe("withoutCompany", () => {
+describe("removeCompanyFromKeys", () => {
   it("takes only the deactivating company off every key", () => {
     expect(
-      withoutCompany(
+      removeCompanyFromKeys(
         { parts_view: ["cmp_1", "cmp_2"], sales_view: ["cmp_1"] },
         "cmp_1"
       )

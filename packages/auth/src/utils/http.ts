@@ -59,10 +59,6 @@ export function staysOnForm(request: Request): boolean {
   return page !== null && routePath(page) === routePath(new URL(request.url));
 }
 
-export function isGet(request: Request) {
-  return request.method.toLowerCase() === "get";
-}
-
 export function isPost(request: Request) {
   return request.method.toLowerCase() === "post";
 }

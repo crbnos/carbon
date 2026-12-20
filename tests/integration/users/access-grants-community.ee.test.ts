@@ -30,18 +30,12 @@ test("without the Permissions plan a person moves type keeping their grants, and
       )
       .execute();
     await insertMembers(trx, company.companyId, [
-      { id: person, employeeTypeId: from! }
+      {
+        id: person,
+        employeeTypeId: from!,
+        grants: [{ module: "Sales", level: "View" }]
+      }
     ]);
-    await trx
-      .insertInto("permission")
-      .values({
-        companyId: company.companyId,
-        userId: person,
-        module: "Sales",
-        level: "View",
-        createdBy: USER
-      })
-      .execute();
   });
   const write = (
     change: Parameters<typeof writeAccessGrants>[1]["change"],
@@ -102,21 +96,15 @@ test("without the Permissions plan a person's settings can be taken away, never 
       .values({ id: role, name: role, companyId: company.companyId })
       .execute();
     await insertMembers(trx, company.companyId, [
-      { id: person, employeeTypeId: role }
+      {
+        id: person,
+        employeeTypeId: role,
+        grants: [
+          { module: "Purchasing", level: "Edit" },
+          { module: "Sales", level: "View" }
+        ]
+      }
     ]);
-    await trx
-      .insertInto("permission")
-      .values(
-        (["Purchasing", "Sales"] as const).map((module) => ({
-          companyId: company.companyId,
-          userId: person,
-          module,
-          level:
-            module === "Purchasing" ? ("Edit" as const) : ("View" as const),
-          createdBy: USER
-        }))
-      )
-      .execute();
   });
   const write = (
     change: Parameters<typeof writeAccessGrants>[1]["change"],

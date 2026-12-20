@@ -97,7 +97,11 @@ const deactivate = async (
   ids: Ids,
   userId: string
 ): Promise<Outcome> => {
-  const result = await deactivateEmployee(db, userId, ids.company, ids.a);
+  const result = await deactivateEmployee(db, {
+    userId,
+    companyId: ids.company,
+    actorId: ids.a
+  });
   return {
     committed: result.isOk(),
     message: result.isErr() ? result.error.message : null
@@ -156,7 +160,11 @@ describe("the last active Admin", () => {
       message: null
     });
 
-    const result = await deactivateUser(client, db, ids.a, ids.company, ids.a);
+    const result = await deactivateUser(db, {
+      userId: ids.a,
+      companyId: ids.company,
+      actorId: ids.a
+    });
 
     expect(result).toBeRefused({
       category: "forbidden",

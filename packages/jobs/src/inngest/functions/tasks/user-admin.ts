@@ -102,14 +102,12 @@ export const userAdminFunction = inngest.createFunction(
                 "The invite was sent again or accepted after the revoke: nothing deactivated"
             };
           }
-          const deactivated = await deactivateUser(
-            serviceRole,
-            getJobDatabaseClient(),
-            payload.id,
-            payload.companyId,
-            payload.actorId,
-            payload.ip
-          );
+          const deactivated = await deactivateUser(getJobDatabaseClient(), {
+            userId: payload.id,
+            companyId: payload.companyId,
+            actorId: payload.actorId,
+            ip: payload.ip
+          });
           if (deactivated.isErr()) {
             const { error } = deactivated;
             // The last active Admin stays: a refusal, not a failure to retry.

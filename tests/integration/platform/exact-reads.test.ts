@@ -5,7 +5,7 @@
 // Exact pages (`exactReads` on Journal Entries, `privateReads` on Timecards) check that page
 // only: View on another page of the module reads no journal lines or time cards.
 import { claimsFor } from "@carbon/database/access";
-import { insertCompany } from "@tests/helpers/company";
+import { insertCompany, insertMembers } from "@tests/helpers/company";
 import { type Db, testId, withoutTriggers } from "@tests/helpers/database";
 import { needsAccess } from "@tests/helpers/page-claims";
 import { expect, test } from "@tests/helpers/test";
@@ -24,28 +24,23 @@ async function withGrants(db: Db, grants: readonly Grant[]) {
   const groupId = `${prefix}-group`;
   const userId = `${prefix}-user`;
   await withoutTriggers(db, async (trx) => {
-    await trx
-      .insertInto("user")
-      .values({ id: userId, email: `${prefix}@example.com` })
-      .execute();
     await insertCompany(trx, { prefix, companyId, groupId });
     await trx
-      .insertInto("userToCompany")
-      .values({ userId, companyId, role: "employee" })
+      .insertInto("employeeType")
+      .values({ id: userId, name: prefix, companyId })
       .execute();
+    await insertMembers(trx, companyId, [
+      {
+        id: userId,
+        employeeTypeId: userId,
+        grants: grants.map(([module, page]) => ({
+          module,
+          page,
+          level: "View"
+        }))
+      }
+    ]);
   });
-  for (const [module, page] of grants)
-    await db
-      .insertInto("permission")
-      .values({
-        companyId,
-        userId,
-        module,
-        page,
-        level: "View",
-        createdBy: userId
-      } as never)
-      .execute();
   const { rows } = await sql<{ claims: unknown }>`
     SELECT get_claims(${userId}, ${companyId}) AS claims
   `.execute(db);

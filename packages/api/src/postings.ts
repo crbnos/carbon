@@ -580,14 +580,6 @@ export const triggerReworkInput = z.object({
 });
 
 /**
- * Who may trigger rework. Here beside the input, so MES checks the same rule
- * the ERP posting declares.
- */
-export const triggerReworkPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
-
-/**
  * Sends units through one of the job's corrections: the correction's
  * operations (and materials) are added after the triggering operation, scoped
  * to the units, then the unit re-inspects there or continues.
@@ -601,60 +593,6 @@ export const triggerCorrectionInput = z.object({
   trackedEntityIds: z.array(z.string()).optional(),
   inspectionId: z.string().optional()
 });
-
-/**
- * Who may trigger a correction. Here beside the input, so MES checks the same
- * rule the ERP posting declares.
- */
-export const triggerCorrectionPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
-
-/** Who may adjust stock from MES (the `post-inventory-adjustment` gate). */
-export const inventoryAdjustmentPermission = {
-  "inventory.quantities": "Edit"
-} as const satisfies PageGate;
-
-export const jobScrapPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
-
-/** Who may record a completed quantity at an operation. */
-export const jobCompletePermission = {
-  "production.jobs": "Create"
-} as const satisfies PageGate;
-
-/** Who may finish an operation or record a rework quantity. */
-export const jobFinishPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
-
-export const jobStepRecordPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
-
-export const batchRecordPermission = {
-  "production.batches": "Edit"
-} as const satisfies PageGate;
-
-/** The `post-picking` posting itself asks for no page; the MES route checks this. */
-export const pickingPermission = {
-  "inventory.pickingLists": "Edit"
-} as const satisfies PageGate;
-
-/** Who may work a maintenance dispatch: time, parts and new dispatches. */
-export const maintenancePermission = {
-  "resources.dispatches": "Edit"
-} as const satisfies PageGate;
-
-export const serviceJobCreatePermission = {
-  "service.jobs": "Create"
-} as const satisfies PageGate;
-
-/** Who may work a service job: time, parts and findings. */
-export const serviceJobEditPermission = {
-  "service.jobs": "Edit"
-} as const satisfies PageGate;
 
 /**
  * Reject a receipt or manual inspection lot as the ERP's Reject Lot does: the
@@ -1029,8 +967,13 @@ export function isMesPosting(
 }
 
 // --- Posting permissions -----------------------------------------------------
-// Here, not in the ERP, so an MES route names the same rule the ERP posting
-// checks: the ERP's `postingPermissions` lists these very constants.
+// Every MES action's gate, here, not in the ERP, so an MES route names the same
+// rule the ERP posting checks: the ERP's `postingPermissions` spreads
+// `MES_POSTING_PERMISSIONS`.
+
+const productionJobsEdit = {
+  "production.jobs": "Edit"
+} as const satisfies PageGate;
 
 /** Who may issue, consume, complete or convert stock, per `type`. */
 export const issueMaterialPermission = {
@@ -1063,16 +1006,49 @@ export const issueMaterialPermission = {
   }
 } as const satisfies PermissionRule<z.output<typeof issueInput>>;
 
-export const postProductionEventPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
+export const postProductionEventPermission = productionJobsEdit;
+export const recalculateRequirementsPermission = productionJobsEdit;
+export const triggerReworkPermission = productionJobsEdit;
+export const triggerCorrectionPermission = productionJobsEdit;
+/** Who may finish an operation or record a rework quantity. */
+export const jobFinishPermission = productionJobsEdit;
+export const jobStepRecordPermission = productionJobsEdit;
 
-export const recalculateRequirementsPermission = {
-  "production.jobs": "Edit"
+/** Who may record a completed quantity at an operation. */
+export const jobCompletePermission = {
+  "production.jobs": "Create"
 } as const satisfies PageGate;
 
 export const batchOperationPermission = {
   "production.batches": "Edit"
+} as const satisfies PageGate;
+
+export const batchRecordPermission = {
+  "production.batches": "Edit"
+} as const satisfies PageGate;
+
+/** Who may adjust stock from MES (the `post-inventory-adjustment` gate). */
+export const inventoryAdjustmentPermission = {
+  "inventory.quantities": "Edit"
+} as const satisfies PageGate;
+
+/** The `post-picking` posting itself asks for no page; the MES route checks this. */
+export const pickingPermission = {
+  "inventory.pickingLists": "Edit"
+} as const satisfies PageGate;
+
+/** Who may work a maintenance dispatch: time, parts and new dispatches. */
+export const maintenancePermission = {
+  "resources.dispatches": "Edit"
+} as const satisfies PageGate;
+
+export const serviceJobCreatePermission = {
+  "service.jobs": "Create"
+} as const satisfies PageGate;
+
+/** Who may work a service job: time, parts and findings. */
+export const serviceJobEditPermission = {
+  "service.jobs": "Edit"
 } as const satisfies PageGate;
 
 export const rejectInspectionPermission = {
@@ -1084,14 +1060,9 @@ export const timerStartPermission = {
   "production.jobs": "Create"
 } as const satisfies PageGate;
 
-export const timerEndPermission = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
+export const timerEndPermission = productionJobsEdit;
 
-/**
- * The permission of each posting MES calls, and of the timer it runs: an MES
- * route that writes past RLS takes its gate from here (`postingGate`).
- */
+/** The permission of each posting MES calls. */
 export const MES_POSTING_PERMISSIONS = {
   issue: issueMaterialPermission,
   "post-production-event": postProductionEventPermission,
@@ -1102,15 +1073,19 @@ export const MES_POSTING_PERMISSIONS = {
   recalculate: recalculateRequirementsPermission,
   "trigger-rework": triggerReworkPermission,
   "trigger-correction": triggerCorrectionPermission,
-  "reject-inspection": rejectInspectionPermission,
+  "reject-inspection": rejectInspectionPermission
+} as const;
+
+/** An MES route that writes past RLS takes its gate from here (`postingGate`). */
+const MES_GATES = {
+  ...MES_POSTING_PERMISSIONS,
   "operation-timer": {
     by: "action",
     rules: { Start: timerStartPermission, End: timerEndPermission }
   }
 } as const;
 
-type PostingRule =
-  (typeof MES_POSTING_PERMISSIONS)[keyof typeof MES_POSTING_PERMISSIONS];
+type PostingRule = (typeof MES_GATES)[keyof typeof MES_GATES];
 
 /** A keyed rule needs the value it is keyed by (an issue's `type`); a page gate needs nothing. */
 type PostingGateArgs<R> = R extends { rules: infer M }
@@ -1122,11 +1097,11 @@ type PostingGateArgs<R> = R extends { rules: infer M }
  * from the same rule the ERP checks: `postingGate("issue", "convertEntity")`.
  * Pass it to `authorize`, or merge several with `combineGates`.
  */
-export function postingGate<K extends keyof typeof MES_POSTING_PERMISSIONS>(
+export function postingGate<K extends keyof typeof MES_GATES>(
   name: K,
-  ...[value]: PostingGateArgs<(typeof MES_POSTING_PERMISSIONS)[K]>
+  ...[value]: PostingGateArgs<(typeof MES_GATES)[K]>
 ): PageGate {
-  const rule: PostingRule = MES_POSTING_PERMISSIONS[name];
+  const rule: PostingRule = MES_GATES[name];
   const input: Record<string, string> =
     "by" in rule && value !== undefined ? { [rule.by]: value } : {};
   const required = resolvePermissions(rule, input);

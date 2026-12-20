@@ -24,7 +24,7 @@ import {
   writeAccessGrants
 } from "@carbon/ee/permissions.server";
 import { redis } from "@carbon/kv";
-import { insertCompany } from "@tests/helpers/company";
+import { insertCompany, insertMembers } from "@tests/helpers/company";
 import { type Db, testId } from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
@@ -105,7 +105,7 @@ test.beforeAll(async ({ db: connection }) => {
     await trx
       .insertInto("user")
       .values(
-        [ids.user, ids.mover, ids.adminA, ids.adminB, ids.self].map((id) => ({
+        [ids.user, ids.mover].map((id) => ({
           id,
           email: `${id}@carbon.ms`,
           firstName: "Grants",
@@ -146,39 +146,11 @@ test.beforeAll(async ({ db: connection }) => {
       )
       .execute();
     // Active members, as the last-admin lock counts them.
-    await trx
-      .insertInto("employee")
-      .values([
-        {
-          id: ids.adminA,
-          companyId: ids.ours,
-          employeeTypeId: ids.adminType,
-          active: true
-        },
-        {
-          id: ids.adminB,
-          companyId: ids.ours,
-          employeeTypeId: ids.ourType,
-          active: true
-        },
-        {
-          id: ids.self,
-          companyId: ids.ours,
-          employeeTypeId: ids.selfType,
-          active: true
-        }
-      ])
-      .execute();
-    await trx
-      .insertInto("userToCompany")
-      .values(
-        [ids.adminA, ids.adminB, ids.self].map((userId) => ({
-          userId,
-          companyId: ids.ours,
-          role: "employee" as const
-        }))
-      )
-      .execute();
+    await insertMembers(trx, ids.ours, [
+      { id: ids.adminA, employeeTypeId: ids.adminType },
+      { id: ids.adminB, employeeTypeId: ids.ourType },
+      { id: ids.self, employeeTypeId: ids.selfType }
+    ]);
     await trx
       .insertInto("apiKey")
       .values(

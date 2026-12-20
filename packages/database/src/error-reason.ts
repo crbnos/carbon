@@ -15,7 +15,7 @@ import {
   rawReason
 } from "./database-error.ts";
 
-export type { NeedsAccessReason } from "./access/refusal.ts";
+export type { NeedsAccessReason } from "./access/needs-access.ts";
 export {
   type FailureReason,
   type FailureReasonCode,

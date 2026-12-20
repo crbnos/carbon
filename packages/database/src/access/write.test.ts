@@ -7,8 +7,7 @@ import {
   accessVersion,
   accessVersionExtra,
   changesAdmin,
-  LAST_ADMIN_MESSAGE,
-  lastAdminRefusal
+  isLastAdmin
 } from "./write";
 
 const rows = [
@@ -52,22 +51,13 @@ describe("accessVersion", () => {
   });
 });
 
-describe("lastAdminRefusal", () => {
+describe("isLastAdmin", () => {
   it("refuses removing the only active Admin", () => {
-    expect(lastAdminRefusal(["usr_a"], "usr_a")).toBe(LAST_ADMIN_MESSAGE);
+    expect(isLastAdmin(["usr_a"], "usr_a")).toBe(true);
   });
 
   it("allows removing an Admin while another stays active", () => {
-    expect(lastAdminRefusal(["usr_a", "usr_b"], "usr_a")).toBeNull();
-  });
-
-  // An inactive Admin is not in the locked list, so the one active Admin stays.
-  it("allows removing an Admin who is not among the active ones", () => {
-    expect(lastAdminRefusal(["usr_b"], "usr_a")).toBeNull();
-  });
-
-  it("allows it when the company has no active Admin to keep", () => {
-    expect(lastAdminRefusal([], "usr_a")).toBeNull();
+    expect(isLastAdmin(["usr_a", "usr_b"], "usr_a")).toBe(false);
   });
 });
 

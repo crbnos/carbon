@@ -31,7 +31,11 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuChevronRight, LuShieldCheck, LuUndo2 } from "react-icons/lu";
-import { type PageReadNote, pageReadNote } from "~/modules/users/users.utils";
+import {
+  type PageReadNote,
+  pageLabel,
+  pageReadNote
+} from "~/modules/users/users.utils";
 
 /**
  * What the grid edits. `grants`: a role's or a key's own grants. `overrides`:
@@ -76,20 +80,9 @@ type Row = {
   max: Level;
   /** What the database rule lets read the page's records (`pageReadNote`). */
   readNote?: PageReadNote | null;
-  /** Other pages it needs to open, as "Module → Page". */
+  /** Other pages it needs to open, as "Module › Page". */
   needs?: string;
 };
-
-/** "Inventory → Picking Lists" for each page id, joined. */
-function pagesNamed(ids: readonly string[]): string {
-  return ids
-    .map((id) => {
-      const module = MODULES.find((m) => m.id === moduleOf(id));
-      const page = PAGES.find((p) => p.id === id);
-      return `${module?.label ?? moduleOf(id)} → ${page?.label ?? id}`;
-    })
-    .join(", ");
-}
 
 const AccessGrid = ({
   pages = PAGES,
@@ -182,7 +175,9 @@ const AccessGrid = ({
           label: p.label,
           max: p.maxLevel,
           readNote: pageReadNote(p),
-          needs: p.alsoNeeds?.length ? pagesNamed(p.alsoNeeds) : undefined
+          needs: p.alsoNeeds?.length
+            ? p.alsoNeeds.map(pageLabel).join(", ")
+            : undefined
         }));
       return {
         id,

@@ -709,6 +709,12 @@ type Member = {
   email?: string;
   firstName?: string;
   lastName?: string;
+  isConsoleOperator?: boolean;
+  /** The person's own grants in the company. */
+  grants?: Pick<
+    Insertable<KyselyDatabase["permission"]>,
+    "module" | "page" | "level"
+  >[];
 };
 
 /** People of `companyId`, each a user, a member and an employee: inside
@@ -726,8 +732,9 @@ export async function insertMembers(
           id,
           email = `${id}@carbon.ms`,
           firstName = "Test",
-          lastName = "Member"
-        }) => ({ id, email, firstName, lastName })
+          lastName = "Member",
+          isConsoleOperator = false
+        }) => ({ id, email, firstName, lastName, isConsoleOperator })
       )
     )
     .execute();
@@ -752,6 +759,16 @@ export async function insertMembers(
       }))
     )
     .execute();
+  const grants = members.flatMap(({ id, grants = [] }) =>
+    grants.map((grant) => ({
+      ...grant,
+      companyId,
+      userId: id,
+      createdBy: USER
+    }))
+  );
+  if (grants.length > 0)
+    await trx.insertInto("permission").values(grants).execute();
 }
 
 export type Company = Awaited<ReturnType<typeof createCompany>>;

@@ -40,13 +40,29 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       api.users.getEffectiveAccess({ userId: employeeId })
     ]);
 
-  if (employee.error || grants.error || roleGrants.error) {
+  // An invited person is not a member yet, so they hold no access: that
+  // notFound is an answer, every other error is a failed read.
+  const accessError =
+    effectiveAccess.error?.category === "notFound"
+      ? null
+      : effectiveAccess.error;
+  if (
+    employee.error ||
+    employeeTypes.error ||
+    grants.error ||
+    roleGrants.error ||
+    accessError
+  ) {
     throw redirect(
       path.to.employeeAccounts,
       await flash(
         request,
         error(
-          employee.error ?? grants.error ?? roleGrants.error,
+          employee.error ??
+            employeeTypes.error ??
+            grants.error ??
+            roleGrants.error ??
+            accessError,
           "Failed to load employee"
         )
       )
@@ -55,14 +71,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     employee: employee.data,
-    // What the editor shows; a save over a newer change is refused.
-    expectedVersion: grants.data.accessVersion,
-    employeeTypes: (employeeTypes.data ?? []).map((type) => ({
+    employeeTypes: employeeTypes.data.map((type) => ({
       id: type.id,
       name: type.name,
       admin: isAdminType(type, companyId)
     })),
-    grants: grants.data.grants,
+    access: grants.data,
     roleGrants: roleGrants.data,
     effectiveAccess: effectiveAccess.data ?? []
   };
@@ -79,21 +93,15 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function UsersEmployeeRoute() {
-  const {
-    employee,
-    employeeTypes,
-    grants,
-    expectedVersion,
-    roleGrants,
-    effectiveAccess
-  } = useLoaderData<typeof loader>();
+  const { employee, employeeTypes, access, roleGrants, effectiveAccess } =
+    useLoaderData<typeof loader>();
   const { isGated } = usePlanGate({ feature: "PERMISSIONS" });
 
   const initialValues = {
     id: employee?.id || "",
     employeeType: employee?.employeeTypeId ?? "",
-    expectedVersion,
-    grants
+    expectedVersion: access.accessVersion,
+    grants: access.grants
   };
 
   return (

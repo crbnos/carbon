@@ -24,11 +24,12 @@ type Role = "employee" | "customer" | "supplier";
 const seed: typeof write = ({ db }, fn) => withoutTriggers(db, fn);
 
 /** Takes `id` out of `company` as the system. */
-const deactivate = (
-  client: Parameters<typeof deactivateUser>[0],
-  company: Company,
-  id: string
-) => deactivateUser(client, company.db, id, company.companyId, USER);
+const deactivate = (company: Company, id: string) =>
+  deactivateUser(company.db, {
+    userId: id,
+    companyId: company.companyId,
+    actorId: USER
+  });
 
 /** A person with `role` in both companies, each having given them the same. */
 async function member(t: TwoCompanies, role: Role): Promise<string> {
@@ -270,7 +271,6 @@ const TAKEN: Record<Role, Record<string, unknown>> = {
 
 for (const role of ["employee", "customer", "supplier"] as const) {
   test(`deactivating a ${role} takes what our company gave them and nothing of another's`, async ({
-    client,
     companies,
     company,
     otherCompany
@@ -308,7 +308,7 @@ for (const role of ["employee", "customer", "supplier"] as const) {
       portalKeys: ["sales_view", "sales_update"]
     });
 
-    const result = await deactivate(client, company, id);
+    const result = await deactivate(company, id);
 
     expect(result).toBeOk();
     expect(await held(company, id)).toEqual(TAKEN[role]);
@@ -330,7 +330,6 @@ for (const role of ["employee", "customer", "supplier"] as const) {
 // A console PIN signs in as its person. Kept through deactivation, it would
 // come back with a re-invite, however old or widely known it had become.
 test("deactivating an employee removes their console PIN in our company only", async ({
-  client,
   companies,
   company,
   otherCompany
@@ -345,7 +344,7 @@ test("deactivating an employee removes their console PIN in our company only", a
     });
   }
 
-  const result = await deactivate(client, company, id);
+  const result = await deactivate(company, id);
 
   expect(result).toBeOk();
   expect({
@@ -368,21 +367,20 @@ test("deactivating an employee removes their console PIN in our company only", a
 // The create*Account rollbacks call these directly, not `deactivateUser`.
 for (const role of ["employee", "customer", "supplier"] as const) {
   test(`rolling back a ${role} account takes their access and leaves their invite open`, async ({
-    client,
     companies,
     company,
     otherCompany
   }) => {
     const id = await member(companies, role);
-    // An employee's deactivation runs in the caller's Kysely transaction.
-    const result =
-      role === "employee"
-        ? await deactivateEmployee(company.db, id, company.companyId)
-        : await (role === "customer" ? deactivateCustomer : deactivateSupplier)(
-            client,
-            id,
-            company.companyId
-          );
+    const rollback = {
+      employee: deactivateEmployee,
+      customer: deactivateCustomer,
+      supplier: deactivateSupplier
+    }[role];
+    const result = await rollback(company.db, {
+      userId: id,
+      companyId: company.companyId
+    });
     expect(result).toBeOk();
     expect(await held(company, id)).toEqual({
       ...TAKEN[role],
@@ -396,7 +394,6 @@ for (const role of ["employee", "customer", "supplier"] as const) {
 }
 
 test("an invite already revoked keeps the moment it was revoked", async ({
-  client,
   companies,
   company
 }) => {
@@ -415,12 +412,11 @@ test("an invite already revoked keeps the moment it was revoked", async ({
     .where("companyId", "=", company.companyId)
     .execute();
   const before = await invite();
-  await deactivate(client, company, id);
+  await deactivate(company, id);
   expect(await invite()).toEqual(before);
 });
 
 test("a person who never joined is deactivated by their own company's invite only", async ({
-  client,
   companies,
   company
 }) => {
@@ -436,7 +432,7 @@ test("a person who never joined is deactivated by their own company's invite onl
       .execute()
   );
 
-  const result = await deactivate(client, company, id);
+  const result = await deactivate(company, id);
 
   // Another company's invite says nothing about ours.
   expect(result).toBeOk({ message: "User already deactivated" });
@@ -447,7 +443,6 @@ test("a person who never joined is deactivated by their own company's invite onl
 });
 
 test("a person of two companies with no invite is deactivated in the one that asks", async ({
-  client,
   companies,
   company,
   otherCompany
@@ -458,16 +453,15 @@ test("a person of two companies with no invite is deactivated in the one that as
     .where("email", "=", `${id}@example.com`)
     .execute();
 
-  const result = await deactivate(client, company, id);
+  const result = await deactivate(company, id);
 
   expect(result).toBeOk();
   expect((await held(company, id)).membership).toEqual([]);
   expect((await held(otherCompany, id)).membership).toEqual(["employee"]);
 });
 
-// requirePermissions reads this cache before the database for an hour.
+// authorize reads this cache before the database for an hour.
 test("deactivating an employee clears their cached claims, in every company", async ({
-  client,
   companies,
   company,
   otherCompany
@@ -478,7 +472,10 @@ test("deactivating an employee clears their cached claims, in every company", as
     await redis.hset(getPermissionCacheKey(id), companyId, "{}");
   await redis.hset(getPermissionCacheKey(bystander), company.companyId, "{}");
 
-  const result = await deactivateEmployee(company.db, id, company.companyId);
+  const result = await deactivateEmployee(company.db, {
+    userId: id,
+    companyId: company.companyId
+  });
 
   expect(result).toBeOk();
   expect(await redis.exists(getPermissionCacheKey(id))).toBe(0);

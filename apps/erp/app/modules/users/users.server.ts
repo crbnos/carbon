@@ -52,6 +52,7 @@ import {
   refuseKeyWithout,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
+import { startUsersBulkAction } from "~/utils/table-jobs.server";
 import {
   accessVersionField,
   bulkPermissionEditTypes,
@@ -60,6 +61,7 @@ import {
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
+  deactivateUsersGate,
   employeeAccountCreateGate,
   employeeTypeIdInput,
   grantModule,
@@ -67,6 +69,7 @@ import {
   itarEntityCertificationValidator,
   itarUserCertificationValidator,
   permissionsValidator,
+  resendInvitesGate,
   US_PERSON_ATTESTATION_REQUIRED,
   userFlagValidator
 } from "./users.models";
@@ -340,7 +343,7 @@ export const resendInvites = defineServiceFn({
   input: z.object({
     userIds: z.array(z.string().min(1)).min(1)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: resendInvitesGate,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const userIds = pluckUnique(input.userIds, (id) => id);
@@ -536,7 +539,7 @@ export const deactivateUsers = defineServiceFn({
   input: z.object({
     userIds: z.array(z.string().min(1)).min(1)
   }),
-  permission: { "users.accounts": "Full" },
+  permission: deactivateUsersGate,
   async run(ctx, { userIds }) {
     const companyId = ctx.company.id;
     const { ip } = ctx.origin;
@@ -554,17 +557,12 @@ export const deactivateUsers = defineServiceFn({
     if (outside) return outside;
 
     if (userIds.length === 1) {
-      // The service role: "userPermission" has no UPDATE policy, so under the
-      // caller's client the permission strip matched no rows and the user
-      // kept every grant for this company.
-      const result = await deactivateUser(
-        ctx.asSystem.supabase,
-        ctx.asSystem.pg,
-        userIds[0],
+      const result = await deactivateUser(ctx.asSystem.pg, {
+        userId: userIds[0],
         companyId,
         actorId,
         ip
-      );
+      });
       if (result.isErr()) return result.error;
       return { queued: false, message: result.value.message };
     }
@@ -649,7 +647,7 @@ export const bulkUpdatePermissions = defineServiceFn({
   async run(ctx, { editType, userIds, grants }) {
     const unentitled = await subjectEntitlement(ctx.company.id, "person");
     if (unentitled) return unentitled;
-    return service.startUsersBulkAction(
+    return startUsersBulkAction(
       ctx,
       "users.permissions",
       [...new Set(userIds)],
@@ -687,7 +685,7 @@ export const resetEmployeeTypeOverrides = defineServiceFn({
         message: "Nobody on this employee type has their own settings"
       });
     }
-    return service.startUsersBulkAction(ctx, "users.resetToRole", userIds, {
+    return startUsersBulkAction(ctx, "users.resetToRole", userIds, {
       employeeTypeId,
       ip: ctx.origin.ip
     });

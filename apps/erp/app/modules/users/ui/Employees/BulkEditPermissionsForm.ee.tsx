@@ -3,7 +3,6 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { StoredGrant } from "@carbon/database/access-write";
-import { subjectGates } from "@carbon/ee/permission-grants";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -26,6 +25,7 @@ import {
 import { usePermissions } from "~/hooks";
 import {
   bulkPermissionsAllMatchingValidator,
+  bulkPermissionsGate,
   bulkPermissionsValidator
 } from "~/modules/users/users.models";
 import { path } from "~/utils/path";
@@ -74,7 +74,7 @@ const BulkEditPermissionsBody = ({
   // The overrides to apply. A module left on "No change" is not touched.
   const [grants, setGrants] = useState<StoredGrant[]>([]);
 
-  const canEditPermissions = permissions.has(subjectGates("Edit").person);
+  const canEditPermissions = permissions.has(bulkPermissionsGate);
 
   return (
     <ValidatedForm

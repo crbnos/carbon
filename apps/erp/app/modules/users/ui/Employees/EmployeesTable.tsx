@@ -51,8 +51,11 @@ import {
   RevokeInviteModal
 } from "~/modules/users/ui";
 import {
+  bulkPermissionsGate,
   canBulkActOnUser,
-  nonOperatorPinResetPermission
+  deactivateUsersGate,
+  nonOperatorPinResetPermission,
+  resendInvitesGate
 } from "~/modules/users/users.models";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
@@ -325,7 +328,7 @@ const EmployeesTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               onClick={() => open("permissions", bulkEditDrawer.onOpen)}
               disabled={
-                !permissions.has(subjectGates("Edit").person) ||
+                !permissions.has(bulkPermissionsGate) ||
                 (!allMatching && usersFor("permissions").length === 0)
               }
             >
@@ -337,7 +340,7 @@ const EmployeesTable = memo(
             <DropdownMenuItem
               onClick={() => open("invite", resendInviteModal.onOpen)}
               disabled={
-                !permissions.has({ "users.accounts": "Create" }) ||
+                !permissions.has(resendInvitesGate) ||
                 (!allMatching && usersFor("invite").length === 0)
               }
             >
@@ -349,7 +352,7 @@ const EmployeesTable = memo(
             <DropdownMenuItem
               onClick={() => open("deactivate", deactivateEmployeeModal.onOpen)}
               disabled={
-                !permissions.has({ "users.accounts": "Full" }) ||
+                !permissions.has(deactivateUsersGate) ||
                 (!allMatching && usersFor("deactivate").length === 0)
               }
             >

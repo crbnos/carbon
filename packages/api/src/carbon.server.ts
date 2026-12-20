@@ -31,14 +31,23 @@ export type Api<T> = {
 };
 
 /**
- * Called once at server start: the app's router, and its context for a
- * caller. The app states `api`'s type on `Register` (`@carbon/auth/auth.server`).
+ * Called once at server start: the app's router, its context for a caller,
+ * and `loadersRefuseInPlace` (`ApiRegistration`). The app states `api`'s type
+ * on `Register` (`@carbon/auth/auth.server`).
  */
-export function registerCarbon<R extends object>(setup: {
+export function registerCarbon<R extends object>({
+  router,
+  context,
+  loadersRefuseInPlace
+}: {
   router: R;
   context: (auth: CallerAuth) => ServiceContext;
+  loadersRefuseInPlace?: boolean;
 }) {
-  registerApi((auth) => bindServiceFns(setup.router, setup.context(auth)));
+  registerApi({
+    bind: (auth) => bindServiceFns(router, context(auth)),
+    loadersRefuseInPlace
+  });
 }
 
 // ponytail: a Proxy per namespace read; bind eagerly if a hot path ever shows it.

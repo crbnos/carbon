@@ -222,17 +222,15 @@ export async function lockActiveAdmins(
 export const LAST_ADMIN_MESSAGE =
   "This is the last active Admin. Make someone else an Admin first.";
 
-const ADMIN_TYPE_CHANGED_MESSAGE =
+export const ADMIN_TYPE_CHANGED_MESSAGE =
   "Someone changed this person's employee type at the same time. Reload and try again.";
 
 /** `activeAdmins` is `lockActiveAdmins`'s list, read under its lock. */
-export function lastAdminRefusal(
+export function isLastAdmin(
   activeAdmins: readonly string[],
   userId: string
-): string | null {
-  return activeAdmins.length === 1 && activeAdmins[0] === userId
-    ? LAST_ADMIN_MESSAGE
-    : null;
+): boolean {
+  return activeAdmins.length === 1 && activeAdmins[0] === userId;
 }
 
 /** Whether moving a person from type `from` to `to` (null: removing them) puts them on or takes them off Admin. */
@@ -251,7 +249,7 @@ export type AdminLock = { adminTypeId: string | null; active: string[] | null };
 /**
  * Takes the Admin lock (`lockActiveAdmins`) only when moving `userId` to `to` (null: removing them)
  * changes Admin, read without a lock first so other person writes never wait on it. Call before the
- * person's row lock, then `refuseLastAdmin` with the type read under it.
+ * person's row lock, then `lastAdminBlock` with the type read under it.
  */
 export async function lockAdminsIfChanged(
   tx: KyselyTx,
@@ -278,31 +276,32 @@ export async function lockAdminsIfChanged(
   };
 }
 
+/** Moving `userId` from `from` (read under their row lock) to `to` (null: removing them). */
+export type AdminMove = {
+  userId: string;
+  from: string | null;
+  to: string | null;
+};
+
 /**
- * Why moving `userId` from `from` (read under their row lock) to `to` (null: removing them) is refused:
- * they are the last active Admin, or their type changed since `lockAdminsIfChanged` decided not to lock.
+ * What blocks a move (`AdminMove`): `lastAdmin`, they are the last active Admin
+ * (`LAST_ADMIN_MESSAGE`); `typeChanged`, their type changed since
+ * `lockAdminsIfChanged` decided not to lock (`ADMIN_TYPE_CHANGED_MESSAGE`).
  */
-export async function refuseLastAdmin(
+export async function lastAdminBlock(
   tx: KyselyTx,
   companyId: string,
   admins: AdminLock,
-  {
-    userId,
-    from,
-    to
-  }: { userId: string; from: string | null; to: string | null }
-): Promise<{ code: "forbidden" | "conflict"; message: string } | null> {
+  { userId, from, to }: AdminMove
+): Promise<"lastAdmin" | "typeChanged" | null> {
   if (!changesAdmin(admins.adminTypeId, from, to)) return null;
-  if (!admins.active) {
-    return { code: "conflict", message: ADMIN_TYPE_CHANGED_MESSAGE };
-  }
+  if (!admins.active) return "typeChanged";
   if (from !== admins.adminTypeId) return null;
   // Moved onto Admin after the lock: the other Admin rows are already ours, so locking again cannot deadlock.
   const active = admins.active.includes(userId)
     ? admins.active
     : await lockActiveAdmins(tx, companyId);
-  const refusal = lastAdminRefusal(active, userId);
-  return refusal ? { code: "forbidden", message: refusal } : null;
+  return isLastAdmin(active, userId) ? "lastAdmin" : null;
 }
 
 /** What `accessVersion` counts beside the grants: a person's employee type, a role's name, nothing for a key. */

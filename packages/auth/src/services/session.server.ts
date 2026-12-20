@@ -28,7 +28,7 @@ import {
 import { isCrossSiteNavigation } from "../lib/security";
 import type { AuthSession, Result } from "../types";
 import { authCookieName, getCookieDomain } from "../utils/cookie";
-import { getCurrentPath, isGet, makeRedirectToFromHere } from "../utils/http";
+import { getCurrentPath, makeRedirectToFromHere } from "../utils/http";
 import { path } from "../utils/path";
 import {
   logAuthEvent,
@@ -565,7 +565,7 @@ export async function refreshAuthSession(
     });
   }
 
-  if (isGet(request)) {
+  if (request.method === "GET") {
     const sessionCookie = await setAuthSession(request, {
       authSession: refreshedAuthSession
     });

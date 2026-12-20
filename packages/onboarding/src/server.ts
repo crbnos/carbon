@@ -5,7 +5,7 @@
 // Server-only DB helpers for the Implementation Hub. Each takes the supabase
 // client as its first arg and returns the raw { data, error } (does not throw),
 // matching Carbon's service convention. The enrollment + structural writes are
-// authorized at the route (isInternal / requirePermissions); RLS is the backstop.
+// authorized at the route (isInternal / authorize); RLS is the backstop.
 import type { Database, Json } from "@carbon/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_EXCLUSIONS, TEMPLATE_KEY, TEMPLATE_VERSION } from "./content";

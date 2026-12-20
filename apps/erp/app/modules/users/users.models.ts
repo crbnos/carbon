@@ -116,7 +116,19 @@ export const modulePreferencesValidator = z.object({
 });
 
 /** Who runs the Employees bulk permission edits ("Edit permissions", "Reset to role"). */
-export const bulkPermissionsGate = { "users.accounts": "Edit" } as const;
+export const bulkPermissionsGate = {
+  "users.accounts": "Edit"
+} as const satisfies PageGate;
+
+/** Who resends invites (`resendInvites`, the Employees "Send invites" bulk action). */
+export const resendInvitesGate = {
+  "users.accounts": "Create"
+} as const satisfies PageGate;
+
+/** Who deactivates users (`deactivateUsers`, the Employees "Deactivate users" bulk action). */
+export const deactivateUsersGate = {
+  "users.accounts": "Full"
+} as const satisfies PageGate;
 
 /** `add` only grants; `update` also takes away what the form leaves unticked. */
 export const bulkPermissionEditTypes = ["add", "update"] as const;

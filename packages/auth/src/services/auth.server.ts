@@ -374,18 +374,8 @@ export async function authorizeApiKey(
   };
 }
 
-let loadersRefuseInPlace = false;
-
-/**
- * Called once at server start by an app whose shell shows why a page was
- * refused: a refused GET then answers a 403 on the same URL. Without it, the
- * person is sent home.
- */
-export function refuseLoadersInPlace() {
-  loadersRefuseInPlace = true;
-}
-
-async function requirePermissions(
+/** The caller of `request`, refused unless they hold `gate`. Only `authorize` calls it. */
+async function authenticate(
   request: Request,
   gate: Gate,
   options: GateOptions
@@ -453,7 +443,10 @@ async function requirePermissions(
       refusedTerminalAccount:
         effectiveUserId !== userId && refusedBy === sessionClaims
     });
-    const outcome = refusalOutcome(request, loadersRefuseInPlace);
+    const outcome = refusalOutcome(
+      request,
+      registration?.loadersRefuseInPlace === true
+    );
     switch (outcome.kind) {
       case "in-place-403":
         // Plain text, so a resource route (a PDF link) shows a readable sentence too.
@@ -531,11 +524,22 @@ type RegisteredApi = Register extends { api: infer A } ? A : never;
 /** A caller, with the operations bound to them. */
 export type Authorized<A extends CallerAuth> = A & { api: RegisteredApi };
 
-let bindApi: ((auth: CallerAuth) => unknown) | null = null;
+/** What an app registers at server start (`registerApi`). */
+export type ApiRegistration = {
+  /** How `api` is built for a caller. */
+  bind: (auth: CallerAuth) => unknown;
+  /**
+   * The app's shell shows why a page was refused: a refused GET answers a 403
+   * on the same URL. Otherwise the person is sent home.
+   */
+  loadersRefuseInPlace?: boolean;
+};
 
-/** Called once at server start: how `api` is built for a caller. */
-export function registerApi(bind: (auth: CallerAuth) => unknown) {
-  bindApi = bind;
+let registration: ApiRegistration | null = null;
+
+/** Called once at server start. */
+export function registerApi(app: ApiRegistration) {
+  registration = app;
 }
 
 /** `authorize` for a caller another gate authenticated: the Onshape panel's bearer token (`authorizePanel`). */
@@ -561,18 +565,16 @@ export async function authorize(
   options: GateOptions = {}
 ): Promise<Authorized<CallerAuth>> {
   const auth =
-    from instanceof Request
-      ? await requirePermissions(from, gate, options)
-      : from;
+    from instanceof Request ? await authenticate(from, gate, options) : from;
   let api: unknown;
   // Bound on first read: most loaders never call a service function.
   return Object.defineProperty({ ...auth }, "api", {
     enumerable: true,
     get() {
-      if (!bindApi) {
+      if (!registration) {
         throw new Error("authorize(): the app has not called registerApi");
       }
-      api ??= bindApi(auth);
+      api ??= registration.bind(auth);
       return api;
     }
   }) as Authorized<CallerAuth>;

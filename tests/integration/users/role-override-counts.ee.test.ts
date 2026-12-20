@@ -2,6 +2,8 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+// @vitest-environment-options {"CARBON_EDITION":"enterprise"}
+
 // The bulk "Reset all to role" job reads the actor's claims as the actor, so this file
 // gets real tokens from the vitest config (`AS_A_USER`).
 import { replaceGrants } from "@carbon/database/access-write";
@@ -139,6 +141,45 @@ test("counts the active members with their own settings, and resets them to the 
   expect(await ownSettings(db, ids.company)).toEqual(
     [ids.gone, ids.moved].sort().map((userId) => ({ userId }))
   );
+});
+
+// The notification of a bulk run lists its counts and names whom it refused; a person who
+// would take away their own Edit on Accounts is one of them.
+test("a bulk edit that lowers the actor's own Accounts access skips the actor with the reason and edits the others", async ({
+  db
+}) => {
+  const ids = await roleWithOverrides(db);
+
+  const result = await tableJobHandlers.runBulkAction(
+    {
+      key: "users.permissions",
+      params: {
+        grants: [{ module: "Users", page: "users.accounts", level: "View" }],
+        addOnly: false
+      }
+    },
+    [ids.a, ids.b, ids.actor],
+    { companyId: ids.company, userId: ids.actor }
+  );
+  expect(result).toEqual({
+    done: 2,
+    skipped: 1,
+    failed: 0,
+    problems: [
+      "Override 0: This change removes your own access to manage users."
+    ],
+    problemCount: 1
+  });
+  expect(
+    await db
+      .selectFrom("permission")
+      .select("userId")
+      .where("companyId", "=", ids.company)
+      .where("page", "=", "users.accounts")
+      .where("userId", "is not", null)
+      .orderBy("userId")
+      .execute()
+  ).toEqual([ids.a, ids.b].sort().map((userId) => ({ userId })));
 });
 
 // Each step re-reads the actor's claims, so one who lost Accounts Edit mid-run resets no one after.

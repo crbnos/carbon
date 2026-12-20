@@ -10,30 +10,22 @@
 // runs as the system.
 
 import {
-  batchOperationPermission,
   batchOperationsInput,
   createInput,
-  inventoryAdjustmentPermission,
+  MES_POSTING_PERMISSIONS,
   issueInput,
-  issueMaterialPermission,
-  maintenancePermission,
   ownTimeRule,
   postInventoryAdjustmentInput,
   postMaintenanceEventInput,
   postPickingInput,
   postProductionEventInput,
-  postProductionEventPermission,
   postServiceJobInput,
   postTimesheetInput,
   recalculateInput,
-  recalculateRequirementsPermission,
   saveTimesheetEntryInput,
-  serviceJobEditPermission,
   submitTimesheetWeekInput,
   triggerCorrectionInput,
-  triggerCorrectionPermission,
-  triggerReworkInput,
-  triggerReworkPermission
+  triggerReworkInput
 } from "@carbon/api/postings";
 import type { Postings } from "@carbon/api/postings.server";
 import * as accounting from "./accounting/accounting.service";
@@ -50,10 +42,12 @@ import * as shared from "./shared/shared.service";
 import { invokePosting } from "./shared/shared.service";
 
 /**
- * The permission each posting checks a caller's client against. Checked by
+ * The permission each posting checks a caller's client against; one MES calls
+ * is the very rule MES gates its route with. Checked by
  * `apps/erp/app/modules/shared/shared.posting-permissions.test.ts`.
  */
 export const postingPermissions = {
+  ...MES_POSTING_PERMISSIONS,
   "post-sales-invoice": invoicing.postSalesInvoicePermission,
   "post-purchase-invoice": invoicing.postPurchaseInvoicePermission,
   "post-receipt": inventory.postReceiptPermission,
@@ -72,18 +66,8 @@ export const postingPermissions = {
   "propose-revenue-recognition-run":
     accounting.proposeRevenueRecognitionRunPermission,
   "post-project-burden": projects.postProjectBurdenPermission,
-  issue: issueMaterialPermission,
   "post-picking": inventory.postPickingPermission,
-  "post-production-event": postProductionEventPermission,
-  "post-maintenance-event": maintenancePermission,
-  "post-service-job": serviceJobEditPermission,
-  "post-inventory-adjustment": inventoryAdjustmentPermission,
   create: shared.createDocumentPermission,
-  "batch-operations": batchOperationPermission,
-  recalculate: recalculateRequirementsPermission,
-  "trigger-rework": triggerReworkPermission,
-  "trigger-correction": triggerCorrectionPermission,
-  "reject-inspection": quality.rejectInspection.permission,
   // Your own time needs company membership, as the ERP's My Time has it.
   "save-timesheet-entry": ownTimeRule(projects.saveTimesheetEntryPermission),
   "submit-timesheet-week": ownTimeRule(projects.submitTimesheetWeekPermission),

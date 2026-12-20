@@ -7,7 +7,6 @@
 
 import { type Api, registerCarbon } from "@carbon/api/carbon.server";
 import { registerPostings } from "@carbon/api/postings.server";
-import { refuseLoadersInPlace } from "@carbon/auth/auth.server";
 import { postings } from "./postings.server";
 import { type Router, router } from "./router.server";
 import { serviceContext } from "./service-context.server";
@@ -18,7 +17,10 @@ declare module "@carbon/auth/auth.server" {
   }
 }
 
-registerCarbon({ router, context: serviceContext });
+registerCarbon({
+  router,
+  context: serviceContext,
+  // A refused page link answers 403 in place; the shell's boundary shows why.
+  loadersRefuseInPlace: true
+});
 registerPostings(postings);
-// A refused page link answers 403 in place; the shell's boundary shows why.
-refuseLoadersInPlace();

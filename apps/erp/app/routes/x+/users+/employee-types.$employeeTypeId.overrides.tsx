@@ -27,7 +27,7 @@ import { Link, useLoaderData } from "react-router";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "users.employeeTypes": "View" });
+  const { api } = await authorize(request);
 
   const { employeeTypeId } = params;
   if (!employeeTypeId) throw notFound("employeeTypeId not found");

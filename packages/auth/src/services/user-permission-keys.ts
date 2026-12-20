@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /** The user's `userPermission` key map with `companyId` taken off every key. */
-export function withoutCompany(
+export function removeCompanyFromKeys(
   permissions: Record<string, string[]>,
   companyId: string
 ): Record<string, string[]> {

@@ -2,7 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { MODULES, PAGES } from "@carbon/database/access";
+import { MODULES } from "@carbon/database/access";
 import type { StoredGrant } from "@carbon/database/access-write";
 import { subjectGates } from "@carbon/ee/permission-grants";
 import { ValidatedForm } from "@carbon/form";
@@ -29,6 +29,7 @@ import { Hidden, Select, Submit } from "~/components/Form";
 import { UpgradeOverlayUpgradeButton } from "~/components/UpgradeOverlay";
 import { usePermissions } from "~/hooks";
 import { employeeValidator } from "~/modules/users/users.models";
+import { pageLabel } from "~/modules/users/users.utils";
 import { path } from "~/utils/path";
 import AccessGrid from "../components/AccessGrid.ee";
 
@@ -54,11 +55,8 @@ type EmployeePermissionsFormProps = {
 
 /** "Module" for a module row, "Module › Page" for a page row. */
 function grantLabel(grant: StoredGrant) {
-  const module = MODULES.find((m) => m.enum === grant.module);
-  const moduleLabel = module?.label ?? grant.module;
-  if (grant.page === null) return moduleLabel;
-  const page = PAGES.find((p) => p.id === grant.page);
-  return `${moduleLabel} › ${page?.label ?? grant.page}`;
+  if (grant.page !== null) return pageLabel(grant.page);
+  return MODULES.find((m) => m.enum === grant.module)?.label ?? grant.module;
 }
 
 /** A section's title and help, with the one action that clears the person's overrides. */

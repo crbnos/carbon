@@ -44,9 +44,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return {
     apiKey: apiKey.data,
-    grants: grants.data.grants,
-    // What the editor shows; a save over a newer change is refused.
-    expectedVersion: grants.data.accessVersion,
+    access: grants.data,
     canSetRateLimit: SINGLE_TENANT
   };
 }
@@ -69,22 +67,21 @@ export async function action(args: ActionFunctionArgs) {
 
 export default function EditApiKeyRoute() {
   const dialog = useRouteDialog();
-  const { apiKey, grants, expectedVersion, canSetRateLimit } =
-    useLoaderData<typeof loader>();
+  const { apiKey, access, canSetRateLimit } = useLoaderData<typeof loader>();
 
   const initialValues = {
     id: apiKey.id,
     name: apiKey.name,
     expiresAt: apiKey.expiresAt ?? undefined,
     rateLimit: apiKey.rateLimit,
-    expectedVersion
+    expectedVersion: access.accessVersion
   };
 
   return (
     <ApiKeyForm
       key={initialValues.id}
       initialValues={initialValues}
-      existingGrants={grants}
+      existingGrants={access.grants}
       canSetRateLimit={canSetRateLimit}
       open={dialog.open}
       onClose={dialog.close}

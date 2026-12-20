@@ -66,15 +66,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   }
 
   const type = employeeType.data;
-  const rows = grants.data.grants;
   return {
     employeeType: type,
     isAdmin: isAdminType(type, companyId),
-    grants: rows,
-    // What the editor shows; a save over a newer change is refused.
-    expectedVersion: grants.data.accessVersion,
+    access: grants.data,
     overrideCount: overrideCounts.data?.[type.id] ?? 0,
-    convertedGrowth: rows.flatMap((row) => {
+    convertedGrowth: grants.data.grants.flatMap((row) => {
       const gained = actionsGained(row.level, row.convertedFrom);
       const id = row.page ?? moduleId(row.module);
       return id && gained.length > 0 ? [{ id, gained }] : [];
@@ -96,20 +93,14 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function EditEmployeeTypesRoute() {
-  const {
-    employeeType,
-    isAdmin,
-    grants,
-    expectedVersion,
-    overrideCount,
-    convertedGrowth
-  } = useLoaderData<typeof loader>();
+  const { employeeType, isAdmin, access, overrideCount, convertedGrowth } =
+    useLoaderData<typeof loader>();
 
   const initialValues = {
     id: employeeType.id,
     name: employeeType.name,
-    expectedVersion,
-    grants
+    expectedVersion: access.accessVersion,
+    grants: access.grants
   };
 
   return (

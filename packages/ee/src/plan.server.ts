@@ -60,7 +60,7 @@ export async function hasIntegrationEarlyAccess({
 }
 
 // The plan read is `getCompanyPlanId` (`@carbon/auth`): service role, cached, and
-// shared with the API-key plan gate in `requirePermissions`. A failed read
+// shared with the API-key plan gate in `authorize`. A failed read
 // normalizes to the lowest plan, which turns plan-gated ENFORCEMENT (storage/sales
 // rules) off — fail-open. Callers are UI gates and evaluators that should not 500
 // on a transient blip.

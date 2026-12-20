@@ -24,7 +24,10 @@ import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import { Confirm } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
-import { employeeTypeValidator } from "~/modules/users/users.models";
+import {
+  bulkPermissionsGate,
+  employeeTypeValidator
+} from "~/modules/users/users.models";
 import { path } from "~/utils/path";
 import AccessGrid from "../components/AccessGrid.ee";
 import AccessHolders from "./AccessHolders.ee";
@@ -64,8 +67,7 @@ const EmployeeTypeForm = ({
   const overridesPath = initialValues.id
     ? path.to.employeeTypeOverrides(initialValues.id)
     : "";
-  // A reset writes each person's own settings, as the bulk edit does.
-  const canReset = userPermissions.has(subjectGates("Edit").person);
+  const canReset = userPermissions.has(bulkPermissionsGate);
 
   return (
     <Modal

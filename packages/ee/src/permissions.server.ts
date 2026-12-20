@@ -11,7 +11,7 @@ import {
 } from "@carbon/auth/auth-events.server";
 import { bustApiKeyCache } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
-import { clearClaims } from "@carbon/auth/users.server";
+import { clearClaims, lastAdminRefusal } from "@carbon/auth/users.server";
 import type { Database } from "@carbon/database";
 import {
   type AccessSubjectType,
@@ -28,7 +28,6 @@ import {
   type GrantSubject,
   lockAdminsIfChanged,
   readGrants,
-  refuseLastAdmin,
   removeGrant,
   replaceGrants,
   type StoredGrant
@@ -41,23 +40,22 @@ import {
   InternalError,
   isServiceError,
   NotFoundError,
-  refusal,
   type ServiceError,
   ValidationError
 } from "@carbon/errors";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  adminRoleRefusal,
+  keyAboveActorRefusal,
   lockSubjectRow,
+  otherTypeRefusal,
   type ReadAdminTypeId,
-  refuseAdminRole,
-  refuseKeyAboveActor,
-  refuseOtherType,
-  refuseSelfLockout,
-  refuseStaleVersion,
-  refuseUnentitledSet,
   type SubjectRow,
-  selfAccessBefore
+  selfAccessBefore,
+  selfLockoutRefusal,
+  staleVersionRefusal,
+  unentitledSetRefusal
 } from "./access-write-guards.server";
 import {
   bulkEditGrants,
@@ -261,6 +259,18 @@ export async function adminsAmong(
   return new Set(rows.map((row) => row.id));
 }
 
+/** A change only an Admin of the company may make: null when `actor` is one. */
+async function adminOnlyRefusal(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  companyId: string,
+  actor?: Actor
+): Promise<ForbiddenError | null> {
+  return actor?.type === "user" &&
+    (await isCompanyAdmin(db, companyId, actor.userId))
+    ? null
+    : new ForbiddenError({ message: ADMIN_ONLY_MESSAGE });
+}
+
 /**
  * Refuses acting on an Admin of the company (deactivate, revoke, re-invite)
  * unless `actor` is an Admin there or the system, as making one is.
@@ -275,13 +285,7 @@ export async function adminRemovalRefusal(
 ): Promise<ForbiddenError | null> {
   if (actor?.type === "system") return null;
   if (!(await adminsAmong(db, companyId, userIds)).size) return null;
-  if (
-    actor?.type === "user" &&
-    (await isCompanyAdmin(db, companyId, actor.userId))
-  ) {
-    return null;
-  }
-  return new ForbiddenError({ message: ADMIN_ONLY_MESSAGE });
+  return adminOnlyRefusal(db, companyId, actor);
 }
 
 /**
@@ -311,13 +315,7 @@ export async function adminTypeChangeRefusal(
       ? await companyAdminTypeId(db, companyId)
       : knownAdminTypeId;
   if (!adminTypeId || !typeIds.includes(adminTypeId)) return null;
-  if (
-    actor?.type === "user" &&
-    (await isCompanyAdmin(db, companyId, actor.userId))
-  ) {
-    return null;
-  }
-  return new ForbiddenError({ message: ADMIN_ONLY_MESSAGE });
+  return adminOnlyRefusal(db, companyId, actor);
 }
 
 /** What `writeAccessGrants` takes. */
@@ -682,7 +680,7 @@ type Written = {
   members: string[];
 };
 
-/** Every guard throws its refusal, so the type move and the grants roll back together. */
+/** Throws every guard's refusal, so the type move and the grants roll back together. */
 async function writeInTransaction(
   tx: KyselyTx,
   {
@@ -720,12 +718,14 @@ async function writeInTransaction(
   };
 
   const { row, isNew } = await lockSubject(tx, companyId, subject, subjectRow);
-  refuseAdminRole(row);
-  refuseOtherType(row, expectedType);
-
   const before = await readGrants(tx, companyId, subject);
-  refuseStaleVersion(before, row, { subject, expectedVersion });
-  refuseUnentitledSet(unentitledSet, change, before);
+  const refused =
+    adminRoleRefusal(row) ??
+    otherTypeRefusal(row, expectedType) ??
+    staleVersionRefusal(before, row, { subject, expectedVersion }) ??
+    unentitledSetRefusal(unentitledSet, change, before) ??
+    keyAboveActorRefusal({ type, change, actor, companyId, before });
+  if (refused) throw refused;
   if (!isNew) await subjectRow?.(tx);
 
   const self = await selfAccessBefore(tx, {
@@ -751,7 +751,6 @@ async function writeInTransaction(
     });
   }
 
-  refuseKeyAboveActor({ type, change, actor, companyId, before });
   await applyChange(tx, {
     companyId,
     subject,
@@ -763,7 +762,13 @@ async function writeInTransaction(
     shared
   });
 
-  await refuseSelfLockout(tx, companyId, self, readAdminTypeId);
+  const lockedOut = await selfLockoutRefusal(
+    tx,
+    companyId,
+    self,
+    readAdminTypeId
+  );
+  if (lockedOut) throw lockedOut;
 
   const after = await readGrants(tx, companyId, subject);
   const members =
@@ -902,12 +907,12 @@ async function moveEmployee(
     adminTypeId: admins.adminTypeId
   });
   if (adminRefusal) throw adminRefusal;
-  const lastAdmin = await refuseLastAdmin(tx, companyId, admins, {
+  const lastAdmin = await lastAdminRefusal(tx, companyId, admins, {
     userId,
     from,
     to
   });
-  if (lastAdmin) throw refusal(lastAdmin.code, { message: lastAdmin.message });
+  if (lastAdmin) throw lastAdmin;
   await tx
     .updateTable("employee")
     .set({ employeeTypeId: to })

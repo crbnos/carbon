@@ -31,8 +31,8 @@ import {
 } from "./permission-grants";
 import type { AccessChange } from "./permissions.server";
 
-// Every guard throws its refusal inside the write's transaction, so nothing it
-// wrote stays; `writeAccessGrants` returns it.
+// Every guard returns its refusal or null; `writeInTransaction` throws it, so
+// nothing the write did stays, and `writeAccessGrants` returns it.
 
 /** Reads the company's Admin type id, once per write and only when a guard asks. */
 export type ReadAdminTypeId = () => Promise<string | null>;
@@ -89,38 +89,40 @@ const ADMIN_ROLE_READ_ONLY =
   "The Admin role always has full access. Create a new role instead.";
 
 /** The Admin role is read-only: its grants and, through `subjectRow`, its name. */
-export function refuseAdminRole(row: SubjectRow) {
-  if (row.systemType === "Admin") {
-    throw new ForbiddenError({ message: ADMIN_ROLE_READ_ONLY });
-  }
+export function adminRoleRefusal(row: SubjectRow): ForbiddenError | null {
+  return row.systemType === "Admin"
+    ? new ForbiddenError({ message: ADMIN_ROLE_READ_ONLY })
+    : null;
 }
 
 /** A save over a subject that changed since the editor loaded it (`accessVersion`). */
-export function refuseStaleVersion(
+export function staleVersionRefusal(
   before: readonly StoredGrant[],
   row: SubjectRow,
   {
     subject,
     expectedVersion
   }: { subject: GrantSubject; expectedVersion?: string }
-) {
-  if (expectedVersion === undefined) return;
+): ConflictError | null {
+  if (expectedVersion === undefined) return null;
   const extra = accessVersionExtra(subject, row);
-  if (accessVersion(before, extra) !== expectedVersion) {
-    throw new ConflictError({
-      message: "Someone changed this since you opened it. Reload and try again."
-    });
-  }
+  if (accessVersion(before, extra) === expectedVersion) return null;
+  return new ConflictError({
+    message: "Someone changed this since you opened it. Reload and try again."
+  });
 }
 
 export const MOVED_OFF_TYPE_MESSAGE =
   "Moved to another employee type since the change started";
 
 /** A write meant for the people on one role, over a person who moved off it since it was decided. */
-export function refuseOtherType(row: SubjectRow, expectedType?: string) {
-  if (expectedType !== undefined && row.employeeTypeId !== expectedType) {
-    throw new ConflictError({ message: MOVED_OFF_TYPE_MESSAGE });
-  }
+export function otherTypeRefusal(
+  row: SubjectRow,
+  expectedType?: string
+): ConflictError | null {
+  return expectedType !== undefined && row.employeeTypeId !== expectedType
+    ? new ConflictError({ message: MOVED_OFF_TYPE_MESSAGE })
+    : null;
 }
 
 /** Whether a `set` only takes grants away: each row it stores is one the subject holds now, at the same level. */
@@ -143,18 +145,18 @@ function onlyRemoves(
 }
 
 /** On a plan without the feature, a person's `set` may only take grants away. */
-export function refuseUnentitledSet(
+export function unentitledSetRefusal(
   unentitled: EntitlementError | null,
   change: AccessChange,
   before: readonly StoredGrant[]
-) {
-  if (unentitled && "set" in change && !onlyRemoves(change.set, before)) {
-    throw unentitled;
-  }
+): EntitlementError | null {
+  return unentitled && "set" in change && !onlyRemoves(change.set, before)
+    ? unentitled
+    : null;
 }
 
 /** A key write that would give the key more than its writer holds (`keyGrantsAboveActor`). */
-export function refuseKeyAboveActor({
+export function keyAboveActorRefusal({
   type,
   change,
   actor,
@@ -166,19 +168,19 @@ export function refuseKeyAboveActor({
   actor?: Actor;
   companyId: string;
   before: readonly StoredGrant[];
-}) {
-  if (type !== "key" || !("set" in change) || !actor) return;
-  if (actor.type === "system") return;
+}): ForbiddenError | null {
+  if (type !== "key" || !("set" in change) || !actor) return null;
+  if (actor.type === "system") return null;
   const above = keyGrantsAboveActor({
     actor: actor.permissions,
     companyId,
     before,
     after: change.set
   });
-  if (!above.length) return;
+  if (!above.length) return null;
   const shown = above.slice(0, 5).map(pageName).join(", ");
   const more = above.length > 5 ? ` and ${above.length - 5} more` : "";
-  throw new ForbiddenError({
+  return new ForbiddenError({
     message: `An API key cannot have more access than you: ${shown}${more}`
   });
 }
@@ -250,13 +252,13 @@ export async function selfAccessBefore(
 }
 
 /** A user's write to their own person or role keeps their Edit on the user-management pages. */
-export async function refuseSelfLockout(
+export async function selfLockoutRefusal(
   tx: KyselyTx,
   companyId: string,
   self: SelfAccess | null,
   readAdminTypeId: ReadAdminTypeId
-) {
-  if (!self) return;
+): Promise<ForbiddenError | null> {
+  if (!self) return null;
   const now = await userManagementLevels(
     tx,
     companyId,
@@ -268,9 +270,9 @@ export async function refuseSelfLockout(
       levelReaches(level, "Edit") &&
       !levelReaches(now?.levels[i] ?? "None", "Edit")
   );
-  if (lost) {
-    throw new ForbiddenError({
-      message: "This change removes your own access to manage users."
-    });
-  }
+  return lost
+    ? new ForbiddenError({
+        message: "This change removes your own access to manage users."
+      })
+    : null;
 }

@@ -22,7 +22,7 @@ import { getCookieDomain } from "../utils/cookie";
  * Console (shared MES kiosk) pin-in state.
  *
  * A console terminal is logged in as ONE session user; an operator "pins in"
- * with their PIN and every action is then attributed to them (`requirePermissions`
+ * with their PIN and every action is then attributed to them (`authorize`
  * returns their id as `userId`). The pin-in lives in the `console-pin-<companyId>`
  * cookie, which is therefore an identity claim and must be:
  *
@@ -257,29 +257,23 @@ async function loadConsolePinIn(
   return eligible.data ? pinIn : null;
 }
 
-// A pin-in or pin-out changes who is pinned in during its own request.
-const PIN_CHANGES = new Set(["/x/console/pin-in", "/x/console/pin-out"]);
-
-function changesPinIn(request: Request): boolean {
-  return PIN_CHANGES.has(new URL(request.url).pathname.replace(/\.data$/, ""));
-}
-
 /**
  * The operator pinned in at this console terminal, or null. Null whenever the
  * cookie is missing, forged, legacy (unsigned), bound to another company or
  * terminal, idle past its window, or `loadPinEligibility` refuses its operator.
  *
  * Memoized per request, writes included (the middleware and `authorize` both
- * resolve it), except on the pin-in and pin-out themselves.
+ * resolve it). A pin-in or pin-out sets its cookie on the response: the
+ * request's own cookie, and so its answer, never changes.
  */
 export function resolveConsolePinIn(
   request: Request,
   companyId: string,
   sessionUserId: string
 ): Promise<ConsolePinIn | null> {
-  const load = () => loadConsolePinIn(request, companyId, sessionUserId);
-  if (changesPinIn(request)) return load();
-  return oncePerRequest(`console-pin:${companyId}:${sessionUserId}`, load);
+  return oncePerRequest(`console-pin:${companyId}:${sessionUserId}`, () =>
+    loadConsolePinIn(request, companyId, sessionUserId)
+  );
 }
 
 export function setConsolePinIn(

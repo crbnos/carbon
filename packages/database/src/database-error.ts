@@ -14,8 +14,7 @@
 // names, which are the API's own field names.
 
 import { TaggedError } from "better-result";
-import { needsAccessText } from "./access/needs-access";
-import type { NeedsAccessReason } from "./access/refusal";
+import { type NeedsAccessReason, needsAccessText } from "./access/needs-access";
 
 export type FailureReasonCode =
   | "duplicate"

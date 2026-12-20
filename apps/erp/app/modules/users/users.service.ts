@@ -122,11 +122,6 @@ import {
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
-import type { TableJobRefusal } from "~/utils/table-jobs";
-import type {
-  BulkActionParams,
-  UsersBulkActionKey
-} from "~/utils/table-jobs.server";
 import { insertEmployeeJob } from "../people/people.service";
 import type { UserSelectGroupMembers } from "./types";
 
@@ -1310,7 +1305,7 @@ export async function createCustomerAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateCustomer(serviceRole, userId, companyId);
+      await deactivateCustomer(db, { userId, companyId });
     }
     return { success: false, message: contactUpdate.error.message };
   }
@@ -1319,7 +1314,7 @@ export async function createCustomerAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateCustomer(serviceRole, userId, companyId);
+      await deactivateCustomer(db, { userId, companyId });
     }
     return { success: false, message: customerAccountInsert.error.message };
   }
@@ -1328,7 +1323,7 @@ export async function createCustomerAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateCustomer(serviceRole, userId, companyId);
+      await deactivateCustomer(db, { userId, companyId });
     }
     return { success: false, message: inviteInsert.error.message };
   }
@@ -1570,7 +1565,7 @@ export async function createEmployeeAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateEmployee(db, userId, companyId);
+      await deactivateEmployee(db, { userId, companyId });
     }
     return { success: false, message: jobInsert.error.message };
   }
@@ -1579,7 +1574,7 @@ export async function createEmployeeAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateEmployee(db, userId, companyId);
+      await deactivateEmployee(db, { userId, companyId });
     }
     return { success: false, message: inviteInsert.error.message };
   }
@@ -1695,7 +1690,7 @@ export async function createSupplierAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateSupplier(serviceRole, userId, companyId);
+      await deactivateSupplier(db, { userId, companyId });
     }
     return { success: false, message: contactUpdate.error.message };
   }
@@ -1704,7 +1699,7 @@ export async function createSupplierAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateSupplier(serviceRole, userId, companyId);
+      await deactivateSupplier(db, { userId, companyId });
     }
     return { success: false, message: supplierAccountInsert.error.message };
   }
@@ -1713,7 +1708,7 @@ export async function createSupplierAccount(
     if (isNewUser) {
       await deleteAuthAccount(serviceRole, userId);
     } else {
-      await deactivateSupplier(serviceRole, userId, companyId);
+      await deactivateSupplier(db, { userId, companyId });
     }
     return { success: false, message: inviteInsert.error.message };
   }
@@ -2836,14 +2831,12 @@ export async function deactivateRevokedUser(
   ctx: ServiceContext,
   userId: string
 ): Promise<"done" | "queue" | ServiceError> {
-  const deactivated = await deactivateUser(
-    ctx.asSystem.supabase,
-    ctx.asSystem.pg,
+  const deactivated = await deactivateUser(ctx.asSystem.pg, {
     userId,
-    ctx.company.id,
-    ctx.auditUserId,
-    ctx.origin.ip
-  ).catch((error: unknown) => {
+    companyId: ctx.company.id,
+    actorId: ctx.auditUserId,
+    ip: ctx.origin.ip
+  }).catch((error: unknown) => {
     logger.error("Failed to finish deactivating a revoked invite's user", {
       companyId: ctx.company.id,
       error
@@ -3428,48 +3421,6 @@ export async function readRoleOverrideIds(
     .orderBy("employee.id")
     .execute();
   return rows.map((row) => row.id);
-}
-
-/** The error a refused bulk start answers. */
-const BULK_START_REFUSAL = {
-  busy: "conflict",
-  full: "unavailable",
-  "row-limit": "rule",
-  "not-supported": "validation",
-  "no-permission": "forbidden",
-  "not-started": "internal"
-} as const satisfies Record<TableJobRefusal["code"], ErrorCategory>;
-
-/**
- * Starts an Employees table bulk action on `userIds` in the background, as
- * the caller, the job the table's routes start. The job acts as a person, so
- * an API key may not start it. Returns how many people it was started for.
- */
-export async function startUsersBulkAction<K extends UsersBulkActionKey>(
-  ctx: ServiceContext,
-  actionKey: K,
-  userIds: string[],
-  params: BulkActionParams<K>
-): Promise<{ count: number } | ServiceError> {
-  if (ctx.actor.type === "apiKey") {
-    return new ForbiddenError({
-      message: "An API key cannot start a background bulk action"
-    });
-  }
-  // Lazy: table-jobs.server imports this module's operations.
-  const { startBulkActionFor } = await import("~/utils/table-jobs.server");
-  const started = await startBulkActionFor(
-    { companyId: ctx.company.id, userId: ctx.auditUserId },
-    actionKey,
-    userIds,
-    params
-  );
-  if (!started.success) {
-    return refusal(BULK_START_REFUSAL[started.refusal.code], {
-      message: started.message
-    });
-  }
-  return { count: userIds.length };
 }
 
 export async function readRoleGrants(ctx: ServiceContext) {

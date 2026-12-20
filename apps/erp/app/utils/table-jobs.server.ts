@@ -3,6 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { readGate } from "@carbon/api/permissions";
+import type {
+  ErrorCategory,
+  ServiceContext
+} from "@carbon/api/service-fn.server";
 import { authorize } from "@carbon/auth/auth.server";
 import {
   getCarbonServiceRole,
@@ -13,7 +17,7 @@ import type { Result } from "@carbon/database/postgrest";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { adminsAmong, isCompanyAdmin } from "@carbon/ee/permissions.server";
 import { companyFeatureState } from "@carbon/ee/plan.server";
-import type { ServiceError } from "@carbon/errors";
+import { ForbiddenError, refusal, type ServiceError } from "@carbon/errors";
 import { trigger } from "@carbon/jobs";
 import {
   releaseTableJobLock,
@@ -40,8 +44,11 @@ import {
   deletePurchaseOrders
 } from "~/modules/purchasing/purchasing.server";
 import { systemContext } from "~/modules/service-context.server";
-import { bulkPermissionsGate } from "~/modules/users/users.models";
-import { deactivateUsers, resendInvites } from "~/modules/users/users.server";
+import {
+  bulkPermissionsGate,
+  deactivateUsersGate,
+  resendInvitesGate
+} from "~/modules/users/users.models";
 import {
   queueInviteResends,
   queueUserDeactivations,
@@ -452,7 +459,7 @@ const BULK_ACTIONS = {
   "users.deactivate": defineBulkAction({
     label: "Deactivate users",
     lists: [employeeAccountsList.key],
-    gate: gateOf(deactivateUsers),
+    gate: deactivateUsersGate,
     params: z.object({ ip: z.string().optional() }),
     run: async (ids, { ip }, { companyId, userId }) => {
       const selected = await selectUsersForBulkAction({
@@ -481,7 +488,7 @@ const BULK_ACTIONS = {
   "users.invite": defineBulkAction({
     label: "Send invites",
     lists: [employeeAccountsList.key],
-    gate: gateOf(resendInvites),
+    gate: resendInvitesGate,
     params: z.object({ location: z.string(), ip: z.string() }),
     run: async (ids, { location, ip }, { companyId, userId }) => {
       const selected = await selectUsersForBulkAction({
@@ -815,26 +822,49 @@ export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
   );
 }
 
+/** The error a refused bulk start answers. */
+const BULK_START_REFUSAL = {
+  busy: "conflict",
+  full: "unavailable",
+  "row-limit": "rule",
+  "not-supported": "validation",
+  "no-permission": "forbidden",
+  "not-started": "internal"
+} as const satisfies Record<TableJobRefusal["code"], ErrorCategory>;
+
 /**
- * Starts a bulk action on selected ids for a caller an operation authenticated
- * (`startUsersBulkAction`). The start checks the action's gate and feature as
- * a route's does.
+ * Starts an Employees table bulk action on `userIds` in the background, as
+ * the caller of an operation, the job the table's routes start. The start
+ * checks the action's gate and feature as a route's does. The job acts as a
+ * person, so an API key may not start it. Returns how many people it was
+ * started for.
  */
-export function startBulkActionFor<K extends TableBulkActionKey>(
-  { companyId, userId }: TableJobContext,
+export async function startUsersBulkAction<K extends UsersBulkActionKey>(
+  ctx: ServiceContext,
   actionKey: K,
-  ids: string[],
+  userIds: string[],
   params: BulkActionParams<K>
-): Promise<BulkActionStart> {
-  return startBulkRun({
-    companyId,
-    userId,
+): Promise<{ count: number } | ServiceError> {
+  if (ctx.actor.type === "apiKey") {
+    return new ForbiddenError({
+      message: "An API key cannot start a background bulk action"
+    });
+  }
+  const started = await startBulkRun({
+    companyId: ctx.company.id,
+    userId: ctx.auditUserId,
     actionKey,
     params,
     listKey: BULK_ACTIONS[actionKey].lists[0],
     search: "",
-    ids
+    ids: userIds
   });
+  if (!started.success) {
+    return refusal(BULK_START_REFUSAL[started.refusal.code], {
+      message: started.message
+    });
+  }
+  return { count: userIds.length };
 }
 
 async function startBulkRun({
