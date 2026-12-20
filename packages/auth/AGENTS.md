@@ -24,7 +24,7 @@ cd packages/auth && pnpm exec vitest list
 ## Where to start reading
 
 - The gate of every loader and action: `authorize` in `src/services/auth.server.ts`.
-- What a refused gate answers (a 403 in place, back to the form, or home with a flash) and the pages it names: `refusalOutcome`, `routeRefusalReason`, `staysOnForm` (`src/services/session-access.ts`).
+- What a refused gate answers (a 403 in place, back to the page a write came from, or home with a flash) and the pages it names: `refusalOutcome`, `routeRefusalReason` (`src/services/session-access.ts`); the page a write came from: `pageReferer` (`src/utils/http.ts`). Whether a refused save stays on its form: `staysOnForm` (`src/utils/http.ts`), read by `respond` (`@carbon/api`).
 - A key without a `carbon-key` header (the v1 API, MCP): `authorizeApiKey`; the shared authentication of any key: `authenticateApiKey` (`packages/auth/src/services/auth.server.ts`).
 - Clients bound to the request: `requestFetch` in `src/lib/supabase/client.server.ts`.
 - The claims cache: `getUserClaims`, `clearClaims` in `src/services/users.server.ts`.

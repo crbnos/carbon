@@ -181,7 +181,7 @@ export async function readConsolePinInCookieUnverified(
   };
 }
 
-export type PinEligibility = { name: string; avatarUrl: string | null };
+type PinEligibility = { name: string; avatarUrl: string | null };
 
 type EligibilityRow = {
   userToCompany: {
@@ -225,7 +225,7 @@ export async function loadPinEligibility(
     .maybeSingle();
   return {
     data: pinEligibilityOf({
-      data: read.data as unknown as EligibilityRow | null,
+      data: read.data,
       error: read.error
     }),
     error: read.error

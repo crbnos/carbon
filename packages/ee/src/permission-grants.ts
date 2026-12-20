@@ -266,6 +266,7 @@ export const ACCESS_READER_GATE = {
   anyOf: [{ "users.accounts": "View" }, { "users.employeeTypes": "View" }]
 } as const satisfies AnyOfGate;
 
+/** The modules among `grants` a subject of `type` may not hold. */
 export function refusedModules(
   type: AccessSubjectType,
   grants: readonly GrantInput[]
@@ -277,19 +278,6 @@ export function refusedModules(
     if (!id || !allowed.includes(id)) refused.add(grant.module);
   }
   return [...refused];
-}
-
-/** `refusedModules` as a grant write's `validation` refusal; null when the subject may hold every module. */
-export function refusedModulesError(
-  type: AccessSubjectType,
-  grants: readonly GrantInput[]
-): { code: "validation"; message: string } | null {
-  const refused = refusedModules(type, grants);
-  if (!refused.length) return null;
-  return {
-    code: "validation",
-    message: `${refused.join(", ")} cannot be granted to ${SUBJECT_RULES[type].noun}`
-  };
 }
 
 /** Whether claims (`claimsFor`) hold Users → Accounts at Edit in the company: who may bulk-edit people. */

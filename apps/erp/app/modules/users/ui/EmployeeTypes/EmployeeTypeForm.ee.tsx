@@ -61,8 +61,8 @@ const EmployeeTypeForm = ({
   const isDisabled = !userPermissions.has(subjectGates("Edit").role);
   // Overrides don't apply on the Admin type, so its count says nothing.
   const overrides = isEditing && !isAdmin ? overrideCount : 0;
-  const overridesPath = isEditing
-    ? path.to.employeeTypeOverrides(initialValues.id!)
+  const overridesPath = initialValues.id
+    ? path.to.employeeTypeOverrides(initialValues.id)
     : "";
   // A reset writes each person's own settings, as the bulk edit does.
   const canReset = userPermissions.has(subjectGates("Edit").person);
@@ -87,7 +87,7 @@ const EmployeeTypeForm = ({
           defaultValues={initialValues}
         >
           <Hidden name="id" />
-          <Hidden name="version" />
+          <Hidden name="expectedVersion" />
           <Hidden name="grants" value={JSON.stringify(grants)} />
           <ModalHeader>
             <ModalTitle>

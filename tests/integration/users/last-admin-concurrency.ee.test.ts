@@ -181,8 +181,8 @@ const deactivate = async (
 ): Promise<Outcome> => {
   const result = await deactivateEmployee(db, userId, ids.company, ids.a);
   return {
-    committed: result.success,
-    message: result.success ? null : (result.message ?? null)
+    committed: result.isOk(),
+    message: result.isErr() ? result.error.message : null
   };
 };
 
@@ -234,10 +234,9 @@ describe("the last active Admin", () => {
 
     const result = await deactivateUser(client, db, ids.a, ids.company, ids.a);
 
-    expect(result).toMatchObject({
-      success: false,
-      message: LAST_ADMIN_MESSAGE,
-      refused: true
+    expect(result).toBeRefused({
+      category: "forbidden",
+      message: LAST_ADMIN_MESSAGE
     });
     expect(await activeAdmins(db, ids)).toEqual([ids.a]);
 

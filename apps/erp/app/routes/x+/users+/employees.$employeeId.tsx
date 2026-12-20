@@ -46,11 +46,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       await flash(
         request,
         error(
-          {
-            employee: employee.error,
-            grants: grants.error,
-            roleGrants: roleGrants.error
-          },
+          employee.error ?? grants.error ?? roleGrants.error,
           "Failed to load employee"
         )
       )
@@ -60,7 +56,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   return {
     employee: employee.data,
     // What the editor shows; a save over a newer change is refused.
-    version: grants.data.accessVersion,
+    expectedVersion: grants.data.accessVersion,
     employeeTypes: (employeeTypes.data ?? []).map((type) => ({
       id: type.id,
       name: type.name,
@@ -76,13 +72,7 @@ export async function action(args: ActionFunctionArgs) {
   const input = await validator(employeeValidator).request(args);
   if ("invalid" in input) return input.invalid;
   const { api } = await authorize(args.request);
-  const { id, employeeType, grants, version } = input.data;
-  const result = await api.users.updateEmployeePermissions({
-    id,
-    employeeType,
-    grants,
-    expectedVersion: version
-  });
+  const result = await api.users.updateEmployeePermissions(input.data);
   return respond(args.request, result).redirect(path.to.employeeAccounts, {
     message: "Permissions updated"
   });
@@ -93,7 +83,7 @@ export default function UsersEmployeeRoute() {
     employee,
     employeeTypes,
     grants,
-    version,
+    expectedVersion,
     roleGrants,
     effectiveAccess
   } = useLoaderData<typeof loader>();
@@ -102,7 +92,7 @@ export default function UsersEmployeeRoute() {
   const initialValues = {
     id: employee?.id || "",
     employeeType: employee?.employeeTypeId ?? "",
-    version,
+    expectedVersion,
     grants
   };
 

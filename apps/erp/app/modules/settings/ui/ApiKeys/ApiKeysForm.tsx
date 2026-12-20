@@ -121,6 +121,7 @@ const ApiKeyForm = ({
             </ModalHeader>
             <ModalBody>
               <Hidden name="id" />
+              <Hidden name="expectedVersion" />
               <Hidden name="grants" value={JSON.stringify(grants)} />
               <VStack spacing={4}>
                 <Input name="name" label={t`Name`} />

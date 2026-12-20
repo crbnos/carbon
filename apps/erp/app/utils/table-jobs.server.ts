@@ -40,10 +40,7 @@ import {
   deletePurchaseOrders
 } from "~/modules/purchasing/purchasing.server";
 import { systemContext } from "~/modules/service-context.server";
-import {
-  bulkPermissionsGate,
-  resetToRoleValidator
-} from "~/modules/users/users.models";
+import { bulkPermissionsGate } from "~/modules/users/users.models";
 import { deactivateUsers, resendInvites } from "~/modules/users/users.server";
 import {
   queueInviteResends,
@@ -91,7 +88,8 @@ import { problemLines, readClaims } from "./table-jobs-helpers.server";
 import {
   editPermissions,
   editPermissionsParams,
-  resetToRole
+  resetToRole,
+  resetToRoleParams
 } from "./user-bulk-actions.server";
 
 const logger = getLogger("erp", "table-jobs");
@@ -272,13 +270,13 @@ function gateOf(fn: { permission: unknown }): Gate {
   return rule as Gate;
 }
 
-const ITEM_LISTS = [
-  partsList,
-  materialsList,
-  toolsList,
-  consumablesList,
-  servicesList
-];
+const ITEM_LIST_KEYS = [
+  partsList.key,
+  materialsList.key,
+  toolsList.key,
+  consumablesList.key,
+  servicesList.key
+] as const;
 
 /**
  * Each bulk action runs the same service functions as its action route, so
@@ -287,7 +285,7 @@ const ITEM_LISTS = [
 const BULK_ACTIONS = {
   "items.update": defineBulkAction({
     label: "Update items",
-    lists: ITEM_LISTS.map((list) => list.key),
+    lists: ITEM_LIST_KEYS,
     gate: itemsBulkUpdateGate,
     params: itemBulkUpdateValidator,
     run: async (ids, change, context) => {
@@ -528,7 +526,7 @@ const BULK_ACTIONS = {
     // One transaction per person: a smaller step stays far below its time limit.
     idsPerStep: 100,
     alwaysInBackground: true,
-    params: resetToRoleValidator,
+    params: resetToRoleParams,
     run: resetToRole
   })
 };
@@ -540,7 +538,10 @@ export type BulkActionParams<K extends TableBulkActionKey> = z.input<
 >;
 
 /** The Employees table's permission actions, which an operation also starts (`startUsersBulkAction`). */
-export type UsersBulkActionKey = "users.permissions" | "users.resetToRole";
+export type UsersBulkActionKey = Extract<
+  TableBulkActionKey,
+  "users.permissions" | "users.resetToRole"
+>;
 
 function getBulkAction(key: string): BulkActionDefinition<unknown> | undefined {
   const actions: Record<string, BulkActionDefinition<unknown>> = BULK_ACTIONS;
@@ -790,7 +791,7 @@ export async function startBackgroundBulkAction<K extends TableBulkActionKey>(
 
   // Selected rows come from the action's one list; the job reads no list
   // pages for them.
-  const run = allMatching ?? { listKey: action.lists[0]!, search: "", ids };
+  const run = allMatching ?? { listKey: action.lists[0], search: "", ids };
   const list = getListDefinition(run.listKey);
   const gate = list ? bulkActionGate(action, list) : null;
   if (!gate) {
@@ -830,7 +831,7 @@ export function startBulkActionFor<K extends TableBulkActionKey>(
     userId,
     actionKey,
     params,
-    listKey: BULK_ACTIONS[actionKey].lists[0]!,
+    listKey: BULK_ACTIONS[actionKey].lists[0],
     search: "",
     ids
   });

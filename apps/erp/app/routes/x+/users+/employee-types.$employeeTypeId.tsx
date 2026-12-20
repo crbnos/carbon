@@ -9,6 +9,7 @@ import { flash } from "@carbon/auth/session.server";
 import { actionsGained, isAdminType, moduleId } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validator } from "@carbon/form";
+import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -16,6 +17,8 @@ import { useLoaderData } from "react-router";
 import { EmployeeTypeForm } from "~/modules/users/ui";
 import { employeeTypeValidator } from "~/modules/users/users.models";
 import { path } from "~/utils/path";
+
+const logger = getLogger("erp", "users");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api } = await authorize(request, {
@@ -43,21 +46,24 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   ]);
 
   // No form without the role's real grants: an empty grid would save as "no access".
-  if (employeeType.error || grants.error || overrideCounts.error) {
+  if (employeeType.error || grants.error) {
     throw redirect(
       path.to.employeeTypes,
       await flash(
         request,
         error(
-          {
-            employeeType: employeeType.error,
-            grants: grants.error,
-            overrideCounts: overrideCounts.error
-          },
+          employeeType.error ?? grants.error,
           "Failed to load employee type"
         )
       )
     );
+  }
+  // The count is display-only: without it the form still works.
+  if (overrideCounts.error) {
+    logger.error("Failed to read the employee type's override count", {
+      employeeTypeId,
+      error: overrideCounts.error
+    });
   }
 
   const type = employeeType.data;
@@ -67,8 +73,8 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     isAdmin: isAdminType(type, companyId),
     grants: rows,
     // What the editor shows; a save over a newer change is refused.
-    version: grants.data.accessVersion,
-    overrideCount: overrideCounts.data[type.id] ?? 0,
+    expectedVersion: grants.data.accessVersion,
+    overrideCount: overrideCounts.data?.[type.id] ?? 0,
     convertedGrowth: rows.flatMap((row) => {
       const gained = actionsGained(row.level, row.convertedFrom);
       const id = row.page ?? moduleId(row.module);
@@ -80,15 +86,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action(args: ActionFunctionArgs) {
   const input = await validator(employeeTypeValidator).request(args);
   if ("invalid" in input) return input.invalid;
-  const { id, name, grants, version } = input.data;
+  const { id } = input.data;
   if (!id) throw notFound("id not found");
   const { api } = await authorize(args.request);
-  const result = await api.users.updateEmployeeType({
-    id,
-    name,
-    grants,
-    expectedVersion: version
-  });
+  const result = await api.users.updateEmployeeType({ ...input.data, id });
   return respond(args.request, result).redirect(path.to.employeeTypes, {
     message: "Updated employee type",
     onError: path.to.employeeType(id)
@@ -100,7 +101,7 @@ export default function EditEmployeeTypesRoute() {
     employeeType,
     isAdmin,
     grants,
-    version,
+    expectedVersion,
     overrideCount,
     convertedGrowth
   } = useLoaderData<typeof loader>();
@@ -108,7 +109,7 @@ export default function EditEmployeeTypesRoute() {
   const initialValues = {
     id: employeeType.id,
     name: employeeType.name,
-    version,
+    expectedVersion,
     grants
   };
 

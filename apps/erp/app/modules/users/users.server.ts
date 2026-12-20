@@ -30,7 +30,6 @@ import {
 import {
   adminRemovalRefusal,
   adminTypeChangeRefusal,
-  grantWriteRefusal,
   deleteEmployeeType as removeEmployeeType,
   subjectEntitlement
 } from "@carbon/ee/permissions.server";
@@ -54,31 +53,26 @@ import {
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
 import {
+  accessVersionField,
   bulkPermissionEditTypes,
   bulkPermissionsGate,
   consolePinValidator,
   convertConsoleOperatorPermission,
   convertOperatorValidator,
   createOperatorValidator,
+  employeeAccountCreateGate,
+  employeeTypeIdInput,
   grantModule,
   grantsSchema,
   itarEntityCertificationValidator,
   itarUserCertificationValidator,
   permissionsValidator,
-  roleOverridePeopleValidator,
   US_PERSON_ATTESTATION_REQUIRED,
   userFlagValidator
 } from "./users.models";
 import * as service from "./users.service";
 
 const logger = getLogger("erp", "users");
-
-/**
- * The `accessVersion` `getAccessGrants` returned. It covers the grants and a
- * person's employee type or a role's name; a save over a newer change is
- * refused as `conflict`.
- */
-const accessVersionField = z.string().min(1).optional();
 
 /** The error each refused invite refresh answers. */
 const REFRESH_REFUSAL = {
@@ -134,10 +128,7 @@ export const inviteEmployee = defineServiceFn({
   }),
   permission: { "users.accounts": "Create" },
   async run(ctx, input) {
-    const refusedKey = refuseKeyWithout(ctx, {
-      "users.accounts": "Edit",
-      "people.employees": "Create"
-    });
+    const refusedKey = refuseKeyWithout(ctx, employeeAccountCreateGate);
     if (refusedKey) return refusedKey;
 
     const companyId = ctx.company.id;
@@ -169,7 +160,7 @@ export const inviteEmployee = defineServiceFn({
       actor: ctx.actor,
       typeIds: [employeeType, existing?.employeeTypeId]
     });
-    if (adminRefused) return grantWriteRefusal(adminRefused);
+    if (adminRefused) return adminRefused;
 
     // 22 CFR 120.62: the inviter attests the invitee is a U.S. person.
     if (CONTROLLED_ENVIRONMENT && !input.usPersonAttestation) {
@@ -359,7 +350,7 @@ export const resendInvites = defineServiceFn({
       actor: ctx.actor,
       userIds
     });
-    if (adminRefused) return grantWriteRefusal(adminRefused);
+    if (adminRefused) return adminRefused;
     // Each invite's revocation as read here: the refresh clears only that one.
     const reinvitable = await service.readReinviteRevocations(ctx, userIds);
     if (reinvitable.isErr()) return reinvitable.error;
@@ -527,7 +518,8 @@ export const revokeInvites = defineServiceFn({
  * groups in the company, and their open invite here is revoked. An
  * employee's job record (title, location, manager) stays. Refuses the
  * caller's own account, an Admin's unless the caller is an Admin, the
- * company's last active Admin (both a `forbidden` error), and a user with no
+ * company's last active Admin (both a `forbidden` error, or `conflict` when
+ * the Admin type changed meanwhile), and a user with no
  * membership, account or invite in the company (a `notFound` error). One
  * user is deactivated at once, and
  * `message` says how it went; several are deactivated by a job
@@ -557,7 +549,7 @@ export const deactivateUsers = defineServiceFn({
       actor: ctx.actor,
       userIds
     });
-    if (adminRefused) return grantWriteRefusal(adminRefused);
+    if (adminRefused) return adminRefused;
     const outside = await service.refuseUnlessCompanyUsers(ctx, userIds);
     if (outside) return outside;
 
@@ -573,14 +565,8 @@ export const deactivateUsers = defineServiceFn({
         actorId,
         ip
       );
-      if (!result.success) {
-        const message = result.message ?? "Failed to deactivate user";
-        // The last active Admin is refused, the same as a move off Admin.
-        return result.refused
-          ? new ForbiddenRefusal({ message })
-          : new InternalFailure({ message });
-      }
-      return { queued: false, message: result.message };
+      if (result.isErr()) return result.error;
+      return { queued: false, message: result.value.message };
     }
 
     const queued = await Result.tryPromise({
@@ -661,19 +647,13 @@ export const bulkUpdatePermissions = defineServiceFn({
   }),
   permission: bulkPermissionsGate,
   async run(ctx, { editType, userIds, grants }) {
-    const unentitled = await grantWriteRefusal(
-      await subjectEntitlement(ctx.company.id, "person")
-    );
+    const unentitled = await subjectEntitlement(ctx.company.id, "person");
     if (unentitled) return unentitled;
     return service.startUsersBulkAction(
       ctx,
       "users.permissions",
       [...new Set(userIds)],
-      {
-        grants,
-        addOnly: editType === "add",
-        ...(ctx.origin.ip ? { ip: ctx.origin.ip } : {})
-      }
+      { grants, addOnly: editType === "add", ip: ctx.origin.ip }
     );
   }
 });
@@ -694,7 +674,7 @@ export const bulkUpdatePermissions = defineServiceFn({
  * @mcp destructive
  */
 export const resetEmployeeTypeOverrides = defineServiceFn({
-  input: roleOverridePeopleValidator,
+  input: employeeTypeIdInput,
   permission: bulkPermissionsGate,
   async run(ctx, { employeeTypeId }) {
     const userIds = await service.readRoleOverrideIds(
@@ -709,7 +689,7 @@ export const resetEmployeeTypeOverrides = defineServiceFn({
     }
     return service.startUsersBulkAction(ctx, "users.resetToRole", userIds, {
       employeeTypeId,
-      ...(ctx.origin.ip ? { ip: ctx.origin.ip } : {})
+      ip: ctx.origin.ip
     });
   }
 });
@@ -775,13 +755,11 @@ export const deleteEmployeeType = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
   permission: subjectGates("Full").role,
   async run(ctx, { id }) {
-    const refused = await grantWriteRefusal(
-      removeEmployeeType(ctx.asCaller.supabase, {
-        companyId: ctx.company.id,
-        id
-      })
-    );
-    return refused ?? { id };
+    const deleted = await removeEmployeeType(ctx.asCaller.supabase, {
+      companyId: ctx.company.id,
+      id
+    });
+    return deleted.error ?? { id };
   }
 });
 
@@ -855,7 +833,7 @@ export const getRoleOverrideCounts = defineServiceFn({
 
 /** The active members of a role who have their own settings. */
 export const getRoleOverridePeople = defineServiceFn({
-  input: roleOverridePeopleValidator,
+  input: employeeTypeIdInput,
   permission: ACCESS_READER_GATE,
   async run(ctx, { employeeTypeId }) {
     return service.readRoleOverridePeople(
@@ -1062,10 +1040,7 @@ export const addConsoleOperator = defineServiceFn({
 
     // The rows are written outside RLS: hold the caller to the employee and
     // employeeJob insert policies.
-    const lacking = ctx.lacks({
-      "users.accounts": "Edit",
-      "people.employees": "Create"
-    });
+    const lacking = ctx.lacks(employeeAccountCreateGate);
     if (lacking) return lacking;
 
     const created = await service.createConsoleOperator(ctx.asSystem.pg, {
@@ -1948,7 +1923,7 @@ export const upsertAttributeValue = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, { userId, ...value }) {
-    const refused = await service.requireAttributeValueChange(
+    const refused = await service.refuseAttributeValueChange(
       ctx,
       userId,
       value.userAttributeId
@@ -1987,7 +1962,7 @@ export const deleteAttributeValue = defineServiceFn({
   }),
   permission: "employee",
   async run(ctx, value) {
-    const refused = await service.requireAttributeValueChange(
+    const refused = await service.refuseAttributeValueChange(
       ctx,
       value.userId,
       value.userAttributeId

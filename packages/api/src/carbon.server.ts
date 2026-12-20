@@ -7,12 +7,8 @@
 // `api`. Plus `respond(request, result)` for a form that navigates. The app
 // passes its router in, so this package never imports app code.
 
-import { error, success } from "@carbon/auth";
-import {
-  type CallerAuth,
-  registerApi,
-  staysOnForm
-} from "@carbon/auth/auth.server";
+import { error, staysOnForm, success } from "@carbon/auth";
+import { type CallerAuth, registerApi } from "@carbon/auth/auth.server";
 import { flash, flashData } from "@carbon/auth/session.server";
 import type { FailureReason } from "@carbon/utils/error-reason";
 import type { FormError } from "@carbon/utils/form-error";

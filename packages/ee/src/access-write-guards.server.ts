@@ -20,22 +20,19 @@ import {
 } from "@carbon/database/access-write";
 import type { KyselyTx } from "@carbon/database/client";
 import {
+  ConflictRefusal,
+  type EntitlementRefusal,
+  ForbiddenRefusal
+} from "@carbon/database/refusal";
+import {
   keyGrantsAboveActor,
   overrideSubject,
   pageName
 } from "./permission-grants";
-import type { AccessChange, AccessWriteError } from "./permissions.server";
+import type { AccessChange } from "./permissions.server";
 
-/** A guard's refusal: thrown inside the write's transaction, so nothing it wrote stays. */
-export class Refusal extends Error {
-  constructor(
-    code: AccessWriteError["code"],
-    message: string,
-    readonly refusal: AccessWriteError = { code, message }
-  ) {
-    super(message);
-  }
-}
+// Every guard throws its refusal inside the write's transaction, so nothing it
+// wrote stays; `writeAccessGrants` returns it.
 
 /** Reads the company's Admin type id, once per write and only when a guard asks. */
 export type ReadAdminTypeId = () => Promise<string | null>;
@@ -94,7 +91,7 @@ const ADMIN_ROLE_READ_ONLY =
 /** The Admin role is read-only: its grants and, through `subjectRow`, its name. */
 export function refuseAdminRole(row: SubjectRow) {
   if (row.systemType === "Admin") {
-    throw new Refusal("forbidden", ADMIN_ROLE_READ_ONLY);
+    throw new ForbiddenRefusal({ message: ADMIN_ROLE_READ_ONLY });
   }
 }
 
@@ -110,10 +107,9 @@ export function refuseStaleVersion(
   if (expectedVersion === undefined) return;
   const extra = accessVersionExtra(subject, row);
   if (accessVersion(before, extra) !== expectedVersion) {
-    throw new Refusal(
-      "conflict",
-      "Someone changed this since you opened it. Reload and try again."
-    );
+    throw new ConflictRefusal({
+      message: "Someone changed this since you opened it. Reload and try again."
+    });
   }
 }
 
@@ -123,7 +119,7 @@ export const MOVED_OFF_TYPE_MESSAGE =
 /** A write meant for the people on one role, over a person who moved off it since it was decided. */
 export function refuseOtherType(row: SubjectRow, expectedType?: string) {
   if (expectedType !== undefined && row.employeeTypeId !== expectedType) {
-    throw new Refusal("conflict", MOVED_OFF_TYPE_MESSAGE);
+    throw new ConflictRefusal({ message: MOVED_OFF_TYPE_MESSAGE });
   }
 }
 
@@ -148,12 +144,12 @@ function onlyRemoves(
 
 /** On a plan without the feature, a person's `set` may only take grants away. */
 export function refuseUnentitledSet(
-  unentitled: AccessWriteError | null,
+  unentitled: EntitlementRefusal | null,
   change: AccessChange,
   before: readonly StoredGrant[]
 ) {
   if (unentitled && "set" in change && !onlyRemoves(change.set, before)) {
-    throw new Refusal(unentitled.code, unentitled.message);
+    throw unentitled;
   }
 }
 
@@ -182,10 +178,9 @@ export function refuseKeyAboveActor({
   if (!above.length) return;
   const shown = above.slice(0, 5).map(pageName).join(", ");
   const more = above.length > 5 ? ` and ${above.length - 5} more` : "";
-  throw new Refusal(
-    "forbidden",
-    `An API key cannot have more access than you: ${shown}${more}`
-  );
+  throw new ForbiddenRefusal({
+    message: `An API key cannot have more access than you: ${shown}${more}`
+  });
 }
 
 /** The pages that let a person manage users: losing Edit on one locks them out. */
@@ -274,9 +269,8 @@ export async function refuseSelfLockout(
       !levelReaches(now?.levels[i] ?? "None", "Edit")
   );
   if (lost) {
-    throw new Refusal(
-      "forbidden",
-      "This change removes your own access to manage users."
-    );
+    throw new ForbiddenRefusal({
+      message: "This change removes your own access to manage users."
+    });
   }
 }

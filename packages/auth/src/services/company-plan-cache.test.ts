@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { planIdFromCache, planRead } from "./company.server";
+import { planIdFromCache, toPlanRead } from "./company.server";
 
 describe("planIdFromCache", () => {
   it("returns a cached plan id", () => {
@@ -16,13 +16,13 @@ describe("planIdFromCache", () => {
   });
 });
 
-describe("planRead", () => {
+describe("toPlanRead", () => {
   it("reads the plan, and a company with no row has none", () => {
-    expect(planRead({ data: { planId: "BUSINESS" }, error: null })).toEqual({
+    expect(toPlanRead({ data: { planId: "BUSINESS" }, error: null })).toEqual({
       ok: true,
       planId: "BUSINESS"
     });
-    expect(planRead({ data: null, error: null })).toEqual({
+    expect(toPlanRead({ data: null, error: null })).toEqual({
       ok: true,
       planId: null
     });
@@ -30,7 +30,7 @@ describe("planRead", () => {
 
   // "No plan" would gate the company; a failed read must say it failed.
   it("says the read failed", () => {
-    expect(planRead({ data: null, error: { message: "down" } })).toEqual({
+    expect(toPlanRead({ data: null, error: { message: "down" } })).toEqual({
       ok: false
     });
   });

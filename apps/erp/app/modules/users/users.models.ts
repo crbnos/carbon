@@ -81,14 +81,27 @@ export const permissionsValidator = z.object({
   grants: grantsSchema
 });
 
-/** One role, whose members with their own settings are listed or reset to it. */
-export const roleOverridePeopleValidator = z.object({
+/** One employee type: whose members with overrides are listed or reset to it. */
+export const employeeTypeIdInput = z.object({
   employeeTypeId: z.string().min(1)
 });
 
-export const resetToRoleValidator = roleOverridePeopleValidator.extend({
-  ip: z.string().optional()
-});
+/**
+ * The `accessVersion` `getAccessGrants` returned, sent back as
+ * `expectedVersion`. It covers the grants and a person's employee type or a
+ * role's name; a save over a newer change is refused as `conflict`.
+ */
+export const accessVersionField = z.string().min(1).optional();
+
+/**
+ * Edit on Accounts and Create on Employees: what the RLS inserts of a new
+ * employee need, so a write of one outside RLS (an invite, a re-add of a
+ * deactivated person, a console operator) holds the caller to it.
+ */
+export const employeeAccountCreateGate = {
+  "users.accounts": "Edit",
+  "people.employees": "Create"
+} as const satisfies PageGate;
 
 export const modulePreferencesValidator = z.object({
   preferences: z.array(
@@ -247,16 +260,14 @@ export const deactivateUsersValidator = z.object({
 export const employeeTypeValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
-  /** The `accessVersion` the editor showed; a save over a newer change is refused. */
-  version: zfd.text(z.string().optional()),
+  expectedVersion: zfd.text(accessVersionField),
   grants: grantsField
 });
 
 export const employeeValidator = z.object({
   id: z.string(),
   employeeType: z.string().min(1, { message: "Employee type is required" }),
-  /** The `accessVersion` the editor showed; a save over a newer change is refused. */
-  version: zfd.text(z.string().optional()),
+  expectedVersion: zfd.text(accessVersionField),
   grants: grantsField
 });
 

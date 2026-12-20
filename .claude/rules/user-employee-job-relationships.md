@@ -38,7 +38,7 @@ cd packages/jobs && pnpm exec vitest list src/invite-refresh
 - Claims for a user in a company: `get_claims` (`packages/database/src/authz/helpers/get_claims.sql`), cached by `getUserClaims`, expanded by `claimsFor`.
 - Which level a grant set gives: `levelOf` and its SQL twin `util.access_level`.
 - Every change of a person's type or grants: `writeAccessGrants`.
-- Removing a person from a company: `deactivateEmployee` and its siblings in `packages/auth/src/services/users.server.ts`. An employee goes through `deactivateEmployeeAs`, on the `db` its caller passes.
+- Removing a person from a company: `deactivateEmployee` and its siblings in `packages/auth/src/services/users.server.ts`. An employee goes through `deactivateEmployee`, on the `db` its caller passes.
 - Invites: `acceptInvite`, `createEmployeeAccount`, `revokeInvites`, `resendInvites`, `refreshResentInvite`.
 - The active company: `getCompanyId`, `setCompanyId`.
 

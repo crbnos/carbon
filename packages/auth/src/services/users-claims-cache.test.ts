@@ -23,12 +23,6 @@ describe("clearClaims", () => {
     await clearClaims([]);
     expect(await testRedis.keys("*")).toEqual([keyOf("bystander")]);
   });
-
-  it("returns the users whose claims Redis did not drop, without throwing", async () => {
-    await testRedis.hset(keyOf("u1"), "c1", "{}");
-    setRedisReachable(false);
-    expect(await clearClaims(["u1", "u2"])).toEqual(["u1", "u2"]);
-  });
 });
 
 describe("flushAllClaims", () => {

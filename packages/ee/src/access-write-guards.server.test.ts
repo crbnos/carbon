@@ -3,22 +3,22 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import { accessVersion } from "@carbon/database/access-write";
+import { isServiceError } from "@carbon/database/refusal";
 import { describe, expect, it } from "vitest";
 import {
   MOVED_OFF_TYPE_MESSAGE,
-  Refusal,
   refuseOtherType,
   refuseStaleVersion
 } from "./access-write-guards.server";
 
-/** The refusal a guard throws, or null when it lets the write on. */
+/** The refusal a guard throws, as its category and message, or null when it lets the write on. */
 function refusalOf(guard: () => void) {
   try {
     guard();
     return null;
   } catch (err) {
-    if (err instanceof Refusal) return err.refusal;
-    throw err;
+    if (!isServiceError(err)) throw err;
+    return { category: err.category, message: err.message };
   }
 }
 
@@ -33,13 +33,13 @@ describe("refuseOtherType", () => {
   it("refuses a person who moved to another type", () => {
     expect(
       refusalOf(() => refuseOtherType({ employeeTypeId: "et_2" }, "et_1"))
-    ).toEqual({ code: "conflict", message: MOVED_OFF_TYPE_MESSAGE });
+    ).toEqual({ category: "conflict", message: MOVED_OFF_TYPE_MESSAGE });
   });
 
   it("refuses a person with no type", () => {
     expect(
       refusalOf(() => refuseOtherType({ employeeTypeId: null }, "et_1"))
-    ).toEqual({ code: "conflict", message: MOVED_OFF_TYPE_MESSAGE });
+    ).toEqual({ category: "conflict", message: MOVED_OFF_TYPE_MESSAGE });
   });
 
   it("checks nothing when no type is expected", () => {
@@ -54,7 +54,7 @@ describe("refuseStaleVersion", () => {
     { module: "Sales" as const, page: null, level: "Edit" as const }
   ];
   const conflict = {
-    code: "conflict",
+    category: "conflict",
     message: "Someone changed this since you opened it. Reload and try again."
   };
 

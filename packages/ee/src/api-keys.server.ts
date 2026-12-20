@@ -4,18 +4,17 @@
 
 import type { Actor } from "@carbon/api/service-fn.server";
 import { bustApiKeyCache } from "@carbon/auth/auth.server";
-import type { Database } from "@carbon/database";
 import type { GrantInput } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import {
+  InternalFailure,
+  NotFoundRefusal,
+  type ServiceError
+} from "@carbon/database/refusal";
 import { newIds } from "@carbon/database/rows";
 import { SINGLE_TENANT } from "@carbon/env";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { SUBJECT_RULES } from "./permission-grants";
-import {
-  type AccessWriteError,
-  subjectEntitlement,
-  writeAccessGrants
-} from "./permissions.server";
+import { subjectEntitlement, writeAccessGrants } from "./permissions.server";
 
 /**
  * Commercial (Business) API-key AUTHORING — creating, editing, and deleting a
@@ -58,12 +57,12 @@ function ownRateLimit(rateLimit: number | undefined) {
  * the caller already knows the id (it passed it, or returns the raw key).
  */
 export async function saveApiKey(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   {
     companyId,
     key,
     grants,
+    expectedVersion,
     actor,
     actorId,
     ip
@@ -74,11 +73,13 @@ export async function saveApiKey(
       | { keyHash: string; keyPreview: string }
     );
     grants: readonly GrantInput[];
+    /** An update only: the `accessVersion` the editor showed; a save over a newer change is refused. */
+    expectedVersion?: string;
     actor: Actor;
     actorId: string;
     ip?: string;
   }
-): Promise<{ error: AccessWriteError | null }> {
+): Promise<{ error: ServiceError | null }> {
   const fields = {
     name: key.name,
     expiresAt: key.expiresAt || null,
@@ -89,6 +90,7 @@ export async function saveApiKey(
     companyId,
     subject: { apiKeyId: id },
     change: { set: grants },
+    expectedVersion,
     actor,
     actorId,
     ip,
@@ -121,10 +123,9 @@ export async function saveApiKey(
  * dropped after commit, so a request that cached the live row is cleared too.
  */
 export async function deleteApiKey(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   { companyId, id }: { companyId: string; id: string }
-): Promise<{ error: AccessWriteError | null }> {
+): Promise<{ error: ServiceError | null }> {
   const unentitled = await subjectEntitlement(companyId, "key");
   if (unentitled) return { error: unentitled };
 
@@ -138,12 +139,12 @@ export async function deleteApiKey(
       .executeTakeFirst();
   } catch (cause) {
     return {
-      error: { code: "internal", message: "Failed to delete API key", cause }
+      error: new InternalFailure({ message: "Failed to delete API key", cause })
     };
   }
   if (!deleted) {
     return {
-      error: { code: "notFound", message: SUBJECT_RULES.key.notFound }
+      error: new NotFoundRefusal({ message: SUBJECT_RULES.key.notFound })
     };
   }
   await bustApiKeyCache(deleted.keyHash);

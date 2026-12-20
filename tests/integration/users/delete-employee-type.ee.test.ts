@@ -7,6 +7,7 @@
 // Deleting a role: who still holds it is named, deactivated people too, and a
 // delete that removes nothing says so instead of reporting success.
 
+import { NotFoundRefusal, ValidationRefusal } from "@carbon/database/refusal";
 import { deleteEmployeeType } from "@carbon/ee/permissions.server";
 import type { Company } from "@tests/helpers/company";
 import { withoutTriggers } from "@tests/helpers/database";
@@ -60,11 +61,10 @@ describe("deleteEmployeeType", () => {
     });
 
     expect(result).toEqual({
-      error: {
-        code: "validation",
+      error: new ValidationRefusal({
         message:
           "Move these people to another employee type first: Pat Gone (Inactive)."
-      }
+      })
     });
   });
 
@@ -84,11 +84,10 @@ describe("deleteEmployeeType", () => {
     });
 
     expect(result).toEqual({
-      error: {
-        code: "validation",
+      error: new ValidationRefusal({
         message:
           "Move these people to another employee type first: Pat A, Pat B, Pat C, Pat D, Pat E and 1 more."
-      }
+      })
     });
   });
 
@@ -123,7 +122,7 @@ describe("deleteEmployeeType", () => {
       expect(
         await deleteEmployeeType(client, { companyId: company.companyId, id })
       ).toEqual({
-        error: { code: "notFound", message: "Employee type not found" }
+        error: new NotFoundRefusal({ message: "Employee type not found" })
       });
     }
     const left = await company.db

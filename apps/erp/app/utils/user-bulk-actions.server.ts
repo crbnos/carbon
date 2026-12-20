@@ -2,10 +2,10 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import {
   bulkEditPeople,
-  type PersonAccessResult
+  type PersonAccessResult,
+  writePeopleAccess
 } from "@carbon/ee/permissions.server";
 import type {
   TableBulkActionResult,
@@ -14,13 +14,10 @@ import type {
 import { getLogger } from "@carbon/logger";
 import { z } from "zod";
 import {
-  permissionsValidator,
-  type resetToRoleValidator
+  employeeTypeIdInput,
+  permissionsValidator
 } from "~/modules/users/users.models";
-import {
-  resetPeopleToRole,
-  selectUsersForBulkAction
-} from "~/modules/users/users.service";
+import { selectUsersForBulkAction } from "~/modules/users/users.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { problemLines, readClaims } from "./table-jobs-helpers.server";
 
@@ -42,7 +39,7 @@ async function stepResult(
     if (!error) {
       if (changed) done++;
       else unchanged++;
-    } else if (error.code === "internal") {
+    } else if (error.category === "internal") {
       logger.error("Failed to write a person's access in a bulk action", {
         companyId,
         userId,
@@ -100,6 +97,10 @@ export const editPermissionsParams = z.object({
   ip: z.string().optional()
 });
 
+export const resetToRoleParams = employeeTypeIdInput.extend({
+  ip: z.string().optional()
+});
+
 /** "Edit permissions": applies the same level grants to each selected person. */
 export async function editPermissions(
   ids: string[],
@@ -126,24 +127,25 @@ export async function editPermissions(
   return { ...result, skipped: selected.skipped + result.skipped };
 }
 
-/** "Reset to role": clears the own settings of each person still on the role. */
+/**
+ * "Reset to role": clears the overrides of each person still on the role when
+ * their write runs; one who moved to another type meanwhile keeps theirs.
+ */
 export async function resetToRole(
   ids: string[],
-  { employeeTypeId, ip }: z.infer<typeof resetToRoleValidator>,
+  { employeeTypeId, ip }: z.infer<typeof resetToRoleParams>,
   context: TableJobContext
 ): Promise<TableBulkActionResult> {
   const { companyId, userId } = context;
-  const writes = await resetPeopleToRole(
-    getCarbonServiceRole(),
-    getDatabaseClient(),
-    {
-      companyId,
-      employeeTypeId,
-      userIds: [...new Set(ids)],
-      actorId: userId,
-      actorClaims: await readClaims(context),
-      ip
-    }
-  );
+  const writes = await writePeopleAccess(getDatabaseClient(), {
+    companyId,
+    userIds: [...new Set(ids)],
+    actorId: userId,
+    actorClaims: await readClaims(context),
+    ip,
+    change: { set: [] },
+    expectedType: employeeTypeId,
+    reason: "role-reset"
+  });
   return stepResult(writes, companyId);
 }

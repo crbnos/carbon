@@ -69,12 +69,8 @@ import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import { accessSubject, subjectGates } from "@carbon/ee/permission-grants";
 import {
   type AccessChange,
-  grantWriteRefusal,
-  type PeopleAccessWrite,
-  type PersonAccessResult,
   saveEmployeeType,
-  writeAccessGrants,
-  writePeopleAccess
+  writeAccessGrants
 } from "@carbon/ee/permissions.server";
 import {
   emailDomain,
@@ -118,6 +114,7 @@ import type { EmployeeInsert, InviteInsert, User } from "~/modules/users/types";
 import {
   type BulkUserAction,
   canBulkActOnUser,
+  employeeAccountCreateGate,
   isConsoleOperatorOf,
   type modulePreferencesValidator,
   nonOperatorPinResetPermission
@@ -2268,7 +2265,7 @@ export async function convertConsoleOperatorToUser(
       error: written.error.cause ?? written.error.message,
       authCleanupError: removed.error
     });
-    return grantWriteRefusal(written.error);
+    return written.error;
   }
 
   // Create invite so user gets the magic link email
@@ -2308,11 +2305,7 @@ export function canReAddDeactivatedEmployee(
   permissions: Parameters<typeof holdsGate>[0],
   companyId: string
 ): boolean {
-  return holdsGate(
-    permissions,
-    { "users.accounts": "Edit", "people.employees": "Create" },
-    companyId
-  );
+  return holdsGate(permissions, employeeAccountCreateGate, companyId);
 }
 
 function makeCustomerPermissions(
@@ -2858,16 +2851,7 @@ export async function deactivateRevokedUser(
     return null;
   });
   if (deactivated === null) return "queue";
-  if (!deactivated.success) {
-    return deactivated.refused
-      ? new ForbiddenRefusal({
-          message: deactivated.message ?? "Failed to deactivate user"
-        })
-      : new InternalFailure({
-          message: "Failed to deactivate user",
-          cause: deactivated.message
-        });
-  }
+  if (deactivated.isErr()) return deactivated.error;
   if (CarbonEdition === Edition.Cloud) {
     await updateSubscriptionQuantityForCompany(ctx.company.id);
   }
@@ -3363,8 +3347,8 @@ export async function readPageAccessHolders(
   return { people, apiKeys };
 }
 
-/** Active members with any `permission` row of their own; "active" as the last-admin lock counts it. */
-function activeMembersWithOwnSettings(
+/** Active members with an override (any `permission` row of their own); "active" as the last-admin lock counts it. */
+function activeMembersWithOverrides(
   db: Kysely<KyselyDatabase>,
   companyId: string
 ) {
@@ -3397,18 +3381,19 @@ export async function readRoleOverrideCounts(
   companyId: string,
   employeeTypeId?: string
 ): Promise<Record<string, number>> {
-  let query = activeMembersWithOwnSettings(db, companyId)
+  let query = activeMembersWithOverrides(db, companyId)
     .select((eb) => [
       "employee.employeeTypeId",
       eb.fn.count<string>("employee.id").distinct().as("people")
     ])
-    .where("employee.employeeTypeId", "is not", null);
+    .where("employee.employeeTypeId", "is not", null)
+    .$narrowType<{ employeeTypeId: string }>();
   if (employeeTypeId) {
     query = query.where("employee.employeeTypeId", "=", employeeTypeId);
   }
   const rows = await query.groupBy("employee.employeeTypeId").execute();
   return Object.fromEntries(
-    rows.map((row) => [row.employeeTypeId!, Number(row.people)])
+    rows.map((row) => [row.employeeTypeId, Number(row.people)])
   );
 }
 
@@ -3418,7 +3403,7 @@ export async function readRoleOverridePeople(
   companyId: string,
   employeeTypeId: string
 ): Promise<{ userId: string; name: string; avatarUrl: string | null }[]> {
-  const rows = await activeMembersWithOwnSettings(db, companyId)
+  const rows = await activeMembersWithOverrides(db, companyId)
     .select(["employee.id", "user.fullName", "user.avatarUrl"])
     .where("employee.employeeTypeId", "=", employeeTypeId)
     .orderBy("user.fullName")
@@ -3437,31 +3422,12 @@ export async function readRoleOverrideIds(
   companyId: string,
   employeeTypeId: string
 ): Promise<string[]> {
-  const rows = await activeMembersWithOwnSettings(db, companyId)
+  const rows = await activeMembersWithOverrides(db, companyId)
     .select("employee.id")
     .where("employee.employeeTypeId", "=", employeeTypeId)
     .orderBy("employee.id")
     .execute();
   return rows.map((row) => row.id);
-}
-
-/** "Reset to role": clears the own settings of each person still on `employeeTypeId` when their write runs. */
-export function resetPeopleToRole(
-  client: SupabaseClient<Database>,
-  db: Kysely<KyselyDatabase>,
-  {
-    employeeTypeId,
-    ...write
-  }: Omit<PeopleAccessWrite, "change" | "reason" | "expectedType"> & {
-    employeeTypeId: string;
-  }
-): Promise<PersonAccessResult[]> {
-  return writePeopleAccess(db, {
-    ...write,
-    change: { set: [] },
-    expectedType: employeeTypeId,
-    reason: "role-reset"
-  });
 }
 
 /** The error a refused bulk start answers. */
@@ -3538,18 +3504,17 @@ export async function saveAccessGrants(
     ip?: string;
   }
 ): Promise<ServiceError | null> {
-  return grantWriteRefusal(
-    writeAccessGrants(ctx.asSystem.pg, {
-      companyId: ctx.company.id,
-      subject: accessSubject(subjectType, subjectId),
-      change,
-      employeeType,
-      expectedVersion,
-      actor: ctx.actor,
-      actorId: ctx.auditUserId,
-      ip
-    })
-  );
+  const written = await writeAccessGrants(ctx.asSystem.pg, {
+    companyId: ctx.company.id,
+    subject: accessSubject(subjectType, subjectId),
+    change,
+    employeeType,
+    expectedVersion,
+    actor: ctx.actor,
+    actorId: ctx.auditUserId,
+    ip
+  });
+  return written.error;
 }
 
 /** Create or rename an employee type with its grants, in one transaction (`saveEmployeeType`, `@carbon/ee`). */
@@ -3566,7 +3531,7 @@ export async function writeEmployeeType(
     actor: ctx.actor,
     actorId: ctx.auditUserId
   });
-  if (written.error) return grantWriteRefusal(written.error);
+  if (written.error) return written.error;
   return { id: written.id };
 }
 
@@ -4132,7 +4097,7 @@ export async function getCachedChangelogPanelEntry(): Promise<ChangelogPanelEntr
  * of an attribute people manage themselves. Returns the access refusal
  * (`ctx.lacks`) or a failed read of the attribute.
  */
-export async function requireAttributeValueChange(
+export async function refuseAttributeValueChange(
   ctx: ServiceContext,
   userId: string,
   userAttributeId: string

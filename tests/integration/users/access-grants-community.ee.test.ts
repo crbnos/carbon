@@ -92,7 +92,7 @@ test("without the Permissions plan a person moves type keeping their grants, and
     set: [{ module: "Sales", page: null, level: "Full" }]
   });
   expect(changed.error).toMatchObject({
-    code: "entitlement",
+    category: "entitlement",
     message: "Upgrade your plan to enable this feature."
   });
   expect(await held()).toEqual(kept);
@@ -102,7 +102,7 @@ test("without the Permissions plan a person moves type keeping their grants, and
     { set: [{ module: "Sales", page: null, level: "View" }] },
     from
   );
-  expect(moved.error?.code).toBe("entitlement");
+  expect(moved.error?.category).toBe("entitlement");
   expect(await held()).toEqual(kept);
 });
 
@@ -176,13 +176,13 @@ test("without the Permissions plan a person's settings can be taken away, never 
   const raised = await write({
     set: [{ module: "Purchasing", page: null, level: "Full" }]
   });
-  expect(raised.error?.code).toBe("entitlement");
+  expect(raised.error?.category).toBe("entitlement");
   expect(await held()).toEqual([
     { module: "Purchasing", page: null, level: "Edit" }
   ]);
   expect((await write({ set: [] })).error).toBeNull();
   expect(await held()).toEqual([]);
-  expect((await write({ set: [] }, { employeeTypeId: role })).error?.code).toBe(
-    "entitlement"
-  );
+  expect(
+    (await write({ set: [] }, { employeeTypeId: role })).error?.category
+  ).toBe("entitlement");
 });

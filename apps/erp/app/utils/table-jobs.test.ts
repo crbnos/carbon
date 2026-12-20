@@ -89,7 +89,7 @@ describe("itemsBulkUpdateGate", () => {
     gate: { [page]: "View" as const }
   });
   const update = {
-    lists: ["parts", "tools", "services", "jobs"],
+    lists: ["parts", "tools", "services", "jobs"] as const,
     gate: itemsBulkUpdateGate
   };
 

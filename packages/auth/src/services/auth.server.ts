@@ -60,7 +60,6 @@ import { logAuthEvent } from "./auth-events.server";
 import { getCompanyPlanId, isCarbonOwnedCompany } from "./company.server";
 import { resolveConsolePinIn } from "./console-pin.server";
 import {
-  postedFromPage,
   refusalOutcome,
   routeRefusalReason,
   sessionAccess,
@@ -77,7 +76,6 @@ import { getUserClaims } from "./users.server";
 const log = getLogger("auth");
 
 export { logAuthEvent } from "./auth-events.server";
-export { staysOnForm } from "./session-access";
 
 // Each matched loader used to build its own Supabase client for identical
 // credentials; `createClient` is not free and they are interchangeable. Both are
@@ -376,14 +374,15 @@ export async function authorizeApiKey(
   };
 }
 
-let loaderRefusal: "in-place" | "redirect" = "redirect";
+let loadersRefuseInPlace = false;
 
 /**
- * Called once at server start: `"in-place"` answers a refused GET with a 403 on the same URL;
- * the default sends the person home.
+ * Called once at server start by an app whose shell shows why a page was
+ * refused: a refused GET then answers a 403 on the same URL. Without it, the
+ * person is sent home.
  */
-export function registerLoaderRefusal(mode: "in-place" | "redirect") {
-  loaderRefusal = mode;
+export function refuseLoadersInPlace() {
+  loadersRefuseInPlace = true;
 }
 
 async function requirePermissions(
@@ -450,20 +449,12 @@ async function requirePermissions(
     if (refusedBy.role === null) {
       throw redirect("/", await destroyAuthSession(request));
     }
-    const reason = routeRefusalReason(
-      gate,
-      userActor(refusedBy),
-      companyId,
-      // The terminal's own account refused on `{}`: no page would help.
-      effectiveUserId !== userId && refusedBy === sessionClaims
-    );
-    switch (
-      refusalOutcome({
-        method: request.method,
-        fromPage: postedFromPage(request),
-        inPlace: loaderRefusal === "in-place"
-      })
-    ) {
+    const reason = routeRefusalReason(gate, userActor(refusedBy), companyId, {
+      refusedTerminalAccount:
+        effectiveUserId !== userId && refusedBy === sessionClaims
+    });
+    const outcome = refusalOutcome(request, loadersRefuseInPlace);
+    switch (outcome.kind) {
       case "in-place-403":
         // Plain text, so a resource route (a PDF link) shows a readable sentence too.
         throw new Response(reasonText(reason), {
@@ -472,7 +463,7 @@ async function requirePermissions(
         });
       case "back-to-page": {
         // A thrown non-redirect would replace the page with the error boundary, so go back to it.
-        const page = new URL(request.headers.get("Referer")!);
+        const { page } = outcome;
         throw redirect(
           `${page.pathname}${page.search}`,
           await flash(request, error({ reason }, "Access Denied"))

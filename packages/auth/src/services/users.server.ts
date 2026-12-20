@@ -15,17 +15,23 @@ import {
 import {
   type Kysely,
   type KyselyDatabase,
+  type KyselyTx,
   withTransaction
 } from "@carbon/database/client";
 import { toJson } from "@carbon/database/json";
+import { Result } from "@carbon/database/postgrest";
+import {
+  InternalFailure,
+  refusal,
+  type ServiceError
+} from "@carbon/database/refusal";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import { oncePerRead } from "@carbon/logger/context.server";
 import { chunkArray } from "@carbon/utils/arrays";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCarbonServiceRole } from "../lib/supabase/client.server";
-import type { CompanyRole, Result } from "../types";
-import { error, success } from "../utils/result";
+import type { CompanyRole } from "../types";
 import { type AuditGrant, logRoleChange } from "./auth-events.server";
 import type { SessionClaims } from "./session-access";
 import { withoutCompany } from "./user-permission-keys";
@@ -134,26 +140,22 @@ const CLEAR_CLAIMS_CHUNK = 500;
 /**
  * Drop the cached claims of each user, every company: for a write that changes
  * what many people hold (a role's grants, a restored company). One `DEL` per
- * 500 users, so a large company never sends one huge command. A `DEL` Redis
- * did not answer is logged with its users, who keep their claims until the TTL;
- * returns those users.
+ * 500 users, so a large company never sends one huge command. Never throws: a
+ * `DEL` Redis did not answer is logged with its users, who keep their claims
+ * until the TTL.
  */
-export async function clearClaims(
-  userIds: readonly string[]
-): Promise<string[]> {
-  const missed: string[] = [];
+export async function clearClaims(userIds: readonly string[]): Promise<void> {
   for (const batch of chunkArray([...userIds], CLEAR_CLAIMS_CHUNK)) {
     // The fail-soft client answers null instead of throwing.
     const deleted = await redis.del(...batch.map(getPermissionCacheKey));
     if (deleted === null) {
       log.error("Failed to clear cached claims", { userIds: batch });
-      missed.push(...batch);
     }
   }
-  return missed;
 }
 
-const FLUSH_CLAIMS_SCAN_COUNT = 1000;
+/** How many keys one SCAN asks for and one UNLINK drops. */
+const FLUSH_CLAIMS_BATCH = 1000;
 
 /**
  * Drop every user's cached claims, under every registry hash: a migration can
@@ -171,7 +173,7 @@ export async function flushAllClaims(): Promise<number> {
       "MATCH",
       `${PERMISSION_CACHE_PREFIX}*`,
       "COUNT",
-      FLUSH_CLAIMS_SCAN_COUNT
+      FLUSH_CLAIMS_BATCH
     );
     if (!page) throw new Error("Redis did not answer SCAN");
     for (const key of page[1]) keys.add(key);
@@ -179,7 +181,7 @@ export async function flushAllClaims(): Promise<number> {
   } while (cursor !== "0");
 
   let flushed = 0;
-  for (const batch of chunkArray([...keys], FLUSH_CLAIMS_SCAN_COUNT)) {
+  for (const batch of chunkArray([...keys], FLUSH_CLAIMS_BATCH)) {
     const unlinked = await redis.unlink(...batch);
     if (unlinked === null) throw new Error("Redis did not answer UNLINK");
     flushed += unlinked;
@@ -190,6 +192,23 @@ export async function flushAllClaims(): Promise<number> {
 type Write = PromiseLike<{ error: unknown }>;
 
 type PortalRole = Exclude<CompanyRole, "employee">;
+
+/**
+ * A deactivation: what it did, or why the user keeps their access. The last
+ * active Admin is refused (`forbidden`, or `conflict` when their type changed
+ * meanwhile); a failed write is an `InternalFailure`, logged here because the
+ * account rollbacks that call these read nothing back.
+ */
+export type DeactivationResult = Result<{ message: string }, ServiceError>;
+
+function deactivationFailed(
+  cause: unknown,
+  message: string,
+  context?: Record<string, unknown>
+): DeactivationResult {
+  log.error(message, { ...context, error: cause });
+  return Result.err(new InternalFailure({ message, cause }));
+}
 
 /** What a portal account's deactivation removes beside the membership, with the error each answers. */
 const PORTAL_WRITES: Record<
@@ -233,7 +252,7 @@ async function deactivateAs(
   companyId: string,
   actorId?: string,
   ip?: string
-): Promise<Result> {
+): Promise<DeactivationResult> {
   const currentPermissions = await serviceRole
     .from("userPermission")
     .select("*")
@@ -241,7 +260,10 @@ async function deactivateAs(
     .maybeSingle();
 
   if (currentPermissions.error) {
-    return error(currentPermissions.error, "Failed to get user permissions");
+    return deactivationFailed(
+      currentPermissions.error,
+      "Failed to get user permissions"
+    );
   }
 
   const before = (currentPermissions.data?.permissions ?? {}) as Record<
@@ -291,7 +313,7 @@ async function deactivateAs(
 
   for (const [index, [, message]] of writes.entries()) {
     const failed = results[index]?.error;
-    if (failed) return error(failed, message);
+    if (failed) return deactivationFailed(failed, message);
   }
 
   logRoleChange({
@@ -308,25 +330,95 @@ async function deactivateAs(
 
   await clearClaims([userId]);
 
-  return success(`Sucessfully deactivated ${role}`);
+  return Result.ok({ message: `Successfully deactivated ${role}` });
 }
 
-/** A deactivation's result: `refused` when a rule kept the user (the last active Admin), not a failure. */
-export type DeactivationResult = Result & { refused?: true };
+/**
+ * Takes an employee out of the company inside `tx`: the company leaves their
+ * `userPermission` keys, their membership and group memberships go, their
+ * employee row turns inactive, and their own grants and console PIN are
+ * deleted. Returns the grants it deleted, for the audit.
+ */
+async function removeEmployeeFromCompany(
+  tx: KyselyTx,
+  userId: string,
+  companyId: string
+): Promise<AuditGrant[]> {
+  // The company is a value inside the user's key map, not a column.
+  const current = await tx
+    .selectFrom("userPermission")
+    .select("permissions")
+    .where("id", "=", userId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (current) {
+    await tx
+      .updateTable("userPermission")
+      .set({
+        permissions: toJson(
+          withoutCompany(
+            (current.permissions ?? {}) as Record<string, string[]>,
+            companyId
+          )
+        )
+      })
+      .where("id", "=", userId)
+      .execute();
+  }
+  await tx
+    .deleteFrom("userToCompany")
+    .where("userId", "=", userId)
+    .where("companyId", "=", companyId)
+    .execute();
+  await tx
+    .updateTable("employee")
+    .set({ active: false })
+    .where("id", "=", userId)
+    .where("companyId", "=", companyId)
+    .execute();
+  // The person's own grants: a re-invite gives the role's access, and an
+  // old override must not come back with it.
+  const grants = await tx
+    .deleteFrom("permission")
+    .where("userId", "=", userId)
+    .where("companyId", "=", companyId)
+    .returning(["module", "page", "level"])
+    .execute();
+  // A console PIN signs in as the person. A re-invite must not bring an
+  // old one back; an admin sets a new one.
+  await tx
+    .deleteFrom("employeePin")
+    .where("employeeId", "=", userId)
+    .where("companyId", "=", companyId)
+    .execute();
+  await tx
+    .deleteFrom("membership")
+    .where("memberUserId", "=", userId)
+    .where("groupId", "in", (eb) =>
+      eb
+        .selectFrom("group")
+        .select("group.id")
+        .where("group.companyId", "=", companyId)
+    )
+    .execute();
+  return grants;
+}
 
 /**
- * Deactivating an Admin takes the Admin lock before the person's row, the order `writeAccessGrants`
- * uses, so the two never deadlock. Keeps "employeeJob": it is org placement, grants no access, and no
+ * Deactivate an employee in the company. `db` is the caller's own Kysely
+ * handle: `ctx.asSystem.pg` in a service function. Takes the Admin lock before
+ * the person's row, the order `writeAccessGrants` uses, so the two never
+ * deadlock. Keeps "employeeJob": it is org placement, grants no access, and no
  * re-invite can rebuild it.
  */
-async function deactivateEmployeeAs(
+export async function deactivateEmployee(
   db: Kysely<KyselyDatabase>,
   userId: string,
   companyId: string,
   actorId?: string,
   ip?: string
 ): Promise<DeactivationResult> {
-  let outcome: { refusal: string } | { grants: AuditGrant[] };
+  let outcome: { refused: ServiceError } | { grants: AuditGrant[] };
   try {
     outcome = await withTransaction(db, async (tx) => {
       const admins = await lockAdminsIfChanged(tx, companyId, userId, null);
@@ -337,79 +429,26 @@ async function deactivateEmployeeAs(
         .where("companyId", "=", companyId)
         .forNoKeyUpdate()
         .executeTakeFirst();
-      const refusal = await refuseLastAdmin(tx, companyId, admins, {
+      const lastAdmin = await refuseLastAdmin(tx, companyId, admins, {
         userId,
         from: employee?.employeeTypeId ?? null,
         to: null
       });
-      if (refusal) return { refusal: refusal.message };
-
-      // The company is a value inside the user's key map, not a column.
-      const current = await tx
-        .selectFrom("userPermission")
-        .select("permissions")
-        .where("id", "=", userId)
-        .forUpdate()
-        .executeTakeFirst();
-      if (current) {
-        await tx
-          .updateTable("userPermission")
-          .set({
-            permissions: toJson(
-              withoutCompany(
-                (current.permissions ?? {}) as Record<string, string[]>,
-                companyId
-              )
-            )
-          })
-          .where("id", "=", userId)
-          .execute();
+      if (lastAdmin) {
+        return {
+          refused: refusal(lastAdmin.code, { message: lastAdmin.message })
+        };
       }
-      await tx
-        .deleteFrom("userToCompany")
-        .where("userId", "=", userId)
-        .where("companyId", "=", companyId)
-        .execute();
-      await tx
-        .updateTable("employee")
-        .set({ active: false })
-        .where("id", "=", userId)
-        .where("companyId", "=", companyId)
-        .execute();
-      // The person's own grants: a re-invite gives the role's access, and an
-      // old override must not come back with it.
-      const grants = await tx
-        .deleteFrom("permission")
-        .where("userId", "=", userId)
-        .where("companyId", "=", companyId)
-        .returning(["module", "page", "level"])
-        .execute();
-      // A console PIN signs in as the person. A re-invite must not bring an
-      // old one back; an admin sets a new one.
-      await tx
-        .deleteFrom("employeePin")
-        .where("employeeId", "=", userId)
-        .where("companyId", "=", companyId)
-        .execute();
-      await tx
-        .deleteFrom("membership")
-        .where("memberUserId", "=", userId)
-        .where("groupId", "in", (eb) =>
-          eb
-            .selectFrom("group")
-            .select("group.id")
-            .where("group.companyId", "=", companyId)
-        )
-        .execute();
-      return { grants };
+      return { grants: await removeEmployeeFromCompany(tx, userId, companyId) };
     });
   } catch (cause) {
-    return error(cause, "Failed to deactivate employee", { userId, companyId });
+    return deactivationFailed(cause, "Failed to deactivate employee", {
+      userId,
+      companyId
+    });
   }
 
-  if ("refusal" in outcome) {
-    return { success: false, message: outcome.refusal, refused: true };
-  }
+  if ("refused" in outcome) return Result.err(outcome.refused);
 
   logRoleChange({
     actor: actorId,
@@ -425,7 +464,7 @@ async function deactivateEmployeeAs(
 
   await clearClaims([userId]);
 
-  return success("Sucessfully deactivated employee");
+  return Result.ok({ message: "Successfully deactivated employee" });
 }
 
 export const deactivateCustomer = (
@@ -435,15 +474,6 @@ export const deactivateCustomer = (
   actorId?: string,
   ip?: string
 ) => deactivateAs("customer", serviceRole, userId, companyId, actorId, ip);
-
-/** `db` is the caller's own Kysely handle: `ctx.asSystem.pg` in a service function. */
-export const deactivateEmployee = (
-  db: Kysely<KyselyDatabase>,
-  userId: string,
-  companyId: string,
-  actorId?: string,
-  ip?: string
-) => deactivateEmployeeAs(db, userId, companyId, actorId, ip);
 
 export const deactivateSupplier = (
   serviceRole: SupabaseClient<Database>,
@@ -479,7 +509,7 @@ export async function deactivateUser(
       .eq("id", userId)
       .single();
     if (user.error) {
-      return error(user.error, "Failed to get user");
+      return deactivationFailed(user.error, "Failed to get user");
     }
 
     const invite = await serviceRole
@@ -490,7 +520,7 @@ export async function deactivateUser(
       .maybeSingle();
 
     if (!invite.data) {
-      return success("User already deactivated");
+      return Result.ok({ message: "User already deactivated" });
     }
     role = invite.data.role;
   }
@@ -499,12 +529,12 @@ export async function deactivateUser(
 
   const result =
     role === "employee"
-      ? await deactivateEmployeeAs(db, userId, companyId, actorId, ip)
+      ? await deactivateEmployee(db, userId, companyId, actorId, ip)
       : await deactivateAs(role, serviceRole, userId, companyId, actorId, ip);
 
   // Mark any invite for this user/company as revoked so the link cannot be
   // redeemed and the UI no longer surfaces resend/revoke actions on it.
-  if (result.success) {
+  if (result.isOk()) {
     const userRecord = await serviceRole
       .from("user")
       .select("email")

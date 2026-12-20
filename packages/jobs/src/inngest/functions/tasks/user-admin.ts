@@ -110,17 +110,18 @@ export const userAdminFunction = inngest.createFunction(
             payload.actorId,
             payload.ip
           );
-          if (!deactivated.success) {
-            // The last active Admin stays: a rule, not a failure to retry.
+          if (deactivated.isErr()) {
+            const { error } = deactivated;
+            // The last active Admin stays: a refusal, not a failure to retry.
             return {
-              outcome: deactivated.refused ? "skipped" : "failed",
-              message: deactivated.message
+              outcome: error.category === "internal" ? "failed" : "skipped",
+              message: error.message
             };
           }
           if (CarbonEdition === Edition.Cloud) {
             await updateSubscriptionQuantityForCompany(payload.companyId);
           }
-          return { outcome: "done", message: deactivated.message };
+          return { outcome: "done", message: deactivated.value.message };
         }
       );
     }

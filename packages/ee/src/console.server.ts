@@ -5,6 +5,7 @@
 import type { Database } from "@carbon/database";
 import { readGrants } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { InternalFailure, type ServiceError } from "@carbon/database/refusal";
 import { getLogger } from "@carbon/logger";
 import { randomDigits } from "@carbon/utils/random";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,11 +13,7 @@ import { sql } from "kysely";
 import { CONSOLE_OPERATOR_GRANTS, consoleOperatorWork } from "./console-grants";
 import { CONSOLE_PIN_LENGTH, isEasyPin } from "./console-pin";
 import { SUBJECT_RULES } from "./permission-grants";
-import {
-  type AccessWriteError,
-  subjectEntitlement,
-  writeAccessGrants
-} from "./permissions.server";
+import { subjectEntitlement, writeAccessGrants } from "./permissions.server";
 import { companyFeatureState } from "./plan.server";
 
 const logger = getLogger("ee", "console");
@@ -151,7 +148,6 @@ export async function verifyEmployeePin(
  * could not be created; console mode is enabled regardless.
  */
 export async function updateConsoleSetting(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   {
     companyId,
@@ -165,7 +161,7 @@ export async function updateConsoleSetting(
     pinUserId?: string;
   }
 ): Promise<{
-  error: AccessWriteError | null;
+  error: ServiceError | null;
   pin: string | null;
   pinError: string | null;
 }> {
@@ -187,11 +183,10 @@ export async function updateConsoleSetting(
       .execute();
   } catch (err) {
     return {
-      error: {
-        code: "internal",
+      error: new InternalFailure({
         message: "Failed to update console mode",
         cause: err
-      },
+      }),
       pin: null,
       pinError: null
     };
@@ -239,7 +234,7 @@ async function provisionConsoleOperator(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   actorId: string
-): Promise<{ error: AccessWriteError | null }> {
+): Promise<{ error: ServiceError | null }> {
   let existing: { id: string; grantCount: number } | undefined;
   try {
     const type = await db
@@ -255,11 +250,10 @@ async function provisionConsoleOperator(
     };
   } catch (err) {
     return {
-      error: {
-        code: "internal",
+      error: new InternalFailure({
         message: "Failed to read the Console Operator type",
         cause: err
-      }
+      })
     };
   }
 

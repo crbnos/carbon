@@ -34,7 +34,7 @@ const EmployeeTypesTable = memo((props: EmployeeTypesTableProps) => {
 
   const columns = useMemo<ColumnDef<(typeof data)[number]>[]>(() => {
     // Overrides don't apply on the Admin type, so its count says nothing.
-    const ownSettingsOf = (row: (typeof data)[number]) =>
+    const overridesOf = (row: (typeof data)[number]) =>
       row.systemType === "Admin" ? 0 : (overrideCounts?.[row.id] ?? 0);
     return [
       {
@@ -52,11 +52,11 @@ const EmployeeTypesTable = memo((props: EmployeeTypesTableProps) => {
         }
       },
       {
-        id: "ownSettings",
+        id: "overrides",
         header: t`People with own settings`,
         enableSorting: false,
         cell: ({ row }) => {
-          const people = ownSettingsOf(row.original);
+          const people = overridesOf(row.original);
           return people > 0 ? (
             <Link
               to={path.to.employeeTypeOverrides(row.original.id)}
@@ -68,7 +68,7 @@ const EmployeeTypesTable = memo((props: EmployeeTypesTableProps) => {
         },
         meta: {
           icon: <LuUserCog />,
-          exportValue: (row) => ownSettingsOf(row)
+          exportValue: (row) => overridesOf(row)
         }
       }
     ];

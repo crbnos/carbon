@@ -22,7 +22,7 @@ import {
 } from "@carbon/react";
 import { getTestId } from "@carbon/testing";
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LuX } from "react-icons/lu";
 import type { z } from "zod";
 import { Hidden, Select, Submit } from "~/components/Form";
@@ -61,6 +61,34 @@ function grantLabel(grant: StoredGrant) {
   return `${moduleLabel} › ${page?.label ?? grant.page}`;
 }
 
+/** A section's title and help, with the one action that clears the person's overrides. */
+function SectionHeader({
+  title,
+  description,
+  onReset
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  /** Shown only when there is something to reset. */
+  onReset?: () => void;
+}) {
+  return (
+    <div className="flex items-end justify-between gap-4">
+      <div>
+        <h3 className="text-sm font-medium">{title}</h3>
+        {description ? (
+          <p className="text-xs text-muted-foreground">{description}</p>
+        ) : null}
+      </div>
+      {onReset ? (
+        <Button variant="ghost" size="sm" onClick={onReset}>
+          <Trans>Reset all overrides</Trans>
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 const EmployeePermissionsForm = ({
   employee,
   employeeTypes,
@@ -90,6 +118,8 @@ const EmployeePermissionsForm = ({
   const isDirty =
     employeeTypeId !== initialValues.employeeType ||
     JSON.stringify(grants) !== JSON.stringify(initialValues.grants);
+  const resetOverrides =
+    grants.length > 0 && canEdit ? () => setGrants([]) : undefined;
 
   return (
     <Modal
@@ -107,7 +137,7 @@ const EmployeePermissionsForm = ({
           defaultValues={initialValues}
         >
           <Hidden name="id" />
-          <Hidden name="version" />
+          <Hidden name="expectedVersion" />
           <Hidden name="grants" value={JSON.stringify(grants)} />
           <ModalHeader>
             <div className="flex items-center gap-3">
@@ -145,28 +175,16 @@ const EmployeePermissionsForm = ({
 
             {removeOnly ? (
               <section className="flex flex-col gap-3">
-                <div className="flex items-end justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-medium">
-                      <Trans>Own settings</Trans>
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      <Trans>
-                        Remove a setting to give this person the type's access
-                        there again. Raising or adding access needs an upgrade.
-                      </Trans>
-                    </p>
-                  </div>
-                  {grants.length > 0 && canEdit ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setGrants([])}
-                    >
-                      <Trans>Reset all to role</Trans>
-                    </Button>
-                  ) : null}
-                </div>
+                <SectionHeader
+                  title={<Trans>Own settings</Trans>}
+                  description={
+                    <Trans>
+                      Remove a setting to give this person the type's access
+                      there again. Raising or adding access needs an upgrade.
+                    </Trans>
+                  }
+                  onReset={resetOverrides}
+                />
                 <ul className="divide-y rounded-lg border">
                   {grants.map((grant) => {
                     const label = grantLabel(grant);
@@ -214,30 +232,18 @@ const EmployeePermissionsForm = ({
               </section>
             ) : (
               <section className="flex flex-col gap-3">
-                <div className="flex items-end justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-medium">
-                      <Trans>Permissions</Trans>
-                    </h3>
-                    {isAdmin ? null : (
-                      <p className="text-xs text-muted-foreground">
-                        <Trans>
-                          Check a module to override the type on all its pages,
-                          or expand it to override one page.
-                        </Trans>
-                      </p>
-                    )}
-                  </div>
-                  {grants.length > 0 && !isAdmin && canEdit ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setGrants([])}
-                    >
-                      <Trans>Reset all overrides</Trans>
-                    </Button>
-                  ) : null}
-                </div>
+                <SectionHeader
+                  title={<Trans>Permissions</Trans>}
+                  description={
+                    isAdmin ? null : (
+                      <Trans>
+                        Check a module to override the type on all its pages, or
+                        expand it to override one page.
+                      </Trans>
+                    )
+                  }
+                  onReset={isAdmin ? undefined : resetOverrides}
+                />
                 <AccessGrid
                   value={grants}
                   onChange={setGrants}

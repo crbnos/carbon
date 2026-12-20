@@ -85,7 +85,6 @@ import {
 } from "@carbon/ee/oee.server";
 import { ONSHAPE_V2_INTEGRATION_ID } from "@carbon/ee/onshape";
 import { subjectGates } from "@carbon/ee/permission-grants";
-import { grantWriteRefusal } from "@carbon/ee/permissions.server";
 import { isIntegrationWhitelisted } from "@carbon/ee/plan";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import { updateRequireMfaSetting } from "@carbon/ee/two-factor.server";
@@ -896,18 +895,13 @@ export const updatePeopleSettings = defineServiceFn({
       return { ...input, pin: null, pinError: null };
     }
 
-    const update = await updateConsoleSetting(
-      ctx.asCaller.supabase,
-      ctx.asSystem.pg,
-      {
-        companyId: ctx.company.id,
-        consoleEnabled,
-        actorId: ctx.auditUserId,
-        pinUserId: service.consolePinUserId(ctx.actor)
-      }
-    );
-    const notSet = await grantWriteRefusal(update.error);
-    if (notSet) return notSet;
+    const update = await updateConsoleSetting(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      consoleEnabled,
+      actorId: ctx.auditUserId,
+      pinUserId: service.consolePinUserId(ctx.actor)
+    });
+    if (update.error) return update.error;
     return { ...input, pin: update.pin, pinError: update.pinError };
   }
 });
@@ -2712,22 +2706,20 @@ export const createApiKey = defineServiceFn({
   permission: subjectGates("Edit").key,
   async run(ctx, { name, grants, expiresAt, rateLimit }) {
     const rawKey = `crbn_${nanoid()}`;
-    const refused = await grantWriteRefusal(
-      saveApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        actor: ctx.actor,
-        actorId: ctx.auditUserId,
-        key: {
-          name,
-          expiresAt,
-          rateLimit,
-          keyHash: hashApiKey(rawKey),
-          keyPreview: rawKey.slice(-5)
-        },
-        grants
-      })
-    );
-    return refused ?? { key: rawKey };
+    const saved = await saveApiKey(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      actor: ctx.actor,
+      actorId: ctx.auditUserId,
+      key: {
+        name,
+        expiresAt,
+        rateLimit,
+        keyHash: hashApiKey(rawKey),
+        keyPreview: rawKey.slice(-5)
+      },
+      grants
+    });
+    return saved.error ?? { key: rawKey };
   }
 });
 
@@ -2738,21 +2730,27 @@ export const createApiKey = defineServiceFn({
  * @remarks
  * The key itself never changes. Its cached authentication is dropped, so a
  * narrower grant, an earlier expiry or a new limit applies at once.
+ *
+ * @param expectedVersion - The `accessVersion` from getAccessGrants. When the
+ * key's grants changed since, the save is refused.
  */
 export const updateApiKey = defineServiceFn({
-  input: z.object({ id: z.string().min(1), ...apiKeyFields }),
+  input: z.object({
+    id: z.string().min(1),
+    ...apiKeyFields,
+    expectedVersion: z.string().min(1).optional()
+  }),
   permission: subjectGates("Edit").key,
-  async run(ctx, { id, name, grants, expiresAt, rateLimit }) {
-    const refused = await grantWriteRefusal(
-      saveApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        actor: ctx.actor,
-        actorId: ctx.auditUserId,
-        key: { id, name, expiresAt, rateLimit },
-        grants
-      })
-    );
-    return refused ?? { id };
+  async run(ctx, { id, name, grants, expiresAt, rateLimit, expectedVersion }) {
+    const saved = await saveApiKey(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      actor: ctx.actor,
+      actorId: ctx.auditUserId,
+      key: { id, name, expiresAt, rateLimit },
+      grants,
+      expectedVersion
+    });
+    return saved.error ?? { id };
   }
 });
 
@@ -2768,13 +2766,11 @@ export const revokeApiKey = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
   permission: subjectGates("Edit").key,
   async run(ctx, { id }) {
-    const refused = await grantWriteRefusal(
-      deleteApiKey(ctx.asCaller.supabase, ctx.asSystem.pg, {
-        companyId: ctx.company.id,
-        id
-      })
-    );
-    return refused ?? { id };
+    const deleted = await deleteApiKey(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      id
+    });
+    return deleted.error ?? { id };
   }
 });
 

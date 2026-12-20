@@ -70,10 +70,11 @@ export async function getCompanyPlanId(
   return plan.ok ? plan.planId : null;
 }
 
+/** A company's plan as read: `ok: false` when the read failed, never "no plan". */
+export type PlanRead = { ok: true; planId: string | null } | { ok: false };
+
 /** The plan read itself: `ok: false` when it failed (logged), not "no plan". */
-export function readCompanyPlanId(
-  companyId: string
-): Promise<{ ok: true; planId: string | null } | { ok: false }> {
+export function readCompanyPlanId(companyId: string): Promise<PlanRead> {
   return oncePerRead(`companyPlan:${companyId}`, () =>
     loadCompanyPlanId(companyId)
   );
@@ -90,9 +91,7 @@ export function planIdFromCache(
   return cached || null;
 }
 
-async function loadCompanyPlanId(
-  companyId: string
-): Promise<{ ok: true; planId: string | null } | { ok: false }> {
+async function loadCompanyPlanId(companyId: string): Promise<PlanRead> {
   const cacheKey = companyPlanCacheKey(companyId);
   const cached = planIdFromCache(await redis.get(cacheKey));
   if (cached !== undefined) return { ok: true, planId: cached };
@@ -103,7 +102,7 @@ async function loadCompanyPlanId(
     .eq("id", companyId)
     .maybeSingle();
 
-  const plan = planRead(result);
+  const plan = toPlanRead(result);
   if (!plan.ok) {
     logger.error("Failed to read company plan", {
       companyId,
@@ -117,10 +116,10 @@ async function loadCompanyPlanId(
 }
 
 /** A `companyPlan` read as a plan: `ok: false` when it failed, never "no plan". */
-export function planRead(result: {
+export function toPlanRead(result: {
   data: { planId: string | null } | null;
   error: unknown;
-}): { ok: true; planId: string | null } | { ok: false } {
+}): PlanRead {
   if (result.error) return { ok: false };
   return { ok: true, planId: result.data?.planId ?? null };
 }

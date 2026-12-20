@@ -35,13 +35,21 @@ import {
 } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { classify } from "@carbon/database/database-error";
-import { refusal, type ServiceError } from "@carbon/database/refusal";
+import {
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/database/refusal";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   lockSubjectRow,
   type ReadAdminTypeId,
-  Refusal,
   refuseAdminRole,
   refuseKeyAboveActor,
   refuseOtherType,
@@ -55,7 +63,7 @@ import {
   bulkEditGrants,
   claimsMayEditAccounts,
   type GrantRow,
-  refusedModulesError,
+  refusedModules,
   SUBJECT_RULES,
   subjectTypeOf
 } from "./permission-grants";
@@ -81,7 +89,7 @@ const logger = getLogger("ee", "permissions");
 export async function deleteEmployeeType(
   client: SupabaseClient<Database>,
   { companyId, id }: { companyId: string; id: string }
-): Promise<{ error: AccessWriteError | null }> {
+): Promise<{ error: ServiceError | null }> {
   const unentitled = await subjectEntitlement(companyId, "role");
   if (unentitled) return { error: unentitled };
   const deleted = await client
@@ -98,16 +106,15 @@ export async function deleteEmployeeType(
       return { error: await employeeTypeInUse(client, companyId, id) };
     }
     return {
-      error: {
-        code: "internal",
+      error: new InternalFailure({
         message: "Failed to delete employee type",
         cause: deleted.error
-      }
+      })
     };
   }
   if (deleted.data.length === 0) {
     return {
-      error: { code: "notFound", message: SUBJECT_RULES.role.notFound }
+      error: new NotFoundRefusal({ message: SUBJECT_RULES.role.notFound })
     };
   }
   return { error: null };
@@ -119,7 +126,7 @@ async function employeeTypeInUse(
   client: SupabaseClient<Database>,
   companyId: string,
   id: string
-): Promise<AccessWriteError> {
+): Promise<ValidationRefusal> {
   const members = await client
     .from("employees")
     .select("name, status")
@@ -132,19 +139,17 @@ async function employeeTypeInUse(
       : `${member.name ?? "Unnamed"} (${member.status ?? "Inactive"})`
   );
   if (people.length === 0) {
-    return {
-      code: "validation",
+    return new ValidationRefusal({
       message:
         "People still have this employee type. Move them to another type first.",
       cause: members.error ?? undefined
-    };
+    });
   }
   const more = people.length - MEMBERS_NAMED;
   const named = people.slice(0, MEMBERS_NAMED).join(", ");
-  return {
-    code: "validation",
+  return new ValidationRefusal({
     message: `Move these people to another employee type first: ${named}${more > 0 ? ` and ${more} more` : ""}.`
-  };
+  });
 }
 
 /**
@@ -166,44 +171,6 @@ export type AccessChange =
     };
 
 /**
- * Why a grant write wrote nothing. `entitlement`: the company's plan lacks the
- * subject's feature (`SUBJECT_RULES[…].refusal` is the message).
- */
-export type AccessWriteError = {
-  code:
-    | "entitlement"
-    | "forbidden"
-    | "notFound"
-    | "validation"
-    | "conflict"
-    | "internal";
-  message: string;
-  /** The failed query's error, for the log; never shown. */
-  cause?: unknown;
-};
-
-/**
- * A grant write's refusal as the service function's error, `cause` kept. The
- * one mapping every ERP caller of these writes uses: pass the write, or a
- * refusal already in hand (`subjectEntitlement`, or a write's `error` once
- * read) — a refusal in hand always maps to an error.
- */
-export function grantWriteRefusal(
-  write: AccessWriteError
-): Promise<ServiceError>;
-export function grantWriteRefusal(
-  write: Promise<{ error: AccessWriteError | null }> | AccessWriteError | null
-): Promise<ServiceError | null>;
-export async function grantWriteRefusal(
-  write: Promise<{ error: AccessWriteError | null }> | AccessWriteError | null
-): Promise<ServiceError | null> {
-  const error = write instanceof Promise ? (await write).error : write;
-  return error
-    ? refusal(error.code, { message: error.message, cause: error.cause })
-    : null;
-}
-
-/**
  * The entitlement lock for a subject type, as a returned refusal: every refusal
  * of a grant write is returned, none thrown. A failed plan read is `internal`,
  * never "not entitled".
@@ -211,16 +178,32 @@ export async function grantWriteRefusal(
 export async function subjectEntitlement(
   companyId: string,
   type: AccessSubjectType
-): Promise<AccessWriteError | null> {
+): Promise<EntitlementRefusal | InternalFailure | null> {
   const state = await companyFeatureState(companyId, {
     feature: SUBJECT_RULES[type].feature
   });
   if (state === true) return null;
   if (state === null) {
-    return { code: "internal", message: "Failed to read the company's plan" };
+    return new InternalFailure({
+      message: "Failed to read the company's plan"
+    });
   }
-  return { code: "entitlement", message: SUBJECT_RULES[type].refusal };
+  return new EntitlementRefusal({ message: SUBJECT_RULES[type].refusal });
 }
+
+/** The modules a subject may not hold (`refusedModules`) as a grant write's refusal; null when it may hold every one. */
+function refusedModulesRefusal(
+  type: AccessSubjectType,
+  grants: readonly GrantInput[]
+): ValidationRefusal | null {
+  const refused = refusedModules(type, grants);
+  if (!refused.length) return null;
+  return new ValidationRefusal({
+    message: `${refused.join(", ")} cannot be granted to ${SUBJECT_RULES[type].noun}`
+  });
+}
+
+const ADMIN_ONLY_MESSAGE = "Only an Admin can make, remove or move an Admin";
 
 async function auditedClaims(userId: string, companyId: string) {
   const claims = await getClaims(getCarbonServiceRole(), userId, companyId);
@@ -289,7 +272,7 @@ export async function adminRemovalRefusal(
     actor,
     userIds
   }: { companyId: string; actor?: Actor; userIds: readonly string[] }
-): Promise<AccessWriteError | null> {
+): Promise<ForbiddenRefusal | null> {
   if (actor?.type === "system") return null;
   if (!(await adminsAmong(db, companyId, userIds)).size) return null;
   if (
@@ -298,10 +281,7 @@ export async function adminRemovalRefusal(
   ) {
     return null;
   }
-  return {
-    code: "forbidden",
-    message: "Only an Admin can make, remove or move an Admin"
-  };
+  return new ForbiddenRefusal({ message: ADMIN_ONLY_MESSAGE });
 }
 
 /**
@@ -323,7 +303,7 @@ export async function adminTypeChangeRefusal(
     /** The company's Admin type id when the caller already read it; read here when omitted. */
     adminTypeId?: string | null;
   }
-): Promise<AccessWriteError | null> {
+): Promise<ForbiddenRefusal | null> {
   if (actor?.type === "system") return null;
   if (!typeIds.some((id) => !!id)) return null;
   const adminTypeId =
@@ -337,10 +317,7 @@ export async function adminTypeChangeRefusal(
   ) {
     return null;
   }
-  return {
-    code: "forbidden",
-    message: "Only an Admin can make, remove or move an Admin"
-  };
+  return new ForbiddenRefusal({ message: ADMIN_ONLY_MESSAGE });
 }
 
 /** What `writeAccessGrants` takes. */
@@ -364,12 +341,12 @@ export type AccessWrite = {
 };
 
 type AccessWriteResult =
-  | { error: AccessWriteError; changed?: never }
+  | { error: ServiceError; changed?: never }
   | { error: null; changed: boolean };
 
 /** What the writes of one batch read once (`writePeopleAccess`): the plan, the Admin type, each role's grants. */
 type SharedReads = {
-  entitlement?: Promise<AccessWriteError | null>;
+  entitlement?: Promise<EntitlementRefusal | InternalFailure | null>;
   adminTypeId?: string | null;
   roles: Map<string, StoredGrant[]>;
 };
@@ -433,10 +410,9 @@ export async function writePeopleAccess(
   { userIds, actorClaims, ...write }: PeopleAccessWrite
 ): Promise<PersonAccessResult[]> {
   if (!claimsMayEditAccounts(actorClaims, write.companyId)) {
-    const error: AccessWriteError = {
-      code: "forbidden",
+    const error = new ForbiddenRefusal({
       message: "You do not have permission to update permissions"
-    };
+    });
     return userIds.map((userId) => ({ userId, error }));
   }
   // The actor as their claims give them, so their own row keeps their access.
@@ -515,13 +491,13 @@ async function writeAccess(
       })
     );
   } catch (err) {
-    if (err instanceof Refusal) return { error: err.refusal };
+    // A guard's refusal, thrown so the transaction rolls back.
+    if (isServiceError(err)) return { error: err };
     return {
-      error: {
-        code: "internal",
+      error: new InternalFailure({
         message: "Failed to update permissions",
         cause: err
-      }
+      })
     };
   }
   const changes = grantChanges(written.before, written.after);
@@ -541,36 +517,34 @@ async function checkChange(
   { companyId, subject, change, employeeType, actor }: AccessWrite,
   shared: SharedReads
 ): Promise<
-  | { error: AccessWriteError }
-  | { error: null; unentitledSet: AccessWriteError | null }
+  | { error: ServiceError }
+  | { error: null; unentitledSet: EntitlementRefusal | null }
 > {
   const type = subjectTypeOf(subject);
-  let unentitledSet: AccessWriteError | null = null;
+  let unentitledSet: EntitlementRefusal | null = null;
   if ("keep" in change) {
     if (!("userId" in subject) || !employeeType) {
       return {
-        error: {
-          code: "validation",
+        error: new ValidationRefusal({
           message:
             "Only a person's employee type can change without a grant change"
-        }
+        })
       };
     }
   } else {
     // A merge reads a role, so only a person has one; a key's cap reads `set`.
     if ("merge" in change && !("userId" in subject)) {
       return {
-        error: {
-          code: "validation",
+        error: new ValidationRefusal({
           message: "Only a person's grants can be merged with their role"
-        }
+        })
       };
     }
     shared.entitlement ??= subjectEntitlement(companyId, type);
     const unentitled = await shared.entitlement;
     if (unentitled) {
       if (
-        unentitled.code !== "entitlement" ||
+        !(unentitled instanceof EntitlementRefusal) ||
         !("userId" in subject) ||
         "merge" in change
       ) {
@@ -581,15 +555,14 @@ async function checkChange(
   }
 
   if ("set" in change) {
-    const refused = refusedModulesError(type, change.set);
+    const refused = refusedModulesRefusal(type, change.set);
     if (refused) return { error: refused };
     // Fail closed: a key's grants are capped at the writer's, so need them.
     if (type === "key" && !actor) {
       return {
-        error: {
-          code: "forbidden",
+        error: new ForbiddenRefusal({
           message: "An API key's access can only be set by a known caller"
-        }
+        })
       };
     }
   }
@@ -709,7 +682,7 @@ type Written = {
   members: string[];
 };
 
-/** Every guard throws a `Refusal`, so the type move and the grants roll back together. */
+/** Every guard throws its refusal, so the type move and the grants roll back together. */
 async function writeInTransaction(
   tx: KyselyTx,
   {
@@ -726,7 +699,7 @@ async function writeInTransaction(
     shared
   }: Omit<AccessWrite, "ip" | "reason"> & {
     /** A person's `set` on a plan without the feature: it may only remove, and never move them. */
-    unentitledSet: AccessWriteError | null;
+    unentitledSet: EntitlementRefusal | null;
     shared: SharedReads;
   }
 ): Promise<Written> {
@@ -767,9 +740,7 @@ async function writeInTransaction(
     userId && employeeType && employeeType !== from ? employeeType : null;
   if (userId && moveTo && admins) {
     // Without the feature only `{ keep: true }` moves a person.
-    if (unentitledSet) {
-      throw new Refusal(unentitledSet.code, unentitledSet.message);
-    }
+    if (unentitledSet) throw unentitledSet;
     await moveEmployee(tx, {
       companyId,
       userId,
@@ -817,10 +788,9 @@ async function lockSubject(
     isNew = true;
   }
   if (!row) {
-    throw new Refusal(
-      "notFound",
-      SUBJECT_RULES[subjectTypeOf(subject)].notFound
-    );
+    throw new NotFoundRefusal({
+      message: SUBJECT_RULES[subjectTypeOf(subject)].notFound
+    });
   }
   return { row, isNew };
 }
@@ -861,8 +831,8 @@ async function applyChange(
     const role = roleId ? await roleGrants(tx, companyId, roleId, shared) : [];
     const admin = !!roleId && roleId === (await readAdminTypeId());
     const grants = change.merge(before, role, admin);
-    const refused = refusedModulesError(subjectTypeOf(subject), grants);
-    if (refused) throw new Refusal(refused.code, refused.message);
+    const refused = refusedModulesRefusal(subjectTypeOf(subject), grants);
+    if (refused) throw refused;
     await replaceGrants(tx, { companyId, subject, grants, userId: actorId });
   }
 }
@@ -922,20 +892,22 @@ async function moveEmployee(
     .where("id", "=", to)
     .where("companyId", "=", companyId)
     .executeTakeFirst();
-  if (!ownType) throw new Refusal("notFound", SUBJECT_RULES.role.notFound);
+  if (!ownType) {
+    throw new NotFoundRefusal({ message: SUBJECT_RULES.role.notFound });
+  }
   const adminRefusal = await adminTypeChangeRefusal(tx, {
     companyId,
     actor,
     typeIds: [from, to],
     adminTypeId: admins.adminTypeId
   });
-  if (adminRefusal) throw new Refusal(adminRefusal.code, adminRefusal.message);
+  if (adminRefusal) throw adminRefusal;
   const lastAdmin = await refuseLastAdmin(tx, companyId, admins, {
     userId,
     from,
     to
   });
-  if (lastAdmin) throw new Refusal(lastAdmin.code, lastAdmin.message);
+  if (lastAdmin) throw refusal(lastAdmin.code, { message: lastAdmin.message });
   await tx
     .updateTable("employee")
     .set({ employeeTypeId: to })
@@ -971,9 +943,7 @@ export async function saveEmployeeType(
     actorId: string;
     ip?: string;
   }
-): Promise<
-  { id: string; error: null } | { id: null; error: AccessWriteError }
-> {
+): Promise<{ id: string; error: null } | { id: null; error: ServiceError }> {
   const { name } = employeeType;
   const id = "id" in employeeType ? employeeType.id : crypto.randomUUID();
   const written = await writeAccessGrants(db, {

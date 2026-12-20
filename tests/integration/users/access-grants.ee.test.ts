@@ -30,7 +30,7 @@ import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
 import { describe } from "vitest";
-import { createApiKey } from "~/modules/settings/settings.server";
+import { createApiKey, updateApiKey } from "~/modules/settings/settings.server";
 
 const prefix = testId();
 const ids = {
@@ -218,7 +218,7 @@ describe("writeAccessGrants", () => {
         subject,
         change: { set: [{ module: "Sales", page: null, level: "View" }] }
       });
-      expect(error?.code).toBe("notFound");
+      expect(error?.category).toBe("notFound");
     }
     const theirs = await db
       .selectFrom("permission")
@@ -238,7 +238,7 @@ describe("writeAccessGrants", () => {
     const { error } = await write({
       change: { set: [{ module: "Workflows", page: null, level: "View" }] }
     });
-    expect(error?.code).toBe("validation");
+    expect(error?.category).toBe("validation");
     expect(await keyGrants(ids.ourKey)).toEqual([]);
   });
 
@@ -257,7 +257,7 @@ describe("writeAccessGrants", () => {
         set: [{ module: "Users", page: "users.accounts", level: "Full" }]
       }
     });
-    expect(error?.code).toBe("forbidden");
+    expect(error?.category).toBe("forbidden");
     expect(await keyGrants(ids.ourKey)).toEqual([
       { module: "Sales", page: null, level: "View" }
     ]);
@@ -283,6 +283,47 @@ describe("createApiKey", () => {
     });
     expect(result).toBeOk();
     expect(await keysNamed(name)).toHaveLength(1);
+  });
+});
+
+// An editor open before someone else's save would otherwise put back what it showed.
+describe("updateApiKey", () => {
+  test("refuses a save over a newer change, keeping it, and saves with the current version", async () => {
+    const name = `${prefix}-versioned`;
+    const settings = (level: "View" | "Edit" | "Full") => [
+      { module: "Settings" as const, page: null, level }
+    ];
+    expect(
+      await createApiKey(settingsEditor(), { name, grants: settings("View") })
+    ).toBeOk();
+    const { id } = await db
+      .selectFrom("apiKey")
+      .select("id")
+      .where("companyId", "=", ids.ours)
+      .where("name", "=", name)
+      .executeTakeFirstOrThrow();
+    const opened = accessVersion(
+      await readGrants(db, ids.ours, { apiKeyId: id }),
+      null
+    );
+
+    expect(
+      await updateApiKey(settingsEditor(), {
+        id,
+        name,
+        grants: settings("Edit"),
+        expectedVersion: opened
+      })
+    ).toBeOk({ id });
+    expect(
+      await updateApiKey(settingsEditor(), {
+        id,
+        name,
+        grants: settings("Full"),
+        expectedVersion: opened
+      })
+    ).toBeRefused({ category: "conflict" });
+    expect(await keyGrants(id)).toEqual(settings("Edit"));
   });
 });
 
@@ -359,7 +400,7 @@ describe("a type move that keeps the grants", () => {
   test("refuses a move to another company's type and rolls the person's row back", async () => {
     const before = await mover();
     const { error } = await move(ids.theirType, "Never");
-    expect(error?.code).toBe("notFound");
+    expect(error?.category).toBe("notFound");
     expect(await mover()).toEqual(before);
   });
 
@@ -374,14 +415,14 @@ describe("a type move that keeps the grants", () => {
         actorId: ids.user,
         ...args
       });
-      expect(error?.code).toBe("validation");
+      expect(error?.category).toBe("validation");
     }
   });
 
   test("clears the person's claims after a move, and leaves them after a refused one", async () => {
     const cached = getPermissionCacheKey(ids.mover);
     await redis.set(cached, "{}");
-    expect((await move(ids.theirType)).error?.code).toBe("notFound");
+    expect((await move(ids.theirType)).error?.category).toBe("notFound");
     expect(await redis.get(cached)).toBe("{}");
 
     expect((await move(ids.ourType)).error).toBeNull();
@@ -433,7 +474,7 @@ describe("a move onto or off the Admin type", () => {
       { type: "apiKey", createdBy: ids.user, permissions: {} } as const,
       undefined
     ]) {
-      expect((await moveAs(actor, ids.adminType)).error?.code).toBe(
+      expect((await moveAs(actor, ids.adminType)).error?.category).toBe(
         "forbidden"
       );
     }
@@ -447,7 +488,9 @@ describe("a move onto or off the Admin type", () => {
       await setWriterType(ids.ourType);
     }
 
-    expect((await moveAs(writer, ids.ourType)).error?.code).toBe("forbidden");
+    expect((await moveAs(writer, ids.ourType)).error?.category).toBe(
+      "forbidden"
+    );
     expect(await typeOf(ids.mover)).toBe(ids.adminType);
     expect(
       (await moveAs({ type: "system", onBehalfOf: ids.user }, ids.ourType))
@@ -474,7 +517,7 @@ describe("a move onto or off the Admin type", () => {
       });
     await setMoverType(ids.adminType);
     try {
-      expect((await remove(writer))?.code).toBe("forbidden");
+      expect((await remove(writer))?.category).toBe("forbidden");
       expect(await remove({ type: "system", onBehalfOf: ids.user })).toBeNull();
       await setWriterType(ids.adminType);
       try {
@@ -634,7 +677,7 @@ describe("the guards inside a grant write", () => {
           change: { set: [{ module: "Sales", page: null, level: "View" }] },
           actor: system
         })
-      ).error?.code
+      ).error?.category
     ).toBe("forbidden");
     expect(
       (
@@ -643,7 +686,7 @@ describe("the guards inside a grant write", () => {
           change: { remove: { module: "Sales", page: null } },
           actor: system
         })
-      ).error?.code
+      ).error?.category
     ).toBe("forbidden");
 
     const renamed = await saveEmployeeType(db, {
@@ -653,7 +696,7 @@ describe("the guards inside a grant write", () => {
       actor: system,
       actorId: ids.user
     });
-    expect(renamed.error?.code).toBe("forbidden");
+    expect(renamed.error?.category).toBe("forbidden");
     expect(
       await db
         .selectFrom("employeeType")
@@ -675,7 +718,7 @@ describe("the guards inside a grant write", () => {
       });
     // The mover may sit on the Admin role from another case; they have no membership, so they never count.
     const { error } = await moveOff();
-    expect(error?.code).toBe("forbidden");
+    expect(error?.category).toBe("forbidden");
     expect(await typeOf(ids.adminA)).toBe(ids.adminType);
 
     await setType(ids.adminB, ids.adminType);
@@ -700,7 +743,7 @@ describe("the guards inside a grant write", () => {
       },
       actor: asSelf
     });
-    expect(lowered.error?.code).toBe("forbidden");
+    expect(lowered.error?.category).toBe("forbidden");
     expect(await grantsOf({ userId: ids.self })).toEqual([
       { module: "Users", page: "users.accounts", level: "Edit" }
     ]);
@@ -729,7 +772,7 @@ describe("the guards inside a grant write", () => {
       },
       actor: asSelf
     });
-    expect(roleLowered.error?.code).toBe("forbidden");
+    expect(roleLowered.error?.category).toBe("forbidden");
     expect(await grantsOf(role)).toEqual([
       { module: "Users", page: "users.accounts", level: "Edit" }
     ]);
@@ -755,7 +798,7 @@ describe("the guards inside a grant write", () => {
       change: { set: [{ module: "Sales", page: null, level: "Edit" }] },
       expectedVersion: accessVersion([], `${prefix}-other`)
     });
-    expect(stale.error?.code).toBe("conflict");
+    expect(stale.error?.category).toBe("conflict");
     expect(await grantsOf(role)).toEqual([
       { module: "Sales", page: null, level: "View" }
     ]);

@@ -25,7 +25,7 @@ import { zfd } from "zod-form-data";
 import { plmReleaseControl } from "~/modules/items/items.models";
 import { deliveryDateControlTypes } from "~/modules/shared/shared.models";
 import { DataType } from "~/modules/shared/types";
-import { grantsField } from "~/modules/users/users.models";
+import { accessVersionField, grantsField } from "~/modules/users/users.models";
 
 export const modulesType = [
   "Accounting",
@@ -80,6 +80,7 @@ export const apiKeyValidator = z.object({
   id: zfd.text(z.string().optional()),
   name: z.string().trim().min(1, { message: "Name is required" }),
   grants: grantsField,
+  expectedVersion: zfd.text(accessVersionField),
   /** Requests per minute. Saved on a single-tenant deployment only. */
   rateLimit: zfd.numeric(
     z

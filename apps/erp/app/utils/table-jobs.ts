@@ -209,8 +209,8 @@ export const itemsBulkUpdateGate: BulkActionGate = (list) => {
 export type BulkActionMeta = {
   /** The action's English name for the notification ("Release jobs"). */
   label: string;
-  /** The list keys whose rows the action may act on. */
-  lists: readonly string[];
+  /** The list keys whose rows the action may act on; the first is where selected rows come from. */
+  lists: readonly [string, ...string[]];
   /** What starting the action asks: the gate of the service function it
    *  runs, which the job skips by running it as the system. A function of
    *  the list when that gate is decided per row (the items lists: each asks

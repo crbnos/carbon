@@ -313,7 +313,7 @@ for (const role of ["employee", "customer", "supplier"] as const) {
       USER
     );
 
-    expect(result.success).toBe(true);
+    expect(result).toBeOk();
     expect(await held(company, id)).toEqual(TAKEN[role]);
     expect(await held(otherCompany, id)).toEqual({
       ...HELD[role],
@@ -356,7 +356,7 @@ test("deactivating an employee removes their console PIN in our company only", a
     USER
   );
 
-  expect(result.success).toBe(true);
+  expect(result).toBeOk();
   expect({
     ours: await verifyEmployeePin(company.db, {
       employeeId: id,
@@ -397,7 +397,7 @@ for (const [role, deactivate] of [
   }) => {
     const id = await member(companies, role);
     const result = await deactivate(client, company.db, id, company.companyId);
-    expect(result.success).toBe(true);
+    expect(result).toBeOk();
     expect(await held(company, id)).toEqual({
       ...TAKEN[role],
       openInvites: 1
@@ -459,10 +459,7 @@ test("a person who never joined is deactivated by their own company's invite onl
   );
 
   // Another company's invite says nothing about ours.
-  expect(result).toEqual({
-    success: true,
-    message: "User already deactivated"
-  });
+  expect(result).toBeOk({ message: "User already deactivated" });
   expect(await held(company, id)).toMatchObject({
     grants: ["Inventory"],
     employee: [{ active: true }]
@@ -489,7 +486,7 @@ test("a person of two companies with no invite is deactivated in the one that as
     USER
   );
 
-  expect(result.success).toBe(true);
+  expect(result).toBeOk();
   expect((await held(company, id)).membership).toEqual([]);
   expect((await held(otherCompany, id)).membership).toEqual(["employee"]);
 });
@@ -509,7 +506,7 @@ test("deactivating an employee clears their cached claims, in every company", as
 
   const result = await deactivateEmployee(company.db, id, company.companyId);
 
-  expect(result.success).toBe(true);
+  expect(result).toBeOk();
   expect(await redis.exists(getPermissionCacheKey(id))).toBe(0);
   expect(
     await redis.hget(getPermissionCacheKey(bystander), company.companyId)
