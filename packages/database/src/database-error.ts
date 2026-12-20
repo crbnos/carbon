@@ -688,6 +688,11 @@ export function nothingWritten(error: unknown): boolean {
  * itself. For code that reads the driver's own fields (`detail`,
  * `constraint`, `severity`).
  */
+/** Whether `error` is Postgres' or PostgREST's own (it has their error code), not a wrapper of one. */
+export function isDriverError(error: unknown): boolean {
+  return databaseFields(error) !== null;
+}
+
 export function rawDatabaseError(error: unknown): unknown {
   return DatabaseError.is(error) ? error.cause : error;
 }

@@ -10,6 +10,7 @@
 
 import {
   classify,
+  isDriverError,
   DatabaseError,
   type FailureReason,
   rawReason
@@ -81,6 +82,9 @@ export function describeCause(cause: unknown): FailureReason | null {
 
   const known = classify(cause)?.reason;
   if (known) return known;
+  // The rest of Postgres' and PostgREST's text names tables, columns and
+  // functions: logged with the cause, never shown.
+  if (isDriverError(cause)) return null;
 
   if (isZodError(cause)) return rawReason(summarizeZodIssues(cause));
   // A plain `{ message }` is the error a building block wrote by hand.
