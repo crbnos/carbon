@@ -26,7 +26,7 @@ const iceQuery = z.object({
  * answers 402.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
+  const { companyId } = await authorize(request, {
     "accounting.indirectRates": "View"
   });
 
@@ -44,7 +44,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   let table: Awaited<ReturnType<typeof buildIceSchedule>>;
   try {
-    table = await buildIceSchedule(getDatabaseClient(), client, {
+    table = await buildIceSchedule(getDatabaseClient(), {
       companyId,
       fiscalYear,
       schedule

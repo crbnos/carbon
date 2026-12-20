@@ -16,7 +16,7 @@ import {
 } from "./service.server";
 
 // This file runs in the Community edition, where no company has the feature.
-// Neither handle can answer, so a read fails the test. With the feature:
+// The handle cannot answer, so a read fails the test. With the feature:
 // tests/integration/projects/project-control-budget.ee.test.ts.
 describe("without Government Contracting", () => {
   const unused = {} as never;
@@ -33,7 +33,7 @@ describe("without Government Contracting", () => {
 
   it("the actual cost export is refused", async () => {
     await expect(
-      buildAcwpExport(unused, unused, {
+      buildAcwpExport(unused, {
         companyId: "c1",
         accountingPeriodId: "ap1"
       })

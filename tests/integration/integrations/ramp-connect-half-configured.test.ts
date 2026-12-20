@@ -6,6 +6,7 @@
 
 // A deployment that set its Ramp app's client id but not its secret.
 import { Ramp } from "@carbon/ee";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { action as connectAction } from "~/routes/api+/integrations.$id.connect";
@@ -18,8 +19,9 @@ test("offers no deployment app without its secret", async ({ company }) => {
   const session = await employeeSession(company, [
     { module: "Settings", page: "settings.integrations", level: "Edit" }
   ]);
-  const response = (await connectAction({
-    request: new Request("http://localhost/api/integrations/ramp/connect", {
+  const response = (await callRoute(
+    connectAction,
+    new Request("http://localhost/api/integrations/ramp/connect", {
       method: "POST",
       headers: { Cookie: session.headers.Cookie },
       body: new URLSearchParams({
@@ -28,8 +30,8 @@ test("offers no deployment app without its secret", async ({ company }) => {
         app: "carbon"
       })
     }),
-    params: { id: "ramp" }
-  } as never)) as Response;
+    { params: { id: "ramp" } }
+  )) as Response;
 
   expect(
     new URL(response.headers.get("Location")!).searchParams.get("error")

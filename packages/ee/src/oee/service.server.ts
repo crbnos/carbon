@@ -135,7 +135,6 @@ export async function postEndedMachineEvents(
 }
 
 export async function upsertWorkCenterDevice(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -263,7 +262,6 @@ export async function upsertWorkCenterDevice(
 }
 
 export async function deleteWorkCenterDevice(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -317,7 +315,6 @@ export async function deleteWorkCenterDevice(
  * the row was only a question waiting for an answer.
  */
 export async function assignUnattributedMachineTime(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -409,7 +406,6 @@ export async function assignUnattributedMachineTime(
 
 /** Dismiss unattributed time: it was not job time, so the row is deleted. */
 export async function dismissUnattributedMachineTime(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;

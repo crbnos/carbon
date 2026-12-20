@@ -20,7 +20,7 @@ const logger = getLogger("erp", "earned-value-acwp-csv");
  * GOVERNMENT_CONTRACTING entitlement.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
+  const { companyId } = await authorize(request, {
     "projects.projects": "View"
   });
 
@@ -33,7 +33,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   let result: Awaited<ReturnType<typeof buildAcwpExport>>;
   try {
-    result = await buildAcwpExport(getDatabaseClient(), client, {
+    result = await buildAcwpExport(getDatabaseClient(), {
       companyId,
       accountingPeriodId: periodId,
       projectId

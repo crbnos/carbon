@@ -1135,7 +1135,7 @@ export const computePeriodBurden = defineServiceFn({
     const companyId = ctx.company.id;
     const computed = await Result.tryPromise({
       try: () =>
-        runIndirectRatePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
+        runIndirectRatePeriod(ctx.asSystem.pg, {
           companyId,
           userId: ctx.auditUserId,
           accountingPeriodId: periodId
@@ -1179,7 +1179,7 @@ export const closePeriodEarnedValue = defineServiceFn({
     const companyId = ctx.company.id;
     const closed = await Result.tryPromise({
       try: () =>
-        closeEarnedValuePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
+        closeEarnedValuePeriod(ctx.asSystem.pg, {
           companyId,
           userId: ctx.auditUserId,
           accountingPeriodId: periodId

@@ -4224,7 +4224,7 @@ export const createManualPeg = defineServiceFn({
   async run(ctx, input) {
     const pegged = await Result.tryPromise({
       try: () =>
-        pegging.createManualPeg(ctx.asCaller.supabase, ctx.asSystem.pg, {
+        pegging.createManualPeg(ctx.asSystem.pg, {
           ...input,
           companyId: ctx.company.id,
           userId: ctx.auditUserId
@@ -6387,7 +6387,7 @@ export const runIndirectRatePeriod = defineServiceFn({
   async run(ctx, { accountingPeriodId }) {
     const computed = await Result.tryPromise({
       try: () =>
-        eeRunIndirectRatePeriod(ctx.asSystem.pg, ctx.asCaller.supabase, {
+        eeRunIndirectRatePeriod(ctx.asSystem.pg, {
           companyId: ctx.company.id,
           userId: ctx.auditUserId,
           accountingPeriodId
@@ -6427,7 +6427,7 @@ export const runFinalTrueUp = defineServiceFn({
   async run(ctx, { fiscalYear, accountingPeriodId }) {
     const trueUp = await Result.tryPromise({
       try: () =>
-        eeRunFinalTrueUp(ctx.asSystem.pg, ctx.asCaller.supabase, {
+        eeRunFinalTrueUp(ctx.asSystem.pg, {
           companyId: ctx.company.id,
           userId: ctx.auditUserId,
           fiscalYear,

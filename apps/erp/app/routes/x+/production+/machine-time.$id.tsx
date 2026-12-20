@@ -259,7 +259,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     });
 
     const assignment = await assignUnattributedMachineTime(
-      client,
       getDatabaseClient(),
       {
         companyId,
@@ -293,7 +292,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
 
     const dismissal = await dismissUnattributedMachineTime(
-      client,
       getDatabaseClient(),
       { companyId, unattributedMachineTimeId: id }
     );

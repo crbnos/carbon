@@ -90,7 +90,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           formData
         );
         if (validation.error) return validationError(validation.error);
-        await overrideRequestLine(client, db, {
+        await overrideRequestLine(db, {
           ...actor,
           ...validation.data
         });
@@ -100,7 +100,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         );
       }
       case "submit": {
-        const number = await submitFinancingRequest(client, db, actor);
+        const number = await submitFinancingRequest(db, actor);
         return data(
           { success: true },
           await flash(request, success(`Submitted as request ${number}`))
@@ -111,7 +111,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           formData
         );
         if (validation.error) return validationError(validation.error);
-        await approveFinancingRequest(client, db, {
+        await approveFinancingRequest(db, {
           ...actor,
           approvedAmount: validation.data.approvedAmount
         });
@@ -121,7 +121,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         );
       }
       case "withdraw": {
-        await withdrawFinancingRequest(client, db, actor);
+        await withdrawFinancingRequest(db, actor);
         throw redirect(
           path.to.contractFinancing(id),
           await flash(request, success("Request withdrawn"))

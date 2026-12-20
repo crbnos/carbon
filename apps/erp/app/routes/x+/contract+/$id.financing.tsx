@@ -84,7 +84,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
+  const { companyId, userId } = await authorize(request, {
     "sales.serviceContracts": "Edit"
   });
   const { id } = params;
@@ -121,7 +121,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           contractFinancingTermsValidator
         ).validate(formData);
         if (validation.error) return validationError(validation.error);
-        await upsertContractFinancing(client, db, {
+        await upsertContractFinancing(db, {
           ...actor,
           ...validation.data
         });
@@ -135,7 +135,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           contractFinancingRateValidator
         ).validate(formData);
         if (validation.error) return validationError(validation.error);
-        await addFinancingRate(client, db, { ...actor, ...validation.data });
+        await addFinancingRate(db, { ...actor, ...validation.data });
         return data(
           { success: true },
           await flash(request, success("Rate added"))
@@ -145,7 +145,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
         const validation =
           await validator(pbpEventValidator).validate(formData);
         if (validation.error) return validationError(validation.error);
-        await upsertPbpEvent(client, db, { ...actor, ...validation.data });
+        await upsertPbpEvent(db, { ...actor, ...validation.data });
         return data(
           { success: true },
           await flash(request, success("Event saved"))
@@ -156,7 +156,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           formData
         );
         if (validation.error) return validationError(validation.error);
-        await completePbpEvent(client, db, { ...actor, ...validation.data });
+        await completePbpEvent(db, { ...actor, ...validation.data });
         return data(
           { success: true },
           await flash(request, success("Event complete"))
@@ -167,7 +167,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           formData
         );
         if (validation.error) return validationError(validation.error);
-        const requestId = await createFinancingRequest(client, db, {
+        const requestId = await createFinancingRequest(db, {
           ...actor,
           ...validation.data
         });

@@ -13,6 +13,7 @@ import { type Company, seed, USER, seedBatch } from "@tests/helpers/company";
 import { interceptErpPostings } from "@tests/helpers/erp-postings";
 import { holdUnits, raiseIssue } from "@tests/helpers/job-unit-hold";
 import { mesFloor } from "@tests/helpers/mes-floor";
+import { callRoute } from "@tests/helpers/route";
 import { employeeSession } from "@tests/helpers/session";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
@@ -107,18 +108,17 @@ async function inspector(
       `/x/inspection-lot/${lot.lotId}/${route}`,
       "http://mes.test"
     );
-    const action = route === "disposition" ? disposition : completePassed;
-    const response = await action({
-      params: { id: lot.lotId },
-      url,
-      pattern: `/x/inspection-lot/:id/${route}`,
-      context: {},
-      request: new Request(url, {
-        method: "POST",
-        headers: session.headers,
-        body
-      })
-    } as never).catch((thrown: unknown) => thrown);
+    const request = new Request(url, {
+      method: "POST",
+      headers: session.headers,
+      body
+    });
+    const options = { params: { id: lot.lotId } };
+    const answered: Promise<unknown> =
+      route === "disposition"
+        ? callRoute(disposition, request, options)
+        : callRoute(completePassed, request, options);
+    const response = await answered.catch((thrown: unknown) => thrown);
     expect((response as Response).status).toBe(302);
     // Each posting runs as the operator.
     const sent = erp.sentFor(company.companyId);

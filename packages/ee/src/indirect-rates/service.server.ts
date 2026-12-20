@@ -354,7 +354,6 @@ export async function updateBurdenSettings(
  */
 export async function computeIndirectRates(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   {
     companyId,
     userId,
@@ -644,7 +643,6 @@ async function upsertRateRun(
  */
 export async function computeProjectBurden(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   {
     companyId,
     userId,
@@ -840,7 +838,6 @@ function burdenItemDescription(
  */
 export async function computeBurdenBilling(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   {
     companyId,
     userId,
@@ -1142,14 +1139,13 @@ async function runSteps(
  */
 export async function runIndirectRatePeriod(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   args: { companyId: string; userId: string; accountingPeriodId: string }
 ) {
   await requireEntitlement(args.companyId, FEATURE);
   return runSteps(db, args, [
-    () => computeIndirectRates(db, client, args),
-    () => computeProjectBurden(db, client, args),
-    () => computeBurdenBilling(db, client, args)
+    () => computeIndirectRates(db, args),
+    () => computeProjectBurden(db, args),
+    () => computeBurdenBilling(db, args)
   ]);
 }
 
@@ -1160,7 +1156,6 @@ export async function runIndirectRatePeriod(
  */
 export async function runFinalTrueUp(
   db: Kysely<KyselyDatabase>,
-  client: Client,
   args: {
     companyId: string;
     userId: string;
@@ -1171,14 +1166,14 @@ export async function runFinalTrueUp(
   await requireEntitlement(args.companyId, FEATURE);
   return runSteps(db, args, [
     () =>
-      computeProjectBurden(db, client, {
+      computeProjectBurden(db, {
         companyId: args.companyId,
         userId: args.userId,
         accountingPeriodId: args.accountingPeriodId,
         rateType: "Final",
         fiscalYear: args.fiscalYear
       }),
-    () => computeBurdenBilling(db, client, args)
+    () => computeBurdenBilling(db, args)
   ]);
 }
 

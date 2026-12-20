@@ -15,6 +15,7 @@ import {
   USER,
   seedBatch
 } from "@tests/helpers/company";
+import { callRoute } from "@tests/helpers/route";
 import { expect, test } from "@tests/helpers/test";
 import { afterAll, beforeAll, vi } from "vitest";
 import { loader } from "~/routes/share+/customer.$id.$";
@@ -89,14 +90,14 @@ async function portalOf(f: Company) {
     })
     .execute();
   return async (path: string) => {
-    const response = await loader({
-      params: { id, "*": path },
+    const response = await callRoute(
+      loader,
       // An address of its own per request: the route limits each to ten a minute.
-      request: new Request("http://erp.test/share/customer", {
+      new Request("http://erp.test/share/customer", {
         headers: { "x-forwarded-for": crypto.randomUUID() }
       }),
-      context: {}
-    } as never);
+      { params: { id, "*": path } }
+    );
     return response.status;
   };
 }

@@ -716,7 +716,6 @@ export async function getEarnedValueSnapshots(
  */
 export async function closeEarnedValuePeriod(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: { companyId: string; userId: string; accountingPeriodId: string }
 ): Promise<
   | {
@@ -970,7 +969,6 @@ export const ACWP_EXPORT_FIELDS = [
  */
 export async function buildAcwpExport(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: { companyId: string; accountingPeriodId: string; projectId?: string }
 ): Promise<
   | {

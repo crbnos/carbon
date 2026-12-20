@@ -3837,30 +3837,22 @@ export const saveOeeDeviceMapping = defineServiceFn({
     const mapped = await Result.tryPromise({
       try: async () =>
         workCenterId && device
-          ? await upsertWorkCenterDevice(
-              ctx.asCaller.supabase,
-              ctx.asSystem.pg,
-              {
-                companyId: ctx.company.id,
-                userId: ctx.auditUserId,
-                integration: integrationId,
-                externalDeviceId,
-                externalSiteId: device.externalSiteId,
-                siteTimezone: device.siteTimezone,
-                deviceName: device.name,
-                workCenterId
-              }
-            )
-          : await deleteWorkCenterDevice(
-              ctx.asCaller.supabase,
-              ctx.asSystem.pg,
-              {
-                companyId: ctx.company.id,
-                userId: ctx.auditUserId,
-                integration: integrationId,
-                externalDeviceId
-              }
-            ),
+          ? await upsertWorkCenterDevice(ctx.asSystem.pg, {
+              companyId: ctx.company.id,
+              userId: ctx.auditUserId,
+              integration: integrationId,
+              externalDeviceId,
+              externalSiteId: device.externalSiteId,
+              siteTimezone: device.siteTimezone,
+              deviceName: device.name,
+              workCenterId
+            })
+          : await deleteWorkCenterDevice(ctx.asSystem.pg, {
+              companyId: ctx.company.id,
+              userId: ctx.auditUserId,
+              integration: integrationId,
+              externalDeviceId
+            }),
       catch: (error) => error
     });
     if (mapped.isErr()) {

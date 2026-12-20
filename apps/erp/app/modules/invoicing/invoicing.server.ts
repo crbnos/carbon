@@ -1933,7 +1933,7 @@ export const createPayment = defineServiceFn({
       const customerContractId = payment.customerContractId;
       const linked = await Result.tryPromise({
         try: () =>
-          linkFinancingPayment(client, ctx.asSystem.pg, {
+          linkFinancingPayment(ctx.asSystem.pg, {
             companyId,
             userId: ctx.auditUserId,
             customerContractId,

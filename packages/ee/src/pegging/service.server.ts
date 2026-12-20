@@ -124,7 +124,6 @@ export async function upsertPlanningGroup(
  * here. The next MRP run re-pegs what the Manual peg does not cover.
  */
 export async function createManualPeg(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
