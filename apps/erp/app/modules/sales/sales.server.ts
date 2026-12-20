@@ -121,6 +121,7 @@ import {
 import {
   baseQuoteOperationValidator,
   contractAmendmentChangeValidator,
+  contractAutomationGate,
   contractDurationOf,
   contractFromSalesOrderValidator,
   contractLaborRateValidator,
@@ -159,8 +160,10 @@ import {
   salesOrderShipmentValidator,
   salesOrderStatusType,
   salesOrderValidator,
+  salesReturnEscalatedDispositions,
   salesReturnOrderFromAssetsValidator,
   salesReturnOrderLineValidator,
+  salesReturnSettableDispositions,
   salesRFQStatusType,
   salesRfqDragValidator,
   salesRfqValidator,
@@ -3448,7 +3451,7 @@ export const escalateReturnOrderLine = defineServiceFn({
   input: z.object({
     salesReturnOrderId: z.string(),
     lineId: z.string(),
-    disposition: z.enum(["Scrap", "Rework"])
+    disposition: z.enum(salesReturnEscalatedDispositions)
   }),
   permission: returnLineEscalateGate,
 
@@ -5088,10 +5091,7 @@ export const setContractInvoiceAutomation = defineServiceFn({
           invoiceAutomation ??
           (await getCompanySettings(client, companyId)).data?.invoiceAutomation;
         if (effective !== "Draft Only") {
-          const lacking = ctx.lacks({
-            "sales.serviceContracts": "Edit",
-            "invoicing.salesInvoices": "Create"
-          });
+          const lacking = ctx.lacks(contractAutomationGate);
           if (lacking) return lacking;
         }
       }
@@ -5152,10 +5152,7 @@ export const confirmContract = defineServiceFn({
     }
     const mode = contract.data.effectiveInvoiceAutomation;
     if (mode !== "Draft Only") {
-      const lacking = ctx.lacks({
-        "sales.serviceContracts": "Edit",
-        "invoicing.salesInvoices": "Create"
-      });
+      const lacking = ctx.lacks(contractAutomationGate);
       if (lacking) return lacking;
     }
 
@@ -11376,18 +11373,7 @@ export const createReplacementSalesOrder = defineServiceFn({
 export const setSalesReturnOrderLineDisposition = defineServiceFn({
   input: z.looseObject({
     lineId: z.string(),
-    disposition: z.enum([
-      "Conditional Acceptance",
-      "Deviation Accepted",
-      "Hold",
-      "No Action Required",
-      "Pending",
-      "Quarantine",
-      "Repair",
-      "Return to Supplier",
-      "Use As Is",
-      "Return to Customer"
-    ])
+    disposition: z.enum(salesReturnSettableDispositions)
   }),
   permission: { "sales.returns": "Edit" },
   async run(ctx, input) {

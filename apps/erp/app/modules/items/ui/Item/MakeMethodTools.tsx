@@ -72,7 +72,7 @@ import type { ItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
 import {
   getMethodValidator,
-  itemCreateGate,
+  itemPageGate,
   makeMethodVersionValidator
 } from "../../items.models";
 import type { ChangeNoticeForItem } from "../../items.service";
@@ -361,7 +361,7 @@ const MakeMethodTools = ({
                 );
               })}
             <DropdownMenuSeparator />
-            {permissions.has(itemCreateGate(type)) && (
+            {permissions.has(itemPageGate(type, "Create")) && (
               <ItemChangeNoticeLock
                 changeNotices={openChangeNotices}
                 isLocked={isChangeNoticeLocked}

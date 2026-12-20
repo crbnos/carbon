@@ -38,6 +38,7 @@ import { Confirm, ConfirmDelete } from "~/components/Modals";
 import { useCompanyToday, useDateFormatter, usePermissions } from "~/hooks";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
 import { path } from "~/utils/path";
+import { contractAutomationGate } from "../../sales.models";
 import ContractAmendModal from "./ContractAmendModal";
 import ContractCancelModal from "./ContractCancelModal";
 import ContractConfirmModal from "./ContractConfirmModal";
@@ -67,8 +68,7 @@ const ContractHeader = ({ contract, lines }: ContractHeaderProps) => {
   const status = contract.status;
   const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
   // Invoicing now drafts sales invoices, as the route requires.
-  const canInvoice =
-    canUpdate && permissions.has({ "invoicing.salesInvoices": "Create" });
+  const canInvoice = permissions.has(contractAutomationGate);
 
   const isDraft = status === "Draft";
   const isActive = status === "Active";

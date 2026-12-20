@@ -3,7 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
-import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import {
+  type GateLevel,
+  ITEM_TYPE_PAGES,
+  type PageGate
+} from "@carbon/database/access";
 import { isChangeNoticeLocked } from "@carbon/database/change-notice";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -1163,9 +1167,19 @@ export const serviceValidator = applyStorageAndShelfLifeRefines(
   )
 );
 
-/** Creating an item of a type, or a record that creates one (a revision, a change notice's New Part, a supplier part): its type's page at Create. */
-export const itemCreateGate = (type: Database["public"]["Enums"]["itemType"]) =>
-  ({ [ITEM_TYPE_PAGES[type]]: "Create" }) as const;
+/**
+ * `{ "<type's page>": level }`: a gate on the page of an item type. Creating
+ * an item, or a record that creates one (a revision, a change notice's New
+ * Part, a supplier part), is its type's page at Create.
+ */
+export function itemPageGate(
+  type: Database["public"]["Enums"]["itemType"],
+  level: GateLevel
+): PageGate {
+  const gate: PageGate = {};
+  gate[ITEM_TYPE_PAGES[type]] = level;
+  return gate;
+}
 
 export const supplierPartValidator = z.object({
   id: zfd.text(z.string().optional()),

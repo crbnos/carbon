@@ -1294,15 +1294,13 @@ const RECEIPT_IMPORT_UNVERIFIED =
  * the receipt, its purchase order and the serials named, writes nothing, and
  * returns every row problem it can find (`invalid`) or the proposed
  * quantities and units with a confirmation for `applyReceiptSerialImport`
- * (`ready`). Needs View and Create on receipts.
+ * (`ready`).
  */
 export const previewReceiptSerialImport = defineServiceFn({
   input: previewReceiptSerialImportValidator,
   permission: { "inventory.receipts": "Create" },
 
   async run(ctx, input) {
-    const lacking = ctx.lacks({ "inventory.receipts": "View" });
-    if (lacking) return lacking;
     const started = performance.now();
     const receipt = await service.receiptOpenForImport(ctx, input.receiptId);
     if (isServiceError(receipt)) return receipt;
@@ -1358,16 +1356,14 @@ export const previewReceiptSerialImport = defineServiceFn({
  * file, mapping and draft are as previewed it writes the reviewed serials and
  * quantities together (`applied`); when the draft already holds exactly that
  * result it writes nothing (`unchanged`); otherwise it writes nothing and
- * returns the new preview (`stale`). Needs View and Create on receipts, and
- * Edit when the import changes a received quantity.
+ * returns the new preview (`stale`). Needs Edit on receipts when the import
+ * changes a received quantity.
  */
 export const applyReceiptSerialImport = defineServiceFn({
   input: applyReceiptSerialImportValidator,
   permission: { "inventory.receipts": "Create" },
 
   async run(ctx, input) {
-    const lacking = ctx.lacks({ "inventory.receipts": "View" });
-    if (lacking) return lacking;
     const started = performance.now();
     const confirmation = service.readReceiptSerialImportConfirmation(
       SESSION_SECRET ?? "",

@@ -463,12 +463,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
 }
 
-type ShellData = Exclude<
-  ReturnType<typeof useLoaderData<typeof loader>>,
-  { consoleTerminal: true }
->;
+type LoaderData = ReturnType<typeof useLoaderData<typeof loader>>;
+type ShellData = Exclude<LoaderData, { consoleTerminal: true }>;
 
-const consoleTerminal = (
+const consoleTerminalPage = (
   <ConsoleTerminal mesUrl={MES_URL} logoutAction={path.to.logout} />
 );
 
@@ -477,17 +475,15 @@ const consoleTerminal = (
  * sidebar stays; a console terminal shows the terminal page instead.
  */
 export function ErrorBoundary() {
-  const shell = useRouteData<ShellData | { consoleTerminal: true }>(
-    path.to.authenticatedRoot
-  );
-  if (shell && "consoleTerminal" in shell) return consoleTerminal;
+  const shell = useRouteData<LoaderData>(path.to.authenticatedRoot);
+  if (shell && "consoleTerminal" in shell) return consoleTerminalPage;
   if (!shell) return <RouteErrorBoundary />;
   return <AppShell loaderData={shell} page={<RouteErrorBoundary />} />;
 }
 
 export default function AuthenticatedRoute() {
   const loaderData = useLoaderData<typeof loader>();
-  if ("consoleTerminal" in loaderData) return consoleTerminal;
+  if ("consoleTerminal" in loaderData) return consoleTerminalPage;
   return (
     <AppShell
       loaderData={loaderData}

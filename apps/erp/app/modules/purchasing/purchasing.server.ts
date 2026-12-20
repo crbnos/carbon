@@ -10067,8 +10067,8 @@ export const createPurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, requisition) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const created = await service.insertPurchaseRequisition(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -10100,8 +10100,8 @@ export const getPurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { id }) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const requisition = await service.getPurchaseRequisition(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -10191,8 +10191,8 @@ export const updatePurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { id, quantity, neededBy, note }) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const updated = await service.updatePurchaseRequisition(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -10288,8 +10288,8 @@ export const cancelPurchaseRequisition = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { id }) {
-    const keyRefused = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
-    if (keyRefused) return keyRefused;
+    const refusedKey = refuseKeyWithout(ctx, PURCHASE_REQUISITION_KEY);
+    if (refusedKey) return refusedKey;
 
     const changed = await service.closePurchaseRequisitions(ctx.asSystem.pg, {
       companyId: ctx.company.id,

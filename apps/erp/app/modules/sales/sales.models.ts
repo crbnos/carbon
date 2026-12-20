@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Database } from "@carbon/database";
+import { Constants, type Database } from "@carbon/database";
 import { anyOf, type PageGate } from "@carbon/database/access";
 import {
   quoteStatus,
@@ -1571,14 +1571,40 @@ export const returnLineEscalateGate = {
   "quality.issues": "Create"
 } as const;
 
-/** The dispositions only `escalateReturnOrderLine` sets: each opens a quality Issue. */
-export const salesReturnEscalatedDispositions = ["Rework", "Scrap"] as const;
+/**
+ * A contract's invoices drafted or posted from the contract: confirming or
+ * switching a contract whose invoices post on their own, and its Invoice
+ * button, read this one gate.
+ */
+export const contractAutomationGate = {
+  "sales.serviceContracts": "Edit",
+  "invoicing.salesInvoices": "Create"
+} as const satisfies PageGate;
 
-export function isEscalatedDisposition(value: string): boolean {
-  return (salesReturnEscalatedDispositions as readonly string[]).includes(
-    value
+/** The dispositions only `escalateReturnOrderLine` sets: each opens a quality Issue. */
+export const salesReturnEscalatedDispositions = ["Scrap", "Rework"] as const;
+
+type EscalatedDisposition = (typeof salesReturnEscalatedDispositions)[number];
+
+/** Whether only escalating the line to an Issue sets the disposition. */
+export function isEscalatedDisposition(
+  value: string
+): value is EscalatedDisposition {
+  return salesReturnEscalatedDispositions.some(
+    (disposition) => disposition === value
   );
 }
+
+/** Every disposition `setSalesReturnOrderLineDisposition` sets: all but the escalated ones. */
+export const salesReturnSettableDispositions =
+  Constants.public.Enums.disposition.filter(
+    (
+      disposition
+    ): disposition is Exclude<
+      Database["public"]["Enums"]["disposition"],
+      EscalatedDisposition
+    > => !isEscalatedDisposition(disposition)
+  );
 
 /** The picker's dispositions a line takes directly, without an Issue. */
 export const salesReturnDirectDispositions = [

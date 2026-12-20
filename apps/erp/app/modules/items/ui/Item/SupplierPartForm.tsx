@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ITEM_TYPE_PAGES } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -64,7 +63,7 @@ import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { itemCreateGate, supplierPartValidator } from "../../items.models";
+import { itemPageGate, supplierPartValidator } from "../../items.models";
 
 /** The item types a supplier part can be saved for: each has a purchasing route. */
 export const supplierPartItemTypes = [
@@ -218,9 +217,7 @@ const SupplierPartForm = ({
   const isEditing = initialValues.id !== undefined;
   // Until an item is picked there is no gate to read; Save waits for the item.
   const isDisabled = itemType
-    ? isEditing
-      ? !permissions.has({ [ITEM_TYPE_PAGES[itemType]]: "Edit" })
-      : !permissions.has(itemCreateGate(itemType))
+    ? !permissions.has(itemPageGate(itemType, isEditing ? "Edit" : "Create"))
     : false;
 
   const action = itemType
@@ -240,9 +237,12 @@ const SupplierPartForm = ({
   };
   const fetcher = useAction({
     onSuccess: () => {
-      // Save is disabled until the item's type is known.
       toast.success(
-        isEditing ? t`Supplier part updated` : createdMessage[itemType!]
+        isEditing
+          ? t`Supplier part updated`
+          : itemType
+            ? createdMessage[itemType]
+            : t`Supplier part created`
       );
       onSaved?.();
       onClose();

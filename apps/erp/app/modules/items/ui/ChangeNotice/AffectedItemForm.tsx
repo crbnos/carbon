@@ -40,8 +40,8 @@ import {
   type ChangeNoticeChangeType,
   changeNoticeAffectedItemValidator,
   changeNoticeChangeTypes,
-  itemCreateGate,
   changeNoticeNewPartValidator,
+  itemPageGate,
   itemReplenishmentSystems,
   itemTrackingTypes
 } from "../../items.models";
@@ -146,7 +146,7 @@ function AffectedItemFormBody({
   }, [fetcher.state, fetcher.data, onClose, navigate, changeOrderId]);
 
   // A New Part mints a Part, so it needs Create on Parts, as the server checks.
-  const canCreatePart = permissions.has(itemCreateGate("Part"));
+  const canCreatePart = permissions.has(itemPageGate("Part", "Create"));
   const changeTypeOptions = changeNoticeChangeTypes
     .filter((c) => c !== "New Part" || canCreatePart)
     .map((c) => ({

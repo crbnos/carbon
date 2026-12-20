@@ -367,7 +367,6 @@ function SalesReturnOrderLineItem({
     !["Completed", "Invoiced", "Cancelled"].includes(serviceJob.status);
 
   // Scrap and Rework open a quality Issue, so they need the escalate gate too.
-  const escalates = isEscalatedDisposition;
   const canEscalate = permissions.has(returnLineEscalateGate);
 
   const onDisposition = (value: string) => {
@@ -376,7 +375,7 @@ function SalesReturnOrderLineItem({
     formData.append("disposition", value);
     dispositionFetcher.submit(formData, {
       method: "post",
-      action: escalates(value)
+      action: isEscalatedDisposition(value)
         ? path.to.salesReturnOrderLineIssue(orderId, line.id!)
         : path.to.salesReturnOrderLineDisposition(orderId, line.id!)
     });
@@ -508,7 +507,7 @@ function SalesReturnOrderLineItem({
                         .filter(
                           (option) =>
                             option !== "Pending" &&
-                            (!escalates(option) || canEscalate)
+                            (!isEscalatedDisposition(option) || canEscalate)
                         )
                         .map((option) => (
                           <DropdownMenuItem

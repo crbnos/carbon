@@ -9,10 +9,7 @@ import { anyOf, ITEM_PAGES } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs } from "react-router";
-import {
-  itemCreateGate,
-  revisionValidator
-} from "~/modules/items/items.models";
+import { itemPageGate, revisionValidator } from "~/modules/items/items.models";
 import {
   createRevision,
   getItem,
@@ -60,7 +57,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
   // createRevision writes as the service role, so the item's type must
   // pick the page here.
-  await authorize(request, itemCreateGate(currentItem.data.type));
+  await authorize(request, itemPageGate(currentItem.data.type, "Create"));
 
   // createRevision writes through the service role with the SOURCE item's
   // companyId, and the RLS read above admits any company the user belongs to.
