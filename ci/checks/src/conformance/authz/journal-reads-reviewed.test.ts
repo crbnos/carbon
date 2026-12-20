@@ -82,6 +82,10 @@ describe("journal-reads-reviewed", () => {
     ],
     ["a route's authorize", gatedRoute],
     [
+      "its Permissions entry",
+      `export async function loader({ request }) {\n  const { client } = await authorize(request, Permissions.Accounting.JournalEntries.View);\n  return client.from("journalLine").select("*");\n}\n`
+    ],
+    [
       "the journal-line read gate",
       `export async function loader({ request }) {\n  const { client } = await authorize(request, { "accounting.reporting": "View", ...journalLinesReadGate });\n  return client.from("journalLine").select("*");\n}\n`
     ]

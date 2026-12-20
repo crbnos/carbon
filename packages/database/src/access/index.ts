@@ -6,5 +6,6 @@ export * from "./admits";
 export * from "./levels";
 export * from "./needs-access";
 export * from "./owner";
+export * from "./permissions";
 export * from "./registry";
 export * from "./resolve";
