@@ -19,13 +19,10 @@ import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 import Money from "~/components/Money";
-import { useBaseCurrency, usePermissions } from "~/hooks";
+import { useBaseCurrency } from "~/hooks";
 import { journalEntrySourceTypes } from "../../../accounting.models";
-import {
-  accountLedgerPermission,
-  type TieOutAccount,
-  type TieOutLine
-} from "../../../accounting.utils";
+import type { TieOutAccount, TieOutLine } from "../../../accounting.utils";
+import { useCanReadLedger } from "../useLedgerPath";
 import AmountLink from "./AmountLink";
 import { generalLedgerPath } from "./closeReportLinks";
 
@@ -130,8 +127,7 @@ export const TieOutAccounts = ({
   period
 }: TieOutAccountsProps) => {
   const currency = useBaseCurrency();
-  // The General Ledger needs Journal Entries View: without it, no link.
-  const canReadLedger = usePermissions().has(accountLedgerPermission);
+  const canReadLedger = useCanReadLedger();
   return (
     <Card>
       <CardHeader>

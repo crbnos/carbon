@@ -18,11 +18,10 @@ import {
 import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
-import { usePermissions } from "~/hooks";
 import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
 import { path } from "~/utils/path";
 import type { AccountingSyncTieOutListItem } from "../../accounting.service";
-import { accountLedgerPermission } from "../../accounting.utils";
+import { useCanReadLedger } from "../Reports/useLedgerPath";
 
 type SyncTieOutTableProps = {
   data: AccountingSyncTieOutListItem[];
@@ -63,8 +62,7 @@ const SyncTieOutTable = memo(
     const { t } = useLingui();
     const { locale } = useLocale();
     const baseCurrency = useBaseCurrency();
-    // The cell's drawer lists journals: without Journal Entries the period is plain text.
-    const canOpenCell = usePermissions().has(accountLedgerPermission);
+    const canOpenCell = useCanReadLedger();
 
     const columns = useMemo<ColumnDef<AccountingSyncTieOutListItem>[]>(() => {
       const formatAmount = (value: number | null | undefined) =>

@@ -350,6 +350,7 @@ import type {
 } from "./accounting.models";
 import {
   CONSTRUCTION_IN_PROGRESS_ENABLED,
+  isRunJournalSource,
   JOURNAL_BALANCE_TOLERANCE,
   RUN_JOURNAL_SOURCES,
   type RunJournalSource
@@ -7172,10 +7173,10 @@ export async function getIntercompanyTransactions(
 }
 
 /**
- * The records an intercompany transaction names that are not in the group:
- * the target company or an account. `null` when every one is.
+ * The class of each account an intercompany transaction names, or the record
+ * it names that is not in the group: the target company or an account.
  */
-export async function missingIntercompanyRecord(
+export async function intercompanyAccountClasses(
   db: Kysely<KyselyDatabase>,
   companyGroupId: string,
   input: {
@@ -7183,7 +7184,10 @@ export async function missingIntercompanyRecord(
     debitAccountId: string;
     creditAccountId: string;
   }
-): Promise<"company" | "account" | null> {
+): Promise<
+  | { missing: "company" | "account" }
+  | { missing: null; accountClasses: IntercompanyAccountClasses }
+> {
   const accountIds = [
     ...new Set([input.debitAccountId, input.creditAccountId])
   ];
@@ -7196,19 +7200,39 @@ export async function missingIntercompanyRecord(
       .executeTakeFirst(),
     db
       .selectFrom("account")
-      .select("id")
+      .select(["id", "class"])
       .where("id", "in", accountIds)
       .where("companyGroupId", "=", companyGroupId)
       .execute()
   ]);
-  if (!company) return "company";
-  if (accounts.length !== accountIds.length) return "account";
-  return null;
+  if (!company) return { missing: "company" };
+  if (accounts.length !== accountIds.length) return { missing: "account" };
+  const classOf = (accountId: string) => {
+    const accountClass = accounts.find((row) => row.id === accountId)?.class;
+    if (!accountClass) {
+      throw new Error("An intercompany account needs an account class");
+    }
+    return accountClass;
+  };
+  return {
+    missing: null,
+    accountClasses: {
+      debit: classOf(input.debitAccountId),
+      credit: classOf(input.creditAccountId)
+    }
+  };
 }
+
+/** The classes of an intercompany transaction's debit and credit accounts. */
+export type IntercompanyAccountClasses = {
+  debit: AccountClass;
+  credit: AccountClass;
+};
 
 /**
  * Books an intercompany transaction on the source company in one transaction.
- * Writes as the system, so the caller checks the companies and accounts first.
+ * Writes as the system, so the caller checks the companies and accounts and
+ * the posting year first (`intercompanyAccountClasses`).
  */
 export async function createIntercompanyTransaction(
   db: Kysely<KyselyDatabase>,
@@ -7216,6 +7240,7 @@ export async function createIntercompanyTransaction(
     companyId: string;
     companyGroupId: string;
     userId: string;
+    accountClasses: IntercompanyAccountClasses;
   }
 ) {
   const { companyId } = input;
@@ -7223,8 +7248,6 @@ export async function createIntercompanyTransaction(
     const postingDate =
       input.postingDate ||
       datetime.today(await getCompanyTimeZone(trx, companyId)).toString();
-    const yearRefusal = postingYearRefusal(postingDate);
-    if (yearRefusal) return new RuleRefusal({ message: yearRefusal });
 
     const journal = await trx
       .insertInto("journal")
@@ -7243,28 +7266,15 @@ export async function createIntercompanyTransaction(
       .executeTakeFirstOrThrow();
 
     // Journal amounts are natural-signed by account class.
-    const classes = await trx
-      .selectFrom("account")
-      .select(["id", "class"])
-      .where("id", "in", [input.debitAccountId, input.creditAccountId])
-      .where("companyGroupId", "=", input.companyGroupId)
-      .execute();
-    const classOf = (accountId: string) => {
-      const accountClass = classes.find((row) => row.id === accountId)?.class;
-      if (!accountClass) {
-        throw new Error("An intercompany account needs an account class");
-      }
-      return accountClass;
-    };
     const debitAmount = toStoredAmount(
       input.amount,
       0,
-      classOf(input.debitAccountId)
+      input.accountClasses.debit
     );
     const creditAmount = toStoredAmount(
       0,
       input.amount,
-      classOf(input.creditAccountId)
+      input.accountClasses.credit
     );
 
     const journalLineReference = crypto.randomUUID();
@@ -8383,10 +8393,10 @@ export async function reverseJournalEntry(
   // A run's journal is reversed through its run: reversing the journal alone
   // leaves the revenue schedule rows Posted (that revenue could never be
   // recognized again) or the asset's accumulated depreciation raised.
-  const runReversal = RUN_JOURNAL_SOURCES[original.data.sourceType ?? ""];
-  if (runReversal) {
+  const sourceType = original.data.sourceType;
+  if (isRunJournalSource(sourceType)) {
     return refusal(
-      `This journal belongs to a ${runReversal} run. Reverse the run instead, so its schedule and assets stay correct.`
+      `This journal belongs to a ${RUN_JOURNAL_SOURCES[sourceType].reversal} run. Reverse the run instead, so its schedule and assets stay correct.`
     );
   }
 
@@ -13529,13 +13539,14 @@ export async function deleteRevenueRecognitionRun(
 }
 
 /** A refusal a building block returned or threw ("Only open periods can be
- *  locked"): its own message, unless it came from the data layer. An access
- *  refusal rides along as the cause, which the service function returns. */
+ *  locked"): a service error as it is, so an access refusal keeps the pages
+ *  it names; else its own message, unless it came from the data layer. */
 export function refusal(
   ctx: ServiceContext,
   err: unknown,
   fallback: string
 ): ServiceError {
+  if (isServiceError(err)) return err;
   const message = (err as { message?: unknown } | null)?.message;
   return typeof message === "string" && message !== "" && !isDataLayerError(err)
     ? new RuleRefusal({ message: message, cause: err })

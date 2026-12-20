@@ -1374,8 +1374,6 @@ export const cutoverAccumulatedDepreciationValidator = z.object({
   )
 });
 
-/** Journal source types that only their period run may reverse: a plain
- *  reversal would leave the revenue schedule or the assets behind. */
 /** Business refusal threshold for a journal's debits-vs-credits drift — looser
  *  than EPSILON because multi-currency entries carry real cross-rate residuals.
  *  Shared by the manual-JE validator, the period-close checklist and the
@@ -1383,19 +1381,31 @@ export const cutoverAccumulatedDepreciationValidator = z.object({
  *  unbalanced. */
 export const JOURNAL_BALANCE_TOLERANCE = 0.001;
 
-export const RUN_JOURNAL_SOURCES: Record<string, string> = {
-  "Revenue Recognition": "revenue recognition",
-  "Lease Run": "lease",
-  "Asset Depreciation": "depreciation"
-};
+/**
+ * Journal source types that only their period run may reverse: a plain
+ * reversal would leave the revenue schedule or the assets behind. `reversal`
+ * names the run in the refusal; `page` is the page whose runs post it, so a
+ * run's Documents panel names a journal only to a caller with View there.
+ */
+export const RUN_JOURNAL_SOURCES = {
+  "Revenue Recognition": {
+    reversal: "revenue recognition",
+    page: "accounting.revenueRecognition"
+  },
+  "Lease Run": { reversal: "lease", page: "accounting.leases" },
+  "Asset Depreciation": {
+    reversal: "depreciation",
+    page: "accounting.depreciation"
+  }
+} as const satisfies Record<string, { reversal: string; page: string }>;
+export type RunJournalSource = keyof typeof RUN_JOURNAL_SOURCES;
 
-/** The page whose runs post each run journal source: a run's Documents panel names a journal only to a caller with View there. */
-export const RUN_JOURNAL_PAGES = {
-  "Revenue Recognition": "accounting.revenueRecognition",
-  "Lease Run": "accounting.leases",
-  "Asset Depreciation": "accounting.depreciation"
-} as const satisfies Record<keyof typeof RUN_JOURNAL_SOURCES, string>;
-export type RunJournalSource = keyof typeof RUN_JOURNAL_PAGES;
+/** Whether a journal's `sourceType` is one only its run may reverse. */
+export function isRunJournalSource(
+  sourceType: string | null | undefined
+): sourceType is RunJournalSource {
+  return sourceType != null && Object.hasOwn(RUN_JOURNAL_SOURCES, sourceType);
+}
 
 /**
  * The activation wizard's page, or Reporting, which still writes its moved table

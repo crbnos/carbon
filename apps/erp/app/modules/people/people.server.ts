@@ -11,7 +11,7 @@ import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { z } from "zod";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
-import { employeeJobValidator } from "./people.models";
+import { employeeJobValidator, timecardsViewGate } from "./people.models";
 import * as service from "./people.service";
 
 /** Custom field values, as `setCustomFields` reads them off a form. */
@@ -187,7 +187,7 @@ export const updatePersonJob = defineServiceFn({
 /** Clock a person in. Refused when they are already clocked in. */
 export const clockInPerson = defineServiceFn({
   input: z.object({ employeeId: z.string().min(1) }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, { employeeId }) {
     const result = await service.clockIn(ctx.asCaller.supabase, {
       employeeId,
@@ -206,7 +206,7 @@ export const clockOutPerson = defineServiceFn({
     employeeId: z.string().min(1),
     note: z.string().optional()
   }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, { employeeId, note }) {
     const result = await service.clockOut(ctx.asCaller.supabase, {
       employeeId,
@@ -1241,7 +1241,7 @@ export const deleteTimeCardEntry = defineServiceFn({
  */
 export const getOpenClockEntry = defineServiceFn({
   input: z.looseObject({ employeeId: z.string() }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1261,7 +1261,7 @@ export const getOpenClockEntry = defineServiceFn({
  */
 export const getTimeCardEntry = defineServiceFn({
   input: z.looseObject({ entryId: z.string() }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1285,7 +1285,7 @@ export const getTimeCardEntries = defineServiceFn({
     from: z.string().optional(),
     to: z.string().optional()
   }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1315,7 +1315,7 @@ export const getTimecardEntries = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "people.timecards": "View" },
+  permission: timecardsViewGate,
   async run(ctx, input) {
     return paged(
       ctx,

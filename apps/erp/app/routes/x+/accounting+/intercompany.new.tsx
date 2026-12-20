@@ -8,21 +8,20 @@ import { validator } from "@carbon/form";
 import { useRouteDialog } from "@carbon/react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
-import { useCompanyToday } from "~/hooks";
+import { useCompanyToday, useUser } from "~/hooks";
 import { intercompanyTransactionValidator } from "~/modules/accounting/accounting.models";
 import { IntercompanyTransactionForm } from "~/modules/accounting/ui/Intercompany";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, companyId } = await authorize(request, {
+  const { api } = await authorize(request, {
     "accounting.intercompany": "Create"
   });
 
   const companies = await api.accounting.getCompaniesInGroup({});
 
   return {
-    companies: companies.data ?? [],
-    companyId
+    companies: companies.data ?? []
   };
 }
 
@@ -38,13 +37,13 @@ export async function action(args: ActionFunctionArgs) {
 }
 
 export default function NewIntercompanyTransactionRoute() {
-  const { companies, companyId } = useLoaderData<typeof loader>();
+  const { companies } = useLoaderData<typeof loader>();
   const dialog = useRouteDialog();
+  const { company } = useUser();
 
   const companyToday = useCompanyToday();
   const initialValues = {
-    // Shown only: the server books it in the company you are in.
-    sourceCompanyId: companyId,
+    sourceCompanyId: company.id,
     targetCompanyId: "",
     amount: 0,
     currencyCode: "",

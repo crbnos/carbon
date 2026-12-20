@@ -21,7 +21,7 @@ import { useLocale } from "@react-aria/i18n";
 import { useMemo, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
-import { usePermissions, useUrlParams } from "~/hooks";
+import { useUrlParams } from "~/hooks";
 import type {
   AnalyticsReportKey,
   PivotState
@@ -33,14 +33,14 @@ import {
   pivotStateValidator
 } from "~/modules/accounting/accounting.models";
 import { getDimensionPivot } from "~/modules/accounting/accounting.service";
-import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 import type { DimensionPivotLine } from "~/modules/accounting/types";
 import type { PivotCellCoordinates } from "~/modules/accounting/ui/Reports";
 import {
   getPeriodColumnLabel,
   PivotControlBar,
   PivotLinesDrawer,
-  PivotTree
+  PivotTree,
+  useCanReadLedger
 } from "~/modules/accounting/ui/Reports";
 import {
   buildPivotTree,
@@ -353,8 +353,7 @@ export default function AnalyticsReportRoute() {
   const { t, i18n } = useLingui();
   const { locale } = useLocale();
   const [searchParams] = useUrlParams();
-  // The lines are journal lines: without Journal Entries a cell opens nothing.
-  const canReadLines = usePermissions().has(accountLedgerPermission);
+  const canReadLines = useCanReadLedger();
 
   // measure / % of total / sort are applied client-side; when only those change
   // the loader is skipped (revalidateIgnoringPivotDisplay), so overlay them from

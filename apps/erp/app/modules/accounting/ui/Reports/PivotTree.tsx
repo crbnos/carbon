@@ -159,8 +159,6 @@ function onCellKey(action: () => void) {
 const PivotTree = memo(
   ({ pivot, state, columnLabels, onCellClick }: PivotTreeProps) => {
     const { t } = useLingui();
-    const openCellLines = (coordinates: PivotCellCoordinates) =>
-      onCellClick?.(coordinates);
     const openableCell =
       onCellClick &&
       "cursor-pointer hover:text-foreground hover:underline underline-offset-2 decoration-border";
@@ -519,7 +517,7 @@ const PivotTree = memo(
                 if (node.hasChildren) toggleExpandNode(node.id);
               };
               const openPhoneCell = () =>
-                openCellLines(
+                onCellClick?.(
                   cellCoordinates(row, node.level, phoneColumnKey, isTotal)
                 );
               return (
@@ -691,7 +689,7 @@ const PivotTree = memo(
                   const columnKey = columnKeys[virtualColumn.index];
                   if (columnKey === undefined) return null;
                   const openCell = () =>
-                    openCellLines(
+                    onCellClick?.(
                       cellCoordinates(row, node.level, columnKey, false)
                     );
                   return (
@@ -753,12 +751,12 @@ const PivotTree = memo(
                     style={{ scrollMarginLeft: rowColumnWidth }}
                     onClick={(e) => {
                       e.stopPropagation();
-                      openCellLines(
+                      onCellClick?.(
                         cellCoordinates(row, node.level, null, true)
                       );
                     }}
                     onKeyDown={onCellKey(() =>
-                      openCellLines(
+                      onCellClick?.(
                         cellCoordinates(row, node.level, null, true)
                       )
                     )}

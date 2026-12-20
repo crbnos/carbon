@@ -11,6 +11,7 @@ import {
   pivotStateValidator
 } from "~/modules/accounting/accounting.models";
 import { getDimensionPivotLines } from "~/modules/accounting/accounting.service";
+import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 
 /**
  * Fetcher endpoint for the analytics pivot drill-through drawer
@@ -33,8 +34,7 @@ import { getDimensionPivotLines } from "~/modules/accounting/accounting.service"
 export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, api } = await authorize(request, {
     "accounting.reporting": "View",
-    // The lines are journal lines: None on Journal Entries hides them here too.
-    "accounting.journalEntries": "View"
+    ...accountLedgerPermission
   });
 
   const url = new URL(request.url);

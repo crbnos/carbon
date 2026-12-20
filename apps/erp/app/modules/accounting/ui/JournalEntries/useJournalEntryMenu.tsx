@@ -20,7 +20,7 @@ import { LuCopy, LuRotateCcw, LuTrash } from "react-icons/lu";
 import { useFetcher, useSubmit } from "react-router";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
-import { RUN_JOURNAL_SOURCES } from "~/modules/accounting/accounting.models";
+import { isRunJournalSource } from "~/modules/accounting/accounting.models";
 import type { JournalEntry } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
 import {
@@ -51,7 +51,7 @@ export function useJournalEntryMenu(
   const canReverse =
     canEdit &&
     journalEntry.status === "Posted" &&
-    !RUN_JOURNAL_SOURCES[journalEntry.sourceType ?? ""];
+    !isRunJournalSource(journalEntry.sourceType);
   const canDelete =
     permissions.has({ "accounting.journalEntries": "Full" }) &&
     permissions.is("employee");

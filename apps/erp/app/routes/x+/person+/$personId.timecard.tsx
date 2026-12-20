@@ -69,6 +69,7 @@ import {
   clockInValidator,
   clockOutValidator,
   deleteTimeCardEntryValidator,
+  timecardsViewGate,
   updateTimeCardEntryValidator
 } from "~/modules/people/people.models";
 import { getCompanyTimeZone } from "~/modules/shared/shared.service";
@@ -105,9 +106,6 @@ function formatDay(dateStr: string, locale: string) {
   });
 }
 
-// Time cards are read on the Timecards page only, in the database too.
-const TIMECARDS_VIEW = { "people.timecards": "View" } as const;
-
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, api, permissions, role } = await authorize(
     request,
@@ -115,7 +113,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       "people.employees": "View"
     }
   );
-  const canViewTimecards = holdsGate(permissions, TIMECARDS_VIEW, companyId);
+  const canViewTimecards = holdsGate(permissions, timecardsViewGate, companyId);
 
   const { personId } = params;
   if (!personId) throw new Error("Could not find personId");
@@ -182,7 +180,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     needsAccess: canViewTimecards
       ? null
       : refusalReason(
-          TIMECARDS_VIEW,
+          timecardsViewGate,
           userActor({ role, permissions }),
           companyId
         ),

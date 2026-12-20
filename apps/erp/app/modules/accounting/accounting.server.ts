@@ -54,8 +54,8 @@ import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,
   fixedAssetClassValidator,
-  RUN_JOURNAL_PAGES,
-  type RunJournalSource,
+  isRunJournalSource,
+  RUN_JOURNAL_SOURCES,
   reportPeriodInput,
   reportRowsInput,
   taxAuthorityFields,
@@ -4558,18 +4558,19 @@ export const createIntercompanyTransaction = defineServiceFn({
     }
     // Accounts belong to the company group, so `refuseUnlessOwned` (a
     // company-scoped check) cannot read them.
-    const missing = await service.missingIntercompanyRecord(
+    const records = await service.intercompanyAccountClasses(
       ctx.asSystem.pg,
       ctx.company.groupId,
       input
     );
-    if (missing) {
+    if (records.missing) {
       return new NotFoundRefusal({
-        message: `The ${missing} could not be found. It may have been deleted, or it belongs to another company group.`
+        message: `The ${records.missing} could not be found. It may have been deleted, or it belongs to another company group.`
       });
     }
     return await service.createIntercompanyTransaction(ctx.asSystem.pg, {
       ...input,
+      accountClasses: records.accountClasses,
       companyId: ctx.company.id,
       companyGroupId: ctx.company.groupId,
       userId: ctx.auditUserId
@@ -5255,9 +5256,11 @@ export const getPeriodRunRelatedItems = defineServiceFn({
   },
   async run(ctx, input) {
     // The ids come from the caller: name only run journals of a run page it holds.
-    const sourceTypes = Object.entries(RUN_JOURNAL_PAGES)
-      .filter(([, page]) => ctx.can({ [page]: "View" }))
-      .map(([sourceType]) => sourceType as RunJournalSource);
+    const sourceTypes = Object.keys(RUN_JOURNAL_SOURCES)
+      .filter(isRunJournalSource)
+      .filter((source) =>
+        ctx.can({ [RUN_JOURNAL_SOURCES[source].page]: "View" })
+      );
     return await service.getPeriodRunRelatedItems(
       ctx.asCaller.supabase,
       ctx.company.id,

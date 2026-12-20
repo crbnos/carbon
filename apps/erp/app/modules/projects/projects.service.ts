@@ -15483,15 +15483,16 @@ export async function moveActionPegsToSupply(
  * `serviceJobs` every open job in the company, which Add row offers: anyone
  * may log time on a job, not only its assignee. Service time never goes through submit or approval.
  *
- * `clockInClient` (default `client`) reads the clock-ins; `getTimesheetApprovalView`
- * passes the system client, since RLS shows another person's time cards on the
- * Timecards page only.
+ * @param readers - `clockIns`: the client that reads the clock-ins, `client`
+ * when left out. `getTimesheetApprovalView` passes the system client, since
+ * RLS shows another person's time cards on the Timecards page only.
  */
 export async function getTimesheetWeekView(
   client: SupabaseClient<Database>,
   args: { companyId: string; employeeId: string; weekOffset: number },
-  clockInClient: SupabaseClient<Database> = client
+  readers: { clockIns?: SupabaseClient<Database> } = {}
 ) {
+  const clockInClient = readers.clockIns ?? client;
   const { companyId, employeeId } = args;
   const offset = Number.isFinite(args.weekOffset) ? args.weekOffset : 0;
   const timeZone = await getCompanyTimeZone(client, companyId);
@@ -15665,11 +15666,12 @@ export async function getTimesheetWeekView(
 
 /**
  * Another employee's timesheet week as an approver sees it: the week view,
- * plus the days the employee is recorded absent (the only days an approver
- * may add an entry under DCAA). The clock-ins and absences are read as the
- * system, scoped to this company and employee: RLS shows them on the
- * Timecards and People pages only. Gate it on Edit on Approvals
- * (`getTimesheetApprovalView` in `projects.server.ts`).
+ * the employee's name, and the days the employee is recorded absent (the only
+ * days an approver may add an entry under DCAA). The clock-ins and absences
+ * are read as the system, scoped to this company and employee: RLS shows them
+ * on the Timecards and People pages only. Gate it on Edit on Approvals
+ * (`getTimesheetApprovalView` in `projects.server.ts`). A failed name read is
+ * logged and the name is null.
  */
 export async function getTimesheetApprovalView(
   client: Client,
@@ -15677,7 +15679,20 @@ export async function getTimesheetApprovalView(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; employeeId: string; weekOffset: number }
 ) {
-  const view = await getTimesheetWeekView(client, args, systemClient);
+  const [view, employee] = await Promise.all([
+    getTimesheetWeekView(client, args, { clockIns: systemClient }),
+    client
+      .from("user")
+      .select("fullName")
+      .eq("id", args.employeeId)
+      .maybeSingle()
+  ]);
+  if (employee.error) {
+    logger.error("Failed to load the timesheet's employee", {
+      companyId: args.companyId,
+      error: employee.error
+    });
+  }
   const absences = await db
     .selectFrom("peopleAbsence")
     .select("date")
@@ -15688,6 +15703,7 @@ export async function getTimesheetApprovalView(
     .execute();
   return {
     ...view,
+    employeeName: employee.data?.fullName ?? null,
     absenceDays: absences.map((absence) => String(absence.date))
   };
 }

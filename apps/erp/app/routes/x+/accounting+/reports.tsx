@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import type { PageGate } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import {
   Badge,
@@ -124,6 +125,8 @@ type ReportDefinition = {
   icon: IconType;
   category: string;
   defaultPinned: boolean;
+  /** Shown only to a person who holds it. */
+  requires?: PageGate;
 };
 
 type SavedView = Awaited<ReturnType<typeof loader>>["savedViews"][number];
@@ -139,7 +142,7 @@ export default function ReportsIndexRoute() {
   const [search, setSearch] = useState("");
   const viewPendingDelete = useDrawerItem<SavedView>();
   const pinFetcher = useFetcher<typeof action>();
-  const canReadLedger = usePermissions().has(accountLedgerPermission);
+  const { has } = usePermissions();
 
   // The core financial statements default to pinned; users can pin/unpin from
   // the cards and list rows below (persisted per user + company).
@@ -198,7 +201,8 @@ export default function ReportsIndexRoute() {
           to: path.to.generalLedger,
           icon: LuBookOpen,
           category: t`Close Reports`,
-          defaultPinned: false
+          defaultPinned: false,
+          requires: accountLedgerPermission
         },
         {
           key: "sales-detail",
@@ -335,11 +339,8 @@ export default function ReportsIndexRoute() {
           category: t`Aging`,
           defaultPinned: false
         }
-      ].filter(
-        // The General Ledger lists journal lines: hidden without Journal Entries.
-        (report) => report.key !== "general-ledger" || canReadLedger
-      ),
-    [canReadLedger, t]
+      ].filter((report) => !report.requires || has(report.requires)),
+    [has, t]
   );
 
   // Persisted overrides + optimistic in-flight toggle

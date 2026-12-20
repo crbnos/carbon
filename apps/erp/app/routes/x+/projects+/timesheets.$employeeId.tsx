@@ -6,7 +6,6 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { validator } from "@carbon/form";
-import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
 import {
@@ -20,8 +19,6 @@ import TimesheetGrid from "~/modules/projects/ui/Timesheet/TimesheetGrid";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
-const logger = getLogger("erp", "employee-timesheet");
-
 export const handle: Handle = {
   breadcrumb: msg`Timesheet`,
   to: path.to.projectTimesheetApprovals
@@ -30,7 +27,7 @@ export const handle: Handle = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Another employee's week is changed from Approvals: the same page
   // `saveTimesheetEntry` and RLS on `timesheetEntry` ask for.
-  const { api, client, companyId, userId } = await authorize(request, {
+  const { api, userId } = await authorize(request, {
     "projects.approvals": "Edit"
   });
   const { employeeId } = params;
@@ -40,21 +37,20 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   const url = new URL(request.url);
   const weekOffset = Number.parseInt(url.searchParams.get("week") ?? "0", 10);
-  const [view, employee] = await Promise.all([
-    api.projects.getTimesheetApprovalView({
+  const {
+    week,
+    isDcaa,
+    today,
+    settings,
+    revisedEntryIds,
+    employeeName,
+    absenceDays
+  } = dataOrThrow(
+    await api.projects.getTimesheetApprovalView({
       employeeId,
       weekOffset: Number.isFinite(weekOffset) ? weekOffset : 0
-    }),
-    client.from("user").select("fullName").eq("id", employeeId).maybeSingle()
-  ]);
-  if (employee.error) {
-    logger.error("Failed to load the employee", {
-      companyId,
-      error: employee.error
-    });
-  }
-  const { week, isDcaa, today, settings, revisedEntryIds, absenceDays } =
-    dataOrThrow(view);
+    })
+  );
 
   const controls = isDcaa
     ? {
@@ -72,7 +68,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     controls,
     employee: {
       id: employeeId,
-      name: employee.data?.fullName ?? "",
+      name: employeeName ?? "",
       absenceDays
     }
   };

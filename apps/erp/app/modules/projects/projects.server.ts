@@ -4558,10 +4558,11 @@ export const getTimesheetWeek = defineServiceFn({
  *
  * @remarks
  * The grid of Projects → Approvals → an employee: the week's entries, the
- * hours clocked per day and the days the employee is recorded absent.
- * `weekOffset` counts weeks from this one. An approver compares the week
- * with the clock-ins, so they are read as the system although RLS shows
- * them on the Timecards page only: Edit on Approvals is the gate.
+ * hours clocked per day, the employee's name and the days the employee is
+ * recorded absent. `weekOffset` counts weeks from this one. An approver
+ * compares the week with the clock-ins, so they are read as the system
+ * although RLS shows them on the Timecards page only: Edit on Approvals is
+ * the gate.
  */
 export const getTimesheetApprovalView = defineServiceFn({
   input: z.object({

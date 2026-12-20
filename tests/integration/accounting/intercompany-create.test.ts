@@ -29,7 +29,7 @@ async function partnerOf(company: Company) {
   return id;
 }
 
-const transaction = (
+const intercompanyInput = (
   company: Company,
   targetCompanyId: string,
   description: string
@@ -90,7 +90,7 @@ test("a user with only Intercompany Create saves a transaction and takes one jou
   const result = await accounting.createIntercompanyTransaction(
     await intercompanyOnly(as, company),
     // A source another caller sends is ignored: it books in the current company.
-    { ...transaction(company, target, "saved"), sourceCompanyId: target }
+    { ...intercompanyInput(company, target, "saved"), sourceCompanyId: target }
   );
 
   expect(result).toBeOk();
@@ -138,7 +138,7 @@ test("a user with only Intercompany Create saves a transaction and takes one jou
 type Override = (
   company: Company,
   other: Company
-) => Partial<ReturnType<typeof transaction>>;
+) => Partial<ReturnType<typeof intercompanyInput>>;
 
 test.for<[string, "validation" | "notFound", Override]>([
   [
@@ -171,7 +171,7 @@ test.for<[string, "validation" | "notFound", Override]>([
     const result = await accounting.createIntercompanyTransaction(
       await intercompanyOnly(as, company),
       {
-        ...transaction(company, target, description),
+        ...intercompanyInput(company, target, description),
         ...override(company, otherCompany)
       }
     );
@@ -199,7 +199,7 @@ test("a write refused part-way leaves no journal and takes no number", async ({
     () =>
       accounting.createIntercompanyTransaction(
         ctx,
-        transaction(company, target, "rolled back")
+        intercompanyInput(company, target, "rolled back")
       )
   );
 

@@ -15,7 +15,7 @@ import type {
 } from "react-router";
 import { useLoaderData } from "react-router";
 import { DateTime } from "~/components";
-import { usePermissions, useSettings } from "~/hooks";
+import { useSettings } from "~/hooks";
 import { closeReportViewValidator } from "~/modules/accounting/accounting.models";
 import {
   accountLedgerPermission,
@@ -38,6 +38,7 @@ import ProductionTieOutPanel from "~/modules/accounting/ui/Reports/CloseReports/
 import ReportNotice from "~/modules/accounting/ui/Reports/CloseReports/ReportNotice";
 import ReportTotals from "~/modules/accounting/ui/Reports/CloseReports/ReportTotals";
 import { useWipMovementLabels } from "~/modules/accounting/ui/Reports/CloseReports/useWipMovementLabels";
+import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
 import type { Handle } from "~/utils/handle";
 import { listErrorPage } from "~/utils/list-registry/list-error";
 import { PAGE_SIZE } from "~/utils/pagination";
@@ -135,8 +136,7 @@ export default function ProductionReportRoute() {
   const linkTo = useCloseReportLink("production");
   const movementLabels = useWipMovementLabels();
   const { accountingCutoverDate } = useSettings();
-  // The Lines tab lists journal lines: offered only with Journal Entries View.
-  const canReadLines = usePermissions().has(accountLedgerPermission);
+  const canReadLines = useCanReadLedger();
   const views = {
     reportKey: "production",
     tab: report.tab,

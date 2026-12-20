@@ -5,12 +5,9 @@
 import { Card, CardContent, cn, Table, Tbody, Td, Tr } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import Money from "~/components/Money";
-import { useBaseCurrency, usePermissions } from "~/hooks";
-import {
-  accountLedgerPermission,
-  type WipRollForward,
-  wipMovements
-} from "../../../accounting.utils";
+import { useBaseCurrency } from "~/hooks";
+import { type WipRollForward, wipMovements } from "../../../accounting.utils";
+import { useCanReadLedger } from "../useLedgerPath";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
 import { useWipMovementLabels } from "./useWipMovementLabels";
@@ -30,7 +27,7 @@ const ProductionSummary = ({
   const { t } = useLingui();
   const currency = useBaseCurrency();
   const movementLabels = useWipMovementLabels();
-  const canReadLines = usePermissions().has(accountLedgerPermission);
+  const canReadLines = useCanReadLedger();
 
   const rows = [
     {

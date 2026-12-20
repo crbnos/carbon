@@ -32,6 +32,7 @@ import { Hyperlink } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
+import { accountLedgerPermission } from "~/modules/accounting/accounting.utils";
 import type { Handle } from "~/utils/handle";
 import { path } from "~/utils/path";
 
@@ -66,7 +67,7 @@ const INTEGRATION_LABELS: Record<string, string> = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api } = await authorize(request, {
     "accounting.syncTieOut": "View",
-    "accounting.journalEntries": "View"
+    ...accountLedgerPermission
   });
 
   const { cellId } = params;

@@ -3,9 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { usePermissions } from "~/hooks";
-import { ledgerPathFor } from "../../accounting.utils";
+import { accountLedgerPermission, ledgerPathFor } from "../../accounting.utils";
+
+/** Whether the signed-in person may read journal lines: every ledger drawer,
+ *  the General Ledger and each report's Lines refuse anyone else. */
+export function useCanReadLedger() {
+  return usePermissions().has(accountLedgerPermission);
+}
 
 /** `ledgerPathFor` with the signed-in person's permissions. */
 export function useLedgerPath(to: (accountId: string) => string) {
-  return ledgerPathFor(usePermissions().has, to);
+  const canReadLedger = useCanReadLedger();
+  return ledgerPathFor(() => canReadLedger, to);
 }
