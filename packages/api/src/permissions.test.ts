@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import { ForbiddenError, NotFoundError, ValidationError } from "@carbon/errors";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,8 +18,8 @@ describe("resolvePermissions", () => {
   const rule: PermissionRule<{ type: "post" | "void" }> = {
     by: "type",
     rules: {
-      post: { "invoicing.payments": "Edit" },
-      void: { "invoicing.payments": "Full" }
+      post: Permissions.Invoicing.Payments.Edit,
+      void: Permissions.Invoicing.Payments.Full
     }
   };
   const refusal = (input: unknown) => {
@@ -90,12 +90,12 @@ describe("a row rule", () => {
       requirementOfRows({ row: memo.row, ids: ["m1"] }, [
         { id: "m1", supplierId: null, customerId: "c1" }
       ])
-    ).toEqual({ "invoicing.creditMemos": "Edit" });
+    ).toEqual(Permissions.Invoicing.CreditMemos.Edit);
     expect(
       requirementOfRows({ row: memo.row, ids: ["m2"] }, [
         { id: "m2", supplierId: "s1", customerId: null }
       ])
-    ).toEqual({ "invoicing.supplierCredits": "Edit" });
+    ).toEqual(Permissions.Invoicing.SupplierCredits.Edit);
   });
 
   it("refuses an id with no row as not found", () => {
@@ -134,8 +134,8 @@ describe("readGate", () => {
     const keyed = readGate({
       by: "side",
       rules: {
-        a: { "users.employeeTypes": "View" },
-        b: { "users.accounts": "Edit" }
+        a: Permissions.Users.EmployeeTypes.View,
+        b: Permissions.Users.Accounts.Edit
       }
     });
     expect(
@@ -145,9 +145,9 @@ describe("readGate", () => {
         "c1"
       )
     ).toBe(true);
-    expect(resolvePermissions(keyed as never, { side: "b" })).toEqual({
-      "users.accounts": "Edit"
-    });
+    expect(resolvePermissions(keyed as never, { side: "b" })).toEqual(
+      Permissions.Users.Accounts.Edit
+    );
     // View on any Parts page reads an item row, as RLS admits.
     const list = anyOfRule("item", "View");
     const units = claimsFor("parts.units", "view");

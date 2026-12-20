@@ -3,7 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { TermId } from "@carbon/content/glossary";
-import { anyOf, type Gate } from "@carbon/database/access";
+import { anyOf, type Gate, Permissions } from "@carbon/database/access";
 import type { LinksDeclaration, OptionsSource } from "../definition/catalog";
 import { t, type ValueType } from "../definition/types";
 
@@ -83,7 +83,7 @@ const action = (entry: ActionDeclarationLike) => entry;
 export const WORKFLOW_ACTIONS = {
   "job.create": action({
     label: "Create a job",
-    permission: { "production.jobs": "Create" },
+    permission: Permissions.Production.Jobs.Create,
     inputs: {
       itemId: {
         type: t.entity("item"),
@@ -111,7 +111,7 @@ export const WORKFLOW_ACTIONS = {
   }),
   "nonConformance.create": action({
     label: "Create an issue",
-    permission: { "quality.issues": "Create" },
+    permission: Permissions.Quality.Issues.Create,
     // `locationId`, `nonConformanceTypeId` and `source` are NOT NULL on the table with no
     // default, so they are required here however optional they look on the issue form.
     inputs: {
@@ -139,7 +139,7 @@ export const WORKFLOW_ACTIONS = {
   }),
   "purchaseOrder.create": action({
     label: "Create a purchase order",
-    permission: { "purchasing.purchaseOrders": "Create" },
+    permission: Permissions.Purchasing.PurchaseOrders.Create,
     inputs: {
       supplierId: {
         type: t.entity("supplier"),
@@ -160,7 +160,7 @@ export const WORKFLOW_ACTIONS = {
   }),
   "salesOrder.create": action({
     label: "Create a sales order",
-    permission: { "sales.salesOrders": "Create" },
+    permission: Permissions.Sales.SalesOrders.Create,
     inputs: {
       customerId: {
         type: t.entity("customer"),
@@ -236,7 +236,7 @@ export const WORKFLOW_ACTIONS = {
   }),
   webhook: action({
     label: "Call an outside URL",
-    permission: { "workflows.workflows": "Edit" },
+    permission: Permissions.Workflows.Workflows.Edit,
     inputs: {
       url: {
         type: t.string,

@@ -24,7 +24,8 @@ import {
   type PageGate,
   type PageId,
   pageById,
-  pagesOf
+  pagesOf,
+  Permissions
 } from "@carbon/database/access";
 import type {
   GrantInput,
@@ -263,7 +264,7 @@ export function subjectGates(
  * reading what each role gives).
  */
 export const ACCESS_READER_GATE = {
-  anyOf: [{ "users.accounts": "View" }, { "users.employeeTypes": "View" }]
+  anyOf: [Permissions.Users.Accounts.View, Permissions.Users.EmployeeTypes.View]
 } as const satisfies AnyOfGate;
 
 /** The modules among `grants` a subject of `type` may not hold. */

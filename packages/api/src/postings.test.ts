@@ -5,13 +5,14 @@
 import {
   admits,
   type ExpandedClaims,
-  userActor
+  userActor,
+  Permissions
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import { combineGates, ownTimeRule, postingGate } from "./postings";
 
 const COMPANY = "c1";
-const projectsEdit = { "projects.projects": "Edit" } as const;
+const projectsEdit = Permissions.Projects.Projects.Edit;
 const rule = ownTimeRule(projectsEdit);
 
 // A member of the company who holds nothing on Projects.
@@ -57,12 +58,12 @@ describe("ownTimeRule", () => {
 
 describe("postingGate", () => {
   it("resolves a keyed posting by its type", () => {
-    expect(postingGate("issue", "convertEntity")).toEqual({
-      "inventory.trackedEntities": "Edit"
-    });
-    expect(postingGate("issue", "jobOperationBatchComplete")).toEqual({
-      "production.batches": "Edit"
-    });
+    expect(postingGate("issue", "convertEntity")).toEqual(
+      Permissions.Inventory.TrackedEntities.Edit
+    );
+    expect(postingGate("issue", "jobOperationBatchComplete")).toEqual(
+      Permissions.Production.Batches.Edit
+    );
   });
 
   it("asks only membership of a type that is open to every member", () => {
@@ -71,12 +72,12 @@ describe("postingGate", () => {
 
   // A timer's End needs more than its Start: Edit, not Create.
   it("resolves the timer by its action", () => {
-    expect(postingGate("operation-timer", "Start")).toEqual({
-      "production.jobs": "Create"
-    });
-    expect(postingGate("operation-timer", "End")).toEqual({
-      "production.jobs": "Edit"
-    });
+    expect(postingGate("operation-timer", "Start")).toEqual(
+      Permissions.Production.Jobs.Create
+    );
+    expect(postingGate("operation-timer", "End")).toEqual(
+      Permissions.Production.Jobs.Edit
+    );
   });
 
   it("refuses a type the posting does not take", () => {
@@ -88,10 +89,16 @@ describe("combineGates", () => {
   it("asks every page, each at the highest level any gate asks", () => {
     expect(
       combineGates(
-        { "production.jobs": "Create" },
-        { "production.jobs": "Edit", "production.batches": "Edit" },
+        Permissions.Production.Jobs.Create,
+        {
+          ...Permissions.Production.Jobs.Edit,
+          ...Permissions.Production.Batches.Edit
+        },
         {}
       )
-    ).toEqual({ "production.jobs": "Edit", "production.batches": "Edit" });
+    ).toEqual({
+      ...Permissions.Production.Jobs.Edit,
+      ...Permissions.Production.Batches.Edit
+    });
   });
 });

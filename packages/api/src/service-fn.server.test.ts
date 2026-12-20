@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Result as QueryResult,
   toDatabaseError
@@ -57,7 +58,7 @@ const ctx = contextWith();
 describe("defineServiceFn", () => {
   const divide = defineServiceFn({
     input: z.object({ by: z.number().default(2) }),
-    permission: { "production.jobs": "View" },
+    permission: Permissions.Production.Jobs.View,
     async run(ctx, { by }) {
       if (by === 0) return new RuleError({ message: "Cannot divide by zero" });
       if (by < 0) throw new Error("negative");
@@ -76,7 +77,7 @@ describe("defineServiceFn", () => {
   it("gives a posting's failure of ours, which has no message, the generic one", async () => {
     const failing = defineServiceFn({
       input: z.object({}),
-      permission: { "production.jobs": "View" },
+      permission: Permissions.Production.Jobs.View,
       async run() {
         return new InternalError({ message: "" });
       }
@@ -97,14 +98,14 @@ describe("defineServiceFn", () => {
 describe("the gate", () => {
   const accountingDelete = defineServiceFn({
     input: z.object({}),
-    permission: { "accounting.journalEntries": "Full" },
+    permission: Permissions.Accounting.JournalEntries.Full,
     async run() {
       return "deleted";
     }
   });
   const outerOfAccounting = defineServiceFn({
     input: z.object({}),
-    permission: { "production.jobs": "View" },
+    permission: Permissions.Production.Jobs.View,
     async run(ctx) {
       return accountingDelete(ctx, {});
     }
@@ -393,7 +394,7 @@ describe("the needsAccess reason", () => {
   it("names the page the author wrote, not the pages its read widens to", async () => {
     const getPart = defineServiceFn({
       input: z.object({}),
-      permission: { "parts.parts": "View" },
+      permission: Permissions.Parts.Parts.View,
       async run() {
         return "part";
       }
@@ -406,7 +407,7 @@ describe("the needsAccess reason", () => {
   it("says the reason's sentence as its message, under the plain title", async () => {
     const getJournalEntry = defineServiceFn({
       input: z.object({}),
-      permission: { "accounting.journalEntries": "View" },
+      permission: Permissions.Accounting.JournalEntries.View,
       async run() {
         return "entry";
       }
@@ -432,6 +433,6 @@ describe("the needsAccess reason", () => {
 
 describe("ctx.lacks", () => {
   it("gives null for a gate the actor holds", () => {
-    expect(ctx.lacks({ "production.jobs": "View" })).toBeNull();
+    expect(ctx.lacks(Permissions.Production.Jobs.View)).toBeNull();
   });
 });

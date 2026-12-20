@@ -6,7 +6,8 @@ import {
   claimsFor,
   type Grant,
   type Level,
-  type ModuleEnum
+  type ModuleEnum,
+  Permissions
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 
@@ -113,7 +114,7 @@ describe("bulkEditGrants", () => {
       addOnly: false
     });
     expect(result).toEqual(
-      at("Sales", SALES_PAGES, null, { "sales.quotes": "View" })
+      at("Sales", SALES_PAGES, null, Permissions.Sales.Quotes.View)
     );
   });
 
@@ -353,7 +354,10 @@ describe("pageName", () => {
 describe("ACCESS_READER_GATE", () => {
   it("admits a viewer of the page each person and role is read on", () => {
     expect(ACCESS_READER_GATE).toEqual({
-      anyOf: [{ "users.accounts": "View" }, { "users.employeeTypes": "View" }]
+      anyOf: [
+        Permissions.Users.Accounts.View,
+        Permissions.Users.EmployeeTypes.View
+      ]
     });
   });
 });

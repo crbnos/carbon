@@ -5,7 +5,7 @@
 import { isDataLayerError } from "@carbon/api/errors";
 import {
   type PermissionRule,
-  type Permissions,
+  type Permission,
   type Requirement,
   type RowsToRead,
   resolvePermissions
@@ -55,6 +55,7 @@ import {
   ITEM_TYPE_PAGES,
   type PageGate,
   pageById,
+  Permissions,
   refusalReason,
   userActor
 } from "@carbon/database/access";
@@ -2633,7 +2634,7 @@ export type { PostingHandles };
 
 type PostingRule<I> =
   | PermissionRule<I>
-  | ((input: I, caller: PostingCaller) => Permissions);
+  | ((input: I, caller: PostingCaller) => Permission);
 type PostingBody<I, R> = (ctx: ServiceContext, input: I) => Promise<R>;
 type PostingResult<R> =
   | { data: Exclude<R, ServiceError>; error: null }
@@ -10115,20 +10116,20 @@ export const convertDocumentPermission = {
   rules: {
     // `activateMethodVersion` passes the item's row rule instead: a keyed
     // rule names one page, and a method's page is its item's type.
-    methodVersionToActive: { "parts.parts": "Edit" },
-    purchaseOrderToPurchaseInvoice: { "invoicing.purchaseInvoices": "Edit" },
+    methodVersionToActive: Permissions.Parts.Parts.Edit,
+    purchaseOrderToPurchaseInvoice: Permissions.Invoicing.PurchaseInvoices.Edit,
     quoteToSalesOrder: quoteToSalesOrderPermission,
-    salesOrderToSalesInvoice: { "invoicing.salesInvoices": "Edit" },
+    salesOrderToSalesInvoice: Permissions.Invoicing.SalesInvoices.Edit,
     salesRfqToQuote: salesRfqToQuotePermission,
-    shipmentToSalesInvoice: { "invoicing.salesInvoices": "Edit" },
+    shipmentToSalesInvoice: Permissions.Invoicing.SalesInvoices.Edit,
     supplierQuoteToPurchaseOrder: supplierQuoteToPurchaseOrderPermission,
     warehouseTransferToShipment: {
-      "inventory.warehouseTransfers": "Edit",
-      "inventory.shipments": "Create"
+      ...Permissions.Inventory.WarehouseTransfers.Edit,
+      ...Permissions.Inventory.Shipments.Create
     },
     warehouseTransferToReceipt: {
-      "inventory.warehouseTransfers": "Edit",
-      "inventory.receipts": "Create"
+      ...Permissions.Inventory.WarehouseTransfers.Edit,
+      ...Permissions.Inventory.Receipts.Create
     }
   }
 } satisfies PermissionRule<z.output<typeof convertInput>>;
@@ -12471,29 +12472,29 @@ async function deleteDraftReceiptLines(
 export const createDocumentPermission = {
   by: "type",
   rules: {
-    nonConformanceTasks: { "quality.issues": "Edit" },
+    nonConformanceTasks: Permissions.Quality.Issues.Edit,
     purchaseOrderFromJob: {
-      "purchasing.purchaseOrders": "Create",
-      "production.jobs": "Create"
+      ...Permissions.Purchasing.PurchaseOrders.Create,
+      ...Permissions.Production.Jobs.Create
     },
-    receiptDefault: { "inventory.receipts": "Create" },
-    receiptFromPurchaseOrder: { "inventory.receipts": "Create" },
-    receiptFromInboundTransfer: { "inventory.receipts": "Create" },
-    receiptFromSalesReturnOrder: { "inventory.receipts": "Create" },
-    receiptFromWarehouseTransfer: { "inventory.receipts": "Create" },
-    receiptLineSplit: { "inventory.receipts": "Create" },
-    shipmentDefault: { "inventory.shipments": "Create" },
-    shipmentFromPurchaseOrder: { "inventory.shipments": "Create" },
-    shipmentFromWarehouseTransfer: { "inventory.shipments": "Create" },
-    shipmentFromPurchaseReturnOrder: { "inventory.shipments": "Create" },
-    shipmentFromSalesOrder: { "inventory.shipments": "Create" },
-    shipmentFromSalesReturnOrder: { "inventory.shipments": "Create" },
-    shipmentFromSalesOrderLine: { "inventory.shipments": "Create" },
-    shipmentLineSplit: { "inventory.shipments": "Create" },
-    shipmentFromRentalAgreement: { "inventory.shipments": "Create" },
-    receiptFromRentalAgreement: { "inventory.receipts": "Create" },
-    shipmentFromCustomerContract: { "inventory.shipments": "Create" },
-    journalEntry: { "accounting.journalEntries": "Create" }
+    receiptDefault: Permissions.Inventory.Receipts.Create,
+    receiptFromPurchaseOrder: Permissions.Inventory.Receipts.Create,
+    receiptFromInboundTransfer: Permissions.Inventory.Receipts.Create,
+    receiptFromSalesReturnOrder: Permissions.Inventory.Receipts.Create,
+    receiptFromWarehouseTransfer: Permissions.Inventory.Receipts.Create,
+    receiptLineSplit: Permissions.Inventory.Receipts.Create,
+    shipmentDefault: Permissions.Inventory.Shipments.Create,
+    shipmentFromPurchaseOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromWarehouseTransfer: Permissions.Inventory.Shipments.Create,
+    shipmentFromPurchaseReturnOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromSalesOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromSalesReturnOrder: Permissions.Inventory.Shipments.Create,
+    shipmentFromSalesOrderLine: Permissions.Inventory.Shipments.Create,
+    shipmentLineSplit: Permissions.Inventory.Shipments.Create,
+    shipmentFromRentalAgreement: Permissions.Inventory.Shipments.Create,
+    receiptFromRentalAgreement: Permissions.Inventory.Receipts.Create,
+    shipmentFromCustomerContract: Permissions.Inventory.Shipments.Create,
+    journalEntry: Permissions.Accounting.JournalEntries.Create
   }
 } satisfies PermissionRule<z.output<typeof createInput>>;
 
@@ -17949,7 +17950,7 @@ export function backdatedPostingDate(
     });
   }
   // Thrown, like the date refusals above: callers read the date inline.
-  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  const lacking = ctx.lacks(Permissions.Accounting.JournalEntries.Edit);
   if (lacking) throw lacking;
   return requested;
 }
@@ -18022,7 +18023,7 @@ export async function pastInvoicePostingDate(
       message: `The posting date cannot be before the accounting cutover (${cutoverDate}).`
     });
   }
-  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  const lacking = ctx.lacks(Permissions.Accounting.JournalEntries.Edit);
   if (lacking) throw lacking;
   return date.toString();
 }

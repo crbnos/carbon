@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { userActor } from "@carbon/database/access";
+import { userActor, Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import {
   refusalOutcome,
@@ -13,7 +13,7 @@ import {
 } from "./session-access";
 
 const COMPANY = "cmp_1";
-const JOBS_FULL = { "production.jobs": "Full" } as const;
+const JOBS_FULL = Permissions.Production.Jobs.Full;
 
 const claims = (
   role: SessionClaims["role"],
@@ -120,7 +120,7 @@ describe("routeRefusalReason", () => {
 
   it("names the pages of the gate", () => {
     expect(
-      routeRefusalReason({ "parts.parts": "View" }, nothing, COMPANY, {
+      routeRefusalReason(Permissions.Parts.Parts.View, nothing, COMPANY, {
         refusedTerminalAccount: false
       })
     ).toEqual({
@@ -131,7 +131,7 @@ describe("routeRefusalReason", () => {
 
   it("keeps the plain reason for the terminal account and for {}", () => {
     expect(
-      routeRefusalReason({ "parts.parts": "View" }, nothing, COMPANY, {
+      routeRefusalReason(Permissions.Parts.Parts.View, nothing, COMPANY, {
         refusedTerminalAccount: true
       })
     ).toEqual(forbidden);

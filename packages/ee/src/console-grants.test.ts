@@ -6,7 +6,8 @@ import {
   expandClaims,
   type Grant,
   holdsGate,
-  pagesOf
+  pagesOf,
+  Permissions
 } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 
@@ -31,10 +32,10 @@ describe("Console Operator defaults", () => {
   it("pass the gates the MES routes ask for", () => {
     const claims = roleClaims();
     for (const gate of [
-      { "production.jobs": "Edit" },
-      { "production.batches": "Edit" },
-      { "quality.inspections": "Edit" },
-      { "quality.issues": "Create" }
+      Permissions.Production.Jobs.Edit,
+      Permissions.Production.Batches.Edit,
+      Permissions.Quality.Inspections.Edit,
+      Permissions.Quality.Issues.Create
     ] as const) {
       expect(holdsGate(claims, gate, COMPANY)).toBe(true);
     }
@@ -47,17 +48,17 @@ describe("Console Operator defaults", () => {
       expect(holdsGate(claims, { [page]: "Edit" }, COMPANY)).toBe(true);
       expect(holdsGate(claims, { [page]: "Full" }, COMPANY)).toBe(false);
     }
-    expect(holdsGate(claims, { "resources.schedules": "View" }, COMPANY)).toBe(
-      true
-    );
-    expect(holdsGate(claims, { "resources.schedules": "Edit" }, COMPANY)).toBe(
-      false
-    );
-    expect(holdsGate(claims, { "service.schedule": "View" }, COMPANY)).toBe(
+    expect(
+      holdsGate(claims, Permissions.Resources.Schedules.View, COMPANY)
+    ).toBe(true);
+    expect(
+      holdsGate(claims, Permissions.Resources.Schedules.Edit, COMPANY)
+    ).toBe(false);
+    expect(holdsGate(claims, Permissions.Service.Schedule.View, COMPANY)).toBe(
       false
     );
     // An operator's own timesheet needs company membership, not Projects.
-    expect(holdsGate(claims, { "projects.projects": "View" }, COMPANY)).toBe(
+    expect(holdsGate(claims, Permissions.Projects.Projects.View, COMPANY)).toBe(
       false
     );
   });
@@ -71,13 +72,13 @@ describe("Console Operator defaults", () => {
 
   it("grant no delete and no administration", () => {
     const claims = roleClaims();
-    expect(holdsGate(claims, { "production.jobs": "Full" }, COMPANY)).toBe(
+    expect(holdsGate(claims, Permissions.Production.Jobs.Full, COMPANY)).toBe(
       false
     );
-    expect(holdsGate(claims, { "users.accounts": "Edit" }, COMPANY)).toBe(
+    expect(holdsGate(claims, Permissions.Users.Accounts.Edit, COMPANY)).toBe(
       false
     );
-    expect(holdsGate(claims, { "settings.people": "Edit" }, COMPANY)).toBe(
+    expect(holdsGate(claims, Permissions.Settings.People.Edit, COMPANY)).toBe(
       false
     );
   });

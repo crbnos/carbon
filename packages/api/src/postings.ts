@@ -9,7 +9,8 @@
 import {
   type GateLevel,
   higherLevel,
-  type PageGate
+  type PageGate,
+  Permissions
 } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import type { RdActivityRole } from "@carbon/utils/rd-tax";
@@ -971,38 +972,36 @@ export function isMesPosting(
 // rule the ERP posting checks: the ERP's `postingPermissions` spreads
 // `MES_POSTING_PERMISSIONS`.
 
-const productionJobsEdit = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
+const productionJobsEdit = Permissions.Production.Jobs.Edit;
 
 /** Who may issue, consume, complete or convert stock, per `type`. */
 export const issueMaterialPermission = {
   by: "type",
   rules: {
-    convertEntity: { "inventory.trackedEntities": "Edit" },
+    convertEntity: Permissions.Inventory.TrackedEntities.Edit,
     jobCompleteMakeToOrder: {},
-    jobOperation: { "production.jobs": "Edit" },
-    jobOperationBatchComplete: { "production.batches": "Edit" },
-    jobOperationDryRun: { "production.jobs": "Edit" },
-    jobOperationBatchOutput: { "production.batches": "Edit" },
-    jobOperationSerialComplete: { "production.jobs": "Edit" },
-    jobOperationScrap: { "production.jobs": "Edit" },
-    partToOperation: { "production.jobs": "Edit" },
-    resolveMaterialRequest: { "inventory.pickingLists": "Edit" },
-    scrapJobPart: { "production.jobs": "Edit" },
-    scrapTrackedEntity: { "production.jobs": "Edit" },
-    mergeTrackedEntities: { "inventory.trackedEntities": "Edit" },
-    trackedEntitiesToBatch: { "production.batches": "Edit" },
-    trackedEntitiesToOperation: { "production.jobs": "Edit" },
-    trackedEntityToNewUnit: { "production.jobs": "Edit" },
-    unconsumeTrackedEntities: { "production.jobs": "Edit" },
-    maintenanceDispatchInventory: { "resources.dispatches": "Edit" },
-    maintenanceDispatchTrackedEntities: { "resources.dispatches": "Edit" },
-    maintenanceDispatchUnconsume: { "resources.dispatches": "Edit" },
-    maintenanceDispatchUnissue: { "resources.dispatches": "Edit" },
-    serviceJobInventory: { "service.jobs": "Edit" },
-    serviceJobTrackedEntities: { "service.jobs": "Edit" },
-    serviceJobUnconsume: { "service.jobs": "Edit" }
+    jobOperation: Permissions.Production.Jobs.Edit,
+    jobOperationBatchComplete: Permissions.Production.Batches.Edit,
+    jobOperationDryRun: Permissions.Production.Jobs.Edit,
+    jobOperationBatchOutput: Permissions.Production.Batches.Edit,
+    jobOperationSerialComplete: Permissions.Production.Jobs.Edit,
+    jobOperationScrap: Permissions.Production.Jobs.Edit,
+    partToOperation: Permissions.Production.Jobs.Edit,
+    resolveMaterialRequest: Permissions.Inventory.PickingLists.Edit,
+    scrapJobPart: Permissions.Production.Jobs.Edit,
+    scrapTrackedEntity: Permissions.Production.Jobs.Edit,
+    mergeTrackedEntities: Permissions.Inventory.TrackedEntities.Edit,
+    trackedEntitiesToBatch: Permissions.Production.Batches.Edit,
+    trackedEntitiesToOperation: Permissions.Production.Jobs.Edit,
+    trackedEntityToNewUnit: Permissions.Production.Jobs.Edit,
+    unconsumeTrackedEntities: Permissions.Production.Jobs.Edit,
+    maintenanceDispatchInventory: Permissions.Resources.Dispatches.Edit,
+    maintenanceDispatchTrackedEntities: Permissions.Resources.Dispatches.Edit,
+    maintenanceDispatchUnconsume: Permissions.Resources.Dispatches.Edit,
+    maintenanceDispatchUnissue: Permissions.Resources.Dispatches.Edit,
+    serviceJobInventory: Permissions.Service.Jobs.Edit,
+    serviceJobTrackedEntities: Permissions.Service.Jobs.Edit,
+    serviceJobUnconsume: Permissions.Service.Jobs.Edit
   }
 } as const satisfies PermissionRule<z.output<typeof issueInput>>;
 
@@ -1015,50 +1014,31 @@ export const jobFinishPermission = productionJobsEdit;
 export const jobStepRecordPermission = productionJobsEdit;
 
 /** Who may record a completed quantity at an operation. */
-export const jobCompletePermission = {
-  "production.jobs": "Create"
-} as const satisfies PageGate;
+export const jobCompletePermission = Permissions.Production.Jobs.Create;
 
-export const batchOperationPermission = {
-  "production.batches": "Edit"
-} as const satisfies PageGate;
+export const batchOperationPermission = Permissions.Production.Batches.Edit;
 
-export const batchRecordPermission = {
-  "production.batches": "Edit"
-} as const satisfies PageGate;
+export const batchRecordPermission = Permissions.Production.Batches.Edit;
 
 /** Who may adjust stock from MES (the `post-inventory-adjustment` gate). */
-export const inventoryAdjustmentPermission = {
-  "inventory.quantities": "Edit"
-} as const satisfies PageGate;
+export const inventoryAdjustmentPermission =
+  Permissions.Inventory.Quantities.Edit;
 
 /** The `post-picking` posting itself asks for no page; the MES route checks this. */
-export const pickingPermission = {
-  "inventory.pickingLists": "Edit"
-} as const satisfies PageGate;
+export const pickingPermission = Permissions.Inventory.PickingLists.Edit;
 
 /** Who may work a maintenance dispatch: time, parts and new dispatches. */
-export const maintenancePermission = {
-  "resources.dispatches": "Edit"
-} as const satisfies PageGate;
+export const maintenancePermission = Permissions.Resources.Dispatches.Edit;
 
-export const serviceJobCreatePermission = {
-  "service.jobs": "Create"
-} as const satisfies PageGate;
+export const serviceJobCreatePermission = Permissions.Service.Jobs.Create;
 
 /** Who may work a service job: time, parts and findings. */
-export const serviceJobEditPermission = {
-  "service.jobs": "Edit"
-} as const satisfies PageGate;
+export const serviceJobEditPermission = Permissions.Service.Jobs.Edit;
 
-export const rejectInspectionPermission = {
-  "quality.inspections": "Edit"
-} as const satisfies PageGate;
+export const rejectInspectionPermission = Permissions.Quality.Inspections.Edit;
 
 /** An operation's timer, which MES runs itself (`@carbon/lib/production/timer`) and the ERP's API runs too. */
-export const timerStartPermission = {
-  "production.jobs": "Create"
-} as const satisfies PageGate;
+export const timerStartPermission = Permissions.Production.Jobs.Create;
 
 export const timerEndPermission = productionJobsEdit;
 

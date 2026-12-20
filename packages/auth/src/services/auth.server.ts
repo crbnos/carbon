@@ -549,7 +549,7 @@ export function authorize<A extends CallerAuth>(
 /**
  * The caller of this request, refused unless they hold `gate`, with the
  * operations bound to them:
- * `const { api, companyId } = await authorize(request, { "sales.customers": "View" })`.
+ * `const { api, companyId } = await authorize(request, Permissions.Sales.Customers.View)`.
  * With no gate, any employee or API key of the company passes (`admits`);
  * each call on `api` is still checked against its own permission. `options`
  * sets the service-role client and portal access.

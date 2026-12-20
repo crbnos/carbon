@@ -24,12 +24,12 @@ export type { GateLevel };
  * lists that are the same for everyone (countries, currency codes), which a
  * user being onboarded reads before they have a company.
  */
-export type Permissions = PageGate | "system" | "employee" | "authenticated";
+export type Permission = PageGate | "system" | "employee" | "authenticated";
 
 /** One permission per value of a string field. Data, so the API manifest can read it. */
 type KeyedRule<I> = {
   [K in keyof I & string]: I[K] extends string
-    ? { by: K; rules: Record<I[K], Permissions> }
+    ? { by: K; rules: Record<I[K], Permission> }
     : never;
 }[keyof I & string];
 
@@ -75,13 +75,13 @@ export type RowSpec = {
 };
 
 export type PermissionRule<I> =
-  | Permissions
+  | Permission
   | KeyedRule<I>
   | AnyOfGate
   | RowRule<I>;
 
 /** What a gate checks against the actor. */
-export type Requirement = Permissions | AnyOfGate;
+export type Requirement = Permission | AnyOfGate;
 
 /** A row rule with the ids its input names: the rows decide, once read. */
 export type RowsToRead = { row: RowSpec; ids: string[] };
@@ -210,9 +210,9 @@ export function readGate<R>(rule: R): R {
  * is not a 403. A row rule does the same when its field holds no id.
  */
 export function resolvePermissions<I>(
-  rule: Permissions | KeyedRule<I>,
+  rule: Permission | KeyedRule<I>,
   input: I
-): Permissions;
+): Permission;
 export function resolvePermissions<I>(
   rule: PermissionRule<I>,
   input: I
@@ -242,10 +242,10 @@ export function resolvePermissions<I>(
     const value = (input as Record<string, unknown> | null | undefined)?.[
       rule.by
     ];
-    const rules = rule.rules as Record<string, Permissions>;
+    const rules = rule.rules as Record<string, Permission>;
     // Own keys only: an inherited one ("constructor") must not resolve.
     if (typeof value === "string" && Object.hasOwn(rules, value)) {
-      return rules[value] as Permissions;
+      return rules[value] as Permission;
     }
     throw new ValidationError({
       message: `Invalid input — ${rule.by}: expected one of ${Object.keys(rules).join(", ")}`
