@@ -48,7 +48,7 @@ cd packages/database && pnpm exec vitest list src/access
 - Client-safe — a subpath with no `pg` import, safe in a browser bundle (`./postgrest`, `./database-error` and `./error-reason` are). The server half of a pair has a different name: `./access` and `./access-write`, `./account-import` and `./account-import-reads`, `./accounting-cutover` and `./accounting-cutover-reads`, `./inspection-verdict` and `./quality`, `./sequence-tokens` and `./sequence`.
 - SQL twin — a rule written once in TypeScript and once in SQL. Change both: `levelOf` and `util.access_level` (both pass `src/access/cases.json`), `interpolateSequenceDate` and `interpolate_sequence_date`, `planStripedUntrackedDraw` and `backflush_job_materials`.
 - Page — the unit of permission. The registry is one file per module in `src/access/pages/`. A table belongs to a page, and RLS reads the same registry.
-- Private read — a table in its page's `privateReads`: RLS reads it on that page alone (`isPrivateRead`). `exactReads` (Journal Entries) is exact in service functions only.
+- Private read — a table in its page's `privateReads`: RLS reads it there alone (`isPrivateRead`). `exactReads` (Journal Entries) and a `tableReadGate` are exact in service functions only.
 - Work center occupancy — `workCenterOccupancy`, one row per open Machine event on a work center, an operator's or the sensor's. Busy is derived from it, never stored.
 - Realtime table — a table whose attachments entry lists `broadcast_table_changes`. `REALTIME_TABLES` is derived from it.
 - Business date — today in the company's or the location's time zone: `getCompanyTimeZone` in TypeScript, `company_today` and `location_today` in SQL. `CURRENT_DATE` is the UTC date.

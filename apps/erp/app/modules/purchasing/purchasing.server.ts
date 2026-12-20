@@ -11,7 +11,7 @@ import {
   getPlanningWeekStartDay,
   type Json
 } from "@carbon/database";
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { anyOf, ITEM_PAGES, tableReadGate } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { assertPostingStatusUnchanged } from "@carbon/database/journal-posting-status";
 import {
@@ -6262,7 +6262,7 @@ export const getSupplierContact = defineServiceFn({
  */
 export const getSupplierContacts = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: tableReadGate("supplierContact"),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6357,7 +6357,7 @@ export const getSupplierInteractionLineDocuments = defineServiceFn({
  */
 export const getSupplierLocations = defineServiceFn({
   input: z.looseObject({ supplierId: z.string() }),
-  permission: { "purchasing.suppliers": "View" },
+  permission: tableReadGate("supplierLocation"),
   async run(ctx, input) {
     return unwrap(
       ctx,

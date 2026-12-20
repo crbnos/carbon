@@ -177,7 +177,7 @@ describe("privateReads", () => {
   it.each(PRIVATE_READS)(
     "reads %s on %s only, not with %s",
     (table, page, sibling) => {
-      expect(tableReadGate(table)).toEqual({ anyOf: [{ [page]: "View" }] });
+      expect(tableReadGate(table).anyOf).toEqual([{ [page]: "View" }]);
       expect(reads(table, page)).toBe(true);
       expect(reads(table, sibling)).toBe(false);
     }

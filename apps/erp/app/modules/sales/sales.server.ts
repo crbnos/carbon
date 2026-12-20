@@ -5,6 +5,7 @@
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Database, Json } from "@carbon/database";
+import { tableReadGate } from "@carbon/database/access";
 import { suggestContractType } from "@carbon/database/contract-schedule";
 import { classify } from "@carbon/database/database-error";
 import {
@@ -7143,7 +7144,7 @@ export const getCustomerContact = defineServiceFn({
  */
 export const getCustomerContacts = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { "sales.customers": "View" },
+  permission: tableReadGate("customerContact"),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7220,7 +7221,7 @@ export const getCustomerLocation = defineServiceFn({
  */
 export const getCustomerLocations = defineServiceFn({
   input: z.looseObject({ customerId: z.string() }),
-  permission: { "sales.customers": "View" },
+  permission: tableReadGate("customerLocation"),
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7404,7 +7405,7 @@ export const getCustomers = defineServiceFn({
  */
 export const getCustomersList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "sales.customers": "View" },
+  permission: tableReadGate("customer"),
   async run(ctx) {
     return unwrap(
       ctx,

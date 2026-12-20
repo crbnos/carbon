@@ -21,13 +21,15 @@ import { readGate } from "../../packages/api/src/permissions";
 import {
   ACTIONS,
   type AnyGate,
+  type AnyOfGate,
   type Level,
   LEVELS,
   levelHolds,
   moduleOf,
   PAGES,
   type PageGate,
-  pageById
+  pageById,
+  tableReadGate
 } from "../../packages/database/src/access";
 import {
   type CallExpression,
@@ -406,6 +408,31 @@ function choiceGates(
 }
 
 /**
+ * The gate of `tableReadGate("<table>")`, or null for any other permission.
+ * Its pages are the table's RLS readers, which only the registry knows, so
+ * the reader calls it; keyed on the call's name, as `defineServiceFn` is.
+ */
+function tableReadGateOf(where: string, node: Node): AnyOfGate | null {
+  if (
+    !isCallExpression(node) ||
+    node.expression.getText() !== "tableReadGate"
+  ) {
+    return null;
+  }
+  const [table, ...more] = node.arguments;
+  if (!table || more.length > 0 || !isStringLiteral(table)) {
+    throw new Error(
+      `${where}: tableReadGate names its table as a string literal, not ${node.getText()}`
+    );
+  }
+  const gate = tableReadGate(table.text);
+  if (gate.anyOf.length === 0) {
+    throw new Error(`${where}: no page reads ${table.text}`);
+  }
+  return gate;
+}
+
+/**
  * A rule that picks one page per call, as the manifest publishes it: every
  * page its branches name at one level, and what picks (`item.type`).
  */
@@ -469,7 +496,8 @@ function publishChoice(
  * publishes module `null` alone.
  * `"employee"` (any employee of the company) and `"authenticated"` (any caller
  * signed in) publish no page. A keyed rule publishes every
- * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`.
+ * page its rules name; an `anyOf` or row rule also publishes them as `oneOf`,
+ * and `tableReadGate("<table>")` the table's RLS readers the same way.
  * `"system"` is refused.
  */
 export function leafPermission(
@@ -497,6 +525,13 @@ export function leafPermission(
   ) {
     return { permission: { module: null, actions: [] }, actions: [] };
   }
+
+  const exact = tableReadGateOf(where, value);
+  if (exact)
+    return publishChoice(where, {
+      kind: "anyOf",
+      gates: alternativesOf(exact)
+    });
 
   const choice = choiceGates(checkerOf(program), value);
   if (choice)

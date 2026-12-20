@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { pagesOf } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import { openInMemoryProgram } from "../../../../../../../scripts/lib/program";
 import { buildServiceFnTools } from "../../../../../../../scripts/lib/service-fn-metadata";
@@ -157,6 +158,24 @@ describe("buildServiceFnTools", () => {
         { page: "production.jobs", level: "View" },
         { page: "production.batches", level: "View" }
       ]
+    });
+  });
+
+  // Its pages are the registry's, not the call's TYPE, so the reader calls it.
+  it("publishes a table's read gate as the pages RLS reads it on", () => {
+    const [locations] = published({
+      name: "getLocations",
+      before: `declare function tableReadGate(table: string): unknown;`,
+      permission: `tableReadGate("customerLocation")`
+    });
+    expect(locations?.permission).toEqual({
+      module: null,
+      actions: [],
+      oneOf: {
+        pages: ["invoicing.salesInvoices", ...pagesOf("sales")],
+        level: "View",
+        by: []
+      }
     });
   });
 

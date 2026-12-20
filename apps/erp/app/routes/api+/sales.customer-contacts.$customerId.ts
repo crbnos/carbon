@@ -5,16 +5,12 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { tableReadGate } from "@carbon/database/access";
 import { cachedClientLoader } from "@carbon/query/cache";
 import type { LoaderFunctionArgs } from "react-router";
 import { data } from "react-router";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const authorized = await authorize(
-    request,
-    tableReadGate("customerContact").anyOf
-  );
+  const authorized = await authorize(request);
 
   const { customerId } = params;
 

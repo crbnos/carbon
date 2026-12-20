@@ -319,8 +319,15 @@ export type PageGate = Partial<Record<PageId, GateLevel>>;
 /** One gate, or a list of gates of which any one passes (`anyOf`). */
 export type Gate = PageGate | readonly PageGate[];
 
-/** A list of gates of which any one passes, as service functions write it. */
-export type AnyOfGate = { readonly anyOf: readonly PageGate[] };
+/**
+ * A list of gates of which any one passes, as service functions write it.
+ * `exact`: `widenReads` leaves it as written, for a gate that already names
+ * every page RLS admits (`tableReadGate`).
+ */
+export type AnyOfGate = {
+  readonly anyOf: readonly PageGate[];
+  readonly exact?: true;
+};
 
 /** Every form `holdsGate` reads. */
 export type AnyGate = Gate | AnyOfGate;
@@ -364,11 +371,12 @@ function widenOne(gate: PageGate): readonly PageGate[] {
  * that reads what the page owns (`readPages`: its module, and the pages of
  * other modules that list its tables in `readers`), the reads RLS renders.
  * Each entry of a list widens the same way. Any other entry, a write or a
- * gate of two pages, stays as written. A gate that names a page that
- * `readsOnItsOwnPage` anywhere is not widened at all. A widened gate comes
- * back as `{ anyOf }`, each gate in it once.
+ * gate of two pages, stays as written. An `exact` gate, or one that names a
+ * page that `readsOnItsOwnPage` anywhere, is not widened at all. A widened
+ * gate comes back as `{ anyOf }`, each gate in it once.
  */
 export function widenReads(gate: AnyGate): AnyGate {
+  if (isAnyOf(gate) && gate.exact) return gate;
   // A gate that names an exact page stays exact whole: a sibling entry widened
   // to its module would open the records that page's None hides.
   if (alternatives(gate).some(namesExactPage)) return gate;

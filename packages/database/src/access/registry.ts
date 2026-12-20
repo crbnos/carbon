@@ -353,13 +353,19 @@ export function readAccessOf(table: string): {
 }
 
 /**
- * A read of the table as RLS answers it. A service-role read on a person's behalf
- * checks this, not `widenReads`, which widens by page and admits more than RLS.
+ * A read of the table as RLS answers it, `exact` so `widenReads` leaves it:
+ * widening by page admits more than RLS, which is per table. The permission
+ * of an operation that reads the table as its caller, so a person RLS shows
+ * no rows is refused, not served an empty list; and of a service-role read on
+ * a person's behalf. The API manifest publishes its pages.
  */
 export function tableReadGate(table: string): AnyOfGate {
   const { modules, readers } = readAccessOf(table);
   const pages = new Set<PageId>([...modules.flatMap(pagesOf), ...readers]);
-  return { anyOf: [...pages].map((page) => pageGate(page, "View")) };
+  return {
+    anyOf: [...pages].map((page) => pageGate(page, "View")),
+    exact: true
+  };
 }
 
 /** `{ "<page>": level }`: a gate on one page. */
