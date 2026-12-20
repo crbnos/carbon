@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { assertIsPost } from "@carbon/auth";
-import { clearConsolePinIn } from "@carbon/auth/console-pin.server";
 import {
   clearConsoleDevice,
   destroyAuthSession,
@@ -26,16 +25,11 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   // The picker's sign-out forgets the terminal too. Safe for anyone at it to
-  // press: nobody holds the station's session after it.
+  // press: nobody holds the station's session after it. The pin-ins go with
+  // the session (`destroyAuthSession`).
   const session = await getAuthSession(request);
   const response = await destroyAuthSession(request);
   response.headers.append("Set-Cookie", await clearConsoleDevice());
-  if (session) {
-    response.headers.append(
-      "Set-Cookie",
-      await clearConsolePinIn(session.companyId)
-    );
-  }
   log.info("Console terminal signed out and forgotten", {
     companyId: session?.companyId,
     userId: session?.userId

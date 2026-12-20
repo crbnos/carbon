@@ -12,6 +12,7 @@ import {
   vi
 } from "vitest";
 import {
+  clearConsolePinIns,
   pinEligibilityOf,
   readConsolePinInCookieUnverified,
   setConsolePinActivity,
@@ -167,5 +168,63 @@ describe("pinEligibilityOf", () => {
         error: new Error("down")
       })
     ).toBeNull();
+  });
+});
+
+describe("sign-out", () => {
+  // A pin-in outlives the session otherwise: signing in again and turning
+  // console mode on would bring the same operator back without a PIN.
+  async function pinnedBrowser() {
+    const pinIn = cookieValue(
+      await setConsolePinIn(companyId, terminal, operator)
+    );
+    const otherCompany = cookieValue(
+      await setConsolePinIn("company-2", terminal, operator)
+    );
+    const activity = cookieValue(
+      await setConsolePinActivity(companyId, terminal, "pin-1")
+    );
+    return requestWithCookie(
+      [pinIn, otherCompany, activity, "carbon-theme=dark"].join("; ")
+    );
+  }
+
+  it("clears the pin-in of every company, and no other cookie", async () => {
+    const cleared = await clearConsolePinIns(await pinnedBrowser());
+    expect(cleared.map((cookie) => cookie.split("=")[0]).sort()).toEqual([
+      `console-pin-${companyId}`,
+      "console-pin-company-2"
+    ]);
+    for (const cookie of cleared) expect(cookie).toMatch(/Max-Age=0/i);
+  });
+
+  // A browser sends every name in its jar, and a Set-Cookie cannot carry some
+  // of them. Sign-out is how a stuck station gets out: it must not fail there.
+  it.each(["console-pin-a b", "console-pin-é"])(
+    "clears the other pin-ins past a cookie named %j, which cannot be set",
+    async (name) => {
+      const browser = await pinnedBrowser();
+      const cleared = await clearConsolePinIns(
+        requestWithCookie(`${name}=1; ${browser.headers.get("Cookie")}`)
+      );
+      expect(cleared.map((cookie) => cookie.split("=")[0]).sort()).toEqual([
+        `console-pin-${companyId}`,
+        "console-pin-company-2"
+      ]);
+    }
+  );
+
+  it("ends the pin-in together with the session", async () => {
+    const { destroyAuthSession } = await import("./session.server");
+    const response = await destroyAuthSession(await pinnedBrowser());
+    const cleared = response.headers
+      .getSetCookie()
+      .filter((cookie) => cookie.startsWith("console-pin-"))
+      .map((cookie) => cookie.split("=")[0])
+      .sort();
+    expect(cleared).toEqual([
+      `console-pin-${companyId}`,
+      "console-pin-company-2"
+    ]);
   });
 });

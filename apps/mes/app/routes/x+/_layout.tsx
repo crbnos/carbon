@@ -446,7 +446,7 @@ export function ErrorBoundary() {
       />
     );
   }
-  return <RootErrorBoundary error={error} />;
+  return <RootErrorBoundary error={error} logoutAction={path.to.logout} />;
 }
 
 export default function AuthenticatedRoute() {

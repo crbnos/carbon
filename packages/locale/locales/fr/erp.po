@@ -2185,6 +2185,9 @@ msgstr "Une écriture datée de la date de comptabilisation de la facture transf
 msgid "A kanban creates a stock transfer"
 msgstr "Un kanban crée un transfert de stock"
 
+msgid "A label and a value"
+msgstr "Un libellé et une valeur"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Une catégorie de main-d'œuvre définit le coût et les taux de facturation des personnes qu'elle contient."
 
@@ -2839,6 +2842,12 @@ msgstr "Absorption"
 msgid "Academy"
 msgstr "Académie"
 
+msgid "Accent"
+msgstr "Accent"
+
+msgid "Accent text"
+msgstr "Texte d'accent"
+
 msgid "Accept"
 msgstr "Accepter"
 
@@ -3113,6 +3122,9 @@ msgstr "Action à la Finalisation"
 
 msgid "Action Status"
 msgstr "Statut de l'action"
+
+msgid "Action Tasks"
+msgstr "Tâches d'action"
 
 msgid "Action Type"
 msgstr "Type d'action"
@@ -3403,6 +3415,9 @@ msgstr "Ajouter une application d'authentification"
 
 msgid "Add Back to Report"
 msgstr "Ajouter à nouveau au rapport"
+
+msgid "Add block"
+msgstr "Ajouter un bloc"
 
 msgid "Add Calibration Record"
 msgstr "Ajouter un enregistrement d'étalonnage"
@@ -3861,6 +3876,12 @@ msgstr "Ligne d'adresse 1"
 
 msgid "Address line2"
 msgstr "Ligne d'adresse 2"
+
+msgid "Addresses & Details"
+msgstr "Adresses et détails"
+
+msgid "Addresses, values, item details"
+msgstr "Adresses, valeurs, détails de l'article"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Ajoute un coût que l'actif n'a jamais enregistré, comme la main-d'œuvre et les matériaux d'un ordre de fabrication qui n'en a enregistré aucun. La valeur est imputée à l'actif à partir du compte où elle a été dépensée : Report à nouveau pour un exercice antérieur, ou charge de main-d'œuvre ou de matière de cet exercice."
@@ -4651,6 +4672,9 @@ msgstr "S'applique aux factures créées en brouillon à partir de maintenant"
 msgid "Applies to Projects"
 msgstr "S'applique aux projets"
 
+msgid "Applies to the whole document."
+msgstr "S'applique à l'ensemble du document."
+
 msgid "Apply"
 msgstr "Appliquer"
 
@@ -4721,6 +4745,9 @@ msgstr "Réparti"
 
 msgid "Approaching {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB cap."
 msgstr "Approche de la limite de {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB."
+
+msgid "Approval"
+msgstr "Approbation"
 
 msgid "Approval Date"
 msgstr "Date d'approbation"
@@ -5903,6 +5930,9 @@ msgstr "Retour au menu"
 msgid "Back to Missing Time"
 msgstr "Retour au temps manquant"
 
+msgid "Back to templates"
+msgstr "Retour aux modèles"
+
 msgid "Back to traceability"
 msgstr "Retour à la traçabilité"
 
@@ -6424,8 +6454,17 @@ msgstr "Tableau"
 msgid "Body"
 msgstr "Corps"
 
+msgid "Body font"
+msgstr "Police du corps de texte"
+
 msgid "Body for the email you want to send"
 msgstr "Contenu de l'e-mail que vous souhaitez envoyer"
+
+msgid "Body section"
+msgstr "Section du corps"
+
+msgid "Body text"
+msgstr "Texte du corps"
 
 msgid "Body Type"
 msgstr "Type de corps"
@@ -6513,6 +6552,9 @@ msgstr "Les deux tests réussissent ; envisagez Non financé (§41(d)(4)(H))"
 
 msgid "Bottleneck"
 msgstr "Goulot d'étranglement"
+
+msgid "Bottom"
+msgstr "Bas"
 
 msgid "Branch an editable copy of this version that you can change and publish."
 msgstr "Créer une copie modifiable de cette version que vous pouvez modifier et publier."
@@ -7198,6 +7240,12 @@ msgstr "CC E-mail"
 
 msgid "Ceiling"
 msgstr "Plafond"
+
+msgid "Center"
+msgstr "Centrer"
+
+msgid "Centered"
+msgstr "Centré"
 
 msgid "Cert Version"
 msgstr "Version de certification"
@@ -9573,6 +9621,9 @@ msgstr "Créer et capturer"
 msgid "Create a change notice for the new revision and open it"
 msgstr "Créer un avis de modification pour la nouvelle révision et l'ouvrir"
 
+msgid "Create a custom field"
+msgstr "Créer un champ personnalisé"
+
 msgid "Create a job"
 msgstr "Créer une commande"
 
@@ -9605,6 +9656,9 @@ msgstr "Créer un devis avec un nouvel identifiant de devis"
 
 msgid "Create a sales order"
 msgstr "Créer une commande client"
+
+msgid "Create a shared section"
+msgstr "Créer une section partagée"
 
 msgid "Create Account"
 msgstr "Créer un compte"
@@ -10001,10 +10055,16 @@ msgstr "Crédits appliqués"
 msgid "Critical"
 msgstr "Critique"
 
+msgid "Crop"
+msgstr "Recadrer"
+
 #. placeholder {0}: round(c.x * 100, 0)
 #. placeholder {1}: round(c.y * 100, 0)
 msgid "Crop area: {0}% from left, {1}% from top. Arrow keys move it."
 msgstr "Zone de recadrage : {0} % depuis la gauche, {1} % depuis le haut. Les touches fléchées la déplacent."
+
+msgid "Crop logo"
+msgstr "Recadrer le logo"
 
 #. placeholder {0}: round(c.width * 100, 0)
 #. placeholder {1}: round(c.height * 100, 0)
@@ -10116,6 +10176,9 @@ msgstr "Champ personnalisé"
 
 msgid "Custom Field"
 msgstr "Champ personnalisé"
+
+msgid "Custom fields"
+msgstr "Champs personnalisés"
 
 msgid "Custom Fields"
 msgstr "Champs personnalisés"
@@ -11206,6 +11269,9 @@ msgstr "Supprimer la commande client"
 msgid "Delete Schedule"
 msgstr "Supprimer le calendrier"
 
+msgid "Delete section"
+msgstr "Supprimer la section"
+
 msgid "Delete Selected"
 msgstr "Supprimer la sélection"
 
@@ -11867,6 +11933,9 @@ msgstr "Dissoudre les lots de production"
 msgid "Dissolving {0} returns its {memberCount} operations to the schedule un-run and deletes the batch. A batch with recorded production must be completed instead."
 msgstr "La dissolution de {0} remet ses {memberCount} opérations à la planification en tant que non-exécutées et supprime le lot. Un lot avec production enregistrée doit être complété à la place."
 
+msgid "Divider line"
+msgstr "Ligne de séparation"
+
 msgid "Doc-Backed"
 msgstr "Adossé à un document"
 
@@ -12056,6 +12125,9 @@ msgstr "Poignée de déplacement"
 
 msgid "Drag steps here to build them on their own."
 msgstr "Faites glisser les étapes ici pour les construire seules."
+
+msgid "Drag the box to move it, drag the bottom-right handle to resize."
+msgstr "Faites glisser le cadre pour le déplacer, faites glisser la poignée en bas à droite pour le redimensionner."
 
 msgid "Drag the red waypoints in the viewer"
 msgstr "Faites glisser les points de passage rouges dans la visionneuse"
@@ -12571,6 +12643,9 @@ msgstr "Modifier le centre de coûts"
 msgid "Edit Count"
 msgstr "Modifier le décompte"
 
+msgid "Edit crop"
+msgstr "Modifier le recadrage"
+
 msgid "Edit Currency"
 msgstr "Modifier la devise"
 
@@ -12631,6 +12706,9 @@ msgstr "Modifier le mode de défaillance"
 msgid "Edit Fixed Asset"
 msgstr "Modifier l'Immobilisation"
 
+msgid "Edit footer section"
+msgstr "Modifier la section de pied de page"
+
 msgid "Edit Funding"
 msgstr "Modifier Financement"
 
@@ -12642,6 +12720,9 @@ msgstr "Modifier le type d'instrument"
 
 msgid "Edit Group"
 msgstr "Modifier le groupe"
+
+msgid "Edit header section"
+msgstr "Modifier la section d'en-tête"
 
 msgid "Edit Holiday"
 msgstr "Modifier le congé"
@@ -12823,6 +12904,9 @@ msgstr "Modifier l'horaire"
 
 msgid "Edit Scheduled Maintenance"
 msgstr "Modifier la maintenance planifiée"
+
+msgid "Edit section"
+msgstr "Modifier la section"
 
 msgid "Edit Sequence"
 msgstr "Modifier la séquence"
@@ -13089,6 +13173,9 @@ msgstr "Vide = correspond à tous les articles"
 
 msgid "Empty list"
 msgstr "Liste vide"
+
+msgid "Empty space"
+msgstr "Espace vide"
 
 msgid "Empty work centers"
 msgstr "Postes de travail vides"
@@ -14491,6 +14578,9 @@ msgstr "Informations sur le champ"
 msgid "Field Mapping"
 msgstr "Mappage des champs"
 
+msgid "Field name"
+msgstr "Nom du champ"
+
 msgid "Fields"
 msgstr "Champs"
 
@@ -14857,6 +14947,9 @@ msgstr "Police"
 msgid "Footer"
 msgstr "Pied de page"
 
+msgid "Footer is hidden — turn it on with the eye toggle to apply these."
+msgstr "Le pied de page est masqué : activez-le avec l'interrupteur œil pour appliquer ces réglages."
+
 msgid "For <0/>"
 msgstr "Pour <0/>"
 
@@ -14938,6 +15031,9 @@ msgstr "Formulaire 6765 Section G"
 
 msgid "Format"
 msgstr "Format"
+
+msgid "Formatted text with merge fields"
+msgstr "Texte mis en forme avec des champs de fusion"
 
 msgid "Formula"
 msgstr "Formule"
@@ -15085,6 +15181,9 @@ msgstr "Nom complet"
 
 msgid "Full setup and migrations"
 msgstr "Réglage complet et migrations"
+
+msgid "Full width"
+msgstr "Pleine largeur"
 
 msgid "Full Year"
 msgstr "Année complète"
@@ -15644,14 +15743,32 @@ msgstr "Est en conflit"
 msgid "Has operations that can't be scheduled"
 msgstr "Contient des opérations qui ne peuvent pas être planifiées"
 
+msgid "Header"
+msgstr "En-tête"
+
+msgid "Header layout"
+msgstr "Mise en page de l'en-tête"
+
 msgid "Headers"
 msgstr "En-têtes"
+
+msgid "Heading"
+msgstr "Titre"
+
+msgid "Heading (optional)"
+msgstr "Titre (facultatif)"
 
 msgid "Heading {level}"
 msgstr "Titre {level}"
 
+msgid "Headings"
+msgstr "Titres"
+
 msgid "Healthy"
 msgstr "Sain"
+
+msgid "Height (pt)"
+msgstr "Hauteur (pt)"
 
 msgid "Help"
 msgstr "Aide"
@@ -15707,8 +15824,17 @@ msgstr "Masquer les documents et l'activité"
 msgid "Hide drawing"
 msgstr "Masquer le plan"
 
+msgid "Hide Footer"
+msgstr "Masquer le pied de page"
+
+msgid "Hide Header"
+msgstr "Masquer l'en-tête"
+
 msgid "Hide lines"
 msgstr "Masquer les lignes"
+
+msgid "Hide logo"
+msgstr "Masquer le logo"
 
 msgid "Hide menu"
 msgstr "Masquer le menu"
@@ -16110,6 +16236,9 @@ msgstr "Des idées, des suggestions ou des problèmes ?"
 
 msgid "Idempotency key"
 msgstr "Clé d'idempotence"
+
+msgid "Identification"
+msgstr "Identification"
 
 msgid "Identifier"
 msgstr "Identifiant"
@@ -17134,6 +17263,9 @@ msgstr "Date d'émission"
 msgid "Issue description"
 msgstr "Description du problème"
 
+msgid "Issue Details"
+msgstr "Détails de la non-conformité"
+
 msgid "Issue material"
 msgstr "Sortie de stock de matière"
 
@@ -17353,6 +17485,9 @@ msgstr "Portée des articles"
 msgid "item shelf life rules"
 msgstr "règles de durée de conservation des articles"
 
+msgid "Item text"
+msgstr "Texte de l'article"
+
 msgid "Item Type"
 msgstr "Type d'article"
 
@@ -17434,6 +17569,9 @@ msgstr "Le coût des ordres de fabrication commence le <0/>"
 
 msgid "Job cost starts when accounting is set up"
 msgstr "Le coût des ordres de fabrication commence à la mise en place de la comptabilité"
+
+msgid "Job Details"
+msgstr "Détails de l'ordre de fabrication"
 
 msgid "Job ID"
 msgstr "ID de travail"
@@ -17673,6 +17811,9 @@ msgstr "clé"
 msgid "Key"
 msgstr "Clé"
 
+msgid "Key-Value List"
+msgstr "Liste clé-valeur"
+
 msgid "Keyboard shortcuts"
 msgstr "Raccourcis clavier"
 
@@ -17694,9 +17835,18 @@ msgstr "libellé"
 msgid "Label"
 msgstr "Étiquette"
 
+msgid "Label (optional)"
+msgstr "Libellé (facultatif)"
+
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "Étiquette {0}"
+
+msgid "Label / value rows"
+msgstr "Lignes libellé / valeur"
+
+msgid "Label printers always print the logo in black & white."
+msgstr "Les imprimantes d'étiquettes impriment toujours le logo en noir et blanc."
 
 msgid "Label size"
 msgstr "Taille de l'étiquette"
@@ -18324,6 +18474,9 @@ msgstr "ID de l'article de ligne"
 msgid "Line items"
 msgstr "Lignes d'articles"
 
+msgid "Line Items"
+msgstr "Lignes"
+
 msgid "Line Non-Taxable Add-On"
 msgstr "Supplément non imposable de ligne"
 
@@ -18356,6 +18509,9 @@ msgstr "Type de Ligne"
 
 msgid "Line unpicked"
 msgstr "Ligne non prélevée"
+
+msgid "Line-items header bar"
+msgstr "Barre d'en-tête des lignes"
 
 msgid "Linear Team"
 msgstr "Équipe Linear"
@@ -18642,6 +18798,9 @@ msgstr "Connectez-vous ou créez un nouveau compte"
 
 msgid "Logo"
 msgstr "Logo"
+
+msgid "Logo is hidden — turn it on with the eye toggle in the list."
+msgstr "Le logo est masqué — réactivez-le avec l'icône œil dans la liste."
 
 msgid "Logo removed successfully"
 msgstr "Logo supprimé avec succès"
@@ -18975,6 +19134,9 @@ msgstr "Gérer"
 msgid "Manage authentication and sign-in requirements for your company."
 msgstr "Gérer l'authentification et les conditions d'authentification pour votre société."
 
+msgid "Manage custom fields"
+msgstr "Gérer les champs personnalisés"
+
 msgid "Manage how shelf life is tracked, computed, and enforced across inventory."
 msgstr "Gérez le suivi, le calcul et l'application de la durée de conservation dans l'inventaire."
 
@@ -19060,6 +19222,9 @@ msgstr "Appareils associés"
 
 msgid "Mapped values"
 msgstr "Valeurs mappées"
+
+msgid "Mark"
+msgstr "Symbole"
 
 #. placeholder {0}: i18n._(step.gate)
 msgid "Mark \"{0}\" as passed?"
@@ -19704,6 +19869,9 @@ msgstr "Argent qui vous est dû"
 
 msgid "Money you owe"
 msgstr "L'argent que vous devez"
+
+msgid "Mono"
+msgstr "Mono"
 
 msgid "Month"
 msgstr "Mois"
@@ -20550,6 +20718,9 @@ msgstr "Nouvelle ligne de commande client"
 msgid "New Scheduled Maintenance"
 msgstr "Nouvelle Maintenance Planifiée"
 
+msgid "New section"
+msgstr "Nouvelle section"
+
 msgid "New Serial Number"
 msgstr "Nouveau numéro de série"
 
@@ -20558,6 +20729,9 @@ msgstr "Nouveau service"
 
 msgid "New Service Job"
 msgstr "Nouvel ordre de service"
+
+msgid "New shared section"
+msgstr "Nouvelle section partagée"
 
 msgid "New Shift"
 msgstr "Nouvelle équipe"
@@ -20993,6 +21167,9 @@ msgstr "Aucune société trouvée"
 
 msgid "No companies match \"{query}\""
 msgstr "Aucune société ne correspond à « {query} »"
+
+msgid "No company logo set — upload one in company settings to crop it."
+msgstr "Aucun logo de société défini — téléversez-en un dans les paramètres de la société pour le recadrer."
 
 msgid "No completed jobs within range"
 msgstr "Aucun ordre de fabrication terminé dans cette plage"
@@ -21729,6 +21906,9 @@ msgstr "Aucun ordre de prestation trouvé"
 
 msgid "No services yet. Add the services this contract bills."
 msgstr "Aucune prestation pour le moment. Ajoutez les prestations que ce contrat facture."
+
+msgid "No shared sections yet."
+msgstr "Aucune section partagée pour le moment."
 
 msgid "No shifts configured — assuming Mon–Fri, 8h days"
 msgstr "Aucune équipe configurée — en supposant lun.–ven., jours de 8h"
@@ -22799,6 +22979,9 @@ msgstr "Oups ! Le lien auquel vous essayez d'accéder a expiré ou n'est plus va
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Oups ! Le lien auquel vous essayez d'accéder n'est pas valide."
 
+msgid "Opacity (%)"
+msgstr "Opacité (%)"
+
 msgid "Open"
 msgstr "Ouvrir"
 
@@ -22990,6 +23173,9 @@ msgstr "Commandes clients ouvertes"
 
 msgid "Open Scheduled"
 msgstr "Planifiés ouverts"
+
+msgid "Open section library"
+msgstr "Ouvrir la bibliothèque de sections"
 
 msgid "Open service job"
 msgstr "Ouvrir l'ordre de prestation"
@@ -23567,6 +23753,24 @@ msgstr "Page"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "Page {pdfViewPage} of {documentPageCount}"
+
+msgid "Page 1"
+msgstr "Page 1"
+
+msgid "Page 1 of 3"
+msgstr "Page 1 sur 3"
+
+msgid "Page break"
+msgstr "Saut de page"
+
+msgid "Page footer"
+msgstr "Pied de page"
+
+msgid "Page header"
+msgstr "En-tête de page"
+
+msgid "Page numbers"
+msgstr "Numéros de page"
 
 msgid "Paid"
 msgstr "Payé"
@@ -24963,6 +25167,9 @@ msgstr "Imprimer {0} étiquettes"
 msgid "Print batch list"
 msgstr "Imprimer la liste des lots de production"
 
+msgid "Print in black & white"
+msgstr "Imprimer en noir et blanc"
+
 msgid "Print job deleted"
 msgstr "Travail d'impression supprimé"
 
@@ -24994,6 +25201,9 @@ msgstr "Imprimer l’étiquette de numéro de série de cet article lorsque la d
 
 msgid "Print travelers at the pick"
 msgstr "Imprimer les fiches suiveuses au prélèvement"
+
+msgid "Printed before the value, e.g. “{printedName}: …”."
+msgstr "Imprimé avant la valeur, par ex. « {printedName} : … »."
 
 msgid "Printed on every invoice"
 msgstr "Imprimé sur chaque facture"
@@ -25030,6 +25240,9 @@ msgstr "S'imprime comme"
 
 msgid "Prints each document's own notes. The preview shows sample notes. Edit them on the document itself."
 msgstr "Imprime les notes propres à chaque document. L'aperçu affiche des notes d'exemple. Modifiez-les sur le document lui-même."
+
+msgid "Prints once the order is approved."
+msgstr "Imprimé une fois la commande approuvée."
 
 msgid "Priorities"
 msgstr "Priorités"
@@ -26688,6 +26901,12 @@ msgstr "Enregistré"
 msgid "Registration failed"
 msgstr "L'enregistrement a échoué"
 
+msgid "Registration line"
+msgstr "Ligne d'immatriculation"
+
+msgid "Registration number"
+msgstr "Numéro d'immatriculation"
+
 msgid "Registration Number"
 msgstr "Numéro d'enregistrement"
 
@@ -27404,6 +27623,9 @@ msgstr "Demander l'approbation"
 msgid "Request date"
 msgstr "Date de demande"
 
+msgid "Request for Quote"
+msgstr "Demande de devis"
+
 msgid "Request Force Delete"
 msgstr "Suppression forcée de la demande"
 
@@ -27506,6 +27728,9 @@ msgstr "Exiger l'authentification à deux facteurs"
 
 msgid "Required"
 msgstr "Requis"
+
+msgid "Required — always shown"
+msgstr "Obligatoire — toujours affiché"
 
 msgid "Required Action"
 msgstr "Action requise"
@@ -27922,6 +28147,9 @@ msgstr "Retours"
 msgid "Returns:"
 msgstr "Retours :"
 
+msgid "Reusable rich-text blocks referenced across your documents. Edit once — every document updates."
+msgstr "Blocs de texte enrichi réutilisables, référencés dans vos documents. Modifiez-les une seule fois : chaque document se met à jour."
+
 msgid "Rev {revision}"
 msgstr "Rév {revision}"
 
@@ -28141,6 +28369,9 @@ msgstr "Revu par"
 msgid "Reviewer"
 msgstr "Réviseur"
 
+msgid "Reviewers"
+msgstr "Relecteurs"
+
 msgid "Revision"
 msgstr "Révision"
 
@@ -28206,6 +28437,9 @@ msgid "RFQs"
 msgstr "Appels d'offres"
 
 msgid "Rich text"
+msgstr "Texte enrichi"
+
+msgid "Rich Text"
 msgstr "Texte enrichi"
 
 msgid "Ride Carbon dimensions along on pushed journals. Each slot maps one Carbon dimension to one provider analytics target; the value mapping below pairs individual dimension values with provider options."
@@ -28665,6 +28899,9 @@ msgstr "Sandbox"
 
 msgid "Sandbox Recipients"
 msgstr "Destinataires du bac à sable"
+
+msgid "Sans"
+msgstr "Sans"
 
 msgid "Satisfied by"
 msgstr "Satisfait par"
@@ -29221,6 +29458,9 @@ msgstr "Section E ligne 38, QREs de salaire des cadres : {0}"
 
 msgid "Section saved"
 msgstr "Section enregistrée"
+
+msgid "Section titles (BILL TO, NOTES…)"
+msgstr "Titres de section (FACTURER À, NOTES…)"
 
 msgid "Secure your account with 2FA"
 msgstr "Sécurisez votre compte avec l'authentification à deux facteurs"
@@ -29834,6 +30074,9 @@ msgstr "Numéros de série de la pièce {partNumber}"
 msgid "Series"
 msgstr "Série"
 
+msgid "Serif"
+msgstr "Serif"
+
 msgid "service"
 msgstr "service"
 
@@ -30001,6 +30244,9 @@ msgstr "Définissez les paramètres de l'exercice comptable."
 msgid "Set the job's bill rate first."
 msgstr "Définir d'abord le tarif de facturation de l'ordre de fabrication."
 
+msgid "Set the logo from the Logo item under Header."
+msgstr "Définissez le logo à partir de l’élément Logo sous En-tête."
+
 msgid "Set the Migration Clearing account to an active Equity account that is not a group."
 msgstr "Définissez le compte de compensation de migration sur un compte de capitaux propres actif qui n'est pas un groupe."
 
@@ -30148,8 +30394,14 @@ msgstr "Partagé"
 msgid "Shared channel"
 msgstr "Canal partagé"
 
+msgid "Shared Section"
+msgstr "Section partagée"
+
 msgid "Shared Section (deleted)"
 msgstr "Section partagée (supprimée)"
+
+msgid "Shared sections"
+msgstr "Sections partagées"
 
 msgid "Shared Sections"
 msgstr "Sections partagées"
@@ -30477,6 +30729,9 @@ msgstr "Afficher le bloc"
 msgid "Show calculation"
 msgstr "Afficher le calcul"
 
+msgid "Show company address"
+msgstr "Afficher l’adresse de la société"
+
 msgid "Show customer IDs"
 msgstr "Afficher les identifiants clients"
 
@@ -30485,6 +30740,12 @@ msgstr "Afficher les détails"
 
 msgid "Show details for {lineName}"
 msgstr "Afficher les détails de {lineName}"
+
+msgid "Show document number"
+msgstr "Afficher le numéro du document"
+
+msgid "Show document title"
+msgstr "Afficher le titre du document"
 
 msgid "Show documents and activity"
 msgstr "Afficher les documents et l'activité"
@@ -30498,6 +30759,12 @@ msgstr "Afficher les durées"
 msgid "Show fewer"
 msgstr "Afficher moins"
 
+msgid "Show Footer"
+msgstr "Afficher le pied de page"
+
+msgid "Show Header"
+msgstr "Afficher l’en-tête"
+
 msgid "Show item IDs on lines"
 msgstr "Afficher les identifiants d'article sur les lignes"
 
@@ -30506,6 +30773,9 @@ msgstr "Afficher les raccourcis clavier"
 
 msgid "Show lines"
 msgstr "Afficher les lignes"
+
+msgid "Show logo"
+msgstr "Afficher le logo"
 
 msgid "Show menu"
 msgstr "Afficher le menu"
@@ -30534,6 +30804,9 @@ msgstr "Afficher les codes QR"
 msgid "Show raw"
 msgstr "Afficher brut"
 
+msgid "Show signature"
+msgstr "Afficher la signature"
+
 msgid "Show summary"
 msgstr "Afficher le résumé"
 
@@ -30551,6 +30824,9 @@ msgstr "Afficher les modifications de cette entrée"
 
 msgid "Show the items on {label}"
 msgstr "Afficher les éléments sur {label}"
+
+msgid "Show thumbnails"
+msgstr "Afficher les miniatures"
 
 msgid "Show trailing zeros"
 msgstr "Afficher les zéros de fin"
@@ -30599,6 +30875,15 @@ msgstr "Affiché en arrière-plan discret sur chaque page des PDF générés"
 
 msgid "Shown at the bottom of every page."
 msgstr "Affiché en bas de chaque page."
+
+msgid "Shown in the header of every document."
+msgstr "Affiché dans l’en-tête de chaque document."
+
+msgid "Shown on {registrationDocuments} documents."
+msgstr "Affiché sur les documents {registrationDocuments}."
+
+msgid "Shown on the tax row, e.g. \"VAT 15%\"."
+msgstr "Affiché sur la ligne de taxe, par ex. « TVA 15 % »."
 
 msgid "Shown to the customer on the invoice"
 msgstr "Affiché au client sur la facture"
@@ -30710,6 +30995,9 @@ msgstr "Sites, emplacements, postes de travail, utilisateurs, fournisseurs et le
 
 msgid "Size"
 msgstr "Taille"
+
+msgid "Size (% of width)"
+msgstr "Taille (% de la largeur)"
 
 msgid "Sizes"
 msgstr "Tailles"
@@ -30859,9 +31147,6 @@ msgstr "Une erreur s'est produite"
 msgid "Something went wrong. Please try again."
 msgstr "Quelque chose s'est mal passé. Veuillez réessayer."
 
-msgid "Soon"
-msgstr "Bientôt"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "La péremption la plus proche parmi toutes les matières détermine celle du produit fini."
 
@@ -30951,6 +31236,12 @@ msgstr "Type d'approvisionnement"
 
 msgid "SP Metadata URL"
 msgstr "URL des métadonnées SP"
+
+msgid "Space, divider, or page break"
+msgstr "Espace, séparateur ou saut de page"
+
+msgid "Spacer / Divider"
+msgstr "Espaceur / Séparateur"
 
 msgid "Span"
 msgstr "Plage"
@@ -31478,6 +31769,9 @@ msgstr "Stripe n'a pas encore de client pour ce client Carbon. La confirmation e
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe n'a pas encore de client pour ce client Carbon. La comptabilisation en créera un sur votre compte connecté."
+
+msgid "Striped rows"
+msgstr "Lignes alternées"
 
 msgid "Structure"
 msgstr "Structure"
@@ -32378,6 +32672,9 @@ msgstr "Numéro de taxe"
 msgid "Tax Information"
 msgstr "Informations fiscales"
 
+msgid "Tax label"
+msgstr "Libellé fiscal"
+
 msgid "Tax ledger"
 msgstr "Registre des taxes"
 
@@ -32556,6 +32853,9 @@ msgstr "Pénalité de résiliation"
 msgid "Terms"
 msgstr "Conditions"
 
+msgid "Terms & Conditions"
+msgstr "Conditions générales"
+
 msgid "Terms and Privacy"
 msgstr "Conditions et Confidentialité"
 
@@ -32588,6 +32888,12 @@ msgstr "Texte"
 
 msgid "Text color"
 msgstr "Couleur du texte"
+
+msgid "Text field"
+msgstr "Champ de texte"
+
+msgid "Text on the accent bar"
+msgstr "Texte de la barre d’accentuation"
 
 msgid "Text size"
 msgstr "Taille du texte"
@@ -33186,6 +33492,9 @@ msgstr "Les lignes suivantes n'ont pas de prix ou de délais d'approvisionnement
 msgid "The following tasks are not done yet:"
 msgstr "Les tâches suivantes ne sont pas encore faites:"
 
+msgid "The footer is shared by every document."
+msgstr "Le pied de page est commun à tous les documents."
+
 msgid "The forms and shapes your raw materials come in"
 msgstr "Les formes et les formats de vos matières premières"
 
@@ -33215,6 +33524,12 @@ msgstr "Les grades qui classent vos matériaux"
 
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "Le compte de groupe auquel ce compte se résume; détermine son type, sa classe et son placement dans les états financiers."
+
+msgid "The header is shared by every document — same logo, fields, and banner everywhere."
+msgstr "L’en-tête est commun à tous les documents : même logo, mêmes champs et même bandeau partout."
+
+msgid "The header section isn't available yet — save the template first."
+msgstr "La section d’en-tête n’est pas encore disponible : enregistrez d’abord le modèle."
 
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "Le coût horaire de la main-d'œuvre de l'opérateur sur ce poste de travail ; combiné avec les heures de main-d'œuvre enregistrées pour imputer le coût de la main-d'œuvre dans l'en-cours de l'ordre de fabrication."
@@ -35233,6 +35548,9 @@ msgstr "Outils"
 msgid "Tools"
 msgstr "Outils"
 
+msgid "Top"
+msgstr "Haut"
+
 msgid "Top level"
 msgstr "Niveau supérieur"
 
@@ -35241,6 +35559,9 @@ msgstr "Haut de page"
 
 msgid "Top-level classification (asset / liability / equity / revenue / expense); set only on root groups, inherited by children."
 msgstr "Classification de haut niveau (actif / passif / capitaux propres / revenus / charges) ; définie uniquement sur les groupes racines, héritée par les enfants."
+
+msgid "Top-right"
+msgstr "En haut à droite"
 
 msgid "Topic"
 msgstr "Sujet"
@@ -35414,6 +35735,9 @@ msgstr "ID de l'entité suivie, numéro de série ou lot de production"
 msgid "Tracking"
 msgstr "Suivi"
 
+msgid "Tracking Label"
+msgstr "Étiquette de suivi"
+
 msgid "Tracking method"
 msgstr "Méthode de suivi"
 
@@ -35581,6 +35905,9 @@ msgstr "Déclenché par"
 
 msgid "Triggers"
 msgstr "Déclencheurs"
+
+msgid "Truncate to one line"
+msgstr "Tronquer sur une ligne"
 
 msgid "Try a different name."
 msgstr "Essayez un nom différent."
@@ -36272,6 +36599,9 @@ msgstr "Téléverser"
 
 msgid "Upload a PDF first"
 msgstr "Téléversez d'abord un PDF"
+
+msgid "Upload a watermark logo in Logos to see it."
+msgstr "Téléversez un logo de filigrane dans Logos pour le voir."
 
 msgid "Upload chart"
 msgstr "Téléverser le plan comptable"
@@ -37086,6 +37416,9 @@ msgstr "Regarder"
 
 msgid "Watch full video"
 msgstr "Regarder la vidéo complète"
+
+msgid "Watermark"
+msgstr "Filigrane"
 
 msgid "WBS code"
 msgstr "Code WBS"
@@ -37914,6 +38247,9 @@ msgstr "sem"
 msgid "Won"
 msgstr "Remporté"
 
+msgid "Wordmark"
+msgstr "Logotype"
+
 msgid "Wordmark Dark Mode"
 msgstr "Wordmark Mode Sombre"
 
@@ -38033,6 +38369,9 @@ msgstr "Fonctionne uniquement lorsque le post-consommation strict est activé."
 
 msgid "Worst Performing Machines"
 msgstr "Machines les plus défaillantes"
+
+msgid "Wrap to new lines"
+msgstr "Renvoyer à la ligne"
 
 msgid "Write"
 msgstr "Écrire"
@@ -38363,6 +38702,9 @@ msgstr "Votre équipe, structure et accès."
 
 msgid "Your vendor list"
 msgstr "Votre liste de fournisseurs"
+
+msgid "Your watermark logo (set in Logos), faint behind the document."
+msgstr "Votre logo de filigrane (défini dans Logos), en arrière-plan discret derrière le document."
 
 msgid "yourself"
 msgstr "vous-même"

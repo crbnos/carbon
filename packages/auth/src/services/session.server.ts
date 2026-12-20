@@ -334,10 +334,15 @@ export async function clearAuthCookies(request: Request) {
   const sessionCookie = await sessionStorage.destroySession(session);
   const companyIdCookie = setCompanyId(null);
   const pushCookie = await endBrowserPush(request);
+  // Loaded here, not at module load: the console module builds a Supabase
+  // client when imported.
+  const { clearConsolePinIns } = await import("./console-pin.server");
+  const pinInCookies = await clearConsolePinIns(request);
   return [
     ["Set-Cookie", sessionCookie] as [string, string],
     ["Set-Cookie", companyIdCookie] as [string, string],
-    ...(pushCookie ? [["Set-Cookie", pushCookie] as [string, string]] : [])
+    ...(pushCookie ? [["Set-Cookie", pushCookie] as [string, string]] : []),
+    ...pinInCookies.map((cookie) => ["Set-Cookie", cookie] as [string, string])
   ];
 }
 
