@@ -1,5 +1,5 @@
 -- RLS rules of the permission foundations: journal writes, supplier and customer pages, invoice
--- viewers' contacts and addresses, employee roles, the Admin role, and `privateReads` pages.
+-- viewers' contacts, party contacts and addresses, employee roles, the Admin role, and `privateReads` pages.
 -- Run from the repository root against an existing local database:
 -- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f tests/integration/sql/permission-foundations.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
@@ -40,6 +40,8 @@ DECLARE
   time_card text; payroll_total text; supplier_bank text; customer_bank text;
   foreign_address text;
   customer_contact text; supplier_contact text;
+  customer_link_a text; supplier_link_a text; customer_link_b text; supplier_link_b text;
+  customer_b text; supplier_b text; contact_b text;
   customer_address text; supplier_address text;
   supplier_a text; process_a text; supplier_process text;
   customer_a text; part text; customer_part text;
@@ -152,6 +154,22 @@ BEGIN
   INSERT INTO "customerLocation" (name, "customerId", "addressId", "companyId")
     VALUES ('Foreign site', customer_a, foreign_address, company_a);
 
+  -- Each contact linked to its party in A, and a customer and supplier contact in B.
+  INSERT INTO "customerContact" ("customerId", "contactId", "companyId")
+    VALUES (customer_a, customer_contact, company_a) RETURNING id INTO customer_link_a;
+  INSERT INTO "supplierContact" ("supplierId", "contactId", "companyId")
+    VALUES (supplier_a, supplier_contact, company_a) RETURNING id INTO supplier_link_a;
+  INSERT INTO customer ("readableId", name, "companyId", "createdBy")
+    VALUES ('PF-CUS-B', 'Permission foundations customer B', company_b, 'system') RETURNING id INTO customer_b;
+  INSERT INTO supplier ("readableId", name, "companyId", "createdBy")
+    VALUES ('PF-SUP-B', 'Permission foundations supplier B', company_b, 'system') RETURNING id INTO supplier_b;
+  INSERT INTO contact ("firstName", "lastName", email, "isCustomer", "companyId")
+    VALUES ('B', 'Contact', 'b@authz.invalid', true, company_b) RETURNING id INTO contact_b;
+  INSERT INTO "customerContact" ("customerId", "contactId", "companyId")
+    VALUES (customer_b, contact_b, company_b) RETURNING id INTO customer_link_b;
+  INSERT INTO "supplierContact" ("supplierId", "contactId", "companyId")
+    VALUES (supplier_b, contact_b, company_b) RETURNING id INTO supplier_link_b;
+
   INSERT INTO "timeCardEntry" ("employeeId", "companyId", "createdBy")
     VALUES (worker, company_a, worker) RETURNING id INTO time_card;
   INSERT INTO "payrollPeriodTotal" ("companyId", "employeeId", "periodStart", "periodEnd", "grossWages", "hoursPaid", "importedBy")
@@ -217,6 +235,27 @@ BEGIN
   IF n <> 1 THEN RAISE EXCEPTION 'Purchase Invoices: View must read a supplier address, read %', n; END IF;
   SELECT count(*) INTO n FROM address WHERE id = customer_address;
   IF n <> 0 THEN RAISE EXCEPTION 'Purchase Invoices: View must not read a customer address'; END IF;
+
+  -- A party's contacts: its own side's invoice viewer reads them in its company only.
+  PERFORM pg_temp.act_as(sales_invoices);
+  SELECT count(*) INTO n FROM "customerContact" WHERE id = customer_link_a;
+  IF n <> 1 THEN RAISE EXCEPTION 'Sales Invoices: View must read a customer''s contact, read %', n; END IF;
+  SELECT count(*) INTO n FROM "customerContact" WHERE id = customer_link_b;
+  IF n <> 0 THEN RAISE EXCEPTION 'Sales Invoices: View in A must not read company B''s customer contact'; END IF;
+  SELECT count(*) INTO n FROM "supplierContact" WHERE id = supplier_link_a;
+  IF n <> 0 THEN RAISE EXCEPTION 'Sales Invoices: View must not read a supplier''s contact'; END IF;
+
+  PERFORM pg_temp.act_as(purchase_invoices);
+  SELECT count(*) INTO n FROM "supplierContact" WHERE id = supplier_link_a;
+  IF n <> 1 THEN RAISE EXCEPTION 'Purchase Invoices: View must read a supplier''s contact, read %', n; END IF;
+  SELECT count(*) INTO n FROM "supplierContact" WHERE id = supplier_link_b;
+  IF n <> 0 THEN RAISE EXCEPTION 'Purchase Invoices: View in A must not read company B''s supplier contact'; END IF;
+  SELECT count(*) INTO n FROM "customerContact" WHERE id = customer_link_a;
+  IF n <> 0 THEN RAISE EXCEPTION 'Purchase Invoices: View must not read a customer''s contact'; END IF;
+
+  PERFORM pg_temp.act_as(both_invoices);
+  SELECT count(*) INTO n FROM "customerContact" WHERE id IN (customer_link_a, customer_link_b);
+  IF n <> 2 THEN RAISE EXCEPTION 'Sales Invoices: View in A and B must read both companies'' customer contacts, read %', n; END IF;
 
   -- A location grants only an address of its own company, even to a viewer in both.
   PERFORM pg_temp.act_as(both_invoices);

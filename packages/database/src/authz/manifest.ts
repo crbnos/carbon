@@ -478,9 +478,10 @@ export const manifest = {
   }),
   customerAsset: company({ read: "employee" }),
   customerBankAccount: company(),
+  // Reads test the row's own companyId (the customer key pins it), as customerLocation does.
   customerContact: policies({
     select: or(
-      viaParent("customerId", "customer", "view"),
+      inCompany("companyId", "view"),
       portal.customer("customerId", "sales_view")
     ),
     insert: or(
@@ -1796,8 +1797,9 @@ export const manifest = {
   supplier: company(),
   supplierAccount: company(),
   supplierBankAccount: company(),
+  // Reads test the row's own companyId (the supplier key pins it), as supplierLocation does.
   supplierContact: policies({
-    select: viaParent("supplierId", "supplier", "view"),
+    select: inCompany("companyId", "view"),
     insert: viaParent("supplierId", "supplier", "create"),
     update: viaParent("supplierId", "supplier", "update"),
     delete: viaParent("supplierId", "supplier", "delete")
