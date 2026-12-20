@@ -23,10 +23,10 @@ const DOWNLOAD_CONCURRENCY = 6;
  * gzip tar, which `backups-archive.server.ts` unpacks on re-import.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, email } = await authorize(request, {
+  const { companyId, email } = await authorize(request, {
     "settings.backups": "View"
   });
-  if (!(await canManageBackups(client, companyId, email)))
+  if (!(await canManageBackups(companyId, email)))
     throw new Response("Not found", { status: 404 });
 
   const name = params.file ?? "";

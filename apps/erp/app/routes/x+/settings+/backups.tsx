@@ -150,7 +150,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
   // Business/Enterprise feature, plus an internal/local-dev escape hatch. Home,
   // not Settings: Settings may open on this page and loop.
-  if (!(await canManageBackups(client, companyId, email))) {
+  if (!(await canManageBackups(companyId, email))) {
     throw redirect(path.to.authenticatedRoot);
   }
 
@@ -174,7 +174,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const { client, companyId, userId, email } = await authorize(request, {
     "settings.backups": "Edit"
   });
-  if (!(await canManageBackups(client, companyId, email))) {
+  if (!(await canManageBackups(companyId, email))) {
     throw redirect(path.to.authenticatedRoot);
   }
 

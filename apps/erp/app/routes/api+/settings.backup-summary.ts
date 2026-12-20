@@ -35,7 +35,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     request,
     { "settings.backups": "View" }
   );
-  if (!(await canManageBackups(client, companyId, email)))
+  if (!(await canManageBackups(companyId, email)))
     throw new Response("Not found", { status: 404 });
 
   // Keys and counts only — the popover owns the labels (msg descriptors it

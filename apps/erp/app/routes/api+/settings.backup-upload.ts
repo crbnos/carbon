@@ -28,10 +28,10 @@ const logger = getLogger("erp", "settings-backup-upload");
  *    staged object. Returns the folder name.
  */
 export async function action({ request }: ActionFunctionArgs) {
-  const { client, companyId, email } = await authorize(request, {
+  const { companyId, email } = await authorize(request, {
     "settings.backups": "Edit"
   });
-  if (!(await canManageBackups(client, companyId, email)))
+  if (!(await canManageBackups(companyId, email)))
     throw new Response("Not found", { status: 404 });
   if (request.method !== "POST") {
     throw new Response("Method not allowed", { status: 405 });

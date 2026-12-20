@@ -3875,7 +3875,7 @@ export async function closePeriodWithChecklist(
     db,
     closeArgs,
     runPreviewer(client, db, closeArgs),
-    await periodCloseEntitlements(client, args.companyId)
+    await periodCloseEntitlements(args.companyId)
   );
 }
 
@@ -4388,7 +4388,6 @@ export type PeriodCloseEntitlements = {
 /** The company's `PeriodCloseEntitlements` (Government Contracting 5b: the
  *  burden check; 5c: the earned value check). */
 export async function periodCloseEntitlements(
-  client: SupabaseClient<Database>,
   companyId: string
 ): Promise<PeriodCloseEntitlements> {
   return {
@@ -5259,7 +5258,7 @@ export async function getPeriodCloseReadiness(
       ...args,
       periodEnd: period.data.endDate
     }),
-    await periodCloseEntitlements(client, companyId)
+    await periodCloseEntitlements(companyId)
   );
   return { data: { checks, blockers, warnings }, error: null };
 }
@@ -5431,7 +5430,7 @@ export async function getPeriodCloseChecklist(
     args.companyId,
     args.periodId,
     runPreviewer(client, db, args),
-    await periodCloseEntitlements(client, args.companyId)
+    await periodCloseEntitlements(args.companyId)
   );
 }
 

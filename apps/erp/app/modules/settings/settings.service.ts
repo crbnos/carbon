@@ -2268,7 +2268,6 @@ const log = getLogger("erp", "settings", "backups");
  * reach them. Shared by every backup route gate so they can never diverge.
  */
 export async function canManageBackups(
-  client: SupabaseClient<Database>,
   companyId: string,
   email: string | null | undefined
 ): Promise<boolean> {

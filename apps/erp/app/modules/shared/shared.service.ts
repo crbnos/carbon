@@ -5860,7 +5860,6 @@ async function resolveSupplierProcess(
 }
 export async function importStockQuantities(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: {
     table: StockImportTable;
     mappedRecords: Rec[];
@@ -9741,7 +9740,7 @@ export async function importCsvTable(
     case "inventoryQuantity":
     case "batchQuantity":
     case "serialQuantity": {
-      await importStockQuantities(db, client, {
+      await importStockQuantities(db, {
         table,
         mappedRecords,
         companyId,
