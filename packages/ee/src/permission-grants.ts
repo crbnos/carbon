@@ -281,14 +281,6 @@ export function refusedModules(
   return [...refused];
 }
 
-/** Whether claims (`claimsFor`) hold Users → Accounts at Edit in the company: who may bulk-edit people. */
-export function claimsMayEditAccounts(
-  claims: { permissions: ExpandedClaims },
-  companyId: string
-) {
-  return holdsGate(claims.permissions, subjectGates("Edit").person, companyId);
-}
-
 /**
  * The pages where a key's grants after a write exceed both the actor's level and
  * what the key held before: what a key write refuses. Levels compare as `levelOf`

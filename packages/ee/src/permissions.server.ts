@@ -18,7 +18,9 @@ import {
   type Claims,
   claimKeys,
   claimsFor,
-  type Level
+  holdsGate,
+  type Level,
+  Permissions
 } from "@carbon/database/access";
 import {
   type AdminLock,
@@ -59,7 +61,6 @@ import {
 } from "./access-write-guards.server";
 import {
   bulkEditGrants,
-  claimsMayEditAccounts,
   type GrantRow,
   refusedModules,
   SUBJECT_RULES,
@@ -408,7 +409,13 @@ export async function writePeopleAccess(
   db: Kysely<KyselyDatabase>,
   { userIds, actorClaims, ...write }: PeopleAccessWrite
 ): Promise<PersonAccessResult[]> {
-  if (!claimsMayEditAccounts(actorClaims, write.companyId)) {
+  if (
+    !holdsGate(
+      actorClaims.permissions,
+      Permissions.Users.Accounts.Edit,
+      write.companyId
+    )
+  ) {
     const error = new ForbiddenError({
       message: "You do not have permission to update permissions"
     });

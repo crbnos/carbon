@@ -15,7 +15,6 @@ import {
   ACCESS_READER_GATE,
   accessSubject,
   bulkEditGrants,
-  claimsMayEditAccounts,
   keyGrantsAboveActor,
   pageName,
   refusedModules,
@@ -265,27 +264,6 @@ describe("refusedModules", () => {
     const mes = [{ module: "Mes", page: null, level: "View" }] as const;
     expect(refusedModules("key", mes)).toEqual(["Mes"]);
     expect(refusedModules("role", mes)).toEqual([]);
-  });
-});
-
-describe("claimsMayEditAccounts", () => {
-  const claims = (grants: unknown[]) =>
-    claimsFor({ role: "employee", admin: false, grants, portal: {} }, "co_1");
-
-  it("refuses an actor without Users → Accounts at Edit", () => {
-    expect(
-      claimsMayEditAccounts(
-        claims([
-          {
-            subject: "role",
-            module: "Users",
-            page: "users.accounts",
-            level: "View"
-          }
-        ]),
-        "co_1"
-      )
-    ).toBe(false);
   });
 });
 

@@ -1503,7 +1503,7 @@ export async function createEmployeeAccount(
         return null;
       }
     );
-    if (!canReAddDeactivatedEmployee(claims?.permissions, companyId)) {
+    if (!holdsGate(claims?.permissions, employeeAccountCreateGate, companyId)) {
       logger.error("Re-adding a deactivated employee was refused", {
         companyId,
         userId,
@@ -2292,16 +2292,6 @@ export async function convertConsoleOperatorToUser(
   }
 
   return null;
-}
-
-/** Re-adding a deactivated employee writes outside RLS, so the inviter needs
- *  what a first-time add's RLS inserts need: Edit on Accounts and Create on
- *  Employees. */
-export function canReAddDeactivatedEmployee(
-  permissions: Parameters<typeof holdsGate>[0],
-  companyId: string
-): boolean {
-  return holdsGate(permissions, employeeAccountCreateGate, companyId);
 }
 
 function makeCustomerPermissions(
