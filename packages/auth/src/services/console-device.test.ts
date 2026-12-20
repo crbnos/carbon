@@ -106,6 +106,26 @@ describe("a sign-in on a console terminal", () => {
     const session = await getAuthSession(requestWith(pairs(switched)));
     expect(session?.console).toBe("company-1");
   });
+
+  // Leaving console mode takes the station's PIN; a switch away would not.
+  it("keeps a console terminal in its company on a switch away", async () => {
+    const device = pairs(await setConsoleDevice("company-1"));
+    const terminal = pairs(
+      await setAuthSession(requestWith(device), {
+        authSession: { ...signIn("company-1"), console: "company-1" }
+      })
+    );
+    const switched = await updateCompanySession(
+      requestWith(`${device}; ${terminal}`),
+      "company-2",
+      "group-2"
+    );
+    const session = await getAuthSession(requestWith(pairs(switched)));
+    expect(session).toMatchObject({
+      companyId: "company-1",
+      console: "company-1"
+    });
+  });
 });
 
 describe("signing out of a console terminal", () => {

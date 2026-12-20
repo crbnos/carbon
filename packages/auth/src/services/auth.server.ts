@@ -387,6 +387,9 @@ async function authenticate(
   const { accessToken, companyId, companyGroupId, email, userId } = authSession;
   addLogContext({ companyId, userId });
   const consoleMode = authSession.console === companyId;
+  // A terminal's session in another company (a switch that kept `console`):
+  // no pin stands there, so it acts for no one, as an unpinned terminal.
+  const strandedConsole = Boolean(authSession.console) && !consoleMode;
 
   const [sessionClaims, pinnedOperator] = await Promise.all([
     getUserClaims(userId, companyId),
@@ -396,7 +399,7 @@ async function authenticate(
 
   if (
     refusesUnpinnedConsole({
-      consoleMode,
+      consoleMode: consoleMode || strandedConsole,
       pinnedIn: pinnedOperator !== null,
       optedIn: options.allowUnpinnedConsole === true
     })

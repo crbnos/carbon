@@ -161,9 +161,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { accessToken, companyId, email, expiresAt, expiresIn, userId } =
     authSession;
 
-  // A console terminal works only in the MES; the shell shows a page linking there.
-  // The same test as the auth gate: console mode is the active company's.
-  if (authSession.console === companyId) {
+  // A console terminal works only in the MES, in any company: the shell shows
+  // a page linking there.
+  if (authSession.console) {
     return data({ consoleTerminal: true as const });
   }
 

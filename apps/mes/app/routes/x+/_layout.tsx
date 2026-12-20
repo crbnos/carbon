@@ -101,6 +101,7 @@ import { useRevalidateWhen } from "#/hooks/useRevalidateWhen";
 import { shellLoadedAt, useShellLoadedAt } from "#/hooks/useShellLoadedAt";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
+import { browserSession } from "#/services/console-pin.server";
 import {
   consoleTogglePermission,
   enterConsoleRefusal,
@@ -177,7 +178,7 @@ export const middleware: MiddlewareFunction[] = [userMiddleware];
 
 export async function loader({ request, context }: LoaderFunctionArgs) {
   const authSession = await requireAuthSession(request, { verify: true });
-  const { accessToken, companyId, expiresAt, expiresIn, userId } = authSession;
+  const { accessToken, companyId, userId } = authSession;
 
   const client = getCarbonForRequest(accessToken, request);
 
@@ -350,11 +351,10 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   }
 
   return data({
-    session: {
-      accessToken,
-      expiresIn,
-      expiresAt
-    },
+    session: await browserSession(authSession, {
+      consoleMode,
+      pinnedUserId: pinnedInUser?.userId ?? null
+    }),
     activeEvents: activeEvents.data?.activeJobs ?? 0,
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,

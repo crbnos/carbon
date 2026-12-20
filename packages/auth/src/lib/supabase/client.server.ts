@@ -95,8 +95,17 @@ export const getCarbonServiceRole = (): SupabaseClient<Database> => {
   return getCarbonClient(SUPABASE_SERVICE_ROLE_KEY!, undefined, requestFetch());
 };
 
-/** A 5-minute token that signs in as `userId`; server-side only. */
-async function signUserToken(userId: string, workflowRunId?: string) {
+/**
+ * A token that signs in as `userId`, for 5 minutes unless `expiresAt` says
+ * otherwise: epoch seconds, or a span from now ("900s").
+ */
+async function signUserToken(
+  userId: string,
+  {
+    workflowRunId,
+    expiresAt
+  }: { workflowRunId?: string; expiresAt?: number | string } = {}
+) {
   if (!SUPABASE_JWT_SECRET) {
     throw new Error("SUPABASE_JWT_SECRET is required for user-scoped clients");
   }
@@ -109,15 +118,29 @@ async function signUserToken(userId: string, workflowRunId?: string) {
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
-    .setExpirationTime("5m")
+    .setExpirationTime(expiresAt ?? "5m")
     .sign(secret);
+}
+
+/**
+ * The browser's token for an operator pinned in on a console terminal: theirs,
+ * never the terminal account's, until `expiresAt` (epoch seconds, or a span
+ * from now).
+ */
+export function pinnedOperatorAccessToken(
+  userId: string,
+  expiresAt: number | string
+) {
+  return signUserToken(userId, { expiresAt });
 }
 
 export async function getUserScopedClient(
   userId: string,
   options?: { workflowRunId?: string }
 ): Promise<SupabaseClient<Database>> {
-  const jwt = await signUserToken(userId, options?.workflowRunId);
+  const jwt = await signUserToken(userId, {
+    workflowRunId: options?.workflowRunId
+  });
   return getCarbonClient(SUPABASE_ANON_KEY!, jwt, requestFetch());
 }
 

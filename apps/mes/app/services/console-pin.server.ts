@@ -2,8 +2,12 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import type { AuthSession } from "@carbon/auth";
 import { logAuthEvent } from "@carbon/auth/auth.server";
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import {
+  getCarbonServiceRole,
+  pinnedOperatorAccessToken
+} from "@carbon/auth/client.server";
 import { loadPinEligibility } from "@carbon/auth/console-pin.server";
 import { verifyEmployeePin } from "@carbon/ee/console.server";
 import { AccountLockout, Ratelimit, redis } from "@carbon/kv";
@@ -192,5 +196,38 @@ export async function verifyConsolePin(
   return {
     ok: true,
     person: { name: eligible.data.name, avatarUrl: eligible.data.avatarUrl }
+  };
+}
+
+/** Longest a pinned operator's browser token lives; the client refreshes it 10 minutes before. */
+const PINNED_TOKEN_SECONDS = 15 * 60;
+
+/**
+ * The token the browser's client acts with. On a console terminal it is never
+ * the terminal account's: the pinned operator's own, or none while nobody is
+ * pinned in, so devtools at the kiosk reach no more than the PIN pad does.
+ */
+export async function browserSession(
+  { accessToken, expiresAt, expiresIn, console: terminalCompany }: AuthSession,
+  {
+    consoleMode,
+    pinnedUserId
+  }: { consoleMode: boolean; pinnedUserId: string | null }
+): Promise<{ accessToken: string; expiresAt: number; expiresIn: number }> {
+  if (!terminalCompany) return { accessToken, expiresAt, expiresIn };
+  if (!consoleMode || !pinnedUserId) {
+    return { accessToken: "", expiresAt, expiresIn };
+  }
+  // The session's own expiry, or the cap when that comes first.
+  const now = Date.now() / 1000;
+  const capped = expiresAt - now > PINNED_TOKEN_SECONDS;
+  const until = capped ? now + PINNED_TOKEN_SECONDS : expiresAt;
+  return {
+    accessToken: await pinnedOperatorAccessToken(
+      pinnedUserId,
+      capped ? `${PINNED_TOKEN_SECONDS}s` : expiresAt
+    ),
+    expiresAt: until,
+    expiresIn: until - now
   };
 }

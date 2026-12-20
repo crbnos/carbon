@@ -626,6 +626,11 @@ export async function updateCompanySession(
 
   // No claims clear: the cache holds one field per company, and a switch
   // changes no grant or membership.
+  if (authSession?.console && authSession.console !== companyId) {
+    // A terminal stays in its company: leaving console mode takes the
+    // station's PIN, and a switch away would leave it without one.
+    return sessionStorage.commitSession(session, { maxAge: SESSION_MAX_AGE });
+  }
   if (authSession !== undefined) {
     // Switching into the company this browser is a terminal for enters console
     // mode, as a sign-in into it does.

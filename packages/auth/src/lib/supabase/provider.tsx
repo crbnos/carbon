@@ -43,9 +43,9 @@ export const CarbonProvider = ({
       setAuthToken: async (accessToken) => {
         const { carbon } = get();
 
-        await carbon.realtime.setAuth(accessToken);
+        if (accessToken) await carbon.realtime.setAuth(accessToken);
 
-        set({ accessToken, isRealtimeAuthSet: true });
+        set({ accessToken, isRealtimeAuthSet: Boolean(accessToken) });
       }
     }));
     // Keep a module-level reference for HMR recovery
@@ -59,10 +59,10 @@ export const CarbonProvider = ({
   const initialLoad = useRef(true);
   const refresh = useFetcher<{}>();
 
+  // An empty token clears the last one: a console terminal nobody is pinned
+  // in on must not keep acting as the operator who pinned out.
   useEffect(() => {
-    if (session.accessToken) {
-      setAuthToken(session.accessToken);
-    }
+    setAuthToken(session.accessToken ?? "");
   }, [carbon, setAuthToken, session.accessToken]);
 
   // The access token the client holds comes from the shell loader, so only the

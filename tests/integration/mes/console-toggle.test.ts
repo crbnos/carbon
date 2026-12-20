@@ -9,11 +9,16 @@
 // terminal locks itself. Real tokens via `AS_A_USER`.
 import { authorize } from "@carbon/auth/auth.server";
 import { setConsolePinIn } from "@carbon/auth/console-pin.server";
-import { setConsoleDevice } from "@carbon/auth/session.server";
+import {
+  getAuthSession,
+  setAuthSession,
+  setConsoleDevice
+} from "@carbon/auth/session.server";
 import { setEmployeePin } from "@carbon/ee/console.server";
 import { userMiddleware } from "@mes/middleware/user";
 import { action as logoutAction } from "@mes/routes/_public+/logout";
 import { action } from "@mes/routes/x+/console.toggle";
+import { browserSession } from "@mes/services/console-pin.server";
 import {
   CONSOLE_TOGGLE_REFUSALS,
   forgetTerminal
@@ -394,6 +399,31 @@ describe("a request on a console terminal", () => {
     });
   });
 
+  // A switch away from the terminal's company once kept `console`, and the
+  // session then ran as the station account with no one pinned in.
+  test("refuses a terminal's session carried into another company, even with a pin", async ({
+    db,
+    company
+  }) => {
+    const terminal = await station(db, company, { terminal: true, pin: true });
+    const operator = await employeeSession(company, [
+      { module: "Production", page: null, level: "View" }
+    ]);
+    const pin = await pinnedIn(company, terminal.userId, operator.userId);
+    const signedIn = await getAuthSession(request(terminal.headers.Cookie));
+    // Minted with no device cookie, which would set `console` back to this company.
+    const stranded = (
+      await setAuthSession(new Request("http://mes.test/"), {
+        authSession: { ...signedIn!, console: "another-company" }
+      })
+    ).split(";")[0]!;
+
+    const refused = await authorize(request(`${stranded}; ${pin}`), {}).catch(
+      (thrown: unknown) => thrown
+    );
+    expect(outcome(refused)).toMatchObject({ status: 403, pinPad: true });
+  });
+
   test("refuses a terminal with nobody pinned in", async ({ db, company }) => {
     const terminal = await station(db, company, { terminal: true, pin: true });
 
@@ -401,6 +431,66 @@ describe("a request on a console terminal", () => {
       (thrown: unknown) => thrown
     );
     expect(outcome(refused)).toMatchObject({ status: 403, pinPad: true });
+  });
+});
+
+// The token the MES shell hands the browser: never the terminal account's.
+describe("the browser's token on a console terminal", () => {
+  const claimsOf = (token: string) =>
+    token
+      ? (JSON.parse(
+          Buffer.from(token.split(".")[1]!, "base64url").toString()
+        ) as {
+          sub: string;
+          exp: number;
+        })
+      : null;
+  const sessionOf = async (cookie: string) =>
+    (await getAuthSession(
+      new Request("http://mes.test/x", { headers: { Cookie: cookie } })
+    ))!;
+
+  test("is none with nobody pinned in, and the operator's own once one is", async ({
+    db,
+    company
+  }) => {
+    const terminal = await station(db, company, { terminal: true, pin: true });
+    const operator = await employeeSession(company, [
+      { module: "Production", page: null, level: "View" }
+    ]);
+    const session = await sessionOf(terminal.headers.Cookie);
+
+    const unpinned = await browserSession(session, {
+      consoleMode: true,
+      pinnedUserId: null
+    });
+    const pinned = await browserSession(session, {
+      consoleMode: true,
+      pinnedUserId: operator.userId
+    });
+    const claims = claimsOf(pinned.accessToken);
+    expect({
+      unpinned: claimsOf(unpinned.accessToken),
+      pinned: claims?.sub,
+      within15Minutes:
+        pinned.expiresIn <= 15 * 60 &&
+        claims!.exp <= Date.now() / 1000 + 15 * 60
+    }).toEqual({
+      unpinned: null,
+      pinned: operator.userId,
+      within15Minutes: true
+    });
+  });
+
+  test("is the session's own off a terminal", async ({ db, company }) => {
+    const person = await station(db, company, { terminal: false, pin: false });
+    const session = await sessionOf(person.headers.Cookie);
+
+    const browser = await browserSession(session, {
+      consoleMode: false,
+      pinnedUserId: null
+    });
+    expect(browser.accessToken).toBe(session.accessToken);
   });
 });
 
