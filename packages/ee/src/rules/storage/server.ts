@@ -49,7 +49,6 @@ type Client = SupabaseClient<Database>;
 // ---------------------------------------------------------------------------
 
 export const isStorageRulesEnabledForCompany = (
-  client: Client,
   companyId: string
 ): Promise<boolean> =>
   companyHasFeature(companyId, { feature: "STORAGE_RULES" });
@@ -337,8 +336,7 @@ export async function evaluateLinesForSurface({
   lines
 }: EvaluateLinesForSurfaceArgs): Promise<EvaluateLinesForSurfaceResult> {
   if (lines.length === 0) return EMPTY_RESULT;
-  if (!(await isStorageRulesEnabledForCompany(client, companyId)))
-    return EMPTY_RESULT;
+  if (!(await isStorageRulesEnabledForCompany(companyId))) return EMPTY_RESULT;
 
   const targetIds = new Set<string>();
   const itemIds = new Set<string>();

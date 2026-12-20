@@ -208,7 +208,7 @@ async function loadEarnedValue(args: {
     const asOf = datetime
       .today(await getCompanyTimeZone(client, companyId))
       .toString();
-    const live = await getEarnedValue(getDatabaseClient(), client, {
+    const live = await getEarnedValue(getDatabaseClient(), {
       companyId,
       projectId,
       asOf

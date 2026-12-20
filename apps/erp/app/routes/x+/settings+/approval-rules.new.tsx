@@ -21,13 +21,12 @@ import { ApprovalRuleForm } from "~/modules/settings/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
+  const { companyId } = await authorize(request, {
     "settings.approvalRules": "View"
   });
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.settings,
     feature: "APPROVAL_RULES"
@@ -52,13 +51,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { client, companyId, userId } = await authorize(request, {
+  const { companyId, userId } = await authorize(request, {
     "settings.approvalRules": "Edit"
   });
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.settings,
     feature: "APPROVAL_RULES"

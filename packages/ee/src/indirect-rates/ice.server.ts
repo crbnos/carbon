@@ -291,7 +291,7 @@ export async function buildIceSchedule(
     schedule
   }: { companyId: string; fiscalYear: number; schedule: IceSchedule }
 ): Promise<IceTable> {
-  await requireEntitlement(client, companyId, "GOVERNMENT_CONTRACTING");
+  await requireEntitlement(companyId, "GOVERNMENT_CONTRACTING");
   const year = await loadFiscalYear(db, companyId, fiscalYear);
 
   switch (schedule) {

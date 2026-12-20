@@ -81,7 +81,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   });
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WORKFLOWS",
     redirectTo: path.to.workflows

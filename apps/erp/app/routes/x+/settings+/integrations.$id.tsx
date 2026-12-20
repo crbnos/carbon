@@ -1361,7 +1361,6 @@ async function installIntegration({ request, params }: ActionFunctionArgs) {
   if (!isIntegrationWhitelisted(integrationId)) {
     await requireFeature({
       request,
-      client,
       companyId,
       feature: "INTEGRATIONS",
       redirectTo: path.to.integrations

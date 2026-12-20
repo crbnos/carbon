@@ -16,13 +16,12 @@ import { IndirectPoolForm } from "~/modules/accounting/ui/IndirectRates";
 import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
+  const { companyId } = await authorize(request, {
     "accounting.indirectPools": "Create"
   });
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "GOVERNMENT_CONTRACTING",
     redirectTo: path.to.indirectPools

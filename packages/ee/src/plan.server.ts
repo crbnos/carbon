@@ -8,7 +8,6 @@ import {
   readCompanyPlanId
 } from "@carbon/auth/company.server";
 import { flash } from "@carbon/auth/session.server";
-import type { Database } from "@carbon/database";
 // `@carbon/env`, not the `@carbon/auth` barrel: that one brings React and the
 // form kit into every module the plan gate guards.
 import {
@@ -19,7 +18,6 @@ import {
 import { flags } from "@carbon/env/flags.server";
 import { redirect } from "@carbon/utils/redirect";
 import { Edition, normalizePlanId, Plan } from "@carbon/utils/types";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   defaultUpgradeMessage,
   type GateSpec,
@@ -66,13 +64,7 @@ export async function hasIntegrationEarlyAccess({
 // normalizes to the lowest plan, which turns plan-gated ENFORCEMENT (storage/sales
 // rules) off — fail-open. Callers are UI gates and evaluators that should not 500
 // on a transient blip.
-//
-// The `_client` param is kept for call-site compatibility; the read never goes
-// through the caller's client, whose RLS scope can hide the plan row.
-async function getCompanyPlan(
-  _client: SupabaseClient<Database>,
-  companyId: string
-): Promise<Plan> {
+async function getCompanyPlan(companyId: string): Promise<Plan> {
   return normalizePlanId(await getCompanyPlanId(companyId));
 }
 
@@ -90,10 +82,7 @@ async function getCompanyPlan(
  * Precedence mirrors `companyPlanState`: bypass → companyPlan → carbon-owned.
  * Returns `null` off Cloud (the client neutralizes gating there anyway).
  */
-export async function getPlan(
-  _client: SupabaseClient<Database>,
-  companyId: string
-): Promise<string | null> {
+export async function getPlan(companyId: string): Promise<string | null> {
   if (CarbonEdition !== Edition.Cloud) return null;
   if (isBypassCompany(companyId)) return Plan.Partner;
 
@@ -128,7 +117,6 @@ async function companyPlanState(
 
 type RequirePlanArgs = {
   request: Request;
-  client: SupabaseClient<Database>;
   companyId: string;
   redirectTo: string;
   message?: string;
@@ -137,7 +125,6 @@ type RequirePlanArgs = {
 /** Throws a redirect with flash error when the plan check fails. */
 export async function requirePlan({
   request,
-  client,
   companyId,
   redirectTo,
   message,
@@ -147,7 +134,7 @@ export async function requirePlan({
   if (isBypassCompany(companyId)) return;
 
   const requirement = resolveRequirement(spec as GateSpec);
-  const current = await getCompanyPlan(client, companyId);
+  const current = await getCompanyPlan(companyId);
 
   if (
     !planMeetsRequirement(current, requirement) &&
@@ -197,7 +184,6 @@ export async function companyFeatureState(
 /** Throws a redirect with flash when `companyHasFeature` is false. */
 export async function requireFeature({
   request,
-  client: _client,
   companyId,
   redirectTo,
   message,

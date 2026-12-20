@@ -17,7 +17,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     guard: ({ client, companyId }) =>
       requireFeature({
         request,
-        client,
         companyId,
         feature: "WORKFLOWS",
         redirectTo: path.to.workflows

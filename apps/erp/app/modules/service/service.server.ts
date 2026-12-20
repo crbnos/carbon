@@ -5,7 +5,10 @@
 // The operations of the service module: customer assets and service jobs.
 // The building blocks they run are in `service.service.ts`.
 
-import { postServiceJobInput } from "@carbon/api/postings";
+import {
+  postServiceJobInput,
+  serviceJobEditPermission
+} from "@carbon/api/postings";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import {
   paged,
@@ -755,7 +758,7 @@ const [completeInput, reopenInput, setCoverageInput] =
  */
 export const completeServiceJob = defineServiceFn({
   input: completeInput.omit({ action: true }),
-  permission: service.postServiceJobPermission,
+  permission: serviceJobEditPermission,
 
   async run(ctx, input) {
     return run(ctx, "post-service-job", () =>
@@ -776,7 +779,7 @@ export const completeServiceJob = defineServiceFn({
  */
 export const reopenServiceJob = defineServiceFn({
   input: reopenInput.omit({ action: true }),
-  permission: service.postServiceJobPermission,
+  permission: serviceJobEditPermission,
 
   async run(ctx, input) {
     return run(ctx, "post-service-job", () =>
@@ -798,7 +801,7 @@ export const reopenServiceJob = defineServiceFn({
  */
 export const setServiceJobCoverage = defineServiceFn({
   input: setCoverageInput.omit({ action: true }),
-  permission: service.postServiceJobPermission,
+  permission: serviceJobEditPermission,
 
   async run(ctx, input) {
     return run(ctx, "post-service-job", () =>

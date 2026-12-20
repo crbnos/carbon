@@ -73,7 +73,6 @@ const OK: BudgetCheckResult = { status: "ok", overruns: [] };
  */
 export async function checkBudgetAvailability(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   input: BudgetCheckInput
 ): Promise<BudgetCheckResult> {
   const { companyId, source } = input;
@@ -335,7 +334,6 @@ export async function formatBudgetCheckMessage(
  */
 export async function checkTimesheetBudget(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   input: {
     companyId: string;
     projectId: string;
@@ -357,7 +355,7 @@ export async function checkTimesheetBudget(
     .orderBy("effectiveFrom", "desc")
     .limit(1)
     .executeTakeFirst();
-  const result = await checkBudgetAvailability(db, client, {
+  const result = await checkBudgetAvailability(db, {
     companyId: input.companyId,
     source: "timesheet",
     charges: [
@@ -617,7 +615,6 @@ export function computeProjectEarnedValue(
  */
 export async function getEarnedValue(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   args: { companyId: string; projectId: string; asOf: string }
 ): Promise<({ gated: false } & ProjectEarnedValue) | { gated: true }> {
   const { companyId, projectId, asOf } = args;
@@ -729,7 +726,7 @@ export async function closeEarnedValuePeriod(
   | { data: null; error: { message: string } }
 > {
   const { companyId, userId, accountingPeriodId } = args;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const period = await loadRatePeriod(db, { companyId, accountingPeriodId });
   if (period.period.closeStatus === "Closed") {
@@ -833,7 +830,7 @@ export async function updateProjectControlSettings(
     userId: string;
   }
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   return client
     .from("project")
     .update({
@@ -862,7 +859,7 @@ export async function updateElementEarnedValue(
   }
 ) {
   const { companyId, userId } = input;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const element = await client
     .from("projectElement")
@@ -988,7 +985,7 @@ export async function buildAcwpExport(
   | { data: null; error: { message: string } }
 > {
   const { companyId, accountingPeriodId, projectId } = args;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const period = await loadRatePeriod(db, { companyId, accountingPeriodId });
   if (period.period.closeStatus !== "Closed") {
@@ -1096,7 +1093,7 @@ export async function stopWork(
   }
 ) {
   const { companyId, userId, projectId, orderDate } = args;
-  await requireEntitlement(client, companyId, FEATURE);
+  await requireEntitlement(companyId, FEATURE);
 
   const project = await client
     .from("project")

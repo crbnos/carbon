@@ -14777,7 +14777,6 @@ export async function generateContractInvoicesNow(
  * `EntitlementError` into a message a route can flash.
  */
 export async function projectRevenueRefusal(
-  client: SupabaseClient<Database>,
   companyId: string,
   lines: {
     billingMethod?: Database["public"]["Enums"]["contractBillingMethod"];
@@ -14791,7 +14790,7 @@ export async function projectRevenueRefusal(
   );
   if (!needsEntitlement) return null;
   try {
-    await requireProjectRevenueEntitlement(client, companyId);
+    await requireProjectRevenueEntitlement(companyId);
     return null;
   } catch (err) {
     if (!(err instanceof EntitlementError)) throw err;

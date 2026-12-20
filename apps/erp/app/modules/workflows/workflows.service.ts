@@ -655,7 +655,7 @@ export async function publishWorkflowVersion(
   // entitlement check sits here inside the server path (backstopping the route's
   // strippable `requireFeature` UX gate). Throws `EntitlementError` on a
   // non-entitled company.
-  await requireWorkflowsEntitlement(client, companyId);
+  await requireWorkflowsEntitlement(companyId);
 
   // A published workflow runs as its owner, so only the owner may publish it, as only the
   // owner may test it ($id.test-run.tsx). The database refuses any API change of ownerId.

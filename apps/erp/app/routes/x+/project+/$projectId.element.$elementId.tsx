@@ -92,7 +92,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, client, companyId } = await authorize(request, {
+  const { api, companyId } = await authorize(request, {
     "projects.projects": "Edit"
   });
   const { projectId, elementId } = params;
@@ -106,7 +106,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "GOVERNMENT_CONTRACTING",
     redirectTo: path.to.projectElement(projectId, elementId)

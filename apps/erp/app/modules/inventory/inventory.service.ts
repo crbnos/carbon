@@ -4151,7 +4151,7 @@ export async function insertManualInventoryAdjustment(
       ...adjustment
     },
     postInventoryAdjustment,
-    { as: postInventoryAdjustmentPermission }
+    { as: inventoryAdjustmentPermission }
   );
 
   if (result.error) {
@@ -26870,11 +26870,6 @@ async function refuseSerialAboveOneUnit(
 // message the app routes string-match on; everything else is a 500 so real
 // outages surface in monitoring.
 
-export const postInventoryAdjustmentPermission =
-  inventoryAdjustmentPermission satisfies PermissionRule<
-    z.output<typeof postInventoryAdjustmentInput>
-  >;
-
 /**
  * What an inventory adjustment is decided on, read and checked before its
  * transaction opens: the item, its cost and stock at the location, the lot it
@@ -27306,7 +27301,7 @@ type AdjustmentEntry = {
 };
 
 /** The single write path for manual inventory adjustments; see the note
- *  above `postInventoryAdjustmentPermission`. Returns the ledger row it
+ *  above `planInventoryAdjustment`. Returns the ledger row it
  *  booked, null when nothing changed. */
 export async function postInventoryAdjustment(
   ctx: ServiceContext,
@@ -33817,9 +33812,6 @@ async function produceBatchOutput(
       .execute();
   }
 }
-
-// The rule MES routes take their gate from too (`postingGate`).
-export { issueMaterialPermission };
 
 /**
  * Issues material and records production against jobs, operations, tracked

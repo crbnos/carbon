@@ -41,7 +41,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WEBHOOKS",
     redirectTo: path.to.webhooks

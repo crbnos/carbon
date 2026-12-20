@@ -25,7 +25,7 @@ const logger = getLogger("erp", "project-stop-work");
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, client, companyId } = await authorize(request, {
+  const { api, companyId } = await authorize(request, {
     "projects.projects": "Edit"
   });
 
@@ -39,7 +39,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (intent === "stop") {
     await requireFeature({
       request,
-      client,
       companyId,
       redirectTo: back,
       feature: "GOVERNMENT_CONTRACTING"

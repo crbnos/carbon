@@ -73,7 +73,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
   if (!id || !requestId) throw new Error("Could not find the request");
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.contractFinancing(id),
     feature: "GOVERNMENT_CONTRACTING"

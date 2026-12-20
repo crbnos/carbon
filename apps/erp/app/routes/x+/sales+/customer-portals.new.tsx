@@ -35,7 +35,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "CUSTOMER_PORTALS",
     redirectTo: path.to.customerPortals

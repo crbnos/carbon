@@ -26,7 +26,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "PLANNING_GROUPS",
     redirectTo: path.to.planningGroups

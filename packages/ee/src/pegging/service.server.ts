@@ -48,7 +48,7 @@ export async function upsertPlanningGroup(
         updatedBy: string;
       })
 ) {
-  await requireEntitlement(client, group.companyId, "PLANNING_GROUPS");
+  await requireEntitlement(group.companyId, "PLANNING_GROUPS");
 
   // The location column has a single-column foreign key, so the database
   // would take another company's location.
@@ -137,7 +137,7 @@ export async function createManualPeg(
     manualReason: string;
   }
 ): Promise<{ id: string | null; error: string | null }> {
-  await requireEntitlement(client, args.companyId, "PLANNING_GROUPS");
+  await requireEntitlement(args.companyId, "PLANNING_GROUPS");
   const { companyId } = args;
   if (!(args.quantity > 0)) {
     return { id: null, error: "Quantity must be greater than 0" };

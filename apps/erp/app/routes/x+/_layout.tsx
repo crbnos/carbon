@@ -257,7 +257,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   ] = await Promise.all([
     shellPromise,
     getStripeCustomerByCompanyId(companyId, userId),
-    getPlan(client, companyId),
+    getPlan(companyId),
     getCustomFieldsSchemas(client, { companyId }),
     getUserClaims(userId, companyId),
     itarCertificationPromise,

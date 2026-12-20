@@ -66,7 +66,6 @@ async function requireOwnedWorkflow(request: Request, id: string | undefined) {
     await authorize(request, { "workflows.workflows": "Edit" });
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WORKFLOWS",
     redirectTo: path.to.workflows

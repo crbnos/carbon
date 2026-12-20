@@ -103,7 +103,7 @@ export async function upsertContractFinancing(
   db: Kysely<KyselyDatabase>,
   input: Actor & z.infer<typeof contractFinancingTermsValidator>
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   await requireBaseCurrencyContract(db, input);
 
   const existing = await db
@@ -166,7 +166,7 @@ export async function addFinancingRate(
   db: Kysely<KyselyDatabase>,
   input: Actor & z.infer<typeof contractFinancingRateValidator>
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   const terms = await db
     .selectFrom("customerContractFinancing")
     .select("financingMethod")
@@ -218,7 +218,7 @@ export async function upsertPbpEvent(
   db: Kysely<KyselyDatabase>,
   input: Actor & z.infer<typeof pbpEventValidator>
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   const values = {
     sequence: input.sequence,
     eventCode: input.eventCode,
@@ -278,7 +278,7 @@ export async function completePbpEvent(
   db: Kysely<KyselyDatabase>,
   input: Actor & z.infer<typeof pbpEventCompleteValidator>
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   await db
     .updateTable("performanceBasedPaymentEvent")
     .set({
@@ -726,7 +726,7 @@ export async function createFinancingRequest(
   db: Kysely<KyselyDatabase>,
   input: Actor & z.infer<typeof financingRequestValidator>
 ): Promise<string> {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   if (input.costsThroughDate > input.requestDate) {
     throw new FinancingError("Costs through cannot be after the request date");
   }
@@ -895,7 +895,7 @@ export async function overrideRequestLine(
     reason?: string;
   }
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   await db.transaction().execute(async (trx) => {
     const request = await loadRequest(trx, input, input.requestId);
     if (request.status !== "Draft") {
@@ -967,7 +967,7 @@ export async function submitFinancingRequest(
   db: Kysely<KyselyDatabase>,
   input: Actor & { requestId: string }
 ): Promise<number> {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   return db.transaction().execute(async (trx) => {
     const request = await loadRequest(trx, input, input.requestId);
     if (request.status !== "Draft") {
@@ -1008,7 +1008,7 @@ export async function approveFinancingRequest(
   db: Kysely<KyselyDatabase>,
   input: Actor & { requestId: string; approvedAmount: number }
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   await db.transaction().execute(async (trx) => {
     const request = await loadRequest(trx, input, input.requestId);
     if (request.status !== "Submitted") {
@@ -1042,7 +1042,7 @@ export async function withdrawFinancingRequest(
   db: Kysely<KyselyDatabase>,
   input: Actor & { requestId: string }
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   await db.transaction().execute(async (trx) => {
     const request = await loadRequest(trx, input, input.requestId);
     if (request.status === "Draft") {
@@ -1082,7 +1082,7 @@ export async function linkFinancingPayment(
   db: Kysely<KyselyDatabase>,
   input: Actor & { requestId: string; paymentId: string }
 ) {
-  await requireEntitlement(client, input.companyId, FEATURE);
+  await requireEntitlement(input.companyId, FEATURE);
   await db.transaction().execute(async (trx) => {
     const request = await loadRequest(trx, input, input.requestId);
     if (request.status !== "Approved") {
@@ -1154,7 +1154,6 @@ export async function reopenFinancingRequests(
  * feature, null.
  */
 export async function getExpectedLiquidation(
-  client: Client,
   db: Kysely<KyselyDatabase>,
   input: { companyId: string; salesInvoiceId: string }
 ): Promise<{ amount: number; customerContractId: string } | null> {

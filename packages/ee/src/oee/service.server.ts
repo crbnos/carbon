@@ -148,7 +148,7 @@ export async function upsertWorkCenterDevice(
     workCenterId: string;
   }
 ): Promise<Result<{ id: string }>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     // Only an active OEE integration maps devices: a row for any other
     // integration would hold the work center's one device slot, and nothing
@@ -272,7 +272,7 @@ export async function deleteWorkCenterDevice(
     externalDeviceId: string;
   }
 ): Promise<Result<null>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     const endedEventIds = await db.transaction().execute(async (trx) => {
       const device = await trx
@@ -326,7 +326,7 @@ export async function assignUnattributedMachineTime(
     jobOperationId: string;
   }
 ): Promise<Result<{ productionEventId: string }>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     const result = await db.transaction().execute(async (trx) => {
       const row = await trx
@@ -416,7 +416,7 @@ export async function dismissUnattributedMachineTime(
     unattributedMachineTimeId: string;
   }
 ): Promise<Result<null>> {
-  await requireEntitlement(client, args.companyId, "INTEGRATIONS");
+  await requireEntitlement(args.companyId, "INTEGRATIONS");
   try {
     // A running row is still the sync's to close: deleting it would let the
     // next sync open the same time again.

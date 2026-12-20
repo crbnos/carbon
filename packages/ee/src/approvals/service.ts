@@ -615,7 +615,7 @@ export async function deleteApprovalRule(
   id: string,
   companyId: string
 ) {
-  await requireEntitlement(client, companyId, "APPROVAL_RULES");
+  await requireEntitlement(companyId, "APPROVAL_RULES");
   return client
     .from("approvalRule")
     .delete()
@@ -1429,7 +1429,7 @@ export async function upsertApprovalRule(
       };
     }
 
-    await requireEntitlement(client, existing.data.companyId, "APPROVAL_RULES");
+    await requireEntitlement(existing.data.companyId, "APPROVAL_RULES");
 
     const refusal = await refuseRuleApprovers(
       client,
@@ -1447,7 +1447,7 @@ export async function upsertApprovalRule(
       .single();
   }
 
-  await requireEntitlement(client, rule.companyId, "APPROVAL_RULES");
+  await requireEntitlement(rule.companyId, "APPROVAL_RULES");
 
   const refusal = await refuseRuleApprovers(client, rule.companyId, rule);
   if (refusal) return { data: null, error: refusal };

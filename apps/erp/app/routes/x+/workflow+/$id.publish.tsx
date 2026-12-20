@@ -21,7 +21,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
   });
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WORKFLOWS",
     redirectTo: path.to.workflows

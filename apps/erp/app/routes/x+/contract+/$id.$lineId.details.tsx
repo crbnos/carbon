@@ -139,7 +139,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // that opened it as a modal.
   const back = requestReferrer(request) ?? path.to.contractLine(id, lineId);
 
-  const upgrade = await projectRevenueRefusal(client, companyId, [line]);
+  const upgrade = await projectRevenueRefusal(companyId, [line]);
   if (upgrade) {
     throw redirect(back, await flash(request, error(null, upgrade)));
   }

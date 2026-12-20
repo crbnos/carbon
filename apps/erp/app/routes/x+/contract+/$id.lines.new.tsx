@@ -87,7 +87,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id: _id, ...line } = validation.data;
 
-  const upgrade = await projectRevenueRefusal(client, companyId, [line]);
+  const upgrade = await projectRevenueRefusal(companyId, [line]);
   if (upgrade) {
     throw redirect(
       path.to.contractDetails(id),

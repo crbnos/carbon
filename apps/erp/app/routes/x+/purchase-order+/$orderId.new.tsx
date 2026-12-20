@@ -77,7 +77,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
   // Budget control (Government Contracting 5c, C4): Block refuses the line,
   // Warn saves it and flashes the overrun.
   const budget = d.projectId
-    ? await checkProjectBudget(getDatabaseClient(), client, {
+    ? await checkProjectBudget(getDatabaseClient(), {
         companyId,
         source: "purchase",
         charges: [

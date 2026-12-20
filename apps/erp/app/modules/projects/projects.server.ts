@@ -4107,7 +4107,7 @@ export const createProjectPurchaseOrderLine = defineServiceFn({
     const budget =
       input.lineType === "Fixed Asset"
         ? null
-        : await service.checkProjectBudget(ctx.asSystem.pg, client, {
+        : await service.checkProjectBudget(ctx.asSystem.pg, {
             companyId,
             source: "purchase",
             charges: [
@@ -4629,18 +4629,14 @@ export const saveTimesheetEntry = defineServiceFn({
     if (isServiceError(saved)) return saved;
 
     // Budget control (Government Contracting 5c): a timesheet only warns.
-    const warning = await service.timesheetBudgetWarning(
-      ctx.asCaller.supabase,
-      ctx.asSystem.pg,
-      {
-        companyId: ctx.company.id,
-        projectId: input.projectId,
-        projectElementId: input.projectElementId,
-        laborCategoryId: input.laborCategoryId,
-        entryDate: input.entryDate,
-        hours: input.hours
-      }
-    );
+    const warning = await service.timesheetBudgetWarning(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      projectId: input.projectId,
+      projectElementId: input.projectElementId,
+      laborCategoryId: input.laborCategoryId,
+      entryDate: input.entryDate,
+      hours: input.hours
+    });
     return { ...saved, warning };
   }
 });
@@ -4695,18 +4691,14 @@ export const logTimesheetEntry = defineServiceFn({
 
     // Budget control (Government Contracting 5c): a timesheet only warns
     // (DCAAM 7641.90).
-    const warning = await service.timesheetBudgetWarning(
-      ctx.asCaller.supabase,
-      ctx.asSystem.pg,
-      {
-        companyId: ctx.company.id,
-        projectId: input.projectId,
-        projectElementId: input.projectElementId,
-        laborCategoryId: input.laborCategoryId,
-        entryDate: input.entryDate,
-        hours: input.hours
-      }
-    );
+    const warning = await service.timesheetBudgetWarning(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      projectId: input.projectId,
+      projectElementId: input.projectElementId,
+      laborCategoryId: input.laborCategoryId,
+      entryDate: input.entryDate,
+      hours: input.hours
+    });
 
     // DCAA mode: the entry is Draft until the employee certifies the week.
     if (saved.status !== "Submitted") {
@@ -5284,21 +5276,17 @@ export const createProjectExpense = defineServiceFn({
   input: projectExpenseValidator,
   permission: { "projects.projects": "Edit" },
   async run(ctx, input) {
-    const budget = await service.checkProjectBudget(
-      ctx.asSystem.pg,
-      ctx.asCaller.supabase,
-      {
-        companyId: ctx.company.id,
-        source: "purchase",
-        charges: [
-          {
-            projectId: input.projectId,
-            projectElementId: input.projectElementId,
-            amount: input.amount
-          }
-        ]
-      }
-    );
+    const budget = await service.checkProjectBudget(ctx.asSystem.pg, {
+      companyId: ctx.company.id,
+      source: "purchase",
+      charges: [
+        {
+          projectId: input.projectId,
+          projectElementId: input.projectElementId,
+          amount: input.amount
+        }
+      ]
+    });
     if (budget.status === "block")
       return new RuleError({ message: budget.message });
 
@@ -5336,21 +5324,17 @@ export const postProjectIssue = defineServiceFn({
         .where("itemId", "=", input.itemId)
         .where("companyId", "=", ctx.company.id)
         .executeTakeFirst();
-      const budget = await service.checkProjectBudget(
-        ctx.asSystem.pg,
-        ctx.asCaller.supabase,
-        {
-          companyId: ctx.company.id,
-          source: "issue",
-          charges: [
-            {
-              projectId: input.projectId,
-              projectElementId: input.projectElementId ?? null,
-              amount: input.quantity * Number(cost?.unitCost ?? 0)
-            }
-          ]
-        }
-      );
+      const budget = await service.checkProjectBudget(ctx.asSystem.pg, {
+        companyId: ctx.company.id,
+        source: "issue",
+        charges: [
+          {
+            projectId: input.projectId,
+            projectElementId: input.projectElementId ?? null,
+            amount: input.quantity * Number(cost?.unitCost ?? 0)
+          }
+        ]
+      });
       if (budget.status === "block")
         return new RuleError({ message: budget.message });
       if (budget.status === "warn") budgetWarning = budget.message;

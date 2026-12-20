@@ -38,7 +38,7 @@ export const middleware = [redirectBeforeLoaders(loader)];
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, client, companyId } = await authorize(request, {
+  const { api, companyId } = await authorize(request, {
     "projects.projects": "Edit"
   });
 
@@ -82,7 +82,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
       // upgrade redirect; `requireEntitlement` in the ee function is the lock.
       await requireFeature({
         request,
-        client,
         companyId,
         feature: "GOVERNMENT_CONTRACTING",
         redirectTo: path.to.project(projectId)

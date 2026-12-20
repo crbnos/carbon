@@ -27,7 +27,6 @@ import {
   selectRowsToBill,
   sumSubtree
 } from "@carbon/utils/project-billing";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { type RawBuilder, sql } from "kysely";
 import { requireEntitlement } from "../entitlements.server";
 import { companyHasFeature } from "../plan.server";
@@ -156,10 +155,9 @@ export async function projectRevenueEnabledForCompany(
 /** The authoring lock: creating a Cost Plus line or choosing Percent
  *  Complete. Throws `EntitlementError`. */
 export async function requireProjectRevenueEntitlement(
-  client: SupabaseClient<Database>,
   companyId: string
 ): Promise<void> {
-  await requireEntitlement(client, companyId, "PROJECT_REVENUE");
+  await requireEntitlement(companyId, "PROJECT_REVENUE");
 }
 
 type LedgerRow = {

@@ -14,12 +14,11 @@ import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   // Edit, as `createEmployeeType` asks: the grants are written without RLS.
-  const { client, companyId } = await authorize(request, {
+  const { companyId } = await authorize(request, {
     "users.employeeTypes": "Edit"
   });
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.employeeAccounts,
     feature: "PERMISSIONS"

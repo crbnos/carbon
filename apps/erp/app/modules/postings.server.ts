@@ -10,21 +10,30 @@
 // runs as the system.
 
 import {
+  batchOperationPermission,
   batchOperationsInput,
   createInput,
+  inventoryAdjustmentPermission,
   issueInput,
+  issueMaterialPermission,
+  maintenancePermission,
   ownTimeRule,
   postInventoryAdjustmentInput,
   postMaintenanceEventInput,
   postPickingInput,
   postProductionEventInput,
+  postProductionEventPermission,
   postServiceJobInput,
   postTimesheetInput,
   recalculateInput,
+  recalculateRequirementsPermission,
   saveTimesheetEntryInput,
+  serviceJobEditPermission,
   submitTimesheetWeekInput,
   triggerCorrectionInput,
-  triggerReworkInput
+  triggerCorrectionPermission,
+  triggerReworkInput,
+  triggerReworkPermission
 } from "@carbon/api/postings";
 import type { Postings } from "@carbon/api/postings.server";
 import * as accounting from "./accounting/accounting.service";
@@ -63,17 +72,17 @@ export const postingPermissions = {
   "propose-revenue-recognition-run":
     accounting.proposeRevenueRecognitionRunPermission,
   "post-project-burden": projects.postProjectBurdenPermission,
-  issue: inventory.issueMaterialPermission,
+  issue: issueMaterialPermission,
   "post-picking": inventory.postPickingPermission,
-  "post-production-event": production.postProductionEventPermission,
-  "post-maintenance-event": resources.postMaintenanceEventPermission,
-  "post-service-job": service.postServiceJobPermission,
-  "post-inventory-adjustment": inventory.postInventoryAdjustmentPermission,
+  "post-production-event": postProductionEventPermission,
+  "post-maintenance-event": maintenancePermission,
+  "post-service-job": serviceJobEditPermission,
+  "post-inventory-adjustment": inventoryAdjustmentPermission,
   create: shared.createDocumentPermission,
-  "batch-operations": production.batchOperationPermission,
-  recalculate: production.recalculateRequirementsPermission,
-  "trigger-rework": production.triggerReworkPermission,
-  "trigger-correction": production.triggerCorrectionPermission,
+  "batch-operations": batchOperationPermission,
+  recalculate: recalculateRequirementsPermission,
+  "trigger-rework": triggerReworkPermission,
+  "trigger-correction": triggerCorrectionPermission,
   "reject-inspection": quality.rejectInspection.permission,
   // Your own time needs company membership, as the ERP's My Time has it.
   "save-timesheet-entry": ownTimeRule(projects.saveTimesheetEntryPermission),

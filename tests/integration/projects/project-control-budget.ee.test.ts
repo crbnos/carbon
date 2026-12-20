@@ -292,7 +292,7 @@ async function budgetFixture(db: Db) {
         excludePurchaseOrderLineIds?: string[];
       } = {}
     ) =>
-      checkBudgetAvailability(f.db, noClient, {
+      checkBudgetAvailability(f.db, {
         companyId: f.companyId,
         source,
         charges: [

@@ -5279,7 +5279,6 @@ export const amendContract = defineServiceFn({
 
   async run(ctx, input) {
     const upgrade = await service.projectRevenueRefusal(
-      ctx.asCaller.supabase,
       ctx.company.id,
       input.changes.flatMap((change) =>
         change.op === "add"
@@ -12495,11 +12494,9 @@ export const createContractLine = defineServiceFn({
   permission: { "sales.serviceContracts": "Create" },
   async run(ctx, input) {
     // Cost Plus and Percent Complete need the project revenue feature.
-    const upgrade = await service.projectRevenueRefusal(
-      ctx.asCaller.supabase,
-      ctx.company.id,
-      [input]
-    );
+    const upgrade = await service.projectRevenueRefusal(ctx.company.id, [
+      input
+    ]);
     if (upgrade) return new EntitlementError({ message: upgrade });
     const saved = await service.insertContractLine(
       ctx.asCaller.supabase,
@@ -12599,11 +12596,7 @@ export const updateContractLine = defineServiceFn({
     }
     const { id: _id, ...line } = merged.data;
     // Cost Plus and Percent Complete need the project revenue feature.
-    const upgrade = await service.projectRevenueRefusal(
-      client,
-      ctx.company.id,
-      [line]
-    );
+    const upgrade = await service.projectRevenueRefusal(ctx.company.id, [line]);
     if (upgrade) return new EntitlementError({ message: upgrade });
     const saved = await service.updateContractLine(
       client,

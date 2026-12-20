@@ -1127,13 +1127,14 @@ export function postingGate<K extends keyof typeof MES_POSTING_PERMISSIONS>(
   ...[value]: PostingGateArgs<(typeof MES_POSTING_PERMISSIONS)[K]>
 ): PageGate {
   const rule: PostingRule = MES_POSTING_PERMISSIONS[name];
-  const input = "by" in rule ? { [rule.by]: value } : {};
-  const required = resolvePermissions(rule as never, input);
+  const input: Record<string, string> =
+    "by" in rule && value !== undefined ? { [rule.by]: value } : {};
+  const required = resolvePermissions(rule, input);
   if (required === "employee") return {};
   if (typeof required === "string") {
     throw new Error(`The ${name} posting has no page gate`);
   }
-  return required as PageGate;
+  return required;
 }
 
 /** Every gate at once: each page at the highest level any of them asks. */

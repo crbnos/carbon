@@ -61,7 +61,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
     const { id: contractId } = params;
     await requireFeature({
       request,
-      client,
       companyId,
       feature: "GOVERNMENT_CONTRACTING",
       redirectTo: contractId

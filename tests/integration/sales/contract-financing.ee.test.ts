@@ -258,7 +258,7 @@ async function financedContract(db: Db, client: Client, method: Method) {
       return invoiceId;
     },
     expectedLiquidation: (salesInvoiceId: string) =>
-      getExpectedLiquidation(client, db, { companyId, salesInvoiceId })
+      getExpectedLiquidation(db, { companyId, salesInvoiceId })
   };
 }
 

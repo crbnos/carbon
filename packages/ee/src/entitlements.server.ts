@@ -2,9 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
 import { EntitlementError } from "@carbon/errors";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Feature } from "./plan";
 import { companyHasFeature } from "./plan.server";
 
@@ -38,7 +36,6 @@ import { companyHasFeature } from "./plan.server";
  * @throws EntitlementError (`@carbon/errors`), with the `feature`, when the company's plan lacks it.
  */
 export async function requireEntitlement(
-  client: SupabaseClient<Database>,
   companyId: string,
   feature: Feature
 ): Promise<void> {

@@ -3656,25 +3656,21 @@ export const finalizePurchaseOrderAndNotify = defineServiceFn({
       .where("purchaseOrderId", "=", purchaseOrderId)
       .where("projectId", "is not", null)
       .execute();
-    const budget = await checkProjectBudget(
-      ctx.asSystem.pg,
-      ctx.asCaller.supabase,
-      {
-        companyId,
-        source: "purchase",
-        charges: projectLines.map((line) => ({
-          projectId: line.projectId as string,
-          projectElementId: line.projectElementId,
-          amount:
-            Math.max(
-              0,
-              Number(line.purchaseQuantity ?? 0) -
-                Number(line.quantityReceived ?? 0)
-            ) * Number(line.unitPrice ?? 0),
-          excludePurchaseOrderLineIds: [line.id]
-        }))
-      }
-    );
+    const budget = await checkProjectBudget(ctx.asSystem.pg, {
+      companyId,
+      source: "purchase",
+      charges: projectLines.map((line) => ({
+        projectId: line.projectId as string,
+        projectElementId: line.projectElementId,
+        amount:
+          Math.max(
+            0,
+            Number(line.purchaseQuantity ?? 0) -
+              Number(line.quantityReceived ?? 0)
+          ) * Number(line.unitPrice ?? 0),
+        excludePurchaseOrderLineIds: [line.id]
+      }))
+    });
     if (budget.status === "block")
       return new RuleError({ message: budget.message });
     const budgetWarning = budget.status === "warn" ? budget.message : null;

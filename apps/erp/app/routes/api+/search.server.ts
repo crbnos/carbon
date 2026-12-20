@@ -5,7 +5,7 @@
 import {
   type ExpandedClaims,
   holdsGate,
-  type PageGate,
+  pageGate,
   pageOfUrl
 } from "@carbon/database/access";
 
@@ -56,8 +56,7 @@ export function searchScope(
     const open = links.filter((link) => {
       const page = pageOfUrl(`${link}$id`);
       return (
-        !!page &&
-        holdsGate(permissions, { [page]: "View" } as PageGate, companyId)
+        !!page && holdsGate(permissions, pageGate(page, "View"), companyId)
       );
     });
     if (open.length === 0) continue;

@@ -30,7 +30,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "WEBHOOKS",
     redirectTo: path.to.webhooks

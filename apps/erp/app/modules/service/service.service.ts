@@ -9,8 +9,7 @@
 import type { PermissionRule } from "@carbon/api/permissions";
 import {
   type PostServiceJobResult,
-  postServiceJobInput,
-  serviceJobEditPermission
+  postServiceJobInput
 } from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
@@ -2196,11 +2195,6 @@ export async function deleteServiceJobAssignment(
 }
 
 // --- Service jobs: postings ---------------------------------------------------
-
-export const postServiceJobPermission =
-  serviceJobEditPermission satisfies PermissionRule<
-    z.output<typeof postServiceJobInput>
-  >;
 
 /**
  * One 'Service Job' journal of a job's lines, each tagged with the job's

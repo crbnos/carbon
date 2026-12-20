@@ -36,7 +36,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "PLANNING_GROUPS",
     redirectTo: path.to.projectPegging(projectId)

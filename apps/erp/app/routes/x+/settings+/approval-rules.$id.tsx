@@ -29,7 +29,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.settings,
     feature: "APPROVAL_RULES"
@@ -62,13 +61,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { client, companyId, userId } = await authorize(request, {
+  const { companyId, userId } = await authorize(request, {
     "settings.approvalRules": "Edit"
   });
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.settings,
     feature: "APPROVAL_RULES"

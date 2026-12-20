@@ -18,7 +18,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.settings,
     feature: "APPROVAL_RULES"

@@ -23,7 +23,7 @@ describe("without Government Contracting", () => {
 
   it("a company that lost the feature still saves its charges", async () => {
     expect(
-      await checkBudgetAvailability(unused, unused, {
+      await checkBudgetAvailability(unused, {
         companyId: "c1",
         source: "purchase",
         charges: [{ projectId: "p1", projectElementId: "e1", amount: 1500 }]

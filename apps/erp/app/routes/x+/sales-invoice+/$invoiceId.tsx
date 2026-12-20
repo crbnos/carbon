@@ -194,11 +194,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     !["Draft", "Voided", "Paid"].includes(salesInvoice.data.status)
   ) {
     try {
-      const liquidation = await getExpectedLiquidation(
-        client,
-        getDatabaseClient(),
-        { companyId, salesInvoiceId: invoiceId }
-      );
+      const liquidation = await getExpectedLiquidation(getDatabaseClient(), {
+        companyId,
+        salesInvoiceId: invoiceId
+      });
       expectedLiquidation = liquidation?.amount ?? null;
     } catch (err) {
       logger.error("Failed to read the expected liquidation", {

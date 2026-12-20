@@ -2,8 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import type { Database } from "@carbon/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireEntitlement } from "./entitlements.server";
 import { companyHasFeature } from "./plan.server";
 
@@ -30,8 +28,7 @@ export async function workflowsEnabledForCompany(
 }
 
 export async function requireWorkflowsEntitlement(
-  client: SupabaseClient<Database>,
   companyId: string
 ): Promise<void> {
-  await requireEntitlement(client, companyId, "WORKFLOWS");
+  await requireEntitlement(companyId, "WORKFLOWS");
 }

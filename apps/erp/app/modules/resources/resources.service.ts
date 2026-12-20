@@ -2,11 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { PermissionRule } from "@carbon/api/permissions";
-import {
-  maintenancePermission,
-  postMaintenanceEventInput
-} from "@carbon/api/postings";
+import { postMaintenanceEventInput } from "@carbon/api/postings";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
@@ -3137,11 +3133,6 @@ export function withoutSupersededEntries(
     changed
   };
 }
-
-export const postMaintenanceEventPermission =
-  maintenancePermission satisfies PermissionRule<
-    z.output<typeof postMaintenanceEventInput>
-  >;
 
 /**
  * Reconciles maintenance dispatches' labor postings with their time entries —

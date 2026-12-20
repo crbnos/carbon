@@ -15025,10 +15025,9 @@ export async function getProjectPurchaseLineTarget(
  */
 export async function checkProjectBudget(
   db: Kysely<KyselyDatabase>,
-  client: SupabaseClient<Database>,
   input: BudgetCheckInput
 ): Promise<BudgetCheckResult & { message: string }> {
-  const result = await checkBudgetAvailability(db, client, input);
+  const result = await checkBudgetAvailability(db, input);
   return {
     ...result,
     message: await formatBudgetCheckMessage(db, input.companyId, result)
@@ -15043,7 +15042,6 @@ export async function checkProjectBudget(
  * failure is logged and returns null, so it never fails the entry.
  */
 export async function timesheetBudgetWarning(
-  client: SupabaseClient<Database>,
   db: Kysely<KyselyDatabase>,
   args: {
     companyId: string;
@@ -15055,7 +15053,7 @@ export async function timesheetBudgetWarning(
   }
 ): Promise<string | null> {
   try {
-    const budget = await checkTimesheetBudget(db, client, {
+    const budget = await checkTimesheetBudget(db, {
       ...args,
       projectElementId: args.projectElementId || null
     });

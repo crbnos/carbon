@@ -185,7 +185,6 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   await requireFeature({
     request,
-    client,
     companyId,
     feature: "INTEGRATIONS",
     redirectTo: listPath

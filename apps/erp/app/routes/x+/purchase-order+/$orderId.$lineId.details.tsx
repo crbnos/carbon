@@ -144,7 +144,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     );
   }
   const budget = d.projectId
-    ? await checkProjectBudget(getDatabaseClient(), client, {
+    ? await checkProjectBudget(getDatabaseClient(), {
         companyId,
         source: "purchase",
         charges: [

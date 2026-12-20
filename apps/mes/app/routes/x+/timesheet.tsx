@@ -305,7 +305,7 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     // Budget control (Government Contracting 5c): a timesheet only warns.
     // The cell toasts the warning; the entry is already saved.
-    const warning = await timesheetBudgetWarning(getDatabaseClient(), client, {
+    const warning = await timesheetBudgetWarning(getDatabaseClient(), {
       ...validation.data,
       companyId
     });

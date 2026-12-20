@@ -21,13 +21,12 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "users");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
+  const { companyId, api } = await authorize(request, {
     "users.employeeTypes": "View"
   });
 
   await requireFeature({
     request,
-    client,
     companyId,
     redirectTo: path.to.employeeAccounts,
     feature: "PERMISSIONS"

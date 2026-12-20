@@ -11,9 +11,9 @@ const LEVELS = new Set(["View", "Create", "Edit", "Full"]);
 // These admit any member of the company. Widening who may run a posting is a
 // review decision: add an entry only after one.
 const OPEN_TO_ANY_MEMBER = [
-  "inventory.issueMaterialPermission.jobCompleteMakeToOrder",
   "inventory.postPickingPermission",
-  "inventory.postStockTransferPermission"
+  "inventory.postStockTransferPermission",
+  "postings.issueMaterialPermission.jobCompleteMakeToOrder"
 ];
 
 /** Each permission a rule can resolve to, named `<file>.<export>[.<value>]`. */
@@ -27,9 +27,11 @@ function leaves(name: string, rule: unknown): [string, unknown][] {
 }
 
 async function permissionExports() {
-  const modules = import.meta.glob<Record<string, unknown>>(
-    "../*/*.service.ts"
-  );
+  const modules = {
+    ...import.meta.glob<Record<string, unknown>>("../*/*.service.ts"),
+    // The rules MES shares with the ERP's postings (`postingGate`).
+    "postings.service.ts": () => import("@carbon/api/postings")
+  };
   const out: [string, unknown][] = [];
   for (const [path, load] of Object.entries(modules)) {
     const file = path
