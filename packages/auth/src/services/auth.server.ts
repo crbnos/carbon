@@ -47,7 +47,7 @@ import {
   requestFetch
 } from "../lib/supabase/client.server";
 import type { AuthSession, CompanyRole, Permission } from "../types";
-import { consoleRefusalBody } from "../utils/console-refusal";
+import { consoleUnpinnedBody } from "../utils/console-unpinned";
 import { allowsBypassSignIn } from "../utils/dev-bypass";
 import { path } from "../utils/path";
 import { error } from "../utils/result";
@@ -64,7 +64,7 @@ import {
   refusalOutcome,
   routeRefusalReason,
   sessionAccess,
-  unpinnedRefusal
+  refusesUnpinnedConsole
 } from "./session-access";
 import {
   destroyAuthSession,
@@ -307,7 +307,7 @@ export type GateOptions = {
    */
   allowPortalAccounts?: boolean;
   /** Admit a console terminal with nobody pinned in: only for routes that keep it running and write no business data. */
-  consoleUnpinned?: true;
+  allowUnpinnedConsole?: true;
 };
 
 /** The caller `authorize` authenticated. */
@@ -406,14 +406,14 @@ async function requirePermissions(
   const effectiveUserId = pinnedOperator ?? userId;
 
   if (
-    unpinnedRefusal({
+    refusesUnpinnedConsole({
       consoleMode,
       pinnedIn: pinnedOperator !== null,
-      optedIn: options.consoleUnpinned === true
+      optedIn: options.allowUnpinnedConsole === true
     })
   ) {
     // A 403, never a sign-out: the terminal stays signed in and the MES shell shows the PIN pad.
-    throw data(consoleRefusalBody("consoleUnpinned"), { status: 403 });
+    throw data(consoleUnpinnedBody(), { status: 403 });
   }
 
   const { claims: myClaims, refusedBy } = sessionAccess(

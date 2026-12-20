@@ -4,17 +4,17 @@
 
 // @vitest-environment-options {"CARBON_EDITION":"enterprise"}
 
-// Leaving hands the browser to the station account, so only it, pinned in itself, may leave;
-// entering needs its own PIN, or the terminal locks itself. Real tokens via `AS_A_USER`.
+// Leaving hands the browser to the station account, so only it may leave:
+// pinned in itself, or by its own PIN. Entering needs that PIN, or the
+// terminal locks itself. Real tokens via `AS_A_USER`.
 import { authorize } from "@carbon/auth/auth.server";
 import { setConsolePinIn } from "@carbon/auth/console-pin.server";
 import { setConsoleDevice } from "@carbon/auth/session.server";
 import { setEmployeePin } from "@carbon/ee/console.server";
 import { userMiddleware } from "@mes/middleware/user";
 import { action as logoutAction } from "@mes/routes/_public+/logout";
-import { action as pinInAction } from "@mes/routes/x+/console.pin-in";
 import { action } from "@mes/routes/x+/console.toggle";
-import { forgetTerminal, leaveAfterPinIn } from "@mes/services/console-toggle";
+import { forgetTerminal } from "@mes/services/console-toggle";
 import type { Company } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { employeeSession } from "@tests/helpers/session";
@@ -22,24 +22,31 @@ import { expect, test } from "@tests/helpers/test";
 import { describe, vi } from "vitest";
 
 const DEVICE = "carbon-console-device";
+const PIN = "4821";
 const PEOPLE_EDIT = [
   { module: "Settings", page: "settings.people", level: "Edit" }
 ] as const;
 
-async function consoleModeOn(db: Db, company: Company) {
-  await db
-    .updateTable("companySettings")
-    .set({ consoleEnabled: true })
-    .where("id", "=", company.companyId)
-    .execute();
-}
-
-/** The station account's session, signed in on a terminal of the company or not. */
+/**
+ * The station account's session, signed in on a terminal of the company or
+ * not. The company's console mode is turned on first unless `consoleMode` is false.
+ */
 async function station(
   db: Db,
   company: Company,
-  { terminal, pin }: { terminal: boolean; pin: boolean }
+  {
+    terminal,
+    pin,
+    consoleMode = true
+  }: { terminal: boolean; pin: boolean; consoleMode?: boolean }
 ) {
+  if (consoleMode) {
+    await db
+      .updateTable("companySettings")
+      .set({ consoleEnabled: true })
+      .where("id", "=", company.companyId)
+      .execute();
+  }
   const session = await employeeSession(company, [...PEOPLE_EDIT], {
     consoleTerminal: terminal
   });
@@ -47,7 +54,7 @@ async function station(
     await setEmployeePin(db, {
       employeeId: session.userId,
       companyId: company.companyId,
-      pin: "4821",
+      pin: PIN,
       updatedBy: session.userId
     });
   }
@@ -65,11 +72,15 @@ async function pinnedIn(company: Company, stationId: string, userId: string) {
   return cookie.split(";")[0]!;
 }
 
-/** Posts the switch; resolves to what the route returned or threw. */
-function toggle(cookie: string, consoleMode: boolean) {
+/**
+ * Posts the switch; `pin` is the station's, as the picker's "Exit console
+ * mode" sends it. Resolves to what the route returned or threw.
+ */
+function toggle(cookie: string, consoleMode: boolean, pin?: string) {
   const url = new URL("/x/console/toggle", "http://mes.test");
   const body = new FormData();
   body.set("consoleMode", consoleMode ? "true" : "false");
+  if (pin !== undefined) body.set("pin", pin);
   return action({
     params: {},
     url,
@@ -83,173 +94,135 @@ function toggle(cookie: string, consoleMode: boolean) {
   } as never).catch((thrown: unknown) => thrown);
 }
 
-/** Posts the picker's "Exit console mode": `userId`'s PIN, then leave. */
-function exitWithPin(cookie: string, userId: string, pin: string) {
-  const url = new URL("/x/console/pin-in", "http://mes.test");
-  const body = new FormData();
-  body.set("userId", userId);
-  body.set("pin", pin);
-  body.set(leaveAfterPinIn.name, leaveAfterPinIn.value);
-  return pinInAction({
-    params: {},
-    url,
-    pattern: "/x/console/pin-in",
-    // What `userMiddleware` leaves for a terminal whose company has console mode on.
-    context: { get: () => ({ consoleEnabled: true }) },
-    request: new Request(url, {
-      method: "POST",
-      headers: { Cookie: cookie },
-      body
-    })
-  } as never).catch((thrown: unknown) => thrown);
-}
-
 type Outcome = {
   status: number;
   /** The PIN pad's refusal: nobody is pinned in. */
   pinPad: boolean;
   deviceCookie: "set" | "cleared" | "untouched";
+  /** The code a returned refusal carries for the switch to word; a thrown one would replace the shell. */
+  refusal: string | null;
+  error: string | null;
 };
 
-/** The code a refusal returns for the switch to word; a thrown refusal would replace the shell. */
-const refusalOf = (result: unknown) =>
-  (result as { data?: { refusal?: string } }).data?.refusal;
+type Answer = {
+  reason?: { code?: string };
+  refusal?: string;
+  error?: string;
+};
 
-/** The status, whether it is the PIN pad, and what it did to the device cookie. */
+/** What a route answered, returned or thrown: its status, refusal or error, and what it did to the device cookie. */
 function outcome(result: unknown): Outcome {
+  let status = 200;
+  let headers = new Headers();
+  let answer: Answer = {};
   if (result instanceof Response) {
-    return { status: result.status, pinPad: false, deviceCookie: "untouched" };
+    status = result.status;
+    headers = result.headers;
+  } else {
+    const { data, init } = result as {
+      data?: Answer;
+      init?: { status?: number; headers?: HeadersInit };
+    };
+    status = init?.status ?? 200;
+    headers = new Headers(init?.headers);
+    answer = data ?? {};
   }
-  const { data, init } = result as {
-    data?: { reason?: { code?: string } };
-    init?: { status?: number; headers?: Headers };
-  };
-  const device = new Headers(init?.headers)
+  const device = headers
     .getSetCookie()
     .find((cookie) => cookie.startsWith(`${DEVICE}=`));
   return {
-    status: init?.status ?? 200,
-    pinPad: data?.reason?.code === "consoleUnpinned",
+    status,
+    pinPad: answer.reason?.code === "consoleUnpinned",
     deviceCookie: !device
       ? "untouched"
       : /Max-Age=0/i.test(device)
         ? "cleared"
-        : "set"
+        : "set",
+    refusal: answer.refusal ?? null,
+    error: answer.error ?? null
   };
 }
+
+const UNCHANGED = {
+  pinPad: false,
+  deviceCookie: "untouched",
+  refusal: null,
+  error: null
+} as const;
 
 describe("leaving console mode", () => {
   test("refuses another operator who holds People Edit", async ({
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
     const operator = await employeeSession(company, [...PEOPLE_EDIT]);
     const pin = await pinnedIn(company, terminal.userId, operator.userId);
 
     const result = await toggle(`${terminal.headers.Cookie}; ${pin}`, false);
     expect(outcome(result)).toEqual({
+      ...UNCHANGED,
       status: 403,
-      pinPad: false,
-      deviceCookie: "untouched"
+      refusal: "notStation"
     });
-    expect(refusalOf(result)).toBe("notStation");
   });
 
   test("lets the station account pinned in itself leave, and forgets the terminal", async ({
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
     const pin = await pinnedIn(company, terminal.userId, terminal.userId);
 
     const result = await toggle(`${terminal.headers.Cookie}; ${pin}`, false);
     expect(outcome(result)).toEqual({
+      ...UNCHANGED,
       status: 200,
-      pinPad: false,
       deviceCookie: "cleared"
     });
   });
 
-  test("refuses with the PIN pad when nobody is pinned in", async ({
+  test("refuses a terminal nobody is pinned in at without the station's PIN", async ({
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
     const result = await toggle(terminal.headers.Cookie, false);
     expect(outcome(result)).toEqual({
+      ...UNCHANGED,
       status: 403,
-      pinPad: true,
-      deviceCookie: "untouched"
+      refusal: "notStation"
     });
   });
 });
 
-// The picker's "Exit console mode": one post of the station's own PIN, which
-// leaves console mode in the same response, as the switch does.
+// The picker's "Exit console mode": nobody is pinned in, so the switch takes
+// the station's own PIN and leaves in the same response.
 describe("leaving console mode from the operator picker", () => {
   test("leaves with the station account's PIN, and forgets the terminal", async ({
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
-    const result = await exitWithPin(
-      terminal.headers.Cookie,
-      terminal.userId,
-      "4821"
-    );
+    const result = await toggle(terminal.headers.Cookie, false, PIN);
     expect(outcome(result)).toEqual({
+      ...UNCHANGED,
       status: 200,
-      pinPad: false,
       deviceCookie: "cleared"
     });
   });
 
   test("does not leave after a wrong PIN", async ({ db, company }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
-    const result = await exitWithPin(
-      terminal.headers.Cookie,
-      terminal.userId,
-      "0000"
-    );
-    expect({
-      ...outcome(result),
-      error: (result as { data?: { error?: string } }).data?.error
-    }).toEqual({
+    const result = await toggle(terminal.headers.Cookie, false, "0000");
+    expect(outcome(result)).toEqual({
+      ...UNCHANGED,
       status: 400,
-      pinPad: false,
-      deviceCookie: "untouched",
       error: "Incorrect PIN"
     });
-  });
-
-  test("refuses another person's PIN, which pins nobody in", async ({
-    db,
-    company
-  }) => {
-    await consoleModeOn(db, company);
-    const terminal = await station(db, company, { terminal: true, pin: true });
-    const operator = await employeeSession(company, [...PEOPLE_EDIT]);
-
-    const result = await exitWithPin(
-      terminal.headers.Cookie,
-      operator.userId,
-      "4821"
-    );
-    expect(outcome(result)).toEqual({
-      status: 403,
-      pinPad: false,
-      deviceCookie: "untouched"
-    });
-    expect(refusalOf(result)).toBe("notStation");
   });
 });
 
@@ -258,7 +231,6 @@ describe("entering console mode", () => {
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, {
       terminal: false,
       pin: false
@@ -266,24 +238,22 @@ describe("entering console mode", () => {
 
     const result = await toggle(terminal.headers.Cookie, true);
     expect(outcome(result)).toEqual({
+      ...UNCHANGED,
       status: 403,
-      pinPad: false,
-      deviceCookie: "untouched"
+      refusal: "noPin"
     });
-    expect(refusalOf(result)).toBe("noPin");
   });
 
   test("marks the browser a terminal for a station account with a PIN", async ({
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: false, pin: true });
 
     const result = await toggle(terminal.headers.Cookie, true);
     expect(outcome(result)).toEqual({
+      ...UNCHANGED,
       status: 200,
-      pinPad: false,
       deviceCookie: "set"
     });
   });
@@ -295,7 +265,11 @@ describe("console mode turned off for the company", () => {
     company
   }) => {
     // The company's console mode is off: a terminal left over from before.
-    const terminal = await station(db, company, { terminal: true, pin: true });
+    const terminal = await station(db, company, {
+      terminal: true,
+      pin: true,
+      consoleMode: false
+    });
     const url = new URL("/x/operations", "http://mes.test");
     const next = vi.fn();
 
@@ -352,7 +326,6 @@ describe("console mode on for the company", () => {
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
     const device = await deviceCookieOn(terminal.headers.Cookie, "GET");
@@ -363,7 +336,6 @@ describe("console mode on for the company", () => {
   // Leaving console mode is a write that clears the cookie: a renewal on the
   // same response would set it again.
   test("does not renew it on a write", async ({ db, company }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
     expect(
@@ -374,7 +346,6 @@ describe("console mode on for the company", () => {
   // A read in flight while the station leaves would otherwise write the
   // cookie back after the leave cleared it.
   test("does not renew a fresh cookie on a read", async ({ db, company }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
     const device = (await setConsoleDevice(company.companyId)).split(";")[0]!;
 
@@ -395,7 +366,6 @@ describe("a request on a console terminal", () => {
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
     const operator = await employeeSession(company, [
       { module: "Production", page: null, level: "View" }
@@ -432,7 +402,6 @@ describe("a request on a console terminal", () => {
   });
 
   test("refuses a terminal with nobody pinned in", async ({ db, company }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
     const refused = await authorize(request(terminal.headers.Cookie), {}).catch(
@@ -460,35 +429,24 @@ function signOut(cookie: string, forget: boolean) {
   } as never);
 }
 
-/** What a sign-out did to the device cookie. */
-function deviceCookieOf(response: Response) {
-  const device = response.headers
-    .getSetCookie()
-    .find((cookie) => cookie.startsWith(`${DEVICE}=`));
-  if (!device) return "untouched";
-  return /Max-Age=0/i.test(device) ? "cleared" : "set";
-}
-
 describe("signing out at a terminal", () => {
   test("from the picker forgets the terminal, so a station with no PIN is not stuck", async ({
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: false });
 
     const response = await signOut(terminal.headers.Cookie, true);
-    expect(deviceCookieOf(response)).toBe("cleared");
+    expect(outcome(response).deviceCookie).toBe("cleared");
   });
 
   test("a plain sign-out keeps the terminal, so the next sign-in starts in console mode", async ({
     db,
     company
   }) => {
-    await consoleModeOn(db, company);
     const terminal = await station(db, company, { terminal: true, pin: true });
 
     const response = await signOut(terminal.headers.Cookie, false);
-    expect(deviceCookieOf(response)).toBe("untouched");
+    expect(outcome(response).deviceCookie).toBe("untouched");
   });
 });

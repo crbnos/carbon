@@ -4,13 +4,13 @@
 
 import { assertIsPost } from "@carbon/auth";
 import {
-  clearConsoleDevice,
   destroyAuthSession,
   getAuthSession
 } from "@carbon/auth/session.server";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
+import { forgetTerminalResponse } from "#/services/console-mode.server";
 import { forgetTerminal } from "#/services/console-toggle";
 import { path } from "#/utils/path";
 
@@ -25,11 +25,9 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   // The picker's sign-out forgets the terminal too. Safe for anyone at it to
-  // press: nobody holds the station's session after it. The pin-ins go with
-  // the session (`destroyAuthSession`).
+  // press: nobody holds the station's session after it.
   const session = await getAuthSession(request);
-  const response = await destroyAuthSession(request);
-  response.headers.append("Set-Cookie", await clearConsoleDevice());
+  const response = await forgetTerminalResponse(request);
   log.info("Console terminal signed out and forgotten", {
     companyId: session?.companyId,
     userId: session?.userId

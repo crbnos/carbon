@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { combineGates, pickingPermission } from "@carbon/api/postings";
+import { pickingPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -13,6 +13,7 @@ import { zfd } from "zod-form-data";
 import { userContext } from "#/context";
 import { confirmListScan, planListScan } from "#/services/pickScan.server";
 import { printTravelersOnStart } from "#/services/printing.server";
+import { queueWriteGate } from "#/utils/queues";
 
 /** A scan on the picking list: what to take, and for which kits. Reads only. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
@@ -55,7 +56,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
   // Picks past RLS: `post-picking` asks for no page, so the route checks it.
   const { client, userId, companyId } = await authorize(
     request,
-    combineGates(pickingPermission, { "mes.picking": "View" })
+    queueWriteGate("picking", pickingPermission)
   );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const validation = await validator(confirmValidator).validate(

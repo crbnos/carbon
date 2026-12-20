@@ -21,7 +21,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(
     request,
     {},
-    { consoleUnpinned: true }
+    { allowUnpinnedConsole: true }
   );
   const [status, company] = await Promise.all([
     getSystemStatus(),

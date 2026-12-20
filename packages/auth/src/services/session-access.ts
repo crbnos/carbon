@@ -23,7 +23,7 @@ export type SessionAccess = {
 };
 
 /** A terminal with nobody pinned in acts for no one: refused except on routes that keep it running. */
-export function unpinnedRefusal(input: {
+export function refusesUnpinnedConsole(input: {
   consoleMode: boolean;
   pinnedIn: boolean;
   optedIn: boolean;

@@ -83,7 +83,7 @@ cd tests && pnpm exec vitest list integration/platform/oauth-consent integration
 - Cache a rejected `verifyAuthSession` verdict: a network error also reads as null.
 - Write `companySettings.consoleEnabled` except through `updateConsoleSetting`.
 - Clear `carbon-console-device` or drop `authSession.console` in a sign-out path: console mode belongs to the browser, not the session.
-- Opt a page loader in to `consoleUnpinned` to keep the PIN pad up. Only routes that keep the terminal running and write no business data pass it.
+- Opt a page loader in to `allowUnpinnedConsole` to keep the PIN pad up. Only routes that keep the terminal running and write no business data pass it.
 - Insert a `companyPlan` row to raise a company's API limit: `company-cleanup` treats a plan row as a paying company.
 
 ## How it connects

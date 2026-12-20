@@ -35,8 +35,7 @@ import { Form, useNavigation } from "react-router";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import {
   type ConsoleToggleRefusal,
-  forgetTerminal,
-  leaveAfterPinIn
+  forgetTerminal
 } from "#/services/console-toggle";
 import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
 import { usePeople } from "#/stores";
@@ -153,19 +152,26 @@ export function PinInOverlay({
   });
 
   const submitPinIn = useCallback(
-    (person: Person, pinValue: string, thenLeave: boolean) => {
+    (person: Person, pinValue: string) => {
       const formData = new FormData();
       // The server looks up name and avatar itself; only the id is trusted.
       formData.append("userId", person.id);
       if (pinValue) formData.append("pin", pinValue);
-      if (thenLeave) {
-        formData.append(leaveAfterPinIn.name, leaveAfterPinIn.value);
-      } else {
-        addRecentOperator(companyId, person.id);
-      }
+      addRecentOperator(companyId, person.id);
       submitPinInAction(formData, path.to.consolePinIn);
     },
     [companyId, submitPinInAction]
+  );
+
+  // The station account is the session's own: the toggle checks the PIN against it.
+  const submitLeave = useCallback(
+    (pinValue: string) => {
+      const formData = new FormData();
+      formData.append("consoleMode", "false");
+      formData.append("pin", pinValue);
+      submitPinInAction(formData, path.to.consoleToggle);
+    },
+    [submitPinInAction]
   );
 
   const stationUser = useMemo(
@@ -174,7 +180,7 @@ export function PinInOverlay({
   );
 
   // A named variable, not `selectedPerson.name`: Lingui ids a member expression `{0}`.
-  const stationName = selectedPerson?.name ?? "";
+  const selectedName = selectedPerson?.name ?? "";
 
   const selectPerson = (person: Person | null) => {
     setSelectedPerson(person);
@@ -184,8 +190,12 @@ export function PinInOverlay({
     setLeaveRefusal(null);
   };
 
+  // Choosing the person already chosen clears the choice, unless it was chosen to leave.
+  const togglePerson = (person: Person) =>
+    selectPerson(selectedPerson?.id === person.id && !leaving ? null : person);
+
   // Leaving hands the browser to the station account, so only that account may
-  // leave: `console.pin-in` checks the station's own PIN and leaves in the same
+  // leave: `console.toggle` checks the station's own PIN and leaves in the same
   // post. Without this a terminal with no one else to pin in is stuck here.
   const exitConsoleMode = () => {
     if (!sessionUserId) return;
@@ -232,11 +242,12 @@ export function PinInOverlay({
   const handlePinComplete = useCallback(
     (value: string) => {
       if (selectedPerson && value.length === 4) {
-        submitPinIn(selectedPerson, value, leaving);
+        if (leaving) submitLeave(value);
+        else submitPinIn(selectedPerson, value);
         // Don't dismiss here — wait for fetcher to complete
       }
     },
-    [selectedPerson, submitPinIn, leaving]
+    [selectedPerson, submitPinIn, submitLeave, leaving]
   );
 
   const handleBackdropClick = useCallback(() => {
@@ -317,11 +328,7 @@ export function PinInOverlay({
                         key={person.id}
                         person={person}
                         isSelected={selectedPerson?.id === person.id}
-                        onSelect={(p) =>
-                          selectPerson(
-                            selectedPerson?.id === p.id && !leaving ? null : p
-                          )
-                        }
+                        onSelect={togglePerson}
                       />
                     ))}
                     {operatorList.others.length > 0 && (
@@ -334,11 +341,7 @@ export function PinInOverlay({
                     key={person.id}
                     person={person}
                     isSelected={selectedPerson?.id === person.id}
-                    onSelect={(p) =>
-                      selectPerson(
-                        selectedPerson?.id === p.id && !leaving ? null : p
-                      )
-                    }
+                    onSelect={togglePerson}
                   />
                 ))}
               </div>
@@ -354,11 +357,7 @@ export function PinInOverlay({
               <OperatorRow
                 person={stationUser}
                 isSelected={!leaving && selectedPerson?.id === stationUser.id}
-                onSelect={(p) =>
-                  selectPerson(
-                    selectedPerson?.id === p.id && !leaving ? null : p
-                  )
-                }
+                onSelect={togglePerson}
               />
             </div>
           )}
@@ -370,10 +369,10 @@ export function PinInOverlay({
                 <p id={pinLabelId} className="text-xs text-muted-foreground">
                   {leaving ? (
                     <Trans>
-                      Enter the PIN for {stationName} to exit console mode
+                      Enter the PIN for {selectedName} to exit console mode
                     </Trans>
                   ) : (
-                    <Trans>Enter PIN for {selectedPerson.name}</Trans>
+                    <Trans>Enter PIN for {selectedName}</Trans>
                   )}
                 </p>
                 <div className="flex items-center gap-3">

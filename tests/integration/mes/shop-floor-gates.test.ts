@@ -111,7 +111,6 @@ async function gates(
     post: (async () => ({ data: {}, error: null })) as never,
     db: () => company.db,
     permitted: async () => true,
-    requireMachinePermission: async () => undefined,
     numberUnit: async () => undefined
   };
   const action = async (fields: Record<string, string>) => {

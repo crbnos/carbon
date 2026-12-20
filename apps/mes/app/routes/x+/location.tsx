@@ -11,7 +11,11 @@ import { path } from "#/utils/path";
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId } = await authorize(request, {}, { consoleUnpinned: true });
+  const { companyId } = await authorize(
+    request,
+    {},
+    { allowUnpinnedConsole: true }
+  );
   const formData = await request.formData();
 
   const currentLocation = formData.get("location");

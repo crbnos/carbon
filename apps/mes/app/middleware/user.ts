@@ -3,14 +3,9 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { resolveConsolePinIn } from "@carbon/auth/console-pin.server";
 import {
-  clearConsolePinIn,
-  resolveConsolePinIn
-} from "@carbon/auth/console-pin.server";
-import {
-  clearConsoleDevice,
   consoleDeviceNeedsRenewal,
-  destroyAuthSession,
   setConsoleDevice
 } from "@carbon/auth/session.server";
 import { isConsoleModeEnabledForCompany } from "@carbon/ee/console.server";
@@ -18,6 +13,7 @@ import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { MiddlewareFunction } from "react-router";
 import { userContext } from "#/context";
+import { forgetTerminalResponse } from "#/services/console-mode.server";
 import { getLocation, setLocation } from "#/services/location.server";
 
 const log = getLogger("mes", "user-middleware");
@@ -40,7 +36,7 @@ export const userMiddleware: MiddlewareFunction = async (
     sessionUserId,
     consoleMode,
     permissions
-  } = await authorize(request, {}, { consoleUnpinned: true });
+  } = await authorize(request, {}, { allowUnpinnedConsole: true });
 
   // The MES is the shop floor's screen, not an API: an API key's writes here
   // would post as the system (its key cannot ride the signed ERP call).
@@ -65,10 +61,7 @@ export const userMiddleware: MiddlewareFunction = async (
 
   if (consoleMode && consoleEnabled === false) {
     // A write never runs: it was authenticated as the pinned operator.
-    const response = await destroyAuthSession(request);
-    response.headers.append("Set-Cookie", await clearConsoleDevice());
-    response.headers.append("Set-Cookie", await clearConsolePinIn(companyId));
-    return response;
+    return forgetTerminalResponse(request);
   }
 
   const { location, updated } = await getLocation(request, client, {

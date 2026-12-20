@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { combineGates } from "@carbon/api/postings";
 import {
   type ExpandedClaims,
   holdsGate,
@@ -42,6 +43,11 @@ export const QUEUES = {
 } as const satisfies Record<string, { to: string; gate: PageGate }>;
 
 export type QueueKey = keyof typeof QUEUES;
+
+/** A write from a queue's screens: the queue's own gate, with the postings' gates the write runs. */
+export function queueWriteGate(key: QueueKey, ...gates: PageGate[]): PageGate {
+  return combineGates(QUEUES[key].gate, ...gates);
+}
 
 /** Every queue key, in rail order. */
 export const QUEUE_KEYS = Object.keys(QUEUES) as QueueKey[];

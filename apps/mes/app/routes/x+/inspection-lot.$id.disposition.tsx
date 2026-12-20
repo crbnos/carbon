@@ -379,7 +379,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   }
 
-  if (scrapTotal > 0 && scrapReasonId) {
+  if (scrapping) {
     const scrapResult = await insertScrapQuantity(client, {
       jobOperationId: state.jobOperationId,
       quantity: scrapTotal,
@@ -426,7 +426,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   }
 
-  if (reworkTotal > 0 && targetOperationId && reworkReason) {
+  if (reworking) {
     // The target is an earlier operation, or one of the part's corrections.
     const jobCorrectionId = correctionIdOfTarget(targetOperationId);
     const shared = {

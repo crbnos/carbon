@@ -31,8 +31,7 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
       client,
       serviceRole: getCarbonServiceRole(),
       db: getDatabaseClient,
-      // Priorities Edit starts out of the next-job order; not a page gate.
-      permitted: async (gate) => holdsGate(permissions, gate, companyId),
+      permitted: (gate) => holdsGate(permissions, gate, companyId),
       numberUnit: assignSerialNumberOnFirstTouch
     },
     { request, companyId, userId, consoleOperator, jobOperationId: operationId }

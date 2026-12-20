@@ -21,14 +21,18 @@ const log = getLogger("mes");
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
   const formData = await request.formData();
-  // Which posting runs decides the gate, so the target is read before `authorize`.
-  const correction =
-    correctionIdOfTarget(String(formData.get("targetJobOperationId") ?? "")) !==
-    null;
+  // The target is an earlier operation, or one of the part's corrections (for
+  // example a "send to rework station" routing). Which posting runs decides
+  // the gate, so the target is read before `authorize`.
+  const jobCorrectionId = correctionIdOfTarget(
+    String(formData.get("targetJobOperationId") ?? "")
+  );
   const { client, companyId, userId } = await authorize(
     request,
     combineGates(
-      postingGate(correction ? "trigger-correction" : "trigger-rework"),
+      postingGate(
+        jobCorrectionId !== null ? "trigger-correction" : "trigger-rework"
+      ),
       postingGate("recalculate")
     )
   );
@@ -40,10 +44,6 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   const { targetJobOperationId, ...reworkData } = validation.data;
-
-  // The target is an earlier operation, or one of the part's corrections
-  // (for example a "send to rework station" routing).
-  const jobCorrectionId = correctionIdOfTarget(targetJobOperationId);
 
   const result =
     jobCorrectionId !== null

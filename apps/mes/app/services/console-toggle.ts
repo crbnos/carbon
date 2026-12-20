@@ -2,23 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { Caller } from "@carbon/auth/auth.server";
-
 /** The page that turns console mode on or off, both ways. */
-export const consoleToggleGate = { "settings.people": "Edit" } as const;
-
-/** Entering needs the station's own PIN (the only way back out) and a browser that is
- * not already another company's terminal (`terminalOf`, the device cookie). */
-export type ConsoleToggle =
-  | { leaving: true }
-  | { leaving: false; stationHasPin: boolean; terminalOf: string | null };
-
-/**
- * Marks the picker's "Exit console mode": `console.pin-in` checks the station
- * account's own PIN and leaves console mode in the same response, under
- * `consoleToggleGate` and `consoleToggleRefusal`, as console.toggle does.
- */
-export const leaveAfterPinIn = { name: "then", value: "leaveConsole" } as const;
+export const consoleTogglePermission = { "settings.people": "Edit" } as const;
 
 /**
  * Marks the picker's "Sign out of this terminal": `logout` also forgets that
@@ -30,34 +15,53 @@ export const forgetTerminal = {
   value: "true"
 } as const;
 
-/** Why console.toggle refused, as a stable code the switch words (`useConsoleToggleRefusalText`). */
+/** Why console mode may not be turned on. */
+export type EnterConsoleRefusal = "otherTerminal" | "noPin";
+
+/** Why console mode may not be left. */
+export type LeaveConsoleRefusal = "notStation";
+
+/** Why console.toggle refused, as a stable code the switch words (`ConsoleToggleRefusalText`). */
 export type ConsoleToggleRefusal =
-  | "otherTerminal"
-  | "noPin"
-  | "notStation"
+  | EnterConsoleRefusal
+  | LeaveConsoleRefusal
   | "notEnabled";
 
 /**
- * Why console mode may not be turned on or off (`null` when it may), once
- * `authorize` passed `consoleToggleGate`. Leaving hands the browser to the
- * station account, so only that account, pinned in itself, may leave.
+ * Why this browser may not become a terminal (`null` when it may), once
+ * `authorize` passed `consoleTogglePermission`. The station's own PIN is the
+ * only way back out, and a browser is one company's terminal at a time.
  */
-export function consoleToggleRefusal(
-  caller: Pick<Caller, "companyId" | "sessionUserId" | "consoleMode"> & {
-    /** Who acts: the pinned operator in console mode, `null` when nobody is pinned in. */
-    userId: string | null;
-  },
-  toggle: ConsoleToggle
-): ConsoleToggleRefusal | null {
-  if (!toggle.leaving) {
-    if (toggle.terminalOf !== null && toggle.terminalOf !== caller.companyId) {
-      return "otherTerminal";
-    }
-    return toggle.stationHasPin ? null : "noPin";
-  }
+export function enterConsoleRefusal({
+  companyId,
+  terminalOf,
+  stationHasPin
+}: {
+  companyId: string;
+  /** The company this browser is already a terminal of (the device cookie), or `null`. */
+  terminalOf: string | null;
+  stationHasPin: boolean;
+}): EnterConsoleRefusal | null {
+  if (terminalOf !== null && terminalOf !== companyId) return "otherTerminal";
+  return stationHasPin ? null : "noPin";
+}
+
+/**
+ * Why console mode may not be left (`null` when it may), once `authorize`
+ * passed `consoleTogglePermission`. Leaving hands the browser to the station
+ * account, so only that account may leave: pinned in itself, or by its own PIN.
+ */
+export function leaveConsoleRefusal({
+  consoleMode,
+  sessionUserId,
+  actingUserId
+}: {
+  consoleMode: boolean;
+  sessionUserId: string;
+  /** Who leaves: the person pinned in, or the station after its PIN checked; `null` for nobody. */
+  actingUserId: string | null;
+}): LeaveConsoleRefusal | null {
   // Outside console mode the device cookie that leaving clears could be another company's terminal.
-  if (!caller.consoleMode || caller.userId !== caller.sessionUserId) {
-    return "notStation";
-  }
+  if (!consoleMode || actingUserId !== sessionUserId) return "notStation";
   return null;
 }

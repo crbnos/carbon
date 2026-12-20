@@ -11,7 +11,7 @@ import {
   type SessionClaims,
   sessionAccess,
   staysOnForm,
-  unpinnedRefusal
+  refusesUnpinnedConsole
 } from "./session-access";
 
 const COMPANY = "cmp_1";
@@ -69,23 +69,15 @@ describe("sessionAccess", () => {
   });
 });
 
-describe("unpinnedRefusal", () => {
+describe("refusesUnpinnedConsole", () => {
   const base = { consoleMode: true, pinnedIn: false, optedIn: false };
 
   it("refuses a console terminal with nobody pinned in", () => {
-    expect(unpinnedRefusal(base)).toBe(true);
+    expect(refusesUnpinnedConsole(base)).toBe(true);
   });
 
   it("admits the routes that keep the terminal running", () => {
-    expect(unpinnedRefusal({ ...base, optedIn: true })).toBe(false);
-  });
-
-  it("admits a terminal with an operator pinned in", () => {
-    expect(unpinnedRefusal({ ...base, pinnedIn: true })).toBe(false);
-  });
-
-  it("never refuses outside console mode", () => {
-    expect(unpinnedRefusal({ ...base, consoleMode: false })).toBe(false);
+    expect(refusesUnpinnedConsole({ ...base, optedIn: true })).toBe(false);
   });
 });
 

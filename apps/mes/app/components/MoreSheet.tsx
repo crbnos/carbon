@@ -179,7 +179,7 @@ export function MoreSheet({
   children,
   company,
   companies,
-  consoleEnabled,
+  canToggleConsoleMode,
   consoleMode,
   location,
   locations,
@@ -193,7 +193,7 @@ export function MoreSheet({
   children?: ReactNode;
   company: Company;
   companies: Company[];
-  consoleEnabled?: boolean;
+  canToggleConsoleMode?: boolean;
   consoleMode: boolean;
   location: string;
   locations: Location[];
@@ -393,7 +393,7 @@ export function MoreSheet({
                 )}
                 {!user.isOperatorPinnedIn && (
                   <>
-                    {consoleEnabled && (
+                    {canToggleConsoleMode && (
                       <label className="flex h-10 items-center gap-4 px-2 text-sm text-foreground/70">
                         <span className="flex size-6 shrink-0 items-center justify-center [&>svg]:size-4">
                           <LuMonitor />

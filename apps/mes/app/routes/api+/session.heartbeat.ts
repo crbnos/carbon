@@ -21,7 +21,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const { companyId, sessionUserId, consoleMode } = await authorize(
     request,
     {},
-    { consoleUnpinned: true }
+    { allowUnpinnedConsole: true }
   );
   if (consoleMode) {
     const pinIn = await resolveConsolePinIn(request, companyId, sessionUserId);

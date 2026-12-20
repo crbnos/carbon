@@ -12,7 +12,7 @@ import {
   getUser,
   ITAR_RIDER_PDF_PATH,
   isAuthProviderEnabled,
-  consoleRefusalOf,
+  isConsoleUnpinned,
   SESSION_HEARTBEAT_MS,
   SESSION_IDLE_LOCK_MS
 } from "@carbon/auth";
@@ -100,10 +100,10 @@ import { useIdle } from "#/hooks";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
 import {
-  consoleToggleGate,
-  consoleToggleRefusal
+  consoleTogglePermission,
+  enterConsoleRefusal,
+  leaveConsoleRefusal
 } from "#/services/console-toggle";
-import { ADJUST_INVENTORY_GATE } from "#/services/inventory.service";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -293,24 +293,25 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   const canToggleConsoleMode =
     consoleEnabled &&
     !!ctx &&
-    holdsGate(ctx.permissions, consoleToggleGate, ctx.companyId) &&
-    consoleToggleRefusal(
-      { ...ctx, userId: ctx.pinnedInUser?.userId ?? null },
-      consoleMode
-        ? { leaving: true }
-        : {
-            leaving: false,
-            stationHasPin: true,
-            terminalOf: await consoleDeviceCompany(request)
-          }
-    ) === null;
+    holdsGate(ctx.permissions, consoleTogglePermission, ctx.companyId) &&
+    (consoleMode
+      ? leaveConsoleRefusal({
+          consoleMode,
+          sessionUserId: ctx.sessionUserId,
+          actingUserId: ctx.pinnedInUser?.userId ?? null
+        })
+      : enterConsoleRefusal({
+          companyId: ctx.companyId,
+          terminalOf: await consoleDeviceCompany(request),
+          stationHasPin: true
+        })) === null;
   // The menu follows the acting person: on a console, the pinned operator,
   // whose claims `authorize` already read into the context.
   const actingPermissions = ctx?.permissions;
   const queues = allowedQueues(actingPermissions, companyId);
   const canAdjustInventory = holdsGate(
     actingPermissions,
-    ADJUST_INVENTORY_GATE,
+    postingGate("post-inventory-adjustment"),
     companyId
   );
 
@@ -364,7 +365,6 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     canAdjustInventory,
     company,
     companies: companies.data ?? [],
-    consoleEnabled,
     canToggleConsoleMode,
     consoleMode: consoleEnabled && consoleMode,
     // A hint for `useAutoStartTimer`; the auto-start route decides. Without
@@ -423,29 +423,25 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
 
 type ShellData = ReturnType<typeof useLoaderData<typeof loader>>;
 
-/** A console terminal refused by a child page (nobody pinned in, or no operator can act): show the PIN pad or why not, not the error page. */
+/** A console terminal refused by a child page because nobody is pinned in: show the shell and its PIN pad, not the error page. */
 export function ErrorBoundary() {
   const error = useRouteError();
   const shell = useRouteData<ShellData>(path.to.authenticatedRoot);
-  const refused = shell !== undefined && consoleRefusalOf(error) !== null;
+  const unpinned = shell !== undefined && isConsoleUnpinned(error);
   // React Router keeps a boundary's error until a navigation or a revalidate(),
   // never after a fetcher's reload. Once the shell's own data says the refusal
-  // no longer holds (someone pinned in, or console mode is off), revalidate, or
-  // the PIN pad stays up over a terminal that may already act.
-  const settled =
-    refused && (!shell.consoleMode || shell.pinnedInUser !== null);
+  // no longer holds (someone pinned in, or console mode is off), revalidate:
+  // the page loads for a terminal that may act, or the shell learns nobody is
+  // pinned in and shows the PIN pad.
+  const refusalIsStale =
+    unpinned && (!shell.consoleMode || shell.pinnedInUser !== null);
   const revalidator = useRevalidator();
   useEffect(() => {
-    if (settled && revalidator.state === "idle") void revalidator.revalidate();
-  }, [settled, revalidator]);
-  if (refused) {
-    return (
-      <AppShell
-        loaderData={{ ...shell, consoleMode: true, pinnedInUser: null }}
-        page={null}
-      />
-    );
-  }
+    if (refusalIsStale && revalidator.state === "idle") {
+      void revalidator.revalidate();
+    }
+  }, [refusalIsStale, revalidator]);
+  if (unpinned) return <AppShell loaderData={shell} page={null} />;
   return <RootErrorBoundary error={error} logoutAction={path.to.logout} />;
 }
 
@@ -742,7 +738,7 @@ function AppShell({
                       openMaterialRequestCount={openMaterialRequestCount}
                       company={company}
                       companies={companies}
-                      consoleEnabled={canToggleConsoleMode}
+                      canToggleConsoleMode={canToggleConsoleMode}
                       consoleMode={consoleMode}
                       location={location}
                       locations={locations}

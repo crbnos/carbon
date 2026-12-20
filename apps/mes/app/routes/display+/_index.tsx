@@ -29,7 +29,11 @@ export const meta: MetaFunction = () => pageMeta("Work Center Displays");
  */
 export async function loader({ context, request }: LoaderFunctionArgs) {
   // A wall board nobody pins in on: it reads only, so it keeps running unpinned.
-  const { companyId } = await authorize(request, {}, { consoleUnpinned: true });
+  const { companyId } = await authorize(
+    request,
+    {},
+    { allowUnpinnedConsole: true }
+  );
   const sessionLocationId = context.get(userContext)?.locationId;
   if (!sessionLocationId) throw notFound("Location not found");
 

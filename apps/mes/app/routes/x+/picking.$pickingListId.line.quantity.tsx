@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { combineGates, pickingPermission } from "@carbon/api/postings";
+import { pickingPermission } from "@carbon/api/postings";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
@@ -10,12 +10,13 @@ import type { ActionFunctionArgs } from "react-router";
 import { userContext } from "#/context";
 import { setPickingListLineQuantity } from "#/services/picking.service";
 import { printTravelersOnStart } from "#/services/printing.server";
+import { queueWriteGate } from "#/utils/queues";
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { client, userId, companyId } = await authorize(
     request,
-    combineGates(pickingPermission, { "mes.picking": "View" })
+    queueWriteGate("picking", pickingPermission)
   );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();

@@ -61,7 +61,7 @@ import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
 
 type UserNavProps = {
-  consoleEnabled?: boolean;
+  canToggleConsoleMode?: boolean;
   consoleMode: boolean;
   location: string;
   locations: Location[];
@@ -246,7 +246,7 @@ export function ConsoleToggleRefusalText({
 }
 
 export function UserNav({
-  consoleEnabled,
+  canToggleConsoleMode,
   consoleMode,
   pinnedInUser
 }: Omit<UserNavProps, "location" | "locations">) {
@@ -388,7 +388,7 @@ export function UserNav({
           )}
           {!isOperatorPinnedIn && (
             <>
-              {consoleEnabled && (
+              {canToggleConsoleMode && (
                 // The item itself is the toggle; the switch only shows its state.
                 // The menu closes on select: left open under the operator
                 // picker, its modal layer swallowed the picker's first tap.
