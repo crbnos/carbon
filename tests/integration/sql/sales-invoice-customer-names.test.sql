@@ -57,7 +57,7 @@ BEGIN
     jsonb_build_object('sub', user_id, 'role', 'authenticated')::text, true);
   SET LOCAL ROLE authenticated;
   -- Sales Invoices reads the customers its invoices name, for the invoice's
-  -- pickers (`readers`, .ai/specs/2026-11-30-permission-foundations.md).
+  -- pickers (its `readers`, packages/database/src/access/pages/invoicing.ts).
   ASSERT EXISTS (SELECT 1 FROM customer WHERE id = customer_a),
     'A Sales Invoices viewer reads the customers of the invoice pickers';
   ASSERT EXISTS (SELECT 1 FROM "salesInvoices"
