@@ -53,12 +53,12 @@ const LOOKUP_FAILED = "Could not check this unit. Try again.";
 /**
  * Resolves the job a scanned unit travels on: the unit's own job, or the job
  * of the nearest ancestor it was consumed into (`get_traveler_target` walks
- * the genealogy).
+ * the genealogy). A failed read is `"failed"`, never `null` (not found).
  */
 export async function getTravelerTarget(
   serviceRole: ServiceRole,
   args: { trackedEntityId: string; companyId: string }
-): Promise<TravelerTarget | null> {
+): Promise<TravelerTarget | null | "failed"> {
   const { data, error } = await serviceRole.rpc("get_traveler_target", {
     p_tracked_entity_id: args.trackedEntityId,
     p_company_id: args.companyId
@@ -68,7 +68,7 @@ export async function getTravelerTarget(
       trackedEntityId: args.trackedEntityId,
       error
     });
-    return null;
+    return "failed";
   }
   return data?.[0] ?? null;
 }
@@ -492,6 +492,8 @@ export type TravelerScanAt = {
 
 export type TravelerResolution =
   | { kind: "notFound" }
+  /** A read failed: the operator scans again; the label is not unknown. */
+  | { kind: "failed"; message: string }
   | { kind: "status"; unit: TravelerUnit }
   | {
       kind: "open";
@@ -583,14 +585,30 @@ export async function resolveTravelerScan(
             operationId: at.operationId,
             error: operation.error
           });
+          return "failed" as const;
         }
         jobLocationId = operation.data?.job?.locationId ?? null;
       }
-      return jobLocationId
-        ? getActiveJobOperationsByLocation(serviceRole, jobLocationId, [])
-        : null;
+      if (!jobLocationId) return null;
+      const operations = await getActiveJobOperationsByLocation(
+        serviceRole,
+        jobLocationId,
+        []
+      );
+      if (operations.error) {
+        log.error("Could not read the active operations of a location", {
+          companyId,
+          locationId: jobLocationId,
+          error: operations.error
+        });
+        return "failed" as const;
+      }
+      return operations;
     })()
   ]);
+  if (target === "failed" || active === "failed") {
+    return { kind: "failed", message: LOOKUP_FAILED };
+  }
   if (!target) return { kind: "notFound" };
 
   const { data: row, error: rowError } = await serviceRole
@@ -607,6 +625,7 @@ export async function resolveTravelerScan(
       trackedEntityId: target.trackedEntityId,
       error: rowError
     });
+    return { kind: "failed", message: LOOKUP_FAILED };
   }
   if (!row) return { kind: "notFound" };
   const { item, ...entity } = row;
@@ -800,6 +819,9 @@ export async function scanTraveler(
   let pickUnit = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     const resolution = await resolveTravelerScan(serviceRole, args);
+    if (resolution.kind === "failed") {
+      return { resolution: null, claimed: null, error: resolution.message };
+    }
     if (resolution.kind === "start") {
       const started = await startTravelerUnit(
         serviceRole,

@@ -7175,6 +7175,7 @@ export async function getIntercompanyTransactions(
 /**
  * The class of each account an intercompany transaction names, or the record
  * it names that is not in the group: the target company or an account.
+ * @throws RuleError for an account with no class
  */
 export async function intercompanyAccountClasses(
   db: Kysely<KyselyDatabase>,
@@ -7210,7 +7211,10 @@ export async function intercompanyAccountClasses(
   const classOf = (accountId: string) => {
     const accountClass = accounts.find((row) => row.id === accountId)?.class;
     if (!accountClass) {
-      throw new Error("An intercompany account needs an account class");
+      throw new RuleError({
+        message:
+          "An intercompany account needs an account class. Set one on the account."
+      });
     }
     return accountClass;
   };

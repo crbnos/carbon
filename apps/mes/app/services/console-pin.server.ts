@@ -130,11 +130,27 @@ export async function verifyConsolePin(
 
   // PINs are bcrypt hashes in `employeePin`, which no API role can read — the
   // check runs in the database over the server's direct connection.
-  const pinCheck = await verifyEmployeePin(getDatabaseClient(), {
-    employeeId: userId,
-    companyId,
-    pin
-  });
+  let pinCheck: Awaited<ReturnType<typeof verifyEmployeePin>>;
+  try {
+    pinCheck = await verifyEmployeePin(getDatabaseClient(), {
+      employeeId: userId,
+      companyId,
+      pin
+    });
+  } catch (error) {
+    // Not a PIN guess: give this attempt back to both budgets, so a database
+    // error never locks an operator out; earlier wrong PINs still count.
+    await Promise.all([
+      pinLockout.refund(lockoutKey),
+      terminalRatelimit.refund(terminalKey)
+    ]);
+    log.error("Failed to check a console PIN", { companyId, userId, error });
+    return {
+      ok: false,
+      error: "Could not check this PIN. Try again.",
+      status: 503
+    };
+  }
 
   if (!pinCheck.hasPin) {
     // Nothing to guess: give both attempts back.
