@@ -28,11 +28,14 @@ import { forwardRef, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { IoMdAdd, IoMdClose } from "react-icons/io";
 import { LuChevronDown, LuChevronUp } from "react-icons/lu";
-import { useField } from "../hooks";
+import { useControlField, useField } from "../hooks";
 import { useFormStateContext } from "../internal/formStateContext";
 import { useFieldArray } from "../internal/state/fieldArray";
 
-type FormArrayNumericProps = InputProps & {
+/** An entry's value and its handler come from the list, never the caller. */
+type EntryProps = Omit<InputProps, "value" | "defaultValue" | "onChange">;
+
+type FormArrayNumericProps = EntryProps & {
   name: string;
   label?: string;
   termId?: TermId;
@@ -152,7 +155,7 @@ const EntryGroup = forwardRef<
 });
 EntryGroup.displayName = "EntryGroup";
 
-type ArrayNumericInputProps = InputProps & {
+type ArrayNumericInputProps = EntryProps & {
   name: string;
   onRemove: () => void;
   /** The remove button's name: "Remove Email 2". */
@@ -168,6 +171,9 @@ const ArrayNumericInput = ({
   ...rest
 }: ArrayNumericInputProps) => {
   const { getInputProps, error } = useField(name);
+  // Adding, removing or submitting can mount the entries again, and a mounted
+  // entry starts from the form's store: a value kept only in the input is lost.
+  const [value, setValue] = useControlField<number>(name);
 
   return (
     <FormControl
@@ -180,7 +186,9 @@ const ArrayNumericInput = ({
           // @ts-expect-error
           {...getInputProps({
             id: name,
-            ...rest
+            ...rest,
+            value,
+            onChange: setValue
           })}
           isDisabled={isDisabled}
         >
