@@ -47,8 +47,8 @@ import {
   useCellSave
 } from "~/components/Setup";
 import { useCurrencyDecimals, useDrawerItem, usePermissions } from "~/hooks";
+import { leaseLineValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
-import { leaseLineValidator } from "../../purchasing.models";
 import type { Lease, LeaseLine } from "./types";
 
 type AssetRow = {

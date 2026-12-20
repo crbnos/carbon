@@ -25,8 +25,8 @@ import type { z } from "zod";
 import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
 import BadgeColor from "~/components/Form/BadgeColor";
 import { usePermissions } from "~/hooks";
+import { customerStatusValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { customerStatusValidator } from "../../sales.models";
 
 type CustomerStatusFormProps = {
   initialValues: z.infer<typeof customerStatusValidator>;

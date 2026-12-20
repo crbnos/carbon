@@ -46,14 +46,14 @@ import {
   useRouteData,
   useSettings
 } from "~/hooks";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   invoiceAutomations,
   rentalBillingCycles,
   rentalBillingTimings
-} from "../../sales.models";
-import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
+} from "~/modules/sales/sales.models";
+import { useInvoiceAutomationHint } from "~/modules/sales/ui/useInvoiceAutomationHint";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import type { RentalAgreement, RentalAgreementRouteData } from "./types";
 
 type Term =

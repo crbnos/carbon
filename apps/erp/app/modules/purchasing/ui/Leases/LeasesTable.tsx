@@ -28,9 +28,12 @@ import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { useDateFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import {
+  leaseStatuses,
+  lesseeClassifications
+} from "~/modules/purchasing/purchasing.models";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { leaseStatuses, lesseeClassifications } from "../../purchasing.models";
 import LeaseStatus from "./LeaseStatus";
 import { useLesseeClassificationLabel } from "./LesseeClassificationBadge";
 import type { Lease } from "./types";

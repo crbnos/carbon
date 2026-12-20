@@ -16,7 +16,6 @@ import { CreatableMultiSelect, Employee, MultiSelect } from "~/components/Form";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
 import FixedAssetStatus from "~/modules/accounting/ui/FixedAssets/FixedAssetStatus";
-import { path } from "~/utils/path";
 import {
   type CostTotals,
   elementWbsCodes,
@@ -26,24 +25,29 @@ import {
   rdComponentTypes,
   rdSoftwareTypes,
   rollUpCostSummary
-} from "../../projects.models";
-import type { ProjectElementPage } from "../../projects.service";
-import type { ProjectLabel, ProjectMilestone, ProjectState } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
+import type {
+  ProjectLabel,
+  ProjectMilestone,
+  ProjectState
+} from "~/modules/projects/types";
 import {
   ElementPriorityIcon,
   sortStates,
   useCreateProjectLabel,
   useElementField,
   usePriorityLabels
-} from "../Elements/ElementProperties";
-import { useElementRoutes } from "../Elements/ElementRoutes";
-import { useElementTypeLabels } from "../Elements/ElementTypeIcon";
-import { StateIcon } from "../Project/StateIcon";
+} from "~/modules/projects/ui/Elements/ElementProperties";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
+import { useElementTypeLabels } from "~/modules/projects/ui/Elements/ElementTypeIcon";
+import { StateIcon } from "~/modules/projects/ui/Project/StateIcon";
 import {
   useRdComponentTypeLabels,
   useRdSoftwareTypeLabels
-} from "../RdTax/useRdTaxLabels";
-import { useGovernmentContractingFields } from "../useGovernmentContracting";
+} from "~/modules/projects/ui/RdTax/useRdTaxLabels";
+import { useGovernmentContractingFields } from "~/modules/projects/ui/useGovernmentContracting";
+import { path } from "~/utils/path";
 import ElementEarnedValue from "./ElementEarnedValue.ee";
 import { PartLink } from "./PartLink";
 import { PlaceInServiceModal } from "./PlaceInServiceModal";

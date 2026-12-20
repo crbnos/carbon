@@ -22,7 +22,7 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { DatePicker, Hidden, Submit } from "~/components/Form";
 import { useCompanyToday, usePermissions } from "~/hooks";
-import { rentalAgreementReleaseValidator } from "../../sales.models";
+import { rentalAgreementReleaseValidator } from "~/modules/sales/sales.models";
 
 type RentalAgreementReleaseFormProps = {
   initialValues: z.infer<typeof rentalAgreementReleaseValidator>;

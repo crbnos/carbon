@@ -33,13 +33,16 @@ import {
 } from "~/components/Form";
 import { itemTypeLabel } from "~/components/Form/itemTypeLabel";
 import { usePermissions, useRouteData, useUrlParams } from "~/hooks";
+import type { jobOperationValidator } from "~/modules/production/production.models";
+import {
+  isJobLocked,
+  jobMaterialValidator
+} from "~/modules/production/production.models";
+import type { Job } from "~/modules/production/types";
 import { methodType } from "~/modules/shared/shared.models";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { jobOperationValidator } from "../../production.models";
-import { isJobLocked, jobMaterialValidator } from "../../production.models";
-import type { Job } from "../../types";
 
 type JobMaterialFormProps = {
   initialValues: z.infer<typeof jobMaterialValidator> & {

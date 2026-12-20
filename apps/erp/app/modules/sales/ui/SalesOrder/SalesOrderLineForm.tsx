@@ -87,20 +87,20 @@ import {
   useUser
 } from "~/hooks";
 import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
-import { itemType, methodType } from "~/modules/shared/shared.models";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   isSalesOrderLocked,
   salesOrderLineValidator
-} from "../../sales.models";
-import { methodTakesConfiguration } from "../../sales.utils";
+} from "~/modules/sales/sales.models";
+import { methodTakesConfiguration } from "~/modules/sales/sales.utils";
 import type {
   PriceTraceStep,
   SalesOrder,
   SalesOrderLineType
-} from "../../types";
-import { PriceTraceModal } from "../Pricing/PriceTraceModal";
+} from "~/modules/sales/types";
+import { PriceTraceModal } from "~/modules/sales/ui/Pricing/PriceTraceModal";
+import { itemType, methodType } from "~/modules/shared/shared.models";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { DeliveryDateCheckAlert } from "./DeliveryDateCheckAlert";
 
 type SalesOrderLineFormProps = {

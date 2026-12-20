@@ -7,11 +7,11 @@ import type { ComboboxProps } from "@carbon/form";
 import { Combobox, CreatableCombobox } from "@carbon/form";
 import { useLoaderQuery } from "@carbon/query";
 import { useMemo, useRef } from "react";
+import { Enumerable } from "~/components/Enumerable";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import type { getMaterialSubstancesList } from "~/modules/items/items.service";
 import { MaterialSubstanceForm } from "~/modules/items/ui/MaterialSubstances";
 import { path } from "~/utils/path";
-import { Enumerable } from "../Enumerable";
 import { useEmptyState } from "./emptyStates";
 
 type SubstanceSelectProps = Omit<ComboboxProps, "options" | "inline"> & {

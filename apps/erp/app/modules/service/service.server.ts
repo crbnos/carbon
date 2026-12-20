@@ -38,13 +38,13 @@ import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";
 import { z } from "zod";
-import * as inventoryPostings from "../inventory/inventory.service";
+import * as inventoryPostings from "~/modules/inventory/inventory.service";
 import {
   invokePosting,
   refuseKeyWithout,
   refuseUnlessOwned,
   refuseWithoutEmailDelivery
-} from "../shared/shared.service";
+} from "~/modules/shared/shared.service";
 import {
   customerAssetPatchValidator,
   customerAssetValidator,

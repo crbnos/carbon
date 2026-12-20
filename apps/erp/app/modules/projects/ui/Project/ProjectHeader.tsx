@@ -43,12 +43,12 @@ import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useOptimisticLocation, usePermissions, useRouteData } from "~/hooks";
+import type { ProjectStatus as ProjectStatusType } from "~/modules/projects/projects.models";
+import { canChangeProjectStatus } from "~/modules/projects/projects.models";
+import type { Project } from "~/modules/projects/types";
+import { PlaceInServiceModal } from "~/modules/projects/ui/Element/PlaceInServiceModal";
+import ProjectStatus from "~/modules/projects/ui/Projects/ProjectStatus";
 import { path } from "~/utils/path";
-import type { ProjectStatus as ProjectStatusType } from "../../projects.models";
-import { canChangeProjectStatus } from "../../projects.models";
-import type { Project } from "../../types";
-import { PlaceInServiceModal } from "../Element/PlaceInServiceModal";
-import ProjectStatus from "../Projects/ProjectStatus";
 import StopWorkModal from "./StopWorkModal.ee";
 
 type ProjectSwitcherOption = { id: string; identifier: string; name: string };

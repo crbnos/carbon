@@ -47,8 +47,12 @@ import {
   months,
   optionalTiptapDoc,
   toTiptapDoc
-} from "../shared/shared.models";
-import { type DiffEntry, diffFields, diffRows } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import {
+  type DiffEntry,
+  diffFields,
+  diffRows
+} from "~/modules/shared/shared.utils";
 
 type Enums = Database["public"]["Enums"];
 

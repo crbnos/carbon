@@ -38,10 +38,10 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { AttributeCategory, Person } from "~/modules/people/types";
 import { DataType } from "~/modules/shared/types";
 import type { EmployeeType } from "~/modules/users/types";
 import { path } from "~/utils/path";
-import type { AttributeCategory, Person } from "../../types";
 
 type PeopleTableProps = {
   attributeCategories: AttributeCategory[];

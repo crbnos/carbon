@@ -41,8 +41,7 @@ import { UserSelect } from "~/components/Selectors";
 import SupplierAvatar from "~/components/SupplierAvatar";
 import { usePermissions, useUser } from "~/hooks";
 import { DataType } from "~/modules/shared/types";
-import { getPrivateUrl, path } from "~/utils/path";
-import type { PublicAttributes } from "../../types";
+import type { PublicAttributes } from "~/modules/users/types";
 import {
   attributeBooleanValidator,
   attributeCustomerValidator,
@@ -52,7 +51,8 @@ import {
   attributeTextValidator,
   attributeUserValidator,
   deleteUserAttributeValueValidator
-} from "../../users.models";
+} from "~/modules/users/users.models";
+import { getPrivateUrl, path } from "~/utils/path";
 
 type UserAttributesFormProps = {
   attributeCategory?: PublicAttributes;

@@ -185,6 +185,17 @@ import {
   OperationRowDetails,
   OperationRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import {
+  jobOperationValidator,
+  jobOperationValidatorForReleasedJob,
+  procedureSyncValidator,
+  syncAssemblyToBopValidator
+} from "~/modules/production/production.models";
+import {
+  getProductionEventsPage,
+  syncAssemblyToOperationPermission
+} from "~/modules/production/production.utils";
+import type { Job, JobOperation } from "~/modules/production/types";
 import type {
   SlideAnnotation,
   SlideSize
@@ -215,17 +226,6 @@ import type { action as editJobOperationToolAction } from "~/routes/x+/job+/meth
 import type { action as newJobOperationToolAction } from "~/routes/x+/job+/methods+/operation.tool.new";
 import { useItems, usePeople, useTools } from "~/stores";
 import { getPrivateUrl, path } from "~/utils/path";
-import {
-  jobOperationValidator,
-  jobOperationValidatorForReleasedJob,
-  procedureSyncValidator,
-  syncAssemblyToBopValidator
-} from "../../production.models";
-import {
-  getProductionEventsPage,
-  syncAssemblyToOperationPermission
-} from "../../production.utils";
-import type { Job, JobOperation } from "../../types";
 import { JobOperationStatus, JobOperationTags } from "./JobOperationStatus";
 import { OperationDueDatePicker } from "./OperationDueDatePicker";
 

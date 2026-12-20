@@ -56,8 +56,6 @@ import {
 } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   type contractBillingMethods,
   contractBillingMethodsFor,
@@ -67,7 +65,9 @@ import {
   contractRevenueTypes,
   customerContractLineValidator,
   isProjectBillingMethod
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import {
   ContractLineBillingFields,
   ProjectRevenueUpgrade,

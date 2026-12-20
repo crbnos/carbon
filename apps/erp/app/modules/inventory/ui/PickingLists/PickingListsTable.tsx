@@ -29,8 +29,8 @@ import { ConfirmDelete } from "~/components/Modals";
 import { NewAction } from "~/components/New";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { pickingListStatusType } from "~/modules/inventory/inventory.models";
 import { path } from "~/utils/path";
-import { pickingListStatusType } from "../../inventory.models";
 import PickingListStatus from "./PickingListStatus";
 
 export type PickingList = {

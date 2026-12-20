@@ -42,11 +42,14 @@ import {
   useLineOrderEditMode
 } from "~/components/LineReorder";
 import { usePermissions, useRealtime, useRouteData } from "~/hooks";
+import {
+  isSalesRfqLocked,
+  salesRfqDragValidator
+} from "~/modules/sales/sales.models";
+import type { SalesRFQ, SalesRFQLine } from "~/modules/sales/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
-import { isSalesRfqLocked, salesRfqDragValidator } from "../../sales.models";
-import type { SalesRFQ, SalesRFQLine } from "../../types";
 import DeleteSalesRFQLine from "./DeleteSalesRFQLine";
 import MapExtractedLinesModal from "./MapExtractedLinesModal";
 import SalesRFQLineForm from "./SalesRFQLineForm";

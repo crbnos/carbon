@@ -84,6 +84,7 @@ import {
   IGNORED_LOCALE,
   optionalTiptapDoc
 } from "~/modules/shared/shared.models";
+import { customFieldValues } from "~/modules/shared/shared.models";
 import {
   clearShipmentTags,
   getCompanyTimeZone,
@@ -95,7 +96,6 @@ import {
 } from "~/modules/shared/shared.service";
 import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
 import type { GenericQueryFilters } from "~/utils/query";
-import { customFieldValues } from "../shared/shared.models";
 import {
   applyReceiptSerialImportValidator,
   finishPickingList,

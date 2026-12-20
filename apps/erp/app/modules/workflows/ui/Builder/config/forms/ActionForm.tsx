@@ -38,11 +38,17 @@ import {
   entityLabelKey,
   useWorkflowCatalog,
   useWorkflowLabel
-} from "../../catalog";
-import { useBuilderStore } from "../../context";
-import { ValueField } from "../../fields/ValueField";
-import { useActionBatchPlan, useAvailableVariables } from "../../useDefinition";
-import { FormStack, Section } from "../layout";
+} from "~/modules/workflows/ui/Builder/catalog";
+import {
+  FormStack,
+  Section
+} from "~/modules/workflows/ui/Builder/config/layout";
+import { useBuilderStore } from "~/modules/workflows/ui/Builder/context";
+import { ValueField } from "~/modules/workflows/ui/Builder/fields/ValueField";
+import {
+  useActionBatchPlan,
+  useAvailableVariables
+} from "~/modules/workflows/ui/Builder/useDefinition";
 import type { NodeFormProps } from "./index";
 import { StepInput } from "./StepInput";
 

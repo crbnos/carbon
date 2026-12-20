@@ -59,13 +59,13 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   itemReplenishmentSystems,
   itemTrackingTypes,
   toolValidator
-} from "../../items.models";
-import ItemStorageFields from "../Item/ItemStorageFields";
+} from "~/modules/items/items.models";
+import ItemStorageFields from "~/modules/items/ui/Item/ItemStorageFields";
+import { path } from "~/utils/path";
 
 type ToolFormProps = {
   initialValues: z.infer<typeof toolValidator> & { tags: string[] };

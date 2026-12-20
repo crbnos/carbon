@@ -26,9 +26,9 @@ import { DateTime } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { Number, Submit, TextArea } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { stockMovementCorrectionValidator } from "~/modules/inventory/inventory.models";
+import type { StockMovement } from "~/modules/inventory/types";
 import { path } from "~/utils/path";
-import { stockMovementCorrectionValidator } from "../../inventory.models";
-import type { StockMovement } from "../../types";
 
 type StockMovementCorrectionModalProps = {
   movement: StockMovement;

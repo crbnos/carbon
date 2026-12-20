@@ -63,9 +63,9 @@ import type {
   BurnPoint,
   MilestoneGroup,
   MilestoneSummary
-} from "../../projects.models";
-import type { ProjectMilestone } from "../../types";
-import { dayIndex } from "../Elements/timeline-geometry";
+} from "~/modules/projects/projects.models";
+import type { ProjectMilestone } from "~/modules/projects/types";
+import { dayIndex } from "~/modules/projects/ui/Elements/timeline-geometry";
 import { MilestoneBurnChart } from "./MilestoneBurnChart";
 import MilestoneForm from "./MilestoneForm";
 import {

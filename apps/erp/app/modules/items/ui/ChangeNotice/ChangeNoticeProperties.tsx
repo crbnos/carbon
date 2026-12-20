@@ -33,12 +33,15 @@ import { Enumerable } from "~/components/Enumerable";
 import { Combobox, CreatableCombobox } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
+import {
+  changeNoticePriority,
+  isChangeNoticeLocked
+} from "~/modules/items/items.models";
+import type { ChangeNotice } from "~/modules/items/types";
 import type { action } from "~/routes/x+/items+/change-notice+/update";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { changeNoticePriority, isChangeNoticeLocked } from "../../items.models";
-import type { ChangeNotice } from "../../types";
 import type { AffectedItemListEntry } from "./affectedItem.types";
 import ChangeNoticeReleaseMerge from "./ChangeNoticeReleaseMerge";
 import ImpactPanel, { type ChangeNoticeImpactItem } from "./ImpactPanel";

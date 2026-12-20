@@ -38,12 +38,15 @@ import {
 } from "~/components/LineReorder";
 import { usePermissions, useRouteData } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { isRfqLocked } from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchasingRFQ,
+  PurchasingRFQLine
+} from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType, MethodItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
-import { isRfqLocked } from "../../purchasing.models";
-import type { PurchasingRFQ, PurchasingRFQLine } from "../../types";
 import DeletePurchasingRFQLine from "./DeletePurchasingRFQLine";
 import PurchasingRFQLineForm from "./PurchasingRFQLineForm";
 

@@ -11,8 +11,8 @@ import { Link } from "react-router";
 import { Empty } from "~/components";
 import EmployeeAvatar from "~/components/EmployeeAvatar";
 import { useDateFormatter, usePermissions } from "~/hooks";
+import type { ProjectChangeRequestListItem } from "~/modules/projects/types";
 import { path } from "~/utils/path";
-import type { ProjectChangeRequestListItem } from "../../types";
 import ChangeRequestStatus from "./ChangeRequestStatus";
 import { NewChangeRequestModal } from "./NewChangeRequestModal";
 

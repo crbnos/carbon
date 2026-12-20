@@ -27,8 +27,8 @@ import {
   TextArea
 } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
+import { leaseTerminateValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
-import { leaseTerminateValidator } from "../../purchasing.models";
 import LeaseJournalPreview from "./LeaseJournalPreview";
 import type {
   Lease,

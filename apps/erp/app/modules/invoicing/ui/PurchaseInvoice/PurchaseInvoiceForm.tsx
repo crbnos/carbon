@@ -39,8 +39,8 @@ import {
   useSupplierApprovalRequired
 } from "~/hooks";
 import { purchaseInvoiceValidator } from "~/modules/invoicing/invoicing.models";
+import { isPurchaseInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
-import { isPurchaseInvoiceLocked } from "../../invoicing.models";
 import { usePurchaseInvoiceAutoFill } from "./usePurchaseInvoiceAutoFill";
 
 type PurchaseInvoiceFormValues = z.infer<typeof purchaseInvoiceValidator>;

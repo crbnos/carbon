@@ -47,9 +47,9 @@ import {
   usePermissions,
   useQuantityFormatter
 } from "~/hooks";
+import { demandProjectionValidator } from "~/modules/production/production.models";
 import { planningWeekNumber } from "~/modules/production/ui/Planning/planning-week-number";
 import { path } from "~/utils/path";
-import { demandProjectionValidator } from "../../production.models";
 
 type LoaderData = {
   periods?: Array<{ id: string; name?: string; startDate: string }>;

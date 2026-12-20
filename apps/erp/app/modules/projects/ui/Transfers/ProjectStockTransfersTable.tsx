@@ -31,13 +31,13 @@ import {
 import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { usePermissions, useUrlParams } from "~/hooks";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import {
   projectStockTransferStatuses,
   projectStockTransferTypes
-} from "../../projects.models";
-import type { ProjectStockTransfer } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ProjectStockTransfer } from "~/modules/projects/types";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import ProjectStockTransferStatus from "./ProjectStockTransferStatus";
 import { StockOwner } from "./StockOwner";
 import { useStockTransferTypeLabels } from "./useStockTransferTypeLabels";

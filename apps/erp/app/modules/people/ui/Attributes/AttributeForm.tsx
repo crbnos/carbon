@@ -27,9 +27,9 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { attributeValidator } from "~/modules/people/people.models";
 import { DataType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { attributeValidator } from "../../people.models";
 
 type AttributeFormProps = {
   initialValues: z.infer<typeof attributeValidator>;

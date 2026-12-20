@@ -133,6 +133,8 @@ import {
   OperationRowDetails,
   OperationRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import { quoteOperationValidator } from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import {
   methodOperationOrders,
   operationParameterValidator,
@@ -156,8 +158,6 @@ import type { action as editQuoteOperationToolAction } from "~/routes/x+/quote+/
 import type { action as newQuoteOperationToolAction } from "~/routes/x+/quote+/methods+/operation.tool.new";
 import { useTools } from "~/stores";
 import { path } from "~/utils/path";
-import { quoteOperationValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 export type Operation = z.infer<typeof quoteOperationValidator> & {
   workInstruction: JSONContent | null;

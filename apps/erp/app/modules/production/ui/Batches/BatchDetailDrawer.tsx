@@ -69,15 +69,15 @@ import {
 import { useWorkCenters } from "~/components/Form/WorkCenter";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
+import type {
+  JobOperationBatchDetail,
+  JobOperationBatchEvent
+} from "~/modules/production/types";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import type { action as batchingAction } from "~/routes/x+/priority+/batching.update";
 import { useCustomers, useItems } from "~/stores";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import type {
-  JobOperationBatchDetail,
-  JobOperationBatchEvent
-} from "../../types";
-import JobStatus from "../Jobs/JobStatus";
 import { batchPlanBreakdown } from "./batch-builder-logic";
 import { BatchStatus } from "./BatchesTable";
 import { BatchReleaseModal } from "./BatchReleaseModal";

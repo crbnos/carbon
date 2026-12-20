@@ -27,8 +27,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { useSubstance } from "~/components/Form/Substance";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { MaterialGrade } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { MaterialGrade } from "../../types";
 
 type MaterialGradesTableProps = {
   data: MaterialGrade[];

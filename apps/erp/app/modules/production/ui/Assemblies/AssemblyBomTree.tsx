@@ -66,17 +66,17 @@ import { useFetcher, useParams } from "react-router";
 import { Empty } from "~/components";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import type { action as matchBomAction } from "~/routes/x+/assembly+/$id.component-mappings.auto";
-import type { action as mapComponentAction } from "~/routes/x+/assembly+/$id.component-mappings.new";
-import type { action as reassignAction } from "~/routes/x+/assembly+/$id.steps.components.reassign";
-import { path } from "~/utils/path";
-import type { FlattenedBomMaterial } from "../../production.service";
-import { toViewerStep } from "../../production.utils";
+import type { FlattenedBomMaterial } from "~/modules/production/production.service";
+import { toViewerStep } from "~/modules/production/production.utils";
 import type {
   AssemblyComponentMapping,
   AssemblyInstructionStepRow,
   AssemblyUnit
-} from "../../types";
+} from "~/modules/production/types";
+import type { action as matchBomAction } from "~/routes/x+/assembly+/$id.component-mappings.auto";
+import type { action as mapComponentAction } from "~/routes/x+/assembly+/$id.component-mappings.new";
+import type { action as reassignAction } from "~/routes/x+/assembly+/$id.steps.components.reassign";
+import { path } from "~/utils/path";
 import { ComponentColorSwatch } from "./AssemblyStepBom";
 
 type SortMode = "count" | "alpha";

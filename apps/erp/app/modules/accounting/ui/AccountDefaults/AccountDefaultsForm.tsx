@@ -20,9 +20,9 @@ import { useCallback, useMemo, useState } from "react";
 import { LuDownload } from "react-icons/lu";
 import { Combobox, Hidden, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { defaultAccountValidator } from "~/modules/accounting/accounting.models";
+import type { AccountListItem } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import { defaultAccountValidator } from "../../accounting.models";
-import type { AccountListItem } from "../../types";
 
 const formValidator = defaultAccountValidator.extend({
   salesShippingRevenueAccount:

@@ -14,8 +14,8 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { GaugeType } from "~/modules/quality/types";
 import { path } from "~/utils/path";
-import type { GaugeType } from "../../types";
 
 type GaugeTypesTableProps = {
   data: GaugeType[];

@@ -34,8 +34,8 @@ import {
   TextArea
 } from "~/components/Form";
 import { useCompanyToday, useCurrencyFormatter, usePermissions } from "~/hooks";
+import { customerContractCancelValidator } from "~/modules/sales/sales.models";
 import type { ContractCancellationPreview } from "~/modules/sales/sales.service";
-import { customerContractCancelValidator } from "../../sales.models";
 import { toContractTerms } from "./contractTerms";
 import type { Contract } from "./types";
 

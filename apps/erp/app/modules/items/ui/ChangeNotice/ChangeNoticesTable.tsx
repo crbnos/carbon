@@ -42,16 +42,16 @@ import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useRealtime } from "~/hooks/useRealtime";
-import { useItems } from "~/stores/items";
-import { usePeople } from "~/stores/people";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   type ChangeNoticeChangeType,
   changeNoticePriority,
   changeNoticeStatus
-} from "../../items.models";
-import type { ChangeNoticeListItem } from "../../types";
+} from "~/modules/items/items.models";
+import type { ChangeNoticeListItem } from "~/modules/items/types";
+import { useItems } from "~/stores/items";
+import { usePeople } from "~/stores/people";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import ChangeNoticePriority from "./ChangeNoticePriority";
 import ChangeNoticeStatus from "./ChangeNoticeStatus";
 import ChangeTypeBadge from "./ChangeTypeBadge";

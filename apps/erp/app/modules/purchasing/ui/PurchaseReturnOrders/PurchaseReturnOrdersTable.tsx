@@ -35,9 +35,9 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { purchaseReturnOrderStatusType } from "~/modules/purchasing/purchasing.models";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { purchaseReturnOrderStatusType } from "../../purchasing.models";
 import PurchaseReturnOrderStatus from "./PurchaseReturnOrderStatus";
 import type { PurchaseReturnOrderListItem } from "./types";
 

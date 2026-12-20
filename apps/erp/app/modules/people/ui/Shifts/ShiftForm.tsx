@@ -30,8 +30,8 @@ import {
   TimePicker
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { shiftValidator } from "~/modules/people/people.models";
 import { path } from "~/utils/path";
-import { shiftValidator } from "../../people.models";
 
 type ShiftFormProps = {
   initialValues: z.infer<typeof shiftValidator>;

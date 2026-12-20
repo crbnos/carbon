@@ -149,6 +149,7 @@ import {
   CONTRACT_READ_GATE,
   withContractRead
 } from "~/modules/sales/sales.models";
+import { toTiptapDoc } from "~/modules/shared/shared.models";
 import {
   allocateJournalLineIds,
   assertCompanyRecords,
@@ -174,7 +175,6 @@ import {
   setGenericQueryFilters
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
-import { toTiptapDoc } from "../shared/shared.models";
 import {
   applyChangeRequestItems,
   apportionedBaseRefusal,

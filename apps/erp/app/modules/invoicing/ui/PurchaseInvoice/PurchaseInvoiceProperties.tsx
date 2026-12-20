@@ -43,12 +43,12 @@ import {
   useSupplierApprovalRequired,
   useUser
 } from "~/hooks";
+import { isPurchaseInvoiceLocked } from "~/modules/invoicing/invoicing.models";
+import type { PurchaseInvoice } from "~/modules/invoicing/types";
 import type { action as exchangeRateAction } from "~/routes/x+/purchase-invoice+/$invoiceId.exchange-rate";
 import type { action } from "~/routes/x+/purchase-invoice+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isPurchaseInvoiceLocked } from "../../invoicing.models";
-import type { PurchaseInvoice } from "../../types";
 
 const PurchaseInvoiceProperties = () => {
   const { t } = useLingui();

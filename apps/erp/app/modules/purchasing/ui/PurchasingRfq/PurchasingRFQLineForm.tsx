@@ -48,14 +48,17 @@ import {
 import { usePermissions, useRouteData, useUser } from "~/hooks";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import { itemType as itemTypes } from "~/modules/shared/shared.models";
-import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
 import {
   isRfqLocked,
   purchasingRfqLineValidator
-} from "../../purchasing.models";
-import type { PurchasingRFQ, PurchasingRFQLine } from "../../types";
+} from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchasingRFQ,
+  PurchasingRFQLine
+} from "~/modules/purchasing/types";
+import { itemType as itemTypes } from "~/modules/shared/shared.models";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import DeletePurchasingRFQLine from "./DeletePurchasingRFQLine";
 
 type PurchasingRFQLineFormProps = {

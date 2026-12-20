@@ -5,7 +5,7 @@
 import { Permissions } from "@carbon/database/access";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { procedureStepType } from "../shared/shared.models";
+import { procedureStepType } from "~/modules/shared/shared.models";
 import {
   requiredActionIdList,
   inspectionLevels,

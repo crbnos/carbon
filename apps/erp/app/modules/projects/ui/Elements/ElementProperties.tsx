@@ -57,24 +57,28 @@ import {
   useQuantityFormatter,
   useUser
 } from "~/hooks";
-import { getPriorityIcon } from "~/modules/quality/ui/Issue/IssueIcons";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import type {
   ProjectElementEditableField,
   ProjectElementPriority,
   ProjectStateGroup
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import {
   projectElementPriorities,
   projectStateGroups
-} from "../../projects.models";
-import type { ProjectLabel, ProjectMilestone, ProjectState } from "../../types";
+} from "~/modules/projects/projects.models";
+import type {
+  ProjectLabel,
+  ProjectMilestone,
+  ProjectState
+} from "~/modules/projects/types";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { StateIcon } from "../Project/StateIcon";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { StateIcon } from "~/modules/projects/ui/Project/StateIcon";
+import { getPriorityIcon } from "~/modules/quality/ui/Issue/IssueIcons";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import { useElementRoutes } from "./ElementRoutes";
 
 // --- Saving one field ---------------------------------------------------------

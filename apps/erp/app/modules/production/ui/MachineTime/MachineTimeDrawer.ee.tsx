@@ -35,9 +35,9 @@ import {
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { FieldEmptyState } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import type { getUnattributedMachineTime } from "~/modules/production/production.service";
 import { MACHINE_TIME_REVIEW_SHORTCUTS } from "~/shortcuts";
 import { path } from "~/utils/path";
-import type { getUnattributedMachineTime } from "../../production.service";
 import type { MachineTimeSuggestion } from "./machine-time-suggestions.ee";
 import {
   MachineTimeInstant,

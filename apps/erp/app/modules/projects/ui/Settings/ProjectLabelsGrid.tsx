@@ -26,9 +26,9 @@ import {
 import Grid from "~/components/Grid";
 import { useCellSave } from "~/components/Setup";
 import { usePermissions } from "~/hooks";
+import { projectLabelDefaultColor } from "~/modules/projects/projects.models";
+import type { ProjectLabel } from "~/modules/projects/types";
 import { path } from "~/utils/path";
-import { projectLabelDefaultColor } from "../../projects.models";
-import type { ProjectLabel } from "../../types";
 import { ColorCell, nextName } from "./ColorCell";
 
 /**

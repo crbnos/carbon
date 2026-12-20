@@ -23,17 +23,17 @@ import {
   allMatchingRequest
 } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import AccessGrid from "~/modules/users/ui/components/AccessGrid.ee";
+import {
+  AllMatchingUsersNote,
+  type BulkUserActionFetcher
+} from "~/modules/users/ui/components/AllMatchingUsers";
 import {
   bulkPermissionsAllMatchingValidator,
   bulkPermissionsGate,
   bulkPermissionsValidator
 } from "~/modules/users/users.models";
 import { path } from "~/utils/path";
-import AccessGrid from "../components/AccessGrid.ee";
-import {
-  AllMatchingUsersNote,
-  type BulkUserActionFetcher
-} from "../components/AllMatchingUsers";
 
 type BulkEditPermissionsProps = {
   userIds: string[];

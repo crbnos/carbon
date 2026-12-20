@@ -31,13 +31,16 @@ import {
   usePermissions,
   useUrlParams
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   taxCalculationTypes,
   taxReportingCategories
-} from "../../accounting.models";
-import type { getTaxCodes } from "../../accounting.service";
-import { taxCodeRate, toTaxCodeInput } from "../../accounting.utils";
+} from "~/modules/accounting/accounting.models";
+import type { getTaxCodes } from "~/modules/accounting/accounting.service";
+import {
+  taxCodeRate,
+  toTaxCodeInput
+} from "~/modules/accounting/accounting.utils";
+import { path } from "~/utils/path";
 
 type TaxCode = NonNullable<
   Awaited<ReturnType<typeof getTaxCodes>>["data"]

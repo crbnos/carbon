@@ -25,9 +25,12 @@ import { Hyperlink, New, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type { IssueWorkflow } from "~/modules/quality/types";
+import {
+  getPriorityIcon,
+  getSourceIcon
+} from "~/modules/quality/ui/Issue/IssueIcons";
 import { path } from "~/utils/path";
-import type { IssueWorkflow } from "../../types";
-import { getPriorityIcon, getSourceIcon } from "../Issue/IssueIcons";
 
 type IssueWorkflowsTableProps = {
   data: IssueWorkflow[];

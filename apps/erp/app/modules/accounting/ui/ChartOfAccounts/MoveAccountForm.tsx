@@ -21,8 +21,8 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Combobox, Hidden, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { moveAccountValidator } from "~/modules/accounting/accounting.models";
 import { path } from "~/utils/path";
-import { moveAccountValidator } from "../../accounting.models";
 
 type MoveAccountFormProps = {
   accountId: string;

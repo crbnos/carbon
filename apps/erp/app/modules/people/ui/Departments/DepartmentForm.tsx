@@ -29,8 +29,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { departmentValidator } from "~/modules/people/people.models";
 import { path } from "~/utils/path";
-import { departmentValidator } from "../../people.models";
 
 type DepartmentFormProps = {
   initialValues: z.infer<typeof departmentValidator>;

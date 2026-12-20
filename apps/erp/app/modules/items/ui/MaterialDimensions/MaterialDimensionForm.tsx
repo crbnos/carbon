@@ -24,8 +24,8 @@ import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import Shape from "~/components/Form/Shape";
 import { usePermissions } from "~/hooks";
+import { materialDimensionValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { materialDimensionValidator } from "../../items.models";
 
 type MaterialDimensionFormProps = {
   initialValues: z.infer<typeof materialDimensionValidator>;

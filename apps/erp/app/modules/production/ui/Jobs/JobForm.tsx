@@ -63,16 +63,16 @@ import type {
   ConfigurationParameter,
   ConfigurationParameterGroup
 } from "~/modules/items/types";
-import type { ItemType, MethodItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
-import type { jobStatus } from "../../production.models";
+import type { jobStatus } from "~/modules/production/production.models";
 import {
   bulkJobValidator,
   deadlineRequiresDueDate,
   deadlineTypes,
   isJobLocked,
   jobValidator
-} from "../../production.models";
+} from "~/modules/production/production.models";
+import type { ItemType, MethodItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import { getDeadlineIcon } from "./Deadline";
 
 type JobFormValues = z.infer<typeof jobValidator> & {

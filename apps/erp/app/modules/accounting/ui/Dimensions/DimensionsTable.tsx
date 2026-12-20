@@ -19,9 +19,9 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { dimensionEntityTypes } from "~/modules/accounting/accounting.models";
+import type { Dimension } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import { dimensionEntityTypes } from "../../accounting.models";
-import type { Dimension } from "../../types";
 import { dimensionEntityTypeLabels } from "./entityTypeLabels";
 
 type DimensionsTableProps = {

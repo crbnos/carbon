@@ -319,6 +319,7 @@ import {
   getSalesOrderLines
 } from "~/modules/sales/sales.service";
 import { getCompany, withLogoUrls } from "~/modules/settings/settings.service";
+import type { CustomFieldsTableType } from "~/modules/settings/types";
 import { getUser, getUserDefaults } from "~/modules/users/users.service";
 import { path } from "~/utils/path";
 import {
@@ -328,7 +329,6 @@ import {
   type Paging,
   setGenericQueryFilters
 } from "~/utils/query";
-import type { CustomFieldsTableType } from "../settings/types";
 import {
   type assignableTables,
   methodItemType,

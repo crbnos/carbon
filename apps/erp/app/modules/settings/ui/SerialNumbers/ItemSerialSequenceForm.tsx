@@ -43,8 +43,8 @@ import {
   type SerialNumberTiming,
   serialNumberTimings
 } from "~/modules/settings/settings.models";
+import { SequenceTokenHelp } from "~/modules/settings/ui/Sequences/SequenceTokens";
 import { path } from "~/utils/path";
-import { SequenceTokenHelp } from "../Sequences/SequenceTokens";
 import { useSerialNumberTimingLabels } from "./useSerialNumberTimingLabels";
 
 type ItemSerialSequenceFormProps = {

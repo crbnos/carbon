@@ -50,6 +50,7 @@ import {
   useUser
 } from "~/hooks";
 import { isInvoicePayable } from "~/modules/invoicing/invoicing.models";
+import { isPurchaseInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import type {
   PurchaseInvoice,
   PurchaseInvoiceLine
@@ -59,7 +60,6 @@ import { getPayInvoiceHref } from "~/modules/invoicing/ui/Payment/PaymentForm";
 import { useItems } from "~/stores";
 import { useSuppliers } from "~/stores/suppliers";
 import { path } from "~/utils/path";
-import { isPurchaseInvoiceLocked } from "../../invoicing.models";
 import PurchaseInvoicePostingDateModal from "./PurchaseInvoicePostingDateModal";
 import PurchaseInvoicePostModal from "./PurchaseInvoicePostModal";
 import PurchaseInvoicePostToLedgerModal from "./PurchaseInvoicePostToLedgerModal";

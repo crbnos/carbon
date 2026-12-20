@@ -36,10 +36,6 @@ import {
 } from "~/components";
 import { Location, Procedure, WorkCenter } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
-import type { action as eventsAction } from "~/routes/x+/maintenance+/$dispatchId.events";
-import type { action as updateAction } from "~/routes/x+/maintenance+/update";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   isMaintenanceDispatchLocked,
   maintenanceDispatchEventValidator,
@@ -47,11 +43,15 @@ import {
   maintenanceSeverity,
   maintenanceSource,
   oeeImpact
-} from "../../resources.models";
+} from "~/modules/resources/resources.models";
 import type {
   MaintenanceDispatchDetail,
   MaintenanceDispatchEvent
-} from "../../types";
+} from "~/modules/resources/types";
+import type { action as eventsAction } from "~/routes/x+/maintenance+/$dispatchId.events";
+import type { action as updateAction } from "~/routes/x+/maintenance+/update";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import MaintenanceOeeImpact from "./MaintenanceOeeImpact";
 import MaintenancePriority from "./MaintenancePriority";
 import MaintenanceSeverity from "./MaintenanceSeverity";

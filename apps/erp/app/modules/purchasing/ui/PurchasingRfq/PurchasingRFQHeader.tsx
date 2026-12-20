@@ -43,13 +43,16 @@ import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   finalizePurchasingRfqAndNotifyPermission,
   isRfqLocked
-} from "../../purchasing.models";
-import type { PurchasingRFQ, PurchasingRFQLine } from "../../types";
-import { SupplierQuoteCompareDrawer } from "../SupplierQuote";
+} from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchasingRFQ,
+  PurchasingRFQLine
+} from "~/modules/purchasing/types";
+import { SupplierQuoteCompareDrawer } from "~/modules/purchasing/ui/SupplierQuote";
+import { path } from "~/utils/path";
 import FinalizeRFQModal from "./FinalizeRFQModal";
 import PurchasingRFQStatus from "./PurchasingRFQStatus";
 

@@ -34,13 +34,13 @@ import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type fixedAssetStatuses,
   visibleFixedAssetStatuses
-} from "../../accounting.models";
-import { fixedAssetInServiceDate } from "../../accounting.utils";
-import type { FixedAssetListItem } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import { fixedAssetInServiceDate } from "~/modules/accounting/accounting.utils";
+import type { FixedAssetListItem } from "~/modules/accounting/types";
+import { path } from "~/utils/path";
 import FixedAssetStatus from "./FixedAssetStatus";
 
 type FixedAssetsTableProps = {

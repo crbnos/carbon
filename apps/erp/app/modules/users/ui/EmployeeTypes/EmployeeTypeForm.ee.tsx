@@ -24,12 +24,12 @@ import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import { Confirm } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
+import AccessGrid from "~/modules/users/ui/components/AccessGrid.ee";
 import {
   bulkPermissionsGate,
   employeeTypeValidator
 } from "~/modules/users/users.models";
 import { path } from "~/utils/path";
-import AccessGrid from "../components/AccessGrid.ee";
 import AccessHolders from "./AccessHolders.ee";
 
 type EmployeeTypeFormProps = {

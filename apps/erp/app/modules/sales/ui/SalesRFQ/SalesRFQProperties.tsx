@@ -32,11 +32,11 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isSalesRfqLocked } from "~/modules/sales/sales.models";
+import type { SalesRFQ } from "~/modules/sales/types";
 import type { action } from "~/routes/x+/items+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isSalesRfqLocked } from "../../sales.models";
-import type { SalesRFQ } from "../../types";
 
 const SalesRFQProperties = () => {
   const { t } = useLingui();

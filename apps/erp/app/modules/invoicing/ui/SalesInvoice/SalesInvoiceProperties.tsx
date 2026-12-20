@@ -38,12 +38,12 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
+import type { SalesInvoice } from "~/modules/invoicing/types";
 import type { action as exchangeRateAction } from "~/routes/x+/sales-invoice+/$invoiceId.exchange-rate";
 import type { action } from "~/routes/x+/sales-invoice+/update";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isSalesInvoiceLocked } from "../../invoicing.models";
-import type { SalesInvoice } from "../../types";
 
 const SalesInvoiceProperties = () => {
   const { t } = useLingui();

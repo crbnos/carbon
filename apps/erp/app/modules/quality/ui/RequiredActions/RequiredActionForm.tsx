@@ -30,8 +30,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { requiredActionValidator } from "~/modules/quality/quality.models";
 import { path } from "~/utils/path";
-import { requiredActionValidator } from "../../quality.models";
 
 type RequiredActionFormProps = {
   initialValues: z.infer<typeof requiredActionValidator>;

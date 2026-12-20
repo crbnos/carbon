@@ -47,6 +47,10 @@ import {
   useUser
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
+import type {
+  PurchaseInvoice,
+  PurchaseInvoiceLine
+} from "~/modules/invoicing/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type { Supplier } from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
@@ -54,7 +58,6 @@ import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { PurchaseInvoice, PurchaseInvoiceLine } from "../../types";
 import DeletePurchaseInvoiceLine from "./DeletePurchaseInvoiceLine";
 import MapExtractedInvoiceLinesModal from "./MapExtractedInvoiceLinesModal";
 import PurchaseInvoiceLineForm from "./PurchaseInvoiceLineForm";

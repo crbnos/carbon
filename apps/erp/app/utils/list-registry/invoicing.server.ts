@@ -19,7 +19,7 @@ import {
   REIMBURSEMENTS_PAGING,
   SALES_INVOICES_PAGING
 } from "~/modules/invoicing/invoicing.service";
-import type { Filter } from "../query";
+import type { Filter } from "~/utils/query";
 import type { ListDefinition, ListRowsContext } from "./index.server";
 import { searchList } from "./index.server";
 

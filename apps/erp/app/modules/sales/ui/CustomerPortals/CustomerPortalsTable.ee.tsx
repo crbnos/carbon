@@ -26,11 +26,11 @@ import { useNavigate } from "react-router";
 import { CustomerAvatar, DateTime, Hyperlink, New, Table } from "~/components";
 import type { InfiniteOptions } from "~/components/Table";
 import { useCompanyTimeZone, usePermissions, useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   customerPortalExpired,
   customerPortalExpiryDate
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 
 type CustomerPortal = Database["public"]["Tables"]["externalLink"]["Row"];
 

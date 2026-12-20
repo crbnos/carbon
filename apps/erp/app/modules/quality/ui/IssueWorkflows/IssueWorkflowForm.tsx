@@ -24,15 +24,15 @@ import { LuGripVertical, LuX } from "react-icons/lu";
 import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import { useImageUpload, usePermissions } from "~/hooks";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   issueWorkflowValidator,
   nonConformanceApprovalRequirement,
   nonConformancePriority,
   nonConformanceSource
-} from "../../quality.models";
-import { getPriorityIcon } from "../Issue/IssueIcons";
+} from "~/modules/quality/quality.models";
+import { getPriorityIcon } from "~/modules/quality/ui/Issue/IssueIcons";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 
 type IssueWorkflowFormProps = {
   initialValues: z.infer<typeof issueWorkflowValidator>;

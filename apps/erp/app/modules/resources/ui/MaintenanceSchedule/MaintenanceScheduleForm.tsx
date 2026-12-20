@@ -45,12 +45,12 @@ import {
   WorkCenter
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   maintenanceDispatchPriority,
   maintenanceFrequency,
   maintenanceScheduleValidator
-} from "../../resources.models";
+} from "~/modules/resources/resources.models";
+import { path } from "~/utils/path";
 
 function getPriorityIcon(
   priority: (typeof maintenanceDispatchPriority)[number]

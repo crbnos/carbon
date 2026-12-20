@@ -22,11 +22,11 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { DatePicker, Hidden, Number, Select, Submit } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   leasePaymentTypes,
   leasePaymentValidator
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
+import { path } from "~/utils/path";
 import { useLeasePaymentTypeLabel } from "./useLeaseLabels";
 
 type LeasePaymentFormProps = {

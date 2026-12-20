@@ -20,8 +20,8 @@ import { Boolean, EmojiPicker, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 
 import { Permissions } from "@carbon/database/access";
+import { attributeCategoryValidator } from "~/modules/people/people.models";
 import { path } from "~/utils/path";
-import { attributeCategoryValidator } from "../../people.models";
 
 type AttributeCategoryFormProps = {
   initialValues: z.infer<typeof attributeCategoryValidator>;

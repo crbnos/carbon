@@ -27,8 +27,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { useShape } from "~/components/Form/Shape";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { MaterialDimension } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { MaterialDimension } from "../../types";
 
 type MaterialDimensionsTableProps = {
   data: MaterialDimension[];

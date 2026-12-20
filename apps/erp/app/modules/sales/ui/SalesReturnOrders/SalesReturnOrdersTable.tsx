@@ -36,9 +36,9 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { salesReturnOrderStatusType } from "~/modules/sales/sales.models";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { salesReturnOrderStatusType } from "../../sales.models";
 import SalesReturnOrderStatus from "./SalesReturnOrderStatus";
 import type { SalesReturnOrderListItem } from "./types";
 

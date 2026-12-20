@@ -20,8 +20,8 @@ import { usePermissions } from "~/hooks";
 import {
   isWarehouseTransferLocked,
   warehouseTransferValidator
-} from "../../inventory.models";
-import type { WarehouseTransfer } from "../../types";
+} from "~/modules/inventory/inventory.models";
+import type { WarehouseTransfer } from "~/modules/inventory/types";
 
 type WarehouseTransferFormProps = {
   initialValues: z.infer<typeof warehouseTransferValidator>;

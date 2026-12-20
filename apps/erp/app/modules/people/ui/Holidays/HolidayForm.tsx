@@ -26,8 +26,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { holidayValidator } from "~/modules/people/people.models";
 import { path } from "~/utils/path";
-import { holidayValidator } from "../../people.models";
 
 type HolidayFormProps = {
   initialValues: z.infer<typeof holidayValidator>;

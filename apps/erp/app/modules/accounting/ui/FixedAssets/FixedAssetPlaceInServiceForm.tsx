@@ -21,7 +21,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { DatePicker, Submit } from "~/components/Form";
 import { useCompanyToday, usePermissions } from "~/hooks";
-import { fixedAssetPlaceInServiceValidator } from "../../accounting.models";
+import { fixedAssetPlaceInServiceValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetPlaceInServiceFormProps = {
   /** The asset's acquisition date: the earliest day it can go into service. */

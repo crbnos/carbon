@@ -80,16 +80,16 @@ import {
   useUser
 } from "~/hooks";
 import { salesInvoiceLineValidator } from "~/modules/invoicing/invoicing.models";
+import {
+  isItemlessServiceLine,
+  isSalesInvoiceLocked
+} from "~/modules/invoicing/invoicing.models";
 import type { SalesInvoice } from "~/modules/invoicing/types";
+import { ChangeInvoiceLineAccount } from "~/modules/invoicing/ui/InvoiceLineAccount/ChangeInvoiceLineAccount";
 import { itemType, methodType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import {
-  isItemlessServiceLine,
-  isSalesInvoiceLocked
-} from "../../invoicing.models";
-import { ChangeInvoiceLineAccount } from "../InvoiceLineAccount/ChangeInvoiceLineAccount";
 import ContractInvoiceLineSource from "./ContractInvoiceLineSource";
 import RentalInvoiceLineSummary from "./RentalInvoiceLineSummary";
 

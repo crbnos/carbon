@@ -52,15 +52,15 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import type { MethodItemType } from "~/modules/shared/types";
-import { useItems } from "~/stores/items";
-import { path } from "~/utils/path";
 import type {
   ServiceJobDetail,
   ServiceJobEstimateLine,
   ServiceJobItem,
   ServiceJobTime
-} from "../../types";
+} from "~/modules/service/types";
+import type { MethodItemType } from "~/modules/shared/types";
+import { useItems } from "~/stores/items";
+import { path } from "~/utils/path";
 import { ServiceJobAddPartModal } from "./ServiceJobAddPartModal";
 
 export type ServiceJobExplorerChild =

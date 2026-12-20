@@ -25,10 +25,10 @@ import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { useDateFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { rentalAgreementStatuses } from "~/modules/sales/sales.models";
+import { canDeleteRentalAgreement } from "~/modules/sales/sales.utils";
 import { useCustomers } from "~/stores";
 import { path } from "~/utils/path";
-import { rentalAgreementStatuses } from "../../sales.models";
-import { canDeleteRentalAgreement } from "../../sales.utils";
 import RentalStatus from "./RentalStatus";
 import type { RentalAgreementListItem } from "./types";
 

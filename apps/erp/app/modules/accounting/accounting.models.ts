@@ -9,11 +9,11 @@ import { Permissions } from "@carbon/database/access";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { months } from "~/modules/shared/shared.models";
 import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
-} from "../inventory/inventory.models";
+} from "~/modules/inventory/inventory.models";
+import { months } from "~/modules/shared/shared.models";
 
 export const macrsPropertyClasses = [
   "3",

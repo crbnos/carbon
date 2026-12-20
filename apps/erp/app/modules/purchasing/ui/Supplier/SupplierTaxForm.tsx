@@ -34,8 +34,8 @@ import {
   TaxCode
 } from "~/components/Form";
 import { usePermissions, useUser } from "~/hooks";
+import { supplierTaxValidator } from "~/modules/purchasing/purchasing.models";
 import { taxExemptionReasons } from "~/modules/shared/shared.models";
-import { supplierTaxValidator } from "../../purchasing.models";
 
 type SupplierTaxFormProps = {
   initialValues: z.infer<typeof supplierTaxValidator> & {

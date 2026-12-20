@@ -40,13 +40,13 @@ import { NewAction } from "~/components/New";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
-import { useCustomers, usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import {
   shipmentSourceDocumentType,
   shipmentStatusType
-} from "../../inventory.models";
-import type { Shipment } from "../../types";
+} from "~/modules/inventory/inventory.models";
+import type { Shipment } from "~/modules/inventory/types";
+import { useCustomers, usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import ShipmentStatus from "./ShipmentStatus";
 
 function NewShipment() {

@@ -22,7 +22,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { DatePicker, Number, Submit } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { fixedAssetRegisterValidator } from "../../accounting.models";
+import { fixedAssetRegisterValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetRegisterFormProps = {
   open?: boolean;

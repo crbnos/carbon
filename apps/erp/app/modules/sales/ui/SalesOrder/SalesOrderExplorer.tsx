@@ -69,19 +69,19 @@ import {
   useUser
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { isSalesOrderLocked } from "~/modules/sales/sales.models";
+import type {
+  Customer,
+  SalesOrder,
+  SalesOrderLine,
+  SalesOrderRelatedItems
+} from "~/modules/sales/types";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores/items";
 import { usePeople } from "~/stores/people";
 import { path } from "~/utils/path";
-import { isSalesOrderLocked } from "../../sales.models";
-import type {
-  Customer,
-  SalesOrder,
-  SalesOrderLine,
-  SalesOrderRelatedItems
-} from "../../types";
 import DeleteSalesOrderLine from "./DeleteSalesOrderLine";
 import SalesOrderLineForm from "./SalesOrderLineForm";
 

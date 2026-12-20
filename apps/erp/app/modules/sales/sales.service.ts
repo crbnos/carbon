@@ -232,12 +232,33 @@ import { render } from "react-email";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
+  getCurrencyByCode,
+  getExchangeRate,
+  getTaxCodeInputs,
+  resolveLineTaxes
+} from "~/modules/accounting/accounting.service";
+import {
+  applyLineTaxDecision,
+  chargedRateOr,
+  decideWrittenLineTax,
+  documentLineTax,
+  hasNoRateInForce,
+  itemTaxDecision,
+  type LineTax,
+  type LineTaxDecision,
+  noRateInForceMessage,
+  partyLineTax
+} from "~/modules/accounting/accounting.utils";
+import {
   createDocumentUploadUrl,
   upsertDocument
 } from "~/modules/documents/documents.service";
+import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import { getItemFlags, upsertPart } from "~/modules/items/items.service";
 import { getSupplierPriceBreaksForItems } from "~/modules/items/items.utils";
 import { getEmployeeJob } from "~/modules/people/people.service";
+import { ACTIVE_JOB_STATUSES } from "~/modules/production/production.models";
+import * as productionPostings from "~/modules/production/production.service";
 import { generateTimeAndMaterialsItems } from "~/modules/projects/projects.service";
 import {
   copyDocumentEdit,
@@ -245,6 +266,12 @@ import {
   getCompanySettings
 } from "~/modules/settings/settings.service";
 import { itemType as sellableItemTypes } from "~/modules/shared/shared.models";
+import type {
+  operationParameterValidator,
+  operationStepValidator,
+  operationToolValidator
+} from "~/modules/shared/shared.models";
+import { normalizeOperationSourceIds } from "~/modules/shared/shared.models";
 import {
   bookAdjustment,
   createAdjustmentJournal,
@@ -266,6 +293,11 @@ import {
   updateSortOrder,
   withItemDescription
 } from "~/modules/shared/shared.service";
+import * as sharedPostings from "~/modules/shared/shared.service";
+import {
+  lookupBuyPriceFromMap,
+  resolveBuyUnitCost
+} from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import {
   contactNameOrEmailMessage,
@@ -276,38 +308,6 @@ import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
 import { searchTerms, withSearchLines } from "~/utils/search";
 import { ruleError, sanitize } from "~/utils/supabase";
-import {
-  getCurrencyByCode,
-  getExchangeRate,
-  getTaxCodeInputs,
-  resolveLineTaxes
-} from "../accounting/accounting.service";
-import {
-  applyLineTaxDecision,
-  chargedRateOr,
-  decideWrittenLineTax,
-  documentLineTax,
-  hasNoRateInForce,
-  itemTaxDecision,
-  type LineTax,
-  type LineTaxDecision,
-  noRateInForceMessage,
-  partyLineTax
-} from "../accounting/accounting.utils";
-import { isSalesInvoiceLocked } from "../invoicing/invoicing.models";
-import { ACTIVE_JOB_STATUSES } from "../production/production.models";
-import * as productionPostings from "../production/production.service";
-import type {
-  operationParameterValidator,
-  operationStepValidator,
-  operationToolValidator
-} from "../shared/shared.models";
-import { normalizeOperationSourceIds } from "../shared/shared.models";
-import * as sharedPostings from "../shared/shared.service";
-import {
-  lookupBuyPriceFromMap,
-  resolveBuyUnitCost
-} from "../shared/shared.utils";
 import type {
   contractLaborRateValidator,
   contractLineFundingValidator,

@@ -96,6 +96,7 @@ import {
   purchaseLineAccountClasses
 } from "~/modules/invoicing/invoicing.models";
 import type { PurchaseInvoice } from "~/modules/invoicing/types";
+import { ChangeInvoiceLineAccount } from "~/modules/invoicing/ui/InvoiceLineAccount/ChangeInvoiceLineAccount";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getSupplierPartPricing } from "~/modules/items/items.utils";
 import {
@@ -106,7 +107,6 @@ import { resolveSupplierPrice } from "~/modules/shared/shared.utils";
 import type { ItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { ChangeInvoiceLineAccount } from "../InvoiceLineAccount/ChangeInvoiceLineAccount";
 
 type PurchaseInvoiceLineFormProps = {
   initialValues: z.infer<typeof purchaseInvoiceLineValidator> & {

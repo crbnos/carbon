@@ -39,17 +39,20 @@ import {
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import SalesReturnOrderStatus from "~/modules/sales/ui/SalesReturnOrders/SalesReturnOrderStatus";
-import { path } from "~/utils/path";
-import { customerAssetUpdateValidator } from "../../service.models";
+import { customerAssetUpdateValidator } from "~/modules/service/service.models";
 import type {
   CustomerAssetDetail,
   CustomerAssetReturnLine,
   CustomerAssetServiceJob
-} from "../../types";
-import { useCoverageLabels } from "../ServiceJob/CoverageBadge";
-import ServiceJobStatus from "../ServiceJob/ServiceJobStatus";
-import { ServiceRichText } from "../ServiceRichText";
-import { CustomerAssetStatus, WarrantyBadge } from "../ServiceStatus";
+} from "~/modules/service/types";
+import { useCoverageLabels } from "~/modules/service/ui/ServiceJob/CoverageBadge";
+import ServiceJobStatus from "~/modules/service/ui/ServiceJob/ServiceJobStatus";
+import { ServiceRichText } from "~/modules/service/ui/ServiceRichText";
+import {
+  CustomerAssetStatus,
+  WarrantyBadge
+} from "~/modules/service/ui/ServiceStatus";
+import { path } from "~/utils/path";
 
 type CustomerAssetPageProps = {
   asset: CustomerAssetDetail;

@@ -38,9 +38,12 @@ import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { useBaseCurrency, useCurrencyFormatter, usePermissions } from "~/hooks";
+import {
+  paymentStatus,
+  paymentType
+} from "~/modules/invoicing/invoicing.models";
 import { useCustomers, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { paymentStatus, paymentType } from "../../invoicing.models";
 import PaymentStatus from "./PaymentStatus";
 
 type PaymentRow = Database["public"]["Tables"]["payment"]["Row"];

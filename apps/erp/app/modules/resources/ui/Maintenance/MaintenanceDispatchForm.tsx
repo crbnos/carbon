@@ -32,7 +32,6 @@ import {
   WorkCenter
 } from "~/components/Form";
 import { useImageUpload, usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isMaintenanceDispatchLocked,
   maintenanceDispatchPriority,
@@ -40,8 +39,9 @@ import {
   maintenanceSeverity,
   maintenanceSource,
   oeeImpact
-} from "../../resources.models";
-import type { MaintenanceDispatchDetail } from "../../types";
+} from "~/modules/resources/resources.models";
+import type { MaintenanceDispatchDetail } from "~/modules/resources/types";
+import { path } from "~/utils/path";
 import MaintenanceOeeImpact from "./MaintenanceOeeImpact";
 import MaintenanceSeverity from "./MaintenanceSeverity";
 import MaintenanceSource from "./MaintenanceSource";

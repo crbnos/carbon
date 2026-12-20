@@ -26,10 +26,10 @@ import { RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useUser } from "~/hooks";
 import { useResolved } from "~/hooks/useResolved";
+import type { SupersessionMode } from "~/modules/items/items.models";
+import { CreateChangeNoticeModal } from "~/modules/items/ui/ChangeNotice";
 import RequestQuoteModal from "~/modules/purchasing/ui/PurchasingRfq/RequestQuoteModal";
 import { path } from "~/utils/path";
-import type { SupersessionMode } from "../../items.models";
-import { CreateChangeNoticeModal } from "../ChangeNotice";
 import { getItemLifecycleStatus } from "./ItemSupersessionForm";
 
 export type ItemSupersession = Promise<{

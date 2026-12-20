@@ -50,7 +50,7 @@ import {
   pricingRuleAmountTypes,
   pricingRuleTypes,
   pricingRuleValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 import PricingRuleConfigurationPrices from "./PricingRuleConfigurationPrices";
 
 type CustomerScopeType = "all" | "customer" | "customerType";

@@ -38,11 +38,11 @@ import {
   useCellSave
 } from "~/components/Setup";
 import { useCurrencyDecimals, useDrawerItem, usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   rentalAgreementLinesAddValidator,
   rentalRateUnits
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { path } from "~/utils/path";
 import type {
   RentableFleetAsset,
   RentalAgreement,

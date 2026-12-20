@@ -41,6 +41,14 @@ import {
 import { Link, useParams } from "react-router";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import { usePermissions, useRouteData } from "~/hooks";
+import type { ServiceJobStatusAction } from "~/modules/service/service.models";
+import { SERVICE_JOB_STATUS_TRANSITIONS } from "~/modules/service/service.models";
+import type {
+  ServiceJobDetail,
+  ServiceJobEstimateLine,
+  ServiceJobItem,
+  ServiceJobTime
+} from "~/modules/service/types";
 import type { action as completeAction } from "~/routes/x+/service-job+/$jobId.complete";
 import type { action as estimateReopenAction } from "~/routes/x+/service-job+/$jobId.estimate.reopen";
 import type { action as responseAction } from "~/routes/x+/service-job+/$jobId.estimate.response";
@@ -48,14 +56,6 @@ import type { action as reopenAction } from "~/routes/x+/service-job+/$jobId.reo
 import type { action as statusAction } from "~/routes/x+/service-job+/$jobId.status";
 import type { action as stopClockAction } from "~/routes/x+/service-job+/$jobId.stop-clock";
 import { path } from "~/utils/path";
-import type { ServiceJobStatusAction } from "../../service.models";
-import { SERVICE_JOB_STATUS_TRANSITIONS } from "../../service.models";
-import type {
-  ServiceJobDetail,
-  ServiceJobEstimateLine,
-  ServiceJobItem,
-  ServiceJobTime
-} from "../../types";
 import CoverageBadge from "./CoverageBadge";
 import EstimateSendModal from "./EstimateSendModal";
 import ServiceJobActionModal from "./ServiceJobActionModal";

@@ -24,8 +24,8 @@ import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import Substance from "~/components/Form/Substance";
 import { usePermissions } from "~/hooks";
+import { materialGradeValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { materialGradeValidator } from "../../items.models";
 
 type MaterialGradeFormProps = {
   initialValues: z.infer<typeof materialGradeValidator>;

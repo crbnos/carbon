@@ -272,13 +272,19 @@ import {
   rebuildSalesInvoiceJournal,
   saveJournalEntryWithLines
 } from "~/modules/accounting/accounting.service";
+import {
+  getExchangeRate,
+  getTaxCode
+} from "~/modules/accounting/accounting.service";
 import { hasAccountingCutover } from "~/modules/accounting/accounting.utils";
+import { toTaxCodeInput } from "~/modules/accounting/accounting.utils";
 import { upsertDocument } from "~/modules/documents/documents.service";
 import {
   postReceipt,
   RECEIPT_VOID_STOCK_MOVED_ERROR,
   removeUnpickedPutAways
 } from "~/modules/inventory/inventory.service";
+import { getEmployeeJob } from "~/modules/people/people.service";
 import {
   buildProjectCipRow,
   reverseProjectCipRows,
@@ -299,6 +305,7 @@ import {
   PURCHASE_ORDER_RELEASED_STATUSES,
   purchaseOrderStatusAfterReversal
 } from "~/modules/purchasing/purchasing.models";
+import { OPEN_PURCHASE_ORDER_STATUSES } from "~/modules/purchasing/purchasing.models";
 import {
   deletePurchaseInvoiceReleasingLeases,
   type ForceDeleteReversalAccounting,
@@ -312,6 +319,7 @@ import {
   restorePurchaseOrderReceived,
   reverseReceiptsByAdjustment
 } from "~/modules/purchasing/purchasing.service";
+import { OPEN_SALES_ORDER_STATUSES } from "~/modules/sales/sales.models";
 import {
   deleteSalesInvoiceReleasingRentals,
   getCustomer,
@@ -320,6 +328,10 @@ import {
   getCustomerTax,
   recordSalesRuleOutcome,
   updateCustomerContact
+} from "~/modules/sales/sales.service";
+import {
+  getCustomerPayment,
+  getCustomerShipping
 } from "~/modules/sales/sales.service";
 import { getCompanySettings } from "~/modules/settings/settings.service";
 import {
@@ -386,20 +398,11 @@ import {
   updateSortOrder,
   withItemDescription
 } from "~/modules/shared/shared.service";
+import * as sharedPostings from "~/modules/shared/shared.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { listCount, setGenericQueryFilters } from "~/utils/query";
 import { searchTerms, withSearchLines } from "~/utils/search";
 import { ruleError, sanitize } from "~/utils/supabase";
-import { getExchangeRate, getTaxCode } from "../accounting/accounting.service";
-import { toTaxCodeInput } from "../accounting/accounting.utils";
-import { getEmployeeJob } from "../people/people.service";
-import { OPEN_PURCHASE_ORDER_STATUSES } from "../purchasing/purchasing.models";
-import { OPEN_SALES_ORDER_STATUSES } from "../sales/sales.models";
-import {
-  getCustomerPayment,
-  getCustomerShipping
-} from "../sales/sales.service";
-import * as sharedPostings from "../shared/shared.service";
 import type {
   ChargeStatusType,
   ChargeType,

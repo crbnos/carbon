@@ -15,14 +15,14 @@ import {
   RelatedDocumentSkeleton
 } from "~/components/DocumentPage";
 import { usePermissions, useRouteData } from "~/hooks";
-import PurchaseReturnOrderStatus from "~/modules/purchasing/ui/PurchaseReturnOrders/PurchaseReturnOrderStatus";
-import SalesReturnOrderStatus from "~/modules/sales/ui/SalesReturnOrders/SalesReturnOrderStatus";
-import { path } from "~/utils/path";
 import {
   type SettlementRelatedItems,
   useCounterparty,
   useSettlementRows
-} from "../Payment/useSettlementDocuments";
+} from "~/modules/invoicing/ui/Payment/useSettlementDocuments";
+import PurchaseReturnOrderStatus from "~/modules/purchasing/ui/PurchaseReturnOrders/PurchaseReturnOrderStatus";
+import SalesReturnOrderStatus from "~/modules/sales/ui/SalesReturnOrders/SalesReturnOrderStatus";
+import { path } from "~/utils/path";
 
 type Memo = Database["public"]["Tables"]["memo"]["Row"];
 

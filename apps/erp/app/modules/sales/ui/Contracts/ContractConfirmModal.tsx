@@ -30,9 +30,9 @@ import { stripeCustomerChoiceValidator } from "~/modules/invoicing/invoicing.mod
 import StripeCustomerPanel, {
   useStripeCustomerResolution
 } from "~/modules/invoicing/ui/SalesInvoice/StripeCustomerPanel";
+import { untaxedContractInvoices } from "~/modules/sales/sales.utils";
 import type { loader as contractConfirmLoader } from "~/routes/x+/contract+/$id.confirm";
 import { path } from "~/utils/path";
-import { untaxedContractInvoices } from "../../sales.utils";
 import type { Contract, ContractRouteData } from "./types";
 import { useContractLabels } from "./useContractLabels";
 

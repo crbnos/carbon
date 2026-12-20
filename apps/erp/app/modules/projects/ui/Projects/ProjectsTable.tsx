@@ -39,11 +39,11 @@ import {
   useUrlParams,
   useBaseCurrency
 } from "~/hooks";
+import { projectStatuses } from "~/modules/projects/projects.models";
+import type { ProjectListItem } from "~/modules/projects/types";
+import { useCostTreatments } from "~/modules/projects/ui/useCostTreatments";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { projectStatuses } from "../../projects.models";
-import type { ProjectListItem } from "../../types";
-import { useCostTreatments } from "../useCostTreatments";
 import ProjectStatus from "./ProjectStatus";
 
 export type ProjectsTableRow = ProjectListItem & {

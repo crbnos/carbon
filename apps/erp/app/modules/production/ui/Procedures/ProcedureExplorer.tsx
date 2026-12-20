@@ -76,14 +76,18 @@ import { MeasurementLimits } from "~/components/MeasurementLimits";
 import { ConfirmDelete } from "~/components/Modals";
 import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
-import { procedureStepType } from "~/modules/shared/shared.models";
-import { EXPLORER_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
 import {
   procedureParameterValidator,
   procedureStepValidator
-} from "../../production.models";
-import type { Procedure, ProcedureParameter, ProcedureStep } from "../../types";
+} from "~/modules/production/production.models";
+import type {
+  Procedure,
+  ProcedureParameter,
+  ProcedureStep
+} from "~/modules/production/types";
+import { procedureStepType } from "~/modules/shared/shared.models";
+import { EXPLORER_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "procedureexplorer");
 

@@ -32,14 +32,14 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   depreciationMethods,
   fixedAssetClassValidator,
   macrsConventions,
   macrsPropertyClasses,
   taxDepreciationMethods
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
+import { path } from "~/utils/path";
 
 type AssetClassFormProps = {
   initialValues: z.infer<typeof fixedAssetClassValidator>;

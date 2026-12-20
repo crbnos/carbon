@@ -43,10 +43,13 @@ import {
   UnitOfMeasure
 } from "~/components/Form";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import {
+  isSalesRfqLocked,
+  salesRfqLineValidator
+} from "~/modules/sales/sales.models";
+import type { SalesRFQ, SalesRFQLine } from "~/modules/sales/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { isSalesRfqLocked, salesRfqLineValidator } from "../../sales.models";
-import type { SalesRFQ, SalesRFQLine } from "../../types";
 import DeleteSalesRFQLine from "./DeleteSalesRFQLine";
 
 type SalesRFQLineFormProps = {

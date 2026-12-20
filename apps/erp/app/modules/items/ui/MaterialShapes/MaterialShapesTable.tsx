@@ -27,8 +27,8 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { Form } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { Form } from "../../types";
 
 type MaterialShapesTableProps = {
   data: Form[];

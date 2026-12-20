@@ -28,9 +28,9 @@ import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
+import { visibleFleetStatuses } from "~/modules/accounting/accounting.models";
+import type { getFleetAssets } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
-import { visibleFleetStatuses } from "../../accounting.models";
-import type { getFleetAssets } from "../../accounting.service";
 import FleetStatus from "./FleetStatus";
 
 export type FleetAssetRow = NonNullable<

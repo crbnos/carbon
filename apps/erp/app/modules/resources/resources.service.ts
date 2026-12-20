@@ -48,10 +48,10 @@ import {
   resolveAccountingPeriod,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR
 } from "~/modules/shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
-import { invokePosting } from "../shared/shared.service";
 import type {
   failureModeValidator,
   locationValidator,

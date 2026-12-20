@@ -13,9 +13,9 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { maintenanceFailureModeType } from "~/modules/resources/resources.models";
+import type { FailureMode } from "~/modules/resources/types";
 import { path } from "~/utils/path";
-import { maintenanceFailureModeType } from "../../resources.models";
-import type { FailureMode } from "../../types";
 
 type FailureModesTableProps = {
   data: FailureMode[];

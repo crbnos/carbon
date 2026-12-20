@@ -22,12 +22,12 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
-import { useWorkflowCatalog } from "../../catalog";
-import { useDataOperationLabel } from "../../dataOperationLabels";
-import type { FieldContext } from "../../fields/types";
-import ClauseRow from "../ClauseRow";
-import { CombinatorToggle } from "../CombinatorToggle";
-import { Section } from "../layout";
+import { useWorkflowCatalog } from "~/modules/workflows/ui/Builder/catalog";
+import ClauseRow from "~/modules/workflows/ui/Builder/config/ClauseRow";
+import { CombinatorToggle } from "~/modules/workflows/ui/Builder/config/CombinatorToggle";
+import { Section } from "~/modules/workflows/ui/Builder/config/layout";
+import { useDataOperationLabel } from "~/modules/workflows/ui/Builder/dataOperationLabels";
+import type { FieldContext } from "~/modules/workflows/ui/Builder/fields/types";
 
 const newClause = (): Clause => ({
   left: {

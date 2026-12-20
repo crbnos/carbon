@@ -45,14 +45,14 @@ import type { InfiniteOptions } from "~/components/Table";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import { useDebouncedRealtime } from "~/hooks/useDebouncedRealtime";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
-import type { MethodItemType } from "~/modules/shared/types";
-import { usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import {
   itemLedgerDocumentTypes,
   itemLedgerTypes
-} from "../../inventory.models";
-import type { StockMovement } from "../../types";
+} from "~/modules/inventory/inventory.models";
+import type { StockMovement } from "~/modules/inventory/types";
+import type { MethodItemType } from "~/modules/shared/types";
+import { usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import StockMovementCorrectionModal from "./StockMovementCorrectionModal";
 
 type StockMovementsTableProps = {

@@ -15,13 +15,13 @@ import {
   Spinner
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
-import { runOutcome } from "../../Runs/runOutcome";
-import { RunStatus } from "../../Runs/RunStatus";
-import { useNodeLabel } from "../../Runs/useNodeLabel";
-import { WorkflowRunSteps } from "../../Runs/WorkflowRunSteps";
-import { useBuilderStore } from "../context";
-import { IssueList } from "../IssueList";
-import { useDefinition } from "../useDefinition";
+import { useBuilderStore } from "~/modules/workflows/ui/Builder/context";
+import { IssueList } from "~/modules/workflows/ui/Builder/IssueList";
+import { useDefinition } from "~/modules/workflows/ui/Builder/useDefinition";
+import { runOutcome } from "~/modules/workflows/ui/Runs/runOutcome";
+import { RunStatus } from "~/modules/workflows/ui/Runs/RunStatus";
+import { useNodeLabel } from "~/modules/workflows/ui/Runs/useNodeLabel";
+import { WorkflowRunSteps } from "~/modules/workflows/ui/Runs/WorkflowRunSteps";
 
 /** The result of a manual test run, in the application's standard drawer — the
  * same shell as an integration's details or a saved run. A test run is a real

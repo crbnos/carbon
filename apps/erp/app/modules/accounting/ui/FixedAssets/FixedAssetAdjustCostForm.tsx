@@ -30,7 +30,7 @@ import {
 } from "~/components/Form";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { fixedAssetAdjustCostValidator } from "../../accounting.models";
+import { fixedAssetAdjustCostValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetAdjustCostFormProps = {
   initialValues: z.infer<typeof fixedAssetAdjustCostValidator>;

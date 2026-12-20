@@ -10,9 +10,9 @@ import { useFetcher } from "react-router";
 import { DateTime, EmployeeAvatar } from "~/components";
 import { DocumentPageHeader } from "~/components/DocumentPage";
 import { usePermissions } from "~/hooks";
+import type { ProjectStockTransferAction } from "~/modules/projects/projects.models";
+import type { ProjectStockTransfer } from "~/modules/projects/types";
 import { path } from "~/utils/path";
-import type { ProjectStockTransferAction } from "../../projects.models";
-import type { ProjectStockTransfer } from "../../types";
 import ProjectStockTransferStatus from "./ProjectStockTransferStatus";
 import { useStockTransferTypeLabels } from "./useStockTransferTypeLabels";
 

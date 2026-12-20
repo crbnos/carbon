@@ -20,9 +20,9 @@ import { usePanels } from "~/components/Layout";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
+import type { Procedure } from "~/modules/production/types";
 import { useDocumentStore } from "~/stores";
 import { path } from "~/utils/path";
-import type { Procedure } from "../../types";
 import ProcedureForm from "./ProcedureForm";
 import ProcedureStatus from "./ProcedureStatus";
 

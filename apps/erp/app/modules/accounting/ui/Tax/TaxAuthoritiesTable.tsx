@@ -13,9 +13,9 @@ import { Hyperlink, New, SupplierAvatar, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { getTaxAuthorities } from "~/modules/accounting/accounting.service";
 import { useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import type { getTaxAuthorities } from "../../accounting.service";
 
 type TaxAuthority = NonNullable<
   Awaited<ReturnType<typeof getTaxAuthorities>>["data"]

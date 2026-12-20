@@ -17,14 +17,14 @@ import {
 import { RelatedDocument } from "~/components/DocumentPage";
 import { usePermissions } from "~/hooks";
 import JournalEntryStatus from "~/modules/accounting/ui/JournalEntries/JournalEntryStatus";
+import type { getSettlementRelatedItems } from "~/modules/invoicing/invoicing.service";
+import type { PurchaseInvoiceStatus } from "~/modules/invoicing/types";
+import MemoStatus from "~/modules/invoicing/ui/Memo/MemoStatus";
+import PurchaseInvoicingStatus from "~/modules/invoicing/ui/PurchaseInvoice/PurchaseInvoicingStatus";
+import ReimbursementStatus from "~/modules/invoicing/ui/Reimbursement/ReimbursementStatus";
+import SalesInvoiceStatus from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStatus";
 import { useCustomers, usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import type { getSettlementRelatedItems } from "../../invoicing.service";
-import type { PurchaseInvoiceStatus } from "../../types";
-import MemoStatus from "../Memo/MemoStatus";
-import PurchaseInvoicingStatus from "../PurchaseInvoice/PurchaseInvoicingStatus";
-import ReimbursementStatus from "../Reimbursement/ReimbursementStatus";
-import SalesInvoiceStatus from "../SalesInvoice/SalesInvoiceStatus";
 import PaymentStatus from "./PaymentStatus";
 
 export type SettlementRelatedItems = Awaited<

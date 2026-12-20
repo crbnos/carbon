@@ -58,13 +58,13 @@ import Money from "~/components/Money";
 import { usePermissions, useUser, useBaseCurrency } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { projectStockTransferLineValidator } from "../../projects.models";
+import { projectStockTransferLineValidator } from "~/modules/projects/projects.models";
 import type {
   ProjectStockTransfer,
   ProjectStockTransferLine
-} from "../../types";
+} from "~/modules/projects/types";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { StockOwner } from "./StockOwner";
 
 type OnHandRow = {

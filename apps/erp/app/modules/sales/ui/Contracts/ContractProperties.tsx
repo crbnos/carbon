@@ -40,9 +40,6 @@ import {
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { TermForm } from "~/components/Setup";
 import { usePermissions, useRouteData, useSettings } from "~/hooks";
-import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   type ContractDuration,
   contractBillingAlignments,
@@ -53,8 +50,11 @@ import {
   contractRenewals,
   type customerContractResearchFields,
   customerContractTypes
-} from "../../sales.models";
-import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
+} from "~/modules/sales/sales.models";
+import { useInvoiceAutomationHint } from "~/modules/sales/ui/useInvoiceAutomationHint";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import ContractProject from "./ContractProject";
 import type { Contract, ContractRouteData } from "./types";
 import { useContractLabels } from "./useContractLabels";

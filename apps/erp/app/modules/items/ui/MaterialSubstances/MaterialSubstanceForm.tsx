@@ -30,8 +30,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { materialSubstanceValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { materialSubstanceValidator } from "../../items.models";
 
 type MaterialSubstanceFormProps = {
   initialValues: z.infer<typeof materialSubstanceValidator>;

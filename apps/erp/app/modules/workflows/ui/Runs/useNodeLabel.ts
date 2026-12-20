@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { WorkflowNode } from "@carbon/ee/workflows";
-import { useWorkflowLabel } from "../Builder/catalog";
-import { useDataOperationLabel } from "../Builder/dataOperationLabels";
-import { nodeTitle } from "../Builder/labelKeys";
-import { NODE_KIND_META } from "../Builder/nodes/meta";
+import { useWorkflowLabel } from "~/modules/workflows/ui/Builder/catalog";
+import { useDataOperationLabel } from "~/modules/workflows/ui/Builder/dataOperationLabels";
+import { nodeTitle } from "~/modules/workflows/ui/Builder/labelKeys";
+import { NODE_KIND_META } from "~/modules/workflows/ui/Builder/nodes/meta";
 
 export type NodeLabel = {
   /** The row's heading: the user's name for the step, else what it does. */

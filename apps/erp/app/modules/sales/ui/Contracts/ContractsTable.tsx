@@ -32,12 +32,12 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
-import { useCustomers } from "~/stores";
-import { path } from "~/utils/path";
 import {
   customerContractStatuses,
   customerContractTypes
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { useCustomers } from "~/stores";
+import { path } from "~/utils/path";
 import ContractStatus from "./ContractStatus";
 import type { ContractListItem } from "./types";
 

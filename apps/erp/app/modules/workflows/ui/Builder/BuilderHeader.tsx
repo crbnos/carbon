@@ -30,12 +30,12 @@ import {
   RecordPhoneChrome
 } from "~/components/Layout/RecordHeader";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
+import { ConfirmUnpublishWorkflow } from "~/modules/workflows/ui/ConfirmUnpublishWorkflow";
 import type {
   WorkflowDetail,
   WorkflowVersionSummary
-} from "../../workflows.service";
-import { ConfirmUnpublishWorkflow } from "../ConfirmUnpublishWorkflow";
+} from "~/modules/workflows/workflows.service";
+import { path } from "~/utils/path";
 import { useBuilderStore, useBuilderStoreApi } from "./context";
 import { WorkflowVersionStatus } from "./WorkflowVersionStatus";
 

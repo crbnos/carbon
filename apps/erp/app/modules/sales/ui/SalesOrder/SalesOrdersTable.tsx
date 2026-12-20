@@ -73,10 +73,10 @@ import { useCurrencyFormatter, usePermissions, useBaseCurrency } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import type { jobStatus } from "~/modules/production/production.models";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
+import { salesOrderStatusType } from "~/modules/sales/sales.models";
+import type { SalesOrderJob, SalesOrderListItem } from "~/modules/sales/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { salesOrderStatusType } from "../../sales.models";
-import type { SalesOrderJob, SalesOrderListItem } from "../../types";
 import SalesStatus from "./SalesStatus";
 import { useSalesOrder } from "./useSalesOrder";
 

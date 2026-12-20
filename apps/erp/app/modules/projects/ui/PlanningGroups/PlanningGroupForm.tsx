@@ -37,14 +37,14 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   planningGroupExcessRules,
   planningGroupPriorityRules,
   planningGroupValidator
-} from "../../projects.models";
-import type { PlanningGroupMember } from "../../types";
-import ProjectStatus from "../Projects/ProjectStatus";
+} from "~/modules/projects/projects.models";
+import type { PlanningGroupMember } from "~/modules/projects/types";
+import ProjectStatus from "~/modules/projects/ui/Projects/ProjectStatus";
+import { path } from "~/utils/path";
 import { usePlanningGroupExcessRuleLabels } from "./usePlanningGroupLabels";
 
 type PlanningGroupFormProps = {

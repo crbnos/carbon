@@ -40,9 +40,12 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
+import { serviceJobItemValidator } from "~/modules/service/service.models";
+import type {
+  CostLineSource,
+  LinkableCostLine
+} from "~/modules/service/service.service";
 import { path } from "~/utils/path";
-import { serviceJobItemValidator } from "../../service.models";
-import type { CostLineSource, LinkableCostLine } from "../../service.service";
 import { useItemSalePrice } from "./useItemSalePrice";
 
 type PaidBy = CostLineSource | "none";

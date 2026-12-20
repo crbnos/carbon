@@ -35,17 +35,17 @@ import {
 } from "~/components/Form";
 import { useCompanyToday, useImageUpload, usePermissions } from "~/hooks";
 import MaintenancePriority from "~/modules/resources/ui/Maintenance/MaintenancePriority";
-import { path } from "~/utils/path";
-import type { ServiceCoverage } from "../../service.models";
+import type { ServiceCoverage } from "~/modules/service/service.models";
 import {
   serviceBillingMethods,
   serviceCoverages,
   serviceJobPriorities,
   serviceJobValidator,
   serviceWorkSites
-} from "../../service.models";
-import type { getServiceJobUnits } from "../../service.service";
-import { WarrantyBadge } from "../ServiceStatus";
+} from "~/modules/service/service.models";
+import type { getServiceJobUnits } from "~/modules/service/service.service";
+import { WarrantyBadge } from "~/modules/service/ui/ServiceStatus";
+import { path } from "~/utils/path";
 import { useCoverageLabels } from "./CoverageBadge";
 import {
   useBillingMethodLabels,

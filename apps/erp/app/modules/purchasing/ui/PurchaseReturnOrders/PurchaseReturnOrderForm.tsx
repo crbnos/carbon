@@ -31,12 +31,12 @@ import {
   SupplierLocation
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isPurchaseReturnOrderLocked,
   purchaseReturnOrderValidator
-} from "../../purchasing.models";
-import { useSupplierAutofill } from "../Supplier/useSupplierAutofill";
+} from "~/modules/purchasing/purchasing.models";
+import { useSupplierAutofill } from "~/modules/purchasing/ui/Supplier/useSupplierAutofill";
+import { path } from "~/utils/path";
 
 type PurchaseReturnOrderFormValues = z.infer<
   typeof purchaseReturnOrderValidator

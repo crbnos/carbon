@@ -50,15 +50,15 @@ import { Await, useFetcher } from "react-router";
 import { Empty, ItemThumbnail } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePercentFormatter, usePermissions } from "~/hooks";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { isPickingListLocked } from "../../inventory.models";
+import { isPickingListLocked } from "~/modules/inventory/inventory.models";
 import type {
   getPickingList,
   getPickingListLines,
   PickingListLiveBin,
   PickingListRecommendation
-} from "../../inventory.service";
+} from "~/modules/inventory/inventory.service";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { ShortPickModal } from "./ShortPickModal";
 
 type PickLineSourceMaterial = {

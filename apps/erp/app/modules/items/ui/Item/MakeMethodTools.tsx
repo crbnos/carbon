@@ -68,21 +68,21 @@ import { createPortalSlot } from "~/components/Layout/Mobile/slots";
 import { RecordAction } from "~/components/Layout/RecordHeader";
 import { Confirm } from "~/components/Modals";
 import { usePermissions, useUser } from "~/hooks";
-import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
 import {
   getMethodValidator,
   itemPageGate,
   makeMethodVersionValidator
-} from "../../items.models";
-import type { ChangeNoticeForItem } from "../../items.service";
-import type { MakeMethod } from "../../types";
+} from "~/modules/items/items.models";
+import type { ChangeNoticeForItem } from "~/modules/items/items.service";
+import type { MakeMethod } from "~/modules/items/types";
 import {
   CreateChangeNoticeModal,
   ItemChangeNoticeLock,
   useItemOpenChangeNotices
-} from "../ChangeNotice";
-import { getPathToMakeMethod } from "../Methods/utils";
+} from "~/modules/items/ui/ChangeNotice";
+import { getPathToMakeMethod } from "~/modules/items/ui/Methods/utils";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import { getLinkToItemDetails } from "./ItemForm";
 import MakeMethodVersionStatus from "./MakeMethodVersionStatus";
 

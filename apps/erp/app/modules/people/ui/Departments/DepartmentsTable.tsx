@@ -13,8 +13,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { Department } from "~/modules/people/types";
 import { path } from "~/utils/path";
-import type { Department } from "../../types";
 
 type DepartmentsTableProps = {
   data: Department[];

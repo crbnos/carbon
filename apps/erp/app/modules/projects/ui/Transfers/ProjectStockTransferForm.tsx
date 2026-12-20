@@ -29,11 +29,14 @@ import {
 } from "~/components/Form";
 import { useDateFormatter, usePermissions } from "~/hooks";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
+import type { ProjectStockTransferType } from "~/modules/projects/projects.models";
+import { projectStockTransferValidator } from "~/modules/projects/projects.models";
+import type {
+  ProjectBorrow,
+  StockOwnerProject
+} from "~/modules/projects/types";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { ProjectStockTransferType } from "../../projects.models";
-import { projectStockTransferValidator } from "../../projects.models";
-import type { ProjectBorrow, StockOwnerProject } from "../../types";
 import { stockOwnerOptions } from "./StockOwner";
 import { useStockTransferTypeLabels } from "./useStockTransferTypeLabels";
 

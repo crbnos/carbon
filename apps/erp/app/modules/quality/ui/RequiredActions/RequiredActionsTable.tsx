@@ -21,8 +21,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { RequiredAction } from "~/modules/quality/types";
 import { path } from "~/utils/path";
-import type { RequiredAction } from "../../types";
 
 type RequiredActionsTableProps = {
   data: RequiredAction[];

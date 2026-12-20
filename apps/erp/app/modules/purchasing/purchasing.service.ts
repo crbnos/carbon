@@ -179,6 +179,19 @@ import { render } from "react-email";
 import { z } from "zod";
 import { getPaymentTermsList } from "~/modules/accounting/accounting.service";
 import {
+  getCurrencyByCode,
+  getExchangeRate,
+  getTaxCodeInputs,
+  resolveLineTaxes
+} from "~/modules/accounting/accounting.service";
+import {
+  chargedRateOr,
+  decidePurchaseTaxAmount,
+  decideWrittenLineTax,
+  type LineTaxDecision,
+  newPurchaseLineTax
+} from "~/modules/accounting/accounting.utils";
+import {
   createDocumentUploadUrl,
   upsertDocument
 } from "~/modules/documents/documents.service";
@@ -187,44 +200,21 @@ import {
   removeUnpickedPutAways
 } from "~/modules/inventory/inventory.service";
 import { shippableEntityStatuses } from "~/modules/inventory/inventory.utils";
+import type { PurchaseInvoice } from "~/modules/invoicing/types";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
 import { getUnreleasedChangeOrderIssue } from "~/modules/items/items.service";
 import { getEmployeeJob } from "~/modules/people/people.service";
 import {
+  claimPlanningActions,
+  releasePlanningActionClaims
+} from "~/modules/production/production.service";
+import { planningSegmentFilter } from "~/modules/production/ui/Planning/planning-action-scope";
+import { isItemTaxable } from "~/modules/sales/sales.service";
+import {
   getCompany,
   getCompanySettings
 } from "~/modules/settings/settings.service";
-import { getUser } from "~/modules/users/users.service";
-import {
-  contactNameOrEmailMessage,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import { path } from "~/utils/path";
-import type { GenericQueryFilters, Paging } from "~/utils/query";
-import { listCount, setGenericQueryFilters } from "~/utils/query";
-import { searchTerms, withSearchLines } from "~/utils/search";
-import { ruleError, sanitize } from "~/utils/supabase";
-import {
-  getCurrencyByCode,
-  getExchangeRate,
-  getTaxCodeInputs,
-  resolveLineTaxes
-} from "../accounting/accounting.service";
-import {
-  chargedRateOr,
-  decidePurchaseTaxAmount,
-  decideWrittenLineTax,
-  type LineTaxDecision,
-  newPurchaseLineTax
-} from "../accounting/accounting.utils";
-import type { PurchaseInvoice } from "../invoicing/types";
-import {
-  claimPlanningActions,
-  releasePlanningActionClaims
-} from "../production/production.service";
-import { planningSegmentFilter } from "../production/ui/Planning/planning-action-scope";
-import { isItemTaxable } from "../sales/sales.service";
-import * as sharedPostings from "../shared/shared.service";
+import * as sharedPostings from "~/modules/shared/shared.service";
 import {
   allocateJournalLineIds,
   attributesContain,
@@ -245,7 +235,17 @@ import {
   upsertExternalLink,
   updateSortOrder,
   withItemDescription
-} from "../shared/shared.service";
+} from "~/modules/shared/shared.service";
+import { getUser } from "~/modules/users/users.service";
+import {
+  contactNameOrEmailMessage,
+  hasContactNameOrEmail
+} from "~/types/validators";
+import { path } from "~/utils/path";
+import type { GenericQueryFilters, Paging } from "~/utils/query";
+import { listCount, setGenericQueryFilters } from "~/utils/query";
+import { searchTerms, withSearchLines } from "~/utils/search";
+import { ruleError, sanitize } from "~/utils/supabase";
 import type {
   leasePaymentValidator,
   leaseValidator,

@@ -38,12 +38,12 @@ import {
   Submit
 } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   rentalAgreementLineValidator,
   rentalRateUnits
-} from "../../sales.models";
-import { getDefaultRentalRates } from "../../sales.utils";
+} from "~/modules/sales/sales.models";
+import { getDefaultRentalRates } from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 import type { LineLeaseClassification } from "./RentalLeaseClassification";
 import {
   LeaseClassificationOverrideModal,

@@ -34,15 +34,18 @@ import {
   useUser,
   useBaseCurrency
 } from "~/hooks";
-import { FundingBar } from "~/modules/sales/ui/Contracts";
-import { useItems, usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import type {
   ProjectElementPriority,
   ProjectStateGroup
-} from "../../projects.models";
-import type { Project, ProjectState } from "../../types";
-import { ElementPriorityIcon, sortStates } from "../Elements/ElementProperties";
+} from "~/modules/projects/projects.models";
+import type { Project, ProjectState } from "~/modules/projects/types";
+import {
+  ElementPriorityIcon,
+  sortStates
+} from "~/modules/projects/ui/Elements/ElementProperties";
+import { FundingBar } from "~/modules/sales/ui/Contracts";
+import { useItems, usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import { ProjectDescription, ProjectProperties } from "./ProjectProperties";
 import { StateIcon } from "./StateIcon";
 

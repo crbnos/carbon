@@ -27,12 +27,12 @@ import {
 import Grid from "~/components/Grid";
 import { useCellSave } from "~/components/Setup";
 import { usePermissions } from "~/hooks";
+import type { ProjectStateGroup } from "~/modules/projects/projects.models";
+import { projectStateGroups } from "~/modules/projects/projects.models";
+import type { ProjectState } from "~/modules/projects/types";
+import { sortStates } from "~/modules/projects/ui/Elements/ElementProperties";
+import { StateIcon } from "~/modules/projects/ui/Project/StateIcon";
 import { path } from "~/utils/path";
-import type { ProjectStateGroup } from "../../projects.models";
-import { projectStateGroups } from "../../projects.models";
-import type { ProjectState } from "../../types";
-import { sortStates } from "../Elements/ElementProperties";
-import { StateIcon } from "../Project/StateIcon";
 import { ColorCell } from "./ColorCell";
 
 /**

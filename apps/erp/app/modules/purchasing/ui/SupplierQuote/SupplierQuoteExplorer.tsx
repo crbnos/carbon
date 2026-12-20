@@ -39,13 +39,17 @@ import {
 } from "~/components/LineReorder";
 import { useOptimisticLocation, usePermissions, useRouteData } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { isSupplierQuoteLocked } from "~/modules/purchasing/purchasing.models";
+import type {
+  Supplier,
+  SupplierQuote,
+  SupplierQuoteLine
+} from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { isSupplierQuoteLocked } from "../../purchasing.models";
-import type { Supplier, SupplierQuote, SupplierQuoteLine } from "../../types";
 import DeleteSupplierQuoteLine from "./DeleteSupplierQuoteLine";
 import SupplierQuoteLineForm from "./SupplierQuoteLineForm";
 

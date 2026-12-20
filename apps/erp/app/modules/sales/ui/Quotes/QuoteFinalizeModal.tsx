@@ -33,15 +33,18 @@ import {
 } from "~/components/Form";
 import { useCompanySettings } from "~/hooks/useCompanySettings";
 import { useIntegrations } from "~/hooks/useIntegrations";
-import { path } from "~/utils/path";
-import { quoteFinalizeValidator } from "../../sales.models";
-import { getQuoteLinePricesByQuoteId, getQuoteLines } from "../../sales.utils";
+import { quoteFinalizeValidator } from "~/modules/sales/sales.models";
+import {
+  getQuoteLinePricesByQuoteId,
+  getQuoteLines
+} from "~/modules/sales/sales.utils";
 import type {
   Quotation,
   QuotationLine,
   QuotationPrice,
   QuotationShipment
-} from "../../types";
+} from "~/modules/sales/types";
+import { path } from "~/utils/path";
 
 type QuotationFinalizeModalProps = {
   open?: boolean;

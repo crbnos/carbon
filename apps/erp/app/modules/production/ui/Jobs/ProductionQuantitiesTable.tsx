@@ -20,9 +20,12 @@ import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { productionQuantityEditGate } from "~/modules/production/production.models";
+import type {
+  ProductionQuantity,
+  ScrapReason
+} from "~/modules/production/types";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import type { ProductionQuantity, ScrapReason } from "../../types";
 
 type ProductionQuantitiesTableProps = {
   data: ProductionQuantity[];

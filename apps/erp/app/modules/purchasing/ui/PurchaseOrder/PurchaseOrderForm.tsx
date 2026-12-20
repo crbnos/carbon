@@ -40,12 +40,12 @@ import {
   purchaseOrderTypeType,
   purchaseOrderValidator
 } from "~/modules/purchasing/purchasing.models";
-import { path } from "~/utils/path";
 import {
   isPurchaseOrderAmendable,
   isPurchaseOrderEditLocked
-} from "../../purchasing.models";
-import { useSupplierAutofill } from "../Supplier/useSupplierAutofill";
+} from "~/modules/purchasing/purchasing.models";
+import { useSupplierAutofill } from "~/modules/purchasing/ui/Supplier/useSupplierAutofill";
+import { path } from "~/utils/path";
 
 type PurchaseOrderFormValues = z.infer<typeof purchaseOrderValidator>;
 

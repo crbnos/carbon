@@ -43,9 +43,12 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
+import {
+  consumableValidator,
+  itemTrackingTypes
+} from "~/modules/items/items.models";
+import ItemStorageFields from "~/modules/items/ui/Item/ItemStorageFields";
 import { path } from "~/utils/path";
-import { consumableValidator, itemTrackingTypes } from "../../items.models";
-import ItemStorageFields from "../Item/ItemStorageFields";
 
 type ConsumableFormProps = {
   initialValues: z.infer<typeof consumableValidator> & { tags: string[] };

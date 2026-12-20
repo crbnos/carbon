@@ -31,16 +31,16 @@ import { Enumerable } from "~/components/Enumerable";
 import { useWorkCenters } from "~/components/Form/WorkCenters";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
-import { usePeople } from "~/stores";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   maintenanceDispatchPriority,
   maintenanceDispatchStatuses,
   maintenanceSource,
   oeeImpact
-} from "../../resources.models";
-import type { MaintenanceDispatch } from "../../types";
+} from "~/modules/resources/resources.models";
+import type { MaintenanceDispatch } from "~/modules/resources/types";
+import { usePeople } from "~/stores";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import MaintenanceOeeImpact from "./MaintenanceOeeImpact";
 import MaintenancePriority from "./MaintenancePriority";
 import MaintenanceSource from "./MaintenanceSource";

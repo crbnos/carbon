@@ -24,8 +24,8 @@ import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import BadgeColor from "~/components/Form/BadgeColor";
 import { usePermissions } from "~/hooks";
+import { supplierStageValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
-import { supplierStageValidator } from "../../purchasing.models";
 
 type SupplierStageFormProps = {
   initialValues: z.infer<typeof supplierStageValidator>;

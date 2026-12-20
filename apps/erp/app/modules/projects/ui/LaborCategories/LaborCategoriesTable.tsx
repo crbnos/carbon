@@ -29,9 +29,9 @@ import {
   useUrlParams,
   useBaseCurrency
 } from "~/hooks";
+import type { LaborCategory } from "~/modules/projects/types";
+import { useRdActivityRoleLabels } from "~/modules/projects/ui/RdTax/useRdTaxLabels";
 import { path } from "~/utils/path";
-import type { LaborCategory } from "../../types";
-import { useRdActivityRoleLabels } from "../RdTax/useRdTaxLabels";
 
 type LaborCategoryRow = LaborCategory & {
   rates?: {

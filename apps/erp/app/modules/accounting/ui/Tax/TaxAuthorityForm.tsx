@@ -28,8 +28,8 @@ import {
   Supplier
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { taxAuthorityValidator } from "~/modules/accounting/accounting.models";
 import { path } from "~/utils/path";
-import { taxAuthorityValidator } from "../../accounting.models";
 
 type TaxAuthorityFormProps = {
   initialValues: z.infer<typeof taxAuthorityValidator>;

@@ -31,8 +31,8 @@ import { useNavigate, useParams } from "react-router";
 import { DateTime, Hyperlink } from "~/components";
 import Empty from "~/components/Empty";
 import { usePermissions, useQuantityFormatter, useUrlParams } from "~/hooks";
+import type { ProjectPegRow } from "~/modules/projects/projects.service";
 import { path } from "~/utils/path";
-import type { ProjectPegRow } from "../../projects.service";
 
 type ProjectPeggingProps = {
   pegs: ProjectPegRow[];

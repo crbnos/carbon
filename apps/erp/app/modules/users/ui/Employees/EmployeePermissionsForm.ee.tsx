@@ -28,10 +28,10 @@ import type { z } from "zod";
 import { Hidden, Select, Submit } from "~/components/Form";
 import { UpgradeOverlayUpgradeButton } from "~/components/UpgradeOverlay";
 import { usePermissions } from "~/hooks";
+import AccessGrid from "~/modules/users/ui/components/AccessGrid.ee";
 import { employeeValidator } from "~/modules/users/users.models";
 import { pageLabel } from "~/modules/users/users.utils";
 import { path } from "~/utils/path";
-import AccessGrid from "../components/AccessGrid.ee";
 
 /** `admin`: the company's own Admin type (`isAdminType`). */
 type EmployeeType = { id: string; name: string; admin: boolean };

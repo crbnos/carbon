@@ -97,13 +97,13 @@ import { usePastStartToast } from "~/modules/production/ui/Planning/usePastStart
 import { usePlanningActions } from "~/modules/production/ui/Planning/usePlanningActions";
 import { usePlanningRowDrafts } from "~/modules/production/ui/Planning/usePlanningRowDrafts";
 import { usePlanningWeekLabel } from "~/modules/production/ui/Planning/usePlanningWeekLabel";
+import type { PlannedOrder } from "~/modules/purchasing/purchasing.models";
+import type { PurchasingPlanningItem } from "~/modules/purchasing/types";
 import type { action as mrpAction } from "~/routes/api+/mrp";
 import type { action as bulkUpdateAction } from "~/routes/x+/purchasing+/planning.update";
 import { useItems, usePeople } from "~/stores";
 import { useSuppliers } from "~/stores/suppliers";
 import { path } from "~/utils/path";
-import type { PlannedOrder } from "../../purchasing.models";
-import type { PurchasingPlanningItem } from "../../types";
 import { PurchasingPlanningOrderDrawer } from "./PurchasingPlanningOrderDrawer";
 import { usePurchaseOrderPlanningCommands } from "./usePurchaseOrderPlanningCommands";
 

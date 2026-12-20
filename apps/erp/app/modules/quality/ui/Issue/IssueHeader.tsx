@@ -32,10 +32,10 @@ import {
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isIssueLocked } from "~/modules/quality/quality.models";
+import type { Issue } from "~/modules/quality/types";
 import { useSuppliers } from "~/stores/suppliers";
 import { path } from "~/utils/path";
-import { isIssueLocked } from "../../quality.models";
-import type { Issue } from "../../types";
 import IssueStatus from "./IssueStatus";
 
 const IssueHeader = () => {

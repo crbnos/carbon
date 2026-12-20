@@ -51,13 +51,13 @@ import {
   usePercentFormatter,
   usePermissions
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   taxCalculationTypes,
   taxCodeValidator,
   taxReportingCategories
-} from "../../accounting.models";
-import type { AccountClass } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type { AccountClass } from "~/modules/accounting/types";
+import { path } from "~/utils/path";
 import TaxAuthorityForm from "./TaxAuthorityForm";
 
 type TaxCodeFormValues = z.infer<typeof taxCodeValidator>;

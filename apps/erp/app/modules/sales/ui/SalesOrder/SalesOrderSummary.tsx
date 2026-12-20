@@ -70,15 +70,15 @@ import {
   useUser
 } from "~/hooks";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
-import { getPrivateUrl, path } from "~/utils/path";
-import { isSalesOrderLocked } from "../../sales.models";
+import { isSalesOrderLocked } from "~/modules/sales/sales.models";
 import type {
   Customer,
   Quotation,
   SalesOrder,
   SalesOrderJob,
   SalesOrderLine
-} from "../../types";
+} from "~/modules/sales/types";
+import { getPrivateUrl, path } from "~/utils/path";
 import { SalesOrderJobItem } from "./SalesOrderLineJobs";
 
 const SalesOrderSummary = ({

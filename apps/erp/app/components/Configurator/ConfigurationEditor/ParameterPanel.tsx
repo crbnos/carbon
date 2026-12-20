@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Trans } from "@lingui/react/macro";
-import { ConfiguratorDataTypeIcon } from "../Icons";
-import type { MaterialValue, Parameter } from "../types";
+import { ConfiguratorDataTypeIcon } from "~/components/Configurator/Icons";
+import type { MaterialValue, Parameter } from "~/components/Configurator/types";
 
 interface ParameterPanelProps {
   parameters: Parameter[];

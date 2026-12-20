@@ -62,13 +62,13 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   itemReplenishmentSystems,
   itemTrackingTypes,
   partValidator
-} from "../../items.models";
-import ItemStorageFields from "../Item/ItemStorageFields";
+} from "~/modules/items/items.models";
+import ItemStorageFields from "~/modules/items/ui/Item/ItemStorageFields";
+import { path } from "~/utils/path";
 
 type PartFormProps = {
   initialValues: z.infer<typeof partValidator> & { tags?: string[] };

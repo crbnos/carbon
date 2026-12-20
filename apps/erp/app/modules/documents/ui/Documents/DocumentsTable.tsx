@@ -57,11 +57,11 @@ import {
 } from "~/components/Table/rowEdits";
 import { useInfiniteRows } from "~/components/Table/useInfiniteRows";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { documentSourceTypes } from "~/modules/documents/documents.models";
+import type { Document, DocumentLabel } from "~/modules/documents/types";
 import { documentTypes } from "~/modules/shared/shared.models";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { documentSourceTypes } from "../../documents.models";
-import type { Document, DocumentLabel } from "../../types";
 import DocumentCreateForm from "./DocumentCreateForm";
 import { useDocument } from "./useDocument";
 

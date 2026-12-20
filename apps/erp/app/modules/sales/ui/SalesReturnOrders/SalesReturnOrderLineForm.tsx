@@ -52,11 +52,6 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
-import { path } from "~/utils/path";
-import {
-  returnTypes,
-  type SalesReturnType
-} from "../../../service/service.models";
 import {
   isEscalatedDisposition,
   isSalesReturnOrderLocked,
@@ -65,7 +60,12 @@ import {
   salesReturnDispositionType,
   salesReturnOrderLineFormValidator,
   type salesReturnOrderLineValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import {
+  returnTypes,
+  type SalesReturnType
+} from "~/modules/service/service.models";
+import { path } from "~/utils/path";
 import type { SalesReturnOrder, SalesReturnOrderLine } from "./types";
 
 type SalesReturnOrderLineFormProps = {

@@ -38,13 +38,13 @@ import ApprovalDecisionModal from "~/components/Modals/ApprovalDecision";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type changeNoticeStatus,
   changeNoticeStatusTransitions,
   isChangeNoticeLocked
-} from "../../items.models";
-import type { ChangeNotice } from "../../types";
+} from "~/modules/items/items.models";
+import type { ChangeNotice } from "~/modules/items/types";
+import { path } from "~/utils/path";
 import ChangeNoticeStatus from "./ChangeNoticeStatus";
 import { setReleaseDialogOpen } from "./releaseDialog.store";
 

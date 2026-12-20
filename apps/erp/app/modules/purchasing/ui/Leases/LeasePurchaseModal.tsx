@@ -35,8 +35,8 @@ import {
   useCurrencyFormatter,
   usePermissions
 } from "~/hooks";
+import { leasePurchaseValidator } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
-import { leasePurchaseValidator } from "../../purchasing.models";
 import LeaseJournalPreview from "./LeaseJournalPreview";
 import type {
   Lease,

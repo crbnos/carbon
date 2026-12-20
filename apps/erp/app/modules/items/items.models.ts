@@ -12,7 +12,7 @@ import { isChangeNoticeLocked } from "@carbon/database/change-notice";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { nonConformancePriority } from "../quality/quality.models";
+import { nonConformancePriority } from "~/modules/quality/quality.models";
 import {
   deliveryDateControlTypes,
   methodItemType,
@@ -21,8 +21,8 @@ import {
   operationTypes,
   sourcingType,
   standardFactorType
-} from "../shared/shared.models";
-import type { DiffEntry, DiffStatus } from "../shared/shared.utils";
+} from "~/modules/shared/shared.models";
+import type { DiffEntry, DiffStatus } from "~/modules/shared/shared.utils";
 
 export const batchPropertyDataTypes = [
   "text",

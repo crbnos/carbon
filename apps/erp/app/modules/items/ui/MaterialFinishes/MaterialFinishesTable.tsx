@@ -27,8 +27,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { useSubstance } from "~/components/Form/Substance";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { MaterialFinish } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { MaterialFinish } from "../../types";
 
 type MaterialFinishesTableProps = {
   data: MaterialFinish[];

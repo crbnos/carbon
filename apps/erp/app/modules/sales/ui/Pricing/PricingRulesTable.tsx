@@ -44,11 +44,11 @@ import {
   useUrlParams,
   useBaseCurrency
 } from "~/hooks";
+import { pricingRuleTypes } from "~/modules/sales/sales.models";
+import type { PricingRule } from "~/modules/sales/types";
 import { useCustomers } from "~/stores/customers";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import { pricingRuleTypes } from "../../sales.models";
-import type { PricingRule } from "../../types";
 
 type PricingRulesTableProps = {
   data: PricingRule[];

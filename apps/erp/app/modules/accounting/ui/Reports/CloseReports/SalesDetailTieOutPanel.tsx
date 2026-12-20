@@ -4,8 +4,8 @@
 
 import { Trans, useLingui } from "@lingui/react/macro";
 import { DateTime, Hyperlink } from "~/components";
+import type { SalesDetailTieOut } from "~/modules/accounting/accounting.utils";
 import { path } from "~/utils/path";
-import type { SalesDetailTieOut } from "../../../accounting.utils";
 import ReportNotice from "./ReportNotice";
 import { TieOutAccounts, TieOutFigures, TieOutPanel } from "./TieOut";
 

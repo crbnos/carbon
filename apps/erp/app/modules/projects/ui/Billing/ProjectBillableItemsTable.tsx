@@ -28,14 +28,14 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
-import { withContractRead } from "~/modules/sales/sales.models";
-import { BillableItemStatus } from "~/modules/service/ui/ServiceStatus";
-import { path } from "~/utils/path";
 import type {
   BillableItemAction,
   ProjectCostType
-} from "../../projects.models";
-import type { ContractBillableItem } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { ContractBillableItem } from "~/modules/projects/types";
+import { withContractRead } from "~/modules/sales/sales.models";
+import { BillableItemStatus } from "~/modules/service/ui/ServiceStatus";
+import { path } from "~/utils/path";
 import BillableItemActionModal from "./BillableItemActionModal";
 
 const STATUSES = ["Unbilled", "On Hold", "Billed", "Written Off"] as const;

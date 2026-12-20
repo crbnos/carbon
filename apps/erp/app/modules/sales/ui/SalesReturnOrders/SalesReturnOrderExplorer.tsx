@@ -60,10 +60,6 @@ import {
   useRouteData
 } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import { itemType } from "~/modules/shared/shared.models";
-import type { ItemType } from "~/modules/shared/types";
-import { EXPLORER_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
 import {
   isSalesReturnOrderLocked,
   isServiceReturnLine,
@@ -72,7 +68,11 @@ import {
   returnLineEscalateGate,
   salesReturnDispositionType,
   type salesReturnOrderNextStepActions
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { itemType } from "~/modules/shared/shared.models";
+import type { ItemType } from "~/modules/shared/types";
+import { EXPLORER_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 import AddFromAssetsModal from "./AddFromAssetsModal";
 import ReturnableLinesModal from "./ReturnableLinesModal";
 import SalesReturnOrderLineForm from "./SalesReturnOrderLineForm";

@@ -21,9 +21,9 @@ import { JiraIssueDialog } from "~/components/ActionTasks/Jira/IssueDialog";
 import { LinearIssueDialog } from "~/components/ActionTasks/Linear/IssueDialog";
 import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
 import { useIntegrations } from "~/hooks/useIntegrations";
+import type { ChangeNoticeActionTask } from "~/modules/items/types";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import type { ChangeNoticeActionTask } from "../../types";
 
 /**
  * Change-order actions — a thin wrapper over the shared ActionTaskList (same

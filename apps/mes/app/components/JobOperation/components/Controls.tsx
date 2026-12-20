@@ -38,6 +38,7 @@ import {
   LuX
 } from "react-icons/lu";
 import { useFetcher } from "react-router";
+import { useTimerGate } from "#/components/JobOperation/hooks/useTimerGate";
 import { useMesBottomBar } from "#/components/MesBottomBar";
 import type { OutOfOrderRefusal, productionEventType } from "#/services/models";
 import { productionEventValidator } from "#/services/models";
@@ -48,7 +49,6 @@ import type {
 } from "#/services/types";
 import { START_STOP_SHORTCUT } from "#/shortcuts";
 import { path } from "#/utils/path";
-import { useTimerGate } from "../hooks/useTimerGate";
 
 /**
  * The operation's action panel. One mounted instance, laid out by CSS: a

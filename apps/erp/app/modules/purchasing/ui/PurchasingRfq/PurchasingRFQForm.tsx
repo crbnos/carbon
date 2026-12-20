@@ -28,9 +28,12 @@ import {
   Suppliers
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
+import {
+  isRfqLocked,
+  purchasingRfqValidator
+} from "~/modules/purchasing/purchasing.models";
+import type { PurchasingRFQ } from "~/modules/purchasing/types";
 import { path } from "~/utils/path";
-import { isRfqLocked, purchasingRfqValidator } from "../../purchasing.models";
-import type { PurchasingRFQ } from "../../types";
 
 type PurchasingRFQFormValues = z.infer<typeof purchasingRfqValidator>;
 

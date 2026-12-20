@@ -20,10 +20,10 @@ import Empty from "~/components/Empty";
 import Money from "~/components/Money";
 import { useUser } from "~/hooks";
 import { usePercentFormatter } from "~/hooks/usePercentFormatter";
+import type { ProjectContractRevenue } from "~/modules/projects/projects.service";
+import type { ContractBillingLine } from "~/modules/projects/types";
 import { FundingBar } from "~/modules/sales/ui/Contracts";
 import { path } from "~/utils/path";
-import type { ProjectContractRevenue } from "../../projects.service";
-import type { ContractBillingLine } from "../../types";
 
 type Position = { billed: number; unbilled: number; incurred: number };
 

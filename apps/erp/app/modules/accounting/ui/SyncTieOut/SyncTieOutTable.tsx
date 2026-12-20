@@ -19,9 +19,9 @@ import { DateTime, Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks/useCurrencyFormatter";
+import type { AccountingSyncTieOutListItem } from "~/modules/accounting/accounting.service";
 import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
 import { path } from "~/utils/path";
-import type { AccountingSyncTieOutListItem } from "../../accounting.service";
 
 type SyncTieOutTableProps = {
   data: AccountingSyncTieOutListItem[];

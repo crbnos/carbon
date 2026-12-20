@@ -6,12 +6,12 @@ import { RecordOutlet, VStack } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
+import { useRealtime } from "~/hooks";
 import { PartsTable } from "~/modules/items/ui/Parts";
 import type { Handle } from "~/utils/handle";
 import { partsList } from "~/utils/list-registry/items.server";
 import { loadListPage } from "~/utils/list-registry/load.server";
 import { path } from "~/utils/path";
-import { useRealtime } from "../../../hooks";
 
 export const handle: Handle = {
   realtime: ["item"],

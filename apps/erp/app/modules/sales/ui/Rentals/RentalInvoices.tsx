@@ -46,8 +46,8 @@ import { useBaseCurrency, usePermissions } from "~/hooks";
 import SalesInvoiceStateBadge from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStateBadge";
 import type { RentalNextInvoice as NextInvoice } from "~/modules/sales/sales.service";
 import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
+import { useInvoiceAutomationHint } from "~/modules/sales/ui/useInvoiceAutomationHint";
 import { path } from "~/utils/path";
-import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
 import DateSpan from "./DateSpan";
 import RentalInvoiceModal from "./RentalInvoiceModal";
 import type {

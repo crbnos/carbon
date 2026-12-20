@@ -58,6 +58,11 @@ import StorageUnit from "~/components/Form/StorageUnit";
 import { PhoneActionBar } from "~/components/Layout/Mobile/ChromeSlots";
 import { useDrawerItem, usePermissions, useQuantityFormatter } from "~/hooks";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
+import { isSameStorageUnit } from "~/modules/inventory/inventory.models";
+import {
+  AssignBatchModal,
+  type ExistingBatch
+} from "~/modules/inventory/ui/Inventory/AssignBatchModal";
 import type { StockTransferWizardLine } from "~/stores";
 import {
   addTransferLine,
@@ -69,11 +74,6 @@ import {
   useStockTransferWizard
 } from "~/stores";
 import { path } from "~/utils/path";
-import { isSameStorageUnit } from "../../inventory.models";
-import {
-  AssignBatchModal,
-  type ExistingBatch
-} from "../Inventory/AssignBatchModal";
 import type {
   StockFilterDefinition,
   StockFilterOption,

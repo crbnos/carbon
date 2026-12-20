@@ -44,6 +44,11 @@ import {
 } from "~/hooks/useBulkAction";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import {
+  isBatchDissolvable,
+  isBatchReleasable
+} from "~/modules/production/production.models";
+import type { JobOperationBatch } from "~/modules/production/types";
 import type { action as releaseBatchesAction } from "~/routes/x+/production+/batches.release";
 import {
   bulkSelectionBody,
@@ -51,8 +56,6 @@ import {
 } from "~/utils/bulk-selection";
 import { path } from "~/utils/path";
 import { ALL_MATCHING_RELEASE_LIMIT } from "~/utils/table-jobs";
-import { isBatchDissolvable, isBatchReleasable } from "../../production.models";
-import type { JobOperationBatch } from "../../types";
 import { BATCH_LIST_EXPORT_VALUES } from "./batch-list-export";
 import { BatchReleaseModal } from "./BatchReleaseModal";
 import { useBatchRelease } from "./useBatchRelease";

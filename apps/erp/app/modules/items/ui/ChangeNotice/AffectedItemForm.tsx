@@ -35,7 +35,6 @@ import {
 } from "~/components/Form";
 import { ReplenishmentSystemIcon } from "~/components/Icons";
 import { useCompanySettings, useNextItemId, usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   type ChangeNoticeChangeType,
   changeNoticeAffectedItemValidator,
@@ -44,7 +43,8 @@ import {
   itemPageGate,
   itemReplenishmentSystems,
   itemTrackingTypes
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 
 // The "Add affected item" modal, opened from the sidebar's bottom button —
 // mirrors the PO "Add Line Item" flow (bottom button → modal). On success it

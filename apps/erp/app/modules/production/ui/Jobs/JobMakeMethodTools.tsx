@@ -70,11 +70,11 @@ import type {
 } from "~/modules/items/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
+import { getJobMethodValidator } from "~/modules/production/production.models";
+import type { Job, JobMakeMethod, JobMethod } from "~/modules/production/types";
 import { QuoteLineMethodForm } from "~/modules/sales/ui/Quotes/QuoteLineMethodForm";
 import type { MethodItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { getJobMethodValidator } from "../../production.models";
-import type { Job, JobMakeMethod, JobMethod } from "../../types";
 
 const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
   const permissions = usePermissions();

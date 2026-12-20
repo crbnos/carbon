@@ -70,6 +70,13 @@ import {
   useBulkStartToast
 } from "~/hooks/useBulkAction";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import {
+  deadlineTypes,
+  isJobBulkReleasable,
+  isJobDeletable,
+  jobStatus
+} from "~/modules/production/production.models";
+import type { Job } from "~/modules/production/types";
 import type { action as releaseAction } from "~/routes/x+/job+/release";
 import { useCustomers, useParts, usePeople, useTools } from "~/stores";
 import {
@@ -78,13 +85,6 @@ import {
 } from "~/utils/bulk-selection";
 import { path } from "~/utils/path";
 import { ALL_MATCHING_RELEASE_LIMIT } from "~/utils/table-jobs";
-import {
-  deadlineTypes,
-  isJobBulkReleasable,
-  isJobDeletable,
-  jobStatus
-} from "../../production.models";
-import type { Job } from "../../types";
 import { getDeadlineIcon } from "./Deadline";
 import { JOB_LIST_EXPORT_VALUES } from "./job-list-export";
 import JobStatus from "./JobStatus";

@@ -37,9 +37,9 @@ import { EmployeeAvatar, Hyperlink, New, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type { QualityDocuments } from "~/modules/quality/types";
 import type { action as seedAction } from "~/routes/api+/quality.documents.seed";
 import { path } from "~/utils/path";
-import type { QualityDocuments } from "../../types";
 import QualityDocumentStatus from "./QualityDocumentStatus";
 
 type QualityDocumentsTableProps = {

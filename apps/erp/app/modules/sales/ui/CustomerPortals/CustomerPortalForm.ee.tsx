@@ -32,9 +32,9 @@ import {
   Submit
 } from "~/components/Form";
 import { useCompanyToday, usePermissions } from "~/hooks";
+import { customerPortalValidator } from "~/modules/sales/sales.models";
+import { customerPortalEarliestExpiry } from "~/modules/sales/sales.utils";
 import { path } from "~/utils/path";
-import { customerPortalValidator } from "../../sales.models";
-import { customerPortalEarliestExpiry } from "../../sales.utils";
 
 type CustomerPortalFormProps = {
   initialValues: z.infer<typeof customerPortalValidator>;

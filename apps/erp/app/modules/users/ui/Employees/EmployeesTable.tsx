@@ -51,6 +51,7 @@ import {
   ResendInviteModal,
   RevokeInviteModal
 } from "~/modules/users/ui";
+import { useBulkUserActionFetcher } from "~/modules/users/ui/components/AllMatchingUsers";
 import {
   bulkPermissionsGate,
   canBulkActOnUser,
@@ -60,7 +61,6 @@ import {
 } from "~/modules/users/users.models";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import { useBulkUserActionFetcher } from "../components/AllMatchingUsers";
 
 type EmployeesTableProps = {
   data: Employee[];

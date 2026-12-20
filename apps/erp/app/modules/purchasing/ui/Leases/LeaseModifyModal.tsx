@@ -30,11 +30,11 @@ import {
   TextArea
 } from "~/components/Form";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   leaseModifyValidator,
   leasePaymentFrequencies
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
+import { path } from "~/utils/path";
 import LeaseJournalPreview from "./LeaseJournalPreview";
 import type {
   Lease,

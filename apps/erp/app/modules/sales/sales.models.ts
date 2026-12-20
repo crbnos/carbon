@@ -32,17 +32,9 @@ import {
 import { parseDate } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import {
-  address,
-  contact,
-  contactEmailRequiredMessage,
-  contactNameOrEmailMessage,
-  hasContactEmail,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import { currencyCodes } from "../accounting/types";
-import { returnTypes } from "../service/service.models";
-import { inheritableInvoiceAutomations } from "../settings/settings.models";
+import { currencyCodes } from "~/modules/accounting/types";
+import { returnTypes } from "~/modules/service/service.models";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
 import {
   incoterms,
   itemType,
@@ -55,7 +47,15 @@ import {
   optionalTiptapDoc,
   standardFactorType,
   taxExemptionReasons
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
+import {
+  address,
+  contact,
+  contactEmailRequiredMessage,
+  contactNameOrEmailMessage,
+  hasContactEmail,
+  hasContactNameOrEmail
+} from "~/types/validators";
 import {
   priceOverrideScopeError,
   pricingRuleConfigurationPriceValidator

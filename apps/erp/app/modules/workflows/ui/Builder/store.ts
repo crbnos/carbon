@@ -17,8 +17,8 @@ import type { Connection, EdgeChange, NodeChange } from "@xyflow/react";
 import { addEdge, applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import { nanoid } from "nanoid";
 import { createStore } from "zustand";
-import type { BuilderEdge, BuilderNode } from "../../types";
-import type { RunStepView } from "../Runs/WorkflowRunSteps";
+import type { BuilderEdge, BuilderNode } from "~/modules/workflows/types";
+import type { RunStepView } from "~/modules/workflows/ui/Runs/WorkflowRunSteps";
 import {
   asWorkflowNode,
   canConnect,

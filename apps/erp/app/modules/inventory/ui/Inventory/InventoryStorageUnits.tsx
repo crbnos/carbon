@@ -93,17 +93,17 @@ import {
   useBaseCurrency
 } from "~/hooks";
 import { useNonNettableStorageUnits } from "~/hooks/useNonNettableStorageUnits";
+import {
+  inventoryAdjustmentValidator,
+  serialUnitRecostValidator
+} from "~/modules/inventory/inventory.models";
+import { StockTransferMoveModal } from "~/modules/inventory/ui/StockTransfers/StockTransferMoveModal";
 import type {
   itemTrackingTypes,
   pickMethodValidator
 } from "~/modules/items/items.models";
 import type { ItemStorageUnitQuantities } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import {
-  inventoryAdjustmentValidator,
-  serialUnitRecostValidator
-} from "../../inventory.models";
-import { StockTransferMoveModal } from "../StockTransfers/StockTransferMoveModal";
 
 type InventoryStorageUnitsProps = {
   pickMethod: z.infer<typeof pickMethodValidator>;

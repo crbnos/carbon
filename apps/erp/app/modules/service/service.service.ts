@@ -60,20 +60,17 @@ import { sql, type Transaction } from "kysely";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import { z } from "zod";
-import type { GenericQueryFilters } from "~/utils/query";
-import { LIST_COUNT, setGenericQueryFilters } from "~/utils/query";
-import { stripSpecialCharacters } from "~/utils/string";
-import type { LineTax } from "../accounting/accounting.utils";
+import type { LineTax } from "~/modules/accounting/accounting.utils";
 import {
   diffLaborGroups,
   type LaborDimension,
   type LaborGroup,
   withoutSupersededEntries
-} from "../resources/resources.service";
+} from "~/modules/resources/resources.service";
 import {
   getCustomerContact,
   refreshSalesReturnOrderStatus
-} from "../sales/sales.service";
+} from "~/modules/sales/sales.service";
 import {
   allocateJournalLineIds,
   createAdjustmentJournal,
@@ -84,8 +81,11 @@ import {
   resolveAccountingPeriod,
   TIME_ENTRY_BEFORE_CUTOVER_ERROR,
   withItemDescription
-} from "../shared/shared.service";
-import { getUser } from "../users/users.service";
+} from "~/modules/shared/shared.service";
+import { getUser } from "~/modules/users/users.service";
+import type { GenericQueryFilters } from "~/utils/query";
+import { LIST_COUNT, setGenericQueryFilters } from "~/utils/query";
+import { stripSpecialCharacters } from "~/utils/string";
 import type {
   customerAssetPatchValidator,
   customerAssetValidator,

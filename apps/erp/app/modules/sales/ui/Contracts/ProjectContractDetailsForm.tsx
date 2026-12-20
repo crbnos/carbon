@@ -23,11 +23,11 @@ import {
 } from "~/components/Form";
 import { SetupBody, SetupFooter, SetupSection } from "~/components/Setup";
 import { useDateFormatter, usePermissions, useUser } from "~/hooks";
-import { useCustomers } from "~/stores";
 import {
   customerContractValidator,
   projectContractTermDefaults
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { useCustomers } from "~/stores";
 import ContractProject from "./ContractProject";
 
 type ProjectContractDetailsValues = z.infer<typeof customerContractValidator>;

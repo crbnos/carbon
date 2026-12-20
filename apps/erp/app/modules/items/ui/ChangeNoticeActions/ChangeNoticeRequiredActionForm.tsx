@@ -24,8 +24,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Boolean, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { changeNoticeRequiredActionValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { changeNoticeRequiredActionValidator } from "../../items.models";
 
 type ChangeNoticeRequiredActionFormProps = {
   initialValues: z.infer<typeof changeNoticeRequiredActionValidator>;

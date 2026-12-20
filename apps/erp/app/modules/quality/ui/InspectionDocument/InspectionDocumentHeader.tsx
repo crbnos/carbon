@@ -36,8 +36,8 @@ import { useFetcher, useNavigate } from "react-router";
 import { VersionMenu } from "~/components/VersionMenu";
 import { usePermissions } from "~/hooks";
 import type { InspectionDocumentStatus } from "~/modules/quality/quality.models";
+import QualityDocumentStatus from "~/modules/quality/ui/Documents/QualityDocumentStatus";
 import { path } from "~/utils/path";
-import QualityDocumentStatus from "../Documents/QualityDocumentStatus";
 
 export type EditorTab = "characteristics" | "parameters" | "instructions";
 

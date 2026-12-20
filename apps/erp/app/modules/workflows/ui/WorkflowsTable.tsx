@@ -38,9 +38,12 @@ import { ConfirmDelete } from "~/components/Modals";
 import { NewAction } from "~/components/New";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type {
+  Workflow,
+  WorkflowLastRun
+} from "~/modules/workflows/workflows.service";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import type { Workflow, WorkflowLastRun } from "../workflows.service";
 import { ConfirmUnpublishWorkflow } from "./ConfirmUnpublishWorkflow";
 import { RunStatus } from "./Runs/RunStatus";
 import { WORKFLOW_LIST_EXPORT_VALUES } from "./workflow-list-export";

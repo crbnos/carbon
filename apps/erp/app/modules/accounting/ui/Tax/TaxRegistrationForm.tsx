@@ -30,8 +30,8 @@ import {
 } from "~/components/Form";
 import Country from "~/components/Form/Country";
 import { usePermissions } from "~/hooks";
+import { taxRegistrationValidator } from "~/modules/accounting/accounting.models";
 import { path } from "~/utils/path";
-import { taxRegistrationValidator } from "../../accounting.models";
 
 type TaxRegistrationFormProps = {
   initialValues: z.infer<typeof taxRegistrationValidator>;

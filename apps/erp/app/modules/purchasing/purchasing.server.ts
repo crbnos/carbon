@@ -141,6 +141,7 @@ import {
   rfqLineDescriptionNote,
   supplierQuoteLineDescriptionNote
 } from "~/modules/shared/shared.models";
+import { customFieldValues } from "~/modules/shared/shared.models";
 import {
   getLocationTimeZone,
   INVENTORY_VOID_BEFORE_CUTOVER_ERROR,
@@ -150,11 +151,10 @@ import {
   refuseUnlessOwned,
   refuseWithoutEmailDelivery
 } from "~/modules/shared/shared.service";
+import { designatedApproverId } from "~/modules/shared/shared.service";
 import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
 import { getUser } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import { customFieldValues } from "../shared/shared.models";
-import { designatedApproverId } from "../shared/shared.service";
 import {
   canCreatePurchaseOrderRevision,
   finalizePurchasingRfqAndNotifyPermission,

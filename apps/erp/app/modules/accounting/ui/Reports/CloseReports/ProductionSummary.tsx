@@ -6,8 +6,11 @@ import { Card, CardContent, cn, Table, Tbody, Td, Tr } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
+import {
+  type WipRollForward,
+  wipMovements
+} from "~/modules/accounting/accounting.utils";
 import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
-import { type WipRollForward, wipMovements } from "../../../accounting.utils";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
 import { useWipMovementLabels } from "./useWipMovementLabels";

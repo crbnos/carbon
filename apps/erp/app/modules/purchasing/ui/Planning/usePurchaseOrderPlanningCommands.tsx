@@ -15,10 +15,10 @@ import Confirm from "~/components/Modals/Confirm/Confirm";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import type { PlanningPurchaseOrder } from "~/modules/production/ui/Planning/planning-review";
 import { purchaseOrderPlanningMenu } from "~/modules/production/ui/Planning/planning-review";
+import { isPurchaseOrderLocked } from "~/modules/purchasing/purchasing.models";
+import PurchaseOrderFinalizeModal from "~/modules/purchasing/ui/PurchaseOrder/PurchaseOrderFinalizeModal";
 import type { loader as finalizeDefaultsLoader } from "~/routes/api+/purchasing.purchase-order.$id.finalize";
 import { path } from "~/utils/path";
-import { isPurchaseOrderLocked } from "../../purchasing.models";
-import PurchaseOrderFinalizeModal from "../PurchaseOrder/PurchaseOrderFinalizeModal";
 
 /**
  * The purchasing planning page's commands on a purchase order itself, offered

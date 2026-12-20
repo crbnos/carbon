@@ -43,27 +43,27 @@ import { useIntegrations } from "~/hooks/useIntegrations";
 import { usePlanGate } from "~/hooks/usePlanGate";
 import { useResolved } from "~/hooks/useResolved";
 import { JobForm } from "~/modules/production/ui/Jobs";
-import { PROJECT_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
 import {
   isProjectPlanLocked,
   PROJECT_ISSUE_GATE,
   projectPlanLockedMessage
-} from "../../projects.models";
-import type { ProjectElementPage } from "../../projects.service";
+} from "~/modules/projects/projects.models";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
 import type {
   Project,
   ProjectLabel,
   ProjectMilestone,
   ProjectState
-} from "../../types";
+} from "~/modules/projects/types";
 import {
   useActiveChangeRequestId,
   withChangeRequest
-} from "../ChangeRequests/useActiveChangeRequest";
-import { useElementField } from "../Elements/ElementProperties";
-import { useElementRoutes } from "../Elements/ElementRoutes";
-import { ElementTypeIcon } from "../Elements/ElementTypeIcon";
+} from "~/modules/projects/ui/ChangeRequests/useActiveChangeRequest";
+import { useElementField } from "~/modules/projects/ui/Elements/ElementProperties";
+import { useElementRoutes } from "~/modules/projects/ui/Elements/ElementRoutes";
+import { ElementTypeIcon } from "~/modules/projects/ui/Elements/ElementTypeIcon";
+import { PROJECT_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 import { AddPurchaseOrderModal } from "./AddPurchaseOrderModal";
 import { ChargeCostModal } from "./ChargeCostModal";
 import { ElementChildren } from "./ElementChildren";

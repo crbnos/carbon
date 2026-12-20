@@ -29,8 +29,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { customerAssetValidator } from "~/modules/service/service.models";
 import { path } from "~/utils/path";
-import { customerAssetValidator } from "../../service.models";
 
 type CustomerAssetFormProps = {
   initialValues: Partial<z.input<typeof customerAssetValidator>>;

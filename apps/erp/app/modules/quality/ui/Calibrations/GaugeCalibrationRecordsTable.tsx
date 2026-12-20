@@ -49,10 +49,10 @@ import {
   useUrlParams
 } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { GaugeCalibrationRecord } from "~/modules/quality/types";
 import { usePeople, useSuppliers } from "~/stores";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import type { GaugeCalibrationRecord } from "../../types";
 import { GaugeCalibrationRecordStatus } from "./GaugeCalibrationRecordStatus";
 
 type GaugeCalibrationRecordsTableProps = {

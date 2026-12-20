@@ -22,9 +22,9 @@ import { useNavigate } from "react-router";
 import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import type { workflowValidator } from "~/modules/workflows/workflows.models";
+import { workflowValidator as validatorSchema } from "~/modules/workflows/workflows.models";
 import { path } from "~/utils/path";
-import type { workflowValidator } from "../workflows.models";
-import { workflowValidator as validatorSchema } from "../workflows.models";
 
 type WorkflowFormProps = {
   initialValues: z.infer<typeof workflowValidator>;

@@ -38,7 +38,7 @@ import {
   hasAccountingCutover,
   type LedgerPath
 } from "~/modules/accounting/accounting.utils";
-import type { Chart } from "../../types";
+import type { Chart } from "~/modules/accounting/types";
 
 type ChartOfAccountsTreeProps = {
   data: Chart[];

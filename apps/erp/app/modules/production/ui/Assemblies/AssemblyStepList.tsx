@@ -81,10 +81,10 @@ import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import { assemblyStepStatuses } from "~/modules/production/production.models";
+import type { AssemblyInstructionStepRow } from "~/modules/production/types";
 import { POINTER_SENSOR_OPTIONS } from "~/utils/drag-sensors";
 import { path } from "~/utils/path";
-import { assemblyStepStatuses } from "../../production.models";
-import type { AssemblyInstructionStepRow } from "../../types";
 import type { AssemblyStepStatusValue } from "./AssemblyStepStatus";
 import {
   AssemblyStepStatusIcon,

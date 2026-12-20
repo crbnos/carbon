@@ -36,9 +36,9 @@ import ItemThumbnail from "~/components/ItemThumbnail";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
+import type { DemandProjection } from "~/modules/production/types";
 import { usePlanningWeekLabel } from "~/modules/production/ui/Planning/usePlanningWeekLabel";
 import { path } from "~/utils/path";
-import type { DemandProjection } from "../../types";
 
 type DemandProjectionsTableProps = {
   data: DemandProjection[];

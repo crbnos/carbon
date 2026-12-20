@@ -33,13 +33,13 @@ import {
 } from "~/components/Form";
 import { ReplenishmentSystemIcon } from "~/components/Icons";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   EACH_UNIT_OF_MEASURE_CODE,
   SERVICE_NAME_MAX_LENGTH,
   serviceReplenishmentSystems,
   serviceValidator
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 
 type ServiceFormProps = {
   initialValues: z.infer<typeof serviceValidator> & { tags: string[] };

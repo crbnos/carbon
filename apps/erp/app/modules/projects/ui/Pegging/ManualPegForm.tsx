@@ -21,8 +21,8 @@ import { useParams } from "react-router";
 import { DateTime } from "~/components";
 import { Hidden, Number, Select, Submit, TextArea } from "~/components/Form";
 import { usePermissions, useQuantityFormatter } from "~/hooks";
+import { manualPegValidator } from "~/modules/projects/projects.models";
 import { path } from "~/utils/path";
-import { manualPegValidator } from "../../projects.models";
 
 type ManualPegFormProps = {
   /** The Soft peg the Manual peg replaces. */

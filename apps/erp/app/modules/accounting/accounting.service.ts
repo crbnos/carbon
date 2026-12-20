@@ -276,19 +276,7 @@ import {
   reverseProjectLedgerRows
 } from "~/modules/projects/projects.service";
 import { getOnRentLineForAsset } from "~/modules/sales/sales.service";
-import type { Cursor } from "~/utils/cursor";
-import { decodeCursor, toPage } from "~/utils/cursor";
-import { listErrorPage } from "~/utils/list-registry/list-error";
-import { PAGE_SIZE } from "~/utils/pagination";
-import type { GenericQueryFilters, Paging } from "~/utils/query";
-import {
-  LIST_COUNT,
-  listCount,
-  setGenericQueryFilters,
-  setSearchFilter
-} from "~/utils/query";
-import { ruleError, sanitize } from "~/utils/supabase";
-import { months } from "../shared/shared.models";
+import { months } from "~/modules/shared/shared.models";
 import {
   allocateJournalLineIds,
   assertAccountingCutover,
@@ -319,7 +307,19 @@ import {
   syncDraftRecognitionRuns,
   taxCodesInForceOn,
   withPurchaseTax
-} from "../shared/shared.service";
+} from "~/modules/shared/shared.service";
+import type { Cursor } from "~/utils/cursor";
+import { decodeCursor, toPage } from "~/utils/cursor";
+import { listErrorPage } from "~/utils/list-registry/list-error";
+import { PAGE_SIZE } from "~/utils/pagination";
+import type { GenericQueryFilters, Paging } from "~/utils/query";
+import {
+  LIST_COUNT,
+  listCount,
+  setGenericQueryFilters,
+  setSearchFilter
+} from "~/utils/query";
+import { ruleError, sanitize } from "~/utils/supabase";
 import type {
   AnalyticsAccountScope,
   AnalyticsReportDefinition,

@@ -26,10 +26,13 @@ import { DateTime, EmployeeAvatar } from "~/components";
 import { DocumentPageHeader } from "~/components/DocumentPage";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isWarehouseTransferLocked } from "~/modules/inventory/inventory.models";
+import type {
+  WarehouseTransfer,
+  WarehouseTransferLine
+} from "~/modules/inventory/types";
 import type { action as statusAction } from "~/routes/x+/warehouse-transfer+/$transferId.status";
 import { path } from "~/utils/path";
-import { isWarehouseTransferLocked } from "../../inventory.models";
-import type { WarehouseTransfer, WarehouseTransferLine } from "../../types";
 import WarehouseTransferStatus from "./WarehouseTransferStatus";
 
 const SHIPPABLE_STATUSES = ["To Ship", "To Ship and Receive"];

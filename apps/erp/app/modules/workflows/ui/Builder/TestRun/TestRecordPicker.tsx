@@ -6,10 +6,10 @@ import { Combobox } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
+import type { RecordPickerProps } from "~/modules/workflows/ui/Builder/fields/recordPickers";
+import { RECORD_PICKERS } from "~/modules/workflows/ui/Builder/fields/recordPickers";
 import type { loader } from "~/routes/x+/workflow+/$id.test-run";
 import { path } from "~/utils/path";
-import type { RecordPickerProps } from "../fields/recordPickers";
-import { RECORD_PICKERS } from "../fields/recordPickers";
 
 type TestRecordPickerProps = RecordPickerProps & {
   workflowId: string;

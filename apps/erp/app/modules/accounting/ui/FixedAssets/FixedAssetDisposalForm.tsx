@@ -21,7 +21,7 @@ import { useFetcher } from "react-router";
 import { DatePicker, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { fixedAssetDisposalValidator } from "../../accounting.models";
+import { fixedAssetDisposalValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetDisposalFormProps = {
   currentNBV: number;

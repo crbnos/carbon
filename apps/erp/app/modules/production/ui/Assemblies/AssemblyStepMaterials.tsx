@@ -11,10 +11,10 @@ import { LuCirclePlus, LuTrash } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Empty } from "~/components";
 import { usePermissions } from "~/hooks";
+import { assemblyStepMaterialValidator } from "~/modules/production/production.models";
+import type { FlattenedBomMaterial } from "~/modules/production/production.service";
+import type { AssemblyStepMaterial } from "~/modules/production/types";
 import { path } from "~/utils/path";
-import { assemblyStepMaterialValidator } from "../../production.models";
-import type { FlattenedBomMaterial } from "../../production.service";
-import type { AssemblyStepMaterial } from "../../types";
 
 type AssemblyStepMaterialsProps = {
   stepId: string;

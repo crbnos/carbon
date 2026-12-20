@@ -11,9 +11,9 @@ import { LuCirclePlus, LuTrash } from "react-icons/lu";
 import { useFetcher } from "react-router";
 import { Tool } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { assemblyStepToolValidator } from "~/modules/production/production.models";
+import type { AssemblyStepTool } from "~/modules/production/types";
 import { path } from "~/utils/path";
-import { assemblyStepToolValidator } from "../../production.models";
-import type { AssemblyStepTool } from "../../types";
 
 type AssemblyStepToolsProps = {
   stepId: string;

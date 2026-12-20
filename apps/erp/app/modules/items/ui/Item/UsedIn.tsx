@@ -55,15 +55,15 @@ import { Confirm } from "~/components/Modals";
 import { LevelLine } from "~/components/TreeView";
 import { usePermissions } from "~/hooks";
 import { getNextRevision } from "~/modules/items/items.utils";
-import type { ItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
-import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "../../types";
-import ChangeNoticeStatus from "../ChangeNotice/ChangeNoticeStatus";
+import type { ChangeNoticeStatus as ChangeNoticeStatusType } from "~/modules/items/types";
+import ChangeNoticeStatus from "~/modules/items/ui/ChangeNotice/ChangeNoticeStatus";
 import {
   ItemChangeNoticeLock,
   useItemOpenChangeNotices
-} from "../ChangeNotice/ItemChangeNoticeLock";
-import { getPathToMakeMethod } from "../Methods/utils";
+} from "~/modules/items/ui/ChangeNotice/ItemChangeNoticeLock";
+import { getPathToMakeMethod } from "~/modules/items/ui/Methods/utils";
+import type { ItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import RevisionForm from "./RevisionForm";
 
 export function UsedInSkeleton() {

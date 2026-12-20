@@ -15,14 +15,14 @@ import {
   RelatedDocumentSkeleton
 } from "~/components/DocumentPage";
 import { usePermissions, useRouteData } from "~/hooks";
-import SalesInvoiceStatus from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStatus";
-import RentalStatus from "~/modules/sales/ui/Rentals/RentalStatus";
-import { path } from "~/utils/path";
 import {
   AccountingPeriodDocument,
   JournalEntryDocument,
   type PeriodRunRelatedItems
-} from "../PeriodRunDocuments";
+} from "~/modules/accounting/ui/PeriodRunDocuments";
+import SalesInvoiceStatus from "~/modules/invoicing/ui/SalesInvoice/SalesInvoiceStatus";
+import RentalStatus from "~/modules/sales/ui/Rentals/RentalStatus";
+import { path } from "~/utils/path";
 
 /** A sales invoice a run recognized deferred revenue for. */
 export type RunSalesInvoice = Pick<

@@ -48,14 +48,14 @@ import {
   usePermissions,
   useQuantityFormatter
 } from "~/hooks";
-import { useServices } from "~/stores";
-import { path } from "~/utils/path";
 import {
   contractRateUnits,
   contractRevenueTypes,
   customerContractLinesAddValidator,
   isProjectBillingMethod
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { useServices } from "~/stores";
+import { path } from "~/utils/path";
 import { contractLineFormValues, contractLineName } from "./contractGrid";
 import ContractLineForm from "./ContractLineForm";
 import type { Contract, ContractLine } from "./types";

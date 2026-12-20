@@ -71,13 +71,13 @@ import { JobOperationStatus } from "~/modules/production/ui/Jobs/JobOperationSta
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import { OperationDueDatePicker } from "~/modules/production/ui/Jobs/OperationDueDatePicker";
 import { useJobRelease } from "~/modules/production/ui/Jobs/useJobRelease";
-import { path } from "~/utils/path";
 import type {
   Opportunity,
   SalesOrder,
   SalesOrderJob,
   SalesOrderLine
-} from "../../types";
+} from "~/modules/sales/types";
+import { path } from "~/utils/path";
 
 type SalesOrderLineJobsProps = {
   salesOrder: SalesOrder;

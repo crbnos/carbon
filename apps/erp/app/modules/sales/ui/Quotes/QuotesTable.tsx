@@ -42,10 +42,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { quoteStatusType } from "~/modules/sales/sales.models";
+import type { QuotationListItem } from "~/modules/sales/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { quoteStatusType } from "../../sales.models";
-import type { QuotationListItem } from "../../types";
 import QuoteStatus from "./QuoteStatus";
 
 type QuotesTableProps = {

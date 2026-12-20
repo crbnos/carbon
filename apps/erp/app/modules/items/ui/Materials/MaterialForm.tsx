@@ -51,13 +51,13 @@ import {
   useUser
 } from "~/hooks";
 import { useSettings } from "~/hooks/useSettings";
-import { path } from "~/utils/path";
 import {
   itemTrackingTypes,
   materialValidator,
   materialValidatorWithGeneratedIds
-} from "../../items.models";
-import ItemStorageFields from "../Item/ItemStorageFields";
+} from "~/modules/items/items.models";
+import ItemStorageFields from "~/modules/items/ui/Item/ItemStorageFields";
+import { path } from "~/utils/path";
 
 type MaterialFormProps = {
   initialValues: z.infer<typeof materialValidator> & { tags?: string[] };

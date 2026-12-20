@@ -19,8 +19,8 @@ import {
   useCellSave
 } from "~/components/Setup";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
+import type { LeasePolicy } from "~/modules/sales/sales.utils";
 import { path } from "~/utils/path";
-import type { LeasePolicy } from "../../sales.utils";
 import { LeaseClassificationPreview } from "./RentalLeaseClassification";
 import { type RentalTerm, useRentalTermSave } from "./RentalSetupSteps";
 import type {

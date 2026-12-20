@@ -26,14 +26,14 @@ import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { exportOnlyColumn } from "~/components/Table/utils";
 import { useBaseCurrency, usePermissions, useQuantityFormatter } from "~/hooks";
-import { jobStatus } from "~/modules/production/production.models";
-import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
-import { path } from "~/utils/path";
 import {
   type ProductionReportLine,
   wipMovements,
   type productionLineOptions
-} from "../../../accounting.utils";
+} from "~/modules/accounting/accounting.utils";
+import { jobStatus } from "~/modules/production/production.models";
+import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
+import { path } from "~/utils/path";
 import { productionExport } from "./closeReportLinks";
 import { useItemLink } from "./useItemLink";
 import { type CloseReportViews, useReportViews } from "./useReportViews";

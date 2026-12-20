@@ -268,10 +268,13 @@ import {
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
+import * as inventoryPostings from "~/modules/inventory/inventory.service";
+import { getDefaultStorageUnitForJob } from "~/modules/inventory/inventory.utils";
 import {
   getUnreleasedChangeOrderItems,
   unreleasedChangeOrderItemsMessage
 } from "~/modules/items/items.service";
+import { getEmployeeJob } from "~/modules/people/people.service";
 import {
   chargeNumberError,
   checkProjectBudget,
@@ -283,7 +286,15 @@ import {
   moveActionPegsToSupply,
   pegMovesForSettledActions
 } from "~/modules/projects/projects.service";
+import { resolveJobConfiguration } from "~/modules/sales/sales.utils";
 import { copyDocumentEdit } from "~/modules/settings/settings.service";
+import {
+  normalizeOperationSourceIds,
+  type operationParameterValidator,
+  type operationStepSlideValidator,
+  type operationStepValidator,
+  type operationToolValidator
+} from "~/modules/shared/shared.models";
 import {
   assertCompanyRecords,
   attributesContain,
@@ -298,6 +309,7 @@ import {
   invokePosting,
   updateSortOrder
 } from "~/modules/shared/shared.service";
+import type { MethodType } from "~/modules/shared/types";
 import type { StorageItem } from "~/types";
 import { type Cursor, encodeCursor } from "~/utils/cursor";
 import { PAGE_SIZE } from "~/utils/pagination";
@@ -309,18 +321,6 @@ import {
   setGenericQueryFilters
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
-import * as inventoryPostings from "../inventory/inventory.service";
-import { getDefaultStorageUnitForJob } from "../inventory/inventory.utils";
-import { getEmployeeJob } from "../people/people.service";
-import { resolveJobConfiguration } from "../sales/sales.utils";
-import {
-  normalizeOperationSourceIds,
-  type operationParameterValidator,
-  type operationStepSlideValidator,
-  type operationStepValidator,
-  type operationToolValidator
-} from "../shared/shared.models";
-import type { MethodType } from "../shared/types";
 import {
   isBatchDissolvable,
   ACTIVE_JOB_STATUSES,

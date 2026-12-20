@@ -15,8 +15,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { SupplierStage } from "~/modules/purchasing/types";
 import { path } from "~/utils/path";
-import type { SupplierStage } from "../../types";
 
 type SupplierStagesTableProps = {
   data: SupplierStage[];

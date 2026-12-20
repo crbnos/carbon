@@ -32,11 +32,11 @@ import {
   STICKY_FIRST_COL,
   STICKY_HEADER
 } from "~/modules/production/ui/Schedule/People/peopleShared";
-import { path } from "~/utils/path";
 import type {
   ServiceJobPriority,
   ServiceJobStatus
-} from "../../service.models";
+} from "~/modules/service/service.models";
+import { path } from "~/utils/path";
 import { AssignmentBlock, AssignmentModal } from "./AssignmentBlock";
 import {
   BACKLOG_CHIP_PREFIX,

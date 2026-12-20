@@ -22,8 +22,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Hidden, Input, Number, Process, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { procedureValidator } from "~/modules/production/production.models";
 import { path } from "~/utils/path";
-import { procedureValidator } from "../../production.models";
 
 type ProcedureFormProps = {
   initialValues: z.infer<typeof procedureValidator>;

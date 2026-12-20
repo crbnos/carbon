@@ -28,9 +28,9 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Hidden, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { webhookValidator } from "~/modules/settings/settings.models";
+import type { getWebhookTables } from "~/modules/settings/settings.service";
 import { path } from "~/utils/path";
-import { webhookValidator } from "../../settings.models";
-import type { getWebhookTables } from "../../settings.service";
 import WebhookSigningSecret from "./WebhookSigningSecret";
 
 type WebhookFormProps = {

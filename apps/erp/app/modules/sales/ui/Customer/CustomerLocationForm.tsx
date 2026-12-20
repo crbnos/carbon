@@ -29,8 +29,8 @@ import {
   TaxCode
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { customerLocationValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { customerLocationValidator } from "../../sales.models";
 
 type CustomerLocationFormProps = {
   customerId: string;

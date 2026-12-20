@@ -33,14 +33,14 @@ import {
   WorkCenter
 } from "~/components/Form";
 import { usePermissions, useSettings } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   depreciationMethods,
   fixedAssetValidator,
   macrsConventions,
   macrsPropertyClasses,
   taxDepreciationMethods
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
+import { path } from "~/utils/path";
 
 type FixedAssetFormProps = {
   initialValues: z.infer<typeof fixedAssetValidator>;

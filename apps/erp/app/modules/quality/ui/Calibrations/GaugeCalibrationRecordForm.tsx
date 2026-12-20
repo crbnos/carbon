@@ -68,10 +68,10 @@ import {
 } from "~/components/Form";
 import { useGauges } from "~/components/Form/Gauge";
 import { useImageUpload, usePermissions, useRouteData, useUser } from "~/hooks";
+import { gaugeCalibrationRecordValidator } from "~/modules/quality/quality.models";
+import type { Gauge } from "~/modules/quality/types";
+import { GaugeRole } from "~/modules/quality/ui/Gauge/GaugeStatus";
 import { path } from "~/utils/path";
-import { gaugeCalibrationRecordValidator } from "../../quality.models";
-import type { Gauge } from "../../types";
-import { GaugeRole } from "../Gauge/GaugeStatus";
 
 type GaugeCalibrationRecordFormProps = {
   initialValues: z.infer<typeof gaugeCalibrationRecordValidator>;

@@ -36,8 +36,11 @@ import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import Confirm from "~/components/Modals/Confirm/Confirm";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
+import {
+  isServiceReturnLine,
+  liveServiceJob
+} from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { isServiceReturnLine, liveServiceJob } from "../../sales.models";
 import SalesReturnOrderCreditModal from "./SalesReturnOrderCreditModal";
 import SalesReturnOrderStatus from "./SalesReturnOrderStatus";
 import type { SalesReturnOrder, SalesReturnOrderLine } from "./types";

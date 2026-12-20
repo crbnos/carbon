@@ -29,7 +29,7 @@ import {
 } from "~/components/Form";
 import ScrapReason from "~/components/Form/ScrapReason";
 import { usePermissions } from "~/hooks";
-import { productionQuantityValidator } from "../../production.models";
+import { productionQuantityValidator } from "~/modules/production/production.models";
 
 type ProductionQuantityFormProps = {
   initialValues: z.infer<typeof productionQuantityValidator>;

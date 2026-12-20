@@ -29,7 +29,7 @@ import {
   leaseDurations,
   leaseEndDate,
   leaseValidator
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 
 type LeaseDetailsValues = z.infer<typeof leaseValidator>;
 

@@ -28,14 +28,17 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { rowMenuColumn } from "~/components/Setup";
 import { useCompanyToday, usePermissions, useQuantityFormatter } from "~/hooks";
+import { isBorrowOverdue } from "~/modules/projects/projects.models";
+import type {
+  ProjectBorrow,
+  ProjectStockTransfer
+} from "~/modules/projects/types";
+import ProjectBorrowStatus from "~/modules/projects/ui/Transfers/ProjectBorrowStatus";
+import ProjectStockTransferStatus from "~/modules/projects/ui/Transfers/ProjectStockTransferStatus";
+import { StockOwner } from "~/modules/projects/ui/Transfers/StockOwner";
+import { useStockTransferTypeLabels } from "~/modules/projects/ui/Transfers/useStockTransferTypeLabels";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { isBorrowOverdue } from "../../projects.models";
-import type { ProjectBorrow, ProjectStockTransfer } from "../../types";
-import ProjectBorrowStatus from "../Transfers/ProjectBorrowStatus";
-import ProjectStockTransferStatus from "../Transfers/ProjectStockTransferStatus";
-import { StockOwner } from "../Transfers/StockOwner";
-import { useStockTransferTypeLabels } from "../Transfers/useStockTransferTypeLabels";
 
 type OnHandRow = {
   itemId: string;

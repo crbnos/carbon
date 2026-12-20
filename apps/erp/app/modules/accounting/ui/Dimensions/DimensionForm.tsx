@@ -20,11 +20,11 @@ import type { z } from "zod";
 import { Array, Boolean, Hidden, Input, Submit } from "~/components/Form";
 import { DimensionEntityTypeIcon } from "~/components/Icons";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   dimensionEntityTypes,
   dimensionValidator
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
+import { path } from "~/utils/path";
 import { dimensionEntityTypeLabels } from "./entityTypeLabels";
 
 type DimensionFormProps = {

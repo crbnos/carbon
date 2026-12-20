@@ -62,6 +62,7 @@ import {
   type DrawerPlannedOrder
 } from "~/modules/production/production.utils";
 import type { PlanningAction } from "~/modules/production/types";
+import type { ProductionPlanningItem } from "~/modules/production/types";
 import {
   draftsOfRefusedOrders,
   openNewSupplyActions,
@@ -94,7 +95,6 @@ import type { action as mrpAction } from "~/routes/api+/mrp";
 import type { action as bulkUpdateAction } from "~/routes/x+/production+/planning.update";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import type { ProductionPlanningItem } from "../../types";
 import { ProductionPlanningOrderDrawer } from "./ProductionPlanningOrderDrawer";
 
 /** A grid row with its persisted MRP worklist (spec §P1.7), rendered as the

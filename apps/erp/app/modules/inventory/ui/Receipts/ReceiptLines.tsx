@@ -127,6 +127,9 @@ import type {
   ReceiptLine,
   RentalReceiptLine
 } from "~/modules/inventory/types";
+import BatchPropertiesConfig from "~/modules/inventory/ui/Batches/BatchPropertiesConfig";
+import { BatchPropertiesFields } from "~/modules/inventory/ui/Batches/BatchPropertiesFields";
+import { RentalUnitRow } from "~/modules/inventory/ui/Shipments/RentalUnitRow";
 import {
   getInspectionStatusVariant,
   useInspectionLotStatusLabel
@@ -136,9 +139,6 @@ import { useItems } from "~/stores";
 import type { StorageItem } from "~/types";
 import { path } from "~/utils/path";
 import { stripSpecialCharacters } from "~/utils/string";
-import BatchPropertiesConfig from "../Batches/BatchPropertiesConfig";
-import { BatchPropertiesFields } from "../Batches/BatchPropertiesFields";
-import { RentalUnitRow } from "../Shipments/RentalUnitRow";
 import { ReceiptSerialImportModal } from "./ReceiptSerialImportModal";
 import { ReturnEntityForm } from "./ReturnEntityForm";
 import {

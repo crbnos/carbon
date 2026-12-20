@@ -20,7 +20,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { Submit, TextArea } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { fixedAssetOutOfServiceValidator } from "../../accounting.models";
+import { fixedAssetOutOfServiceValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetOutOfServiceFormProps = {
   open?: boolean;

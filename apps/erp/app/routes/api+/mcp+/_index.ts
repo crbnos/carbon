@@ -18,8 +18,8 @@ import {
   oauthContext,
   oauthRatelimit,
   oauthRateLimitResponse
-} from "../v1+/lib/authenticate.server";
-import type { AuthedContext } from "../v1+/lib/base.server";
+} from "~/routes/api+/v1+/lib/authenticate.server";
+import type { AuthedContext } from "~/routes/api+/v1+/lib/base.server";
 
 // The MCP engine lives in `@carbon/ee/mcp.server` and takes the dispatch, the
 // manifest and one catalog search index for the process as injected deps —
@@ -34,8 +34,8 @@ let mcpDeps: Promise<McpDeps> | undefined;
 function loadMcpDeps(): Promise<McpDeps> {
   if (mcpDeps) return mcpDeps;
   const loading: Promise<McpDeps> = Promise.all([
-    import("../v1+/lib/call.server"),
-    import("../v1+/lib/operations.server"),
+    import("~/routes/api+/v1+/lib/call.server"),
+    import("~/routes/api+/v1+/lib/operations.server"),
     import("./lib/tool-metadata.json")
   ]).then(
     ([{ callOperation }, { isListOperation, operationsByName }, json]) => {

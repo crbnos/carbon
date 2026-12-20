@@ -35,8 +35,8 @@ import {
 import PaymentTerm from "~/components/Form/PaymentTerm";
 import { usePermissions, useRouteData } from "~/hooks";
 import { salesInvoiceValidator } from "~/modules/invoicing/invoicing.models";
+import { isSalesInvoiceLocked } from "~/modules/invoicing/invoicing.models";
 import { path } from "~/utils/path";
-import { isSalesInvoiceLocked } from "../../invoicing.models";
 
 type SalesInvoiceFormValues = z.infer<typeof salesInvoiceValidator>;
 

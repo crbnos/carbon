@@ -102,20 +102,20 @@ import {
 } from "~/hooks";
 import { useCompanySettings } from "~/hooks/useCompanySettings";
 import { usePullFromLocationIds } from "~/hooks/usePullFromLocationIds";
+import {
+  deadlineRequiresDueDate,
+  isJobDeletable,
+  jobCompleteValidator
+} from "~/modules/production/production.models";
+import type { JobProjectCharge } from "~/modules/production/production.service";
+import { getJobMethodTree } from "~/modules/production/production.utils";
+import type { Job } from "~/modules/production/types";
 import type { action as cancelAction } from "~/routes/x+/job+/$jobId.cancel";
 import type { action as completeAction } from "~/routes/x+/job+/$jobId.complete";
 import type { action as statusAction } from "~/routes/x+/job+/$jobId.status";
 import { useSuppliers } from "~/stores";
 import { generateBomIds } from "~/utils/bom";
 import { path } from "~/utils/path";
-import {
-  deadlineRequiresDueDate,
-  isJobDeletable,
-  jobCompleteValidator
-} from "../../production.models";
-import type { JobProjectCharge } from "../../production.service";
-import { getJobMethodTree } from "../../production.utils";
-import type { Job } from "../../types";
 import {
   getReceiptConfirmation,
   getTrackedReceiptQuantity,

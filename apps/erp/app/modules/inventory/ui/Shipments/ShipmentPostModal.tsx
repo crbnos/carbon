@@ -34,13 +34,13 @@ import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigation, useParams } from "react-router";
 import { DateTime } from "~/components";
 import { useCompanyToday, useSettings, useUser } from "~/hooks";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
 import {
   getShipmentTracking,
   serialLineShortfalls
-} from "../../inventory.utils";
-import type { Shipment, ShipmentLine } from "../../types";
+} from "~/modules/inventory/inventory.utils";
+import type { Shipment, ShipmentLine } from "~/modules/inventory/types";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import { isShippable } from "./ShipmentLines";
 
 type ExpiredEntityPolicy = "Warn" | "Block" | "BlockWithOverride";

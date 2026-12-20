@@ -51,17 +51,17 @@ import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRealtime } from "~/hooks";
 import { useDrawerItem } from "~/hooks/useDrawerItem";
 import { usePersistentPageTab } from "~/hooks/usePersistentPageTab";
-import type { action as replanAction } from "~/routes/x+/assembly+/$id.plan.rerun";
-import type { action as generateAction } from "~/routes/x+/assembly+/$id.steps.generate";
-import { path } from "~/utils/path";
-import { isAssemblyPlanRunning } from "../../production.models";
-import type { FlattenedBomMaterial } from "../../production.service";
-import { toViewerStep } from "../../production.utils";
+import { isAssemblyPlanRunning } from "~/modules/production/production.models";
+import type { FlattenedBomMaterial } from "~/modules/production/production.service";
+import { toViewerStep } from "~/modules/production/production.utils";
 import type {
   AssemblyComponentMapping,
   AssemblyInstructionStepRow,
   AssemblyUnit
-} from "../../types";
+} from "~/modules/production/types";
+import type { action as replanAction } from "~/routes/x+/assembly+/$id.plan.rerun";
+import type { action as generateAction } from "~/routes/x+/assembly+/$id.steps.generate";
+import { path } from "~/utils/path";
 import AssemblyBomTree from "./AssemblyBomTree";
 import AssemblyStepList from "./AssemblyStepList";
 

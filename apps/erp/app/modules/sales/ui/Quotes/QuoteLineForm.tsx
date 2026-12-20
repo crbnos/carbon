@@ -68,18 +68,18 @@ import type {
   ConfigurationParameterGroup
 } from "~/modules/items/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import {
+  isQuoteLocked,
+  quoteLineStatusType,
+  quoteLineValidator
+} from "~/modules/sales/sales.models";
+import { methodTakesConfiguration } from "~/modules/sales/sales.utils";
+import type { Quotation, QuotationLine } from "~/modules/sales/types";
 import { itemType, methodType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import type { action } from "~/routes/x+/quote+/$quoteId.new";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import {
-  isQuoteLocked,
-  quoteLineStatusType,
-  quoteLineValidator
-} from "../../sales.models";
-import { methodTakesConfiguration } from "../../sales.utils";
-import type { Quotation, QuotationLine } from "../../types";
 import DeleteQuoteLine from "./DeleteQuoteLine";
 
 type QuoteLineFormProps = {

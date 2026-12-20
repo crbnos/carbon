@@ -38,10 +38,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { supplierQuoteStatusType } from "~/modules/purchasing/purchasing.models";
+import type { SupplierQuote } from "~/modules/purchasing/types";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
-import { supplierQuoteStatusType } from "../../purchasing.models";
-import type { SupplierQuote } from "../../types";
 import {
   default as QuoteStatus,
   default as SupplierQuoteStatus

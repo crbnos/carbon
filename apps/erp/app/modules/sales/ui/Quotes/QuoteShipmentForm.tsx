@@ -33,10 +33,13 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import {
+  isQuoteLocked,
+  quoteShipmentValidator
+} from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import { incoterms } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { isQuoteLocked, quoteShipmentValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 type QuoteShipmentFormProps = {
   initialValues: z.infer<typeof quoteShipmentValidator>;

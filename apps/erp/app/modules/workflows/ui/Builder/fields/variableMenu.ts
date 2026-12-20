@@ -14,7 +14,7 @@ import {
   nodeNameLabel,
   outputLabel,
   propertyLabelKey
-} from "../labelKeys";
+} from "~/modules/workflows/ui/Builder/labelKeys";
 import type { RefPart } from "./tokenId";
 import { encodeTokenId, refLabel, refLeafLabel } from "./tokenId";
 

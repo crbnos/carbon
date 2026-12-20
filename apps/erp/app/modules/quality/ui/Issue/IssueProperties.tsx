@@ -36,17 +36,17 @@ import { Enumerable } from "~/components/Enumerable";
 import { Tags } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
-import type { action } from "~/routes/x+/items+/update";
-import type { ListItem, StorageItem } from "~/types";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   isIssueLocked,
   nonConformanceApprovalRequirement,
   nonConformancePriority,
   nonConformanceSource
-} from "../../quality.models";
-import type { Issue } from "../../types";
+} from "~/modules/quality/quality.models";
+import type { Issue } from "~/modules/quality/types";
+import type { action } from "~/routes/x+/items+/update";
+import type { ListItem, StorageItem } from "~/types";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
 
 const IssueProperties = () => {

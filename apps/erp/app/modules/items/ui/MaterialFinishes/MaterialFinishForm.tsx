@@ -24,8 +24,8 @@ import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import Substance from "~/components/Form/Substance";
 import { usePermissions } from "~/hooks";
+import { materialFinishValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { materialFinishValidator } from "../../items.models";
 
 type MaterialFinishFormProps = {
   initialValues: z.infer<typeof materialFinishValidator>;

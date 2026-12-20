@@ -4,7 +4,7 @@
 
 import { useLingui } from "@lingui/react/macro";
 import { useMemo } from "react";
-import type { planningGroupExcessRules } from "../../projects.models";
+import type { planningGroupExcessRules } from "~/modules/projects/projects.models";
 
 type PlanningGroupExcessRule = (typeof planningGroupExcessRules)[number];
 

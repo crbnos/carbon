@@ -24,8 +24,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { issueTypeValidator } from "~/modules/quality/quality.models";
 import { path } from "~/utils/path";
-import { issueTypeValidator } from "../../quality.models";
 
 type IssueTypeFormProps = {
   initialValues: z.infer<typeof issueTypeValidator>;

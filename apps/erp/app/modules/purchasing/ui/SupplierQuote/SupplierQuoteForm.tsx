@@ -35,14 +35,14 @@ import {
 } from "~/components/Form";
 import ExchangeRate from "~/components/Form/ExchangeRate";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isSupplierQuoteLocked,
   purchaseOrderTypeType,
   supplierQuoteValidator
-} from "../../purchasing.models";
-import type { SupplierQuote } from "../../types";
-import { useSupplierAutofill } from "../Supplier/useSupplierAutofill";
+} from "~/modules/purchasing/purchasing.models";
+import type { SupplierQuote } from "~/modules/purchasing/types";
+import { useSupplierAutofill } from "~/modules/purchasing/ui/Supplier/useSupplierAutofill";
+import { path } from "~/utils/path";
 
 type SupplierQuoteFormValues = z.infer<typeof supplierQuoteValidator>;
 

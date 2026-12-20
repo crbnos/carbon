@@ -34,8 +34,8 @@ import {
   TaxCode
 } from "~/components/Form";
 import { usePermissions, useUser } from "~/hooks";
+import { customerTaxValidator } from "~/modules/sales/sales.models";
 import { taxExemptionReasons } from "~/modules/shared/shared.models";
-import { customerTaxValidator } from "../../sales.models";
 
 type CustomerTaxFormProps = {
   initialValues: z.infer<typeof customerTaxValidator> & {

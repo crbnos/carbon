@@ -17,8 +17,8 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { Holiday } from "~/modules/people/types";
 import { path } from "~/utils/path";
-import type { Holiday } from "../../types";
 
 type HolidaysTableProps = {
   data: Holiday[];

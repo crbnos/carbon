@@ -37,14 +37,14 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
-import { incoterms } from "~/modules/shared/shared.models";
-import type { action } from "~/routes/x+/sales-order+/$orderId.shipment";
-import { path } from "~/utils/path";
 import {
   isSalesOrderLocked,
   salesOrderShipmentValidator
-} from "../../sales.models";
-import type { SalesOrder } from "../../types";
+} from "~/modules/sales/sales.models";
+import type { SalesOrder } from "~/modules/sales/types";
+import { incoterms } from "~/modules/shared/shared.models";
+import type { action } from "~/routes/x+/sales-order+/$orderId.shipment";
+import { path } from "~/utils/path";
 
 type SalesOrderShipmentFormProps = {
   initialValues: z.infer<typeof salesOrderShipmentValidator>;

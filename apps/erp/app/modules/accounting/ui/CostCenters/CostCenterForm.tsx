@@ -30,8 +30,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
+import { costCenterValidator } from "~/modules/accounting/accounting.models";
 import { path } from "~/utils/path";
-import { costCenterValidator } from "../../accounting.models";
 
 type CostCenterFormProps = {
   initialValues: z.infer<typeof costCenterValidator>;

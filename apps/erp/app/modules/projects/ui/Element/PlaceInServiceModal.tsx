@@ -28,12 +28,12 @@ import { useFetcher } from "react-router";
 import { Combobox, DatePicker, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
+import { placeInServiceValidator } from "~/modules/projects/projects.models";
 import type {
   PlaceInServiceResult,
   loader as placeInServiceLoader
 } from "~/routes/x+/project+/$projectId.place-in-service";
 import { path } from "~/utils/path";
-import { placeInServiceValidator } from "../../projects.models";
 
 type PlaceInServiceModalProps = {
   open?: boolean;

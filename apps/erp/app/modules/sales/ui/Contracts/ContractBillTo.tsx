@@ -24,13 +24,13 @@ import {
 } from "~/components/Form";
 import { SetupSection, TermForm } from "~/components/Setup";
 import { useDateFormatter, usePermissions, useSettings } from "~/hooks";
-import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
-import { path } from "~/utils/path";
 import {
   contractBillingFrequencies,
   type contractBillingTimings
-} from "../../sales.models";
-import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
+} from "~/modules/sales/sales.models";
+import { useInvoiceAutomationHint } from "~/modules/sales/ui/useInvoiceAutomationHint";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
+import { path } from "~/utils/path";
 import type { Contract } from "./types";
 import { useContractLabels } from "./useContractLabels";
 

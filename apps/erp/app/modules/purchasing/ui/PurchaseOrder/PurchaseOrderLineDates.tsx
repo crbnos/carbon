@@ -30,9 +30,9 @@ import {
   type PurchaseOrderLineDateField,
   purchaseOrderLineDateRefusal
 } from "~/modules/purchasing/purchasing.models";
+import type { PurchaseOrder } from "~/modules/purchasing/types";
 import type { action } from "~/routes/x+/purchase-order+/$orderId.$lineId.date";
 import { path } from "~/utils/path";
-import type { PurchaseOrder } from "../../types";
 
 type LineDates = {
   id: string;

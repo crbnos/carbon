@@ -20,9 +20,12 @@ import type { ReactNode } from "react";
 import { Fragment } from "react";
 import Money from "~/components/Money";
 import { useBaseCurrency } from "~/hooks";
+import { journalEntrySourceTypes } from "~/modules/accounting/accounting.models";
+import type {
+  TieOutAccount,
+  TieOutLine
+} from "~/modules/accounting/accounting.utils";
 import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
-import { journalEntrySourceTypes } from "../../../accounting.models";
-import type { TieOutAccount, TieOutLine } from "../../../accounting.utils";
 import AmountLink from "./AmountLink";
 import { generalLedgerPath } from "./closeReportLinks";
 

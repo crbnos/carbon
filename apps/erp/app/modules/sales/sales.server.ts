@@ -85,6 +85,7 @@ import {
   insertIssue
 } from "~/modules/quality/quality.service";
 import { postServiceJob } from "~/modules/service/service.service";
+import { inheritableInvoiceAutomations } from "~/modules/settings/settings.models";
 import {
   getCompanySettings,
   getNextSequence as getNextSequenceNumber
@@ -95,6 +96,7 @@ import {
   optionalTiptapDoc,
   requiredTiptapDoc
 } from "~/modules/shared/shared.models";
+import { stepResultSpecFields } from "~/modules/shared/shared.models";
 import {
   getCompanyTimeZone,
   getLocationTimeZone,
@@ -104,6 +106,12 @@ import {
   upsertExternalLink
 } from "~/modules/shared/shared.service";
 import {
+  invokeCreate,
+  invokePosting,
+  setOperationWorkInstruction,
+  withOperationStandards
+} from "~/modules/shared/shared.service";
+import {
   quoteToSalesOrderPermission,
   resolveBuyUnitCost,
   salesRfqToQuotePermission
@@ -111,14 +119,6 @@ import {
 import { getUserDefaults } from "~/modules/users/users.service";
 import { stripSpecialCharacters } from "~/utils/string";
 import { sanitize } from "~/utils/supabase";
-import { inheritableInvoiceAutomations } from "../settings/settings.models";
-import { stepResultSpecFields } from "../shared/shared.models";
-import {
-  invokeCreate,
-  invokePosting,
-  setOperationWorkInstruction,
-  withOperationStandards
-} from "../shared/shared.service";
 import {
   baseQuoteOperationValidator,
   contractAmendmentChangeValidator,

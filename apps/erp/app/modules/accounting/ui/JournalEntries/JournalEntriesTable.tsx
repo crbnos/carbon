@@ -33,13 +33,13 @@ import { ConfirmDelete } from "~/components/Modals";
 import Money from "~/components/Money";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUser } from "~/hooks";
-import { usePeople } from "~/stores/people";
-import { path } from "~/utils/path";
 import {
   journalEntrySourceTypes,
   journalEntryStatuses
-} from "../../accounting.models";
-import type { JournalEntryListItem } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type { JournalEntryListItem } from "~/modules/accounting/types";
+import { usePeople } from "~/stores/people";
+import { path } from "~/utils/path";
 import JournalEntryStatus from "./JournalEntryStatus";
 
 type JournalEntriesTableProps = {

@@ -72,15 +72,18 @@ import { useResolved } from "~/hooks/useResolved";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import PurchaseInvoicingStatus from "~/modules/invoicing/ui/PurchaseInvoice/PurchaseInvoicingStatus";
-import { PurchaseReturnOrderStatus } from "~/modules/purchasing/ui/PurchaseReturnOrders";
-import { useSuppliers } from "~/stores/suppliers";
-import { path } from "~/utils/path";
 import {
   canCreatePurchaseOrderRevision,
   isPurchaseOrderLocked,
   linesMissingPromisedDate
-} from "../../purchasing.models";
-import type { PurchaseOrder, PurchaseOrderLine } from "../../types";
+} from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchaseOrder,
+  PurchaseOrderLine
+} from "~/modules/purchasing/types";
+import { PurchaseReturnOrderStatus } from "~/modules/purchasing/ui/PurchaseReturnOrders";
+import { useSuppliers } from "~/stores/suppliers";
+import { path } from "~/utils/path";
 import ApprovalSignatureModal from "./ApprovalSignatureModal";
 import MovePurchaseOrderLinesModal from "./MovePurchaseOrderLinesModal";
 import PurchaseOrderApprovalModal from "./PurchaseOrderApprovalModal";

@@ -54,20 +54,20 @@ import { ConfirmDelete } from "~/components/Modals";
 import { LevelLine } from "~/components/TreeView";
 import { usePermissions, useRouteData } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import {
+  isMaintenanceDispatchLocked,
+  maintenanceDispatchEventValidator
+} from "~/modules/resources/resources.models";
+import type {
+  MaintenanceDispatchDetail,
+  MaintenanceDispatchEvent,
+  MaintenanceDispatchItem
+} from "~/modules/resources/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import type { action as editEventAction } from "~/routes/x+/maintenance+/$dispatchId.event.$eventId";
 import type { action as newEventAction } from "~/routes/x+/maintenance+/$dispatchId.event.new";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import {
-  isMaintenanceDispatchLocked,
-  maintenanceDispatchEventValidator
-} from "../../resources.models";
-import type {
-  MaintenanceDispatchDetail,
-  MaintenanceDispatchEvent,
-  MaintenanceDispatchItem
-} from "../../types";
 import { MaintenanceAddPartModal } from "./MaintenanceAddPartModal";
 
 export type MaintenanceExplorerNode = {

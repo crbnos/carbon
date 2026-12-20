@@ -26,13 +26,13 @@ import { useFetcher, useParams } from "react-router";
 import { DateTime, Empty, Hyperlink } from "~/components";
 import { usePermissions } from "~/hooks";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
-import { path } from "~/utils/path";
 import type {
   Opportunity,
   SalesOrder,
   SalesOrderLine,
   SalesOrderLineShipment
-} from "../../types";
+} from "~/modules/sales/types";
+import { path } from "~/utils/path";
 
 type SalesOrderLineShipmentsProps = {
   salesOrder: SalesOrder;

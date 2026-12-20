@@ -23,8 +23,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { AttributeCategory } from "~/modules/people/types";
 import { path } from "~/utils/path";
-import type { AttributeCategory } from "../../types";
 
 type AttributeCategoriesTableProps = {
   data: AttributeCategory[];

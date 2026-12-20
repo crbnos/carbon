@@ -25,12 +25,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isSalesOrderLocked,
   salesOrderPaymentValidator
-} from "../../sales.models";
-import type { SalesOrder } from "../../types";
+} from "~/modules/sales/sales.models";
+import type { SalesOrder } from "~/modules/sales/types";
+import { path } from "~/utils/path";
 
 type SalesOrderPaymentFormProps = {
   initialValues: z.infer<typeof salesOrderPaymentValidator>;

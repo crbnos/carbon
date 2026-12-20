@@ -32,9 +32,9 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
+import type { UnitOfMeasure } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import { EACH_UNIT_OF_MEASURE_CODE } from "../../items.models";
-import type { UnitOfMeasure } from "../../types";
 
 type UnitOfMeasuresTableProps = {
   data: UnitOfMeasure[];

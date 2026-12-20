@@ -29,7 +29,7 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { intercompanyTransactionValidator } from "../../accounting.models";
+import { intercompanyTransactionValidator } from "~/modules/accounting/accounting.models";
 
 type IntercompanyTransactionFormProps = {
   // `sourceCompanyId` is shown only: the server books it in the current company.

@@ -24,10 +24,10 @@ import { Tags } from "~/components/Form";
 import { OperationStatusIcon } from "~/components/Icons";
 import { usePermissions, useRouteData } from "~/hooks";
 import { useTags } from "~/hooks/useTags";
+import { jobOperationStatus } from "~/modules/production/production.models";
+import type { Job, JobOperation } from "~/modules/production/types";
 import type { action as statusAction } from "~/routes/x+/job+/methods+/operation.status";
 import { path } from "~/utils/path";
-import { jobOperationStatus } from "../../production.models";
-import type { Job, JobOperation } from "../../types";
 
 function useOptimisticJobStatus(operationId: string) {
   const fetchers = useFetchers();

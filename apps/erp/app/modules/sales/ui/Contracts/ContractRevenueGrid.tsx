@@ -40,8 +40,8 @@ import {
   useDrawerItem,
   usePermissions
 } from "~/hooks";
+import { contractScheduleRevenueMethods } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { contractScheduleRevenueMethods } from "../../sales.models";
 import ContractAmountsModal from "./ContractAmountsModal";
 import { contractLineName, lineColumnKey } from "./contractGrid";
 import { Remaining } from "./ContractInvoiceGrid";

@@ -89,18 +89,18 @@ import {
   MaterialRowDetails,
   MaterialRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import type { jobOperationValidator } from "~/modules/production/production.models";
+import {
+  jobMaterialValidator,
+  jobMaterialValidatorForReleasedJob
+} from "~/modules/production/production.models";
+import type { Job } from "~/modules/production/types";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import type { action as updateMaterialAction } from "~/routes/x+/job+/methods+/$jobId.material.$id";
 import type { action as createMaterialAction } from "~/routes/x+/job+/methods+/$jobId.material.new";
 import type { Item as ItemType } from "~/stores";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { jobOperationValidator } from "../../production.models";
-import {
-  jobMaterialValidator,
-  jobMaterialValidatorForReleasedJob
-} from "../../production.models";
-import type { Job } from "../../types";
 
 type Material = z.infer<typeof jobMaterialValidator> & {
   requiresBatchTracking: boolean;

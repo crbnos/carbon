@@ -46,10 +46,13 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
+import {
+  laborCategoryValidator,
+  rdActivityRoles
+} from "~/modules/projects/projects.models";
+import type { LaborCategoryRate } from "~/modules/projects/types";
+import { useRdActivityRoleLabels } from "~/modules/projects/ui/RdTax/useRdTaxLabels";
 import { path } from "~/utils/path";
-import { laborCategoryValidator, rdActivityRoles } from "../../projects.models";
-import type { LaborCategoryRate } from "../../types";
-import { useRdActivityRoleLabels } from "../RdTax/useRdTaxLabels";
 
 const LABOR_CATEGORY_FORM = "labor-category-form";
 

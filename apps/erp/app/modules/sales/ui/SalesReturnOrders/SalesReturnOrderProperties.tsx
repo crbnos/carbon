@@ -53,9 +53,9 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isSalesReturnOrderLocked } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isSalesReturnOrderLocked } from "../../sales.models";
 import type { SalesReturnOrder } from "./types";
 
 // path.ts has no bulkUpdateSalesReturnOrder helper yet; the static `update`

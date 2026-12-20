@@ -32,11 +32,11 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   EACH_UNIT_OF_MEASURE_CODE,
   unitOfMeasureValidator
-} from "../../items.models";
+} from "~/modules/items/items.models";
+import { path } from "~/utils/path";
 
 type UnitOfMeasureFormProps = {
   initialValues: z.infer<typeof unitOfMeasureValidator>;

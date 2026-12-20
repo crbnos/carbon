@@ -40,10 +40,10 @@ import {
 } from "~/components/Form";
 import { useTaxCodes } from "~/components/Form/TaxCode";
 import { useCompanySettings, usePermissions } from "~/hooks";
+import { customerValidator } from "~/modules/sales/sales.models";
+import type { Customer } from "~/modules/sales/types";
 import { upsertIntoListStore, useCustomers } from "~/stores";
 import { path } from "~/utils/path";
-import { customerValidator } from "../../sales.models";
-import type { Customer } from "../../types";
 
 type CustomerFormProps = {
   initialValues: z.infer<typeof customerValidator>;

@@ -68,22 +68,17 @@ import {
   useOwnEdits,
   useSaveQueue
 } from "~/hooks";
-import type {
-  action as priceTraceAction,
-  loader as priceTraceLoader
-} from "~/routes/x+/quote+/$quoteId.$lineId.price-trace";
-import { path } from "~/utils/path";
 import {
   type CostCategoryKey,
   costCategoryKeys,
   quoteLineAdditionalChargesValidator,
   quoteLineCategoryMarkupsValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 import {
   asConfiguration,
   QUOTE_BASE_PRICE_SOURCES,
   withBasePriceSource
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
 import type {
   Costs,
   PriceResolutionResult,
@@ -91,8 +86,13 @@ import type {
   Quotation,
   QuotationLine,
   QuotationPrice
-} from "../../types";
-import { hasPriceAdjustments } from "../Pricing/PriceTraceModal";
+} from "~/modules/sales/types";
+import { hasPriceAdjustments } from "~/modules/sales/ui/Pricing/PriceTraceModal";
+import type {
+  action as priceTraceAction,
+  loader as priceTraceLoader
+} from "~/routes/x+/quote+/$quoteId.$lineId.price-trace";
+import { path } from "~/utils/path";
 import { CostRowLabel, costRowLabelCellClass } from "./CostRowLabel";
 import { QuoteDeliveryDateBadge } from "./QuoteDeliveryDateBadge";
 import QuoteLeadTimeModal from "./QuoteLeadTimeModal";

@@ -24,14 +24,17 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Combobox, Hidden, Input, Select, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { path } from "~/utils/path";
 import {
   accountAllowabilities,
   accountValidator,
   elementsOfCost
-} from "../../accounting.models";
-import type { AccountClass, AccountIncomeBalance } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type {
+  AccountClass,
+  AccountIncomeBalance
+} from "~/modules/accounting/types";
+import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
+import { path } from "~/utils/path";
 
 type GroupAccount = {
   id: string;

@@ -27,12 +27,12 @@ import { useNavigate } from "react-router";
 import { Empty, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   planningGroupExcessRules,
   planningGroupPriorityRules
-} from "../../projects.models";
-import type { PlanningGroup } from "../../types";
+} from "~/modules/projects/projects.models";
+import type { PlanningGroup } from "~/modules/projects/types";
+import { path } from "~/utils/path";
 import { usePlanningGroupExcessRuleLabels } from "./usePlanningGroupLabels";
 
 type PlanningGroupsTableProps = {

@@ -54,16 +54,16 @@ import {
   useSupplierApprovalRequired,
   useUser
 } from "~/hooks";
-import type { action } from "~/routes/x+/items+/update";
-import type { action as exchangeRateAction } from "~/routes/x+/purchase-order+/$orderId.exchange-rate";
-import { path } from "~/utils/path";
-import { copyToClipboard } from "~/utils/string";
 import {
   isPurchaseOrderAmendable,
   isPurchaseOrderEditLocked,
   isPurchaseOrderPromisedDateEditable
-} from "../../purchasing.models";
-import type { PurchaseOrder, SupplierQuote } from "../../types";
+} from "~/modules/purchasing/purchasing.models";
+import type { PurchaseOrder, SupplierQuote } from "~/modules/purchasing/types";
+import type { action } from "~/routes/x+/items+/update";
+import type { action as exchangeRateAction } from "~/routes/x+/purchase-order+/$orderId.exchange-rate";
+import { path } from "~/utils/path";
+import { copyToClipboard } from "~/utils/string";
 
 const PurchaseOrderProperties = () => {
   const { orderId } = useParams();

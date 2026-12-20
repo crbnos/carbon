@@ -34,8 +34,8 @@ import {
   TextArea
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { storageRuleValidator } from "~/modules/inventory/inventory.models";
 import { path } from "~/utils/path";
-import { storageRuleValidator } from "../../inventory.models";
 import ItemFilterSelector from "./ItemFilterSelector";
 import MessageWithTokens from "./MessageWithTokens";
 import RuleBuilder from "./RuleBuilder";

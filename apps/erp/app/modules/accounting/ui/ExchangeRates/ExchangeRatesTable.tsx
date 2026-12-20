@@ -22,8 +22,8 @@ import { useNavigate } from "react-router";
 import { Hyperlink, Table } from "~/components";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { Currency } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import type { Currency } from "../../types";
 import ExchangeRateSourceBadge from "./ExchangeRateSourceBadge";
 
 type CurrencyWithRate = Currency & {

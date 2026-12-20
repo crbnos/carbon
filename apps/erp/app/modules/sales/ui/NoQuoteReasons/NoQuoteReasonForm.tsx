@@ -24,8 +24,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { CustomFormFields, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { noQuoteReasonValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { noQuoteReasonValidator } from "../../sales.models";
 
 type NoQuoteReasonFormProps = {
   initialValues: z.infer<typeof noQuoteReasonValidator>;

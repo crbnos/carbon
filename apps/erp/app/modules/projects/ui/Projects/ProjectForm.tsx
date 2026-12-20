@@ -45,20 +45,20 @@ import {
   TextArea
 } from "~/components/Form";
 import { usePermissions, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   costObjectivesForTreatment,
   type ProjectCostTreatment,
   projectElementPriorities,
   projectValidator,
   suggestProjectIdentifier
-} from "../../projects.models";
+} from "~/modules/projects/projects.models";
 import {
   getCipFixedAssetClasses,
   getPlanningGroupsList
-} from "../../projects.utils";
-import { useCostTreatments } from "../useCostTreatments";
-import { useGovernmentContracting } from "../useGovernmentContracting";
+} from "~/modules/projects/projects.utils";
+import { useCostTreatments } from "~/modules/projects/ui/useCostTreatments";
+import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
+import { path } from "~/utils/path";
 
 type ProjectFormValues = z.infer<typeof projectValidator>;
 

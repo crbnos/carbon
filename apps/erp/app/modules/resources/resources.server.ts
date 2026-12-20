@@ -34,16 +34,16 @@ import { requireAffected } from "@carbon/utils/require-affected";
 import { parseAbsolute } from "@internationalized/date";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
+import * as inventoryPostings from "~/modules/inventory/inventory.service";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
 import { getCompany } from "~/modules/settings/settings.service";
 import { optionalTiptapDoc } from "~/modules/shared/shared.models";
+import { customFieldValues } from "~/modules/shared/shared.models";
 import {
   invalidateLocationTimeZone,
   refuseUnlessOwned
 } from "~/modules/shared/shared.service";
-import * as inventoryPostings from "../inventory/inventory.service";
-import { customFieldValues } from "../shared/shared.models";
-import { invokePosting } from "../shared/shared.service";
+import { invokePosting } from "~/modules/shared/shared.service";
 import {
   abilityValidator,
   employeeAbilityCellValidator,

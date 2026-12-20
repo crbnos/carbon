@@ -75,8 +75,8 @@ import {
 import Grid from "~/components/Grid";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { priceOverrideValidator } from "../../sales.models";
-import type { PriceOverrideBreak } from "../../types";
+import { priceOverrideValidator } from "~/modules/sales/sales.models";
+import type { PriceOverrideBreak } from "~/modules/sales/types";
 
 type ScopeType = "customer" | "customerType" | "all";
 

@@ -55,14 +55,18 @@ import {
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
+import { isPurchaseOrderEditLocked } from "~/modules/purchasing/purchasing.models";
+import type {
+  PurchaseOrder,
+  PurchaseOrderLine,
+  Supplier
+} from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
 import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores";
 import { getCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
-import { isPurchaseOrderEditLocked } from "../../purchasing.models";
-import type { PurchaseOrder, PurchaseOrderLine, Supplier } from "../../types";
 import DeletePurchaseOrderLine from "./DeletePurchaseOrderLine";
 import MovePurchaseOrderLinesModal from "./MovePurchaseOrderLinesModal";
 import PurchaseOrderLineForm from "./PurchaseOrderLineForm";

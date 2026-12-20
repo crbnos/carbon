@@ -24,8 +24,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { changeNoticeTypeValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { changeNoticeTypeValidator } from "../../items.models";
 
 type ChangeNoticeTypeFormProps = {
   initialValues: z.infer<typeof changeNoticeTypeValidator>;

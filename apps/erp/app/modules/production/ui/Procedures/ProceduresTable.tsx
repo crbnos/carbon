@@ -36,8 +36,8 @@ import { useProcesses } from "~/components/Form/Process";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type { Procedures } from "~/modules/production/types";
 import { path } from "~/utils/path";
-import type { Procedures } from "../../types";
 import ProcedureStatus from "./ProcedureStatus";
 
 type ProceduresTableProps = {

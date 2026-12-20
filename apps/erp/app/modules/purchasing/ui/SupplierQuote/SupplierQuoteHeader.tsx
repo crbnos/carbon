@@ -58,16 +58,16 @@ import {
   useRouteData,
   useSupplierApprovalRequired
 } from "~/hooks";
-import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
-import { useSuppliers } from "~/stores/suppliers";
-import { path } from "~/utils/path";
-import { isSupplierQuoteLocked } from "../../purchasing.models";
+import { isSupplierQuoteLocked } from "~/modules/purchasing/purchasing.models";
 import type {
   SupplierInteraction,
   SupplierQuote,
   SupplierQuoteLine,
   SupplierQuoteLinePrice
-} from "../../types";
+} from "~/modules/purchasing/types";
+import { supplierQuoteToPurchaseOrderPermission } from "~/modules/shared/shared.utils";
+import { useSuppliers } from "~/stores/suppliers";
+import { path } from "~/utils/path";
 import SupplierQuoteCompareDrawer from "./SupplierQuoteCompareDrawer";
 import SupplierQuoteSendModal from "./SupplierQuoteSendModal";
 import SupplierQuoteStatus from "./SupplierQuoteStatus";

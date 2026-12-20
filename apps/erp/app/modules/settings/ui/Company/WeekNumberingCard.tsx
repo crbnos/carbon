@@ -23,8 +23,8 @@ import { LuCalendar, LuCalendarDays, LuTriangleAlert } from "react-icons/lu";
 import { Hidden, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import { sequenceWeekNumberingValidator } from "~/modules/settings/settings.models";
+import { useWeekNumberingLabels } from "~/modules/settings/ui/Sequences/SequenceTokens";
 import { path } from "~/utils/path";
-import { useWeekNumberingLabels } from "../Sequences/SequenceTokens";
 
 type SavedSequenceSettings = {
   data: { sequenceWeekNumbering?: WeekNumbering } | null;

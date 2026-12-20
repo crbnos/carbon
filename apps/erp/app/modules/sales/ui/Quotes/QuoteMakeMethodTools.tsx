@@ -60,10 +60,14 @@ import type {
 } from "~/modules/items/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import MakeMethodVersionStatus from "~/modules/items/ui/Item/MakeMethodVersionStatus";
+import { getMethodValidator } from "~/modules/sales/sales.models";
+import type {
+  Quotation,
+  QuotationLine,
+  QuoteMethod
+} from "~/modules/sales/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { getMethodValidator } from "../../sales.models";
-import type { Quotation, QuotationLine, QuoteMethod } from "../../types";
 import { QuoteLineMethodForm } from "./QuoteLineMethodForm";
 
 const QuoteMakeMethodTools = () => {

@@ -26,8 +26,8 @@ import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type { FixedAssetClassListItem } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import type { FixedAssetClassListItem } from "../../types";
 
 type AssetClassesTableProps = {
   data: FixedAssetClassListItem[];

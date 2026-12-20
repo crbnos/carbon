@@ -83,15 +83,15 @@ import {
   MaterialRowDetails,
   MaterialRowTitle
 } from "~/modules/items/ui/Item/MethodRow";
+import type { quoteOperationValidator } from "~/modules/sales/sales.models";
+import { quoteMaterialValidator } from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import type { MethodItemType, MethodType } from "~/modules/shared/types";
 import type { action as editQuoteMaterialAction } from "~/routes/x+/quote+/methods+/$quoteId.$lineId.material.$id";
 import type { action as newQuoteMaterialAction } from "~/routes/x+/quote+/methods+/$quoteId.$lineId.material.new";
 import type { Item as ItemType } from "~/stores";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import type { quoteOperationValidator } from "../../sales.models";
-import { quoteMaterialValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 type Material = z.infer<typeof quoteMaterialValidator> & {
   item: {

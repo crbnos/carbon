@@ -99,6 +99,10 @@ import {
   slideAnnotationValidator
 } from "~/modules/shared/shared.models";
 import {
+  customFieldValues,
+  stepResultSpecFields
+} from "~/modules/shared/shared.models";
+import {
   getCompanyTimeZone,
   isActiveCompanyEmployee,
   invokeCreate,
@@ -109,10 +113,6 @@ import {
   updateSortOrder
 } from "~/modules/shared/shared.service";
 import { decodeCursor } from "~/utils/cursor";
-import {
-  customFieldValues,
-  stepResultSpecFields
-} from "../shared/shared.models";
 import {
   type AssemblyModelState,
   assemblyStepComponentsReassignValidator,

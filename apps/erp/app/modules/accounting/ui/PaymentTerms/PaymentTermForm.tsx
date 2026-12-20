@@ -30,12 +30,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   paymentTermsCalculationMethod,
   paymentTermValidator
-} from "../../accounting.models";
-import type { PaymentTermCalculationMethod } from "../../types";
+} from "~/modules/accounting/accounting.models";
+import type { PaymentTermCalculationMethod } from "~/modules/accounting/types";
+import { path } from "~/utils/path";
 
 type PaymentTermFormProps = {
   initialValues: z.infer<typeof paymentTermValidator>;

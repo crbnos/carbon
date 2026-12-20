@@ -54,17 +54,17 @@ import { useFetcher } from "react-router";
 import { z } from "zod";
 import { useDrawerItem, usePermissions } from "~/hooks";
 import TrackedEntityStatus from "~/modules/inventory/ui/Traceability/TrackedEntityStatus";
+import {
+  assignIssueItemEntitiesValidator,
+  disposition,
+  splitIssueItemValidator
+} from "~/modules/quality/quality.models";
+import type { IssueAssociationNode } from "~/modules/quality/types";
 import type { action as assignAction } from "~/routes/x+/issue+/item+/assign-entities";
 import type { action as splitAction } from "~/routes/x+/issue+/item+/split";
 import type { action } from "~/routes/x+/issue+/item+/update";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import {
-  assignIssueItemEntitiesValidator,
-  disposition,
-  splitIssueItemValidator
-} from "../../quality.models";
-import type { IssueAssociationNode } from "../../types";
 import { DispositionStatus } from "./DispositionStatus";
 
 type AssociatedItemsListProps = {

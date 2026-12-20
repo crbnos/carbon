@@ -17,9 +17,9 @@ import { useMemo } from "react";
 import type { z } from "zod";
 import { Select, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { fiscalYearSettingsValidator } from "~/modules/accounting/accounting.models";
 import { months } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
-import { fiscalYearSettingsValidator } from "../../accounting.models";
 
 type FiscalYearSettingsField = {
   name: string;

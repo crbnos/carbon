@@ -31,9 +31,12 @@ import {
 } from "~/components/Form";
 import { PdfExtractor } from "~/components/Form/PdfExtractor";
 import { usePermissions, useRouteData } from "~/hooks";
+import {
+  isSalesRfqLocked,
+  salesRfqValidator
+} from "~/modules/sales/sales.models";
+import type { SalesRFQ } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import { isSalesRfqLocked, salesRfqValidator } from "../../sales.models";
-import type { SalesRFQ } from "../../types";
 import { useSalesRfqAutoFill } from "./useSalesRfqAutoFill";
 
 type SalesRFQFormValues = z.infer<typeof salesRfqValidator>;

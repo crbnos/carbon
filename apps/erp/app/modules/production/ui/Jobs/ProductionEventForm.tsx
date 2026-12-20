@@ -35,7 +35,7 @@ import {
 } from "~/components/Form";
 import PauseReason from "~/components/Form/PauseReasonPicker";
 import { usePermissions } from "~/hooks";
-import { productionEventValidator } from "../../production.models";
+import { productionEventValidator } from "~/modules/production/production.models";
 
 type ProductionEventFormProps = {
   initialValues: z.infer<typeof productionEventValidator>;

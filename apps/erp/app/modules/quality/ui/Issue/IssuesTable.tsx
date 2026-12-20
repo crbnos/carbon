@@ -37,16 +37,16 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
-import { useItems } from "~/stores/items";
-import { usePeople } from "~/stores/people";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   nonConformancePriority,
   nonConformanceSource,
   nonConformanceStatuses
-} from "../../quality.models";
-import type { Issue } from "../../types";
+} from "~/modules/quality/quality.models";
+import type { Issue } from "~/modules/quality/types";
+import { useItems } from "~/stores/items";
+import { usePeople } from "~/stores/people";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
 import IssueStatus from "./IssueStatus";
 

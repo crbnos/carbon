@@ -44,9 +44,9 @@ import {
 } from "~/components/Layout/RecordHeader";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import type { CustomerDetail, CustomerStatus } from "~/modules/sales/types";
 import type { action } from "~/routes/x+/settings+/tags";
 import { path } from "~/utils/path";
-import type { CustomerDetail, CustomerStatus } from "../../types";
 
 const CustomerHeader = () => {
   const { t } = useLingui();

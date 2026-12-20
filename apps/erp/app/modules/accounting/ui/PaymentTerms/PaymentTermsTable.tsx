@@ -21,9 +21,9 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { paymentTermsCalculationMethod } from "~/modules/accounting/accounting.models";
+import type { PaymentTerm } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import { paymentTermsCalculationMethod } from "../../accounting.models";
-import type { PaymentTerm } from "../../types";
 
 type PaymentTermsTableProps = {
   data: PaymentTerm[];

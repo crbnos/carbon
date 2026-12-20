@@ -4,7 +4,7 @@
 
 import { NavSheet } from "@carbon/react";
 import type { ComponentType, ReactNode } from "react";
-import { SidebarPresentationProvider } from "../Navigation/SidebarPresentation";
+import { SidebarPresentationProvider } from "~/components/Layout/Navigation/SidebarPresentation";
 
 /**
  * The title ▾ sheet on root screens: renders the module's own sidebar

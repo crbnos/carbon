@@ -48,7 +48,7 @@ import {
   type LeaseDetailField,
   leasePaymentFrequencies,
   leasePaymentTimings
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 import type { LeaseRouteData } from "./types";
 import { useLeaseFrequencyLabel } from "./useLeaseLabels";
 

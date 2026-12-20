@@ -208,6 +208,8 @@ import { type Selectable, sql } from "kysely";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { upsertDocument } from "~/modules/documents/documents.service";
+import { getItemStorageUnitQuantities } from "~/modules/items/items.utils";
+import { rescheduleJob } from "~/modules/production/production.service";
 import {
   buildProjectCipRow,
   reverseProjectCipRows,
@@ -247,6 +249,11 @@ import {
   splitBillingRowForDelivery,
   restoreBillingRowAfterVoid
 } from "~/modules/sales/sales.service";
+import {
+  coverageLineDescription,
+  serviceCoverageAccount,
+  lockServiceJob
+} from "~/modules/service/service.service";
 import * as settingsService from "~/modules/settings/settings.service";
 import {
   type AdjustmentItemCost,
@@ -318,13 +325,6 @@ import {
   setSearchFilter
 } from "~/utils/query";
 import { ruleError, sanitize } from "~/utils/supabase";
-import { getItemStorageUnitQuantities } from "../items/items.utils";
-import { rescheduleJob } from "../production/production.service";
-import {
-  coverageLineDescription,
-  serviceCoverageAccount,
-  lockServiceJob
-} from "../service/service.service";
 import type {
   batchPropertyOrderValidator,
   batchPropertyValidator,

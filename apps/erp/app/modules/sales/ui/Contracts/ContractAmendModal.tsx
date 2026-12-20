@@ -77,8 +77,6 @@ import {
   useQuantityFormatter
 } from "~/hooks";
 import { usePlanGate } from "~/hooks/usePlanGate";
-import type { ContractAmendmentPreview } from "~/modules/sales/sales.service";
-import { type Item, useItems } from "~/stores";
 import {
   type contractAmendmentChangeValidator,
   contractAmendmentEffects,
@@ -94,7 +92,9 @@ import {
   customerContractTypes,
   isProjectBillingMethod,
   newContractLineBillingValues
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import type { ContractAmendmentPreview } from "~/modules/sales/sales.service";
+import { type Item, useItems } from "~/stores";
 import {
   ContractLineBillingFields,
   ProjectRevenueUpgrade,

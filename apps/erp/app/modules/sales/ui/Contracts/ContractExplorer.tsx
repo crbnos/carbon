@@ -16,8 +16,8 @@ import {
   useRouteData,
   useBaseCurrency
 } from "~/hooks";
+import { isProjectBillingMethod } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { isProjectBillingMethod } from "../../sales.models";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
 import type { ContractLine, ContractRouteData } from "./types";
 

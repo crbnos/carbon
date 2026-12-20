@@ -33,11 +33,11 @@ import {
   TextArea
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { isWarehouseTransferLocked } from "~/modules/inventory/inventory.models";
+import type { WarehouseTransfer } from "~/modules/inventory/types";
 import type { MethodItemType } from "~/modules/shared/types";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import { isWarehouseTransferLocked } from "../../inventory.models";
-import type { WarehouseTransfer } from "../../types";
 
 const warehouseTransferLineFormValidator = z.discriminatedUnion("type", [
   z.object({

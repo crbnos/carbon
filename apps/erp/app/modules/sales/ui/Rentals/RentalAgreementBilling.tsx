@@ -25,8 +25,8 @@ import {
   invoiceAutomations,
   type rentalBillingCycles,
   type rentalBillingTimings
-} from "../../sales.models";
-import { useInvoiceAutomationHint } from "../useInvoiceAutomationHint";
+} from "~/modules/sales/sales.models";
+import { useInvoiceAutomationHint } from "~/modules/sales/ui/useInvoiceAutomationHint";
 import { useRentalTermSave } from "./RentalSetupSteps";
 import type { RentalAgreement } from "./types";
 

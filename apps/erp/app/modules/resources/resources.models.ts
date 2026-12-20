@@ -13,7 +13,10 @@ import {
 import { isValidTimeZone } from "@carbon/utils/geo";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
-import { operationTypes, standardFactorType } from "../shared/shared.models";
+import {
+  operationTypes,
+  standardFactorType
+} from "~/modules/shared/shared.models";
 
 /**
  * Batch compatibility rule levels — mirrors BatchRuleLevel in @carbon/utils.

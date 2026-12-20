@@ -30,10 +30,10 @@ import { Enumerable } from "~/components/Enumerable";
 import { useItemPostingGroups } from "~/components/Form/ItemPostingGroup";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { InspectionPlanPart } from "~/modules/quality/types";
+import QualityDocumentStatus from "~/modules/quality/ui/Documents/QualityDocumentStatus";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import type { InspectionPlanPart } from "../../types";
-import QualityDocumentStatus from "../Documents/QualityDocumentStatus";
 
 type InspectionDocumentTableProps = {
   data: InspectionPlanPart[];

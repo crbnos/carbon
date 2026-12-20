@@ -31,12 +31,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   isSalesReturnOrderLocked,
   salesReturnOrderValidator
-} from "../../sales.models";
-import { useCustomerAutofill } from "../Customer/useCustomerAutofill";
+} from "~/modules/sales/sales.models";
+import { useCustomerAutofill } from "~/modules/sales/ui/Customer/useCustomerAutofill";
+import { path } from "~/utils/path";
 
 type SalesReturnOrderFormValues = z.infer<typeof salesReturnOrderValidator>;
 

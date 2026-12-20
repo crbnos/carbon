@@ -47,9 +47,9 @@ import {
   insertSalesOrder,
   resolveSalesDocumentTaxes
 } from "~/modules/sales/sales.service";
+import { customFieldValues } from "~/modules/shared/shared.models";
 import { invokeCreate, invokePosting } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
-import { customFieldValues } from "../shared/shared.models";
 import {
   accountClassMatchesIncomeBalance,
   accountingActivationGate,

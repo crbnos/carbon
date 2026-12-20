@@ -50,13 +50,13 @@ import {
 } from "~/components/DocumentEditModal";
 import { usePermissions } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import { useItems } from "~/stores";
-import { path } from "~/utils/path";
-import { isProductionRecordReviewable } from "../../production.models";
+import { isProductionRecordReviewable } from "~/modules/production/production.models";
 import type {
   ProductionRecordPageData,
   ProductionRecordVersion
-} from "../../types";
+} from "~/modules/production/types";
+import { useItems } from "~/stores";
+import { path } from "~/utils/path";
 import ProductionRecordConfirmModal from "./ProductionRecordConfirmModal";
 import ProductionRecordReviewModal from "./ProductionRecordReviewModal";
 import ProductionRecordStatus from "./ProductionRecordStatus";

@@ -21,8 +21,8 @@ import { useFetcher } from "react-router";
 import type { z } from "zod";
 import { Hidden, Input, Number, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { qualityDocumentValidator } from "~/modules/quality/quality.models";
 import { path } from "~/utils/path";
-import { qualityDocumentValidator } from "../../quality.models";
 
 type QualityDocumentFormProps = {
   initialValues: z.infer<typeof qualityDocumentValidator>;

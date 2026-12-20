@@ -31,11 +31,11 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   failureModeValidator,
   maintenanceFailureModeType
-} from "../../resources.models";
+} from "~/modules/resources/resources.models";
+import { path } from "~/utils/path";
 
 type FailureModeFormProps = {
   initialValues: z.infer<typeof failureModeValidator>;

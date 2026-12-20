@@ -28,8 +28,8 @@ import { useState } from "react";
 import type { z } from "zod";
 import { DateTimePicker, Employee, Hidden, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { timecardValidator } from "~/modules/people/people.models";
 import { path } from "~/utils/path";
-import { timecardValidator } from "../../people.models";
 
 type TimecardFormProps = {
   initialValues: z.infer<typeof timecardValidator>;

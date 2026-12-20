@@ -36,12 +36,12 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { isSupplierQuoteLocked } from "~/modules/purchasing/purchasing.models";
+import type { SupplierQuote } from "~/modules/purchasing/types";
 import type { action } from "~/routes/x+/items+/update";
 import type { action as exchangeRateAction } from "~/routes/x+/supplier-quote+/$id.exchange-rate";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isSupplierQuoteLocked } from "../../purchasing.models";
-import type { SupplierQuote } from "../../types";
 
 const SupplierQuoteProperties = () => {
   const { id } = useParams();

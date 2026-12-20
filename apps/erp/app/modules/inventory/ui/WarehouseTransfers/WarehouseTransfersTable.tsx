@@ -28,10 +28,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { warehouseTransferStatusType } from "~/modules/inventory/inventory.models";
+import type { WarehouseTransfer } from "~/modules/inventory/types";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { warehouseTransferStatusType } from "../../inventory.models";
-import type { WarehouseTransfer } from "../../types";
 import WarehouseTransferStatus from "./WarehouseTransferStatus";
 
 type WarehouseTransfersTableProps = {

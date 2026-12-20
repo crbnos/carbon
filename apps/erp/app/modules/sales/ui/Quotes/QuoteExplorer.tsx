@@ -55,16 +55,16 @@ import type { Tree } from "~/components/TreeView";
 import { flattenTree } from "~/components/TreeView";
 import { usePermissions, useRealtime, useRouteData, useUser } from "~/hooks";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
-import type { MethodItemType } from "~/modules/shared/types";
-import { EXPLORER_SHORTCUTS } from "~/shortcuts";
-import { path } from "~/utils/path";
-import { isQuoteLocked } from "../../sales.models";
+import { isQuoteLocked } from "~/modules/sales/sales.models";
 import type {
   Customer,
   Quotation,
   QuotationLine,
   QuoteMethod
-} from "../../types";
+} from "~/modules/sales/types";
+import type { MethodItemType } from "~/modules/shared/types";
+import { EXPLORER_SHORTCUTS } from "~/shortcuts";
+import { path } from "~/utils/path";
 import DeleteQuoteLine from "./DeleteQuoteLine";
 import QuoteBoMExplorer from "./QuoteBoMExplorer";
 import QuoteLineForm from "./QuoteLineForm";

@@ -31,8 +31,8 @@ import {
   TextArea
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { serviceJobTimeValidator } from "~/modules/service/service.models";
 import { path } from "~/utils/path";
-import { serviceJobTimeValidator } from "../../service.models";
 
 type ServiceJobTimeFormProps = {
   initialValues: z.infer<typeof serviceJobTimeValidator>;

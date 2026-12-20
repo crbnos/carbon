@@ -60,16 +60,16 @@ import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
 import { useCompanySettings } from "~/hooks/useCompanySettings";
-import { quoteToSalesOrderPermission } from "~/modules/shared/shared.utils";
-import { path } from "~/utils/path";
-import { isQuoteLocked } from "../../sales.models";
+import { isQuoteLocked } from "~/modules/sales/sales.models";
 import type {
   Opportunity,
   Quotation,
   QuotationLine,
   QuotationPrice,
   QuotationShipment
-} from "../../types";
+} from "~/modules/sales/types";
+import { quoteToSalesOrderPermission } from "~/modules/shared/shared.utils";
+import { path } from "~/utils/path";
 import QuoteFinalizeModal from "./QuoteFinalizeModal";
 import QuoteStatus from "./QuoteStatus";
 import QuoteToOrderDrawer from "./QuoteToOrderDrawer";

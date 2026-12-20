@@ -29,8 +29,8 @@ import { useShape } from "~/components/Form/Shape";
 import { useSubstance } from "~/components/Form/Substance";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
+import type { MaterialType } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { MaterialType } from "../../types";
 
 type MaterialTypesTableProps = {
   data: MaterialType[];

@@ -28,17 +28,17 @@ import {
   useRouteData
 } from "~/hooks";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { path } from "~/utils/path";
 import type {
   contractRateUnits,
   contractRevenueMethods,
   contractRevenueTypes
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
 import {
   contractLineNextStep,
   isProjectBillingMethod
-} from "../../sales.models";
-import type { getContractLine } from "../../sales.service";
+} from "~/modules/sales/sales.models";
+import type { getContractLine } from "~/modules/sales/sales.service";
+import { path } from "~/utils/path";
 import { useBillingMethodLabels } from "./ContractLineBillingFields";
 import ContractLineBuildModal from "./ContractLineBuildModal";
 import type { ContractRouteData } from "./types";

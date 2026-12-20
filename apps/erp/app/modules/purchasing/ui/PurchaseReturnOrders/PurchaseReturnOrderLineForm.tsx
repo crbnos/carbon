@@ -58,11 +58,11 @@ import {
   useUser
 } from "~/hooks";
 import { getSupplierPartPricing } from "~/modules/items/items.utils";
-import { path } from "~/utils/path";
 import {
   isPurchaseReturnOrderLocked,
   purchaseReturnOrderLineValidator
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
+import { path } from "~/utils/path";
 import type {
   PurchaseReturnOrder,
   PurchaseReturnOrderLine,

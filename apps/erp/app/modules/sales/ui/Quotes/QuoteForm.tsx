@@ -36,10 +36,10 @@ import {
 } from "~/components/Form";
 import ExchangeRate from "~/components/Form/ExchangeRate";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import { isQuoteLocked, quoteValidator } from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
+import { useCustomerAutofill } from "~/modules/sales/ui/Customer/useCustomerAutofill";
 import { path } from "~/utils/path";
-import { isQuoteLocked, quoteValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
-import { useCustomerAutofill } from "../Customer/useCustomerAutofill";
 
 type QuoteFormValues = z.infer<typeof quoteValidator>;
 

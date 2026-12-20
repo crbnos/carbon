@@ -30,11 +30,11 @@ import {
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 import { useAsyncFetcher } from "~/hooks/useAsyncFetcher";
-import { path } from "~/utils/path";
 import {
   customerContactEmailRequiredValidator,
   customerContactValidator
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { path } from "~/utils/path";
 
 type CustomerContactFormProps = {
   customerId: string;

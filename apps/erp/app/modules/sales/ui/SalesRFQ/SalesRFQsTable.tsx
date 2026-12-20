@@ -39,11 +39,11 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { salesRFQStatusType } from "~/modules/sales/sales.models";
+import type { SalesRFQ } from "~/modules/sales/types";
 import { useCustomers, usePeople } from "~/stores";
 import { path } from "~/utils/path";
 import { SalesRFQStatus } from ".";
-import { salesRFQStatusType } from "../../sales.models";
-import type { SalesRFQ } from "../../types";
 
 type SalesRFQsTableProps = {
   data: SalesRFQ[];

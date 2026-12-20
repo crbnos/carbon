@@ -26,8 +26,8 @@ import { Hidden, Input, InputControlled, Submit } from "~/components/Form";
 import Shape from "~/components/Form/Shape";
 import Substance from "~/components/Form/Substance";
 import { usePermissions } from "~/hooks";
+import { materialTypeValidator } from "~/modules/items/items.models";
 import { path } from "~/utils/path";
-import { materialTypeValidator } from "../../items.models";
 
 type MaterialTypeFormProps = {
   initialValues: z.infer<typeof materialTypeValidator>;

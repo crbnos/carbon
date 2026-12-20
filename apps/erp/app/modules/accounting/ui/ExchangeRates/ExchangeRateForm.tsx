@@ -64,11 +64,11 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useUser } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   currencyFormValidator,
   type currencyValidator
-} from "../../accounting.models";
+} from "~/modules/accounting/accounting.models";
+import { path } from "~/utils/path";
 import ExchangeRateSourceBadge from "./ExchangeRateSourceBadge";
 
 type ExchangeRateHistoryRow = {

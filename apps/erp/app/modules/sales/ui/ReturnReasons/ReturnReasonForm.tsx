@@ -30,8 +30,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { returnReasonValidator } from "~/modules/sales/sales.models";
 import { path } from "~/utils/path";
-import { returnReasonValidator } from "../../sales.models";
 
 type ReturnReasonFormProps = {
   initialValues: z.infer<typeof returnReasonValidator>;

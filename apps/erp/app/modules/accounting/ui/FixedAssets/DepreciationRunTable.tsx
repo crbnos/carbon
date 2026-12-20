@@ -19,8 +19,8 @@ import { DateTime, Hyperlink, Table } from "~/components";
 import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
+import type { DepreciationRunListItem } from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import type { DepreciationRunListItem } from "../../types";
 import DepreciationRunStatus from "./DepreciationRunStatus";
 
 type DepreciationRunTableProps = {

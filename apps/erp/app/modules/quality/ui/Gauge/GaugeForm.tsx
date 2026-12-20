@@ -53,10 +53,10 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { gaugeRole, gaugeValidator } from "~/modules/quality/quality.models";
+import type { GaugeCalibrationRecord } from "~/modules/quality/types";
 import type { ListItem } from "~/types";
 import { path } from "~/utils/path";
-import { gaugeRole, gaugeValidator } from "../../quality.models";
-import type { GaugeCalibrationRecord } from "../../types";
 import { GaugeRole } from "./GaugeStatus";
 
 type GaugeFormValues = z.infer<typeof gaugeValidator>;

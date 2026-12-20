@@ -27,7 +27,7 @@ import {
 } from "~/components/Form";
 import { SetupBody, SetupFooter, SetupSection } from "~/components/Setup";
 import { usePermissions } from "~/hooks";
-import { rentalAgreementValidator } from "../../sales.models";
+import { rentalAgreementValidator } from "~/modules/sales/sales.models";
 import RentalContactsEditor, {
   type RentalContactsValue
 } from "./RentalContactsEditor";

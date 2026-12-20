@@ -54,13 +54,13 @@ import {
 import { usePermissions, useRouteData, useUser } from "~/hooks";
 import { purchaseLineAccountClasses } from "~/modules/invoicing/invoicing.models";
 import { EACH_UNIT_OF_MEASURE_CODE } from "~/modules/items/items.models";
-import type { MethodItemType } from "~/modules/shared/types";
-import { path } from "~/utils/path";
 import {
   isSupplierQuoteLocked,
   supplierQuoteLineValidator
-} from "../../purchasing.models";
-import type { SupplierQuote } from "../../types";
+} from "~/modules/purchasing/purchasing.models";
+import type { SupplierQuote } from "~/modules/purchasing/types";
+import type { MethodItemType } from "~/modules/shared/types";
+import { path } from "~/utils/path";
 import DeleteSupplierQuoteLine from "./DeleteSupplierQuoteLine";
 
 type SupplierQuoteLineFormProps = {

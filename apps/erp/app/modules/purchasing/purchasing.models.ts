@@ -54,14 +54,6 @@ import {
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import {
-  address,
-  contact,
-  contactEmailRequiredMessage,
-  contactNameOrEmailMessage,
-  hasContactEmail,
-  hasContactNameOrEmail
-} from "~/types/validators";
-import {
   FORCE_DELETE_MIN_REASON_LENGTH,
   forceDeleteApprovalRefusal,
   forceDeleteWithdrawRefusal,
@@ -69,7 +61,15 @@ import {
   isForceDeleteConfirmed,
   itemType,
   taxExemptionReasons
-} from "../shared/shared.models";
+} from "~/modules/shared/shared.models";
+import {
+  address,
+  contact,
+  contactEmailRequiredMessage,
+  contactNameOrEmailMessage,
+  hasContactEmail,
+  hasContactNameOrEmail
+} from "~/types/validators";
 
 /**
  * Each KPI names the pages it reads, so the dashboard shows only what the person may see.

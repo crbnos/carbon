@@ -43,13 +43,13 @@ import {
   useSettings
 } from "~/hooks";
 import { useGovernmentContracting } from "~/modules/projects/ui/useGovernmentContracting";
-import { path } from "~/utils/path";
 import {
   type contractBillingMethods,
   type contractRevenueMethods,
   contractRevenueMethodsFor,
   isProjectBillingMethod
-} from "../../sales.models";
+} from "~/modules/sales/sales.models";
+import { path } from "~/utils/path";
 import {
   contractLineFormValues,
   contractLineName,

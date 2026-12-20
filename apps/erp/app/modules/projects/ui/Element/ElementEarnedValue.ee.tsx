@@ -32,8 +32,8 @@ import {
   UpgradeOverlayUpgradeButton
 } from "~/components/UpgradeOverlay";
 import { usePlanGate } from "~/hooks/usePlanGate";
+import type { ProjectElementPage } from "~/modules/projects/projects.service";
 import { path } from "~/utils/path";
-import type { ProjectElementPage } from "../../projects.service";
 import {
   PropertyNumber,
   type PropertySave,

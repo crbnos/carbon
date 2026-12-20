@@ -23,10 +23,10 @@ import { useParams } from "react-router";
 import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isMaintenanceDispatchLocked } from "~/modules/resources/resources.models";
+import type { MaintenanceDispatchDetail } from "~/modules/resources/types";
 import type { action as statusAction } from "~/routes/x+/maintenance+/$dispatchId.status";
 import { path } from "~/utils/path";
-import { isMaintenanceDispatchLocked } from "../../resources.models";
-import type { MaintenanceDispatchDetail } from "../../types";
 import MaintenanceStatus from "./MaintenanceStatus";
 
 const MaintenanceDispatchHeader = () => {

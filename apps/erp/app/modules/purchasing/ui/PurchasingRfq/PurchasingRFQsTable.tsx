@@ -31,11 +31,11 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { purchasingRfqStatusType } from "~/modules/purchasing/purchasing.models";
+import type { PurchasingRFQ } from "~/modules/purchasing/types";
 import { usePeople, useSuppliers } from "~/stores";
 import { path } from "~/utils/path";
 import { PurchasingRFQStatus } from ".";
-import { purchasingRfqStatusType } from "../../purchasing.models";
-import type { PurchasingRFQ } from "../../types";
 
 type PurchasingRFQsTableProps = {
   data: PurchasingRFQ[];

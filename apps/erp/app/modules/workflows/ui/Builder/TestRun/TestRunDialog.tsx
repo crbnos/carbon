@@ -20,12 +20,18 @@ import {
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFetcher } from "react-router";
+import {
+  useWorkflowCatalog,
+  useWorkflowEventLabel
+} from "~/modules/workflows/ui/Builder/catalog";
+import {
+  useBuilderStore,
+  useBuilderStoreApi
+} from "~/modules/workflows/ui/Builder/context";
+import { humanizeField } from "~/modules/workflows/ui/Builder/nodes/meta";
+import type { TestRunResult } from "~/modules/workflows/ui/Builder/store";
+import { useDefinition } from "~/modules/workflows/ui/Builder/useDefinition";
 import { path } from "~/utils/path";
-import { useWorkflowCatalog, useWorkflowEventLabel } from "../catalog";
-import { useBuilderStore, useBuilderStoreApi } from "../context";
-import { humanizeField } from "../nodes/meta";
-import type { TestRunResult } from "../store";
-import { useDefinition } from "../useDefinition";
 import { RecordPickerFor } from "./TestRecordPicker";
 
 type TestRunResponse =

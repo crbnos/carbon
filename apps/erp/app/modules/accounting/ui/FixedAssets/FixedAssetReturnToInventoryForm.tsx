@@ -23,7 +23,7 @@ import type { z } from "zod";
 import { DatePicker, Location, StorageUnit, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { fixedAssetReturnToInventoryValidator } from "../../accounting.models";
+import { fixedAssetReturnToInventoryValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetReturnToInventoryFormProps = {
   initialValues: z.infer<typeof fixedAssetReturnToInventoryValidator>;

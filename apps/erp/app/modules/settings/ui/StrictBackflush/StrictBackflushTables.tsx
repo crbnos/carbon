@@ -24,8 +24,11 @@ import {
 import { Hyperlink, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
+import type {
+  JobMissingStorageUnit,
+  MethodMissingPullFrom
+} from "~/modules/settings/types";
 import { path } from "~/utils/path";
-import type { JobMissingStorageUnit, MethodMissingPullFrom } from "../../types";
 
 export function makeMethodPath(method: {
   itemId: string;

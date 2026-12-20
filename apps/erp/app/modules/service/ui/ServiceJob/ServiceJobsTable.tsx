@@ -30,15 +30,15 @@ import {
 } from "~/components";
 import { useDateFormatter, usePermissions, useUrlParams } from "~/hooks";
 import MaintenancePriority from "~/modules/resources/ui/Maintenance/MaintenancePriority";
-import { useCustomers, usePeople } from "~/stores";
-import { path } from "~/utils/path";
 import {
   serviceCoverages,
   serviceJobPriorities,
   serviceJobStatuses,
   serviceWorkSites
-} from "../../service.models";
-import type { ServiceJob } from "../../types";
+} from "~/modules/service/service.models";
+import type { ServiceJob } from "~/modules/service/types";
+import { useCustomers, usePeople } from "~/stores";
+import { path } from "~/utils/path";
 import CoverageBadge, { useCoverageLabels } from "./CoverageBadge";
 import ServiceJobStatus from "./ServiceJobStatus";
 import { useWorkSiteLabels } from "./useServiceJobLabels";

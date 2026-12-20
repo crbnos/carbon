@@ -39,10 +39,10 @@ import { Empty } from "~/components";
 import EmployeeAvatar from "~/components/EmployeeAvatar";
 import { Hidden, Input, Submit } from "~/components/Form";
 import { useDateFormatter, usePermissions } from "~/hooks";
+import type { ProjectBaselineSource } from "~/modules/projects/projects.models";
+import { projectBaselineValidator } from "~/modules/projects/projects.models";
+import type { ProjectBaselineListItem } from "~/modules/projects/types";
 import { path } from "~/utils/path";
-import type { ProjectBaselineSource } from "../../projects.models";
-import { projectBaselineValidator } from "../../projects.models";
-import type { ProjectBaselineListItem } from "../../types";
 
 type BaselinesListProps = {
   projectId: string;

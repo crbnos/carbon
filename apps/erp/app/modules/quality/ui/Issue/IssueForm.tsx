@@ -33,16 +33,16 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { useItems } from "~/stores/items";
-import type { ListItem } from "~/types";
-import { path } from "~/utils/path";
 import {
   issueValidator,
   nonConformanceApprovalRequirement,
   nonConformancePriority,
   nonConformanceSource
-} from "../../quality.models";
-import type { IssueWorkflow } from "../../types";
+} from "~/modules/quality/quality.models";
+import type { IssueWorkflow } from "~/modules/quality/types";
+import { useItems } from "~/stores/items";
+import type { ListItem } from "~/types";
+import { path } from "~/utils/path";
 import { getPriorityIcon, getSourceIcon } from "./IssueIcons";
 
 type IssueFormValues = z.infer<typeof issueValidator>;

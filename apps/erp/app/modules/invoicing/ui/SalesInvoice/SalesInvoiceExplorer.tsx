@@ -43,6 +43,11 @@ import {
   useRouteData,
   useUser
 } from "~/hooks";
+import {
+  isItemlessServiceLine,
+  isSalesInvoiceLocked
+} from "~/modules/invoicing/invoicing.models";
+import type { SalesInvoice, SalesInvoiceLine } from "~/modules/invoicing/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import type { Supplier } from "~/modules/purchasing/types";
 import { itemType } from "~/modules/shared/shared.models";
@@ -50,11 +55,6 @@ import type { ItemType } from "~/modules/shared/types";
 import { EXPLORER_SHORTCUTS } from "~/shortcuts";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import {
-  isItemlessServiceLine,
-  isSalesInvoiceLocked
-} from "../../invoicing.models";
-import type { SalesInvoice, SalesInvoiceLine } from "../../types";
 import DeleteSalesInvoiceLine from "./DeleteSalesInvoiceLine";
 import SalesInvoiceLineForm from "./SalesInvoiceLineForm";
 import { useSalesInvoiceLineName } from "./useSalesInvoiceLineName";

@@ -83,10 +83,36 @@ import { nanoid } from "nanoid";
 import { data } from "react-router";
 import { z } from "zod";
 import { createDocumentUploadUrl } from "~/modules/documents/documents.service";
+import { makeToAssetItemError } from "~/modules/production/production.models";
+import * as productionPostings from "~/modules/production/production.service";
+import type { nonConformancePriority } from "~/modules/quality/quality.models";
 import {
   getCompanySettings,
   loadMethodWriteRefusals
 } from "~/modules/settings/settings.service";
+import type {
+  operationParameterValidator,
+  operationStepSlideValidator,
+  operationStepValidator,
+  operationToolValidator
+} from "~/modules/shared/shared.models";
+import { normalizeOperationSourceIds } from "~/modules/shared/shared.models";
+import * as sharedPostings from "~/modules/shared/shared.service";
+import {
+  invokePosting,
+  updateSortOrder
+} from "~/modules/shared/shared.service";
+import {
+  BASE_IGNORED_FIELDS,
+  comparedFields,
+  diffRows,
+  valuesEqual
+} from "~/modules/shared/shared.utils";
+import type {
+  MethodItemType,
+  MethodType,
+  SourcingType
+} from "~/modules/shared/types";
 import type { ListItem } from "~/types";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import {
@@ -95,25 +121,6 @@ import {
   setSearchFilter
 } from "~/utils/query";
 import { ruleError, SERVICE_RULE_ERROR_CODE, sanitize } from "~/utils/supabase";
-import { makeToAssetItemError } from "../production/production.models";
-import * as productionPostings from "../production/production.service";
-import type { nonConformancePriority } from "../quality/quality.models";
-import type {
-  operationParameterValidator,
-  operationStepSlideValidator,
-  operationStepValidator,
-  operationToolValidator
-} from "../shared/shared.models";
-import { normalizeOperationSourceIds } from "../shared/shared.models";
-import * as sharedPostings from "../shared/shared.service";
-import { invokePosting, updateSortOrder } from "../shared/shared.service";
-import {
-  BASE_IGNORED_FIELDS,
-  comparedFields,
-  diffRows,
-  valuesEqual
-} from "../shared/shared.utils";
-import type { MethodItemType, MethodType, SourcingType } from "../shared/types";
 import type { plmReleaseControl } from "./items.models";
 import {
   type ChangeNoticeChangeType,

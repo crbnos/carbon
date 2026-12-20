@@ -27,8 +27,8 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions } from "~/hooks";
+import { customerShippingValidator } from "~/modules/sales/sales.models";
 import { incoterms } from "~/modules/shared/shared.models";
-import { customerShippingValidator } from "../../sales.models";
 
 type CustomerShippingFormProps = {
   initialValues: z.infer<typeof customerShippingValidator>;

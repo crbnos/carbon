@@ -53,9 +53,9 @@ import {
 } from "~/components/Form";
 import CustomFormInlineFields from "~/components/Form/CustomFormInlineFields";
 import { usePermissions, useRouteData } from "~/hooks";
+import { isPurchaseReturnOrderLocked } from "~/modules/purchasing/purchasing.models";
 import { path } from "~/utils/path";
 import { copyToClipboard } from "~/utils/string";
-import { isPurchaseReturnOrderLocked } from "../../purchasing.models";
 import type { PurchaseReturnOrder } from "./types";
 
 // The static `update` route segment outranks the `$id` param, so this

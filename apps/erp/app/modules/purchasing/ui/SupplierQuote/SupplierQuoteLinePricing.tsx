@@ -51,12 +51,12 @@ import {
   useSaveQueue
 } from "~/hooks";
 import type { LineTaxDecision } from "~/modules/accounting/accounting.utils";
-import { path } from "~/utils/path";
 import type {
   SupplierQuote,
   SupplierQuoteLine,
   SupplierQuoteLinePrice
-} from "../../types";
+} from "~/modules/purchasing/types";
+import { path } from "~/utils/path";
 
 const logger = getLogger("erp", "supplierquotelinepricing");
 

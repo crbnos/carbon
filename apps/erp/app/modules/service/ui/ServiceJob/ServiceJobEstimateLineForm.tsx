@@ -39,9 +39,9 @@ import {
   usePermissions,
   useUser
 } from "~/hooks";
+import { serviceJobEstimateLineValidator } from "~/modules/service/service.models";
 import type { MethodItemType } from "~/modules/shared/types";
 import { path } from "~/utils/path";
-import { serviceJobEstimateLineValidator } from "../../service.models";
 import { useItemSalePrice } from "./useItemSalePrice";
 
 type ServiceJobEstimateLineFormProps = {

@@ -20,7 +20,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useFetcher } from "react-router";
 import { Combobox, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { fixedAssetAttachJobValidator } from "../../accounting.models";
+import { fixedAssetAttachJobValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetAttachJobFormProps = {
   jobs: { value: string; label: string; helper?: string }[];

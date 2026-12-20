@@ -58,10 +58,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import type { InfiniteOptions } from "~/components/Table";
 import { useCompanySettings, usePermissions } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { CustomerListItem, CustomerStatus } from "~/modules/sales/types";
 import type { action } from "~/routes/x+/customer+/update";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import type { CustomerListItem, CustomerStatus } from "../../types";
 
 type CustomersTableProps = {
   data: CustomerListItem[];

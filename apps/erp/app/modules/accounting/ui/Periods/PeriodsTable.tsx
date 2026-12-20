@@ -21,9 +21,12 @@ import {
 import { useNavigate } from "react-router";
 import { DateTime, Hyperlink, Table } from "~/components";
 import { usePermissions } from "~/hooks";
+import { periodCloseStatuses } from "~/modules/accounting/accounting.models";
+import type {
+  AccountingPeriodListItem,
+  PeriodCloseStatus
+} from "~/modules/accounting/types";
 import { path } from "~/utils/path";
-import { periodCloseStatuses } from "../../accounting.models";
-import type { AccountingPeriodListItem, PeriodCloseStatus } from "../../types";
 
 type PeriodsTableProps = {
   data: AccountingPeriodListItem[];

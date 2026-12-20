@@ -30,10 +30,10 @@ import { RecordAction, RecordHeader } from "~/components/Layout/RecordHeader";
 import ApprovalDecisionModal from "~/components/Modals/ApprovalDecision";
 import ConfirmDelete from "~/components/Modals/ConfirmDelete";
 import { useDrawerItem, usePermissions, useRouteData, useUser } from "~/hooks";
+import type { QualityDocument } from "~/modules/quality/types";
 import type { action as updateAction } from "~/routes/x+/quality-document+/update";
 import { useDocumentStore } from "~/stores";
 import { path } from "~/utils/path";
-import type { QualityDocument } from "../../types";
 import QualityDocumentForm from "./QualityDocumentForm";
 import QualityDocumentStatus from "./QualityDocumentStatus";
 

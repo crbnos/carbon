@@ -48,12 +48,12 @@ import { useCompanyToday, usePermissions } from "~/hooks";
 import { ReceiptStatus } from "~/modules/inventory/ui/Receipts";
 import { ShipmentStatus } from "~/modules/inventory/ui/Shipments";
 import { initialInvoicePeriods } from "~/modules/sales/sales.utils";
-import { path } from "~/utils/path";
 import {
   canDeleteRentalAgreement,
   holdsDeposit,
   rentalEquipmentStatus
-} from "../../sales.utils";
+} from "~/modules/sales/sales.utils";
+import { path } from "~/utils/path";
 import RentalInvoiceModal from "./RentalInvoiceModal";
 import { RentalCommencementPreview } from "./RentalLeaseClassification";
 import RentalStatus, { RentalEquipmentStatusBadge } from "./RentalStatus";

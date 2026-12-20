@@ -15,10 +15,10 @@ import {
 } from "~/components/DocumentPage";
 import { usePermissions, useRouteData } from "~/hooks";
 import JournalEntryStatus from "~/modules/accounting/ui/JournalEntries/JournalEntryStatus";
+import PaymentStatus from "~/modules/invoicing/ui/Payment/PaymentStatus";
 import type { loader as reimbursementLoader } from "~/routes/x+/reimbursements+/$reimbursementId";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import PaymentStatus from "../Payment/PaymentStatus";
 
 /**
  * The documents around a reimbursement: the employee it is owed to, the

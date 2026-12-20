@@ -32,8 +32,8 @@ import { Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { getTaxRegistrations } from "~/modules/accounting/accounting.service";
 import { path } from "~/utils/path";
-import type { getTaxRegistrations } from "../../accounting.service";
 
 type TaxRegistration = NonNullable<
   Awaited<ReturnType<typeof getTaxRegistrations>>["data"]

@@ -109,6 +109,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { nanoid } from "nanoid";
 import { render } from "react-email";
 import type { z } from "zod";
+import { insertEmployeeJob } from "~/modules/people/people.service";
 import { getSupplierContact } from "~/modules/purchasing/purchasing.service";
 import { getCustomerContact } from "~/modules/sales/sales.service";
 import type { EmployeeInsert, InviteInsert, User } from "~/modules/users/types";
@@ -123,7 +124,6 @@ import {
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
-import { insertEmployeeJob } from "../people/people.service";
 import type { UserSelectGroupMembers } from "./types";
 
 const logger = getLogger("erp", "users");

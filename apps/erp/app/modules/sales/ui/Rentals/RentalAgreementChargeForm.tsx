@@ -33,7 +33,7 @@ import {
 } from "~/components/Form";
 import { useTaxCodeRateOn } from "~/components/Form/RecoverableTax";
 import { useCurrencyDecimals, usePermissions } from "~/hooks";
-import { rentalAgreementChargeValidator } from "../../sales.models";
+import { rentalAgreementChargeValidator } from "~/modules/sales/sales.models";
 
 type RentalAgreementChargeFormProps = {
   initialValues: z.infer<typeof rentalAgreementChargeValidator>;

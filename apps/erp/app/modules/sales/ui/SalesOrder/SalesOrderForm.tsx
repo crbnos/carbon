@@ -35,9 +35,12 @@ import {
 } from "~/components/Form";
 import ExchangeRate from "~/components/Form/ExchangeRate";
 import { usePermissions, useRouteData, useUser } from "~/hooks";
+import {
+  isSalesOrderLocked,
+  salesOrderValidator
+} from "~/modules/sales/sales.models";
+import { useCustomerAutofill } from "~/modules/sales/ui/Customer/useCustomerAutofill";
 import { path } from "~/utils/path";
-import { isSalesOrderLocked, salesOrderValidator } from "../../sales.models";
-import { useCustomerAutofill } from "../Customer/useCustomerAutofill";
 
 type SalesOrderFormValues = z.infer<typeof salesOrderValidator>;
 

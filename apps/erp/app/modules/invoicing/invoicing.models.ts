@@ -19,7 +19,11 @@ import { zfd } from "zod-form-data";
 // Import the constants from the models file directly (not the `../shared` barrel),
 // which also re-exports shared.service/shared.server — those transitively pull in
 // `@carbon/auth`'s Lingui-macro glossary and break plain unit tests of this module.
-import { incoterms, itemType, methodType } from "../shared/shared.models";
+import {
+  incoterms,
+  itemType,
+  methodType
+} from "~/modules/shared/shared.models";
 
 /** The classes a purchase or purchase order G/L Account line may be coded to.
  *  Revenue is left out: a supplier's credit belongs on a credit memo, not a

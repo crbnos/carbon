@@ -22,8 +22,11 @@ import {
   useTree
 } from "~/components/TreeView";
 import { useRealtime, useUrlParams } from "~/hooks";
-import type { PivotMeasure, PivotState } from "../../accounting.models";
-import type { DimensionPivot } from "../../types";
+import type {
+  PivotMeasure,
+  PivotState
+} from "~/modules/accounting/accounting.models";
+import type { DimensionPivot } from "~/modules/accounting/types";
 import { reportFrameClassName, useReportColumnStep } from "./ColumnStepper";
 import type { PivotCellValue, PivotRowNode } from "./pivotData";
 import {

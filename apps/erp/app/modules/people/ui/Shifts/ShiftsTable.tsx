@@ -29,9 +29,9 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { Shift } from "~/modules/people/types";
 import type { ShiftLocation } from "~/modules/resources/types";
 import { path } from "~/utils/path";
-import type { Shift } from "../../types";
 
 type ShiftsTableProps = {
   data: Shift[];

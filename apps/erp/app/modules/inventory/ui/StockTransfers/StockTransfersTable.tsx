@@ -32,10 +32,10 @@ import { ConfirmDelete } from "~/components/Modals";
 import New from "~/components/New";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import { stockTransferStatusType } from "~/modules/inventory/inventory.models";
+import type { StockTransfer } from "~/modules/inventory/types";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { stockTransferStatusType } from "../../inventory.models";
-import type { StockTransfer } from "../../types";
 import StockTransferStatus from "./StockTransferStatus";
 
 type StockTransfersTableProps = {

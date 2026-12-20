@@ -64,11 +64,11 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import { usePermissions, usePrinting, useUrlParams } from "~/hooks";
 import { useQuantityFormatter } from "~/hooks/useQuantityFormatter";
+import type { KanbanItem, KanbanSummary } from "~/modules/inventory/types";
 import { getLinkToItemDetails } from "~/modules/items/ui/Item/ItemForm";
 import { useSuppliers } from "~/stores";
 import { useItems } from "~/stores/items";
 import { path } from "~/utils/path";
-import type { KanbanItem, KanbanSummary } from "../../types";
 import {
   KanbanCodeLinks,
   type KanbanOutput,

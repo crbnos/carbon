@@ -23,7 +23,7 @@ import type { z } from "zod";
 import { Combobox, DatePicker, Submit } from "~/components/Form";
 import Money from "~/components/Money";
 import { usePermissions, useUser } from "~/hooks";
-import { fixedAssetCapitalizeCipValidator } from "../../accounting.models";
+import { fixedAssetCapitalizeCipValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetCapitalizeCipFormProps = {
   initialValues: z.infer<typeof fixedAssetCapitalizeCipValidator>;

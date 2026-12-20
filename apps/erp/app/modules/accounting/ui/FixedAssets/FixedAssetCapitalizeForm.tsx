@@ -36,7 +36,7 @@ import {
 } from "~/components/Form";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
-import { fixedAssetCapitalizeValidator } from "../../accounting.models";
+import { fixedAssetCapitalizeValidator } from "~/modules/accounting/accounting.models";
 
 type FixedAssetCapitalizeFormProps = {
   initialValues: z.infer<typeof fixedAssetCapitalizeValidator>;

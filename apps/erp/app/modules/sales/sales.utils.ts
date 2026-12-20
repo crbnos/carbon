@@ -35,7 +35,7 @@ import {
 } from "@internationalized/date";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { chargedRateOr } from "../accounting/accounting.utils";
+import { chargedRateOr } from "~/modules/accounting/accounting.utils";
 import type {
   MatchedRule,
   PriceTraceStep,

@@ -14,8 +14,8 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { ScrapReason } from "~/modules/production/types";
 import { path } from "~/utils/path";
-import type { ScrapReason } from "../../types";
 
 type ScrapReasonsTableProps = {
   data: ScrapReason[];

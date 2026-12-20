@@ -26,7 +26,7 @@ import {
   hasYearEndClose,
   type TrialBalanceAccount,
   type TrialBalanceRow
-} from "../../accounting.utils";
+} from "~/modules/accounting/accounting.utils";
 import { reportFrameClassName, useReportColumnStep } from "./ColumnStepper";
 import {
   treegridBodyProps,

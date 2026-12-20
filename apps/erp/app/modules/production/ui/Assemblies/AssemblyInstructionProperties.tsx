@@ -70,20 +70,20 @@ import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import { ProcedureStepTypeIcon } from "~/components/Icons";
 import { useImageUpload, usePermissions, useUser } from "~/hooks";
 import { useItemMentions } from "~/hooks/useItemMentions";
-import { procedureStepType } from "~/modules/shared/shared.models";
-import { path } from "~/utils/path";
 import {
   assemblyInstructionStepValidator,
   fastenerSchema,
   stepPlanWarningsSchema
-} from "../../production.models";
-import type { FlattenedBomMaterial } from "../../production.service";
+} from "~/modules/production/production.models";
+import type { FlattenedBomMaterial } from "~/modules/production/production.service";
 import type {
   AssemblyInstructionStepRow,
   AssemblyStepMaterial,
   AssemblyStepSlide,
   AssemblyStepTool
-} from "../../types";
+} from "~/modules/production/types";
+import { procedureStepType } from "~/modules/shared/shared.models";
+import { path } from "~/utils/path";
 import AssemblyCameraRow from "./AssemblyCameraRow";
 import AssemblyOrientationRow from "./AssemblyOrientationRow";
 import PlaybackRow from "./AssemblyPlaybackRow";

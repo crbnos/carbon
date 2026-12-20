@@ -26,9 +26,12 @@ import {
   Submit
 } from "~/components/Form";
 import { usePermissions, useRouteData } from "~/hooks";
+import {
+  isQuoteLocked,
+  quotePaymentValidator
+} from "~/modules/sales/sales.models";
+import type { Quotation } from "~/modules/sales/types";
 import { path } from "~/utils/path";
-import { isQuoteLocked, quotePaymentValidator } from "../../sales.models";
-import type { Quotation } from "../../types";
 
 type QuotePaymentFormProps = {
   initialValues: z.infer<typeof quotePaymentValidator>;

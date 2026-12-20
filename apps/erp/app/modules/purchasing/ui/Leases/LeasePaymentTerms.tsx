@@ -19,7 +19,7 @@ import { usePermissions } from "~/hooks";
 import type {
   leasePaymentFrequencies,
   leasePaymentTimings
-} from "../../purchasing.models";
+} from "~/modules/purchasing/purchasing.models";
 import { type LeaseTerm, useLeaseTermSave } from "./LeaseSetupSteps";
 import type { Lease } from "./types";
 import { useLeaseFrequencyLabel } from "./useLeaseLabels";

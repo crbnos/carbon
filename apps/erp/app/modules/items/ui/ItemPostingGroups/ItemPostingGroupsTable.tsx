@@ -14,8 +14,8 @@ import { Enumerable } from "~/components/Enumerable";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
 import { useCustomColumns } from "~/hooks/useCustomColumns";
+import type { ItemPostingGroup } from "~/modules/items/types";
 import { path } from "~/utils/path";
-import type { ItemPostingGroup } from "../../types";
 
 type ItemGroupsTableProps = {
   data: ItemPostingGroup[];

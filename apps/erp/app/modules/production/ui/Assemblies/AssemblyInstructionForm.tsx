@@ -23,11 +23,11 @@ import { LuCircleCheck, LuInfo, LuTriangleAlert } from "react-icons/lu";
 import type { z } from "zod";
 import { Hidden, Item, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   assemblyInstructionFromItemValidator,
   getAssemblyModelState
-} from "../../production.models";
+} from "~/modules/production/production.models";
+import { path } from "~/utils/path";
 
 type ModelStatus =
   | { state: "idle" }

@@ -33,13 +33,13 @@ import { Enumerable } from "~/components/Enumerable";
 import { useLocations } from "~/components/Form/Location";
 import type { InfiniteOptions } from "~/components/Table";
 import { usePermissions, useUrlParams } from "~/hooks";
-import { path } from "~/utils/path";
 import {
   maintenanceDispatchPriority,
   maintenanceFrequency
-} from "../../resources.models";
-import type { MaintenanceSchedule } from "../../types";
-import MaintenancePriority from "../Maintenance/MaintenancePriority";
+} from "~/modules/resources/resources.models";
+import type { MaintenanceSchedule } from "~/modules/resources/types";
+import MaintenancePriority from "~/modules/resources/ui/Maintenance/MaintenancePriority";
+import { path } from "~/utils/path";
 
 type MaintenanceSchedulesTableProps = {
   data: MaintenanceSchedule[];

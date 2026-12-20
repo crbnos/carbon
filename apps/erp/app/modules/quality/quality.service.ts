@@ -88,6 +88,7 @@ import template from "lodash.template";
 import { nanoid } from "nanoid";
 import { systemContext } from "~/modules/service-context.server";
 import { getCachedCompanyIntegrations } from "~/modules/settings/settings.service";
+import type { inspectionStatus } from "~/modules/shared/shared.models";
 import {
   type AdjustmentItemCost,
   assertCompanyRecords,
@@ -104,7 +105,6 @@ import {
 } from "~/modules/shared/shared.service";
 import { getUserDefaults } from "~/modules/users/users.service";
 import { ERP_URL, path } from "~/utils/path";
-import type { inspectionStatus } from "../shared/shared.models";
 import type {
   gaugeCalibrationStatus,
   gaugeRole,
