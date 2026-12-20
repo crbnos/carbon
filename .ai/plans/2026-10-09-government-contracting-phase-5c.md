@@ -782,7 +782,7 @@ pnpm --filter @carbon/ee test -- project-control
 ```
 
 3. In the close route, add an intent `close-earned-value`:
-   1. Run `requirePermissions(request, { update: "accounting" })`.
+   1. Run `authorize(request, { update: "accounting" })`.
    2. Call `requireFeature` with `feature: "GOVERNMENT_CONTRACTING"`.
    3. Call `closeEarnedValuePeriod(getDatabaseClient(), client, { companyId, userId, accountingPeriodId: periodId })`.
    4. Catch `EntitlementError`. Flash the warnings, or "Earned value closed for <n> projects".
@@ -832,7 +832,7 @@ pnpm exec turbo run typecheck --filter=erp
 | Amount | the dollars |
 
 3. In the route `loader`:
-   1. Run `requirePermissions(request, { view: "projects" })`.
+   1. Run `authorize(request, { view: "projects" })`.
    2. Parse `periodId` and the optional `projectId`.
    3. Call `buildAcwpExport`. Catch `EntitlementError` and answer 402. Answer 400 with the message for a refusal.
    4. Return `encodeCsvTable(fields, rows)` with `CSV_CONTENT_TYPE` and the file name `acwp-<fiscalYear>-<period>.csv`.
@@ -874,8 +874,8 @@ pnpm exec turbo run typecheck --filter=erp
    2. Set `stopWorkDate: null` and `status: "Released"` in one update.
 4. `assertChargeable` already refuses new charges on an On Hold project (projects Phase 1a Task 15). Commitments still post, as FAR 52.242-15 allows. Change nothing there.
 5. The route action reads `intent`:
-   - `stop`: `requirePermissions(request, { update: "projects" })`, `requireFeature`, validate with `stopWorkValidator`, then `stopWork`.
-   - `resume`: `requirePermissions(request, { update: "projects" })`, then `resumeWork`.
+   - `stop`: `authorize(request, { update: "projects" })`, `requireFeature`, validate with `stopWorkValidator`, then `stopWork`.
+   - `resume`: `authorize(request, { update: "projects" })`, then `resumeWork`.
    - Catch `EntitlementError`. Flash the result.
 6. In `$projectId.status.tsx`, add a guard (C16). If the project has `stopWorkDate` and the new status is not On Hold, refuse the change. The message is "This project has a stop-work order. Use Resume."
 
@@ -907,7 +907,7 @@ pnpm exec turbo run typecheck --filter=@carbon/ee --filter=erp
    - **Budget control** (None, Warn, Block);
    - **Tolerance** (a percent, with `INPUT_FORMAT` for percent);
    - **Material measurement point** (Receipt, Issue), with the help text "Receipt counts material when it is received. Issue counts it when project stock is issued."
-2. Its action intent `control-settings` runs `requirePermissions(request, { update: "projects" })`, then `requireFeature`, then `updateProjectControlSettings`.
+2. Its action intent `control-settings` runs `authorize(request, { update: "projects" })`, then `requireFeature`, then `updateProjectControlSettings`.
 3. `ElementEarnedValue.ee.tsx` is a sidebar section with these fields:
    - **Control account** (switch) and **Control account manager** (`User` picker);
    - **Earned value technique**: shown only on a chargeable element below a control account;
@@ -1154,7 +1154,7 @@ cd docs && pnpm typecheck
   1. The 3 routes read `itemCost.unitCost` through the Kysely client, as `checkProjectBudget` does, so a user without item cost access still gets the check.
   2. The job details route subtracts the job's `projectLedger` cost without Burden rows (`jobId` = the job). The check counts actual cost without Burden (C3), so the subtraction uses the same figure.
   3. A Block on a job puts the overrun on the `quantity` field. A Warn adds the overrun to the flash: "Job created. <overrun>" on a new job (which had no flash before) and "Updated job. <overrun>" on the details route.
-  4. Issue to Project needs `client` from `requirePermissions` for the feature check. A Block returns the overrun as the modal's error and posts nothing.
+  4. Issue to Project needs `client` from `authorize` for the feature check. A Block returns the overrun as the modal's error and posts nothing.
   5. The service order charge route also calls `postProjectIssue`. It is out of scope: the plan lists only `issue.tsx`.
 - Task 11:
   1. The ERP cell route is `x+/timesheet.update.tsx` (My Timesheet moved out of `projects+`). Log time is `x+/projects+/log-time.tsx`; the MES route is `x+/timesheet.tsx`.
