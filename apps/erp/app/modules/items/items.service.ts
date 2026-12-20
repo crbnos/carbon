@@ -19,7 +19,11 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
-import { type Action, ITEM_TYPE_PAGES } from "@carbon/database/access";
+import {
+  type Action,
+  ITEM_TYPE_PAGES,
+  type PageGate
+} from "@carbon/database/access";
 import {
   type ExpressionBuilder,
   type Kysely,
@@ -128,6 +132,7 @@ import {
   type ChangeNoticeItemDiff,
   canEditChangeNoticeEngineering,
   canEditChangeNoticeWorkflow,
+  itemPageGate,
   changeNoticeAwaitingApprovalMessage,
   changeNoticeLockedMessage,
   changeNoticeOpenStatuses,
@@ -8333,6 +8338,51 @@ async function discardChangeNoticeDrafts(
     return { error: writeError(error) };
   }
   return { error: null };
+}
+
+/**
+ * The gate of the item a change mints when it is made, Create on its page: a
+ * Revision or Replacement Part makes a new item of the affected item's type,
+ * and so does a bought item's Version, which becomes a Revision. The item is
+ * named directly or by its affected-item row. Null when the change mints none,
+ * or the item is not this company's (the write answers that). The database
+ * refuses the mint too, but names no page.
+ */
+export async function changeNoticeNewItemGate(
+  client: SupabaseClient<Database>,
+  args: ({ itemId: string } | { affectedItemId: string }) & {
+    changeType: ChangeNoticeChangeType;
+    companyId: string;
+  }
+): Promise<{ data: PageGate | null; error: PostgrestError | null }> {
+  if (args.changeType === "New Part") return { data: null, error: null };
+  let itemId: string | null;
+  if ("itemId" in args) {
+    itemId = args.itemId;
+  } else {
+    const affected = await client
+      .from("changeOrderAffectedItem")
+      .select("itemId")
+      .eq("id", args.affectedItemId)
+      .eq("companyId", args.companyId)
+      .maybeSingle();
+    if (affected.error) return { data: null, error: affected.error };
+    itemId = affected.data?.itemId ?? null;
+  }
+  if (!itemId) return { data: null, error: null };
+  const item = await client
+    .from("item")
+    .select("type, replenishmentSystem")
+    .eq("id", itemId)
+    .eq("companyId", args.companyId)
+    .maybeSingle();
+  if (item.error || !item.data) return { data: null, error: item.error };
+  const mints =
+    args.changeType !== "Version" || item.data.replenishmentSystem === "Buy";
+  return {
+    data: mints ? itemPageGate(item.data.type, "Create") : null,
+    error: null
+  };
 }
 
 /**

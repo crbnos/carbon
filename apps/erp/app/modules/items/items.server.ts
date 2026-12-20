@@ -1686,6 +1686,22 @@ export const createChangeNoticeForItem = defineServiceFn({
     const userId = ctx.auditUserId;
     const owned = await refuseUnlessOwned(ctx, "item", { id: itemId });
     if (owned) return owned;
+    const minted = await service.changeNoticeNewItemGate(
+      ctx.asCaller.supabase,
+      {
+        itemId,
+        changeType,
+        companyId
+      }
+    );
+    if (minted.error) {
+      return new InternalError({
+        message: "Failed to read the change notice's item",
+        cause: minted.error
+      });
+    }
+    const minting = minted.data && ctx.lacks(minted.data);
+    if (minting) return minting;
 
     const item = await service.getItem(client, itemId);
     const label =
@@ -7301,10 +7317,28 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
   }),
   permission: Permissions.Parts.ChangeNotices.Create,
   async run(ctx, input) {
-    // A New Part creates an item, so it needs Create on that type's page too.
+    // A New Part creates an item, so it needs Create on that type's page too;
+    // so does a change that mints one from the affected item.
     if (input.newPart) {
       const lacking = ctx.lacks(itemPageGate(input.newPart.itemType, "Create"));
       if (lacking) return lacking;
+    } else if (input.itemId) {
+      const minted = await service.changeNoticeNewItemGate(
+        ctx.asCaller.supabase,
+        {
+          itemId: input.itemId,
+          changeType: input.changeType,
+          companyId: ctx.company.id
+        }
+      );
+      if (minted.error) {
+        return new InternalError({
+          message: "Failed to read the change notice's item",
+          cause: minted.error
+        });
+      }
+      const minting = minted.data && ctx.lacks(minted.data);
+      if (minting) return minting;
     }
     const locked = await service.requireChangeNoticeEditable(
       ctx.asCaller.supabase,
@@ -7356,6 +7390,22 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
       }
     );
     if (locked) return new RuleError({ message: locked.error.message });
+    const minted = await service.changeNoticeNewItemGate(
+      ctx.asCaller.supabase,
+      {
+        affectedItemId: input.id,
+        changeType: input.changeType,
+        companyId: ctx.company.id
+      }
+    );
+    if (minted.error) {
+      return new InternalError({
+        message: "Failed to read the change notice's item",
+        cause: minted.error
+      });
+    }
+    const minting = minted.data && ctx.lacks(minted.data);
+    if (minting) return minting;
     const switched = await service.updateChangeNoticeAffectedItemChangeType(
       ctx.asCaller.supabase,
       ctx.asSystem.pg,
