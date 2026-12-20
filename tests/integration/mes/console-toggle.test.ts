@@ -18,6 +18,7 @@ import { setEmployeePin } from "@carbon/ee/console.server";
 import { AccountLockout, Ratelimit } from "@carbon/kv";
 import { userMiddleware } from "@mes/middleware/user";
 import { action as logoutAction } from "@mes/routes/_public+/logout";
+import { loader as displayLoader } from "@mes/routes/display+/_layout";
 import { action } from "@mes/routes/x+/console.toggle";
 import {
   browserSession,
@@ -484,6 +485,22 @@ describe("the browser's token on a console terminal", () => {
       pinned: operator.userId,
       within15Minutes: true
     });
+  });
+
+  test("is none on a wall display, even signed in as the station", async ({
+    db,
+    company
+  }) => {
+    const terminal = await station(db, company, { terminal: true, pin: true });
+
+    const shell = (await callRoute(
+      displayLoader,
+      new Request("http://mes.test/display", {
+        headers: { Cookie: terminal.headers.Cookie }
+      })
+    )) as { session: { accessToken: string } };
+
+    expect(shell.session.accessToken).toBe("");
   });
 
   test("is the session's own off a terminal", async ({ db, company }) => {
