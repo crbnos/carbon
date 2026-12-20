@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { usePermissions } from "~/hooks";
-import { journalLinesReadGate } from "../../accounting.models";
-import { ledgerPathFor } from "../../accounting.utils";
+import { journalLinesReadGate } from "~/modules/accounting/accounting.models";
+import { ledgerPathFor } from "~/modules/accounting/accounting.utils";
 
 /** Whether the signed-in person may read journal lines: every ledger drawer,
  *  the General Ledger and each report's Lines refuse anyone else. */

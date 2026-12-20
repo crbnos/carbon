@@ -40,10 +40,10 @@ import {
   LuUsers
 } from "react-icons/lu";
 import { Form, useLocation } from "react-router";
+import { ConsoleModeConfirm } from "#/components/ConsoleModeConfirm";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
-import { ConsoleModeConfirm } from "./ConsoleModeConfirm";
 import { useUserNav } from "./UserNav";
 
 type Screen =

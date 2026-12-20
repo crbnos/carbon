@@ -19,9 +19,9 @@ import { DateTime, EmployeeAvatar, Hyperlink, New, Table } from "~/components";
 import { Enumerable } from "~/components/Enumerable";
 import { ConfirmDelete } from "~/components/Modals";
 import { usePermissions, useUrlParams } from "~/hooks";
+import { productionQuantityEditGate } from "~/modules/production/production.models";
 import { usePeople } from "~/stores";
 import { path } from "~/utils/path";
-import { productionQuantityEditGate } from "../../production.models";
 import type { ProductionQuantity, ScrapReason } from "../../types";
 
 type ProductionQuantitiesTableProps = {

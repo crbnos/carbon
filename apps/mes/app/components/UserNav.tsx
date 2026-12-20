@@ -44,13 +44,13 @@ import {
   LuUsers
 } from "react-icons/lu";
 import { useFetcher, useNavigation, useSubmit } from "react-router";
+import { ConsoleModeConfirm } from "#/components/ConsoleModeConfirm";
 import { useUser } from "#/hooks";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
 import type { action } from "#/root";
 import type { Location } from "#/services/types";
 import type { PinnedInUser } from "#/types";
 import { path } from "#/utils/path";
-import { ConsoleModeConfirm } from "./ConsoleModeConfirm";
 
 type UserNavProps = {
   canToggleConsoleMode?: boolean;

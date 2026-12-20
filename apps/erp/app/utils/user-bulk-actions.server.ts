@@ -19,7 +19,7 @@ import {
 } from "~/modules/users/users.models";
 import { selectUsersForBulkAction } from "~/modules/users/users.service";
 import { getDatabaseClient } from "~/services/database.server";
-import { problemLines, readClaims } from "./table-jobs-helpers.server";
+import { problemLines, readClaims } from "~/utils/table-jobs-helpers.server";
 
 const logger = getLogger("erp", "table-jobs");
 

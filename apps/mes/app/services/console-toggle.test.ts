@@ -3,7 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { enterConsoleRefusal, leaveConsoleRefusal } from "./console-toggle";
+import {
+  enterConsoleRefusal,
+  leaveConsoleRefusal
+} from "#/services/console-toggle";
 
 // In console mode the acting user is the person pinned in, or the station once its own PIN checked.
 const leave = (

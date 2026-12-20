@@ -7,8 +7,11 @@ import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { Permissions } from "@carbon/database/access";
 import { InternalError, isServiceError, NotFoundError } from "@carbon/errors";
 import { z } from "zod";
+import {
+  employeeJobValidator,
+  timecardsViewGate
+} from "~/modules/people/people.models";
 import { notifyScheduleInputsChanged } from "~/modules/production/production.service";
-import { employeeJobValidator, timecardsViewGate } from "./people.models";
 import * as service from "./people.service";
 
 /** Custom field values, as `setCustomFields` reads them off a form. */

@@ -19,7 +19,7 @@ import {
   useTree
 } from "~/components/TreeView";
 import { useRealtime, useUrlParams } from "~/hooks";
-import type { LedgerPath } from "../../accounting.utils";
+import type { LedgerPath } from "~/modules/accounting/accounting.utils";
 import {
   getTrialBalanceRows,
   getTrialBalanceTotals,

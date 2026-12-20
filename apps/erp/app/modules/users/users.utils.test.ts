@@ -4,7 +4,7 @@
 
 import { type Page, pageById } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
-import { pageReadNote } from "./users.utils";
+import { pageReadNote } from "~/modules/users/users.utils";
 
 const page = (id: string) => {
   const found = pageById(id) as Page | undefined;

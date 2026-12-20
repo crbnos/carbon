@@ -61,9 +61,12 @@ import {
 import Grid from "~/components/Grid";
 import Money from "~/components/Money";
 import { useCurrencyDecimals, usePermissions, useUser } from "~/hooks";
+import {
+  itemPageGate,
+  supplierPartValidator
+} from "~/modules/items/items.models";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
-import { itemPageGate, supplierPartValidator } from "../../items.models";
 
 /** The item types a supplier part can be saved for: each has a purchasing route. */
 export const supplierPartItemTypes = [

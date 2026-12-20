@@ -55,6 +55,13 @@ import {
   selectUsersForBulkAction
 } from "~/modules/users/users.service";
 import { getDatabaseClient } from "~/services/database.server";
+import { problemLines, readClaims } from "~/utils/table-jobs-helpers.server";
+import {
+  editPermissions,
+  editPermissionsParams,
+  resetToRole,
+  resetToRoleParams
+} from "~/utils/user-bulk-actions.server";
 import { decodeCursor } from "./cursor";
 import {
   exportListRows,
@@ -91,13 +98,6 @@ import {
   tableJobBusyMessage,
   tableJobBusyRefusal
 } from "./table-jobs";
-import { problemLines, readClaims } from "./table-jobs-helpers.server";
-import {
-  editPermissions,
-  editPermissionsParams,
-  resetToRole,
-  resetToRoleParams
-} from "./user-bulk-actions.server";
 
 const logger = getLogger("erp", "table-jobs");
 

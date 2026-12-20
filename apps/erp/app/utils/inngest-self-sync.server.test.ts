@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   permissionCacheFlushEvent,
   syncInngestThenFlush
-} from "./inngest-self-sync.server";
+} from "~/utils/inngest-self-sync.server";
 
 // A release can add the flush job, and Inngest drops an event no registered
 // function takes: the booted ERP flushes only once its own sync succeeded.

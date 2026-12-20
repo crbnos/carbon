@@ -23,6 +23,7 @@ import { Enumerable } from "~/components/Enumerable";
 import Money from "~/components/Money";
 import { exportOnlyColumn } from "~/components/Table/utils";
 import { useBaseCurrency, useQuantityFormatter } from "~/hooks";
+import { useCanReadLedger } from "~/modules/accounting/ui/Reports/useLedgerPath";
 import { jobStatus } from "~/modules/production/production.models";
 import JobStatus from "~/modules/production/ui/Jobs/JobStatus";
 import { path } from "~/utils/path";
@@ -32,7 +33,6 @@ import {
   wipMovements,
   type productionJobOptions
 } from "../../../accounting.utils";
-import { useCanReadLedger } from "../useLedgerPath";
 import AmountLink from "./AmountLink";
 import type { CloseReportLink } from "./closeReportLinks";
 import { productionExport } from "./closeReportLinks";

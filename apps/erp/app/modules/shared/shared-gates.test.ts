@@ -3,10 +3,10 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { itemPageGate } from "../items/items.models";
-import { productionQuantityEditGate } from "../production/production.models";
-import { missingTimeReminderGate } from "../projects/projects.models";
-import { returnLineEscalateGate } from "../sales/sales.models";
+import { itemPageGate } from "~/modules/items/items.models";
+import { productionQuantityEditGate } from "~/modules/production/production.models";
+import { missingTimeReminderGate } from "~/modules/projects/projects.models";
+import { returnLineEscalateGate } from "~/modules/sales/sales.models";
 
 // A button and its function read one of these, so a changed value changes who
 // may do it in both places at once: the value is the decision, written here by hand.

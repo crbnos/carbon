@@ -34,7 +34,10 @@ import {
   useTree
 } from "~/components/TreeView";
 import { useRealtime, useSettings, useUrlParams } from "~/hooks";
-import { hasAccountingCutover, type LedgerPath } from "../../accounting.utils";
+import {
+  hasAccountingCutover,
+  type LedgerPath
+} from "~/modules/accounting/accounting.utils";
 import type { Chart } from "../../types";
 
 type ChartOfAccountsTreeProps = {

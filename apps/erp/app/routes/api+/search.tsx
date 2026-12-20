@@ -6,7 +6,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { getLogger } from "@carbon/logger";
 import type { LoaderFunctionArgs } from "react-router";
-import { searchScope } from "./search.server";
+import { searchScope } from "~/routes/api+/search.server";
 
 const logger = getLogger("erp", "search");
 

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { describe, expect, it } from "vitest";
-import { searchScope } from "./search.server";
+import { searchScope } from "~/routes/api+/search.server";
 
 const viewOf = (...pages: string[]) =>
   Object.fromEntries(

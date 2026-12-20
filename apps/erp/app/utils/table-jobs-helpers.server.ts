@@ -10,7 +10,7 @@ import {
   type TableJobContext
 } from "@carbon/jobs/inngest";
 import { getLogger } from "@carbon/logger";
-import type { TableJobClaims } from "./table-jobs";
+import type { TableJobClaims } from "~/utils/table-jobs";
 
 const logger = getLogger("erp", "table-jobs");
 

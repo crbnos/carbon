@@ -15,8 +15,8 @@ import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
+import type { erpPosting } from "#/services/erp";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
-import type { erpPosting } from "./erp";
 import {
   getJobOperationIssueScope,
   getSuggestedAllocationForMaterial

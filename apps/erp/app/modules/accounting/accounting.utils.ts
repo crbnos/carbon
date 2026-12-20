@@ -58,7 +58,7 @@ import {
   journalLinesReadGate,
   type macrsConventions,
   type macrsPropertyClasses
-} from "./accounting.models";
+} from "~/modules/accounting/accounting.models";
 
 /**
  * Display figures for one depreciation-run line: the accumulated depreciation
