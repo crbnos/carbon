@@ -529,6 +529,19 @@ export const convertSalesRfq = defineServiceFn({
     });
     if (gate.blocked) return gate.blocked;
 
+    // A line with no item becomes a new part: that needs Create on Parts.
+    const unmatched = await ctx.asSystem.pg
+      .selectFrom("salesRfqLine")
+      .select("id")
+      .where("salesRfqId", "=", id)
+      .where("companyId", "=", companyId)
+      .where("itemId", "is", null)
+      .executeTakeFirst();
+    if (unmatched) {
+      const lacking = ctx.lacks(Permissions.Parts.Parts.Create);
+      if (lacking) return lacking;
+    }
+
     const convert = await service.convertSalesRfqToQuote(
       serviceRole,
       ctx.asSystem.pg,

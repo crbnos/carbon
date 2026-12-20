@@ -48,6 +48,7 @@ import {
 } from "@carbon/ee/approvals.server";
 import {
   ConflictError,
+  ForbiddenError,
   InternalError,
   isServiceError,
   NotFoundError,
@@ -11737,7 +11738,9 @@ export const syncInput = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("onshape"),
     makeMethodId: z.string(),
-    data: onShapeDataValidator.array()
+    data: onShapeDataValidator.array(),
+    // Whether the caller holds Create on Parts: a row no part matches makes one.
+    createParts: z.boolean()
   })
 ]);
 
@@ -11957,7 +11960,7 @@ export async function syncMakeMethod(
 
   switch (payload.type) {
     case "onshape": {
-      const { type, makeMethodId, data } = payload;
+      const { type, makeMethodId, data, createParts } = payload;
 
       logger.info("Syncing a make method from Onshape", {
         type,
@@ -12359,6 +12362,20 @@ export async function syncMakeMethod(
                 itemId = newlyCreatedItemsByPartId.get(partId);
 
                 if (!itemId) {
+                  // The sync runs as the system: it makes a part only for a
+                  // caller who may, and else writes nothing.
+                  if (!createParts) {
+                    throw new ForbiddenError({
+                      message: `${partId} is not a part yet, and creating it needs Create on Parts`,
+                      reason: {
+                        code: "needsAccess",
+                        values: {
+                          pages: [{ page: "parts.parts", level: "Create" }],
+                          match: "all"
+                        }
+                      }
+                    });
+                  }
                   // Create new item and part
                   const item = await trx
                     .insertInto("item")

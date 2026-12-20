@@ -1279,7 +1279,8 @@ export const syncOnshapeMethod = defineServiceFn({
       {
         type: "onshape",
         makeMethodId: input.makeMethodId,
-        data: input.rows
+        data: input.rows,
+        createParts: !ctx.lacks(Permissions.Parts.Parts.Create)
       },
       service.syncMakeMethod
     );
