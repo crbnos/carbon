@@ -25,7 +25,7 @@ import {
 } from "@carbon/ee/permissions.server";
 import { redis } from "@carbon/kv";
 import { insertCompany, insertMembers } from "@tests/helpers/company";
-import { type Db, testId } from "@tests/helpers/database";
+import { type Db, testId, withoutTriggers } from "@tests/helpers/database";
 import { backendPid, waitUntilBlocked } from "@tests/helpers/row-lock-race";
 import { expect, test } from "@tests/helpers/test";
 import { sql } from "kysely";
@@ -586,6 +586,87 @@ describe("a bulk edit beside a single-person save", () => {
           }
         ])
       );
+    } finally {
+      await Promise.allSettled([bulk]);
+    }
+  });
+
+  // A page level equal to the role's stores nothing, so the later person must merge against the saved role.
+  test("merges each person against the role as it is when their turn comes", async ({
+    connect
+  }) => {
+    const role = `${prefix}-bulk-role`;
+    const [first, second] = [`${prefix}-bulk-a`, `${prefix}-bulk-b`];
+    const quotes = {
+      module: "Sales",
+      page: "sales.quotes",
+      level: "View"
+    } as const;
+    await withoutTriggers(db, async (trx) => {
+      await trx
+        .insertInto("employeeType")
+        .values({ id: role, name: role, companyId: ids.ours })
+        .execute();
+      await insertMembers(
+        trx,
+        ids.ours,
+        [first, second].map((id) => ({ id, employeeTypeId: role }))
+      );
+    });
+    const ownGrants = (userId: string) =>
+      db
+        .selectFrom("permission")
+        .select(["module", "page", "level"])
+        .where("userId", "=", userId)
+        .where("companyId", "=", ids.ours)
+        .execute();
+
+    const holder = await connect();
+    const bulkDb = await connect();
+    let bulk: ReturnType<typeof bulkEditPeople> | undefined;
+    try {
+      const [holderPid, bulkPid] = await Promise.all([
+        backendPid(holder),
+        backendPid(bulkDb)
+      ]);
+      let finished = false;
+      await holder.transaction().execute(async (trx) => {
+        await trx
+          .selectFrom("employee")
+          .select("id")
+          .where("id", "=", second)
+          .where("companyId", "=", ids.ours)
+          .forUpdate()
+          .execute();
+        bulk = bulkEditPeople(bulkDb, {
+          companyId: ids.ours,
+          userIds: [first, second],
+          grants: [quotes],
+          addOnly: false,
+          actorId: ids.user,
+          actorClaims: {
+            role: "employee",
+            permissions: { "users.accounts": all(ids.ours) }
+          }
+        }).finally(() => {
+          finished = true;
+        });
+        // The first person is written; the second waits.
+        await waitUntilBlocked(db, holderPid, bulkPid, () => finished);
+        const saved = await writeAccessGrants(db, {
+          companyId: ids.ours,
+          subject: { employeeTypeId: role },
+          change: { set: [quotes] },
+          actorId: ids.user
+        });
+        expect(saved.error).toBeNull();
+      });
+      expect(await bulk).toEqual([
+        { userId: first, error: null, changed: true },
+        { userId: second, error: null, changed: false }
+      ]);
+      expect(await ownGrants(first)).toEqual([quotes]);
+      expect(await ownGrants(second)).toEqual([]);
     } finally {
       await Promise.allSettled([bulk]);
     }

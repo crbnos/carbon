@@ -342,11 +342,10 @@ type AccessWriteResult =
   | { error: ServiceError; changed?: never }
   | { error: null; changed: boolean };
 
-/** What the writes of one batch read once (`writePeopleAccess`): the plan, the Admin type, each role's grants. */
+/** What the writes of one batch read once (`writePeopleAccess`): the plan and the Admin type, which no save of a role changes. */
 type SharedReads = {
   entitlement?: Promise<EntitlementError | InternalError | null>;
   adminTypeId?: string | null;
-  roles: Map<string, StoredGrant[]>;
 };
 
 /**
@@ -363,7 +362,8 @@ type SharedReads = {
  * clear and the audit run after the commit and are best-effort: a failure is
  * logged and the committed write stands.
  *
- * Lock order: `lockAdminsIfChanged` (a person write that moves them onto or off Admin), then the subject row, then the guards.
+ * Lock order: `lockAdminsIfChanged` (a person write that moves them onto or off Admin), then the subject row, then the guards,
+ * then for a merge the person's role row `FOR SHARE` (`roleGrants`). A role's save locks its own row only, so it never waits on a person.
  *
  * A person can be moved to another employee type of the company in the same
  * transaction (`employeeType`); onto or off the Admin type only by an Admin
@@ -379,7 +379,7 @@ export function writeAccessGrants(
   db: Kysely<KyselyDatabase>,
   write: AccessWrite
 ): Promise<AccessWriteResult> {
-  return writeAccess(db, write, { roles: new Map() });
+  return writeAccess(db, write, {});
 }
 
 /** One person's outcome in `writePeopleAccess`. */
@@ -400,8 +400,9 @@ export type PeopleAccessWrite = Omit<
  * `actorClaims`, one transaction each, so a refusal or failure stays with its
  * person. The actor is authorized once on those claims (Users → Accounts at
  * Edit): a job that reads them fresh per step writes no one after the actor
- * lost it. The plan, the Admin type and each role's grants are read once for
- * the whole list.
+ * lost it. The plan and the Admin type are read once for the whole list; a
+ * role's grants in each person's transaction, so a role saved mid-run reaches
+ * the people after it.
  */
 export async function writePeopleAccess(
   db: Kysely<KyselyDatabase>,
@@ -420,7 +421,7 @@ export async function writePeopleAccess(
     role: actorClaims.role,
     permissions: actorClaims.permissions
   };
-  const shared: SharedReads = { roles: new Map() };
+  const shared: SharedReads = {};
   const results: PersonAccessResult[] = [];
   for (const userId of userIds) {
     const result = await writeAccess(
@@ -758,8 +759,7 @@ async function writeInTransaction(
     actorId,
     before,
     roleId: moveTo ?? from,
-    readAdminTypeId,
-    shared
+    readAdminTypeId
   });
 
   const lockedOut = await selfLockoutRefusal(
@@ -810,8 +810,7 @@ async function applyChange(
     actorId,
     before,
     roleId,
-    readAdminTypeId,
-    shared
+    readAdminTypeId
   }: {
     companyId: string;
     subject: GrantSubject;
@@ -820,7 +819,6 @@ async function applyChange(
     before: StoredGrant[];
     roleId: string | null;
     readAdminTypeId: ReadAdminTypeId;
-    shared: SharedReads;
   }
 ) {
   if ("set" in change) {
@@ -833,7 +831,7 @@ async function applyChange(
   } else if ("remove" in change) {
     await removeGrant(tx, { companyId, subject, ...change.remove });
   } else if ("merge" in change) {
-    const role = roleId ? await roleGrants(tx, companyId, roleId, shared) : [];
+    const role = roleId ? await roleGrants(tx, companyId, roleId) : [];
     const admin = !!roleId && roleId === (await readAdminTypeId());
     const grants = change.merge(before, role, admin);
     const refused = refusedModulesRefusal(subjectTypeOf(subject), grants);
@@ -857,19 +855,23 @@ async function roleMembers(
   return rows.map((row) => row.id);
 }
 
-/** A role's grants, read once per batch (`SharedReads`). */
+/**
+ * A role's grants under its row's lock: `FOR SHARE` waits for a save of the role (`FOR NO KEY UPDATE`)
+ * to commit and holds the next one off until this merge commits.
+ */
 async function roleGrants(
   tx: KyselyTx,
   companyId: string,
-  roleId: string,
-  shared: SharedReads
+  roleId: string
 ): Promise<StoredGrant[]> {
-  let grants = shared.roles.get(roleId);
-  if (!grants) {
-    grants = await readGrants(tx, companyId, { employeeTypeId: roleId });
-    shared.roles.set(roleId, grants);
-  }
-  return grants;
+  await tx
+    .selectFrom("employeeType")
+    .select("id")
+    .where("id", "=", roleId)
+    .where("companyId", "=", companyId)
+    .forShare()
+    .execute();
+  return readGrants(tx, companyId, { employeeTypeId: roleId });
 }
 
 /** Runs under the person's row lock; `admins` is what `lockAdminsIfChanged` took before it. */
