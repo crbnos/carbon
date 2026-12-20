@@ -5,6 +5,7 @@
 import { assertIsPost, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
@@ -32,8 +33,8 @@ export type CreatePurchaseOrderLineResult = { error: { message: string } };
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId } = await authorize(request, {
-    "projects.projects": "View",
-    "purchasing.purchaseOrders": "View"
+    ...Permissions.Projects.Projects.View,
+    ...Permissions.Purchasing.PurchaseOrders.View
   });
 
   const { projectId, elementId } = params;

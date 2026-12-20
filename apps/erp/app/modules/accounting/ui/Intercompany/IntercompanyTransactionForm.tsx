@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useControlField, ValidatedForm } from "@carbon/form";
 import {
   HStack,
@@ -53,7 +54,9 @@ const IntercompanyTransactionForm = ({
 }: IntercompanyTransactionFormProps) => {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const isDisabled = !permissions.has({ "accounting.intercompany": "Create" });
+  const isDisabled = !permissions.has(
+    Permissions.Accounting.Intercompany.Create
+  );
 
   const companyOptions = companies.map((c) => ({
     label: c.name,

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type {
   ApprovalDecision,
   DocumentApprovalState
@@ -131,7 +132,7 @@ const ChangeNoticeHeader = () => {
         <DropdownMenuItem
           disabled={
             statusFetcher.state !== "idle" ||
-            !permissions.has({ "parts.changeNotices": "Edit" })
+            !permissions.has(Permissions.Parts.ChangeNotices.Edit)
           }
           onClick={() => {
             statusFetcher.submit(
@@ -153,7 +154,7 @@ const ChangeNoticeHeader = () => {
         <DropdownMenuItem
           disabled={
             statusFetcher.state !== "idle" ||
-            !permissions.has({ "parts.changeNotices": "Edit" })
+            !permissions.has(Permissions.Parts.ChangeNotices.Edit)
           }
           onClick={() => {
             statusFetcher.submit(
@@ -177,7 +178,7 @@ const ChangeNoticeHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         destructive
         disabled={
-          !permissions.has({ "parts.changeNotices": "Full" }) ||
+          !permissions.has(Permissions.Parts.ChangeNotices.Full) ||
           !permissions.is("employee")
         }
         onClick={deleteModal.onOpen}
@@ -211,7 +212,7 @@ const ChangeNoticeHeader = () => {
                   leftIcon={<LuCircleStop />}
                   variant="secondary"
                   isDisabled={
-                    !permissions.has({ "parts.changeNotices": "Edit" })
+                    !permissions.has(Permissions.Parts.ChangeNotices.Edit)
                   }
                   onClick={cancelModal.onOpen}
                 >
@@ -280,7 +281,7 @@ const ChangeNoticeHeader = () => {
                       variant="primary"
                       isDisabled={
                         statusFetcher.state !== "idle" ||
-                        !permissions.has({ "parts.changeNotices": "Edit" })
+                        !permissions.has(Permissions.Parts.ChangeNotices.Edit)
                       }
                       isLoading={statusFetcher.state !== "idle"}
                     >
@@ -298,7 +299,7 @@ const ChangeNoticeHeader = () => {
                   leftIcon={<LuCircleCheck />}
                   variant="primary"
                   isDisabled={
-                    !permissions.has({ "parts.changeNotices": "Edit" })
+                    !permissions.has(Permissions.Parts.ChangeNotices.Edit)
                   }
                   onClick={() => setReleaseDialogOpen(true)}
                 >

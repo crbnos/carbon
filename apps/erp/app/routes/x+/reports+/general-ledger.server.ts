@@ -9,6 +9,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { defaultReportRange } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
@@ -27,7 +28,7 @@ const logger = getLogger("erp", "reports-general-ledger");
 
 export async function resolveGeneralLedgerRequest(request: Request) {
   const { api, client, companyId, companyGroupId } = await authorize(request, {
-    "accounting.reporting": "View",
+    ...Permissions.Accounting.Reporting.View,
     ...journalLinesReadGate
   });
 

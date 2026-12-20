@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import type {
   ActionPresentation,
@@ -427,7 +428,7 @@ function PickingListLineItem({
       }
     ).trackedEntities ?? []
   ).filter((t) => Number(t.quantityPicked ?? 0) > 0);
-  const canPick = permissions.has({ "inventory.pickingLists": "Edit" });
+  const canPick = permissions.has(Permissions.Inventory.PickingLists.Edit);
 
   const pick = (quantity: number) => {
     const formData = new FormData();

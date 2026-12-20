@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { storage } from "@carbon/files";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -55,9 +56,10 @@ async function getServiceJobFiles(
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "service.jobs": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Service.Jobs.View
+  );
 
   const { jobId } = params;
   if (!jobId) throw new Error("Could not find jobId");

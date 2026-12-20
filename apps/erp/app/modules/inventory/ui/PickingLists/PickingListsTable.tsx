@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   MENU_ITEM_SHORTCUTS,
@@ -184,7 +185,7 @@ const PickingListsTable = memo((props: PickingListsTableProps) => {
                 ? MENU_ITEM_SHORTCUTS.view
                 : MENU_ITEM_SHORTCUTS.edit
             }
-            disabled={!permissions.has({ "inventory.pickingLists": "Edit" })}
+            disabled={!permissions.has(Permissions.Inventory.PickingLists.Edit)}
             onClick={() => {
               navigate(
                 `${path.to.pickingListDetails(row.id)}?${params.toString()}`
@@ -199,7 +200,7 @@ const PickingListsTable = memo((props: PickingListsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.has({ "inventory.pickingLists": "Full" }) ||
+              !permissions.has(Permissions.Inventory.PickingLists.Full) ||
               row.status !== "Draft"
             }
             destructive
@@ -232,7 +233,7 @@ const PickingListsTable = memo((props: PickingListsTableProps) => {
           createdBy: false
         }}
         primaryAction={
-          permissions.has({ "inventory.pickingLists": "Create" }) ? (
+          permissions.has(Permissions.Inventory.PickingLists.Create) ? (
             <NewAction label={t`New Picking List`} to={path.to.pickingSchedule}>
               <Button asChild leftIcon={<LuCirclePlus />}>
                 <Link to={path.to.pickingSchedule}>

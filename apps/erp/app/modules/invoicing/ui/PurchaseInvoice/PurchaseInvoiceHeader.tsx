@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenu,
@@ -242,7 +243,7 @@ const PurchaseInvoiceHeader = () => {
   // there is no manual Mark as Paid.
   const canMakePayment =
     isInvoicePayable(purchaseInvoice.status, purchaseInvoice.balance) &&
-    permissions.has({ "invoicing.purchaseInvoices": "Create" });
+    permissions.has(Permissions.Invoicing.PurchaseInvoices.Create);
   const makePaymentHref = getPayInvoiceHref({
     side: "ap",
     partyId: purchaseInvoice.supplierId,
@@ -262,8 +263,8 @@ const PurchaseInvoiceHeader = () => {
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={
-              !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
-              !permissions.has({ "accounting.journalEntries": "Edit" })
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit) ||
+              !permissions.has(Permissions.Accounting.JournalEntries.Edit)
             }
             onClick={() => {
               setLedgerPosting(routeData.ledgerPosting);
@@ -280,9 +281,9 @@ const PurchaseInvoiceHeader = () => {
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={
-              !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit) ||
               (!isDraft &&
-                !permissions.has({ "accounting.journalEntries": "Edit" }))
+                !permissions.has(Permissions.Accounting.JournalEntries.Edit))
             }
             onClick={roundingModal.onOpen}
           >
@@ -296,8 +297,8 @@ const PurchaseInvoiceHeader = () => {
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={
-              !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
-              !permissions.has({ "accounting.journalEntries": "Edit" })
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit) ||
+              !permissions.has(Permissions.Accounting.JournalEntries.Edit)
             }
             onClick={postingDateModal.onOpen}
           >
@@ -311,7 +312,7 @@ const PurchaseInvoiceHeader = () => {
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={
-              !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
             }
             onClick={
               rampBillLink.canLink
@@ -336,7 +337,7 @@ const PurchaseInvoiceHeader = () => {
           <DropdownMenuItem
             disabled={
               !canVoid ||
-              !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
+              !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
             }
             destructive
             onClick={voidModal.onOpen}
@@ -351,7 +352,7 @@ const PurchaseInvoiceHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isPurchaseInvoiceLocked(routeData?.purchaseInvoice?.status) ||
-          !permissions.has({ "invoicing.purchaseInvoices": "Full" }) ||
+          !permissions.has(Permissions.Invoicing.PurchaseInvoices.Full) ||
           !permissions.is("employee")
         }
         destructive
@@ -486,7 +487,9 @@ const PurchaseInvoiceHeader = () => {
                 isDisabled={
                   isPosted ||
                   routeData?.purchaseInvoiceLines?.length === 0 ||
-                  !permissions.has({ "invoicing.purchaseInvoices": "Edit" }) ||
+                  !permissions.has(
+                    Permissions.Invoicing.PurchaseInvoices.Edit
+                  ) ||
                   !isSupplierApproved
                 }
               >

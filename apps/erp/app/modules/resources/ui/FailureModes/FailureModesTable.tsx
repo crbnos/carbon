@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -80,7 +81,7 @@ const FailureModesTable = memo((props: FailureModesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "resources.failureModes": "Full" })}
+            disabled={!permissions.has(Permissions.Resources.FailureModes.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteFailureMode(row.id)}?${params.toString()}`
@@ -103,7 +104,7 @@ const FailureModesTable = memo((props: FailureModesTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "resources.failureModes": "Create" }) && (
+        permissions.has(Permissions.Resources.FailureModes.Create) && (
           <New
             label={t`Failure Mode`}
             to={`${path.to.newFailureMode}?${params.toString()}`}

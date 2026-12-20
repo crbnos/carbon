@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Command,
@@ -79,7 +80,7 @@ const ProjectHeader = () => {
   const [stoppingWork, setStoppingWork] = useState(false);
 
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "projects.projects": "Edit" });
+  const canUpdate = permissions.has(Permissions.Projects.Projects.Edit);
   const statusFetcher = useFetcher<{}>();
   const templateFetcher = useFetcher<{}>();
   const resumeFetcher = useFetcher<{}>();
@@ -171,7 +172,7 @@ const ProjectHeader = () => {
       {canPlaceInService && (
         <DropdownMenuItem
           disabled={
-            !canUpdate || !permissions.has({ "accounting.assets": "Create" })
+            !canUpdate || !permissions.has(Permissions.Accounting.Assets.Create)
           }
           onClick={placeModal.onOpen}
         >
@@ -206,7 +207,7 @@ const ProjectHeader = () => {
         </Link>
       </DropdownMenuItem>
       <DropdownMenuItem
-        disabled={!permissions.has({ "projects.projects": "Create" })}
+        disabled={!permissions.has(Permissions.Projects.Projects.Create)}
         asChild
       >
         <Link to={`${path.to.newProject}?copyFrom=${projectId}`}>

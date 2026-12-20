@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import type { PivotState } from "~/modules/accounting/accounting.models";
 import {
@@ -30,9 +31,10 @@ import {
  * - colstart / colend    — period column bounds (period axis)
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const url = new URL(request.url);
   const searchParams = url.searchParams;

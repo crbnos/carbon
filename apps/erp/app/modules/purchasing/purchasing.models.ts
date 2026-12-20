@@ -4,6 +4,7 @@
 
 import type { Database, WeekStartDay } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   purchaseOrderStatus,
   purchaseReturnOrderStatus,
@@ -77,27 +78,27 @@ export const KPIs = [
   {
     key: "supplierQuoteCount",
     label: "Supplier Quotes",
-    gate: { "purchasing.supplierQuotes": "View" }
+    gate: Permissions.Purchasing.SupplierQuotes.View
   },
   {
     key: "purchaseOrderCount",
     label: "Purchase Orders",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceCount",
     label: "Purchase Invoices",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   },
   {
     key: "purchaseOrderAmount",
     label: "Purchase Order Amount",
-    gate: { "purchasing.purchaseOrders": "View" }
+    gate: Permissions.Purchasing.PurchaseOrders.View
   },
   {
     key: "purchaseInvoiceAmount",
     label: "Purchase Invoice Amount",
-    gate: { "invoicing.purchaseInvoices": "View" }
+    gate: Permissions.Invoicing.PurchaseInvoices.View
   }
   // {
   //   key: "turnaroundTime",
@@ -3068,8 +3069,8 @@ export function purchaseOrderStatusAfterReversal(
 
 /** `purchasing.finalizePurchasingRfqAndNotify`: the posting writes the supplier quotes as the system. */
 export const finalizePurchasingRfqAndNotifyPermission = {
-  "purchasing.rfqs": "Edit",
-  "purchasing.supplierQuotes": "Create"
+  ...Permissions.Purchasing.Rfqs.Edit,
+  ...Permissions.Purchasing.SupplierQuotes.Create
 } satisfies PageGate;
 
 /** A purchase requisition: anyone asks purchasing to buy a quantity of a part. */

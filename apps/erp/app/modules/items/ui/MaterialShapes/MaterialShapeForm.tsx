@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -51,8 +52,8 @@ const MaterialShapeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "parts.shapes": "Edit" })
-    : !permissions.has({ "parts.shapes": "Create" });
+    ? !permissions.has(Permissions.Parts.Shapes.Edit)
+    : !permissions.has(Permissions.Parts.Shapes.Create);
 
   // Only a modal reacts here: the page form's route handles its own result.
   // A modal closed by hand mid-save already ran onClose: skip it and the toast.

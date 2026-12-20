@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { Permissions } from "@carbon/database/access";
 import {
   fkDisplayRegistry,
   isFkDisplayTable
@@ -63,7 +64,7 @@ function refuse(error: string, status = 400, issues: WorkflowIssue[] = []) {
  * permissions. This is the authorization boundary, not a UI nicety. */
 async function requireOwnedWorkflow(request: Request, id: string | undefined) {
   const { client, companyId, companyGroupId, userId, permissions } =
-    await authorize(request, { "workflows.workflows": "Edit" });
+    await authorize(request, Permissions.Workflows.Workflows.Edit);
   await requireFeature({
     request,
     companyId,

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useControlField, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -102,8 +103,8 @@ const PricingRuleForm = ({
   });
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.pricingRules": "Edit" })
-    : !permissions.has({ "sales.pricingRules": "Create" });
+    ? !permissions.has(Permissions.Sales.PricingRules.Edit)
+    : !permissions.has(Permissions.Sales.PricingRules.Create);
 
   return (
     <ModalDrawerProvider type="drawer">

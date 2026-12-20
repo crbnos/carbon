@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { AuditLogEntry } from "@carbon/database/audit.types";
 import { ValidatedForm } from "@carbon/form";
 import {
@@ -122,11 +123,11 @@ const PriceOverrideForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.priceLists": "Edit" })
-    : !permissions.has({ "sales.priceLists": "Create" });
+    ? !permissions.has(Permissions.Sales.PriceLists.Edit)
+    : !permissions.has(Permissions.Sales.PriceLists.Create);
 
   // Early-termination controls — only sales:delete can edit once live.
-  const canTerminate = permissions.has({ "sales.priceLists": "Full" });
+  const canTerminate = permissions.has(Permissions.Sales.PriceLists.Full);
   const lifecycleLocked = isEditing && !canTerminate;
 
   return (

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -127,7 +128,9 @@ const AssetClassesTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "accounting.assetClasses": "Edit" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.AssetClasses.Edit)
+            }
             onClick={() => navigate(path.to.assetClass(row.id))}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -135,7 +138,9 @@ const AssetClassesTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "accounting.assetClasses": "Full" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.AssetClasses.Full)
+            }
             destructive
             onClick={() => {
               setSelectedClass(row);

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { quoteStatus } from "@carbon/database/lifecycle";
 import { getQuoteDisplayId } from "@carbon/documents/utils";
 import {
@@ -136,7 +137,7 @@ const QuoteHeader = () => {
     !nextStatuses.includes("Draft") ||
     (routeData?.opportunity?.salesOrders.length ?? 0) > 0 ||
     statusFetcher.state !== "idle" ||
-    !permissions.has({ "sales.quotes": "Edit" });
+    !permissions.has(Permissions.Sales.Quotes.Edit);
   const reopen = () => {
     statusFetcher.submit(
       { status: "Draft" },
@@ -176,7 +177,7 @@ const QuoteHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.has({ "sales.quotes": "Full" }) ||
+          !permissions.has(Permissions.Sales.Quotes.Full) ||
           !permissions.is("employee") ||
           isQuoteLocked(routeData?.quote?.status)
         }
@@ -276,7 +277,7 @@ const QuoteHeader = () => {
                 onClick={finalizeModal.onOpen}
                 isDisabled={
                   routeData?.quote?.status !== "Draft" ||
-                  !permissions.has({ "sales.quotes": "Edit" }) ||
+                  !permissions.has(Permissions.Sales.Quotes.Edit) ||
                   !eligibleLines?.length
                 }
                 variant={isDraft ? "primary" : "secondary"}
@@ -310,7 +311,7 @@ const QuoteHeader = () => {
                   isDisabled={
                     routeData?.quote?.status !== "Sent" ||
                     statusFetcher.state !== "idle" ||
-                    !permissions.has({ "sales.quotes": "Edit" })
+                    !permissions.has(Permissions.Sales.Quotes.Edit)
                   }
                   isLoading={
                     statusFetcher.state !== "idle" &&
@@ -339,7 +340,7 @@ const QuoteHeader = () => {
                   <Button
                     isDisabled={
                       statusFetcher.state !== "idle" ||
-                      !permissions.has({ "sales.quotes": "Edit" })
+                      !permissions.has(Permissions.Sales.Quotes.Edit)
                     }
                     isLoading={
                       statusFetcher.state !== "idle" &&

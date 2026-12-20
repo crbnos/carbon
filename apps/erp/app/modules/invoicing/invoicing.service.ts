@@ -15,6 +15,7 @@ import {
   getCompanyTimeZone,
   journalReference
 } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   assertCurrencyDecimals,
   assertExchangeRate,
@@ -10737,9 +10738,8 @@ function backdatedIssueDate(
 const RECOGNIZED_REVENUE_VOID_ERROR =
   "Invoice has recognized revenue; reverse the revenue recognition or lease run that posted it first";
 
-export const postSalesInvoicePermission = {
-  "invoicing.salesInvoices": "Edit"
-} satisfies PermissionRule<z.output<typeof postSalesInvoiceInput>>;
+export const postSalesInvoicePermission = Permissions.Invoicing.SalesInvoices
+  .Edit satisfies PermissionRule<z.output<typeof postSalesInvoiceInput>>;
 
 export const SALES_INVOICE_SETTLED_VOID_ERROR =
   "Cannot void a sales invoice with payments or credits applied. Reverse them first.";
@@ -17891,9 +17891,8 @@ export const postPaymentInput = z.object({
     .optional()
 });
 
-export const postPaymentPermission = {
-  "invoicing.payments": "Edit"
-} satisfies PermissionRule<z.output<typeof postPaymentInput>>;
+export const postPaymentPermission = Permissions.Invoicing.Payments
+  .Edit satisfies PermissionRule<z.output<typeof postPaymentInput>>;
 
 /** Posts or voids a payment: settlements, funding and its journal, atomically. */
 export async function postPayment(
@@ -19586,9 +19585,10 @@ export const postPurchaseInvoiceInput = z.object({
   ifDateRefused: z.enum(["today"]).optional()
 });
 
-export const postPurchaseInvoicePermission = {
-  "invoicing.purchaseInvoices": "Edit"
-} satisfies PermissionRule<z.output<typeof postPurchaseInvoiceInput>>;
+export const postPurchaseInvoicePermission = Permissions.Invoicing
+  .PurchaseInvoices.Edit satisfies PermissionRule<
+  z.output<typeof postPurchaseInvoiceInput>
+>;
 
 type PurchaseInvoiceLineRow =
   Database["public"]["Tables"]["purchaseInvoiceLine"]["Row"];
@@ -25568,7 +25568,7 @@ export async function adjustPurchaseInvoiceRounding(
       // A posted invoice's adjustment posts a journal.
       // Its refusal names the page; nothing is written yet, so returning it
       // commits only the row lock.
-      const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+      const lacking = ctx.lacks(Permissions.Accounting.JournalEntries.Edit);
       if (lacking) return lacking;
       await assertPostingStatusUnchanged(trx, companyId, postingStatus);
       await refuseVoidBeforeCutover(
@@ -26116,7 +26116,7 @@ export async function changePurchaseInvoicePostingDate(
   const companyId = ctx.company.id;
   const userId = ctx.auditUserId;
 
-  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  const lacking = ctx.lacks(Permissions.Accounting.JournalEntries.Edit);
   if (lacking) return lacking;
   // The post's own date rules. They read outside the transaction, as the
   // post's first check does; the periods are locked again below.
@@ -27717,7 +27717,7 @@ export async function postPurchaseInvoiceToLedger(
   raw: z.input<typeof purchaseInvoiceLedgerPostingInput>
 ) {
   const input = purchaseInvoiceLedgerPostingInput.parse(raw);
-  const lacking = ctx.lacks({ "accounting.journalEntries": "Edit" });
+  const lacking = ctx.lacks(Permissions.Accounting.JournalEntries.Edit);
   if (lacking) return lacking;
   const db = ctx.asSystem.pg;
   const companyId = ctx.company.id;

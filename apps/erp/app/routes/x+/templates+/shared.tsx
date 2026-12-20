@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type {
   DocumentSectionPlacement,
   HeaderOptions
@@ -45,9 +46,10 @@ type Section = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "settings.documentTemplates": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Settings.DocumentTemplates.View
+  );
 
   const sections = await api.settings.getDocumentSections({});
   return {
@@ -76,7 +78,7 @@ export async function action(args: ActionFunctionArgs) {
 export default function SharedSectionsRoute() {
   const { sections } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "settings.documentTemplates": "Edit" });
+  const canEdit = permissions.has(Permissions.Settings.DocumentTemplates.Edit);
 
   const [editing, setEditing] = useState<Section | null>(null);
   const disclosure = useDisclosure();

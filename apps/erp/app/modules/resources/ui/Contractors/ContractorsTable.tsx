@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Avatar,
   HStack,
@@ -142,7 +143,7 @@ const ContractorsTable = memo((props: ContractorsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "resources.abilities": "Full" })}
+            disabled={!permissions.has(Permissions.Resources.Abilities.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteContractor(
@@ -168,7 +169,7 @@ const ContractorsTable = memo((props: ContractorsTableProps) => {
       infinite={infinite}
       getRowId={(row) => String(row.supplierContactId)}
       primaryAction={
-        permissions.has({ "resources.abilities": "Create" }) && (
+        permissions.has(Permissions.Resources.Abilities.Create) && (
           <New label={t`Contractor`} to={`new?${params.toString()}`} />
         )
       }

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Alert,
@@ -112,7 +113,7 @@ const AssemblyInstructionForm = ({
   }, [initialValues.itemId, checkModel]);
 
   const isDisabled =
-    !permissions.has({ "production.assemblies": "Create" }) ||
+    !permissions.has(Permissions.Production.Assemblies.Create) ||
     ["idle", "loading", "none"].includes(modelStatus.state);
 
   return (

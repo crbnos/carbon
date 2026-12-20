@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type {
   ApprovalDecision,
   DocumentApprovalState
@@ -122,7 +123,7 @@ const QualityDocumentHeader = () => {
     <DropdownMenuItem
       shortcut={MENU_ITEM_SHORTCUTS.delete}
       disabled={
-        !permissions.has({ "quality.qualityDocuments": "Full" }) ||
+        !permissions.has(Permissions.Quality.QualityDocuments.Full) ||
         !permissions.is("employee") ||
         (canActivate && hasApprovalRequest && !canDelete)
       }
@@ -165,9 +166,9 @@ const QualityDocumentHeader = () => {
                         variant="primary"
                         isLoading={submitLoading}
                         isDisabled={
-                          !permissions.has({
-                            "quality.qualityDocuments": "Edit"
-                          }) ||
+                          !permissions.has(
+                            Permissions.Quality.QualityDocuments.Edit
+                          ) ||
                           !permissions.is("employee") ||
                           !statusIdle
                         }
@@ -228,9 +229,9 @@ const QualityDocumentHeader = () => {
                           <QualityDocumentStatus status={v.status} />
                         )}
                         onNewVersion={
-                          permissions.has({
-                            "quality.qualityDocuments": "Create"
-                          })
+                          permissions.has(
+                            Permissions.Quality.QualityDocuments.Create
+                          )
                             ? newVersionDisclosure.onOpen
                             : undefined
                         }

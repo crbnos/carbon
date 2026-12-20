@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { maintenanceDispatchStatus } from "@carbon/database/lifecycle";
 import { isUnsafeStoragePath } from "@carbon/files";
 import {
@@ -173,31 +174,37 @@ export const MaintenanceKPIs = [
   {
     key: "mttr",
     label: "Mean Time To Repair",
-    gate: { "resources.dispatches": "View" },
+    gate: Permissions.Resources.Dispatches.View,
     lowerIsBetter: true
   },
   {
     key: "mtbf",
     label: "Mean Time Between Failures",
-    gate: { "resources.dispatches": "View", "production.jobs": "View" },
+    gate: {
+      ...Permissions.Resources.Dispatches.View,
+      ...Permissions.Production.Jobs.View
+    },
     lowerIsBetter: false
   },
   {
     key: "sparePartCost",
     label: "Spare Part Cost",
-    gate: { "resources.dispatches": "View" },
+    gate: Permissions.Resources.Dispatches.View,
     lowerIsBetter: true
   },
   {
     key: "worstPerformingMachines",
     label: "Worst Performing Machines",
-    gate: { "resources.dispatches": "View", "resources.workCenters": "View" },
+    gate: {
+      ...Permissions.Resources.Dispatches.View,
+      ...Permissions.Resources.WorkCenters.View
+    },
     lowerIsBetter: true
   },
   {
     key: "sparePartConsumption",
     label: "Spare Part Consumption",
-    gate: { "resources.dispatches": "View" },
+    gate: Permissions.Resources.Dispatches.View,
     lowerIsBetter: true
   }
 ] as const;

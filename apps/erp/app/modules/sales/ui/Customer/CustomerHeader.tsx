@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -108,7 +109,7 @@ const CustomerHeader = () => {
       <DropdownMenuSeparator />
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
-        disabled={!permissions.has({ "sales.customers": "Full" })}
+        disabled={!permissions.has(Permissions.Sales.Customers.Full)}
         destructive
         onClick={deleteModal.onOpen}
       >

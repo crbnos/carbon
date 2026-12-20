@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { qualityDocumentStatus } from "@carbon/database/lifecycle";
 import type { DocumentApprovalState } from "@carbon/ee/approvals";
 import { Select, ValidatedForm } from "@carbon/form";
@@ -187,7 +188,7 @@ const QualityDocumentProperties = () => {
         table="qualityDocument"
         value={assignee ?? ""}
         variant="inline"
-        isReadOnly={!permissions.has({ "quality.qualityDocuments": "Edit" })}
+        isReadOnly={!permissions.has(Permissions.Quality.QualityDocuments.Edit)}
       />
 
       <ValidatedForm

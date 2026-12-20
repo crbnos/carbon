@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   DropdownMenuIcon,
@@ -56,7 +57,7 @@ const ProcedureHeader = () => {
     <DropdownMenuItem
       shortcut={MENU_ITEM_SHORTCUTS.delete}
       disabled={
-        !permissions.has({ "production.procedures": "Full" }) ||
+        !permissions.has(Permissions.Production.Procedures.Full) ||
         !permissions.is("employee")
       }
       destructive
@@ -106,7 +107,9 @@ const ProcedureHeader = () => {
                           <ProcedureStatus status={v.status} />
                         )}
                         onNewVersion={
-                          permissions.has({ "production.procedures": "Create" })
+                          permissions.has(
+                            Permissions.Production.Procedures.Create
+                          )
                             ? newVersionDisclosure.onOpen
                             : undefined
                         }

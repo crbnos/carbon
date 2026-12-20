@@ -8,7 +8,8 @@ import {
   type AnyOfGate,
   anyOf,
   ITEM_PAGES,
-  type PageGate
+  type PageGate,
+  Permissions
 } from "@carbon/database/access";
 import { Result } from "@carbon/database/postgrest";
 import { StripeConnect } from "@carbon/ee";
@@ -245,8 +246,8 @@ const importAnyOf: Partial<Record<ImportTable, AnyOfGate>> = {
   storageType: { anyOf: storageTypesGate("Edit") },
   itemPostingGroup: {
     anyOf: [
-      { "parts.itemGroups": "Edit" },
-      { "accounting.defaultAccounts": "Edit" }
+      Permissions.Parts.ItemGroups.Edit,
+      Permissions.Accounting.DefaultAccounts.Edit
     ]
   }
 };
@@ -349,9 +350,9 @@ export const importCsvFile = defineServiceFn({
 // Creating a lookup is gated by the page that owns it. Exhaustive: a new
 // lookup without a permission fails typecheck.
 const lookupRules: Record<CreatableLookup, PageGate> = {
-  supplierType: { "purchasing.types": "Create" },
-  customerType: { "sales.types": "Create" },
-  customerStatus: { "sales.statuses": "Create" }
+  supplierType: Permissions.Purchasing.Types.Create,
+  customerType: Permissions.Sales.Types.Create,
+  customerStatus: Permissions.Sales.Statuses.Create
 };
 /**
  * Create name-only lookup values for a CSV import: supplier types, customer
@@ -445,7 +446,7 @@ export const createImportLookups = defineServiceFn({
  */
 export const enrollImplementationHub = defineServiceFn({
   input: z.object({}),
-  permission: { "settings.company": "Edit" },
+  permission: Permissions.Settings.Company.Edit,
 
   async run(ctx) {
     const serviceRole = ctx.asSystem.supabase;
@@ -604,7 +605,7 @@ export const createIssueFromSlack = defineServiceFn({
  */
 export const startStripeConnectOnboarding = defineServiceFn({
   input: z.object({ origin: z.url() }),
-  permission: { "settings.integrations": "Edit" },
+  permission: Permissions.Settings.Integrations.Edit,
 
   async run(ctx, { origin }) {
     if (!StripeConnect.active) {
@@ -722,9 +723,9 @@ const syncedEntityTypes = Object.keys(syncedEntities) as [
 const actionTaskRule = {
   by: "entityType",
   rules: {
-    nonConformanceActionTask: { "quality.issues": "Edit" },
-    changeOrderActionTask: { "parts.changeNotices": "Edit" },
-    projectElement: { "projects.projects": "Edit" }
+    nonConformanceActionTask: Permissions.Quality.Issues.Edit,
+    changeOrderActionTask: Permissions.Parts.ChangeNotices.Edit,
+    projectElement: Permissions.Projects.Projects.Edit
   }
 } as const;
 
@@ -1141,9 +1142,9 @@ export const getBase64ImageFromSupabase = defineServiceFn({
 /** The gates of the screens that show the planning weeks. */
 const planningScreens: AnyOfGate = {
   anyOf: [
-    { "production.materialPlanning": "View" },
-    { "production.demandForecasts": "View" },
-    { "purchasing.materialPlanning": "View" },
+    Permissions.Production.MaterialPlanning.View,
+    Permissions.Production.DemandForecasts.View,
+    Permissions.Purchasing.MaterialPlanning.View,
     ...anyOf(ITEM_PAGES, "View")
   ]
 };

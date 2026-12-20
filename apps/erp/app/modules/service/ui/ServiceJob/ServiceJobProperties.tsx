@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, Select, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -111,7 +112,8 @@ const ServiceJobProperties = () => {
   );
 
   const isLocked = isServiceJobLocked(job?.status);
-  const isDisabled = isLocked || !permissions.has({ "service.jobs": "Edit" });
+  const isDisabled =
+    isLocked || !permissions.has(Permissions.Service.Jobs.Edit);
   // The customer saw the estimate at this rate.
   const isBillRateLocked =
     job?.estimateStatus === "Sent" || job?.estimateStatus === "Accepted";
@@ -274,7 +276,7 @@ const ServiceJobProperties = () => {
             </span>
             <RentalAgreementLabel
               rental={job.rentalAgreement}
-              canView={permissions.has({ "sales.rentalAgreements": "View" })}
+              canView={permissions.has(Permissions.Sales.RentalAgreements.View)}
             />
           </HStack>
         ) : (

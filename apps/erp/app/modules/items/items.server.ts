@@ -5,6 +5,7 @@
 import { anyOfRule } from "@carbon/api/permissions";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { changeOrderStatus } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
@@ -586,7 +587,7 @@ export const renameService = defineServiceFn({
     itemId: z.string(),
     name: z.string().describe(itemNameNote)
   }),
-  permission: { "parts.services": "Edit" },
+  permission: Permissions.Parts.Services.Edit,
 
   async run(ctx, { itemId, name }) {
     const renaming = await Result.tryPromise({
@@ -629,7 +630,7 @@ export const setMaterialProperties = defineServiceFn({
     gradeId: z.string().nullable().optional(),
     dimensionId: z.string().nullable().optional()
   }),
-  permission: { "parts.materials": "Edit" },
+  permission: Permissions.Parts.Materials.Edit,
 
   async run(ctx, { ids, ...properties }) {
     const client = ctx.asCaller.supabase;
@@ -698,7 +699,7 @@ const partInput = applyStorageAndShelfLifeRefines(
  */
 export const createPart = defineServiceFn({
   input: partInput,
-  permission: { "parts.parts": "Create" },
+  permission: Permissions.Parts.Parts.Create,
 
   async run(ctx, part) {
     const created = unwrap(
@@ -728,7 +729,7 @@ export const createPart = defineServiceFn({
  */
 export const updatePart = defineServiceFn({
   input: partInput,
-  permission: { "parts.parts": "Edit" },
+  permission: Permissions.Parts.Parts.Edit,
 
   async run(ctx, part) {
     const updated = await service.upsertPart(ctx.asCaller.supabase, {
@@ -764,7 +765,7 @@ export const updateTool = defineServiceFn({
       customFields: customFieldsInput
     })
   ),
-  permission: { "parts.tools": "Edit" },
+  permission: Permissions.Parts.Tools.Edit,
 
   async run(ctx, tool) {
     const updated = await service.upsertTool(ctx.asCaller.supabase, {
@@ -1580,7 +1581,7 @@ export const createChangeNotice = defineServiceFn({
     description: optionalTiptapDoc,
     customFields: customFieldsInput
   }),
-  permission: { "parts.changeNotices": "Create" },
+  permission: Permissions.Parts.ChangeNotices.Create,
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -1677,7 +1678,7 @@ export const createChangeNoticeForItem = defineServiceFn({
     changeType: z.enum(changeNoticeChangeTypes).default("Version"),
     revision: z.string().optional()
   }),
-  permission: { "parts.changeNotices": "Create" },
+  permission: Permissions.Parts.ChangeNotices.Create,
 
   async run(ctx, { itemId, changeType, revision }) {
     const client = ctx.asCaller.supabase;
@@ -1753,7 +1754,7 @@ export const createChangeNoticeForItem = defineServiceFn({
  */
 export const setChangeNoticeStatus = defineServiceFn({
   input: changeNoticeStatusValidator,
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
 
   async run(ctx, { id, fromStatus, status, assignee }) {
     const client = ctx.asCaller.supabase;
@@ -1892,7 +1893,7 @@ export const setChangeNoticeStatus = defineServiceFn({
  */
 export const decideChangeNoticeApproval = defineServiceFn({
   input: approvalDecisionValidator.extend({ changeNoticeId: z.string() }),
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
 
   async run(ctx, { changeNoticeId, approvalRequestId, decision, notes }) {
     const companyId = ctx.company.id;
@@ -2254,7 +2255,7 @@ export const deleteItem = defineServiceFn({
  */
 export const deleteItemPostingGroup = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.itemGroups": "Full" },
+  permission: Permissions.Parts.ItemGroups.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2274,7 +2275,7 @@ export const deleteItemPostingGroup = defineServiceFn({
  */
 export const deleteMaterialDimension = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.dimensions": "Full" },
+  permission: Permissions.Parts.Dimensions.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2294,7 +2295,7 @@ export const deleteMaterialDimension = defineServiceFn({
  */
 export const deleteMaterialFinish = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.finishes": "Full" },
+  permission: Permissions.Parts.Finishes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2314,7 +2315,7 @@ export const deleteMaterialFinish = defineServiceFn({
  */
 export const deleteMaterialForm = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.shapes": "Full" },
+  permission: Permissions.Parts.Shapes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2334,7 +2335,7 @@ export const deleteMaterialForm = defineServiceFn({
  */
 export const deleteMaterialGrade = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.grades": "Full" },
+  permission: Permissions.Parts.Grades.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2354,7 +2355,7 @@ export const deleteMaterialGrade = defineServiceFn({
  */
 export const deleteMaterialSubstance = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.substances": "Full" },
+  permission: Permissions.Parts.Substances.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2634,7 +2635,7 @@ export const deleteMethodOperationTool = defineServiceFn({
  */
 export const deleteUnitOfMeasure = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.units": "Full" },
+  permission: Permissions.Parts.Units.Full,
   async run(ctx, input) {
     const deleted = await service.deleteUnitOfMeasure(ctx.db, input.id);
     // The tool has always answered with the deleted rows.
@@ -2686,7 +2687,7 @@ export const getConfigurationRules = defineServiceFn({
  */
 export const getConsumable = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "parts.consumables": "View" },
+  permission: Permissions.Parts.Consumables.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2720,7 +2721,7 @@ export const getConsumables = defineServiceFn({
     search: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "parts.consumables": "View" },
+  permission: Permissions.Parts.Consumables.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2913,7 +2914,7 @@ export const getItemFiles = defineServiceFn({
  */
 export const getItemPostingGroup = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.itemGroups": "View" },
+  permission: Permissions.Parts.ItemGroups.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2940,7 +2941,7 @@ export const getItemPostingGroups = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.itemGroups": "View" },
+  permission: Permissions.Parts.ItemGroups.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2960,7 +2961,7 @@ export const getItemPostingGroups = defineServiceFn({
  */
 export const getItemPostingGroupsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "parts.itemGroups": "View" },
+  permission: Permissions.Parts.ItemGroups.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3289,7 +3290,7 @@ export const getMakeMethodById = defineServiceFn({
  */
 export const getMaterial = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "parts.materials": "View" },
+  permission: Permissions.Parts.Materials.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3322,7 +3323,7 @@ export const getMaterials = defineServiceFn({
     search: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "parts.materials": "View" },
+  permission: Permissions.Parts.Materials.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3342,7 +3343,7 @@ export const getMaterials = defineServiceFn({
  */
 export const getMaterialDimension = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.dimensions": "View" },
+  permission: Permissions.Parts.Dimensions.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3373,7 +3374,7 @@ export const getMaterialDimensions = defineServiceFn({
     search: z.string().nullable().optional(),
     isMetric: z.boolean()
   }),
-  permission: { "parts.dimensions": "View" },
+  permission: Permissions.Parts.Dimensions.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3398,7 +3399,7 @@ export const getMaterialDimensions = defineServiceFn({
  */
 export const getMaterialDimensionList = defineServiceFn({
   input: z.looseObject({ materialFormId: z.string(), isMetric: z.boolean() }),
-  permission: { "parts.dimensions": "View" },
+  permission: Permissions.Parts.Dimensions.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3419,7 +3420,7 @@ export const getMaterialDimensionList = defineServiceFn({
  */
 export const getMaterialFinish = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.finishes": "View" },
+  permission: Permissions.Parts.Finishes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3447,7 +3448,7 @@ export const getMaterialFinishes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.finishes": "View" },
+  permission: Permissions.Parts.Finishes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3470,7 +3471,7 @@ export const getMaterialFinishes = defineServiceFn({
  */
 export const getMaterialFinishList = defineServiceFn({
   input: z.looseObject({ materialSubstanceId: z.string() }),
-  permission: { "parts.finishes": "View" },
+  permission: Permissions.Parts.Finishes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3490,7 +3491,7 @@ export const getMaterialFinishList = defineServiceFn({
  */
 export const getMaterialForm = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.shapes": "View" },
+  permission: Permissions.Parts.Shapes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3517,7 +3518,7 @@ export const getMaterialForms = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.shapes": "View" },
+  permission: Permissions.Parts.Shapes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3540,7 +3541,7 @@ export const getMaterialForms = defineServiceFn({
  */
 export const getMaterialFormsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "parts.shapes": "View" },
+  permission: Permissions.Parts.Shapes.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3568,7 +3569,7 @@ export const getMaterialGrades = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.grades": "View" },
+  permission: Permissions.Parts.Grades.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3588,7 +3589,7 @@ export const getMaterialGrades = defineServiceFn({
  */
 export const getMaterialGrade = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.grades": "View" },
+  permission: Permissions.Parts.Grades.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3607,7 +3608,7 @@ export const getMaterialGrade = defineServiceFn({
  */
 export const getMaterialGradeList = defineServiceFn({
   input: z.looseObject({ materialSubstanceId: z.string() }),
-  permission: { "parts.grades": "View" },
+  permission: Permissions.Parts.Grades.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3627,7 +3628,7 @@ export const getMaterialGradeList = defineServiceFn({
  */
 export const getMaterialSubstance = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.substances": "View" },
+  permission: Permissions.Parts.Substances.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3654,7 +3655,7 @@ export const getMaterialSubstances = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.substances": "View" },
+  permission: Permissions.Parts.Substances.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3677,7 +3678,7 @@ export const getMaterialSubstances = defineServiceFn({
  */
 export const getMaterialSubstancesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "parts.substances": "View" },
+  permission: Permissions.Parts.Substances.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3946,7 +3947,7 @@ export const getOpenSalesOrderLines = defineServiceFn({
  */
 export const getPart = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "parts.parts": "View" },
+  permission: Permissions.Parts.Parts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3975,7 +3976,7 @@ export const getParts = defineServiceFn({
     search: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "parts.parts": "View" },
+  permission: Permissions.Parts.Parts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4011,7 +4012,7 @@ export const getItemMpnsList = defineServiceFn({
  */
 export const getPartsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "parts.parts": "View" },
+  permission: Permissions.Parts.Parts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4106,7 +4107,7 @@ export const getServices = defineServiceFn({
     group: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "parts.services": "View" },
+  permission: Permissions.Parts.Services.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4126,7 +4127,7 @@ export const getServices = defineServiceFn({
  */
 export const getService = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "parts.services": "View" },
+  permission: Permissions.Parts.Services.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4146,7 +4147,7 @@ export const getService = defineServiceFn({
  */
 export const getServicesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "parts.services": "View" },
+  permission: Permissions.Parts.Services.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4204,7 +4205,7 @@ export const getSupplierPartsBySupplier = defineServiceFn({
  */
 export const getTool = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "parts.tools": "View" },
+  permission: Permissions.Parts.Tools.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4233,7 +4234,7 @@ export const getTools = defineServiceFn({
     search: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "parts.tools": "View" },
+  permission: Permissions.Parts.Tools.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4253,7 +4254,7 @@ export const getTools = defineServiceFn({
  */
 export const getUnitOfMeasure = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.units": "View" },
+  permission: Permissions.Parts.Units.View,
   async run(ctx, input) {
     return service.getUnitOfMeasure(ctx.db, input.id, ctx.company.id);
   }
@@ -4270,7 +4271,7 @@ export const getUnitOfMeasure = defineServiceFn({
  */
 export const getUnitOfMeasureUsage = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.units": "View" },
+  permission: Permissions.Parts.Units.View,
   async run(ctx, input) {
     return service.getUnitOfMeasureUsage(ctx.db, input.id);
   }
@@ -4294,7 +4295,7 @@ export const getUnitOfMeasures = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.units": "View" },
+  permission: Permissions.Parts.Units.View,
   async run(ctx, input) {
     return service.getUnitOfMeasures(
       ctx.db,
@@ -4777,7 +4778,7 @@ export const createConsumable = defineServiceFn({
     shelfLifeCalculateFromBom: z.boolean().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.consumables": "Create" },
+  permission: Permissions.Parts.Consumables.Create,
   async run(ctx, input) {
     const created = unwrap(
       ctx,
@@ -4842,7 +4843,7 @@ export const updateConsumable = defineServiceFn({
       customFields: customFieldValues.optional()
     })
     .required({ id: true }),
-  permission: { "parts.consumables": "Edit" },
+  permission: Permissions.Parts.Consumables.Edit,
   async run(ctx, input) {
     return await service.upsertConsumable(
       ctx.asCaller.supabase,
@@ -5094,7 +5095,7 @@ export const createItemPostingGroup = defineServiceFn({
       .describe("Leave out. The new group gets its own id.")
       .optional()
   }),
-  permission: { "parts.itemGroups": "Create" },
+  permission: Permissions.Parts.ItemGroups.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5123,7 +5124,7 @@ export const updateItemPostingGroup = defineServiceFn({
       id: z.string().describe("The item posting group to change.").optional()
     })
     .required({ id: true }),
-  permission: { "parts.itemGroups": "Edit" },
+  permission: Permissions.Parts.ItemGroups.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6234,7 +6235,7 @@ export const createMaterial = defineServiceFn({
     sizes: z.array(z.string()).optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.materials": "Create" },
+  permission: Permissions.Parts.Materials.Create,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const plan = unwrap(
@@ -6327,7 +6328,7 @@ export const updateMaterial = defineServiceFn({
       customFields: customFieldValues.optional()
     })
     .required({ id: true }),
-  permission: { "parts.materials": "Edit" },
+  permission: Permissions.Parts.Materials.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6352,7 +6353,7 @@ export const upsertMaterialDimension = defineServiceFn({
     isMetric: z.boolean().optional(),
     id: z.string().optional()
   }),
-  permission: { "parts.dimensions": "Edit" },
+  permission: Permissions.Parts.Dimensions.Edit,
   // The row is built from the known fields: the table has no audit columns,
   // so a stray createdBy or updatedBy would fail the write.
   async run(ctx, { name, materialFormId, isMetric, id }) {
@@ -6380,7 +6381,7 @@ export const upsertMaterialFinish = defineServiceFn({
     name: z.string().min(1).max(255),
     id: z.string().optional()
   }),
-  permission: { "parts.finishes": "Edit" },
+  permission: Permissions.Parts.Finishes.Edit,
   // The row is built from the known fields: the table has no audit columns,
   // so a stray createdBy or updatedBy would fail the write.
   async run(ctx, { materialSubstanceId, name, id }) {
@@ -6413,7 +6414,7 @@ export const createMaterialForm = defineServiceFn({
       .describe("Leave out. The new form gets its own id.")
       .optional()
   }),
-  permission: { "parts.shapes": "Create" },
+  permission: Permissions.Parts.Shapes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6442,7 +6443,7 @@ export const updateMaterialForm = defineServiceFn({
       id: z.string().describe("The material form to change.").optional()
     })
     .required({ id: true }),
-  permission: { "parts.shapes": "Edit" },
+  permission: Permissions.Parts.Shapes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6465,7 +6466,7 @@ export const upsertMaterialGrade = defineServiceFn({
     name: z.string().min(1).max(255),
     id: z.string().optional()
   }),
-  permission: { "parts.grades": "Edit" },
+  permission: Permissions.Parts.Grades.Edit,
   // The row is built from the known fields: the table has no audit columns,
   // so a stray createdBy or updatedBy would fail the write.
   async run(ctx, { materialSubstanceId, name, id }) {
@@ -6491,7 +6492,7 @@ export const upsertMaterialGrade = defineServiceFn({
  */
 export const deleteMaterialType = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.types": "Full" },
+  permission: Permissions.Parts.Types.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6518,7 +6519,7 @@ export const getMaterialTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.types": "View" },
+  permission: Permissions.Parts.Types.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6538,7 +6539,7 @@ export const getMaterialTypes = defineServiceFn({
  */
 export const getMaterialType = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.types": "View" },
+  permission: Permissions.Parts.Types.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6560,7 +6561,7 @@ export const getMaterialTypeList = defineServiceFn({
     materialSubstanceId: z.string(),
     materialFormId: z.string()
   }),
-  permission: { "parts.types": "View" },
+  permission: Permissions.Parts.Types.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6587,7 +6588,7 @@ export const upsertMaterialType = defineServiceFn({
     code: z.string().min(1).max(10),
     id: z.string().optional()
   }),
-  permission: { "parts.types": "Edit" },
+  permission: Permissions.Parts.Types.Edit,
   // The row is built from the known fields: the table has no audit columns,
   // so a stray createdBy or updatedBy would fail the write.
   async run(ctx, { materialSubstanceId, materialFormId, name, code, id }) {
@@ -6626,7 +6627,7 @@ export const createMaterialSubstance = defineServiceFn({
       .describe("Leave out. The new substance gets its own id.")
       .optional()
   }),
-  permission: { "parts.substances": "Create" },
+  permission: Permissions.Parts.Substances.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6655,7 +6656,7 @@ export const updateMaterialSubstance = defineServiceFn({
       id: z.string().describe("The material substance to change.").optional()
     })
     .required({ id: true }),
-  permission: { "parts.substances": "Edit" },
+  permission: Permissions.Parts.Substances.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6711,7 +6712,7 @@ export const createService = defineServiceFn({
     revision: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.services": "Create" },
+  permission: Permissions.Parts.Services.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6772,7 +6773,7 @@ export const updateService = defineServiceFn({
       customFields: customFieldValues.optional()
     })
     .required({ id: true }),
-  permission: { "parts.services": "Edit" },
+  permission: Permissions.Parts.Services.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6805,7 +6806,7 @@ export const createUnitOfMeasure = defineServiceFn({
       .optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.units": "Create" },
+  permission: Permissions.Parts.Units.Create,
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
@@ -6837,7 +6838,7 @@ export const updateUnitsOfMeasureActive = defineServiceFn({
     ids: z.array(z.string().min(1)).min(1),
     active: z.boolean()
   }),
-  permission: { "parts.units": "Edit" },
+  permission: Permissions.Parts.Units.Edit,
   async run(ctx, input) {
     const result = await service.updateUnitsOfMeasureActive(
       ctx.asCaller.supabase,
@@ -6879,7 +6880,7 @@ export const updateUnitOfMeasure = defineServiceFn({
       id: z.string().describe("The unit of measure to change.").optional()
     })
     .required({ id: true }),
-  permission: { "parts.units": "Edit" },
+  permission: Permissions.Parts.Units.Edit,
   async run(ctx, input) {
     return service.upsertUnitOfMeasure(ctx.db, payload(ctx, input).forUpdate());
   }
@@ -6928,7 +6929,7 @@ export const createTool = defineServiceFn({
     lotSize: z.number().min(0).optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.tools": "Create" },
+  permission: Permissions.Parts.Tools.Create,
   async run(ctx, input) {
     const created = unwrap(
       ctx,
@@ -6974,7 +6975,7 @@ export const getSupplierPriceBreaksForItems = defineServiceFn({
  */
 export const getChangeNotice = defineServiceFn({
   input: z.looseObject({ changeNoticeId: z.string() }),
-  permission: { "parts.changeNotices": "View" },
+  permission: Permissions.Parts.ChangeNotices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7005,7 +7006,7 @@ export const getChangeNotices = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.changeNotices": "View" },
+  permission: Permissions.Parts.ChangeNotices.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7044,7 +7045,7 @@ export const updateChangeNotice = defineServiceFn({
     assignee: z.string().nullable().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeEditable(
       ctx.asCaller.supabase,
@@ -7084,7 +7085,7 @@ export const updateChangeNotice = defineServiceFn({
  */
 export const deleteChangeNotice = defineServiceFn({
   input: z.looseObject({ changeNoticeId: z.string() }),
-  permission: { "parts.changeNotices": "Full" },
+  permission: Permissions.Parts.ChangeNotices.Full,
   async run(ctx, input) {
     const deleted = unwrap(
       ctx,
@@ -7134,7 +7135,7 @@ export const getChangeNoticeTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.changeNoticeTypes": "View" },
+  permission: Permissions.Parts.ChangeNoticeTypes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7154,7 +7155,7 @@ export const getChangeNoticeTypes = defineServiceFn({
  */
 export const getChangeNoticeTypesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "parts.changeNotices": "View" },
+  permission: Permissions.Parts.ChangeNotices.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -7173,7 +7174,7 @@ export const getChangeNoticeTypesList = defineServiceFn({
  */
 export const getChangeNoticeType = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.changeNoticeTypes": "View" },
+  permission: Permissions.Parts.ChangeNoticeTypes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7199,7 +7200,7 @@ export const createChangeNoticeType = defineServiceFn({
     name: z.string(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.changeNoticeTypes": "Create" },
+  permission: Permissions.Parts.ChangeNoticeTypes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7225,7 +7226,7 @@ export const updateChangeNoticeType = defineServiceFn({
     name: z.string(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "parts.changeNoticeTypes": "Edit" },
+  permission: Permissions.Parts.ChangeNoticeTypes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7248,7 +7249,7 @@ export const updateChangeNoticeType = defineServiceFn({
  */
 export const deleteChangeNoticeType = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.changeNoticeTypes": "Full" },
+  permission: Permissions.Parts.ChangeNoticeTypes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7298,7 +7299,7 @@ export const addChangeNoticeAffectedItem = defineServiceFn({
       })
       .optional()
   }),
-  permission: { "parts.changeNotices": "Create" },
+  permission: Permissions.Parts.ChangeNotices.Create,
   async run(ctx, input) {
     // A New Part creates an item, so it needs Create on that type's page too.
     if (input.newPart) {
@@ -7343,7 +7344,7 @@ export const updateChangeNoticeAffectedItemChangeType = defineServiceFn({
     id: z.string(),
     changeType: z.enum(["Version", "Revision", "Replacement Part", "New Part"])
   }),
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeChildEditable(
       ctx.asCaller.supabase,
@@ -7391,7 +7392,7 @@ export const updateChangeNoticeAffectedItemCutover = defineServiceFn({
     discontinuationDate: z.string().optional(),
     successorEffectivityDate: z.string().optional()
   }),
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeChildEditable(
       ctx.asCaller.supabase,
@@ -7427,7 +7428,7 @@ export const updateChangeNoticeAffectedItemCutover = defineServiceFn({
  */
 export const getChangeNoticeAffectedItems = defineServiceFn({
   input: z.looseObject({ changeNoticeId: z.string() }),
-  permission: { "parts.changeNotices": "View" },
+  permission: Permissions.Parts.ChangeNotices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7454,7 +7455,7 @@ export const getChangeNoticeAffectedItems = defineServiceFn({
  */
 export const removeChangeNoticeAffectedItem = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.changeNotices": "Full" },
+  permission: Permissions.Parts.ChangeNotices.Full,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeChildEditable(
       ctx.asCaller.supabase,
@@ -7485,7 +7486,7 @@ export const removeChangeNoticeAffectedItem = defineServiceFn({
  */
 export const getChangeNoticesForNonConformance = defineServiceFn({
   input: z.looseObject({ nonConformanceId: z.string() }),
-  permission: { "parts.changeNotices": "View" },
+  permission: Permissions.Parts.ChangeNotices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7508,7 +7509,7 @@ export const getChangeNoticesForNonConformance = defineServiceFn({
  */
 export const getChangeNoticeActions = defineServiceFn({
   input: z.looseObject({ changeNoticeId: z.string() }),
-  permission: { "parts.changeNotices": "View" },
+  permission: Permissions.Parts.ChangeNotices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7537,7 +7538,7 @@ export const updateChangeNoticeActionStatus = defineServiceFn({
     id: z.string(),
     status: z.enum(["Pending", "In Progress", "Completed", "Skipped"])
   }),
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeChildEditable(
       ctx.asCaller.supabase,
@@ -7572,7 +7573,7 @@ export const updateChangeNoticeActionStatus = defineServiceFn({
  */
 export const deleteChangeNoticeAction = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.changeNotices": "Full" },
+  permission: Permissions.Parts.ChangeNotices.Full,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeChildEditable(
       ctx.asCaller.supabase,
@@ -7606,7 +7607,7 @@ export const updateChangeNoticeActionOrder = defineServiceFn({
     changeNoticeId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeEditable(
       ctx.asCaller.supabase,
@@ -7642,7 +7643,7 @@ export const getChangeNoticeRequiredActions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "parts.changeNoticeActions": "View" },
+  permission: Permissions.Parts.ChangeNoticeActions.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7662,7 +7663,7 @@ export const getChangeNoticeRequiredActions = defineServiceFn({
  */
 export const getChangeNoticeRequiredActionsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "parts.changeNoticeActions": "View" },
+  permission: Permissions.Parts.ChangeNoticeActions.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -7681,7 +7682,7 @@ export const getChangeNoticeRequiredActionsList = defineServiceFn({
  */
 export const getChangeNoticeRequiredAction = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.changeNoticeActions": "View" },
+  permission: Permissions.Parts.ChangeNoticeActions.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7711,7 +7712,7 @@ export const upsertChangeNoticeRequiredAction = defineServiceFn({
     name: z.string(),
     active: z.boolean()
   }),
-  permission: { "parts.changeNoticeActions": "Edit" },
+  permission: Permissions.Parts.ChangeNoticeActions.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7734,7 +7735,7 @@ export const upsertChangeNoticeRequiredAction = defineServiceFn({
  */
 export const deleteChangeNoticeRequiredAction = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "parts.changeNoticeActions": "Full" },
+  permission: Permissions.Parts.ChangeNoticeActions.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7765,7 +7766,7 @@ export const setChangeNoticeActionTasks = defineServiceFn({
     changeNoticeId: z.string(),
     requiredActionIds: z.array(z.string())
   }),
-  permission: { "parts.changeNotices": "Edit" },
+  permission: Permissions.Parts.ChangeNotices.Edit,
   async run(ctx, input) {
     const locked = await service.requireChangeNoticeEditable(
       ctx.asCaller.supabase,
@@ -7793,7 +7794,7 @@ export const setChangeNoticeActionTasks = defineServiceFn({
  */
 export const getChangeNoticeDiff = defineServiceFn({
   input: z.looseObject({ changeNoticeId: z.string() }),
-  permission: { "parts.changeNotices": "View" },
+  permission: Permissions.Parts.ChangeNotices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,

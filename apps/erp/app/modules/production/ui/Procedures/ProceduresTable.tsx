@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   HStack,
@@ -203,7 +204,7 @@ const ProceduresTable = memo((props: ProceduresTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "production.procedures": "Edit" })}
+            disabled={!permissions.has(Permissions.Production.Procedures.Edit)}
             onClick={() => {
               navigate(`${path.to.procedure(row.id!)}`);
             }}
@@ -214,7 +215,7 @@ const ProceduresTable = memo((props: ProceduresTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "production.procedures": "Full" })}
+            disabled={!permissions.has(Permissions.Production.Procedures.Full)}
             onClick={() => {
               flushSync(() => {
                 setSelectedProcedure(row);
@@ -239,7 +240,7 @@ const ProceduresTable = memo((props: ProceduresTableProps) => {
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "production.procedures": "Create" }) && (
+          permissions.has(Permissions.Production.Procedures.Create) && (
             <New label={t`Procedure`} to={path.to.newProcedure} />
           )
         }

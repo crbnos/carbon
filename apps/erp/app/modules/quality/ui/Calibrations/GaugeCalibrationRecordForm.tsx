@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Boolean,
   DatePicker,
@@ -93,8 +94,8 @@ const GaugeCalibrationRecordForm = ({
   const location = useLocation();
   const isEditing = !location.pathname.includes("new");
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.records": "Edit" })
-    : !permissions.has({ "quality.records": "Create" });
+    ? !permissions.has(Permissions.Quality.Records.Edit)
+    : !permissions.has(Permissions.Quality.Records.Create);
 
   const routeData = useRouteData<{
     companySettings: Database["public"]["Tables"]["companySettings"]["Row"];

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
@@ -188,8 +189,8 @@ const SalesInvoiceItemLineForm = ({
       routeData?.salesInvoice?.status ?? ""
     ) &&
     permissions.has({
-      "invoicing.salesInvoices": "Edit",
-      "accounting.journalEntries": "Edit"
+      ...Permissions.Invoicing.SalesInvoices.Edit,
+      ...Permissions.Accounting.JournalEntries.Edit
     });
 
   // A Service line with no item is a service job's labor or fixed price
@@ -339,8 +340,8 @@ const SalesInvoiceItemLineForm = ({
     : hasInvalidMethodType
       ? true
       : isEditing
-        ? !permissions.has({ "invoicing.salesInvoices": "Edit" })
-        : !permissions.has({ "invoicing.salesInvoices": "Create" });
+        ? !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
+        : !permissions.has(Permissions.Invoicing.SalesInvoices.Create);
 
   const onTypeChange = (t: ItemType | "Item") => {
     if (t === itemFilter) return;

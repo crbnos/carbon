@@ -28,6 +28,7 @@ import {
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 
+import { Permissions } from "@carbon/database/access";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -676,7 +677,7 @@ const PartsTable = memo((props: PartsTableProps) => {
             </MenuSub>
           )}
           <MenuItem
-            disabled={!permissions.has({ "parts.parts": "Create" })}
+            disabled={!permissions.has(Permissions.Parts.Parts.Create)}
             onClick={() =>
               fetcher.submit(null, {
                 method: "post",
@@ -690,7 +691,7 @@ const PartsTable = memo((props: PartsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "parts.parts": "Full" })}
+            disabled={!permissions.has(Permissions.Parts.Parts.Full)}
             onClick={() => {
               setSelectedItem(row);
               deleteItemModal.onOpen();
@@ -742,9 +743,9 @@ const PartsTable = memo((props: PartsTableProps) => {
           }
         ]}
         primaryAction={
-          permissions.has({ "parts.parts": "Create" }) && (
+          permissions.has(Permissions.Parts.Parts.Create) && (
             <div className="flex items-center gap-2">
-              {permissions.has({ "parts.itemGroups": "View" }) && (
+              {permissions.has(Permissions.Parts.ItemGroups.View) && (
                 <Button
                   variant="secondary"
                   leftIcon={<LuGroup />}

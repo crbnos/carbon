@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { getPurchaseOrderDisplayId } from "@carbon/documents/utils";
 import type { ApprovalDecision } from "@carbon/ee/approvals";
@@ -297,7 +298,7 @@ const PurchaseOrderHeader = () => {
   // goes to the supplier.
   const canStageOutsideProcessing =
     purchaseOrderStatus.is("staging", routeData?.purchaseOrder?.status) &&
-    permissions.has({ "purchasing.purchaseOrders": "Edit" });
+    permissions.has(Permissions.Purchasing.PurchaseOrders.Edit);
 
   const menuItems = (
     <>
@@ -326,7 +327,7 @@ const PurchaseOrderHeader = () => {
         disabled={
           ["Draft"].includes(routeData?.purchaseOrder?.status ?? "") ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "purchasing.purchaseOrders": "Edit" }) ||
+          !permissions.has(Permissions.Purchasing.PurchaseOrders.Edit) ||
           (isNeedsApproval && !routeData?.canReopen)
         }
         onClick={() => {
@@ -350,7 +351,7 @@ const PurchaseOrderHeader = () => {
             orderDate: routeData?.purchaseOrder?.orderDate
           }) ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "purchasing.purchaseOrders": "Full" })
+          !permissions.has(Permissions.Purchasing.PurchaseOrders.Full)
         }
         onClick={createRevisionModal.onOpen}
       >
@@ -362,7 +363,7 @@ const PurchaseOrderHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.has({ "purchasing.purchaseOrders": "Full" }) ||
+          !permissions.has(Permissions.Purchasing.PurchaseOrders.Full) ||
           !permissions.is("employee") ||
           (isNeedsApproval && !routeData?.canDelete)
         }
@@ -773,7 +774,7 @@ const PurchaseOrderHeader = () => {
                     routeData?.purchaseOrder?.status ?? ""
                   ) ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.has({ "purchasing.purchaseOrders": "Full" })
+                  !permissions.has(Permissions.Purchasing.PurchaseOrders.Full)
                 }
                 leftIcon={<LuCircleStop />}
                 variant="secondary"

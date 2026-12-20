@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Checkbox,
@@ -391,7 +392,7 @@ const ShipmentsTable = memo((props: ShipmentsTableProps) => {
                 ? MENU_ITEM_SHORTCUTS.view
                 : MENU_ITEM_SHORTCUTS.edit
             }
-            disabled={!permissions.has({ "inventory.shipments": "Edit" })}
+            disabled={!permissions.has(Permissions.Inventory.Shipments.Edit)}
             onClick={() => {
               navigate(
                 `${path.to.shipmentDetails(row.id!)}?${params.toString()}`
@@ -404,7 +405,7 @@ const ShipmentsTable = memo((props: ShipmentsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !permissions.has({ "inventory.shipments": "Full" }) ||
+              !permissions.has(Permissions.Inventory.Shipments.Full) ||
               !!row.postingDate ||
               row.status === "Pending"
             }
@@ -441,7 +442,7 @@ const ShipmentsTable = memo((props: ShipmentsTableProps) => {
           updatedBy: false
         }}
         primaryAction={
-          permissions.has({ "inventory.shipments": "Create" }) && (
+          permissions.has(Permissions.Inventory.Shipments.Create) && (
             <NewShipment />
           )
         }

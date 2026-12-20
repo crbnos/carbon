@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -101,8 +102,8 @@ const WarehouseTransferLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.has({ "inventory.warehouseTransfers": "Edit" })
-      : !permissions.has({ "inventory.warehouseTransfers": "Create" }));
+      ? !permissions.has(Permissions.Inventory.WarehouseTransfers.Edit)
+      : !permissions.has(Permissions.Inventory.WarehouseTransfers.Create));
 
   const action = initialValues.id
     ? path.to.warehouseTransferLine(transferId, initialValues.id)

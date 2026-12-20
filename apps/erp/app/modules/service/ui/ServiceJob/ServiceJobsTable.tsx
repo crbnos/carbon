@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -241,7 +242,7 @@ const ServiceJobsTable = memo(({ data, count }: ServiceJobsTableProps) => {
         priority: false
       }}
       primaryAction={
-        permissions.has({ "service.jobs": "Create" }) && (
+        permissions.has(Permissions.Service.Jobs.Create) && (
           <New
             label={t`Job`}
             to={`${path.to.newServiceJob}?${params.toString()}`}

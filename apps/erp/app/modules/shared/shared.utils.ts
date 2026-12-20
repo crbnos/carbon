@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import {
   type CurrencyRate,
@@ -148,18 +149,18 @@ export function flatChargeShare({
 // service function, the posting's rule and the button share these gates.
 
 export const quoteToSalesOrderPermission = {
-  "sales.quotes": "Edit",
-  "sales.salesOrders": "Create"
+  ...Permissions.Sales.Quotes.Edit,
+  ...Permissions.Sales.SalesOrders.Create
 } satisfies PageGate;
 
 export const salesRfqToQuotePermission = {
-  "sales.rfqs": "Edit",
-  "sales.quotes": "Create"
+  ...Permissions.Sales.Rfqs.Edit,
+  ...Permissions.Sales.Quotes.Create
 } satisfies PageGate;
 
 export const supplierQuoteToPurchaseOrderPermission = {
-  "purchasing.supplierQuotes": "Edit",
-  "purchasing.purchaseOrders": "Create"
+  ...Permissions.Purchasing.SupplierQuotes.Edit,
+  ...Permissions.Purchasing.PurchaseOrders.Create
 } satisfies PageGate;
 
 /**

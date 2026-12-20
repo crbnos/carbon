@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { RoundingMode, round } from "@carbon/database/precision";
 import {
   Button,
@@ -175,7 +176,7 @@ export default function MilestoneSchedule({
   const { locale } = useLocale();
   const permissions = usePermissions();
   const canUpdate =
-    permissions.has({ "projects.projects": "Edit" }) && !isDisabled;
+    permissions.has(Permissions.Projects.Projects.Edit) && !isDisabled;
   const fetcher = useFetcher();
   const [searchParams, setSearchParams] = useSearchParams();
   const editing = useDrawerItem<EditingMilestone>();

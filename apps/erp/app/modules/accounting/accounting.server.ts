@@ -11,6 +11,7 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { setCutoverItemCost as saveCutoverItemCost } from "@carbon/database/accounting-cutover-reads";
 import { fixedAssetStatus, MoveRefusedError } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
@@ -109,7 +110,7 @@ const periodCloseLogger = getLogger("erp", "accounting-period-close");
  */
 export const createDepreciationRun = defineServiceFn({
   input: z.object({ periodEnd: z.string().optional() }),
-  permission: { "accounting.depreciation": "Create" },
+  permission: Permissions.Accounting.Depreciation.Create,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -173,7 +174,7 @@ export const createDepreciationRun = defineServiceFn({
  */
 export const postDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Edit" },
+  permission: Permissions.Accounting.Depreciation.Edit,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -377,7 +378,7 @@ export const postDepreciationRun = defineServiceFn({
  */
 export const recalculateDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Edit" },
+  permission: Permissions.Accounting.Depreciation.Edit,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -458,7 +459,7 @@ export const recalculateDepreciationRun = defineServiceFn({
  */
 export const repeatDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Create" },
+  permission: Permissions.Accounting.Depreciation.Create,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -538,7 +539,7 @@ export const repeatDepreciationRun = defineServiceFn({
  */
 export const reverseDepreciationRun = defineServiceFn({
   input: z.object({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "Edit" },
+  permission: Permissions.Accounting.Depreciation.Edit,
   async run(ctx, { depreciationRunId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -637,8 +638,8 @@ export const createRevenueRecognitionRun = defineServiceFn({
   permission: {
     by: "type",
     rules: {
-      "Revenue Recognition": { "accounting.revenueRecognition": "Create" },
-      Lease: { "accounting.leases": "Create" }
+      "Revenue Recognition": Permissions.Accounting.RevenueRecognition.Create,
+      Lease: Permissions.Accounting.Leases.Create
     }
   },
   async run(ctx, { type, periodEnd }) {
@@ -1034,7 +1035,7 @@ export const deleteRevenueRecognitionRun = defineServiceFn({
  */
 export const lockPeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1087,7 +1088,7 @@ export const lockPeriod = defineServiceFn({
  */
 export const updateBurdenSettings = defineServiceFn({
   input: burdenSettingsValidator,
-  permission: { "settings.accounting": "Edit" },
+  permission: Permissions.Settings.Accounting.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const saved = await Result.tryPromise({
@@ -1131,7 +1132,7 @@ export const updateBurdenSettings = defineServiceFn({
  */
 export const computePeriodBurden = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const companyId = ctx.company.id;
     const computed = await Result.tryPromise({
@@ -1175,7 +1176,7 @@ export const computePeriodBurden = defineServiceFn({
  */
 export const closePeriodEarnedValue = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const companyId = ctx.company.id;
     const closed = await Result.tryPromise({
@@ -1217,7 +1218,7 @@ export const closePeriodEarnedValue = defineServiceFn({
  */
 export const unlockPeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const result = await service.unlockAccountingPeriod(ctx.asCaller.supabase, {
       periodId,
@@ -1246,7 +1247,7 @@ export const unlockPeriod = defineServiceFn({
  */
 export const reopenPeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Full" },
+  permission: Permissions.Accounting.AccountingPeriods.Full,
   async run(ctx, { periodId }) {
     const result = await service.reopenAccountingPeriod(ctx.asSystem.pg, {
       periodId,
@@ -1274,7 +1275,7 @@ export const reopenPeriod = defineServiceFn({
  */
 export const closePeriod = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { periodId }) {
     const result = await service.closePeriodWithChecklist(
       ctx.asCaller.supabase,
@@ -1312,9 +1313,9 @@ export const createRunForPeriod = defineServiceFn({
   permission: {
     by: "run",
     rules: {
-      "Revenue Recognition": { "accounting.revenueRecognition": "Edit" },
-      Lease: { "accounting.leases": "Edit" },
-      Depreciation: { "accounting.depreciation": "Edit" }
+      "Revenue Recognition": Permissions.Accounting.RevenueRecognition.Edit,
+      Lease: Permissions.Accounting.Leases.Edit,
+      Depreciation: Permissions.Accounting.Depreciation.Edit
     }
   },
   async run(ctx, { periodId, run }) {
@@ -1379,7 +1380,7 @@ export const createRunForPeriod = defineServiceFn({
  */
 export const closeTaskComplete = defineServiceFn({
   input: z.object({ taskId: z.string(), notes: z.string().optional() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { taskId, notes }) {
     const result = await service.completeCloseTask(ctx.asCaller.supabase, {
       taskId,
@@ -1405,7 +1406,7 @@ export const closeTaskComplete = defineServiceFn({
  */
 export const closeTaskSkip = defineServiceFn({
   input: z.object({ taskId: z.string(), skippedReason: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, { taskId, skippedReason }) {
     const result = await service.skipCloseTask(ctx.asCaller.supabase, {
       taskId,
@@ -1432,7 +1433,7 @@ export const closeTaskSkip = defineServiceFn({
  */
 export const createJournalEntry = defineServiceFn({
   input: z.object({}),
-  permission: { "accounting.journalEntries": "Create" },
+  permission: Permissions.Accounting.JournalEntries.Create,
   async run(ctx) {
     const created = await invokeCreate(ctx, {
       type: "journalEntry"
@@ -1463,7 +1464,7 @@ export const createJournalEntry = defineServiceFn({
  */
 export const copyJournalEntry = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, { id }) {
     const db = ctx.asSystem.pg;
     const postingDate = datetime
@@ -1502,7 +1503,7 @@ export const saveJournalEntry = defineServiceFn({
     lines: z.array(journalLineInput),
     post: z.boolean().optional()
   }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, { journalEntryId, postingDate, description, lines, post }) {
     if (!postingDate) {
       return new ValidationError({ message: "Posting date is required" });
@@ -1575,7 +1576,7 @@ export const takeFixedAssetOutOfService = defineServiceFn({
     fixedAssetId: z.string(),
     reason: z.string().trim().min(1, { message: "Reason is required" })
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId, reason }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1627,7 +1628,7 @@ export const takeFixedAssetOutOfService = defineServiceFn({
  */
 export const placeFixedAssetInService = defineServiceFn({
   input: service.placeFixedAssetInServiceInput,
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, input) {
     return run(ctx, "place-fixed-asset-in-service", () =>
       service.placeFixedAssetInService(ctx, input)
@@ -1646,7 +1647,7 @@ export const placeFixedAssetInService = defineServiceFn({
  */
 export const returnFixedAssetToService = defineServiceFn({
   input: z.object({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId }) {
     const result = await service.returnFixedAssetToService(
       ctx.asCaller.supabase,
@@ -1684,7 +1685,7 @@ const PURCHASABLE_ASSET_STATUSES: string[] = ["Draft", "Under Construction"];
  */
 export const purchaseFixedAsset = defineServiceFn({
   input: z.object({ fixedAssetId: z.string(), supplierId: z.string() }),
-  permission: { "purchasing.purchaseOrders": "Create" },
+  permission: Permissions.Purchasing.PurchaseOrders.Create,
   async run(ctx, { fixedAssetId, supplierId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1785,7 +1786,7 @@ export const purchaseFixedAsset = defineServiceFn({
  */
 export const sellFixedAsset = defineServiceFn({
   input: z.object({ fixedAssetId: z.string(), customerId: z.string() }),
-  permission: { "sales.salesOrders": "Create" },
+  permission: Permissions.Sales.SalesOrders.Create,
   async run(ctx, { fixedAssetId, customerId }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1878,7 +1879,7 @@ export const disposeFixedAsset = defineServiceFn({
     fixedAssetId: z.string(),
     disposalDate: z.string().min(1, { message: "Disposal date is required" })
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId, disposalDate }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -1992,7 +1993,7 @@ export const registerFixedAsset = defineServiceFn({
       .string()
       .min(1, { message: "Depreciation start date is required" })
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, { fixedAssetId, ...registration }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -2105,7 +2106,7 @@ export const overrideExchangeRate = defineServiceFn({
     currencyCode: z.string().trim().min(1, { message: "Currency is required" }),
     rate: z.number().positive({ message: "Rate must be positive" })
   }),
-  permission: { "accounting.exchangeRates": "Edit" },
+  permission: Permissions.Accounting.ExchangeRates.Edit,
   async run(ctx, { currencyCode, rate }) {
     const client = ctx.asCaller.supabase;
     // The resolver checks base before overrides, so a pin on the base code
@@ -2151,7 +2152,7 @@ export const resetExchangeRate = defineServiceFn({
   input: z.object({
     currencyCode: z.string().min(1, { message: "Currency code is required" })
   }),
-  permission: { "accounting.exchangeRates": "Edit" },
+  permission: Permissions.Accounting.ExchangeRates.Edit,
   async run(ctx, { currencyCode }) {
     const result = await service.deleteExchangeRateOverride(
       ctx.asCaller.supabase,
@@ -2193,7 +2194,7 @@ export const updateCurrency = defineServiceFn({
       .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
       .optional()
   }),
-  permission: { "accounting.exchangeRates": "Edit" },
+  permission: Permissions.Accounting.ExchangeRates.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const { rate, displayedRate } = input;
@@ -2263,7 +2264,7 @@ export const updateCurrency = defineServiceFn({
  */
 export const moveAccount = defineServiceFn({
   input: z.object({ accountId: z.string(), parentId: z.string().optional() }),
-  permission: { "accounting.chartOfAccounts": "Edit" },
+  permission: Permissions.Accounting.ChartOfAccounts.Edit,
   async run(ctx, { accountId, parentId }) {
     const client = ctx.asCaller.supabase;
     let update: {
@@ -2433,8 +2434,8 @@ export const getAccountLedger = defineServiceFn({
   }),
   // The ledger lists journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
-    "accounting.chartOfAccounts": "View",
-    "accounting.journalEntries": "View"
+    ...Permissions.Accounting.ChartOfAccounts.View,
+    ...Permissions.Accounting.JournalEntries.View
   },
   async run(ctx, input) {
     return paged(
@@ -2465,7 +2466,7 @@ export const getAccountLedgerSummary = defineServiceFn({
     startDate: z.string().nullable(),
     endDate: z.string().nullable()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2499,7 +2500,7 @@ export const getFinancialStatementBalances = defineServiceFn({
     endDate: z.string().nullable(),
     includeCurrentYearEarnings: z.boolean().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2543,7 +2544,7 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
     includeCurrentYearEarnings: z.boolean().optional(),
     translate: z.looseObject({ targetCurrency: z.string() }).optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2569,7 +2570,7 @@ export const getFinancialStatementPeriodSeries = defineServiceFn({
  */
 export const getReportPins = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -2595,7 +2596,7 @@ export const getReportPins = defineServiceFn({
  */
 export const upsertReportPin = defineServiceFn({
   input: z.looseObject({ reportKey: z.string(), pinned: z.boolean() }),
-  permission: { "accounting.reporting": "Edit" },
+  permission: Permissions.Accounting.Reporting.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2658,7 +2659,7 @@ export const getAccountsInScope = defineServiceFn({
     ]),
     scrapAccountIds: z.array(z.string()).optional()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2775,7 +2776,7 @@ export const getDimensionPivot = defineServiceFn({
       accountIds: z.array(z.string().min(1)).default([])
     })
   }),
-  permission: { "accounting.dimensions": "View" },
+  permission: Permissions.Accounting.Dimensions.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2882,8 +2883,8 @@ export const getDimensionPivotLines = defineServiceFn({
   }),
   // The pivot lists journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
-    "accounting.dimensions": "View",
-    "accounting.journalEntries": "View"
+    ...Permissions.Accounting.Dimensions.View,
+    ...Permissions.Accounting.JournalEntries.View
   },
   async run(ctx, input) {
     return unwrap(
@@ -2950,7 +2951,7 @@ export const getPurchaseLinePivot = defineServiceFn({
       accountIds: z.array(z.string().min(1)).default([])
     })
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2996,7 +2997,7 @@ export const getPurchaseLinePivotLines = defineServiceFn({
     columnPeriodStart: z.string().optional(),
     columnPeriodEnd: z.string().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3021,7 +3022,7 @@ export const getPurchaseLinePivotLines = defineServiceFn({
  */
 export const getReportViews = defineServiceFn({
   input: z.looseObject({ reportKey: z.string().optional() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3051,7 +3052,7 @@ export const createReportView = defineServiceFn({
     visibility: z.enum(["Private", "Company"]),
     config: z.record(z.string(), z.json())
   }),
-  permission: { "accounting.reporting": "Create" },
+  permission: Permissions.Accounting.Reporting.Create,
   async run(ctx, input) {
     // A create only creates: an `id` would make the upsert below change
     // an existing record instead.
@@ -3082,7 +3083,7 @@ export const updateReportView = defineServiceFn({
     visibility: z.enum(["Private", "Company"]),
     config: z.record(z.string(), z.json()).optional()
   }),
-  permission: { "accounting.reporting": "Edit" },
+  permission: Permissions.Accounting.Reporting.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3104,7 +3105,7 @@ export const updateReportView = defineServiceFn({
  */
 export const deleteReportView = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.reporting": "Full" },
+  permission: Permissions.Accounting.Reporting.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3151,7 +3152,7 @@ export const getCompaniesInGroup = defineServiceFn({
  */
 export const deleteAccount = defineServiceFn({
   input: z.looseObject({ accountId: z.string() }),
-  permission: { "accounting.chartOfAccounts": "Full" },
+  permission: Permissions.Accounting.ChartOfAccounts.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3171,7 +3172,7 @@ export const deleteAccount = defineServiceFn({
  */
 export const deletePaymentTerm = defineServiceFn({
   input: z.looseObject({ paymentTermId: z.string() }),
-  permission: { "accounting.paymentTerms": "Full" },
+  permission: Permissions.Accounting.PaymentTerms.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3190,7 +3191,7 @@ export const deletePaymentTerm = defineServiceFn({
  */
 export const getAccount = defineServiceFn({
   input: z.looseObject({ accountId: z.string() }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3290,7 +3291,7 @@ export const getChartOfAccounts = defineServiceFn({
     startDate: z.string().nullable(),
     endDate: z.string().nullable()
   }),
-  permission: { "accounting.chartOfAccounts": "View" },
+  permission: Permissions.Accounting.ChartOfAccounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3312,7 +3313,7 @@ export const getChartOfAccounts = defineServiceFn({
  */
 export const getCurrency = defineServiceFn({
   input: z.looseObject({ currencyId: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3330,7 +3331,7 @@ export const getCurrency = defineServiceFn({
  */
 export const getCurrencyByCode = defineServiceFn({
   input: z.looseObject({ currencyCode: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3357,7 +3358,7 @@ export const getCurrencyByCode = defineServiceFn({
  */
 export const getExchangeRate = defineServiceFn({
   input: z.looseObject({ currencyCode: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3381,7 +3382,7 @@ export const getExchangeRate = defineServiceFn({
  */
 export const getExchangeRates = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3408,7 +3409,7 @@ export const getCurrencies = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3431,7 +3432,7 @@ export const getCurrencies = defineServiceFn({
  */
 export const getCurrenciesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3454,7 +3455,7 @@ export const getCurrenciesList = defineServiceFn({
  */
 export const getAccountingPeriods = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.accountingPeriods": "View" },
+  permission: Permissions.Accounting.AccountingPeriods.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3477,7 +3478,7 @@ export const getAccountingPeriods = defineServiceFn({
  */
 export const getAccountingPeriodDeletability = defineServiceFn({
   input: z.looseObject({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "View" },
+  permission: Permissions.Accounting.AccountingPeriods.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3503,7 +3504,7 @@ export const getAccountingPeriodDeletability = defineServiceFn({
  */
 export const deleteAccountingPeriod = defineServiceFn({
   input: z.looseObject({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Full" },
+  permission: Permissions.Accounting.AccountingPeriods.Full,
   async run(ctx, input) {
     return await service.deleteAccountingPeriod(
       ctx.asCaller.supabase,
@@ -3523,7 +3524,7 @@ export const deleteAccountingPeriod = defineServiceFn({
  */
 export const getFiscalCalendarCommitted = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.fiscalYear": "View" },
+  permission: Permissions.Accounting.FiscalYear.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3554,7 +3555,7 @@ export const createFiscalYearPeriods = defineServiceFn({
     fiscalYear: z.number().int().min(2000).max(2200),
     startMonth: z.number().int().min(1).max(12).optional()
   }),
-  permission: { "accounting.accountingPeriods": "Create" },
+  permission: Permissions.Accounting.AccountingPeriods.Create,
   async run(ctx, input) {
     const created = unwrap(
       ctx,
@@ -3583,7 +3584,7 @@ export const createFiscalYearPeriods = defineServiceFn({
  */
 export const getPeriodCloseChecklist = defineServiceFn({
   input: z.looseObject({ periodId: z.string() }),
-  permission: { "accounting.accountingPeriods": "Edit" },
+  permission: Permissions.Accounting.AccountingPeriods.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3606,7 +3607,7 @@ export const getPeriodCloseChecklist = defineServiceFn({
  */
 export const getDefaultAccounts = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.defaultAccounts": "View" },
+  permission: Permissions.Accounting.DefaultAccounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3625,7 +3626,7 @@ export const getDefaultAccounts = defineServiceFn({
  */
 export const getScrapAccountIds = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3644,7 +3645,7 @@ export const getScrapAccountIds = defineServiceFn({
  */
 export const getFiscalYearSettings = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.fiscalYear": "View" },
+  permission: Permissions.Accounting.FiscalYear.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3660,7 +3661,7 @@ export const getFiscalYearSettings = defineServiceFn({
  */
 export const getPaymentTerm = defineServiceFn({
   input: z.looseObject({ paymentTermId: z.string() }),
-  permission: { "accounting.paymentTerms": "View" },
+  permission: Permissions.Accounting.PaymentTerms.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3684,7 +3685,7 @@ export const getPaymentTerms = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.paymentTerms": "View" },
+  permission: Permissions.Accounting.PaymentTerms.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3704,7 +3705,7 @@ export const getPaymentTerms = defineServiceFn({
  */
 export const getPaymentTermsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.paymentTerms": "View" },
+  permission: Permissions.Accounting.PaymentTerms.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3791,7 +3792,7 @@ export const updateDefaultAccounts = defineServiceFn({
     rightOfUseAmortizationExpenseAccount: z.string().optional(),
     leaseInterestExpenseAccount: z.string().optional()
   }),
-  permission: { "accounting.defaultAccounts": "Edit" },
+  permission: Permissions.Accounting.DefaultAccounts.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3842,7 +3843,7 @@ export const updateFiscalYearSettings = defineServiceFn({
       "December"
     ])
   }),
-  permission: { "accounting.fiscalYear": "Edit" },
+  permission: Permissions.Accounting.FiscalYear.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3909,7 +3910,7 @@ export const createAccount = defineServiceFn({
         "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
       path: ["class"]
     }),
-  permission: { "accounting.chartOfAccounts": "Create" },
+  permission: Permissions.Accounting.ChartOfAccounts.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3975,7 +3976,7 @@ export const updateAccount = defineServiceFn({
         "Asset, Liability and Equity are Balance Sheet accounts; Revenue and Expense are Income Statement accounts",
       path: ["class"]
     }),
-  permission: { "accounting.chartOfAccounts": "Edit" },
+  permission: Permissions.Accounting.ChartOfAccounts.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4007,7 +4008,7 @@ export const createPaymentTerm = defineServiceFn({
     customFields: customFieldValues.optional(),
     id: z.string().describe("Leave out. The id is generated.").optional()
   }),
-  permission: { "accounting.paymentTerms": "Create" },
+  permission: Permissions.Accounting.PaymentTerms.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4039,7 +4040,7 @@ export const updatePaymentTerm = defineServiceFn({
       id: z.string().describe("The payment term to change.").optional()
     })
     .required({ id: true }),
-  permission: { "accounting.paymentTerms": "Edit" },
+  permission: Permissions.Accounting.PaymentTerms.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4062,7 +4063,7 @@ export const updatePaymentTerm = defineServiceFn({
  */
 export const deleteCostCenter = defineServiceFn({
   input: z.looseObject({ costCenterId: z.string() }),
-  permission: { "accounting.costCenters": "Full" },
+  permission: Permissions.Accounting.CostCenters.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4078,7 +4079,7 @@ export const deleteCostCenter = defineServiceFn({
  */
 export const getCostCenter = defineServiceFn({
   input: z.looseObject({ costCenterId: z.string() }),
-  permission: { "accounting.costCenters": "View" },
+  permission: Permissions.Accounting.CostCenters.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4113,7 +4114,7 @@ export const getCostCentersList = defineServiceFn({
  */
 export const getCostCentersTree = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.costCenters": "View" },
+  permission: Permissions.Accounting.CostCenters.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4139,7 +4140,7 @@ export const createCostCenter = defineServiceFn({
     customFields: customFieldValues.optional(),
     id: z.string().describe("Leave out. The id is generated.").optional()
   }),
-  permission: { "accounting.costCenters": "Create" },
+  permission: Permissions.Accounting.CostCenters.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4169,7 +4170,7 @@ export const updateCostCenter = defineServiceFn({
       id: z.string().describe("The cost center to change.").optional()
     })
     .required({ id: true }),
-  permission: { "accounting.costCenters": "Edit" },
+  permission: Permissions.Accounting.CostCenters.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4196,7 +4197,7 @@ export const getDimensions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.dimensions": "View" },
+  permission: Permissions.Accounting.Dimensions.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4216,7 +4217,7 @@ export const getDimensions = defineServiceFn({
  */
 export const getDimension = defineServiceFn({
   input: z.looseObject({ dimensionId: z.string() }),
-  permission: { "accounting.dimensions": "View" },
+  permission: Permissions.Accounting.Dimensions.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4260,7 +4261,7 @@ export const createDimension = defineServiceFn({
     required: z.boolean().optional(),
     dimensionValues: z.array(z.string()).optional()
   }),
-  permission: { "accounting.dimensions": "Create" },
+  permission: Permissions.Accounting.Dimensions.Create,
   async run(ctx, input) {
     const { dimensionValues, ...dimension } = input;
     return unwrap(
@@ -4310,7 +4311,7 @@ export const updateDimension = defineServiceFn({
     id: z.string(),
     dimensionValues: z.array(z.string()).optional()
   }),
-  permission: { "accounting.dimensions": "Edit" },
+  permission: Permissions.Accounting.Dimensions.Edit,
   async run(ctx, input) {
     const { dimensionValues, ...dimension } = input;
     return unwrap(
@@ -4335,7 +4336,7 @@ export const updateDimension = defineServiceFn({
  */
 export const deleteDimension = defineServiceFn({
   input: z.looseObject({ dimensionId: z.string() }),
-  permission: { "accounting.dimensions": "Full" },
+  permission: Permissions.Accounting.Dimensions.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4382,7 +4383,7 @@ export const getActiveDimensionsWithValues = defineServiceFn({
  */
 export const getJournalLineDimensions = defineServiceFn({
   input: z.looseObject({ journalLineIds: z.array(z.string()) }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: Permissions.Accounting.JournalEntries.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4413,7 +4414,7 @@ export const saveJournalLineDimensions = defineServiceFn({
       z.looseObject({ dimensionId: z.string(), valueId: z.string() })
     )
   }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4458,7 +4459,7 @@ export const translateCompanyBalances = defineServiceFn({
       })
     )
   }),
-  permission: { "accounting.intercompany": "Edit" },
+  permission: Permissions.Accounting.Intercompany.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4495,7 +4496,7 @@ export const getIntercompanyTransactions = defineServiceFn({
     offset: z.number().int().default(0),
     status: z.string().nullable().optional()
   }),
-  permission: { "accounting.intercompany": "View" },
+  permission: Permissions.Accounting.Intercompany.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4541,7 +4542,7 @@ export const createIntercompanyTransaction = defineServiceFn({
       distinctIntercompanyAccounts.check,
       distinctIntercompanyAccounts.params
     ),
-  permission: { "accounting.intercompany": "Create" },
+  permission: Permissions.Accounting.Intercompany.Create,
   async run(ctx, input) {
     // The date is checked before any record is read: a bad year is the
     // caller's to fix whatever the companies and accounts are.
@@ -4589,7 +4590,7 @@ export const createIntercompanyTransaction = defineServiceFn({
  */
 export const runIntercompanyMatching = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.intercompany": "Edit" },
+  permission: Permissions.Accounting.Intercompany.Edit,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4616,7 +4617,7 @@ export const runIntercompanyMatching = defineServiceFn({
  */
 export const generateEliminations = defineServiceFn({
   input: z.looseObject({ regenerate: z.boolean().optional() }),
-  permission: { "accounting.intercompany": "Create" },
+  permission: Permissions.Accounting.Intercompany.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4643,7 +4644,7 @@ export const generateEliminations = defineServiceFn({
  */
 export const getExchangeRateHistory = defineServiceFn({
   input: z.looseObject({ currencyCode: z.string() }),
-  permission: { "accounting.exchangeRates": "View" },
+  permission: Permissions.Accounting.ExchangeRates.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4674,7 +4675,7 @@ export const getJournalEntries = defineServiceFn({
     search: z.string().nullable().optional(),
     status: z.string().nullable().optional()
   }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: Permissions.Accounting.JournalEntries.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4696,7 +4697,7 @@ export const getJournalEntries = defineServiceFn({
  */
 export const getJournalEntry = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.journalEntries": "View" },
+  permission: Permissions.Accounting.JournalEntries.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4719,7 +4720,7 @@ export const getJournalEntry = defineServiceFn({
  */
 export const deleteJournalEntry = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.journalEntries": "Full" },
+  permission: Permissions.Accounting.JournalEntries.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4744,7 +4745,7 @@ export const deleteJournalEntry = defineServiceFn({
  */
 export const postJournalEntry = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4779,7 +4780,7 @@ export const reverseJournalEntry = defineServiceFn({
   // The reversal writes as the system, so this gate stands in for the RLS it
   // skips: inserting the journal and its lines (create) and marking the
   // original Reversed (update). Edit is the lowest level that holds both.
-  permission: { "accounting.journalEntries": "Edit" },
+  permission: Permissions.Accounting.JournalEntries.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4808,7 +4809,7 @@ export const getFixedAssetClasses = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.assetClasses": "View" },
+  permission: Permissions.Accounting.AssetClasses.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4828,7 +4829,7 @@ export const getFixedAssetClasses = defineServiceFn({
  */
 export const getFixedAssetClass = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assetClasses": "View" },
+  permission: Permissions.Accounting.AssetClasses.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4844,7 +4845,7 @@ export const getFixedAssetClass = defineServiceFn({
  */
 export const getFixedAssetClassesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "accounting.assetClasses": "View" },
+  permission: Permissions.Accounting.AssetClasses.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4867,7 +4868,7 @@ export const getFixedAssetClassesList = defineServiceFn({
  */
 export const createFixedAssetClass = defineServiceFn({
   input: fixedAssetClassValidator.omit({ id: true }),
-  permission: { "accounting.assetClasses": "Create" },
+  permission: Permissions.Accounting.AssetClasses.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4889,7 +4890,7 @@ export const createFixedAssetClass = defineServiceFn({
  */
 export const updateFixedAssetClass = defineServiceFn({
   input: fixedAssetClassValidator.partial().extend({ id: z.string() }),
-  permission: { "accounting.assetClasses": "Edit" },
+  permission: Permissions.Accounting.AssetClasses.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4911,7 +4912,7 @@ export const updateFixedAssetClass = defineServiceFn({
  */
 export const deleteFixedAssetClass = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assetClasses": "Full" },
+  permission: Permissions.Accounting.AssetClasses.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4947,7 +4948,7 @@ export const getFixedAssets = defineServiceFn({
       .nullable()
       .optional()
   }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4967,7 +4968,7 @@ export const getFixedAssets = defineServiceFn({
  */
 export const getFixedAsset = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5014,7 +5015,7 @@ export const insertFixedAsset = defineServiceFn({
     macrsConvention: z.string().nullable().optional(),
     bonusDepreciationPercent: z.number().nullable().optional()
   }),
-  permission: { "accounting.assets": "Create" },
+  permission: Permissions.Accounting.Assets.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5063,7 +5064,7 @@ export const updateFixedAsset = defineServiceFn({
     macrsConvention: z.enum(["Half-Year", "Mid-Quarter"]).nullable().optional(),
     bonusDepreciationPercent: z.number().nullable().optional()
   }),
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5086,7 +5087,7 @@ export const updateFixedAsset = defineServiceFn({
  */
 export const deleteFixedAsset = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.assets": "Full" },
+  permission: Permissions.Accounting.Assets.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5106,7 +5107,7 @@ export const deleteFixedAsset = defineServiceFn({
  */
 export const deleteDepreciationRun = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.depreciation": "Full" },
+  permission: Permissions.Accounting.Depreciation.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5133,7 +5134,7 @@ export const getDepreciationRuns = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "accounting.depreciation": "View" },
+  permission: Permissions.Accounting.Depreciation.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5153,7 +5154,7 @@ export const getDepreciationRuns = defineServiceFn({
  */
 export const getDepreciationRun = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "accounting.depreciation": "View" },
+  permission: Permissions.Accounting.Depreciation.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5174,7 +5175,7 @@ export const getDepreciationRun = defineServiceFn({
  */
 export const getDepreciationRunLines = defineServiceFn({
   input: z.looseObject({ depreciationRunId: z.string() }),
-  permission: { "accounting.depreciation": "View" },
+  permission: Permissions.Accounting.Depreciation.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5247,9 +5248,9 @@ export const getPeriodRunRelatedItems = defineServiceFn({
   }),
   permission: {
     anyOf: [
-      { "accounting.depreciation": "View" },
-      { "accounting.revenueRecognition": "View" },
-      { "accounting.leases": "View" }
+      Permissions.Accounting.Depreciation.View,
+      Permissions.Accounting.RevenueRecognition.View,
+      Permissions.Accounting.Leases.View
     ] as const
   },
   async run(ctx, input) {
@@ -5283,7 +5284,7 @@ export const getPeriodRunRelatedItems = defineServiceFn({
  */
 export const getDeferredRevenueWaterfall = defineServiceFn({
   input: z.looseObject({ asOf: z.string() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5317,7 +5318,7 @@ export const getRentalUtilization = defineServiceFn({
     to: z.string(),
     fixedAssetClassId: z.string().nullable().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5344,7 +5345,7 @@ export const getRentalUtilization = defineServiceFn({
  */
 export const getLeaseNetInvestment = defineServiceFn({
   input: z.looseObject({ asOf: z.string() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5376,7 +5377,7 @@ export const getLeaseLiabilities = defineServiceFn({
     from: z.string().optional(),
     to: z.string().optional()
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5398,7 +5399,7 @@ export const getLeaseLiabilities = defineServiceFn({
  */
 export const getAssetDepreciationHistory = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5422,7 +5423,7 @@ export const getAssetDepreciationHistory = defineServiceFn({
  */
 export const getFixedAssetDisposal = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5455,7 +5456,7 @@ export const getFleetAssets = defineServiceFn({
     search: z.string().nullable().optional(),
     fleetStatus: z.string().nullable().optional()
   }),
-  permission: { "accounting.fleet": "View" },
+  permission: Permissions.Accounting.Fleet.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5477,7 +5478,7 @@ export const getFleetAssets = defineServiceFn({
  */
 export const getFixedAssetTransfers = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5499,7 +5500,7 @@ export const getFixedAssetTransfers = defineServiceFn({
  */
 export const getFixedAssetCipCosts = defineServiceFn({
   input: z.looseObject({ fixedAssetId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5526,7 +5527,7 @@ export const getFixedAssetCipCosts = defineServiceFn({
  */
 export const getWorkCenterCapitalCost = defineServiceFn({
   input: z.looseObject({ workCenterId: z.string() }),
-  permission: { "accounting.assets": "View" },
+  permission: Permissions.Accounting.Assets.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5550,7 +5551,7 @@ export const getWorkCenterCapitalCost = defineServiceFn({
  */
 export const invokeAssetTransfer = defineServiceFn({
   input: service.postAssetTransferInput,
-  permission: { "accounting.assets": "Edit" },
+  permission: Permissions.Accounting.Assets.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5587,7 +5588,7 @@ export const getAccountingSyncTieOut = defineServiceFn({
       .nullable()
       .optional()
   }),
-  permission: { "accounting.syncTieOut": "View" },
+  permission: Permissions.Accounting.SyncTieOut.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5618,8 +5619,8 @@ export const getAccountingSyncTieOutCell = defineServiceFn({
   input: z.looseObject({ cellId: z.string() }),
   // The cell lists journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
-    "accounting.syncTieOut": "View",
-    "accounting.journalEntries": "View"
+    ...Permissions.Accounting.SyncTieOut.View,
+    ...Permissions.Accounting.JournalEntries.View
   },
   async run(ctx, input) {
     return unwrap(
@@ -5674,7 +5675,7 @@ const taxRegistrationWithFields = taxRegistrationInput.safeExtend({
  */
 export const getTaxCodes = defineServiceFn({
   input: taxPagedInput,
-  permission: { "accounting.taxCodes": "View" },
+  permission: Permissions.Accounting.TaxCodes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5717,7 +5718,7 @@ export const getTaxCodesList = defineServiceFn({
  */
 export const getTaxCode = defineServiceFn({
   input: z.object({ taxCodeId: z.string() }),
-  permission: { "accounting.taxCodes": "View" },
+  permission: Permissions.Accounting.TaxCodes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5737,7 +5738,7 @@ export const getTaxCode = defineServiceFn({
  */
 export const createTaxCode = defineServiceFn({
   input: taxCodeInput,
-  permission: { "accounting.taxCodes": "Create" },
+  permission: Permissions.Accounting.TaxCodes.Create,
   async run(ctx, { components, customFields, ...taxCode }) {
     const result = await service.upsertTaxCode(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -5770,7 +5771,7 @@ export const createTaxCode = defineServiceFn({
  */
 export const updateTaxCode = defineServiceFn({
   input: taxCodeInput.safeExtend({ id: z.string() }),
-  permission: { "accounting.taxCodes": "Edit" },
+  permission: Permissions.Accounting.TaxCodes.Edit,
   async run(ctx, { components, customFields, ...taxCode }) {
     const result = await service.upsertTaxCode(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -5803,7 +5804,7 @@ export const updateTaxCode = defineServiceFn({
  */
 export const deleteTaxCode = defineServiceFn({
   input: z.object({ taxCodeId: z.string() }),
-  permission: { "accounting.taxCodes": "Full" },
+  permission: Permissions.Accounting.TaxCodes.Full,
   async run(ctx, input) {
     const result = await service.deleteTaxCode(
       ctx.asCaller.supabase,
@@ -5892,7 +5893,7 @@ export const resolveLineTaxes = defineServiceFn({
  */
 export const getTaxAuthorities = defineServiceFn({
   input: taxPagedInput,
-  permission: { "accounting.taxAuthorities": "View" },
+  permission: Permissions.Accounting.TaxAuthorities.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5928,7 +5929,7 @@ export const getTaxAuthoritiesList = defineServiceFn({
  */
 export const getTaxAuthority = defineServiceFn({
   input: z.object({ taxAuthorityId: z.string() }),
-  permission: { "accounting.taxAuthorities": "View" },
+  permission: Permissions.Accounting.TaxAuthorities.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5947,7 +5948,7 @@ export const getTaxAuthority = defineServiceFn({
  */
 export const createTaxAuthority = defineServiceFn({
   input: taxAuthorityInput,
-  permission: { "accounting.taxAuthorities": "Create" },
+  permission: Permissions.Accounting.TaxAuthorities.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5970,7 +5971,7 @@ export const createTaxAuthority = defineServiceFn({
  */
 export const updateTaxAuthority = defineServiceFn({
   input: taxAuthorityInput.safeExtend({ id: z.string() }),
-  permission: { "accounting.taxAuthorities": "Edit" },
+  permission: Permissions.Accounting.TaxAuthorities.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5993,7 +5994,7 @@ export const updateTaxAuthority = defineServiceFn({
  */
 export const deleteTaxAuthority = defineServiceFn({
   input: z.object({ taxAuthorityId: z.string() }),
-  permission: { "accounting.taxAuthorities": "Full" },
+  permission: Permissions.Accounting.TaxAuthorities.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6016,7 +6017,7 @@ export const deleteTaxAuthority = defineServiceFn({
  */
 export const getTaxRegistrations = defineServiceFn({
   input: taxPagedInput,
-  permission: { "accounting.taxRegistrations": "View" },
+  permission: Permissions.Accounting.TaxRegistrations.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6036,7 +6037,7 @@ export const getTaxRegistrations = defineServiceFn({
  */
 export const getTaxRegistration = defineServiceFn({
   input: z.object({ taxRegistrationId: z.string() }),
-  permission: { "accounting.taxRegistrations": "View" },
+  permission: Permissions.Accounting.TaxRegistrations.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6055,7 +6056,7 @@ export const getTaxRegistration = defineServiceFn({
  */
 export const createTaxRegistration = defineServiceFn({
   input: taxRegistrationWithFields,
-  permission: { "accounting.taxRegistrations": "Create" },
+  permission: Permissions.Accounting.TaxRegistrations.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6078,7 +6079,7 @@ export const createTaxRegistration = defineServiceFn({
  */
 export const updateTaxRegistration = defineServiceFn({
   input: taxRegistrationWithFields.safeExtend({ id: z.string() }),
-  permission: { "accounting.taxRegistrations": "Edit" },
+  permission: Permissions.Accounting.TaxRegistrations.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6100,7 +6101,7 @@ export const updateTaxRegistration = defineServiceFn({
  */
 export const deleteTaxRegistration = defineServiceFn({
   input: z.object({ taxRegistrationId: z.string() }),
-  permission: { "accounting.taxRegistrations": "Full" },
+  permission: Permissions.Accounting.TaxRegistrations.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6131,7 +6132,7 @@ export const getTaxLiability = defineServiceFn({
     endDate: z.string(),
     taxAuthorityId: z.string().nullish()
   }),
-  permission: { "accounting.taxLiability": "View" },
+  permission: Permissions.Accounting.TaxLiability.View,
   async run(ctx, input) {
     return service.getTaxLiability(ctx.asSystem.pg, ctx.company.id, input);
   }
@@ -6156,7 +6157,7 @@ export const getTaxLiability = defineServiceFn({
  */
 export const getSalesDetail = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6187,7 +6188,7 @@ export const getSalesDetail = defineServiceFn({
  */
 export const getSalesDetailSummary = defineServiceFn({
   input: reportPeriodInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, ...query }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6212,7 +6213,7 @@ export const getSalesDetailSummary = defineServiceFn({
  */
 export const getSalesDetailReport = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6255,7 +6256,7 @@ export const getSalesDetailReport = defineServiceFn({
  */
 export const getProductionReport = defineServiceFn({
   input: z.object({ startDate: z.iso.date(), endDate: z.iso.date() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6283,7 +6284,7 @@ export const getProductionReport = defineServiceFn({
  */
 export const getProductionReportJobs = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6312,7 +6313,7 @@ export const getProductionReportJobs = defineServiceFn({
  */
 export const getProductionReportItems = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6344,15 +6345,15 @@ export const getProductionReportLines = defineServiceFn({
   input: reportRowsInput,
   // The rows are journal lines: journalLinesReadGate, written out for the manifest.
   permission: {
-    "accounting.reporting": "View",
-    "accounting.journalEntries": "View"
+    ...Permissions.Accounting.Reporting.View,
+    ...Permissions.Accounting.JournalEntries.View
   },
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
     const { rows } = await service.loadProductionReportLines(
       ctx.asSystem.pg,
       { companyId: ctx.company.id, startDate, endDate },
       query,
-      ctx.can({ "people.employees": "View" })
+      ctx.can(Permissions.People.Employees.View)
     );
     return reportPage(rows, { limit, offset });
   }
@@ -6376,7 +6377,7 @@ export const getProductionReportLines = defineServiceFn({
  */
 export const getProductionReportExceptions = defineServiceFn({
   input: reportRowsInput,
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { startDate, endDate, limit, offset, ...query }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6399,7 +6400,7 @@ export const getProductionReportTab = defineServiceFn({
   input: reportRowsInput.extend({
     tab: z.enum(["jobs", "items", "lines", "exceptions"])
   }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, { tab, startDate, endDate, limit, offset, ...query }) {
     const refused = ctx.lacks(reportingViewGate);
     if (refused) return refused;
@@ -6450,7 +6451,7 @@ export const getProductionReportTab = defineServiceFn({
           db,
           args,
           query,
-          ctx.can({ "people.employees": "View" })
+          ctx.can(Permissions.People.Employees.View)
         );
         return {
           tab,

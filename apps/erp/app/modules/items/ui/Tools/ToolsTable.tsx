@@ -28,6 +28,7 @@ import {
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 
+import { Permissions } from "@carbon/database/access";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -650,7 +651,7 @@ const ToolsTable = memo((props: ToolsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "parts.tools": "Full" })}
+            disabled={!permissions.has(Permissions.Parts.Tools.Full)}
             onClick={() => {
               setSelectedItem(row);
               deleteItemModal.onOpen();
@@ -701,9 +702,9 @@ const ToolsTable = memo((props: ToolsTableProps) => {
           }
         ]}
         primaryAction={
-          permissions.has({ "parts.tools": "Create" }) && (
+          permissions.has(Permissions.Parts.Tools.Create) && (
             <div className="flex items-center gap-2">
-              {permissions.has({ "parts.itemGroups": "View" }) && (
+              {permissions.has(Permissions.Parts.ItemGroups.View) && (
                 <Button
                   variant="secondary"
                   leftIcon={<LuGroup />}

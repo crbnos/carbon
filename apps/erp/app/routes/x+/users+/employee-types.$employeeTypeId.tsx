@@ -6,7 +6,12 @@ import { respond } from "@carbon/api/carbon.server";
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
-import { actionsGained, isAdminType, moduleId } from "@carbon/database/access";
+import {
+  actionsGained,
+  isAdminType,
+  moduleId,
+  Permissions
+} from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
@@ -21,9 +26,10 @@ import { path } from "~/utils/path";
 const logger = getLogger("erp", "users");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId, api } = await authorize(request, {
-    "users.employeeTypes": "View"
-  });
+  const { companyId, api } = await authorize(
+    request,
+    Permissions.Users.EmployeeTypes.View
+  );
 
   await requireFeature({
     request,

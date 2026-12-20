@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Result } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { RoundingMode, round } from "@carbon/database/precision";
 import { useRuleViolations } from "@carbon/ee/rules";
 import {
@@ -1085,7 +1086,9 @@ function UnnumberedStock({
           ) : (
             <Button
               size="sm"
-              isDisabled={!permissions.has({ "inventory.quantities": "Edit" })}
+              isDisabled={
+                !permissions.has(Permissions.Inventory.Quantities.Edit)
+              }
               onClick={() => {
                 setOpen(false);
                 onAssignBatch();

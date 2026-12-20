@@ -7,6 +7,7 @@ import { RecordOutlet } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
 import type { LoaderFunctionArgs } from "react-router";
 
+import { Permissions } from "@carbon/database/access";
 import type { Handle } from "~/utils/handle";
 import { moduleMeta } from "~/utils/meta";
 import { path } from "~/utils/path";
@@ -20,7 +21,7 @@ export const meta = moduleMeta("Inspection");
  * children gate themselves.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  await authorize(request, { "quality.inspections": "View" });
+  await authorize(request, Permissions.Quality.Inspections.View);
 
   return null;
 }

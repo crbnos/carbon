@@ -7,6 +7,7 @@
 
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { defaultReportRange } from "@carbon/utils/accounting";
 import { datetime } from "@carbon/utils/datetime";
 import {
@@ -27,9 +28,7 @@ export async function resolveCloseReportRequest<K extends CloseReportKey>(
 ) {
   const { api, client, companyId, userId, permissions } = await authorize(
     request,
-    {
-      "accounting.reporting": "View"
-    }
+    Permissions.Accounting.Reporting.View
   );
 
   const { searchParams } = new URL(request.url);

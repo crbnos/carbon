@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   ActionMenu,
@@ -43,7 +44,7 @@ import { ColorCell } from "./ColorCell";
 export function ProjectStatesGrid({ states }: { states: ProjectState[] }) {
   const { t } = useLingui();
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "settings.projects": "Edit" });
+  const canEdit = permissions.has(Permissions.Settings.Projects.Edit);
   const save = useCellSave();
   const action = path.to.projectsSettings;
   const fetcher = useAction<{ message?: string }>({

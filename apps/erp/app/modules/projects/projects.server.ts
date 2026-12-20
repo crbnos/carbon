@@ -9,6 +9,7 @@ import {
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { Constants, getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { Result } from "@carbon/database/postgrest";
 import { applyRate } from "@carbon/database/precision";
@@ -167,7 +168,7 @@ const logger = getLogger("erp", "projects");
  */
 export const getProject = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -191,7 +192,7 @@ export const getProject = defineServiceFn({
  */
 export const getProjectSwitcherOptions = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -235,7 +236,7 @@ export const getProjects = defineServiceFn({
       .optional(),
     ownerId: z.string().nullable().optional()
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -267,7 +268,7 @@ export const createProject = defineServiceFn({
     sourceProjectId: z.string().optional(),
     wbsTemplateKey: z.string().optional()
   }),
-  permission: { "projects.projects": "Create" },
+  permission: Permissions.Projects.Projects.Create,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const { id: _id, sourceProjectId, wbsTemplateKey, ...project } = input;
@@ -326,7 +327,7 @@ export const createProject = defineServiceFn({
  */
 export const updateProject = defineServiceFn({
   input: projectValidator.safeExtend({ id: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -459,7 +460,7 @@ export const updateProject = defineServiceFn({
  */
 export const updateProjectTemplate = defineServiceFn({
   input: z.object({ projectId: z.string(), isTemplate: z.boolean() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const result = await service.updateProjectTemplate(ctx.asCaller.supabase, {
       id: input.projectId,
@@ -496,7 +497,7 @@ export const updateProjectStatus = defineServiceFn({
     projectId: z.string(),
     status: z.enum(projectStatuses)
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { projectId, status }) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -565,7 +566,7 @@ export const updateProjectStatus = defineServiceFn({
  */
 export const deleteProject = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "Full" },
+  permission: Permissions.Projects.Projects.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -591,7 +592,7 @@ export const deleteProject = defineServiceFn({
  */
 export const stopProjectWork = defineServiceFn({
   input: stopWorkValidator,
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const stopped = await Result.tryPromise({
       try: () =>
@@ -634,7 +635,7 @@ export const stopProjectWork = defineServiceFn({
  */
 export const resumeProjectWork = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const result = await resumeWork(ctx.asCaller.supabase, {
       companyId: ctx.company.id,
@@ -665,7 +666,7 @@ export const resumeProjectWork = defineServiceFn({
  */
 export const updateProjectControlSettings = defineServiceFn({
   input: projectControlSettingsValidator,
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const saved = await Result.tryPromise({
       try: () =>
@@ -706,7 +707,7 @@ export const updateProjectControlSettings = defineServiceFn({
  */
 export const getProjectMembers = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -732,7 +733,7 @@ export const getProjectMembers = defineServiceFn({
  */
 export const addProjectMember = defineServiceFn({
   input: projectMemberValidator,
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -779,7 +780,7 @@ export const addProjectMember = defineServiceFn({
  */
 export const removeProjectMember = defineServiceFn({
   input: projectMemberValidator,
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const result = await service.removeProjectMember(ctx.asCaller.supabase, {
       projectId: input.projectId,
@@ -811,7 +812,7 @@ export const removeProjectMember = defineServiceFn({
  */
 export const getChargeNumbers = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -832,7 +833,7 @@ export const getChargeNumbers = defineServiceFn({
  */
 export const getProjectStates = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -852,7 +853,7 @@ export const getProjectStates = defineServiceFn({
  */
 export const upsertProjectState = defineServiceFn({
   input: projectStateValidator,
-  permission: { "settings.projects": "Edit" },
+  permission: Permissions.Settings.Projects.Edit,
   async run(ctx, { id, ...state }) {
     const result = id
       ? await service.upsertProjectState(ctx.asCaller.supabase, {
@@ -893,7 +894,7 @@ export const upsertProjectState = defineServiceFn({
  */
 export const deleteProjectState = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "settings.projects": "Edit" },
+  permission: Permissions.Settings.Projects.Edit,
   async run(ctx, input) {
     const result = await service.deleteProjectState(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -916,7 +917,7 @@ export const deleteProjectState = defineServiceFn({
  */
 export const setProjectStateDefault = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "settings.projects": "Edit" },
+  permission: Permissions.Settings.Projects.Edit,
   async run(ctx, input) {
     const result = await service.setProjectStateDefault(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -940,7 +941,7 @@ export const setProjectStateDefault = defineServiceFn({
  */
 export const getProjectLabels = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -960,7 +961,7 @@ export const getProjectLabels = defineServiceFn({
  */
 export const upsertProjectLabel = defineServiceFn({
   input: projectLabelValidator,
-  permission: { "settings.projects": "Edit" },
+  permission: Permissions.Settings.Projects.Edit,
   async run(ctx, { id, ...label }) {
     const result = id
       ? await service.upsertProjectLabel(ctx.asCaller.supabase, {
@@ -998,7 +999,7 @@ export const upsertProjectLabel = defineServiceFn({
  */
 export const deleteProjectLabel = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "settings.projects": "Edit" },
+  permission: Permissions.Settings.Projects.Edit,
   async run(ctx, input) {
     const result = await service.deleteProjectLabel(
       ctx.asCaller.supabase,
@@ -1024,7 +1025,7 @@ export const deleteProjectLabel = defineServiceFn({
  */
 export const getProjectMilestones = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1048,7 +1049,7 @@ export const getProjectMilestones = defineServiceFn({
  */
 export const upsertProjectMilestone = defineServiceFn({
   input: projectMilestoneValidator.safeExtend({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { id, projectId, ...milestone }) {
     const result = id
       ? await service.upsertProjectMilestone(ctx.asCaller.supabase, {
@@ -1085,7 +1086,7 @@ export const upsertProjectMilestone = defineServiceFn({
  */
 export const completeProjectMilestone = defineServiceFn({
   input: z.object({ id: z.string(), completed: z.boolean() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const result = await service.completeProjectMilestone(
@@ -1138,7 +1139,7 @@ export const completeProjectMilestone = defineServiceFn({
  */
 export const deleteProjectMilestone = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const result = await service.deleteProjectMilestone(
       ctx.asCaller.supabase,
@@ -1178,7 +1179,7 @@ export const getProjectLedger = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1201,7 +1202,7 @@ export const getProjectLedger = defineServiceFn({
  */
 export const getProjectElementCosts = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1225,7 +1226,7 @@ export const getProjectElementCosts = defineServiceFn({
  */
 export const getProjectOpenTimesheetEntries = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1249,7 +1250,7 @@ export const getProjectOpenTimesheetEntries = defineServiceFn({
  */
 export const getProjectCostSummary = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1274,7 +1275,7 @@ export const getProjectCostSummary = defineServiceFn({
  */
 export const getProjectBurdenSummary = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1298,7 +1299,7 @@ export const getProjectBurdenSummary = defineServiceFn({
  */
 export const getRdComponents = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1321,7 +1322,10 @@ export const getRdComponents = defineServiceFn({
  */
 export const getRdSection174AReport = defineServiceFn({
   input: z.object({ taxYear: z.number().int().optional() }),
-  permission: { "projects.reports": "View", "accounting.reporting": "View" },
+  permission: {
+    ...Permissions.Projects.Reports.View,
+    ...Permissions.Accounting.Reporting.View
+  },
   async run(ctx, { taxYear }) {
     const report = await service.getRdTaxReport(
       ctx.asSystem.pg,
@@ -1353,7 +1357,10 @@ export const getRdSection174AReport = defineServiceFn({
  */
 export const getRdForm6765GReport = defineServiceFn({
   input: z.object({ taxYear: z.number().int().optional() }),
-  permission: { "projects.reports": "View", "accounting.reporting": "View" },
+  permission: {
+    ...Permissions.Projects.Reports.View,
+    ...Permissions.Accounting.Reporting.View
+  },
   async run(ctx, { taxYear }) {
     const report = await service.getRdTaxReport(
       ctx.asSystem.pg,
@@ -1395,7 +1402,10 @@ export const getRdForm6765GReport = defineServiceFn({
  */
 export const getLaborDistributionPeriods = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.reports": "View", "people.employees": "View" },
+  permission: {
+    ...Permissions.Projects.Reports.View,
+    ...Permissions.People.Employees.View
+  },
   async run(ctx) {
     return service.getLaborDistributionPeriods(ctx.asSystem.pg, {
       companyId: ctx.company.id
@@ -1417,7 +1427,10 @@ export const getLaborDistributionPeriods = defineServiceFn({
  */
 export const getLaborDistribution = defineServiceFn({
   input: z.object({ periodId: z.string() }),
-  permission: { "projects.reports": "View", "people.employees": "View" },
+  permission: {
+    ...Permissions.Projects.Reports.View,
+    ...Permissions.People.Employees.View
+  },
   async run(ctx, { periodId }) {
     const rows = await service.getLaborDistributionRows(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -1442,7 +1455,7 @@ export const getLaborDistribution = defineServiceFn({
  */
 export const upsertProjectReportPin = defineServiceFn({
   input: z.object({ reportKey: z.string().min(1), pinned: z.boolean() }),
-  permission: { "projects.reports": "View" },
+  permission: Permissions.Projects.Reports.View,
   async run(ctx, input) {
     if (!isProjectReportKey(input.reportKey)) {
       return new NotFoundError({ message: "The report could not be found" });
@@ -1477,7 +1490,7 @@ export const upsertProjectReportPin = defineServiceFn({
  */
 export const getProjectBaselines = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1500,7 +1513,7 @@ export const getProjectBaselines = defineServiceFn({
  */
 export const getProjectBaseline = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1523,7 +1536,7 @@ export const getProjectBaseline = defineServiceFn({
  */
 export const createProjectBaseline = defineServiceFn({
   input: projectBaselineValidator.extend({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const baseline = await Result.tryPromise({
       try: () =>
@@ -1555,7 +1568,7 @@ export const createProjectBaseline = defineServiceFn({
  */
 export const getProjectChangeRequests = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1578,7 +1591,7 @@ export const getProjectChangeRequests = defineServiceFn({
  */
 export const getProjectChangeRequest = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1601,7 +1614,7 @@ export const getProjectChangeRequest = defineServiceFn({
  */
 export const createProjectChangeRequest = defineServiceFn({
   input: projectChangeRequestValidator.extend({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const project = await service.getProject(
@@ -1661,7 +1674,7 @@ export const updateProjectChangeRequestStatus = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const { projectId, changeRequestId, intent, notes } = input;
     const companyId = ctx.company.id;
@@ -1965,7 +1978,7 @@ export const createProjectChangeRequestComment = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string()
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     const changeRequest = await service.getProjectChangeRequest(
       ctx.asCaller.supabase,
@@ -2016,7 +2029,7 @@ export const resolveProjectChangeRequestComment = defineServiceFn({
     changeRequestId: z.string(),
     id: z.string().min(1, { message: "No comment" })
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const changeRequest = await service.getProjectChangeRequest(
       ctx.asCaller.supabase,
@@ -2060,7 +2073,7 @@ export const deleteProjectChangeRequestComment = defineServiceFn({
     changeRequestId: z.string(),
     id: z.string().min(1, { message: "No comment" })
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     const changeRequest = await service.getProjectChangeRequest(
       ctx.asCaller.supabase,
@@ -2109,7 +2122,7 @@ export const updateProjectChangeRequestView = defineServiceFn({
     targetId: z.string().min(1),
     viewed: z.boolean()
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     const result = await service.setProjectChangeRequestView(
       ctx.asCaller.supabase,
@@ -2144,7 +2157,7 @@ export const importProjectWbs = defineServiceFn({
     apply: z.boolean()
   }),
   // A row without an Element ID creates an element, as New element does.
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const client = ctx.asCaller.supabase;
@@ -2207,7 +2220,7 @@ export const importProjectWbs = defineServiceFn({
  */
 export const pinProjectWbsCodes = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const locked = await service.requireProjectPlanEditable(
@@ -2244,7 +2257,7 @@ export const renumberProjectWbsSubtree = defineServiceFn({
     projectId: z.string(),
     elementId: z.string().min(1, { message: "Choose an element" })
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const locked = await service.requireProjectPlanEditable(
@@ -2307,7 +2320,7 @@ export const getProjectElements = defineServiceFn({
     labelId: z.array(z.string()).nullish(),
     search: z.string().nullish()
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, { projectId, ...filters }) {
     return unwrap(
       ctx,
@@ -2332,7 +2345,7 @@ export const getProjectElements = defineServiceFn({
  */
 export const getProjectElementDescriptions = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2355,7 +2368,7 @@ export const getProjectElementDescriptions = defineServiceFn({
  */
 export const getProjectElement = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2388,7 +2401,7 @@ export const createProjectElement = defineServiceFn({
     projectId: z.string(),
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Create" },
+  permission: Permissions.Projects.Projects.Create,
   async run(ctx, input) {
     const { id: _id, projectId, changeRequestId, ...element } = input;
     // A locked plan takes plan-layer changes only through a change request.
@@ -2450,7 +2463,7 @@ export const updateProjectElementField = defineServiceFn({
     projectId: z.string(),
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const { ids, field, value, projectId } = input;
     const project = await service.requireOpenProject(ctx, projectId);
@@ -2542,7 +2555,7 @@ export const updateProjectElementBilling = defineServiceFn({
     ids: z.array(z.string().min(1)).min(1, { message: "Choose an element" }),
     isBilling: z.boolean()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const project = await service.requireOpenProject(ctx, input.projectId);
     if (isServiceError(project)) return project;
@@ -2580,7 +2593,7 @@ export const setProjectElementLabels = defineServiceFn({
     projectElementId: z.string(),
     labelIds: z.array(z.string())
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const project = await service.requireOpenProject(ctx, input.projectId);
     if (isServiceError(project)) return project;
@@ -2614,7 +2627,7 @@ export const moveProjectElement = defineServiceFn({
     order: sortOrderUpdates.default([]),
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const { projectId, elementId, order } = input;
     const parentId = input.parentId || null;
@@ -2701,7 +2714,7 @@ export const updateProjectElementOrder = defineServiceFn({
     updates: sortOrderUpdates,
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const { projectId, updates } = input;
     const changeRequestId = input.changeRequestId ?? null;
@@ -2757,7 +2770,7 @@ export const deleteProjectElement = defineServiceFn({
     elementId: z.string(),
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Full" },
+  permission: Permissions.Projects.Projects.Full,
   async run(ctx, input) {
     const { projectId, elementId } = input;
     const changeRequestId = input.changeRequestId ?? null;
@@ -2807,7 +2820,7 @@ export const deleteProjectElement = defineServiceFn({
  */
 export const updateProjectElementEarnedValue = defineServiceFn({
   input: elementEarnedValueValidator.safeExtend({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { projectId, ...fields }) {
     const project = await service.requireOpenProject(ctx, projectId);
     if (isServiceError(project)) return project;
@@ -2858,7 +2871,7 @@ export const updateProjectElementEarnedValue = defineServiceFn({
  */
 export const getProjectElementLinks = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2887,7 +2900,7 @@ export const upsertProjectElementLink = defineServiceFn({
     projectId: z.string(),
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const { projectId, changeRequestId: crId, ...link } = input;
     const changeRequestId = crId ?? null;
@@ -2939,7 +2952,7 @@ export const deleteProjectElementLink = defineServiceFn({
     id: z.string().min(1, { message: "No link selected" }),
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const { projectId, id } = input;
     const changeRequestId = input.changeRequestId ?? null;
@@ -2992,7 +3005,7 @@ export const clearSuspectLink = defineServiceFn({
     projectId: z.string(),
     id: z.string().min(1, { message: "No link selected" })
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const project = await service.requireOpenProject(ctx, input.projectId);
     if (isServiceError(project)) return project;
@@ -3024,7 +3037,7 @@ export const saveParameterFormula = defineServiceFn({
     formula: z.string(),
     changeRequestId: changeRequestIdField
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const { projectId } = input;
     const changeRequestId = input.changeRequestId ?? null;
@@ -3069,7 +3082,7 @@ export const saveParameterFormula = defineServiceFn({
  */
 export const getProjectElementComments = defineServiceFn({
   input: z.object({ projectElementId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3092,7 +3105,7 @@ export const getProjectElementComments = defineServiceFn({
  */
 export const insertProjectElementComment = defineServiceFn({
   input: projectElementCommentValidator,
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3117,7 +3130,7 @@ export const deleteProjectElementComment = defineServiceFn({
   input: z.object({
     id: z.string().min(1, { message: "No comment was given" })
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3145,7 +3158,7 @@ export const deleteProjectElementComment = defineServiceFn({
  */
 export const getProjectElementPlanLines = defineServiceFn({
   input: z.object({ projectElementId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3174,7 +3187,7 @@ export const upsertProjectElementMaterial = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string().nullish()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { projectId, changeRequestId, id, ...line }) {
     const refusal = await service.planLineWriteRefusal(ctx, {
       projectId,
@@ -3236,7 +3249,7 @@ export const deleteProjectElementMaterial = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string().nullish()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { id, projectId, changeRequestId }) {
     const refusal = await service.planLineWriteRefusal(ctx, {
       projectId,
@@ -3289,7 +3302,7 @@ export const upsertProjectElementLabor = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string().nullish()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { projectId, changeRequestId, id, ...line }) {
     const refusal = await service.planLineWriteRefusal(ctx, {
       projectId,
@@ -3351,7 +3364,7 @@ export const deleteProjectElementLabor = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string().nullish()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { id, projectId, changeRequestId }) {
     const refusal = await service.planLineWriteRefusal(ctx, {
       projectId,
@@ -3404,7 +3417,7 @@ export const upsertProjectElementCost = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string().nullish()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { projectId, changeRequestId, id, ...line }) {
     const refusal = await service.planLineWriteRefusal(ctx, {
       projectId,
@@ -3466,7 +3479,7 @@ export const deleteProjectElementCost = defineServiceFn({
     projectId: z.string(),
     changeRequestId: z.string().nullish()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { id, projectId, changeRequestId }) {
     const refusal = await service.planLineWriteRefusal(ctx, {
       projectId,
@@ -3520,7 +3533,7 @@ export const deleteProjectElementCost = defineServiceFn({
  */
 export const getProjectItemValues = defineServiceFn({
   input: z.object({ itemIds: z.array(z.string()) }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     const values = unwrap(
       ctx,
@@ -3547,7 +3560,7 @@ export const getProjectItemValues = defineServiceFn({
  */
 export const getElementHistoryByItem = defineServiceFn({
   input: z.object({ itemId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3580,7 +3593,7 @@ export const getItemNumericCustomFields = defineServiceFn({
       "Fixture"
     ])
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3607,7 +3620,7 @@ export const getItemNumericCustomFields = defineServiceFn({
  */
 export const buildElementsFromPart = defineServiceFn({
   input: buildFromPartValidator.safeExtend({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { projectId, ...data }) {
     const built = await Result.tryPromise({
       try: () =>
@@ -3657,7 +3670,10 @@ export const createJobFromMaterial = defineServiceFn({
     projectId: z.string(),
     projectElementId: z.string()
   }),
-  permission: { "production.jobs": "Create", "projects.projects": "View" },
+  permission: {
+    ...Permissions.Production.Jobs.Create,
+    ...Permissions.Projects.Projects.View
+  },
   async run(
     ctx,
     { projectId, projectElementId, materialId, quantity, dueDate, locationId }
@@ -3755,7 +3771,10 @@ export const createProjectElementJob = defineServiceFn({
     projectId: z.string(),
     projectElementId: z.string()
   }),
-  permission: { "production.jobs": "Create", "projects.projects": "View" },
+  permission: {
+    ...Permissions.Production.Jobs.Create,
+    ...Permissions.Projects.Projects.View
+  },
   async run(
     ctx,
     { projectId, projectElementId, itemId, quantity, dueDate, locationId }
@@ -3827,8 +3846,8 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
     projectElementId: z.string()
   }),
   permission: {
-    "purchasing.purchaseOrders": "Create",
-    "projects.projects": "View"
+    ...Permissions.Purchasing.PurchaseOrders.Create,
+    ...Permissions.Projects.Projects.View
   },
   async run(
     ctx,
@@ -4024,8 +4043,8 @@ export const createPurchaseOrderLineFromMaterial = defineServiceFn({
 export const createProjectPurchaseOrderLine = defineServiceFn({
   input: createProjectPurchaseOrderLineInput,
   permission: {
-    "purchasing.purchaseOrders": "Create",
-    "projects.projects": "View"
+    ...Permissions.Purchasing.PurchaseOrders.Create,
+    ...Permissions.Projects.Projects.View
   },
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -4181,7 +4200,7 @@ export const getProjectPegs = defineServiceFn({
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, { projectId, asOf }) {
     const companyId = ctx.company.id;
     return unwrap(
@@ -4220,7 +4239,7 @@ export const createManualPeg = defineServiceFn({
     quantity: z.number().positive(),
     manualReason: z.string().trim().min(1)
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const pegged = await Result.tryPromise({
       try: () =>
@@ -4270,7 +4289,10 @@ export const createManualPeg = defineServiceFn({
  */
 export const placeProjectAssetsInService = defineServiceFn({
   input: placeInServiceValidator.extend({ projectId: z.string() }),
-  permission: { "projects.projects": "Edit", "accounting.assets": "Create" },
+  permission: {
+    ...Permissions.Projects.Projects.Edit,
+    ...Permissions.Accounting.Assets.Create
+  },
   async run(ctx, { projectId, fixedAssetIds, toClassId, inServiceDate }) {
     const companyId = ctx.company.id;
     const db = ctx.asSystem.pg;
@@ -4371,7 +4393,7 @@ export const getLaborCategories = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "projects.laborCategories": "View" },
+  permission: Permissions.Projects.LaborCategories.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4394,7 +4416,7 @@ export const getLaborCategories = defineServiceFn({
  */
 export const getLaborCategory = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "projects.laborCategories": "View" },
+  permission: Permissions.Projects.LaborCategories.View,
   async run(ctx, { id }) {
     return unwrap(
       ctx,
@@ -4410,7 +4432,7 @@ export const getLaborCategory = defineServiceFn({
  */
 export const getLaborCategoriesList = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.laborCategories": "View" },
+  permission: Permissions.Projects.LaborCategories.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -4471,7 +4493,7 @@ export const upsertLaborCategory = defineServiceFn({
  */
 export const getLaborCategoryRates = defineServiceFn({
   input: z.object({ laborCategoryId: z.string().min(1) }),
-  permission: { "projects.laborCategories": "View" },
+  permission: Permissions.Projects.LaborCategories.View,
   async run(ctx, { laborCategoryId }) {
     return unwrap(
       ctx,
@@ -4496,7 +4518,7 @@ export const getLaborCategoryRates = defineServiceFn({
  */
 export const upsertLaborCategoryRate = defineServiceFn({
   input: laborCategoryRateValidator,
-  permission: { "projects.laborCategories": "Edit" },
+  permission: Permissions.Projects.LaborCategories.Edit,
   async run(ctx, { id, ...rate }) {
     const result = id
       ? await service.upsertLaborCategoryRate(ctx.asCaller.supabase, {
@@ -4537,7 +4559,7 @@ export const getTimesheetWeek = defineServiceFn({
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4567,7 +4589,7 @@ export const getTimesheetApprovalView = defineServiceFn({
     employeeId: z.string().min(1),
     weekOffset: z.number().int()
   }),
-  permission: { "projects.approvals": "Edit" },
+  permission: Permissions.Projects.Approvals.Edit,
   async run(ctx, input) {
     return service.getTimesheetApprovalView(
       ctx.asCaller.supabase,
@@ -4608,14 +4630,17 @@ export const saveTimesheetEntry = defineServiceFn({
   // on Approvals, checked in the body.
   permission: "employee",
   async run(ctx, input) {
-    const refusedKey = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
+    const refusedKey = refuseKeyWithout(
+      ctx,
+      Permissions.Projects.Projects.Edit
+    );
     if (refusedKey) return refusedKey;
 
     const employeeId = input.employeeId ?? ctx.auditUserId;
     // Changing a colleague's time is an Approvals action, as RLS on
     // `timesheetEntry` has it; the posting writes as the system.
     if (employeeId !== ctx.auditUserId) {
-      const lacking = ctx.lacks({ "projects.approvals": "Edit" });
+      const lacking = ctx.lacks(Permissions.Projects.Approvals.Edit);
       if (lacking) return lacking;
     }
 
@@ -4658,7 +4683,10 @@ export const logTimesheetEntry = defineServiceFn({
   input: logTimeValidator,
   permission: "employee",
   async run(ctx, input) {
-    const refusedKey = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
+    const refusedKey = refuseKeyWithout(
+      ctx,
+      Permissions.Projects.Projects.Edit
+    );
     if (refusedKey) return refusedKey;
 
     const settings = await getCompanySettings(
@@ -4816,7 +4844,7 @@ export const postTimesheet = defineServiceFn({
  */
 export const approveTimesheetEntries = defineServiceFn({
   input: z.object({ ids: z.array(z.string().min(1)).min(1) }),
-  permission: { "projects.approvals": "Edit" },
+  permission: Permissions.Projects.Approvals.Edit,
   async run(ctx, { ids }) {
     const refusal = await service.timesheetApprovalRefusal(
       ctx.asCaller.supabase,
@@ -4880,7 +4908,7 @@ export const rejectTimesheetEntries = defineServiceFn({
     ids: z.array(z.string().min(1)).min(1),
     note: z.string()
   }),
-  permission: { "projects.approvals": "Edit" },
+  permission: Permissions.Projects.Approvals.Edit,
   async run(ctx, input) {
     const note = input.note.trim();
     if (!note) {
@@ -4926,7 +4954,10 @@ export const createTimesheetCorrection = defineServiceFn({
   input: timesheetCorrectionValidator,
   permission: "employee",
   async run(ctx, input) {
-    const refusedKey = refuseKeyWithout(ctx, { "projects.projects": "Edit" });
+    const refusedKey = refuseKeyWithout(
+      ctx,
+      Permissions.Projects.Projects.Edit
+    );
     if (refusedKey) return refusedKey;
 
     // The correction runs over Kysely (no RLS), so the entry must be the
@@ -5053,7 +5084,7 @@ export const acceptTimesheetReview = defineServiceFn({
  */
 export const getTimesheetRevisions = defineServiceFn({
   input: z.object({ timesheetEntryId: z.string().min(1) }),
-  permission: { "projects.approvals": "View" },
+  permission: Permissions.Projects.Approvals.View,
   async run(ctx, { timesheetEntryId }) {
     return unwrap(
       ctx,
@@ -5076,7 +5107,7 @@ export const getTimesheetRevisions = defineServiceFn({
  */
 export const getPendingReviewEntries = defineServiceFn({
   input: z.object({ employeeId: z.string().min(1).optional() }),
-  permission: { "projects.approvals": "View" },
+  permission: Permissions.Projects.Approvals.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5098,7 +5129,7 @@ export const getPendingReviewEntries = defineServiceFn({
  */
 export const getTimesheetApprovalCount = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.approvals": "View" },
+  permission: Permissions.Projects.Approvals.View,
   async run(ctx) {
     const result = await service.getTimesheetApprovalCount(
       ctx.asCaller.supabase,
@@ -5125,7 +5156,7 @@ export const getTimesheetApprovalCount = defineServiceFn({
  */
 export const getTimesheetApprovals = defineServiceFn({
   input: z.object({ ownerId: z.string().min(1).nullable().optional() }),
-  permission: { "projects.approvals": "View" },
+  permission: Permissions.Projects.Approvals.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5223,7 +5254,10 @@ export const updateTimesheetRequired = defineServiceFn({
     employeeId: z.string().min(1),
     timesheetRequired: z.boolean()
   }),
-  permission: { "projects.reports": "View", "people.employees": "Edit" },
+  permission: {
+    ...Permissions.Projects.Reports.View,
+    ...Permissions.People.Employees.Edit
+  },
   async run(ctx, { employeeId, timesheetRequired }) {
     const saved = await Result.tryPromise({
       try: () =>
@@ -5273,7 +5307,7 @@ export const updateTimesheetRequired = defineServiceFn({
  */
 export const createProjectExpense = defineServiceFn({
   input: projectExpenseValidator,
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const budget = await service.checkProjectBudget(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -5362,7 +5396,7 @@ export const postProjectIssue = defineServiceFn({
  */
 export const getProjectBillingElements = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, { projectId }) {
     return unwrap(
       ctx,
@@ -5498,7 +5532,7 @@ export const getPlanningGroups = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "projects.planningGroups": "View" },
+  permission: Permissions.Projects.PlanningGroups.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5518,7 +5552,7 @@ export const getPlanningGroups = defineServiceFn({
  */
 export const getPlanningGroup = defineServiceFn({
   input: z.object({ planningGroupId: z.string() }),
-  permission: { "projects.planningGroups": "View" },
+  permission: Permissions.Projects.PlanningGroups.View,
   async run(ctx, { planningGroupId }) {
     return unwrap(
       ctx,
@@ -5541,7 +5575,7 @@ export const getPlanningGroup = defineServiceFn({
  */
 export const getPlanningGroupsList = defineServiceFn({
   input: z.object({}),
-  permission: { "projects.planningGroups": "View" },
+  permission: Permissions.Projects.PlanningGroups.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -5560,7 +5594,7 @@ export const getPlanningGroupsList = defineServiceFn({
  */
 export const getPlanningGroupMembers = defineServiceFn({
   input: z.object({ planningGroupId: z.string() }),
-  permission: { "projects.planningGroups": "View" },
+  permission: Permissions.Projects.PlanningGroups.View,
   async run(ctx, { planningGroupId }) {
     return unwrap(
       ctx,
@@ -5658,7 +5692,7 @@ export const upsertPlanningGroup = defineServiceFn({
  */
 export const deletePlanningGroup = defineServiceFn({
   input: z.object({ planningGroupId: z.string() }),
-  permission: { "projects.planningGroups": "Full" },
+  permission: Permissions.Projects.PlanningGroups.Full,
   async run(ctx, { planningGroupId }) {
     const deleted = await service.deletePlanningGroup(
       ctx.asCaller.supabase,
@@ -5692,7 +5726,7 @@ export const getProjectStockTransfers = defineServiceFn({
     search: z.string().nullable().optional(),
     projectId: z.string().nullable().optional()
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5715,7 +5749,7 @@ export const getProjectStockTransfers = defineServiceFn({
  */
 export const getProjectStockTransfer = defineServiceFn({
   input: z.object({ projectStockTransferId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, { projectStockTransferId }) {
     return unwrap(
       ctx,
@@ -5738,7 +5772,7 @@ export const getProjectStockTransfer = defineServiceFn({
  */
 export const getProjectStockTransferLines = defineServiceFn({
   input: z.object({ projectStockTransferId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, { projectStockTransferId }) {
     return unwrap(
       ctx,
@@ -5766,7 +5800,7 @@ export const getProjectStockTransferLines = defineServiceFn({
  */
 export const upsertProjectStockTransfer = defineServiceFn({
   input: projectStockTransferValidator,
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const companyId = ctx.company.id;
@@ -5866,7 +5900,7 @@ export const upsertProjectStockTransferLine = defineServiceFn({
   input: projectStockTransferLineValidator.extend({
     projectStockTransferId: z.string()
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5889,7 +5923,7 @@ export const upsertProjectStockTransferLine = defineServiceFn({
  */
 export const deleteProjectStockTransferLine = defineServiceFn({
   input: z.object({ id: z.string(), projectStockTransferId: z.string() }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { id, projectStockTransferId }) {
     const deleted = await service.deleteProjectStockTransferLine(
       ctx.asCaller.supabase,
@@ -5939,7 +5973,7 @@ export const updateProjectStockTransferStatus = defineServiceFn({
     id: z.string(),
     action: z.enum(projectStockTransferActions)
   }),
-  permission: { "projects.projects": "Edit" },
+  permission: Permissions.Projects.Projects.Edit,
   async run(ctx, { id, action }) {
     if (action === "post") {
       return run(ctx, "post-project-stock-transfer", () =>
@@ -5978,7 +6012,7 @@ export const getProjectBorrows = defineServiceFn({
     locationId: z.string().nullable().optional(),
     dueBefore: z.string().nullable().optional()
   }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6002,7 +6036,7 @@ export const getProjectBorrows = defineServiceFn({
  */
 export const getProjectStockOnHand = defineServiceFn({
   input: z.object({ projectId: z.string() }),
-  permission: { "projects.projects": "View" },
+  permission: Permissions.Projects.Projects.View,
   async run(ctx, { projectId }) {
     return service.getProjectStockOnHand(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -6108,7 +6142,7 @@ export const upsertIndirectPool = defineServiceFn({
  */
 export const getIndirectPools = defineServiceFn({
   input: z.object({}),
-  permission: { "accounting.indirectPools": "View" },
+  permission: Permissions.Accounting.IndirectPools.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6130,7 +6164,7 @@ export const getIndirectPools = defineServiceFn({
  */
 export const getIndirectPool = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "accounting.indirectPools": "View" },
+  permission: Permissions.Accounting.IndirectPools.View,
   async run(ctx, { id }) {
     return unwrap(
       ctx,
@@ -6152,7 +6186,7 @@ export const getIndirectPool = defineServiceFn({
  */
 export const getIndirectRates = defineServiceFn({
   input: z.object({ fiscalYear: z.number().int() }),
-  permission: { "accounting.indirectRates": "View" },
+  permission: Permissions.Accounting.IndirectRates.View,
   async run(ctx, { fiscalYear }) {
     return unwrap(
       ctx,
@@ -6175,7 +6209,7 @@ export const getIndirectRates = defineServiceFn({
  */
 export const getIndirectRateRuns = defineServiceFn({
   input: z.object({}),
-  permission: { "accounting.indirectRates": "View" },
+  permission: Permissions.Accounting.IndirectRates.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -6196,7 +6230,7 @@ export const getIndirectRateRuns = defineServiceFn({
  */
 export const deleteIndirectPool = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "accounting.indirectPools": "Full" },
+  permission: Permissions.Accounting.IndirectPools.Full,
   async run(ctx, { id }) {
     // A delete that matches no row would answer success.
     const refused = await refuseUnlessOwned(ctx, "indirectPool", { id });
@@ -6245,7 +6279,7 @@ export const deleteIndirectPool = defineServiceFn({
  */
 export const upsertIndirectPoolAccount = defineServiceFn({
   input: indirectPoolAccountValidator,
-  permission: { "accounting.indirectPools": "Edit" },
+  permission: Permissions.Accounting.IndirectPools.Edit,
   async run(ctx, input) {
     const upserted = await Result.tryPromise({
       try: () =>
@@ -6289,7 +6323,7 @@ export const upsertIndirectPoolAccount = defineServiceFn({
  */
 export const deleteIndirectPoolAccount = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "accounting.indirectPools": "Edit" },
+  permission: Permissions.Accounting.IndirectPools.Edit,
   async run(ctx, { id }) {
     // A delete that matches no row would answer success.
     const refused = await refuseUnlessOwned(ctx, "indirectPoolAccount", { id });
@@ -6333,7 +6367,7 @@ export const deleteIndirectPoolAccount = defineServiceFn({
  */
 export const setIndirectRate = defineServiceFn({
   input: indirectRateEntryValidator,
-  permission: { "accounting.indirectRates": "Edit" },
+  permission: Permissions.Accounting.IndirectRates.Edit,
   async run(ctx, input) {
     const rated = await Result.tryPromise({
       try: () =>
@@ -6382,7 +6416,7 @@ export const runIndirectRatePeriod = defineServiceFn({
   input: z.object({
     accountingPeriodId: z.string().min(1, { message: "Choose a locked period" })
   }),
-  permission: { "accounting.indirectRates": "Edit" },
+  permission: Permissions.Accounting.IndirectRates.Edit,
   async run(ctx, { accountingPeriodId }) {
     const computed = await Result.tryPromise({
       try: () =>
@@ -6422,7 +6456,7 @@ export const runFinalTrueUp = defineServiceFn({
     fiscalYear: z.number().int({ message: "Choose a fiscal year" }),
     accountingPeriodId: z.string().min(1, { message: "Choose a locked period" })
   }),
-  permission: { "accounting.indirectRates": "Edit" },
+  permission: Permissions.Accounting.IndirectRates.Edit,
   async run(ctx, { fiscalYear, accountingPeriodId }) {
     const trueUp = await Result.tryPromise({
       try: () =>

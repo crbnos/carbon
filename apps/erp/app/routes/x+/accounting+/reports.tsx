@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import {
   Badge,
@@ -68,9 +69,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId, userId, api } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { companyId, userId, api } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const [pins, savedViews] = await Promise.all([
     api.accounting.getReportPins({}),
@@ -86,9 +88,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "accounting.reporting": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Accounting.Reporting.View
+  );
 
   const validation = await validator(reportPinValidator).validate(
     await request.formData()

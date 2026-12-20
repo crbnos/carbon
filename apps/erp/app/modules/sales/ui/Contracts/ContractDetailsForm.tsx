@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { suggestContractType } from "@carbon/database/contract-schedule";
 import {
   InputControlled,
@@ -360,8 +361,8 @@ const ContractDetailsForm = ({
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "sales.serviceContracts": "Edit" })
-                : !permissions.has({ "sales.serviceContracts": "Create" })
+                ? !permissions.has(Permissions.Sales.ServiceContracts.Edit)
+                : !permissions.has(Permissions.Sales.ServiceContracts.Create)
             }
           >
             <Trans>Next</Trans>

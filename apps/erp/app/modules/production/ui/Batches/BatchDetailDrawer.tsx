@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   BarProgress,
@@ -133,7 +134,7 @@ export function BatchDetailDrawer({
   const canRemoveOperations =
     isPreStart &&
     events.length === 0 &&
-    permissions.has({ "production.batches": "Edit" });
+    permissions.has(Permissions.Production.Batches.Edit);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [removeOpen, setRemoveOpen] = useState(false);
   useEffect(() => {

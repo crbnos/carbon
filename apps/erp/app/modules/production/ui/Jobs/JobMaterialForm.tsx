@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -264,7 +265,7 @@ const JobMaterialForm = ({
         <CardFooter>
           <Submit
             isDisabled={
-              isDisabled || !permissions.has({ "production.jobs": "Edit" })
+              isDisabled || !permissions.has(Permissions.Production.Jobs.Edit)
             }
           >
             Save

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Hidden,
   Number,
@@ -72,7 +73,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "settings.inventory": "View" });
+  const { api } = await authorize(request, Permissions.Settings.Inventory.View);
 
   const companySettings = await api.settings.getCompanySettings({});
   if (!companySettings.data)

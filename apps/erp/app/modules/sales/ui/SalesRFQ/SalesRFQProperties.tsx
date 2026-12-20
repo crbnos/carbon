@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, InputControlled, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -99,7 +100,7 @@ const SalesRFQProperties = () => {
       : routeData?.rfqSummary?.assignee;
   const permissions = usePermissions();
 
-  const canUpdate = permissions.has({ "sales.rfqs": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.Rfqs.Edit);
   const isLocked = isSalesRfqLocked(routeData?.rfqSummary?.status);
   const isDisabled = !canUpdate || isLocked;
 

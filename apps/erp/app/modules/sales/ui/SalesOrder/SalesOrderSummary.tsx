@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   getSalesOrderLinePartNumber,
   getSalesOrderLineTotal
@@ -169,7 +170,7 @@ const SalesOrderSummary = ({
   return (
     <>
       {jobsCardStatusMatches &&
-        permissions.has({ "production.jobs": "Create" }) &&
+        permissions.has(Permissions.Production.Jobs.Create) &&
         permissions.is("employee") &&
         linesRequireJobs && (
           <Card>

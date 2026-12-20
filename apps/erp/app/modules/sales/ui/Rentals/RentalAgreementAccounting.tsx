@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { INPUT_FORMAT, INPUT_STEP } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -63,7 +64,7 @@ const RentalAgreementAccounting = ({
   const { save } = useRentalTermSave(id);
   const isDisabled =
     rentalAgreement.status !== "Draft" ||
-    !permissions.has({ "sales.rentalAgreements": "Edit" });
+    !permissions.has(Permissions.Sales.RentalAgreements.Edit);
   const hasEndDate = !!rentalAgreement.endDate;
   const hasPurchaseOption = (rentalAgreement.purchaseOptionAmount ?? 0) > 0;
 

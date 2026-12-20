@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   MENU_ITEM_SHORTCUTS,
@@ -154,7 +155,7 @@ const TaxCodesTable = memo(({ data, count }: TaxCodesTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "accounting.taxCodes": "Edit" })}
+            disabled={!permissions.has(Permissions.Accounting.TaxCodes.Edit)}
             onClick={() => {
               navigate(`${path.to.taxCode(row.id)}?${params.toString()}`);
             }}
@@ -165,7 +166,8 @@ const TaxCodesTable = memo(({ data, count }: TaxCodesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             disabled={
-              !row.active || !permissions.has({ "accounting.taxCodes": "Full" })
+              !row.active ||
+              !permissions.has(Permissions.Accounting.TaxCodes.Full)
             }
             onClick={() => {
               navigate(`${path.to.deleteTaxCode(row.id)}?${params.toString()}`);
@@ -186,7 +188,7 @@ const TaxCodesTable = memo(({ data, count }: TaxCodesTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "accounting.taxCodes": "Create" }) && (
+        permissions.has(Permissions.Accounting.TaxCodes.Create) && (
           <New label={t`Tax Code`} to={`new?${params.toString()}`} />
         )
       }

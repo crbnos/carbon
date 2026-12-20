@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import type { ReactElement, ReactNode } from "react";
 import {
@@ -55,7 +56,7 @@ export function useCounterparty(party?: {
 
   if (party.customerId) {
     const customer = customers.find((c) => c.id === party.customerId);
-    if (!customer || !permissions.has({ "sales.customers": "View" }))
+    if (!customer || !permissions.has(Permissions.Sales.Customers.View))
       return null;
     return {
       to: path.to.customer(customer.id),
@@ -67,7 +68,7 @@ export function useCounterparty(party?: {
 
   if (party.supplierId) {
     const supplier = suppliers.find((s) => s.id === party.supplierId);
-    if (!supplier || !permissions.has({ "purchasing.suppliers": "View" }))
+    if (!supplier || !permissions.has(Permissions.Purchasing.Suppliers.View))
       return null;
     return {
       to: path.to.supplier(supplier.id),
@@ -79,7 +80,7 @@ export function useCounterparty(party?: {
 
   if (party.employeeId) {
     const person = people.find((p) => p.id === party.employeeId);
-    if (!person || !permissions.has({ "people.employees": "View" }))
+    if (!person || !permissions.has(Permissions.People.Employees.View))
       return null;
     return {
       to: path.to.person(person.id),
@@ -193,7 +194,7 @@ export function useSettlementRows(
 
   if (
     related.journal &&
-    permissions.has({ "accounting.journalEntries": "View" })
+    permissions.has(Permissions.Accounting.JournalEntries.View)
   ) {
     rows.push(
       <RelatedDocument

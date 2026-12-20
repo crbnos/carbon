@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -109,8 +110,8 @@ const ProjectForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const canSave = isEditing
-    ? permissions.has({ "projects.projects": "Edit" })
-    : permissions.has({ "projects.projects": "Create" });
+    ? permissions.has(Permissions.Projects.Projects.Edit)
+    : permissions.has(Permissions.Projects.Projects.Create);
 
   const [name, setName] = useState(initialValues.name ?? "");
   const [identifier, setIdentifier] = useState(initialValues.identifier ?? "");

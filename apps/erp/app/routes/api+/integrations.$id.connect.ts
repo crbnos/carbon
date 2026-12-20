@@ -6,6 +6,7 @@ import { getAppUrl } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { redirectExternal } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
@@ -37,7 +38,7 @@ function refused({
 }
 
 function authorizeConnect(request: Request) {
-  return authorize(request, { "settings.integrations": "Edit" });
+  return authorize(request, Permissions.Settings.Integrations.Edit);
 }
 
 async function connect(

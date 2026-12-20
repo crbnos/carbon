@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -210,7 +211,7 @@ const WorkflowsTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.rename}
-            disabled={!permissions.has({ "workflows.workflows": "Edit" })}
+            disabled={!permissions.has(Permissions.Workflows.Workflows.Edit)}
             onClick={() => {
               flushSync(() => setSelectedWorkflow(row));
               renameDisclosure.onOpen();
@@ -221,7 +222,7 @@ const WorkflowsTable = memo(
           </MenuItem>
           <MenuItem
             disabled={
-              !permissions.has({ "workflows.workflows": "Edit" }) ||
+              !permissions.has(Permissions.Workflows.Workflows.Edit) ||
               !row.publishedVersionId
             }
             onClick={() => {
@@ -235,7 +236,7 @@ const WorkflowsTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "workflows.workflows": "Full" })}
+            disabled={!permissions.has(Permissions.Workflows.Workflows.Full)}
             onClick={() => {
               flushSync(() => setSelectedWorkflow(row));
               deleteDisclosure.onOpen();
@@ -264,7 +265,7 @@ const WorkflowsTable = memo(
           columns={columns}
           count={count}
           primaryAction={
-            permissions.has({ "workflows.workflows": "Create" }) && (
+            permissions.has(Permissions.Workflows.Workflows.Create) && (
               <NewAction label={t`New Workflow`} onClick={newDisclosure.onOpen}>
                 <Button
                   leftIcon={<LuCirclePlus />}

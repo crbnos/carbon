@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   HStack,
   MENU_ITEM_SHORTCUTS,
@@ -264,7 +265,7 @@ const PurchasingRFQsTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "purchasing.rfqs": "Full" })}
+            disabled={!permissions.has(Permissions.Purchasing.Rfqs.Full)}
             onClick={() => {
               setSelectedPurchasingRFQ(row);
               deletePurchasingRFQModal.onOpen();
@@ -296,7 +297,7 @@ const PurchasingRFQsTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.has({ "purchasing.rfqs": "Create" }) && (
+            permissions.has(Permissions.Purchasing.Rfqs.Create) && (
               <New label={t`RFQ`} to={path.to.newPurchasingRFQ} />
             )
           }

@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -51,7 +52,7 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "settings.people": "View" });
+  const { api } = await authorize(request, Permissions.Settings.People.View);
 
   const companySettings = await api.settings.getCompanySettings({});
 

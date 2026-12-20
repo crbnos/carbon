@@ -22,6 +22,7 @@ import {
   getCompanyTimeZone,
   journalReference
 } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   ACCOUNT_TYPES,
   type AccountImportPlan,
@@ -10842,7 +10843,7 @@ export async function invokeAssetTransfer(
     {
       as: (input) =>
         input.type === "capitalize" && input.cost != null
-          ? { "accounting.assets": "Edit" }
+          ? Permissions.Accounting.Assets.Edit
           : resolvePermissions(postAssetTransferPermission, input)
     }
   );
@@ -11306,7 +11307,7 @@ export async function applyCtaToReportPeriodSeriesForReport(
 ) {
   const { client, companyGroupId } = await authorize(
     request,
-    { "accounting.reporting": "View" },
+    Permissions.Accounting.Reporting.View,
     { bypassRls: true }
   );
   const root = await client
@@ -15445,11 +15446,11 @@ async function adjustCost(
 export const postAssetTransferPermission = {
   by: "type",
   rules: {
-    capitalize: { "accounting.assets": "Create" },
-    return: { "accounting.assets": "Create" },
-    attachJob: { "accounting.assets": "Create" },
-    capitalizeCip: { "accounting.assets": "Create" },
-    adjustCost: { "accounting.assets": "Edit" }
+    capitalize: Permissions.Accounting.Assets.Create,
+    return: Permissions.Accounting.Assets.Create,
+    attachJob: Permissions.Accounting.Assets.Create,
+    capitalizeCip: Permissions.Accounting.Assets.Create,
+    adjustCost: Permissions.Accounting.Assets.Edit
   }
 } satisfies PermissionRule<z.output<typeof postAssetTransferInput>>;
 
@@ -15471,7 +15472,7 @@ export async function postAssetTransfer(
     case "capitalize":
       // An entered cost puts a number of the caller's own on the books.
       if (input.cost != null) {
-        const lacking = ctx.lacks({ "accounting.assets": "Edit" });
+        const lacking = ctx.lacks(Permissions.Accounting.Assets.Edit);
         if (lacking) return lacking;
       }
       return capitalize(db, { ...input, companyId, userId });
@@ -15498,9 +15499,10 @@ class RollbackPreview extends Error {
   }
 }
 
-export const previewAssetCapitalizationPermission = {
-  "accounting.assets": "View"
-} satisfies PermissionRule<z.output<typeof previewAssetCapitalizationInput>>;
+export const previewAssetCapitalizationPermission = Permissions.Accounting
+  .Assets.View satisfies PermissionRule<
+  z.output<typeof previewAssetCapitalizationInput>
+>;
 
 export async function previewAssetCapitalization(
   ctx: ServiceContext,
@@ -17020,9 +17022,8 @@ export const postChargeInput = z.object({
   chargeId: z.string()
 });
 
-export const postChargePermission = {
-  "invoicing.charges": "Edit"
-} satisfies PermissionRule<z.output<typeof postChargeInput>>;
+export const postChargePermission = Permissions.Invoicing.Charges
+  .Edit satisfies PermissionRule<z.output<typeof postChargeInput>>;
 
 /**
  * Posts or voids a charge and its journal, atomically. The transaction re-reads
@@ -17983,9 +17984,8 @@ export const postReimbursementInput = z.object({
   reimbursementId: z.string()
 });
 
-export const postReimbursementPermission = {
-  "invoicing.reimbursements": "Edit"
-} satisfies PermissionRule<z.output<typeof postReimbursementInput>>;
+export const postReimbursementPermission = Permissions.Invoicing.Reimbursements
+  .Edit satisfies PermissionRule<z.output<typeof postReimbursementInput>>;
 
 /**
  * Posts or voids a reimbursement and its journal, atomically. The transaction re-reads
@@ -23700,9 +23700,10 @@ export type JournalLegacyDocumentsResult = {
   legacyJournals: LegacyJournalCounts;
 };
 
-export const journalLegacyDocumentsPermission = {
-  "accounting.journalEntries": "Edit"
-} satisfies PermissionRule<z.output<typeof journalLegacyDocumentsInput>>;
+export const journalLegacyDocumentsPermission = Permissions.Accounting
+  .JournalEntries.Edit satisfies PermissionRule<
+  z.output<typeof journalLegacyDocumentsInput>
+>;
 
 export async function repairLegacyJournals(
   ctx: ServiceContext,
@@ -24647,8 +24648,8 @@ export const proposeRevenueRecognitionRunInput = z.object({
  * defaults), so a rule keyed on it cannot type-check for its callers.
  */
 export const proposeRevenueRecognitionRunPermission = {
-  "accounting.revenueRecognition": "Create",
-  "accounting.leases": "Create"
+  ...Permissions.Accounting.RevenueRecognition.Create,
+  ...Permissions.Accounting.Leases.Create
 } satisfies PermissionRule<z.output<typeof proposeRevenueRecognitionRunInput>>;
 
 /** Proposes ONE Draft run for the period, or null when nothing is due (see
@@ -24696,8 +24697,8 @@ class PreviewRollback extends Error {
 export const previewRevenueRecognitionRunPermission = {
   by: "type",
   rules: {
-    "Revenue Recognition": { "accounting.revenueRecognition": "View" },
-    Lease: { "accounting.leases": "View" }
+    "Revenue Recognition": Permissions.Accounting.RevenueRecognition.View,
+    Lease: Permissions.Accounting.Leases.View
   }
 } satisfies PermissionRule<z.output<typeof previewRevenueRecognitionRunInput>>;
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Checkbox,
@@ -598,7 +599,7 @@ const SalesOrdersTable = memo((props: SalesOrdersTableProps) => {
       <>
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.edit}
-          disabled={!permissions.has({ "sales.salesOrders": "View" })}
+          disabled={!permissions.has(Permissions.Sales.SalesOrders.View)}
           onClick={() => edit(row)}
         >
           <MenuIcon icon={<LuPencil />} />
@@ -620,7 +621,7 @@ const SalesOrdersTable = memo((props: SalesOrdersTableProps) => {
           </MenuItem>*/}
         <MenuItem
           shortcut={MENU_ITEM_SHORTCUTS.delete}
-          disabled={!permissions.has({ "sales.salesOrders": "Full" })}
+          disabled={!permissions.has(Permissions.Sales.SalesOrders.Full)}
           destructive
           onClick={() => {
             setSelectedSalesOrder(row);
@@ -657,7 +658,7 @@ const SalesOrdersTable = memo((props: SalesOrdersTableProps) => {
           updatedAt: false
         }}
         primaryAction={
-          permissions.has({ "sales.salesOrders": "Create" }) && (
+          permissions.has(Permissions.Sales.SalesOrders.Create) && (
             <New label={t`Sales Order`} to={path.to.newSalesOrder} />
           )
         }

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -40,8 +41,8 @@ const HolidayForm = ({ initialValues }: HolidayFormProps) => {
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "people.holidays": "Edit" })
-    : !permissions.has({ "people.holidays": "Create" });
+    ? !permissions.has(Permissions.People.Holidays.Edit)
+    : !permissions.has(Permissions.People.Holidays.Create);
 
   return (
     <Drawer

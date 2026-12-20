@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   revealWebhookSigningSecret,
   rotateWebhookSigningSecret
@@ -57,9 +58,10 @@ async function respond(
 }
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.webhooks": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Webhooks.Edit
+  );
   const webhookId = params.id;
   if (!webhookId) throw new Error("Could not find id");
 
@@ -75,9 +77,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "settings.webhooks": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.Webhooks.Edit
+  );
   const webhookId = params.id;
   if (!webhookId) throw new Error("Could not find id");
 

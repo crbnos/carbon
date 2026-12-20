@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -151,7 +152,8 @@ const SalesOrderShipmentForm = forwardRef<
                 )}
                 recalculateTaxesText={t`Each line takes the tax code and rate its item gets at the order's ship-to on the order date. This overwrites a tax code you cleared on a line.`}
                 canRecalculateTaxes={
-                  permissions.has({ "sales.salesOrders": "Edit" }) && !isLocked
+                  permissions.has(Permissions.Sales.SalesOrders.Edit) &&
+                  !isLocked
                 }
               />
             )}
@@ -216,7 +218,7 @@ const SalesOrderShipmentForm = forwardRef<
         </CardContent>
         <CardFooter>
           <Submit
-            isDisabled={!permissions.has({ "sales.salesOrders": "Edit" })}
+            isDisabled={!permissions.has(Permissions.Sales.SalesOrders.Edit)}
           >
             <Trans>Save</Trans>
           </Submit>

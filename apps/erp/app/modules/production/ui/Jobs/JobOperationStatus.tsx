@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 "use client";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -65,7 +66,7 @@ export function JobOperationStatus({
   const permissions = usePermissions();
   const optimisticStatus = useOptimisticJobStatus(operation.id!);
 
-  const isDisabled = !permissions.has({ "production.jobs": "Edit" });
+  const isDisabled = !permissions.has(Permissions.Production.Jobs.Edit);
 
   const { submit } = fetcher;
   const onOperationStatusChange = useCallback(

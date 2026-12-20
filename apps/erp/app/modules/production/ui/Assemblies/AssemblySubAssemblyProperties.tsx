@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Hidden, Input, Submit, ValidatedForm } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -134,7 +135,7 @@ export default function AssemblySubAssemblyProperties({
     );
 
   const cannotSave =
-    isDisabled || !permissions.has({ "production.assemblies": "Edit" });
+    isDisabled || !permissions.has(Permissions.Production.Assemblies.Edit);
   // The checked motion the player plays (a malformed row reads as "none").
   const hasOwnPath =
     (viewerSteps.find((viewerStep) => viewerStep.id === step.id)?.motion.type ??
@@ -334,7 +335,9 @@ export default function AssemblySubAssemblyProperties({
           <Button
             variant="destructive"
             leftIcon={<LuTrash />}
-            isDisabled={!permissions.has({ "production.assemblies": "Full" })}
+            isDisabled={
+              !permissions.has(Permissions.Production.Assemblies.Full)
+            }
             onClick={() => setIsDeleting(true)}
           >
             <Trans>Delete Sub-Assembly</Trans>

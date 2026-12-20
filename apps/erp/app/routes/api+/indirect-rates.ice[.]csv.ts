@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { ICE_SCHEDULES } from "@carbon/ee/indirect-rates";
 import { buildIceSchedule } from "@carbon/ee/indirect-rates.server";
 import { EntitlementError } from "@carbon/errors";
@@ -26,9 +27,10 @@ const iceQuery = z.object({
  * answers 402.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "accounting.indirectRates": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Accounting.IndirectRates.View
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const query = iceQuery.safeParse({

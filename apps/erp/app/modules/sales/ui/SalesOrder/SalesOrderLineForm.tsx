@@ -5,6 +5,7 @@
 import { useCarbon } from "@carbon/auth";
 import { useRuleViolations } from "@carbon/ee/rules";
 
+import { Permissions } from "@carbon/database/access";
 import { equals, round } from "@carbon/database/precision";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
@@ -1281,8 +1282,10 @@ const SalesOrderLineForm = ({
                       isDisabled={
                         !isEditable ||
                         (isEditing
-                          ? !permissions.has({ "sales.salesOrders": "Edit" })
-                          : !permissions.has({ "sales.salesOrders": "Create" }))
+                          ? !permissions.has(Permissions.Sales.SalesOrders.Edit)
+                          : !permissions.has(
+                              Permissions.Sales.SalesOrders.Create
+                            ))
                       }
                       onConfigured={onConfigured}
                     />
@@ -1297,8 +1300,10 @@ const SalesOrderLineForm = ({
                         !configuration) ||
                       !isEditable ||
                       (isEditing
-                        ? !permissions.has({ "sales.salesOrders": "Edit" })
-                        : !permissions.has({ "sales.salesOrders": "Create" }))
+                        ? !permissions.has(Permissions.Sales.SalesOrders.Edit)
+                        : !permissions.has(
+                            Permissions.Sales.SalesOrders.Create
+                          ))
                     }
                   >
                     <Trans>Save</Trans>

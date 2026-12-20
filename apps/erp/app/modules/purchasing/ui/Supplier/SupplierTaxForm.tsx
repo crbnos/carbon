@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { storage } from "@carbon/files";
 import { ValidatedForm } from "@carbon/form";
 import {
@@ -64,7 +65,7 @@ const SupplierTaxForm = ({
   const [taxCodeId, setTaxCodeId] = useState(initialValues.taxCodeId);
   const suggestedName = suggestedTaxCode?.name;
 
-  const isDisabled = !permissions.has({ "purchasing.suppliers": "Edit" });
+  const isDisabled = !permissions.has(Permissions.Purchasing.Suppliers.Edit);
 
   const onDrop = useCallback(
     async (acceptedFiles: File[]) => {

@@ -4,7 +4,8 @@
 
 import type { Database } from "@carbon/database";
 import { Constants } from "@carbon/database";
-import type { GateLevel, PageGate } from "@carbon/database/access";
+import type { GateLevel } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { isReportDate, postingYearRefusal } from "@carbon/utils/accounting";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -32,18 +33,14 @@ export const macrsConventions = ["Half-Year", "Mid-Quarter"] as const;
  * drawers, the General Ledger, the Tie-Out's General Ledger link, a sync
  * tie-out cell and the Production report's Lines.
  */
-export const journalLinesReadGate = {
-  "accounting.journalEntries": "View"
-} as const satisfies PageGate;
+export const journalLinesReadGate = Permissions.Accounting.JournalEntries.View;
 
 /**
  * What a close report needs. A read's gate also admits View on any other
  * accounting page and on the item pages (`readGate`), so a close report, which
  * reads as the system, checks this page itself.
  */
-export const reportingViewGate = {
-  "accounting.reporting": "View"
-} as const satisfies PageGate;
+export const reportingViewGate = Permissions.Accounting.Reporting.View;
 
 /** Government Contracting 5a: FAR 31.201-6 allowability of an account. */
 export const accountAllowabilities = [
@@ -1457,20 +1454,20 @@ export const accountingActivationGate = <L extends GateLevel>(level: L) =>
 // -- Tax Models --
 /** Who reads tax codes: the screens whose documents pick one. */
 export const taxCodeReadersGate = [
-  { "accounting.taxCodes": "View" },
-  { "sales.customers": "View" },
-  { "sales.quotes": "View" },
-  { "sales.salesOrders": "View" },
-  { "sales.rentalAgreements": "View" },
-  { "sales.serviceContracts": "View" },
-  { "sales.projectContracts": "View" },
-  { "purchasing.suppliers": "View" },
-  { "purchasing.supplierQuotes": "View" },
-  { "purchasing.purchaseOrders": "View" },
-  { "invoicing.salesInvoices": "View" },
-  { "invoicing.purchaseInvoices": "View" },
-  { "invoicing.creditMemos": "View" },
-  { "invoicing.supplierCredits": "View" }
+  Permissions.Accounting.TaxCodes.View,
+  Permissions.Sales.Customers.View,
+  Permissions.Sales.Quotes.View,
+  Permissions.Sales.SalesOrders.View,
+  Permissions.Sales.RentalAgreements.View,
+  Permissions.Sales.ServiceContracts.View,
+  Permissions.Sales.ProjectContracts.View,
+  Permissions.Purchasing.Suppliers.View,
+  Permissions.Purchasing.SupplierQuotes.View,
+  Permissions.Purchasing.PurchaseOrders.View,
+  Permissions.Invoicing.SalesInvoices.View,
+  Permissions.Invoicing.PurchaseInvoices.View,
+  Permissions.Invoicing.CreditMemos.View,
+  Permissions.Invoicing.SupplierCredits.View
 ] as const;
 // See .ai/specs/2026-10-16-multi-jurisdiction-tax.md. Every rate is a 0..1
 // fraction, as `taxPercent` is on document lines.

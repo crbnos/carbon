@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -230,7 +231,7 @@ const QuoteLinePricing = ({
   }>(path.to.quote(quoteId));
   const isEmployee = permissions.is("employee");
   const isEditable =
-    permissions.has({ "sales.quotes": "Edit" }) &&
+    permissions.has(Permissions.Sales.Quotes.Edit) &&
     isEmployee &&
     ["Draft"].includes(routeData?.quote?.status ?? "");
 
@@ -1547,8 +1548,9 @@ const QuoteLinePricing = ({
                               size="sm"
                               variant="secondary"
                               isDisabled={
-                                !permissions.has({ "sales.quotes": "Edit" }) ||
-                                isDeleting
+                                !permissions.has(
+                                  Permissions.Sales.Quotes.Edit
+                                ) || isDeleting
                               }
                               isLoading={isDeleting}
                             >

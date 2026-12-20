@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -76,7 +77,7 @@ export default function SupplierQuoteExplorer() {
   const [deleteLine, setDeleteLine] = useState<SupplierQuoteLine | null>(null);
   const isLocked = isSupplierQuoteLocked(routeData?.quote?.status);
   const isDisabled =
-    !permissions.has({ "purchasing.supplierQuotes": "Full" }) || isLocked;
+    !permissions.has(Permissions.Purchasing.SupplierQuotes.Full) || isLocked;
 
   const onDeleteLine = (line: SupplierQuoteLine) => {
     setDeleteLine(line);
@@ -90,7 +91,7 @@ export default function SupplierQuoteExplorer() {
   const lines = routeData?.lines ?? [];
   const canReorder =
     !isDisabled &&
-    permissions.has({ "purchasing.supplierQuotes": "Edit" }) &&
+    permissions.has(Permissions.Purchasing.SupplierQuotes.Edit) &&
     lines.length > 1;
 
   const editMode = useLineOrderEditMode<SupplierQuoteLine>({
@@ -131,7 +132,7 @@ export default function SupplierQuoteExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.has({ "purchasing.supplierQuotes": "Edit" }) && (
+              {permissions.has(Permissions.Purchasing.SupplierQuotes.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -159,7 +160,7 @@ export default function SupplierQuoteExplorer() {
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
                   isDisabled ||
-                  !permissions.has({ "purchasing.supplierQuotes": "Edit" })
+                  !permissions.has(Permissions.Purchasing.SupplierQuotes.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -328,7 +329,7 @@ function SupplierQuoteLineItem({
                 destructive
                 disabled={
                   isDisabled ||
-                  !permissions.has({ "purchasing.supplierQuotes": "Full" })
+                  !permissions.has(Permissions.Purchasing.SupplierQuotes.Full)
                 }
                 onClick={(e) => {
                   e.stopPropagation();

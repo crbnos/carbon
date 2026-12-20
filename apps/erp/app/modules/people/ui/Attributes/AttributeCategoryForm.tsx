@@ -19,6 +19,7 @@ import type { z } from "zod";
 import { Boolean, EmojiPicker, Hidden, Input, Submit } from "~/components/Form";
 import { usePermissions } from "~/hooks";
 
+import { Permissions } from "@carbon/database/access";
 import { path } from "~/utils/path";
 import { attributeCategoryValidator } from "../../people.models";
 
@@ -37,8 +38,8 @@ const AttributeCategoryForm = ({
   const permissions = usePermissions();
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "people.attributes": "Edit" })
-    : !permissions.has({ "people.attributes": "Create" });
+    ? !permissions.has(Permissions.People.Attributes.Edit)
+    : !permissions.has(Permissions.People.Attributes.Create);
 
   return (
     <Drawer

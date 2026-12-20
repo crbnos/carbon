@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import {
   bulkActionGate,
@@ -103,12 +104,12 @@ describe("itemsBulkUpdateGate", () => {
   });
 
   it("asks for Edit on the page of each list's own gate", () => {
-    expect(bulkActionGate(update, list("parts", "parts.parts"))).toEqual({
-      "parts.parts": "Edit"
-    });
-    expect(bulkActionGate(update, list("services", "parts.services"))).toEqual({
-      "parts.services": "Edit"
-    });
+    expect(bulkActionGate(update, list("parts", "parts.parts"))).toEqual(
+      Permissions.Parts.Parts.Edit
+    );
+    expect(bulkActionGate(update, list("services", "parts.services"))).toEqual(
+      Permissions.Parts.Services.Edit
+    );
   });
 
   it("refuses a list it does not serve, or one that is not an items list", () => {

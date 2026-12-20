@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -71,8 +72,8 @@ const CustomerPortalForm = ({
   );
 
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.portals": "Edit" })
-    : !permissions.has({ "sales.portals": "Create" });
+    ? !permissions.has(Permissions.Sales.Portals.Edit)
+    : !permissions.has(Permissions.Sales.Portals.Create);
 
   return (
     <ModalDrawerProvider type={type}>

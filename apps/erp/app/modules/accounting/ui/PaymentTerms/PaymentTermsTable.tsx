@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -104,7 +105,9 @@ const PaymentTermsTable = memo((props: PaymentTermsTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "accounting.paymentTerms": "Edit" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.PaymentTerms.Edit)
+            }
             onClick={() => {
               navigate(`${path.to.paymentTerm(row.id)}?${params.toString()}`);
             }}
@@ -114,7 +117,9 @@ const PaymentTermsTable = memo((props: PaymentTermsTableProps) => {
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "accounting.paymentTerms": "Full" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.PaymentTerms.Full)
+            }
             onClick={() => {
               navigate(
                 `${path.to.deletePaymentTerm(row.id)}?${params.toString()}`
@@ -137,7 +142,7 @@ const PaymentTermsTable = memo((props: PaymentTermsTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "accounting.paymentTerms": "Create" }) && (
+        permissions.has(Permissions.Accounting.PaymentTerms.Create) && (
           <New label={t`Payment Term`} to={`new?${params.toString()}`} />
         )
       }

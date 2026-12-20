@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Drawer,
   DrawerBody,
@@ -27,9 +28,10 @@ export const handle: Handle = {
 /** The incurred cost submission schedules of one fiscal year (`?fiscalYear`,
  *  else the current one). */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "accounting.indirectRates": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Accounting.IndirectRates.View
+  );
 
   // A missing or bad `?fiscalYear` opens the current fiscal year, as the
   // Indirect Rates page does.

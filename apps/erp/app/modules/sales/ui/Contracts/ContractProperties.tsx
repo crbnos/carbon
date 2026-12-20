@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { TiptapText } from "@carbon/files/markdown";
 import {
@@ -196,7 +197,7 @@ const ContractProperties = () => {
 
   const companyLabel =
     labels.invoiceAutomation[companySettings.invoiceAutomation];
-  const canUpdate = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const isDisabled = contract.status !== "Draft" || !canUpdate;
   const isEnded = contract.status === "Ended";
   const billTo = contract.invoiceCustomerId ?? contract.customerId ?? "";

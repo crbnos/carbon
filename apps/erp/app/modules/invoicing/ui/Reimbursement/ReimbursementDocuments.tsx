@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuBanknote, LuBookOpen, LuUser } from "react-icons/lu";
@@ -37,7 +38,7 @@ const ReimbursementDocuments = () => {
   const reimbursement = routeData?.reimbursement;
   if (!reimbursement) return null;
 
-  const employee = permissions.has({ "people.employees": "View" })
+  const employee = permissions.has(Permissions.People.Employees.View)
     ? people.find((person) => person.id === reimbursement.employeeId)
     : undefined;
 
@@ -52,7 +53,7 @@ const ReimbursementDocuments = () => {
 
   const journal = routeData?.journal;
   const journalRow =
-    journal && permissions.has({ "accounting.journalEntries": "View" }) ? (
+    journal && permissions.has(Permissions.Accounting.JournalEntries.View) ? (
       <RelatedDocument
         to={path.to.journalEntry(journal.id)}
         icon={<LuBookOpen />}

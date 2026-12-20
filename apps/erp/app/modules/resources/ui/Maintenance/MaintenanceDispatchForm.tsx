@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DateTimePicker, Select, ValidatedForm } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -80,8 +81,8 @@ const MaintenanceDispatchForm = ({
   const isLocked = isMaintenanceDispatchLocked(routeData?.dispatch?.status);
 
   const isDisabled = isEditing
-    ? !permissions.has({ "resources.dispatches": "Edit" })
-    : !permissions.has({ "resources.dispatches": "Create" });
+    ? !permissions.has(Permissions.Resources.Dispatches.Edit)
+    : !permissions.has(Permissions.Resources.Dispatches.Create);
 
   const [content, setContent] = useState<JSONContent>(
     initialValues?.content

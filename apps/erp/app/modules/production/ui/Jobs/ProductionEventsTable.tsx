@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -227,7 +228,7 @@ const ProductionEventsTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "production.jobs": "Edit" })}
+            disabled={!permissions.has(Permissions.Production.Jobs.Edit)}
             onClick={() => navigate(row.id)}
           >
             <MenuIcon icon={<LuPencil />} />
@@ -236,7 +237,7 @@ const ProductionEventsTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "production.jobs": "Full" })}
+            disabled={!permissions.has(Permissions.Production.Jobs.Full)}
             onClick={() => onDelete(row)}
           >
             <MenuIcon icon={<LuTrash />} />
@@ -288,7 +289,7 @@ const ProductionEventsTable = memo(
           data={data}
           emptyState={emptyState}
           primaryAction={
-            permissions.has({ "production.jobs": "Create" }) && (
+            permissions.has(Permissions.Production.Jobs.Create) && (
               <New
                 label={t`Production Event`}
                 to={`new?${params.toString()}`}

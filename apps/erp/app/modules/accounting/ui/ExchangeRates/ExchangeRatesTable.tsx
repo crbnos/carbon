@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { formatDate } from "@carbon/utils/date";
 import { formatExchangeRate } from "@carbon/utils/format";
@@ -119,7 +120,9 @@ const ExchangeRatesTable = memo(({ data, count }: ExchangeRatesTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "accounting.exchangeRates": "Edit" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.ExchangeRates.Edit)
+            }
             onClick={() => {
               navigate(
                 `${path.to.exchangeRate(row.id as string)}?${params.toString()}`

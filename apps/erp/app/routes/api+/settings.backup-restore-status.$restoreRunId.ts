@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getCompanyRestoreRuns,
@@ -16,9 +17,10 @@ import {
  * client knows which phase it's in, so it interprets absence accordingly.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, email } = await authorize(request, {
-    "settings.backups": "Edit"
-  });
+  const { client, companyId, email } = await authorize(
+    request,
+    Permissions.Settings.Backups.Edit
+  );
   if (!(await canManageBackups(companyId, email)))
     throw new Response("Not found", { status: 404 });
   const restoreRunId = params.restoreRunId;

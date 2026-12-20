@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenu,
@@ -58,7 +59,7 @@ const IssueHeader = () => {
   const menuItems = (
     <>
       <DropdownMenuItem
-        disabled={!permissions.has({ "parts.changeNotices": "Create" })}
+        disabled={!permissions.has(Permissions.Parts.ChangeNotices.Create)}
         asChild
       >
         <Link
@@ -76,7 +77,7 @@ const IssueHeader = () => {
         disabled={
           !["In Progress", "Closed"].includes(status ?? "") ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "quality.issues": "Edit" })
+          !permissions.has(Permissions.Quality.Issues.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -92,7 +93,7 @@ const IssueHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         destructive
         disabled={
-          !permissions.has({ "quality.issues": "Full" }) ||
+          !permissions.has(Permissions.Quality.Issues.Full) ||
           !permissions.is("employee") ||
           isIssueLocked(status)
         }
@@ -172,7 +173,7 @@ const IssueHeader = () => {
                   isDisabled={
                     status !== "Registered" ||
                     statusFetcher.state !== "idle" ||
-                    !permissions.has({ "quality.issues": "Edit" })
+                    !permissions.has(Permissions.Quality.Issues.Edit)
                   }
                   isLoading={
                     statusFetcher.state !== "idle" &&
@@ -195,7 +196,7 @@ const IssueHeader = () => {
                   isDisabled={
                     status !== "In Progress" ||
                     statusFetcher.state !== "idle" ||
-                    !permissions.has({ "quality.issues": "Edit" })
+                    !permissions.has(Permissions.Quality.Issues.Edit)
                   }
                   isLoading={
                     statusFetcher.state !== "idle" &&

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { BarProgress, MenuIcon, MenuItem, useDisclosure } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -243,7 +244,7 @@ const ContractsTable = memo((props: ContractsTableProps) => {
     return (row: ContractListItem) => (
       <>
         <MenuItem
-          disabled={!permissions.has({ "sales.serviceContracts": "View" })}
+          disabled={!permissions.has(Permissions.Sales.ServiceContracts.View)}
           onClick={() => {
             navigate(path.to.contract(row.id!));
           }}
@@ -253,7 +254,7 @@ const ContractsTable = memo((props: ContractsTableProps) => {
         </MenuItem>
         <MenuItem
           disabled={
-            !permissions.has({ "sales.serviceContracts": "Full" }) ||
+            !permissions.has(Permissions.Sales.ServiceContracts.Full) ||
             row.status !== "Draft"
           }
           destructive
@@ -280,7 +281,7 @@ const ContractsTable = memo((props: ContractsTableProps) => {
           left: ["customerContractId"]
         }}
         primaryAction={
-          permissions.has({ "sales.serviceContracts": "Create" }) && (
+          permissions.has(Permissions.Sales.ServiceContracts.Create) && (
             <New
               label={isProject ? t`Project Contract` : t`Service Contract`}
               to={isProject ? path.to.newProjectContract : path.to.newContract}

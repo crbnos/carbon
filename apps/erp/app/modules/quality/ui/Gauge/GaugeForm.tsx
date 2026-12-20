@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, Select, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -84,8 +85,8 @@ const GaugeForm = ({
   const isEditing = initialValues.id !== undefined;
 
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.gauges": "Edit" })
-    : !permissions.has({ "quality.gauges": "Create" });
+    ? !permissions.has(Permissions.Quality.Gauges.Edit)
+    : !permissions.has(Permissions.Quality.Gauges.Create);
 
   const [calibrationInterval, setCalibrationInterval] = useState({
     lastCalibrationDate: initialValues.lastCalibrationDate,

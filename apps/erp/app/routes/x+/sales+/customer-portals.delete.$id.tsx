@@ -5,6 +5,7 @@
 import { error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { deleteCustomerPortal } from "@carbon/ee/customer-portals.server";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { useRouteDialog } from "@carbon/react";
@@ -17,7 +18,7 @@ import { ConfirmDelete } from "~/components/Modals";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.portals": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Portals.View);
   const { id } = params;
   if (!id) throw notFound("id not found");
 
@@ -36,9 +37,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 }
 
 export async function action({ request, params }: ActionFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "sales.portals": "Full"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Sales.Portals.Full
+  );
 
   await requireFeature({
     request,

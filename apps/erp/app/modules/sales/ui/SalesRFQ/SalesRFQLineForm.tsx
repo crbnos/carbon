@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Badge,
@@ -223,7 +224,7 @@ const SalesRFQLineForm = ({
                   </ModalCardDescription>
                 </ModalCardHeader>
                 {isEditing &&
-                  permissions.has({ "sales.rfqs": "Edit" }) &&
+                  permissions.has(Permissions.Sales.Rfqs.Edit) &&
                   !isLocked && (
                     <CardAction className="pr-12">
                       <DropdownMenu>
@@ -353,8 +354,8 @@ const SalesRFQLineForm = ({
                   isDisabled={
                     isLocked ||
                     (isEditing
-                      ? !permissions.has({ "sales.rfqs": "Edit" })
-                      : !permissions.has({ "sales.rfqs": "Create" }))
+                      ? !permissions.has(Permissions.Sales.Rfqs.Edit)
+                      : !permissions.has(Permissions.Sales.Rfqs.Create))
                   }
                 >
                   <Trans>Save</Trans>

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   asWeekNumbering,
   interpolateSequenceFormat
@@ -99,8 +100,8 @@ const ItemSerialSequenceForm = ({
     timingLabels[companyTiming ?? "jobCreation"] ?? timingLabels.jobCreation;
 
   const isDisabled = isEditing
-    ? !permissions.has({ "settings.serialNumbers": "Edit" })
-    : !permissions.has({ "settings.serialNumbers": "Create" });
+    ? !permissions.has(Permissions.Settings.SerialNumbers.Edit)
+    : !permissions.has(Permissions.Settings.SerialNumbers.Create);
 
   return (
     <Drawer

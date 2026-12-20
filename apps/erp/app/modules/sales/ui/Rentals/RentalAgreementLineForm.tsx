@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -115,7 +116,7 @@ const RentalAgreementLineForm = ({
   const canOverride =
     isEditing &&
     !isLocked &&
-    permissions.has({ "accounting.revenueRecognition": "Edit" });
+    permissions.has(Permissions.Accounting.RevenueRecognition.Edit);
 
   const assetOptions = useMemo(() => {
     const options = rentableAssets.map((asset) => ({
@@ -195,8 +196,8 @@ const RentalAgreementLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.has({ "sales.rentalAgreements": "Edit" })
-      : !permissions.has({ "sales.rentalAgreements": "Create" }));
+      ? !permissions.has(Permissions.Sales.RentalAgreements.Edit)
+      : !permissions.has(Permissions.Sales.RentalAgreements.Create));
 
   const moneyFormat = INPUT_FORMAT.money(currencyCode, currencyDecimals);
   const moneyStep = INPUT_STEP.money(currencyDecimals);

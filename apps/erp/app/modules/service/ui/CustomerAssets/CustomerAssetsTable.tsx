@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -225,7 +226,7 @@ const CustomerAssetsTable = memo(
               <Trans>View Rental Agreement</Trans>
             </MenuItem>
             <MenuItem
-              disabled={!permissions.has({ "service.jobs": "Create" })}
+              disabled={!permissions.has(Permissions.Service.Jobs.Create)}
               onClick={() =>
                 navigate(
                   `${path.to.newServiceJob}?customerId=${row.customerId}&rentalAgreementLineId=${row.id}`
@@ -243,7 +244,7 @@ const CustomerAssetsTable = memo(
               <Trans>View Asset</Trans>
             </MenuItem>
             <MenuItem
-              disabled={!permissions.has({ "service.jobs": "Create" })}
+              disabled={!permissions.has(Permissions.Service.Jobs.Create)}
               onClick={() =>
                 navigate(
                   `${path.to.newServiceJob}?customerId=${row.customerId}&customerAssetId=${row.id}`
@@ -270,7 +271,7 @@ const CustomerAssetsTable = memo(
           left: ["serialNumber"]
         }}
         primaryAction={
-          permissions.has({ "service.customerAssets": "Create" }) && (
+          permissions.has(Permissions.Service.CustomerAssets.Create) && (
             <New label={t`Asset`} to={newAssetPath} />
           )
         }

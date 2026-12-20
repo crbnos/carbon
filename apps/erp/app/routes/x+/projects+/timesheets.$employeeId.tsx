@@ -5,6 +5,7 @@
 import { dataOrThrow } from "@carbon/api/carbon.server";
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -27,9 +28,10 @@ export const handle: Handle = {
 export async function loader({ request, params }: LoaderFunctionArgs) {
   // Another employee's week is changed from Approvals: the same page
   // `saveTimesheetEntry` and RLS on `timesheetEntry` ask for.
-  const { api, userId } = await authorize(request, {
-    "projects.approvals": "Edit"
-  });
+  const { api, userId } = await authorize(
+    request,
+    Permissions.Projects.Approvals.Edit
+  );
   const { employeeId } = params;
   if (!employeeId) throw new Error("Could not find employeeId");
   // Your own week is My Time, where you certify it.

@@ -13,6 +13,7 @@ import {
 } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 
+import { Permissions } from "@carbon/database/access";
 import { useCallback, useState } from "react";
 import { LuPencil, LuTrash } from "react-icons/lu";
 import { Outlet, useNavigate, useParams } from "react-router";
@@ -31,7 +32,7 @@ const CustomerLocations = ({ locations }: CustomerLocationsProps) => {
   const { customerId } = useParams();
   if (!customerId) throw new Error("customerId not found");
   const permissions = usePermissions();
-  const canEdit = permissions.has({ "sales.customers": "Create" });
+  const canEdit = permissions.has(Permissions.Sales.Customers.Create);
   const isEmpty = locations === undefined || locations?.length === 0;
 
   const deleteLocationModal = useDisclosure();
@@ -40,7 +41,7 @@ const CustomerLocations = ({ locations }: CustomerLocationsProps) => {
   const getActions = useCallback(
     (location: CustomerLocation) => {
       const actions = [];
-      if (permissions.has({ "sales.customers": "Edit" })) {
+      if (permissions.has(Permissions.Sales.Customers.Edit)) {
         actions.push({
           label: "Edit Location",
           icon: <LuPencil />,
@@ -49,7 +50,7 @@ const CustomerLocations = ({ locations }: CustomerLocationsProps) => {
           }
         });
       }
-      if (permissions.has({ "sales.customers": "Full" })) {
+      if (permissions.has(Permissions.Sales.Customers.Full)) {
         actions.push({
           label: "Delete Location",
           destructive: true,

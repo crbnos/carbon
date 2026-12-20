@@ -3,14 +3,16 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { outsideProcessingRepriceValidator } from "~/modules/purchasing/purchasing.models";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, {
-    "purchasing.purchaseOrders": "View"
-  });
+  const { api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.View
+  );
   if (!params.orderId) throw new Error("Could not find orderId");
   return api.purchasing.getOutsideProcessingRepricing({
     purchaseOrderId: params.orderId

@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
-import { ITEM_TYPE_PAGES } from "@carbon/database/access";
+import { ITEM_TYPE_PAGES, Permissions } from "@carbon/database/access";
 import { makeMethodStatus } from "@carbon/database/lifecycle";
 import { Number, SelectControlled, Submit, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -133,7 +133,7 @@ const MakeMethodTools = ({
   const activeMethodModal = useDisclosure();
   const canCreateChangeNotice =
     (type === "Part" || type === "Tool") &&
-    permissions.has({ "parts.changeNotices": "Create" });
+    permissions.has(Permissions.Parts.ChangeNotices.Create);
   const itemLink = type && itemId ? getLinkToItemDetails(type, itemId) : null;
 
   // Version creation is locked while an open change notice owns this item

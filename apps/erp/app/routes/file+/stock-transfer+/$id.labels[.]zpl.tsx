@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { generateProductLabelZPL } from "@carbon/documents/zpl";
 import { labelSizes } from "@carbon/utils/labels";
 import { redirect } from "@carbon/utils/redirect";
@@ -16,9 +17,10 @@ import { path } from "~/utils/path";
 import { getStockTransferLabelItems } from "./labels.server";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "inventory.stockTransfers": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Inventory.StockTransfers.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

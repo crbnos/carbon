@@ -2,6 +2,7 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
+import { Permissions } from "@carbon/database/access";
 import type { IndirectPoolType } from "@carbon/ee/indirect-rates";
 import {
   indirectBaseTypes,
@@ -68,8 +69,8 @@ const IndirectPoolForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const canSave = isEditing
-    ? permissions.has({ "accounting.indirectPools": "Edit" })
-    : permissions.has({ "accounting.indirectPools": "Create" });
+    ? permissions.has(Permissions.Accounting.IndirectPools.Edit)
+    : permissions.has(Permissions.Accounting.IndirectPools.Create);
 
   return (
     <ModalDrawerProvider type="drawer">

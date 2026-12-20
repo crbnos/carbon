@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { subjectGates } from "@carbon/ee/permission-grants";
 import {
   Badge,
@@ -397,7 +398,7 @@ const EmployeesTable = memo(
                 {/* A hint only: the row has no operator flag or type, so the
                     synthetic email stands in; resetConsoleOperatorPin decides. */}
                 {settings.consoleEnabled &&
-                  permissions.has({ "users.operators": "Edit" }) &&
+                  permissions.has(Permissions.Users.Operators.Edit) &&
                   (permissions.has(nonOperatorPinResetPermission) ||
                     isConsoleOperatorEmail(row.email)) && (
                     <MenuItem
@@ -438,7 +439,7 @@ const EmployeesTable = memo(
             ) : (
               <>
                 <MenuItem
-                  disabled={!permissions.has({ "users.accounts": "Create" })}
+                  disabled={!permissions.has(Permissions.Users.Accounts.Create)}
                   onClick={() => {
                     setBulkAllMatching(null);
                     setSelectedUserIds([row.id!]);
@@ -453,7 +454,7 @@ const EmployeesTable = memo(
                   )}
                 </MenuItem>
                 {hasUnrevokedInvite &&
-                  permissions.has({ "users.accounts": "Full" }) && (
+                  permissions.has(Permissions.Users.Accounts.Full) && (
                     <MenuItem
                       onClick={() => {
                         setSelectedUserIds([row.id!]);
@@ -492,7 +493,7 @@ const EmployeesTable = memo(
           infinite={infinite}
           defaultColumnVisibility={defaultColumnVisibility}
           primaryAction={
-            permissions.has({ "users.accounts": "Create" }) && (
+            permissions.has(Permissions.Users.Accounts.Create) && (
               <New label={t`Account`} to={`new?${params.toString()}`} />
             )
           }

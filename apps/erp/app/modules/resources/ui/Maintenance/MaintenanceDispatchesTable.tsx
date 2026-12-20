@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Combobox,
   HStack,
@@ -364,7 +365,7 @@ const MaintenanceDispatchesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "resources.dispatches": "Full" })}
+              disabled={!permissions.has(Permissions.Resources.Dispatches.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.deleteMaintenanceDispatch(row.id)}?${params.toString()}`
@@ -411,7 +412,7 @@ const MaintenanceDispatchesTable = memo(
                 }}
               />
             )}
-            {permissions.has({ "resources.dispatches": "Create" }) && (
+            {permissions.has(Permissions.Resources.Dispatches.Create) && (
               <New
                 label={t`Dispatch`}
                 to={`${path.to.newMaintenanceDispatch}?${params.toString()}`}

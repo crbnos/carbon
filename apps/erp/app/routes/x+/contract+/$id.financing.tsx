@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   contractFinancingRateValidator,
   contractFinancingTermsValidator,
@@ -84,9 +85,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { companyId, userId } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
   const { id } = params;
   if (!id) throw new Error("Could not find id");
   await requireFeature({

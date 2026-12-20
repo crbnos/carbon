@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import {
   getCompanyExportRun,
@@ -17,9 +18,10 @@ import {
  * the modal uses the backup list appearing to confirm completion.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, email } = await authorize(request, {
-    "settings.backups": "Edit"
-  });
+  const { client, companyId, email } = await authorize(
+    request,
+    Permissions.Settings.Backups.Edit
+  );
   if (!(await canManageBackups(companyId, email)))
     throw new Response("Not found", { status: 404 });
 

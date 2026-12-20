@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
 import { balloonRegionAnalysisRequestSchema } from "~/modules/quality/quality.models";
@@ -29,9 +30,10 @@ function getErrorMessage(error: unknown, fallback: string) {
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { client, companyId } = await authorize(request, {
-    "quality.inspectionPlans": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Quality.InspectionPlans.Edit
+  );
 
   const inspectionDocumentId = params.inspectionDocumentId;
   if (!inspectionDocumentId) {

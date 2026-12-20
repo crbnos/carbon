@@ -18,6 +18,7 @@ import {
   unwrap
 } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone, type Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import {
   serviceJobEstimateStatus,
@@ -107,7 +108,7 @@ export const getCustomerAssets = defineServiceFn({
     assetType: z.enum(customerAssetTypes).nullable().optional(),
     warrantyStatus: z.enum(warrantyStatuses).nullable().optional()
   }),
-  permission: { "service.customerAssets": "View" },
+  permission: Permissions.Service.CustomerAssets.View,
   async run(ctx, input) {
     const timeZone = await getCompanyTimeZone(
       ctx.asCaller.supabase,
@@ -142,7 +143,7 @@ export const getCustomerAssets = defineServiceFn({
  */
 export const getCustomerAsset = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "service.customerAssets": "View" },
+  permission: Permissions.Service.CustomerAssets.View,
   async run(ctx, { id }) {
     return unwrap(
       ctx,
@@ -163,7 +164,7 @@ export const getCustomerAsset = defineServiceFn({
  */
 export const registerCustomerAsset = defineServiceFn({
   input: customerAssetValidator,
-  permission: { "service.customerAssets": "Create" },
+  permission: Permissions.Service.CustomerAssets.Create,
 
   async run(ctx, input) {
     const refused =
@@ -211,7 +212,7 @@ export const registerCustomerAsset = defineServiceFn({
  */
 export const updateCustomerAsset = defineServiceFn({
   input: customerAssetPatchValidator,
-  permission: { "service.customerAssets": "Edit" },
+  permission: Permissions.Service.CustomerAssets.Edit,
 
   async run(ctx, input) {
     if (input.customerLocationId) {
@@ -242,7 +243,7 @@ export const updateCustomerAsset = defineServiceFn({
 /** Save a customer asset's notes. */
 export const updateCustomerAssetNotes = defineServiceFn({
   input: z.object({ id: z.string(), notes: z.custom<Json>() }),
-  permission: { "service.customerAssets": "Edit" },
+  permission: Permissions.Service.CustomerAssets.Edit,
 
   async run(ctx, { id, notes }) {
     const update = await service.updateCustomerAssetNotes(
@@ -276,7 +277,7 @@ export const getServiceJobs = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -302,7 +303,7 @@ export const getServiceJobs = defineServiceFn({
  */
 export const getServiceJob = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     const job = unwrap(
       ctx,
@@ -338,7 +339,7 @@ export const getServiceJob = defineServiceFn({
  */
 export const getServiceJobTime = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -360,7 +361,7 @@ export const getServiceJobTime = defineServiceFn({
  */
 export const getServiceJobItems = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -378,7 +379,7 @@ export const getServiceJobItems = defineServiceFn({
  */
 export const getServiceJobEstimateLines = defineServiceFn({
   input: z.object({ jobId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { jobId }) {
     return unwrap(
       ctx,
@@ -406,7 +407,7 @@ export const getServiceJobAssignmentsRange = defineServiceFn({
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     locationId: z.string().nullish()
   }),
-  permission: { "service.schedule": "View" },
+  permission: Permissions.Service.Schedule.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -429,7 +430,7 @@ export const getServiceJobAssignmentsRange = defineServiceFn({
  */
 export const getServiceBacklog = defineServiceFn({
   input: z.object({ locationId: z.string() }),
-  permission: { "service.schedule": "View" },
+  permission: Permissions.Service.Schedule.View,
   async run(ctx, { locationId }) {
     return unwrap(
       ctx,
@@ -454,7 +455,7 @@ export const getServiceBacklog = defineServiceFn({
  */
 export const getServiceJobsByAsset = defineServiceFn({
   input: z.object({ customerAssetId: z.string() }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
   async run(ctx, { customerAssetId }) {
     return unwrap(
       ctx,
@@ -487,7 +488,7 @@ export const getServiceJobsByAsset = defineServiceFn({
  */
 export const createServiceJob = defineServiceFn({
   input: serviceJobValidator,
-  permission: { "service.jobs": "Create" },
+  permission: Permissions.Service.Jobs.Create,
 
   async run(ctx, input) {
     const customerId = input.customerId;
@@ -587,7 +588,7 @@ export const createServiceJob = defineServiceFn({
  */
 export const updateServiceJob = defineServiceFn({
   input: serviceJobUpdateValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { ids, field, value }) {
     const jobs = await ctx.asCaller.supabase
@@ -670,7 +671,7 @@ export const updateServiceJob = defineServiceFn({
  */
 export const setServiceJobStatus = defineServiceFn({
   input: serviceJobStatusValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId, action }) {
     const job = await service.editableServiceJob(ctx, jobId);
@@ -853,7 +854,7 @@ export const createServiceInvoice = defineServiceFn({
  */
 export const upsertServiceJobEstimateLine = defineServiceFn({
   input: serviceJobEstimateLineValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { id, ...line }) {
     const job = await service.editableServiceJob(ctx, line.serviceJobId);
@@ -907,7 +908,7 @@ export const upsertServiceJobEstimateLine = defineServiceFn({
  */
 export const deleteServiceJobEstimateLine = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -945,7 +946,7 @@ export const deleteServiceJobEstimateLine = defineServiceFn({
  */
 export const sendServiceJobEstimate = defineServiceFn({
   input: serviceJobEstimateSendValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId, notification, customerContact, cc, bcc }) {
     if (notification === "Email") {
@@ -1112,7 +1113,7 @@ export const sendServiceJobEstimate = defineServiceFn({
  */
 export const reopenServiceJobEstimate = defineServiceFn({
   input: z.object({ jobId: z.string().min(1) }),
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId }) {
     const job = await service.editableServiceJob(ctx, jobId);
@@ -1179,7 +1180,7 @@ export const reopenServiceJobEstimate = defineServiceFn({
  */
 export const recordServiceJobEstimateResponse = defineServiceFn({
   input: serviceJobEstimateResponseValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { jobId, response, estimateRespondedBy }) {
     const job = await service.editableServiceJob(ctx, jobId);
@@ -1266,7 +1267,7 @@ export const recordServiceJobEstimateResponse = defineServiceFn({
  */
 export const upsertServiceJobTime = defineServiceFn({
   input: serviceJobTimeValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { id, ...time }) {
     const job = await service.editableServiceJob(ctx, time.serviceJobId);
@@ -1311,7 +1312,7 @@ export const upsertServiceJobTime = defineServiceFn({
  */
 export const deleteServiceJobTime = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1353,7 +1354,7 @@ export const deleteServiceJobTime = defineServiceFn({
  */
 export const stopServiceJobClock = defineServiceFn({
   input: z.object({ serviceJobId: z.string().min(1) }),
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { serviceJobId }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1409,7 +1410,7 @@ export const setServiceJobDayHours = defineServiceFn({
 
   async run(ctx, input) {
     const refused =
-      refuseKeyWithout(ctx, { "service.jobs": "Edit" }) ??
+      refuseKeyWithout(ctx, Permissions.Service.Jobs.Edit) ??
       (await service.refuseWithoutLaborCostRate(ctx));
     if (refused) return refused;
     return run(ctx, "setServiceJobDayHours", () =>
@@ -1445,7 +1446,7 @@ export const setServiceJobDayHours = defineServiceFn({
  */
 export const upsertServiceJobCharge = defineServiceFn({
   input: serviceJobItemValidator,
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(ctx, { id, ...charge }) {
     const job = await service.editableServiceJob(ctx, charge.serviceJobId);
@@ -1504,7 +1505,7 @@ export const getLinkableCostLines = defineServiceFn({
     employeeId: z.string().optional(),
     supplierId: z.string().optional()
   }),
-  permission: { "service.jobs": "View" },
+  permission: Permissions.Service.Jobs.View,
 
   async run(ctx, { serviceJobId, ...args }) {
     const client = ctx.asCaller.supabase;
@@ -1529,7 +1530,7 @@ export const getLinkableCostLines = defineServiceFn({
  */
 export const deleteServiceJobCharge = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1577,7 +1578,7 @@ export const issueServiceJobPart = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "service.jobs": "Edit" },
+  permission: Permissions.Service.Jobs.Edit,
 
   async run(
     ctx,
@@ -1637,7 +1638,7 @@ export const issueServiceJobPart = defineServiceFn({
  */
 export const unissueServiceJobPart = defineServiceFn({
   input: childRowInput,
-  permission: { "service.jobs": "Full" },
+  permission: Permissions.Service.Jobs.Full,
 
   async run(ctx, { serviceJobId, id }) {
     const job = await service.editableServiceJob(ctx, serviceJobId);
@@ -1684,7 +1685,7 @@ export const unissueServiceJobPart = defineServiceFn({
  */
 export const upsertServiceJobAssignment = defineServiceFn({
   input: serviceJobAssignmentValidator,
-  permission: { "service.schedule": "Edit" },
+  permission: Permissions.Service.Schedule.Edit,
 
   async run(ctx, { id, ...assignment }) {
     const job = await service.editableServiceJob(ctx, assignment.serviceJobId);
@@ -1731,7 +1732,7 @@ export const upsertServiceJobAssignment = defineServiceFn({
  */
 export const moveServiceJobAssignment = defineServiceFn({
   input: serviceJobAssignmentMoveValidator,
-  permission: { "service.schedule": "Edit" },
+  permission: Permissions.Service.Schedule.Edit,
 
   async run(ctx, { id, employeeId, scheduledDate }) {
     const assignment = await ctx.asCaller.supabase
@@ -1777,7 +1778,7 @@ export const moveServiceJobAssignment = defineServiceFn({
  */
 export const deleteServiceJobAssignment = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "service.schedule": "Full" },
+  permission: Permissions.Service.Schedule.Full,
 
   async run(ctx, { id }) {
     const assignment = await ctx.asCaller.supabase

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Combobox,
@@ -266,7 +267,7 @@ const MaintenanceSchedulesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "resources.schedules": "Full" })}
+              disabled={!permissions.has(Permissions.Resources.Schedules.Full)}
               onClick={() => {
                 navigate(
                   `${path.to.deleteMaintenanceSchedule(row.id!)}?${params.toString()}`
@@ -303,7 +304,7 @@ const MaintenanceSchedulesTable = memo(
                 }}
               />
             )}
-            {permissions.has({ "resources.schedules": "Create" }) && (
+            {permissions.has(Permissions.Resources.Schedules.Create) && (
               <New
                 label={t`Scheduled Maintenance`}
                 to={`${path.to.newMaintenanceSchedule}?${params.toString()}`}

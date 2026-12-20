@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Card,
@@ -43,7 +44,7 @@ export function CreateSupplierReturn({
 
   if (
     !hasReturnToSupplier ||
-    !permissions.has({ "purchasing.returns": "Create" })
+    !permissions.has(Permissions.Purchasing.Returns.Create)
   ) {
     return null;
   }

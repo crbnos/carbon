@@ -6,6 +6,7 @@ import { respond } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -38,7 +39,7 @@ import { setCustomFields } from "~/utils/form";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api } = await authorize(request, { "sales.quotes": "View" });
+  const { api } = await authorize(request, Permissions.Sales.Quotes.View);
 
   const { quoteId } = params;
   if (!quoteId) throw new Error("Could not find quoteId");

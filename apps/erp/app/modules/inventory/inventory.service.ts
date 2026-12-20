@@ -400,6 +400,7 @@ import type {
   TrackedEntity
 } from "./types";
 
+import { Permissions } from "@carbon/database/access";
 import {
   ConflictError,
   InternalError,
@@ -12284,9 +12285,8 @@ export type SerialUnitCosts = {
   costingMethod: Database["public"]["Enums"]["itemCostingMethod"] | null;
 };
 
-export const previewSerialUnitCostsPermission = {
-  "accounting.reporting": "View"
-} satisfies PermissionRule<z.output<typeof previewSerialUnitCostsInput>>;
+export const previewSerialUnitCostsPermission = Permissions.Accounting.Reporting
+  .View satisfies PermissionRule<z.output<typeof previewSerialUnitCostsInput>>;
 
 export async function previewSerialUnitCosts(
   ctx: ServiceContext,
@@ -12439,9 +12439,8 @@ export type RecostResult = {
   journalId: string | null;
 };
 
-export const recostSerialUnitPermission = {
-  "accounting.reporting": "Edit"
-} satisfies PermissionRule<z.output<typeof recostSerialUnitInput>>;
+export const recostSerialUnitPermission = Permissions.Accounting.Reporting
+  .Edit satisfies PermissionRule<z.output<typeof recostSerialUnitInput>>;
 
 export async function recostSerialUnit(
   ctx: ServiceContext,
@@ -12819,9 +12818,8 @@ export const postInventoryCountInput = z.object({
   inventoryCountId: z.string()
 });
 
-export const postInventoryCountPermission = {
-  "inventory.inventoryCount": "Edit"
-} satisfies PermissionRule<z.output<typeof postInventoryCountInput>>;
+export const postInventoryCountPermission = Permissions.Inventory.InventoryCount
+  .Edit satisfies PermissionRule<z.output<typeof postInventoryCountInput>>;
 
 /** Posts a Pending inventory count: one adjustment per counted variance, atomically. */
 export async function postInventoryCount(
@@ -14977,9 +14975,10 @@ export const correctStockMovementInput = z.object({
 
 const MAX_CORRECTION_CHAIN_DEPTH = 100;
 
-export const postStockMovementCorrectionPermission = {
-  "inventory.movements": "Edit"
-} satisfies PermissionRule<z.output<typeof correctStockMovementInput>>;
+export const postStockMovementCorrectionPermission = Permissions.Inventory
+  .Movements.Edit satisfies PermissionRule<
+  z.output<typeof correctStockMovementInput>
+>;
 
 export async function postStockMovementCorrection(
   ctx: ServiceContext,
@@ -15353,7 +15352,7 @@ export type KanbanReplenishResult = { results: KanbanReplenishOutcome[] };
 
 export const replenishKanbanPermission = {
   by: "mode",
-  rules: { scan: { "inventory.kanbans": "Create" }, level: "system" }
+  rules: { scan: Permissions.Inventory.Kanbans.Create, level: "system" }
 } satisfies PermissionRule<z.output<typeof kanbanReplenishInput>>;
 
 /**
@@ -16753,9 +16752,8 @@ async function refuseUncheckedPurchaseOrderLines(
     throw new ValidationError({ message: PURCHASE_ORDER_LINE_CHANGED });
 }
 
-export const postReceiptPermission = {
-  "inventory.receipts": "Edit"
-} satisfies PermissionRule<z.output<typeof postReceiptInput>>;
+export const postReceiptPermission = Permissions.Inventory.Receipts
+  .Edit satisfies PermissionRule<z.output<typeof postReceiptInput>>;
 
 /** Posts or voids a receipt: stock, tracked entities, cost layers and journal. */
 export async function postReceipt(
@@ -21732,9 +21730,8 @@ export const postShipmentInput = z.object({
     .optional()
 });
 
-export const postShipmentPermission = {
-  "inventory.shipments": "Edit"
-} satisfies PermissionRule<z.output<typeof postShipmentInput>>;
+export const postShipmentPermission = Permissions.Inventory.Shipments
+  .Edit satisfies PermissionRule<z.output<typeof postShipmentInput>>;
 
 /**
  * The bin each serial or batch of a shipment leaves from: the one it holds
@@ -40726,7 +40723,7 @@ export function kanbanKeyGate(card: {
     case "Make":
       return { "production.jobs": card.autoRelease ? "Edit" : "Create" };
     case "Buy":
-      return { "purchasing.purchaseOrders": "Create" };
+      return Permissions.Purchasing.PurchaseOrders.Create;
     default:
       return null;
   }

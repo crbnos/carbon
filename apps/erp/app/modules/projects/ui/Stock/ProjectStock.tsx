@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -82,7 +83,7 @@ export default function ProjectStock({
   const { projectId } = useParams();
   if (!projectId) throw new Error("projectId not found");
   const permissions = usePermissions();
-  const canTransfer = permissions.has({ "projects.projects": "Edit" });
+  const canTransfer = permissions.has(Permissions.Projects.Projects.Edit);
 
   const owed = borrows.filter((b) => b.borrowerProjectId === projectId);
   const lent = borrows.filter((b) => b.lenderProjectId === projectId);

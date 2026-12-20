@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { SelectControlled, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -245,7 +246,7 @@ const QuoteMakeMethodTools = () => {
   return (
     <Fragment key={lineId}>
       {line &&
-        permissions.has({ "sales.quotes": "Edit" }) &&
+        permissions.has(Permissions.Sales.Quotes.Edit) &&
         (isQuoteLineMethod || isQuoteMakeMethod) && (
           <Menubar>
             <HStack className="w-full justify-start">
@@ -260,7 +261,7 @@ const QuoteMakeMethodTools = () => {
                 </MenubarItem>
                 <MenubarItem
                   isDisabled={
-                    !permissions.has({ "parts.parts": "Edit" }) ||
+                    !permissions.has(Permissions.Parts.Parts.Edit) ||
                     isSaveMethodLoading
                   }
                   isLoading={isSaveMethodLoading}
@@ -273,7 +274,7 @@ const QuoteMakeMethodTools = () => {
                   <MenubarItem
                     leftIcon={<LuSettings />}
                     isDisabled={
-                      !permissions.has({ "sales.quotes": "Edit" }) ||
+                      !permissions.has(Permissions.Sales.Quotes.Edit) ||
                       isConfigureLoading
                     }
                     isLoading={isConfigureLoading}

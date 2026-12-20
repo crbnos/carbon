@@ -37,7 +37,8 @@ import {
   type ModuleEnum,
   PAGES,
   type PageId,
-  type PortalKey
+  type PortalKey,
+  Permissions
 } from "@carbon/database/access";
 import {
   accessVersion,
@@ -4053,7 +4054,7 @@ export async function refuseAttributeValueChange(
   userId: string,
   userAttributeId: string
 ) {
-  const gate = { "people.attributes": "Edit" } as const;
+  const gate = Permissions.People.Attributes.Edit;
   // The self-managed exception matters only to a caller the gate refuses.
   if (ctx.auditUserId === userId && !ctx.can(gate)) {
     // Row security hides a managed attribute from this caller: no row means not self-managed.

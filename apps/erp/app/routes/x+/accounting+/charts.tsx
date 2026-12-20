@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -31,7 +32,7 @@ export const shouldRevalidate = revalidateOnSearchChange;
 export async function loader({ request }: LoaderFunctionArgs) {
   const { api } = await authorize(
     request,
-    { "accounting.chartOfAccounts": "View" },
+    Permissions.Accounting.ChartOfAccounts.View,
     { bypassRls: true }
   );
 

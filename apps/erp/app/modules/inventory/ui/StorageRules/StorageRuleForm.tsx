@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Boolean, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -63,8 +64,8 @@ export default function StorageRuleForm({
 
   const isEditing = !!initialValues.id;
   const isDisabled = isEditing
-    ? !permissions.has({ "inventory.storageRules": "Edit" })
-    : !permissions.has({ "inventory.storageRules": "Create" });
+    ? !permissions.has(Permissions.Inventory.StorageRules.Edit)
+    : !permissions.has(Permissions.Inventory.StorageRules.Create);
 
   const conditionAstInitial: ConditionAst = initialValues.conditionAst ?? {
     kind: "all",

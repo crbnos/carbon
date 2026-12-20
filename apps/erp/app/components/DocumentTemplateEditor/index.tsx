@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type {
   DocumentBlock,
   DocumentSettings,
@@ -385,9 +386,9 @@ function EditorToolbar({
   canEdit: boolean;
 }) {
   // A draft printed on a real record needs update rights (`$type.preview`).
-  const canPreviewRecords = usePermissions().has({
-    "settings.documentTemplates": "Edit"
-  });
+  const canPreviewRecords = usePermissions().has(
+    Permissions.Settings.DocumentTemplates.Edit
+  );
   const { t } = useLingui();
   const isDirty = useIsDirty();
   const reset = useEditorStore((s) => s.reset);

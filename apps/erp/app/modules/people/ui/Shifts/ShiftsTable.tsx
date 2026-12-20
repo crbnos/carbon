@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Badge, MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { formatTimeOfDay } from "@carbon/utils/date";
 import {
@@ -210,7 +211,7 @@ const ShiftsTable = memo((props: ShiftsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "people.shifts": "Full" })}
+            disabled={!permissions.has(Permissions.People.Shifts.Full)}
             onClick={() => {
               navigate(`${path.to.deleteShift(row.id!)}?${params.toString()}`);
             }}
@@ -231,7 +232,7 @@ const ShiftsTable = memo((props: ShiftsTableProps) => {
       count={count}
       columns={columns}
       primaryAction={
-        permissions.has({ "people.shifts": "Create" }) && (
+        permissions.has(Permissions.People.Shifts.Create) && (
           <New label={t`Shift`} to={`new?${params.toString()}`} />
         )
       }

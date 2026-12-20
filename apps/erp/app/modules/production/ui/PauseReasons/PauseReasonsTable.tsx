@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -65,7 +66,9 @@ const PauseReasonsTable = memo((props: PauseReasonsTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "production.pauseReasons": "Full" })}
+            disabled={
+              !permissions.has(Permissions.Production.PauseReasons.Full)
+            }
             onClick={() => {
               navigate(
                 `${path.to.deletePauseReason(row.id)}?${params.toString()}`
@@ -88,7 +91,7 @@ const PauseReasonsTable = memo((props: PauseReasonsTableProps) => {
       count={count}
       infinite={infinite}
       primaryAction={
-        permissions.has({ "production.pauseReasons": "Create" }) && (
+        permissions.has(Permissions.Production.PauseReasons.Create) && (
           <New
             label={t`Pause Reason`}
             to={`${path.to.newPauseReason}?${params.toString()}`}

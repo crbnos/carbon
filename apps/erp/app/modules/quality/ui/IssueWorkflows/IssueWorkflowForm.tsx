@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MultiSelect, Select, ValidatedForm } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -103,8 +104,8 @@ const IssueWorkflowForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.issueWorkflows": "Edit" })
-    : !permissions.has({ "quality.issueWorkflows": "Create" });
+    ? !permissions.has(Permissions.Quality.IssueWorkflows.Edit)
+    : !permissions.has(Permissions.Quality.IssueWorkflows.Create);
 
   // Get the ordered list of selected actions
   const orderedActions = selectedActionIds
@@ -187,7 +188,7 @@ const IssueWorkflowForm = ({
           </label>
           <Card className="p-0 bg-transparent dark:from-transparent  dark:via-transparent dark:to-transparent">
             <CardContent className="flex flex-col gap-0 p-6">
-              {permissions.has({ "quality.issueWorkflows": "Edit" }) ? (
+              {permissions.has(Permissions.Quality.IssueWorkflows.Edit) ? (
                 <Editor
                   label={t`Issue Template`}
                   initialValue={content}

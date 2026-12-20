@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { Combobox, Heading, HStack } from "@carbon/react";
@@ -40,9 +41,10 @@ export const handle: Handle = {
  * never fetch.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "inventory.stockTransfers": "Create"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Inventory.StockTransfers.Create
+  );
 
   // A location named in the URL is used only when it is the company's.
   const requested = new URL(request.url).searchParams.get("location");

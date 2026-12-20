@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -237,9 +238,9 @@ const PlanningTable = memo(
     );
 
     // ── Planning actions (the MRP worklist) ──────────────────────────────────
-    const canUpdateActions = permissions.has({
-      "purchasing.materialPlanning": "Edit"
-    });
+    const canUpdateActions = permissions.has(
+      Permissions.Purchasing.MaterialPlanning.Edit
+    );
     // Apply is the server's rule: either page lets the call in, and each
     // action needs the page of what it changes — a PO line Edit on Purchase
     // Orders, a Buy planned order Edit on Material Planning.
@@ -410,7 +411,7 @@ const PlanningTable = memo(
     }, [drawerRows]);
 
     const isDisabled =
-      !permissions.has({ "purchasing.materialPlanning": "Create" }) ||
+      !permissions.has(Permissions.Purchasing.MaterialPlanning.Create) ||
       bulkUpdateFetcher.state !== "idle" ||
       mrpFetcher.state !== "idle" ||
       drafts.isReadingPlannedOrders;

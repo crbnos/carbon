@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Badge,
@@ -143,7 +144,8 @@ const PurchasingRFQLineForm = ({
   });
 
   const deleteDisclosure = useDisclosure();
-  const canDelete = !isLocked && permissions.has({ "purchasing.rfqs": "Full" });
+  const canDelete =
+    !isLocked && permissions.has(Permissions.Purchasing.Rfqs.Full);
   const canViewItem = !!itemData.itemId && itemTypes.includes(itemType);
 
   return (
@@ -350,8 +352,8 @@ const PurchasingRFQLineForm = ({
                   isDisabled={
                     isLocked ||
                     (isEditing
-                      ? !permissions.has({ "purchasing.rfqs": "Edit" })
-                      : !permissions.has({ "purchasing.rfqs": "Create" }))
+                      ? !permissions.has(Permissions.Purchasing.Rfqs.Edit)
+                      : !permissions.has(Permissions.Purchasing.Rfqs.Create))
                   }
                 >
                   <Trans>Save</Trans>

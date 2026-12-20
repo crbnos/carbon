@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { buildAcwpExport } from "@carbon/ee/project-control.server";
 import { EntitlementError } from "@carbon/errors";
 import { CSV_CONTENT_TYPE, encodeCsvTable } from "@carbon/files/csv";
@@ -20,9 +21,10 @@ const logger = getLogger("erp", "earned-value-acwp-csv");
  * GOVERNMENT_CONTRACTING entitlement.
  */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const periodId = searchParams.get("periodId");

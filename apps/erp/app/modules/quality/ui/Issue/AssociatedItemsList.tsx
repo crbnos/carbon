@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { EPSILON } from "@carbon/database/precision";
 import {
   Hidden,
@@ -294,7 +295,8 @@ export function AssociatedItemsList({
     return null;
   }
 
-  const canEdit = permissions.has({ "quality.issues": "Edit" }) && !isDisabled;
+  const canEdit =
+    permissions.has(Permissions.Quality.Issues.Edit) && !isDisabled;
   // Tracked rows (with entity links) derive their quantity from the links, so
   // only link-less rows get the input; the update route enforces the same.
   const canEditQuantity = canEdit && !isQuantityReadOnly;

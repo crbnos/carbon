@@ -7,6 +7,7 @@ import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { validationError, validator } from "@carbon/form";
 import { redirect } from "@carbon/utils/redirect";
@@ -32,9 +33,10 @@ export async function action({ request, params }: ActionFunctionArgs) {
   const { orderId } = params;
   if (!orderId) throw new Error("Could not find orderId");
 
-  const { client, companyId, api } = await authorize(request, {
-    "purchasing.purchaseOrders": "Create"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Purchasing.PurchaseOrders.Create
+  );
 
   const formData = await request.formData();
   const validation = await validator(purchaseOrderLineValidator).validate(

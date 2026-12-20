@@ -3,6 +3,7 @@
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -91,7 +92,7 @@ const MachineTimeDrawer = ({
   const isRunning = !machineTime.endTime;
   const isBusy = fetcher.state !== "idle";
   const canAnswer =
-    permissions.has({ "production.unattributedTime": "Edit" }) && !isRunning;
+    permissions.has(Permissions.Production.UnattributedTime.Edit) && !isRunning;
   const pendingOperationId = fetcher.formData?.get("jobOperationId");
   const isDismissing = fetcher.formData?.get("intent") === "dismiss";
   const workCenterName =

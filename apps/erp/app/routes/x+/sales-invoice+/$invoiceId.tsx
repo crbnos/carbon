@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { salesInvoiceSendsViaStripe } from "@carbon/database/invoice-automation";
 import { createMappingService } from "@carbon/ee/accounting";
 import { getExpectedLiquidation } from "@carbon/ee/contract-financing.server";
@@ -71,7 +72,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { client, companyId, companyGroupId, userId, api } = await authorize(
     request,
-    { "invoicing.salesInvoices": "View" }
+    Permissions.Invoicing.SalesInvoices.View
   );
 
   const { invoiceId } = params;

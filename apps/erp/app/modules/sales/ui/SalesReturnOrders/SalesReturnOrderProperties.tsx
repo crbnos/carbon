@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Combobox as ComboboxField,
   DatePicker,
@@ -216,7 +217,7 @@ const SalesReturnOrderProperties = () => {
       ? optimisticAssignment
       : routeData?.salesReturnOrder?.assignee;
 
-  const canUpdate = permissions.has({ "sales.returns": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.Returns.Edit);
   const isLocked = isSalesReturnOrderLocked(
     routeData?.salesReturnOrder?.status
   );

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useControlField, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -92,8 +93,8 @@ const ProcessForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "resources.processes": "Edit" })
-    : !permissions.has({ "resources.processes": "Create" });
+    ? !permissions.has(Permissions.Resources.Processes.Edit)
+    : !permissions.has(Permissions.Resources.Processes.Create);
 
   return (
     <ModalDrawerProvider type={type}>
@@ -415,7 +416,7 @@ function SupplierProcesses({ processId }: { processId?: string }) {
                         )
                       }
                       disabled={
-                        !permissions.has({ "resources.processes": "Edit" })
+                        !permissions.has(Permissions.Resources.Processes.Edit)
                       }
                     >
                       <DropdownMenuIcon icon={<LuPencil />} />
@@ -429,7 +430,7 @@ function SupplierProcesses({ processId }: { processId?: string }) {
                         )
                       }
                       disabled={
-                        !permissions.has({ "resources.processes": "Full" })
+                        !permissions.has(Permissions.Resources.Processes.Full)
                       }
                     >
                       <DropdownMenuIcon icon={<LuTrash />} />

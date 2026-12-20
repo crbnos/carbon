@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { Constants, type Database } from "@carbon/database";
-import { anyOf, type PageGate } from "@carbon/database/access";
+import { anyOf, type PageGate, Permissions } from "@carbon/database/access";
 import {
   quoteStatus,
   rentalAgreementStatus,
@@ -79,31 +79,31 @@ export const KPIs = [
   {
     key: "quoteCount",
     label: "Quotes",
-    gate: { "sales.quotes": "View" }
+    gate: Permissions.Sales.Quotes.View
   },
   {
     key: "rfqCount",
     label: "RFQs",
-    gate: { "sales.rfqs": "View" }
+    gate: Permissions.Sales.Rfqs.View
   },
   {
     key: "salesFunnel",
     label: "Sales Funnel",
     gate: {
-      "sales.rfqs": "View",
-      "sales.quotes": "View",
-      "sales.salesOrders": "View"
+      ...Permissions.Sales.Rfqs.View,
+      ...Permissions.Sales.Quotes.View,
+      ...Permissions.Sales.SalesOrders.View
     }
   },
   {
     key: "salesOrderCount",
     label: "Sales Orders",
-    gate: { "sales.salesOrders": "View" }
+    gate: Permissions.Sales.SalesOrders.View
   },
   {
     key: "salesOrderRevenue",
     label: "Sales Revenue",
-    gate: { "sales.salesOrders": "View" }
+    gate: Permissions.Sales.SalesOrders.View
   }
   // {
   //   key: "turnaroundTime",
@@ -1567,9 +1567,9 @@ export const salesReturnOrderNextStepValidator = z.object({
 
 /** Scrap or Rework opens a quality Issue; the server and the menu read this one gate. */
 export const returnLineEscalateGate = {
-  "sales.returns": "Edit",
-  "quality.issues": "Create"
-} as const satisfies PageGate;
+  ...Permissions.Sales.Returns.Edit,
+  ...Permissions.Quality.Issues.Create
+};
 
 /**
  * A contract's invoices drafted or posted from the contract: confirming or
@@ -1577,9 +1577,9 @@ export const returnLineEscalateGate = {
  * button, read this one gate.
  */
 export const contractAutomationGate = {
-  "sales.serviceContracts": "Edit",
-  "invoicing.salesInvoices": "Create"
-} as const satisfies PageGate;
+  ...Permissions.Sales.ServiceContracts.Edit,
+  ...Permissions.Invoicing.SalesInvoices.Create
+};
 
 /** The dispositions only `escalateReturnOrderLine` sets: each opens a quality Issue. */
 export const salesReturnEscalatedDispositions = ["Scrap", "Rework"] as const;

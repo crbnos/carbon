@@ -5,6 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { type Database, getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DOCUMENT_PDFS } from "@carbon/documents/pdf";
 import type {
   DocumentEdit,
@@ -156,7 +157,7 @@ export async function templatePreviewProps(
   const { companyId, documentType, previewId } = args;
   if (previewId) {
     await authorize(request, {
-      "settings.documentTemplates": "Edit",
+      ...Permissions.Settings.DocumentTemplates.Edit,
       ...(isDocumentEditType(documentType)
         ? documentEditPermissions[documentType]
         : {})

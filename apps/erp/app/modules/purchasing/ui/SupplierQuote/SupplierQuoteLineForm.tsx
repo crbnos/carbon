@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Badge,
@@ -280,9 +281,9 @@ const SupplierQuoteLineForm = ({
                     )}
                     {isEditing &&
                       !isLocked &&
-                      permissions.has({
-                        "purchasing.supplierQuotes": "Edit"
-                      }) && (
+                      permissions.has(
+                        Permissions.Purchasing.SupplierQuotes.Edit
+                      ) && (
                         <CardAction>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -493,12 +494,12 @@ const SupplierQuoteLineForm = ({
                     isDisabled={
                       isLocked ||
                       (isEditing
-                        ? !permissions.has({
-                            "purchasing.supplierQuotes": "Edit"
-                          })
-                        : !permissions.has({
-                            "purchasing.supplierQuotes": "Create"
-                          }))
+                        ? !permissions.has(
+                            Permissions.Purchasing.SupplierQuotes.Edit
+                          )
+                        : !permissions.has(
+                            Permissions.Purchasing.SupplierQuotes.Create
+                          ))
                     }
                   >
                     <Trans>Save</Trans>

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { getBrowserEnv } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { convertKbToString } from "@carbon/files";
 import { useRevalidator } from "@carbon/query";
 import {
@@ -535,7 +536,7 @@ const DocumentsTable = memo(
           infiniteRows={{ ...infiniteRows, rows }}
           defaultColumnVisibility={defaultColumnVisibility}
           primaryAction={
-            permissions.has({ documents: "Create" }) &&
+            permissions.has(Permissions.Documents.Create) &&
             // Phones: uploading neither pins a file nor fills the trash.
             !(isPhone && (filter === "starred" || filter === "trash")) && (
               <DocumentCreateForm />

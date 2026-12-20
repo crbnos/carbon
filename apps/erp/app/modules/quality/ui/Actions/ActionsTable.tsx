@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -247,7 +248,7 @@ const ActionsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.view}
-              disabled={!permissions.has({ "quality.issues": "View" })}
+              disabled={!permissions.has(Permissions.Quality.Issues.View)}
               onClick={() => {
                 navigate(`${path.to.issue(row.nonConformanceId!)}`);
               }}

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { Hidden, NumberControlled, ValidatedForm } from "@carbon/form";
 import { cachedApiQuery, useAction } from "@carbon/query";
@@ -303,7 +304,7 @@ const JobHeader = () => {
         disabled={
           !["Ready", "In Progress", "Paused"].includes(status ?? "") ||
           expediteFetcher.state !== "idle" ||
-          !permissions.has({ "production.jobs": "View" })
+          !permissions.has(Permissions.Production.Jobs.View)
         }
         onClick={() => {
           expediteModal.onOpen();
@@ -322,7 +323,7 @@ const JobHeader = () => {
           !["Cancelled", "Completed"].includes(routeData?.job?.status ?? "") ||
           statusFetcher.state !== "idle" ||
           pause.state !== "idle" ||
-          !permissions.has({ "production.jobs": "Edit" })
+          !permissions.has(Permissions.Production.Jobs.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -343,7 +344,7 @@ const JobHeader = () => {
       <DropdownMenuItem
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
-          !permissions.has({ "production.jobs": "Full" }) ||
+          !permissions.has(Permissions.Production.Jobs.Full) ||
           !permissions.is("employee") ||
           !isJobDeletable(routeData?.job?.status)
         }
@@ -496,7 +497,7 @@ const JobHeader = () => {
                       <Trans>Job Traveler</Trans>
                     </a>
                   </DropdownMenuItem>
-                  {permissions.has({ "inventory.pickingLists": "View" }) &&
+                  {permissions.has(Permissions.Inventory.PickingLists.View) &&
                     routeData?.pickingLists?.map((list) => (
                       <DropdownMenuItem asChild key={list.id}>
                         <Link to={path.to.pickingList(list.id)}>
@@ -562,7 +563,7 @@ const JobHeader = () => {
                       !["Ready", "In Progress"].includes(status ?? "") ||
                       pause.state !== "idle" ||
                       statusFetcher.state !== "idle" ||
-                      !permissions.has({ "production.jobs": "Edit" })
+                      !permissions.has(Permissions.Production.Jobs.Edit)
                     }
                     leftIcon={<LuCirclePause />}
                     onClick={() =>
@@ -592,7 +593,7 @@ const JobHeader = () => {
                     isDisabled={
                       statusFetcher.state !== "idle" ||
                       pause.state !== "idle" ||
-                      !permissions.has({ "production.jobs": "Edit" })
+                      !permissions.has(Permissions.Production.Jobs.Edit)
                     }
                     leftIcon={<LuCirclePlay />}
                     type="submit"
@@ -613,7 +614,7 @@ const JobHeader = () => {
                   statusFetcher.state !== "idle" ||
                   pause.state !== "idle" ||
                   release.isPending ||
-                  !permissions.has({ "production.jobs": "Edit" }) ||
+                  !permissions.has(Permissions.Production.Jobs.Edit) ||
                   (routeData?.job?.quantity === 0 &&
                     routeData?.job?.scrapQuantity === 0)
                 }
@@ -640,7 +641,7 @@ const JobHeader = () => {
                   ["Completed", "Cancelled"].includes(status ?? "") ||
                   statusFetcher.state !== "idle" ||
                   pause.state !== "idle" ||
-                  !permissions.has({ "production.jobs": "Edit" })
+                  !permissions.has(Permissions.Production.Jobs.Edit)
                 }
                 leftIcon={<LuCircleCheck />}
                 variant={status === "Completed" ? "primary" : "secondary"}
@@ -658,7 +659,7 @@ const JobHeader = () => {
                   statusFetcher.state !== "idle" ||
                   pause.state !== "idle" ||
                   cancel.isPending ||
-                  !permissions.has({ "production.jobs": "Edit" })
+                  !permissions.has(Permissions.Production.Jobs.Edit)
                 }
                 leftIcon={<LuCircleStop />}
                 variant="secondary"

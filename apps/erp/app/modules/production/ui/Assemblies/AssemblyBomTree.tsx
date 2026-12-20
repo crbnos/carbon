@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -188,12 +189,12 @@ export default function AssemblyBomTree({
 
   const permissions = usePermissions();
   const canGroup =
-    !isDisabled && permissions.has({ "production.assemblies": "Create" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Create);
   const canAddStep =
-    !isDisabled && permissions.has({ "production.assemblies": "Edit" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Edit);
   const canMap =
     !isDisabled &&
-    permissions.has({ "production.assemblies": "Edit" }) &&
+    permissions.has(Permissions.Production.Assemblies.Edit) &&
     Boolean(modelUploadId);
 
   const autoMatchFetcher = useAction<typeof matchBomAction>({
@@ -1108,9 +1109,9 @@ function UnitListRow({
   const permissions = usePermissions();
   const deleteFetcher = useFetcher<{ success: boolean }>();
   const canUpdate =
-    !isDisabled && permissions.has({ "production.assemblies": "Edit" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Edit);
   const canDelete =
-    !isDisabled && permissions.has({ "production.assemblies": "Full" });
+    !isDisabled && permissions.has(Permissions.Production.Assemblies.Full);
   const allHidden = hidden === "all";
 
   if (deleteFetcher.state !== "idle") return null;

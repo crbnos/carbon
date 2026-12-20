@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -260,7 +261,9 @@ const AssemblyInstructionsTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.has({ "production.assemblies": "Edit" })}
+              disabled={
+                !permissions.has(Permissions.Production.Assemblies.Edit)
+              }
               onClick={() => {
                 navigate(path.to.assemblyInstruction(row.id!));
               }}
@@ -271,7 +274,9 @@ const AssemblyInstructionsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "production.assemblies": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Production.Assemblies.Full)
+              }
               onClick={() => {
                 flushSync(() => {
                   setSelectedInstruction(row);
@@ -296,7 +301,7 @@ const AssemblyInstructionsTable = memo(
           count={count}
           infinite={infinite}
           primaryAction={
-            permissions.has({ "production.assemblies": "Create" }) && (
+            permissions.has(Permissions.Production.Assemblies.Create) && (
               <New
                 label={t`Assembly Instruction`}
                 to={path.to.newAssemblyInstruction}

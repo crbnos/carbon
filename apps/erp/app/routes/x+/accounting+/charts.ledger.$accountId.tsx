@@ -5,6 +5,7 @@
 import { error, notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { redirect } from "@carbon/utils/redirect";
 import type { LoaderFunctionArgs } from "react-router";
@@ -21,7 +22,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   // company in the group regardless of the user's per-company roles
   const { client, companyGroupId, api } = await authorize(
     request,
-    { "accounting.chartOfAccounts": "View", ...journalLinesReadGate },
+    { ...Permissions.Accounting.ChartOfAccounts.View, ...journalLinesReadGate },
     { bypassRls: true }
   );
 

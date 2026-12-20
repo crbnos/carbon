@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLoaderQuery } from "@carbon/query";
 import { DropdownMenuIcon, DropdownMenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
@@ -66,11 +67,15 @@ export function usePurchaseOrderPlanningCommands(): {
     [statusFetcher.submit]
   );
 
-  const canUpdate = permissions.has({ "purchasing.materialPlanning": "Edit" });
-  const canDelete = permissions.has({ "purchasing.materialPlanning": "Full" });
-  const canCreate = permissions.has({
-    "purchasing.materialPlanning": "Create"
-  });
+  const canUpdate = permissions.has(
+    Permissions.Purchasing.MaterialPlanning.Edit
+  );
+  const canDelete = permissions.has(
+    Permissions.Purchasing.MaterialPlanning.Full
+  );
+  const canCreate = permissions.has(
+    Permissions.Purchasing.MaterialPlanning.Create
+  );
 
   const purchaseOrderMenuItems = useCallback(
     (order: PlanningPurchaseOrder) => {

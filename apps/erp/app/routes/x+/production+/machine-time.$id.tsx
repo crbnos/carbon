@@ -5,6 +5,7 @@
 import { assertIsPost, error, notFound, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   assignUnattributedMachineTime,
   dismissUnattributedMachineTime
@@ -52,9 +53,10 @@ import { getParams, path } from "~/utils/path";
 const logger = getLogger("erp", "production", "machine-time");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "production.unattributedTime": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Production.UnattributedTime.View
+  );
 
   const { id } = params;
   if (!id) throw notFound("id not found");
@@ -172,9 +174,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.unattributedTime": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Production.UnattributedTime.Edit
+  );
 
   const { id } = params;
   if (!id) throw notFound("id not found");

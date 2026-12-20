@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import {
   type DocumentTemplateType,
   documentDefinition,
@@ -42,9 +43,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "settings.documentTemplates": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Settings.DocumentTemplates.View
+  );
   const documentType = requireTemplateType(params);
 
   const [
@@ -201,7 +203,7 @@ export default function DocumentTemplateRoute() {
       hasWatermark={hasWatermark}
       companyFormats={companyFormats}
       initialLabelSizeId={initialLabelSizeId}
-      canEdit={permissions.has({ "settings.documentTemplates": "Edit" })}
+      canEdit={permissions.has(Permissions.Settings.DocumentTemplates.Edit)}
     />
   );
 }

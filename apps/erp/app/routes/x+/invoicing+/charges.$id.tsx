@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Drawer,
@@ -40,9 +41,10 @@ import { ChargeStatus } from "~/modules/invoicing/ui";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, companyGroupId, api } = await authorize(request, {
-    "invoicing.charges": "View"
-  });
+  const { client, companyId, companyGroupId, api } = await authorize(
+    request,
+    Permissions.Invoicing.Charges.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");
@@ -241,7 +243,7 @@ export default function ChargeDetailRoute() {
 
   const canVoid =
     charge.status === "Posted" &&
-    permissions.has({ "invoicing.charges": "Edit" });
+    permissions.has(Permissions.Invoicing.Charges.Edit);
 
   return (
     <Drawer

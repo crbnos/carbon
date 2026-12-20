@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -204,7 +205,7 @@ const PurchaseReturnOrdersTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "purchasing.returns": "View" })}
+            disabled={!permissions.has(Permissions.Purchasing.Returns.View)}
             onClick={() => {
               navigate(path.to.purchaseReturnOrderDetails(row.id!));
             }}
@@ -214,7 +215,7 @@ const PurchaseReturnOrdersTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "purchasing.returns": "Full" })}
+            disabled={!permissions.has(Permissions.Purchasing.Returns.Full)}
             destructive
             onClick={() => {
               setSelectedPurchaseReturnOrder(row);
@@ -239,7 +240,7 @@ const PurchaseReturnOrdersTable = memo(
             left: ["purchaseReturnOrderId"]
           }}
           primaryAction={
-            permissions.has({ "purchasing.returns": "Create" }) && (
+            permissions.has(Permissions.Purchasing.Returns.Create) && (
               <New
                 label={t`Supplier Return`}
                 to={path.to.newPurchaseReturnOrder}

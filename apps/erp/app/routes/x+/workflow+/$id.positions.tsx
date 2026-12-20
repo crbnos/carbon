@@ -4,6 +4,7 @@
 
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
@@ -28,9 +29,10 @@ export async function action({ params, request }: ActionFunctionArgs) {
   assertIsPost(request);
   const { id } = params;
   if (!id) throw new Error("Could not find id");
-  const { client, companyId } = await authorize(request, {
-    "workflows.workflows": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Workflows.Workflows.Edit
+  );
   await requireFeature({
     request,
     companyId,

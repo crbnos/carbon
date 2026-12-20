@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction, useLoaderQuery } from "@carbon/query";
 import {
@@ -308,7 +309,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
   });
 
   const canUseTools =
-    permissions.has({ "production.jobs": "Edit" }) &&
+    permissions.has(Permissions.Production.Jobs.Edit) &&
     (isJobMethod || isJobMakeMethod);
   const hasPrintLabel = Boolean(
     makeMethod &&
@@ -348,7 +349,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
                 <MenubarItem
                   className="rounded-md"
                   isDisabled={
-                    !permissions.has({ "parts.parts": "Edit" }) ||
+                    !permissions.has(Permissions.Parts.Parts.Edit) ||
                     isSaveMethodLoading
                   }
                   isLoading={isSaveMethodLoading}
@@ -366,7 +367,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
                     leftIcon={<LuSettings />}
                     isDisabled={
                       isDisabled ||
-                      !permissions.has({ "production.jobs": "Edit" }) ||
+                      !permissions.has(Permissions.Production.Jobs.Edit) ||
                       isConfigureLoading
                     }
                     isLoading={isConfigureLoading}
@@ -665,7 +666,7 @@ const JobMakeMethodTools = ({ makeMethod }: { makeMethod?: JobMakeMethod }) => {
                 variant={hasMethods ? "destructive" : "primary"}
                 isDisabled={
                   !selectedMakeMethod ||
-                  !permissions.has({ "parts.parts": "Edit" }) ||
+                  !permissions.has(Permissions.Parts.Parts.Edit) ||
                   !hasMethodParts
                 }
               >

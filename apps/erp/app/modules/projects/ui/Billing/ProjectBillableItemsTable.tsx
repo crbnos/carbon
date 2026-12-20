@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -70,7 +71,7 @@ const ProjectBillableItemsTable = memo(
     const formatQuantity = useQuantityFormatter();
     const { formatDate } = useDateFormatter();
     const canUpdate = permissions.has(
-      withContractRead({ "projects.approvals": "Edit" })
+      withContractRead(Permissions.Projects.Approvals.Edit)
     );
     const acting = useDrawerItem<{
       action: BillableItemAction;

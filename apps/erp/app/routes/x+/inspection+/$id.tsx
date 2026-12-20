@@ -7,6 +7,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import type { JSONContent } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
 import { msg } from "@lingui/core/macro";
@@ -52,9 +53,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.inspection?.inspectionId, "Inspection");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId, api } = await authorize(request, {
-    "quality.inspections": "View"
-  });
+  const { client, companyId, userId, api } = await authorize(
+    request,
+    Permissions.Quality.Inspections.View
+  );
   const { id } = params;
   invariant(id, "id is required");
 

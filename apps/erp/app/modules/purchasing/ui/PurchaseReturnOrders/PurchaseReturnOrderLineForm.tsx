@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import type { TrackedEntityOption } from "@carbon/react";
@@ -293,8 +294,8 @@ const PurchaseReturnOrderLineForm = ({
     }));
 
   const isDisabled = isEditing
-    ? !permissions.has({ "purchasing.returns": "Edit" })
-    : !permissions.has({ "purchasing.returns": "Create" });
+    ? !permissions.has(Permissions.Purchasing.Returns.Edit)
+    : !permissions.has(Permissions.Purchasing.Returns.Create);
 
   const isSerial = itemData.trackingType === "Serial";
 
@@ -459,7 +460,7 @@ const PurchaseReturnOrderLineForm = ({
                 isLoading={shippingFetcher.state !== "idle"}
                 isDisabled={
                   shippingFetcher.state !== "idle" ||
-                  !permissions.has({ "purchasing.returns": "Edit" })
+                  !permissions.has(Permissions.Purchasing.Returns.Edit)
                 }
                 onClick={onToggleShipping}
               >

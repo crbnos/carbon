@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -64,8 +65,8 @@ const TaxAuthorityForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "accounting.taxAuthorities": "Edit" })
-    : !permissions.has({ "accounting.taxAuthorities": "Create" });
+    ? !permissions.has(Permissions.Accounting.TaxAuthorities.Edit)
+    : !permissions.has(Permissions.Accounting.TaxAuthorities.Create);
 
   return (
     <ModalDrawerProvider type={type}>

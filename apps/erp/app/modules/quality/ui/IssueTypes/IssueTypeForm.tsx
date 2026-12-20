@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -58,8 +59,8 @@ const IssueTypeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.issueTypes": "Edit" })
-    : !permissions.has({ "quality.issueTypes": "Create" });
+    ? !permissions.has(Permissions.Quality.IssueTypes.Edit)
+    : !permissions.has(Permissions.Quality.IssueTypes.Create);
 
   return (
     <ModalDrawerProvider type={type}>

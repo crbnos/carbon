@@ -5,6 +5,7 @@
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { issueOAuthState } from "@carbon/auth/oauth-state.server";
+import { Permissions } from "@carbon/database/access";
 import { readConnection } from "@carbon/ee/integrations/connections";
 import {
   allowlistEntry,
@@ -38,9 +39,10 @@ export const config = {
  * account authorizes. `?name=` is Add account.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId, email } = await authorize(request, {
-    "settings.integrations": "Edit"
-  });
+  const { client, companyId, userId, email } = await authorize(
+    request,
+    Permissions.Settings.Integrations.Edit
+  );
 
   const pieceName = params.piece;
   const entry = pieceName ? allowlistEntry(pieceName) : undefined;

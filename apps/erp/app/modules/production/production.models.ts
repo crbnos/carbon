@@ -3,8 +3,8 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database, WeekStartDay } from "@carbon/database";
-import type { PageGate } from "@carbon/database/access";
 // A namespace: this module exports its own `jobStatus` (the enum list).
+import { Permissions } from "@carbon/database/access";
 import * as lifecycle from "@carbon/database/lifecycle";
 import { startOfPlanningWeek } from "@carbon/utils/datetime";
 import { groupBy } from "@carbon/utils/object";
@@ -48,7 +48,7 @@ export const KPIs = [
     key: "utilization",
     label: "Work Center Utilization",
     emptyMessage: "No work center utilization data within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: false
   },
   {
@@ -56,14 +56,14 @@ export const KPIs = [
     key: "estimatesVsActuals",
     label: "Estimates vs Actuals",
     emptyMessage: "No completed jobs within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: true
   },
   {
     key: "completionTime",
     label: "Completion Time",
     emptyMessage: "No completed jobs within range",
-    gate: { "production.jobs": "View" },
+    gate: Permissions.Production.Jobs.View,
     lowerIsBetter: true
   }
 ] as const;
@@ -1394,9 +1394,7 @@ export const productionQuantityValidator = z
   });
 
 /** Who corrects a production quantity; the server and the menu read this one literal. */
-export const productionQuantityEditGate = {
-  "production.jobs": "Edit"
-} as const satisfies PageGate;
+export const productionQuantityEditGate = Permissions.Production.Jobs.Edit;
 
 export const scheduleOperationUpdateValidator = z.object({
   id: z.string().min(1, { message: "ID is required" }),

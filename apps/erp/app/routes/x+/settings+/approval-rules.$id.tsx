@@ -6,6 +6,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { approvalRuleValidator } from "@carbon/ee/approvals";
 import {
   getApprovalRuleById,
@@ -23,9 +24,10 @@ import { ApprovalRuleForm } from "~/modules/settings/ui";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {
-    "settings.approvalRules": "View"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Settings.ApprovalRules.View
+  );
 
   await requireFeature({
     request,
@@ -61,9 +63,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
 
-  const { companyId, userId } = await authorize(request, {
-    "settings.approvalRules": "Edit"
-  });
+  const { companyId, userId } = await authorize(
+    request,
+    Permissions.Settings.ApprovalRules.Edit
+  );
 
   await requireFeature({
     request,

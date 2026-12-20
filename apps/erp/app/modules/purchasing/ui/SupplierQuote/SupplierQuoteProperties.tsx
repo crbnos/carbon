@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DatePicker, InputControlled, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -107,7 +108,7 @@ const SupplierQuoteProperties = () => {
       : routeData?.quote?.assignee;
   const permissions = usePermissions();
 
-  const canUpdate = permissions.has({ "purchasing.supplierQuotes": "Edit" });
+  const canUpdate = permissions.has(Permissions.Purchasing.SupplierQuotes.Edit);
   const isLocked = isSupplierQuoteLocked(routeData?.quote?.status);
   const isDisabled = !canUpdate || isLocked;
 

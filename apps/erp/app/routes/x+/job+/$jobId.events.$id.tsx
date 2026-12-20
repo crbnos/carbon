@@ -5,6 +5,7 @@
 import { respond } from "@carbon/api/carbon.server";
 import { notFound } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
@@ -15,9 +16,10 @@ import { getWorkCentersList } from "~/modules/resources/resources.service";
 import { getParams, path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "production.jobs": "Create"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Production.Jobs.Create
+  );
 
   const { id, jobId } = params;
   if (!id) throw notFound("id not found");

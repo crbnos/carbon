@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useRevalidator } from "@carbon/query";
 import {
   Alert,
@@ -129,7 +130,7 @@ const SupplierQuoteHeader = () => {
 
   const canSend =
     isEditableStatus &&
-    permissions.has({ "purchasing.supplierQuotes": "Edit" }) &&
+    permissions.has(Permissions.Purchasing.SupplierQuotes.Edit) &&
     hasLines;
 
   const canFinalize = ["Draft", "Declined"].includes(quoteStatus);
@@ -140,7 +141,7 @@ const SupplierQuoteHeader = () => {
         disabled={
           routeData?.quote?.status === "Draft" ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "purchasing.supplierQuotes": "Edit" })
+          !permissions.has(Permissions.Purchasing.SupplierQuotes.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -160,7 +161,7 @@ const SupplierQuoteHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.has({ "purchasing.supplierQuotes": "Full" }) ||
+          !permissions.has(Permissions.Purchasing.SupplierQuotes.Full) ||
           !permissions.is("employee")
         }
         destructive
@@ -232,7 +233,9 @@ const SupplierQuoteHeader = () => {
                   isDisabled={
                     quoteStatus == "Active" ||
                     sendFetcher.state !== "idle" ||
-                    !permissions.has({ "purchasing.supplierQuotes": "Edit" }) ||
+                    !permissions.has(
+                      Permissions.Purchasing.SupplierQuotes.Edit
+                    ) ||
                     !hasLines
                   }
                   variant="primary"
@@ -253,7 +256,9 @@ const SupplierQuoteHeader = () => {
                   isLoading={finalizeFetcher.state !== "idle"}
                   isDisabled={
                     finalizeFetcher.state !== "idle" ||
-                    !permissions.has({ "purchasing.supplierQuotes": "Edit" }) ||
+                    !permissions.has(
+                      Permissions.Purchasing.SupplierQuotes.Edit
+                    ) ||
                     !hasLines
                   }
                   variant="secondary"
@@ -321,7 +326,9 @@ const SupplierQuoteHeader = () => {
                   <Button
                     isDisabled={
                       statusFetcher.state !== "idle" ||
-                      !permissions.has({ "purchasing.supplierQuotes": "Edit" })
+                      !permissions.has(
+                        Permissions.Purchasing.SupplierQuotes.Edit
+                      )
                     }
                     isLoading={
                       statusFetcher.state !== "idle" &&

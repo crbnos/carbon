@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { salesOrderStatus } from "@carbon/database/lifecycle";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { ValidatedForm } from "@carbon/form";
@@ -329,7 +330,7 @@ const SalesOrderHeader = () => {
           !["To Ship and Invoice", "To Ship"].includes(
             routeData?.salesOrder?.status ?? ""
           ) ||
-          !permissions.has({ "production.jobs": "Create" }) ||
+          !permissions.has(Permissions.Production.Jobs.Create) ||
           !permissions.is("employee") ||
           !linesRequireJobs
         }
@@ -366,7 +367,7 @@ const SalesOrderHeader = () => {
         disabled={
           !nextStatuses.includes("Draft") ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "sales.salesOrders": "Edit" })
+          !permissions.has(Permissions.Sales.SalesOrders.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -386,7 +387,7 @@ const SalesOrderHeader = () => {
         destructive
         disabled={
           isLocked ||
-          !permissions.has({ "sales.salesOrders": "Full" }) ||
+          !permissions.has(Permissions.Sales.SalesOrders.Full) ||
           !permissions.is("employee")
         }
         onClick={deleteSalesOrderModal.onOpen}
@@ -474,7 +475,7 @@ const SalesOrderHeader = () => {
                     routeData?.salesOrder?.status ?? ""
                   ) ||
                   routeData?.lines.length === 0 ||
-                  !permissions.has({ "sales.salesOrders": "Edit" })
+                  !permissions.has(Permissions.Sales.SalesOrders.Edit)
                 }
               >
                 <Trans>Confirm</Trans>
@@ -489,7 +490,7 @@ const SalesOrderHeader = () => {
                 isDisabled={
                   !nextStatuses.includes("Cancelled") ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.has({ "sales.salesOrders": "Edit" })
+                  !permissions.has(Permissions.Sales.SalesOrders.Edit)
                 }
                 isLoading={
                   statusFetcher.state !== "idle" &&

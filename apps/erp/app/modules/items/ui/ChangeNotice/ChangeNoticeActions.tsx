@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { IconButton, type JSONContent, useDebounce } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { DragControls } from "motion/react";
@@ -111,7 +112,7 @@ function ActionItem({
   const [content, setContent] = useState((action.notes ?? {}) as JSONContent);
   const status = (action.status ?? "Pending") as ActionTaskStatus;
   const canEdit =
-    permissions.has({ "parts.changeNotices": "Edit" }) && !isDisabled;
+    permissions.has(Permissions.Parts.ChangeNotices.Edit) && !isDisabled;
 
   const onUploadImage = useImageUpload("parts");
 

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Checkbox,
@@ -294,7 +295,7 @@ const PeopleTable = memo(
     ]);
 
     const renderContextMenu = useMemo(() => {
-      return permissions.has({ "people.employees": "Edit" })
+      return permissions.has(Permissions.People.Employees.Edit)
         ? (row: (typeof data)[number]) => {
             return (
               <MenuItem
@@ -324,7 +325,7 @@ const PeopleTable = memo(
             left: ["Select", "User"]
           }}
           primaryAction={
-            permissions.has({ "users.accounts": "Create" }) && (
+            permissions.has(Permissions.Users.Accounts.Create) && (
               <New
                 label={t`Employee`}
                 to={`${path.to.newEmployee}?${params.toString()}`}

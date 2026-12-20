@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   Card,
@@ -161,12 +162,12 @@ export default function ContractLineSummary({
     .filter((job) => job.status !== "Cancelled")
     .reduce((sum, job) => sum + job.quantity, 0);
   const canBuild = permissions.has({
-    "sales.serviceContracts": "Edit",
-    "production.jobs": "Create"
+    ...Permissions.Sales.ServiceContracts.Edit,
+    ...Permissions.Production.Jobs.Create
   });
   const canDeliver = permissions.has({
-    "sales.serviceContracts": "Edit",
-    "inventory.shipments": "Create"
+    ...Permissions.Sales.ServiceContracts.Edit,
+    ...Permissions.Inventory.Shipments.Create
   });
 
   return (

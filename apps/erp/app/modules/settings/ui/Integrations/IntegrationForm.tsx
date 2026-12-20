@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type {
   IntegrationAction,
   IntegrationSetting,
@@ -659,7 +660,7 @@ export function IntegrationForm({
 }: IntegrationFormProps) {
   const { t, i18n } = useLingui();
   const permissions = usePermissions();
-  const isDisabled = !permissions.has({ "settings.integrations": "Edit" });
+  const isDisabled = !permissions.has(Permissions.Settings.Integrations.Edit);
   const {
     company: { id: companyId }
   } = useUser();

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -241,10 +242,10 @@ export function ElementPlanLines({
   const methodLabels = useMethodTypeLabels();
   const [items] = useItems();
   const permissions = usePermissions();
-  const canCreateJob = permissions.has({ "production.jobs": "Create" });
-  const canCreatePurchaseOrderLine = permissions.has({
-    "purchasing.purchaseOrders": "Create"
-  });
+  const canCreateJob = permissions.has(Permissions.Production.Jobs.Create);
+  const canCreatePurchaseOrderLine = permissions.has(
+    Permissions.Purchasing.PurchaseOrders.Create
+  );
   const changeRequestId = useActiveChangeRequestId();
   const routes = useElementRoutes(projectId);
   const action = withChangeRequest(routes.plan(elementId), changeRequestId);

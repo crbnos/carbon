@@ -4,6 +4,7 @@
 
 import type { Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { fetchAll } from "@carbon/database/fetch-all";
 import { resolvePlanningTimeFenceDays } from "@carbon/utils/planning-time-fence";
 import type { AssemblyStep } from "@carbon/viewer";
@@ -453,15 +454,15 @@ export function getWorkCenterUtilization(
 
 /** `production.syncAssemblyToOperation`: the sync rewrites the job operation's steps as the system. */
 export const syncAssemblyToOperationPermission = {
-  "production.assemblies": "Edit",
-  "production.jobs": "Edit"
+  ...Permissions.Production.Assemblies.Edit,
+  ...Permissions.Production.Jobs.Edit
 } satisfies PageGate;
 
 /** A planned order is a planning suggestion, not a document: a Make one is
  *  changed from production's Material Planning, a Buy one from purchasing's. */
 export const plannedOrderChangePages = {
-  Make: { "production.materialPlanning": "Edit" },
-  Buy: { "purchasing.materialPlanning": "Edit" }
+  Make: Permissions.Production.MaterialPlanning.Edit,
+  Buy: Permissions.Purchasing.MaterialPlanning.Edit
 } as const satisfies Record<"Make" | "Buy", PageGate>;
 
 /** Firm / unfirm / edit a planned order: either page lets the call in, and
@@ -475,25 +476,22 @@ export const plannedOrderChangeGate = [
  *  in. An action on a planned order needs no more (`plannedOrderChangePages`);
  *  an action on a job also needs `applyPlanningJobActionsPermission`, which
  *  the body checks per action. */
-export const applyPlanningActionsPermission = {
-  "production.materialPlanning": "Edit"
-} satisfies PageGate;
+export const applyPlanningActionsPermission = Permissions.Production
+  .MaterialPlanning.Edit satisfies PageGate;
 
 /** An Apply that edits or cancels a job: checked per action. */
-export const applyPlanningJobActionsPermission = {
-  "production.jobs": "Edit"
-} satisfies PageGate;
+export const applyPlanningJobActionsPermission =
+  Permissions.Production.Jobs.Edit;
 
 /** `purchasing.applyPlanningActions`: Edit on Purchase Orders or on Purchasing
  *  → Material Planning lets the call in. The body checks each action: one on
  *  a PO line needs `applyPurchasingLineActionsPermission`, one on a planned
  *  order `plannedOrderChangePages.Buy`. */
 export const applyPurchasingPlanningActionsGate = [
-  { "purchasing.purchaseOrders": "Edit" },
+  Permissions.Purchasing.PurchaseOrders.Edit,
   plannedOrderChangePages.Buy
 ] as const;
 
 /** An Apply that edits or deletes a purchase order line: checked per action. */
-export const applyPurchasingLineActionsPermission = {
-  "purchasing.purchaseOrders": "Edit"
-} satisfies PageGate;
+export const applyPurchasingLineActionsPermission = Permissions.Purchasing
+  .PurchaseOrders.Edit satisfies PageGate;

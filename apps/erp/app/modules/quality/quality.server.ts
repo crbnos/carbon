@@ -9,6 +9,7 @@ import {
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import { getCompanyTimeZone } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { qualityDocumentStatus } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { EPSILON, round } from "@carbon/database/precision";
@@ -129,7 +130,7 @@ export const createIssue = defineServiceFn({
     trackedEntityIds: z.array(z.string()).optional(),
     changeOrderId: z.string().optional()
   }),
-  permission: { "quality.issues": "Create" },
+  permission: Permissions.Quality.Issues.Create,
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -309,7 +310,7 @@ export const updateIssueField = defineServiceFn({
     // A list field takes a list, or the form's comma-separated text.
     value: z.union([z.string(), z.array(z.string())]).nullish()
   }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -387,7 +388,7 @@ export const setIssueStatus = defineServiceFn({
     id: z.string(),
     status: z.enum(nonConformanceStatuses).exclude(["Closed"])
   }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { id, status }) {
     const companyId = ctx.company.id;
@@ -485,7 +486,7 @@ export const setIssueStatus = defineServiceFn({
  */
 export const completeIssue = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { id }) {
     const companyId = ctx.company.id;
@@ -544,7 +545,7 @@ export const setIssueTaskStatus = defineServiceFn({
     type: issueTaskType,
     assignee: z.string().nullish()
   }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { id, status, type, assignee }) {
     const companyId = ctx.company.id;
@@ -595,7 +596,7 @@ export const setIssueTaskStatus = defineServiceFn({
  */
 export const setIssueTaskSupplier = defineServiceFn({
   input: z.object({ id: z.string(), supplierId: z.string().nullish() }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { id, supplierId }) {
     if (supplierId) {
@@ -629,7 +630,7 @@ export const setIssueTaskSupplier = defineServiceFn({
  */
 export const setIssueActionDueDate = defineServiceFn({
   input: z.object({ id: z.string(), dueDate: z.string().nullish() }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { id, dueDate }) {
     const { error } = await requireAffected(
@@ -654,7 +655,7 @@ export const setIssueActionDueDate = defineServiceFn({
  */
 export const reorderIssueActionTasks = defineServiceFn({
   input: z.object({ updates: z.record(z.string(), z.number()) }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { updates }) {
     const ids = Object.keys(updates);
@@ -723,7 +724,7 @@ export const updateIssueItemField = defineServiceFn({
       expectedQuantity: z.number()
     })
   ]),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -799,7 +800,7 @@ const associatedRecordTable = {
  */
 export const createIssueAssociation = defineServiceFn({
   input: issueAssociationValidator.safeExtend({ nonConformanceId: z.string() }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
 
   async run(ctx, { nonConformanceId, type, id, lineId, quantity }) {
     const client = ctx.asCaller.supabase;
@@ -936,7 +937,7 @@ export const draftIssueSupplierReturn = defineServiceFn({
     nonConformanceId: z.string(),
     supplierId: z.string().nullish()
   }),
-  permission: { "purchasing.returns": "Create" },
+  permission: Permissions.Purchasing.Returns.Create,
 
   async run(ctx, { nonConformanceId: id, supplierId: explicitSupplierId }) {
     const client = ctx.asCaller.supabase;
@@ -1368,7 +1369,7 @@ export const createManualInspection = defineServiceFn({
     assignee: z.string().nullish(),
     notes: z.string().trim().max(2000).nullish()
   }),
-  permission: { "quality.inspections": "Create" },
+  permission: Permissions.Quality.Inspections.Create,
 
   async run(ctx, input) {
     const created = await engine.createManualInspection(ctx.asSystem.pg, {
@@ -1398,7 +1399,7 @@ export const createManualInspection = defineServiceFn({
  */
 export const deleteManualInspection = defineServiceFn({
   input: z.object({ inspectionId: z.string().min(1) }),
-  permission: { "quality.inspections": "Full" },
+  permission: Permissions.Quality.Inspections.Full,
 
   async run(ctx, { inspectionId }) {
     const deleted = await engine.deleteManualInspection(ctx.asSystem.pg, {
@@ -1428,7 +1429,7 @@ export const deleteManualInspection = defineServiceFn({
  */
 export const cancelManualInspection = defineServiceFn({
   input: z.object({ inspectionId: z.string().min(1) }),
-  permission: { "quality.inspections": "Edit" },
+  permission: Permissions.Quality.Inspections.Edit,
 
   async run(ctx, { inspectionId }) {
     const cancelled = await engine.cancelManualInspection(ctx.asSystem.pg, {
@@ -1578,7 +1579,7 @@ export const partialInspection = defineServiceFn({
     createNcr: z.boolean().default(true),
     reason: z.string().trim().max(2000).nullish()
   }),
-  permission: { "quality.inspections": "Edit" },
+  permission: Permissions.Quality.Inspections.Edit,
 
   async run(
     ctx,
@@ -1779,7 +1780,7 @@ export const partialInspection = defineServiceFn({
  */
 export const acceptInspection = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "quality.inspections": "Edit" },
+  permission: Permissions.Quality.Inspections.Edit,
 
   async run(ctx, { id }) {
     const accepted = await engine.dispositionInspection(ctx.asSystem.pg, {
@@ -1802,7 +1803,7 @@ export const acceptInspection = defineServiceFn({
 /** Record a sample of an open lot, with its verdict or as Pending. */
 export const recordInspectionSample = defineServiceFn({
   input: inspectionSampleValidator,
-  permission: { "quality.inspections": "Edit" },
+  permission: Permissions.Quality.Inspections.Edit,
 
   async run(ctx, input) {
     const saved = await engine.upsertInspectionSample(ctx.asSystem.pg, {
@@ -1823,7 +1824,7 @@ export const recordInspectionSample = defineServiceFn({
 /** Record one reading of a feature on a sample of an open lot. */
 export const recordInspectionMeasurement = defineServiceFn({
   input: inspectionMeasurementValidator,
-  permission: { "quality.inspections": "Edit" },
+  permission: Permissions.Quality.Inspections.Edit,
 
   async run(ctx, input) {
     const saved = await engine.upsertInspectionMeasurement(ctx.asSystem.pg, {
@@ -1844,7 +1845,7 @@ export const recordInspectionMeasurement = defineServiceFn({
 /** Record the gauge used for one feature of a lot; no `gaugeId` clears it. */
 export const setInspectionGauge = defineServiceFn({
   input: inspectionGaugeValidator,
-  permission: { "quality.inspections": "Edit" },
+  permission: Permissions.Quality.Inspections.Edit,
 
   async run(ctx, { inspectionId, inspectionFeatureId, gaugeId }) {
     const saved = await engine.recordInspectionGauge(ctx.asSystem.pg, {
@@ -1873,7 +1874,7 @@ export const setInspectionDocument = defineServiceFn({
     inspectionId: z.string().min(1),
     inspectionDocumentId: z.string().nullish()
   }),
-  permission: { "quality.inspections": "Edit" },
+  permission: Permissions.Quality.Inspections.Edit,
 
   async run(ctx, { inspectionId, inspectionDocumentId }) {
     const changed = await engine.changeInspectionDocument(ctx.asSystem.pg, {
@@ -1930,7 +1931,7 @@ export const saveInspectionDocument = defineServiceFn({
     samplingDefault: inspectionDocumentSamplingValidator.optional(),
     parameters: inspectionDocumentParametersValidator.optional()
   }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
 
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
@@ -2078,7 +2079,7 @@ export const saveInspectionDocument = defineServiceFn({
  */
 export const setInspectionDocumentName = defineServiceFn({
   input: z.object({ id: z.string(), name: z.string().nullish() }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
 
   async run(ctx, { id, name }) {
     // Only a Draft version is editable.
@@ -2117,7 +2118,7 @@ export const setInspectionDocumentName = defineServiceFn({
  */
 export const setInspectionDocumentWorkInstruction = defineServiceFn({
   input: z.object({ id: z.string(), workInstruction: optionalTiptapDoc }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
 
   async run(ctx, { id, workInstruction }) {
     // Only a Draft version is editable.
@@ -2168,7 +2169,7 @@ export const attachInspectionDocumentModel = defineServiceFn({
     name: z.string().min(1),
     size: z.number().nonnegative()
   }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
 
   async run(ctx, { id, modelId, path, name, size }) {
     // The path comes from the caller: it must be the one minted for this
@@ -2243,7 +2244,7 @@ export const updateQualityDocumentField = defineServiceFn({
     field: z.enum(["name", "content", "status", "tags"]),
     value: z.union([z.string(), z.array(z.string())]).nullish()
   }),
-  permission: { "quality.qualityDocuments": "Edit" },
+  permission: Permissions.Quality.QualityDocuments.Edit,
 
   async run(ctx, { ids, field, value }) {
     const client = ctx.asCaller.supabase;
@@ -2347,7 +2348,7 @@ export const updateQualityDocumentField = defineServiceFn({
  */
 export const decideQualityDocumentApproval = defineServiceFn({
   input: approvalDecisionValidator.extend({ qualityDocumentId: z.string() }),
-  permission: { "quality.qualityDocuments": "Edit" },
+  permission: Permissions.Quality.QualityDocuments.Edit,
 
   async run(ctx, { qualityDocumentId, approvalRequestId, decision, notes }) {
     const companyId = ctx.company.id;
@@ -2419,7 +2420,7 @@ export const decideQualityDocumentApproval = defineServiceFn({
  */
 export const seedQualityDocuments = defineServiceFn({
   input: z.object({}),
-  permission: { "quality.qualityDocuments": "Create" },
+  permission: Permissions.Quality.QualityDocuments.Create,
 
   async run(ctx) {
     const client = ctx.asCaller.supabase;
@@ -2480,7 +2481,7 @@ export const updateIssueWorkflowField = defineServiceFn({
     field: z.enum(["name"]),
     value: z.string()
   }),
-  permission: { "quality.issueWorkflows": "Edit" },
+  permission: Permissions.Quality.IssueWorkflows.Edit,
 
   async run(ctx, { ids, field, value }) {
     const { error } = await ctx.asCaller.supabase
@@ -2536,7 +2537,7 @@ export const createRisk = defineServiceFn({
   permission: "employee",
 
   async run(ctx, input) {
-    const refusedKey = refuseKeyWithout(ctx, { "quality.risks": "Create" });
+    const refusedKey = refuseKeyWithout(ctx, Permissions.Quality.Risks.Create);
     if (refusedKey) return refusedKey;
     // The form picks from the company's employees; the column takes any user.
     if (
@@ -2586,7 +2587,7 @@ export const createRisk = defineServiceFn({
  */
 export const updateRisk = defineServiceFn({
   input: riskInput.extend({ id: z.string() }),
-  permission: { "quality.risks": "Edit" },
+  permission: Permissions.Quality.Risks.Edit,
 
   async run(ctx, { id, assignee, notes, ...input }) {
     const client = ctx.asCaller.supabase;
@@ -2711,7 +2712,7 @@ export const updateScarTaskNotes = defineServiceFn({
 export const activateGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
   // The route gated on delete; the write runs under the update policy.
-  permission: { "quality.gauges": "Full" },
+  permission: Permissions.Quality.Gauges.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2731,7 +2732,7 @@ export const activateGauge = defineServiceFn({
 export const deactivateGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
   // The route gated on delete; the write runs under the update policy.
-  permission: { "quality.gauges": "Full" },
+  permission: Permissions.Quality.Gauges.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2750,7 +2751,7 @@ export const deactivateGauge = defineServiceFn({
  */
 export const deleteGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
-  permission: { "quality.gauges": "Full" },
+  permission: Permissions.Quality.Gauges.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2769,7 +2770,7 @@ export const deleteGauge = defineServiceFn({
  */
 export const deleteGaugeCalibrationRecord = defineServiceFn({
   input: z.looseObject({ gaugeCalibrationRecordId: z.string() }),
-  permission: { "quality.records": "Full" },
+  permission: Permissions.Quality.Records.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2791,7 +2792,7 @@ export const deleteGaugeCalibrationRecord = defineServiceFn({
  */
 export const deleteGaugeType = defineServiceFn({
   input: z.looseObject({ gaugeTypeId: z.string() }),
-  permission: { "quality.gaugeTypes": "Full" },
+  permission: Permissions.Quality.GaugeTypes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2812,7 +2813,7 @@ export const deleteGaugeType = defineServiceFn({
  */
 export const deleteIssue = defineServiceFn({
   input: z.looseObject({ nonConformanceId: z.string() }),
-  permission: { "quality.issues": "Full" },
+  permission: Permissions.Quality.Issues.Full,
   async run(ctx, input) {
     return unwrap(ctx, await service.deleteIssue(ctx, input.nonConformanceId));
   }
@@ -2837,7 +2838,7 @@ export const deleteIssueAssociation = defineServiceFn({
     type: z.enum(nonConformanceAssociationType),
     associationId: z.string()
   }),
-  permission: { "quality.issues": "Full" },
+  permission: Permissions.Quality.Issues.Full,
   async run(ctx, input) {
     const result = await service.deleteIssueAssociation(
       ctx,
@@ -2859,7 +2860,7 @@ export const deleteIssueAssociation = defineServiceFn({
  */
 export const deleteIssueType = defineServiceFn({
   input: z.looseObject({ nonConformanceTypeId: z.string() }),
-  permission: { "quality.issueTypes": "Full" },
+  permission: Permissions.Quality.IssueTypes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2882,7 +2883,7 @@ export const deleteIssueType = defineServiceFn({
  */
 export const deleteIssueWorkflow = defineServiceFn({
   input: z.looseObject({ nonConformanceWorkflowId: z.string() }),
-  permission: { "quality.issueWorkflows": "Full" },
+  permission: Permissions.Quality.IssueWorkflows.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2904,7 +2905,7 @@ export const deleteIssueWorkflow = defineServiceFn({
  */
 export const deleteRequiredAction = defineServiceFn({
   input: z.looseObject({ requiredActionId: z.string() }),
-  permission: { "quality.actionTypes": "Full" },
+  permission: Permissions.Quality.ActionTypes.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2926,7 +2927,7 @@ export const deleteRequiredAction = defineServiceFn({
  */
 export const deleteQualityDocument = defineServiceFn({
   input: z.looseObject({ qualityDocumentId: z.string() }),
-  permission: { "quality.qualityDocuments": "Full" },
+  permission: Permissions.Quality.QualityDocuments.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2948,7 +2949,7 @@ export const deleteQualityDocument = defineServiceFn({
  */
 export const deleteRisk = defineServiceFn({
   input: z.looseObject({ riskId: z.string() }),
-  permission: { "quality.risks": "Full" },
+  permission: Permissions.Quality.Risks.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2966,7 +2967,7 @@ export const deleteRisk = defineServiceFn({
  */
 export const getIssueFromExternalLink = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2982,7 +2983,7 @@ export const getIssueFromExternalLink = defineServiceFn({
  */
 export const getGauge = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
-  permission: { "quality.gauges": "View" },
+  permission: Permissions.Quality.Gauges.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3006,7 +3007,7 @@ export const getGauges = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.gauges": "View" },
+  permission: Permissions.Quality.Gauges.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3026,7 +3027,7 @@ export const getGauges = defineServiceFn({
  */
 export const getGaugesList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "quality.gauges": "View" },
+  permission: Permissions.Quality.Gauges.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3042,7 +3043,7 @@ export const getGaugesList = defineServiceFn({
  */
 export const getGaugeCalibrationRecord = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.records": "View" },
+  permission: Permissions.Quality.Records.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3066,7 +3067,7 @@ export const getGaugeCalibrationRecords = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.records": "View" },
+  permission: Permissions.Quality.Records.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3086,7 +3087,7 @@ export const getGaugeCalibrationRecords = defineServiceFn({
  */
 export const getGaugeCalibrationRecordsByGaugeId = defineServiceFn({
   input: z.looseObject({ gaugeId: z.string() }),
-  permission: { "quality.records": "View" },
+  permission: Permissions.Quality.Records.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3121,7 +3122,7 @@ export const getGaugeTypesList = defineServiceFn({
  */
 export const getGaugeType = defineServiceFn({
   input: z.looseObject({ gaugeTypeId: z.string() }),
-  permission: { "quality.gaugeTypes": "View" },
+  permission: Permissions.Quality.GaugeTypes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3145,7 +3146,7 @@ export const getGaugeTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.gaugeTypes": "View" },
+  permission: Permissions.Quality.GaugeTypes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3165,7 +3166,7 @@ export const getGaugeTypes = defineServiceFn({
  */
 export const getIssue = defineServiceFn({
   input: z.looseObject({ nonConformanceId: z.string() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3189,7 +3190,7 @@ export const getIssues = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3209,7 +3210,7 @@ export const getIssues = defineServiceFn({
  */
 export const getIssueWorkflow = defineServiceFn({
   input: z.looseObject({ nonConformanceWorkflowId: z.string() }),
-  permission: { "quality.issueWorkflows": "View" },
+  permission: Permissions.Quality.IssueWorkflows.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3233,7 +3234,7 @@ export const getIssueWorkflow = defineServiceFn({
  */
 export const getIssueActionTasks = defineServiceFn({
   input: z.looseObject({ id: z.string(), supplierId: z.string().optional() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3256,7 +3257,7 @@ export const getIssueActionTasks = defineServiceFn({
  */
 export const getIssueApprovalTasks = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3278,7 +3279,7 @@ export const getIssueApprovalTasks = defineServiceFn({
  */
 export const getIssueItems = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3298,7 +3299,7 @@ export const getIssueItems = defineServiceFn({
  */
 export const getIssueAssociations = defineServiceFn({
   input: z.looseObject({ nonConformanceId: z.string() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return await service.getIssueAssociations(
       ctx.asCaller.supabase,
@@ -3317,7 +3318,7 @@ export const getIssueAssociations = defineServiceFn({
  */
 export const getIssueReviewers = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3339,7 +3340,7 @@ export const getIssueReviewers = defineServiceFn({
  */
 export const getIssueSuppliers = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3359,7 +3360,7 @@ export const getIssueSuppliers = defineServiceFn({
  */
 export const getIssueType = defineServiceFn({
   input: z.looseObject({ nonConformanceTypeId: z.string() }),
-  permission: { "quality.issueTypes": "View" },
+  permission: Permissions.Quality.IssueTypes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3382,7 +3383,7 @@ export const getIssueType = defineServiceFn({
  */
 export const getIssueTypeByName = defineServiceFn({
   input: z.looseObject({ name: z.string(), excludeId: z.string().optional() }),
-  permission: { "quality.issueTypes": "View" },
+  permission: Permissions.Quality.IssueTypes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3411,7 +3412,7 @@ export const getIssueTypes = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.issueTypes": "View" },
+  permission: Permissions.Quality.IssueTypes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3439,7 +3440,7 @@ export const getIssueWorkflows = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.issueWorkflows": "View" },
+  permission: Permissions.Quality.IssueWorkflows.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3459,7 +3460,7 @@ export const getIssueWorkflows = defineServiceFn({
  */
 export const getIssueWorkflowsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "quality.issues": "View" },
+  permission: Permissions.Quality.Issues.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3499,7 +3500,7 @@ export const getQualityActions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.actions": "View" },
+  permission: Permissions.Quality.Actions.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3519,7 +3520,7 @@ export const getQualityActions = defineServiceFn({
  */
 export const getQualityDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.qualityDocuments": "View" },
+  permission: Permissions.Quality.QualityDocuments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3538,7 +3539,7 @@ export const getQualityDocument = defineServiceFn({
  */
 export const getQualityDocumentVersions = defineServiceFn({
   input: z.looseObject({ name: z.string(), version: z.number() }),
-  permission: { "quality.qualityDocuments": "View" },
+  permission: Permissions.Quality.QualityDocuments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3566,7 +3567,7 @@ export const getQualityDocuments = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "quality.qualityDocuments": "View" },
+  permission: Permissions.Quality.QualityDocuments.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3588,7 +3589,7 @@ export const getQualityDocuments = defineServiceFn({
  */
 export const getQualityFiles = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.records": "View" },
+  permission: Permissions.Quality.Records.View,
   async run(ctx, input) {
     return await service.getQualityFiles(
       ctx.asCaller.supabase,
@@ -3605,7 +3606,7 @@ export const getQualityFiles = defineServiceFn({
  */
 export const getRequiredActionsList = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "quality.actionTypes": "View" },
+  permission: Permissions.Quality.ActionTypes.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -3632,7 +3633,7 @@ export const getRequiredActions = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "quality.actionTypes": "View" },
+  permission: Permissions.Quality.ActionTypes.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3652,7 +3653,7 @@ export const getRequiredActions = defineServiceFn({
  */
 export const getRequiredAction = defineServiceFn({
   input: z.looseObject({ requiredActionId: z.string() }),
-  permission: { "quality.actionTypes": "View" },
+  permission: Permissions.Quality.ActionTypes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3671,7 +3672,7 @@ export const getRequiredAction = defineServiceFn({
  */
 export const getRisk = defineServiceFn({
   input: z.looseObject({ riskId: z.string() }),
-  permission: { "quality.risks": "View" },
+  permission: Permissions.Quality.Risks.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3714,7 +3715,7 @@ export const getRisks = defineServiceFn({
       .optional(),
     assignee: z.array(z.string()).optional()
   }),
-  permission: { "quality.risks": "View" },
+  permission: Permissions.Quality.Risks.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3740,7 +3741,7 @@ export const insertIssueReviewer = defineServiceFn({
     title: z.string().min(1),
     nonConformanceId: z.string()
   }),
-  permission: { "quality.issues": "Create" },
+  permission: Permissions.Quality.Issues.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3766,7 +3767,7 @@ export const updateIssueActionProcesses = defineServiceFn({
     actionTaskId: z.string(),
     processIds: z.array(z.string())
   }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3807,7 +3808,7 @@ export const insertGauge = defineServiceFn({
     calibrationIntervalInMonths: z.number().min(1).optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "quality.gauges": "Create" },
+  permission: Permissions.Quality.Gauges.Create,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     const today = datetime.today(
@@ -3856,7 +3857,7 @@ export const updateGauge = defineServiceFn({
     calibrationIntervalInMonths: z.number().min(1).optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "quality.gauges": "Edit" },
+  permission: Permissions.Quality.Gauges.Edit,
   async run(ctx, input) {
     const client = ctx.asCaller.supabase;
     // The form sends both dates on every save, so it always re-derives the
@@ -3957,7 +3958,7 @@ export const createGaugeCalibrationRecord = defineServiceFn({
         "The new record's id. The form picks it first, so the files it uploads are the record's. Left out, one is made."
       )
   }),
-  permission: { "quality.records": "Create" },
+  permission: Permissions.Quality.Records.Create,
   async run(ctx, { id, ...input }) {
     return service.saveGaugeCalibrationRecord(ctx, {
       newId: id,
@@ -3989,7 +3990,7 @@ export const updateGaugeCalibrationRecord = defineServiceFn({
   input: gaugeCalibrationRecordInput.extend({
     id: z.string().min(1).describe("The calibration record to change.")
   }),
-  permission: { "quality.records": "Edit" },
+  permission: Permissions.Quality.Records.Edit,
   async run(ctx, { id, ...input }) {
     return service.saveGaugeCalibrationRecord(ctx, { id, record: input });
   }
@@ -4014,7 +4015,7 @@ export const createGaugeType = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "quality.gaugeTypes": "Create" },
+  permission: Permissions.Quality.GaugeTypes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4042,7 +4043,7 @@ export const updateGaugeType = defineServiceFn({
       id: z.string().describe("The gauge type to change.").optional()
     })
     .required({ id: true }),
-  permission: { "quality.gaugeTypes": "Edit" },
+  permission: Permissions.Quality.GaugeTypes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4089,7 +4090,7 @@ export const insertIssue = defineServiceFn({
     operationSupplierProcessId: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "quality.issues": "Create" },
+  permission: Permissions.Quality.Issues.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4128,7 +4129,7 @@ export const updateIssue = defineServiceFn({
     approvalRequirements: z.array(z.literal("MRB")).optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "quality.issues": "Edit" },
+  permission: Permissions.Quality.Issues.Edit,
   async run(ctx, input) {
     const issue = await ctx.asCaller.supabase
       .from("nonConformance")
@@ -4180,7 +4181,7 @@ const issueWorkflowInput = z.object({
  */
 export const createIssueWorkflow = defineServiceFn({
   input: issueWorkflowInput,
-  permission: { "quality.issueWorkflows": "Create" },
+  permission: Permissions.Quality.IssueWorkflows.Create,
   async run(ctx, input) {
     const refused = await service.refuseUnlessAllOwned(
       ctx,
@@ -4217,7 +4218,7 @@ export const createIssueWorkflow = defineServiceFn({
 export const updateIssueWorkflow = defineServiceFn({
   input: issueWorkflowInput.extend({ id: z.string() }),
   // The route gated on create; the write runs under the update policy.
-  permission: { "quality.issueWorkflows": "Edit" },
+  permission: Permissions.Quality.IssueWorkflows.Edit,
   async run(ctx, input) {
     const refused = await service.refuseUnlessAllOwned(
       ctx,
@@ -4260,7 +4261,7 @@ export const createIssueType = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "quality.issueTypes": "Create" },
+  permission: Permissions.Quality.IssueTypes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4288,7 +4289,7 @@ export const updateIssueType = defineServiceFn({
       id: z.string().describe("The issue type to change.").optional()
     })
     .required({ id: true }),
-  permission: { "quality.issueTypes": "Edit" },
+  permission: Permissions.Quality.IssueTypes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4320,7 +4321,7 @@ export const createRequiredAction = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "quality.actionTypes": "Create" },
+  permission: Permissions.Quality.ActionTypes.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4349,7 +4350,7 @@ export const updateRequiredAction = defineServiceFn({
       id: z.string().describe("The required action to change.").optional()
     })
     .required({ id: true }),
-  permission: { "quality.actionTypes": "Edit" },
+  permission: Permissions.Quality.ActionTypes.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4380,7 +4381,7 @@ export const createQualityDocument = defineServiceFn({
     copyFromId: z.string().optional(),
     id: z.string().describe("Ignored: a new id is always generated.").optional()
   }),
-  permission: { "quality.qualityDocuments": "Create" },
+  permission: Permissions.Quality.QualityDocuments.Create,
   // Only these fields: a document's status moves through approvals
   // (`updateQualityDocumentField`), and an id would turn the create into an
   // update.
@@ -4418,7 +4419,7 @@ export const updateQualityDocument = defineServiceFn({
       id: z.string().describe("The quality document to change.").optional()
     })
     .required({ id: true }),
-  permission: { "quality.qualityDocuments": "Edit" },
+  permission: Permissions.Quality.QualityDocuments.Edit,
   // Only these fields: a document's status moves through approvals
   // (`updateQualityDocumentField`).
   async run(ctx, input) {
@@ -4451,7 +4452,7 @@ export const getInspections = defineServiceFn({
     status: z.string().nullable().optional(),
     source: z.string().nullable().optional()
   }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4471,7 +4472,7 @@ export const getInspections = defineServiceFn({
  */
 export const getInspection = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, input) {
     return await service.getInspection(ctx.asCaller.supabase, input.id);
   }
@@ -4486,7 +4487,7 @@ export const getInspection = defineServiceFn({
  */
 export const prepareInspection = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, { id }) {
     const companyId = ctx.company.id;
     const prefill = await engine.prefillInspectionSamples(ctx.asSystem.pg, {
@@ -4524,7 +4525,7 @@ export const prepareInspection = defineServiceFn({
  */
 export const getReceiptInspections = defineServiceFn({
   input: z.looseObject({ receiptId: z.string() }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4544,7 +4545,7 @@ export const getReceiptInspections = defineServiceFn({
  */
 export const getInspectionTrackedEntities = defineServiceFn({
   input: z.looseObject({ receiptLineId: z.string() }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4564,7 +4565,7 @@ export const getInspectionTrackedEntities = defineServiceFn({
  */
 export const getInspectionSamplingPlans = defineServiceFn({
   input: z.looseObject({ inspectionId: z.string() }),
-  permission: { "quality.inspectionPlans": "View" },
+  permission: Permissions.Quality.InspectionPlans.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4584,7 +4585,7 @@ export const getInspectionSamplingPlans = defineServiceFn({
  */
 export const getInspectionGauges = defineServiceFn({
   input: z.looseObject({ inspectionId: z.string() }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4604,7 +4605,7 @@ export const getInspectionGauges = defineServiceFn({
  */
 export const getInspectionMeasurements = defineServiceFn({
   input: z.looseObject({ inspectionId: z.string() }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4624,7 +4625,7 @@ export const getInspectionMeasurements = defineServiceFn({
  */
 export const getItemInspectionDocumentAssignments = defineServiceFn({
   input: z.looseObject({ itemId: z.string() }),
-  permission: { "quality.inspectionPlans": "View" },
+  permission: Permissions.Quality.InspectionPlans.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4653,7 +4654,7 @@ export const upsertItemInspectionDocumentAssignment = defineServiceFn({
     usage: z.literal("Receipt"),
     inspectionDocumentId: z.string().optional()
   }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4680,7 +4681,7 @@ export const getInspectionDocuments = defineServiceFn({
       .optional(),
     offset: z.number().int().default(0)
   }),
-  permission: { "quality.inspectionPlans": "View" },
+  permission: Permissions.Quality.InspectionPlans.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4720,7 +4721,7 @@ export const getInspectionDocumentsForItem = defineServiceFn({
  */
 export const getInspectionDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.inspectionPlans": "View" },
+  permission: Permissions.Quality.InspectionPlans.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4755,7 +4756,7 @@ export const upsertInspectionDocument = defineServiceFn({
     defaultPageWidth: z.number().optional(),
     defaultPageHeight: z.number().optional()
   }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
   async run(ctx, input) {
     const upserted = await service.upsertInspectionDocument(
       ctx.asCaller.supabase,
@@ -4783,7 +4784,7 @@ export const upsertInspectionDocument = defineServiceFn({
  */
 export const deleteInspectionDocument = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "quality.inspectionPlans": "Full" },
+  permission: Permissions.Quality.InspectionPlans.Full,
   async run(ctx, input) {
     const deleting = await Result.tryPromise({
       try: () =>
@@ -4831,7 +4832,7 @@ export const deleteInspectionDocument = defineServiceFn({
  */
 export const getInspectionDocumentVersions = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "quality.inspectionPlans": "View" },
+  permission: Permissions.Quality.InspectionPlans.View,
   async run(ctx, input) {
     const plan = await ctx.asCaller.supabase
       .from("inspectionDocument")
@@ -4872,7 +4873,7 @@ export const getInspectionDocumentVersions = defineServiceFn({
  */
 export const createInspectionDocumentVersion = defineServiceFn({
   input: z.object({ copyFromId: z.string() }),
-  permission: { "quality.inspectionPlans": "Create" },
+  permission: Permissions.Quality.InspectionPlans.Create,
   async run(ctx, input) {
     const copied = await Result.tryPromise({
       try: () =>
@@ -4909,7 +4910,7 @@ export const createInspectionDocumentVersion = defineServiceFn({
  */
 export const activateInspectionDocumentVersion = defineServiceFn({
   input: z.object({ id: z.string() }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
   async run(ctx, input) {
     const activating = await Result.tryPromise({
       try: () =>
@@ -4937,7 +4938,7 @@ export const activateInspectionDocumentVersion = defineServiceFn({
  */
 export const getInspectionFeatures = defineServiceFn({
   input: z.looseObject({ inspectionDocumentId: z.string() }),
-  permission: { "quality.inspectionPlans": "View" },
+  permission: Permissions.Quality.InspectionPlans.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4956,7 +4957,7 @@ export const getInspectionFeatures = defineServiceFn({
  */
 export const getBalloons = defineServiceFn({
   input: z.looseObject({ inspectionDocumentId: z.string() }),
-  permission: { "quality.inspectionPlans": "View" },
+  permission: Permissions.Quality.InspectionPlans.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4975,7 +4976,7 @@ export const getBalloons = defineServiceFn({
  */
 export const getInspectionPlan = defineServiceFn({
   input: z.looseObject({ inspectionDocumentId: z.string() }),
-  permission: { "quality.inspections": "View" },
+  permission: Permissions.Quality.Inspections.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5008,7 +5009,7 @@ export const updateInspectionDocumentSampling = defineServiceFn({
     ...inspectionDocumentSamplingValidator.shape,
     inspectionDocumentId: z.string()
   }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
   async run(ctx, input) {
     const updated = await service.updateInspectionDocumentSampling(
       ctx.asCaller.supabase,
@@ -5046,7 +5047,7 @@ export const saveInspectionDocumentAtomic = defineServiceFn({
     features: z.unknown(),
     balloons: z.unknown()
   }),
-  permission: { "quality.inspectionPlans": "Edit" },
+  permission: Permissions.Quality.InspectionPlans.Edit,
   async run(ctx, input) {
     const locked = await service.inspectionDocumentLockRefusal(
       ctx,

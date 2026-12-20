@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -55,7 +56,7 @@ export default function ProjectPegging({
   if (!projectId) throw new Error("projectId not found");
   const permissions = usePermissions();
   const canOverride =
-    permissions.has({ "projects.projects": "Edit" }) && !asOfDate;
+    permissions.has(Permissions.Projects.Projects.Edit) && !asOfDate;
   const formatQuantity = useQuantityFormatter();
   const [, setParams] = useUrlParams();
   const navigate = useNavigate();

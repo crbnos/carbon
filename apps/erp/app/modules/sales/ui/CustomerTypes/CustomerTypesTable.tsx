@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -69,7 +70,7 @@ const CustomerTypesTable = memo((props: CustomerTypesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
             disabled={
-              row.protected || !permissions.has({ "sales.types": "Edit" })
+              row.protected || !permissions.has(Permissions.Sales.Types.Edit)
             }
             onClick={() => {
               navigate(`${path.to.customerType(row.id)}?${params.toString()}`);
@@ -82,7 +83,7 @@ const CustomerTypesTable = memo((props: CustomerTypesTableProps) => {
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
             disabled={
-              row.protected || !permissions.has({ "sales.types": "Full" })
+              row.protected || !permissions.has(Permissions.Sales.Types.Full)
             }
             onClick={() => {
               navigate(
@@ -106,7 +107,7 @@ const CustomerTypesTable = memo((props: CustomerTypesTableProps) => {
       count={count}
       infinite={infinite}
       primaryAction={
-        permissions.has({ "sales.types": "Create" }) && (
+        permissions.has(Permissions.Sales.Types.Create) && (
           <New
             label={t`Customer Types`}
             to={`${path.to.newCustomerType}?${params.toString()}`}

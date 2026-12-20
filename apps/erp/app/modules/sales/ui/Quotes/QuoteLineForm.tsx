@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { TextArea, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
@@ -412,47 +413,48 @@ const QuoteLineForm = ({
                     )}
                   </ModalCardDescription>
                 </ModalCardHeader>
-                {isEditing && permissions.has({ "sales.quotes": "Edit" }) && (
-                  <CardAction className="pr-12">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <IconButton
-                          icon={<BsThreeDotsVertical />}
-                          aria-label={t`More`}
-                          variant="ghost"
-                        />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {!isLocked && (
+                {isEditing &&
+                  permissions.has(Permissions.Sales.Quotes.Edit) && (
+                    <CardAction className="pr-12">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <IconButton
+                            icon={<BsThreeDotsVertical />}
+                            aria-label={t`More`}
+                            variant="ghost"
+                          />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {!isLocked && (
+                            <DropdownMenuItem
+                              shortcut={MENU_ITEM_SHORTCUTS.delete}
+                              destructive
+                              onClick={deleteDisclosure.onOpen}
+                            >
+                              <DropdownMenuIcon icon={<LuTrash />} />
+                              <Trans>Delete Line</Trans>
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem
-                            shortcut={MENU_ITEM_SHORTCUTS.delete}
-                            destructive
-                            onClick={deleteDisclosure.onOpen}
+                            shortcut={MENU_ITEM_SHORTCUTS.view}
+                            asChild
                           >
-                            <DropdownMenuIcon icon={<LuTrash />} />
-                            <Trans>Delete Line</Trans>
+                            <Link
+                              to={getLinkToItemDetails(
+                                lineType,
+                                itemData.itemId!
+                              )}
+                            >
+                              <DropdownMenuIcon
+                                icon={<MethodItemTypeIcon type={lineType} />}
+                              />
+                              <Trans>View Item Master</Trans>
+                            </Link>
                           </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem
-                          shortcut={MENU_ITEM_SHORTCUTS.view}
-                          asChild
-                        >
-                          <Link
-                            to={getLinkToItemDetails(
-                              lineType,
-                              itemData.itemId!
-                            )}
-                          >
-                            <DropdownMenuIcon
-                              icon={<MethodItemTypeIcon type={lineType} />}
-                            />
-                            <Trans>View Item Master</Trans>
-                          </Link>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </CardAction>
-                )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </CardAction>
+                  )}
               </HStack>
               <ModalCardBody>
                 <Hidden name="id" />
@@ -639,8 +641,8 @@ const QuoteLineForm = ({
                     isDisabled={
                       !isEditable ||
                       (isEditing
-                        ? !permissions.has({ "sales.quotes": "Edit" })
-                        : !permissions.has({ "sales.quotes": "Create" }))
+                        ? !permissions.has(Permissions.Sales.Quotes.Edit)
+                        : !permissions.has(Permissions.Sales.Quotes.Create))
                     }
                     onClick={() => {
                       configurationDisclosure.onOpen();
@@ -656,8 +658,8 @@ const QuoteLineForm = ({
                     (requiresConfiguration && !isConfigured) ||
                     !isEditable ||
                     (isEditing
-                      ? !permissions.has({ "sales.quotes": "Edit" })
-                      : !permissions.has({ "sales.quotes": "Create" }))
+                      ? !permissions.has(Permissions.Sales.Quotes.Edit)
+                      : !permissions.has(Permissions.Sales.Quotes.Create))
                   }
                 >
                   <Trans>Save</Trans>

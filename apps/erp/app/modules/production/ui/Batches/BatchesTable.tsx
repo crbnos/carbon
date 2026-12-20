@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
   DropdownMenuContent,
@@ -122,7 +123,7 @@ const BatchesTable = memo(({ data, count, infinite }: BatchesTableProps) => {
   );
   const permissions = usePermissions();
   const navigate = useNavigate();
-  const canUpdate = permissions.has({ "production.batches": "Edit" });
+  const canUpdate = permissions.has(Permissions.Production.Batches.Edit);
 
   // Release (Planned → Active) / Unrelease (Active → Planned) post to the
   // batching action; a refusal lands in the toast.
@@ -520,7 +521,7 @@ const BatchesTable = memo(({ data, count, infinite }: BatchesTableProps) => {
         count={count}
         infinite={infinite}
         primaryAction={
-          permissions.has({ "production.batches": "Create" }) && (
+          permissions.has(Permissions.Production.Batches.Create) && (
             <New label={t`Batch`} to={path.to.newOperationBatch} />
           )
         }

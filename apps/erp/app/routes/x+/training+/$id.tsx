@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { toastServiceError } from "@carbon/query";
 import type { JSONContent } from "@carbon/react";
@@ -61,7 +62,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { companyId, api } = await authorize(
     request,
-    { "resources.training": "View" },
+    Permissions.Resources.Training.View,
     { bypassRls: true }
   );
 
@@ -175,7 +176,7 @@ function TrainingContent() {
   const onUploadImage = useImageUpload("training");
 
   const canEdit =
-    permissions.has({ "resources.training": "Edit" }) &&
+    permissions.has(Permissions.Resources.Training.Edit) &&
     loaderData?.training?.status === "Draft";
 
   const guidePath = loaderData?.training?.guidePath ?? null;

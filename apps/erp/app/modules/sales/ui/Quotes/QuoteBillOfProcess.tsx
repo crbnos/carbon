@@ -4,6 +4,7 @@
 
 "use client";
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import {
   Array as ArrayInput,
   Input,
@@ -307,7 +308,8 @@ const QuoteBillOfProcess = ({
   const quoteData = useRouteData<{ quote: Quotation }>(path.to.quote(quoteId));
 
   const isDisabled = quoteData?.quote?.status !== "Draft";
-  const isReadOnly = isDisabled || !permissions.has({ "sales.quotes": "Edit" });
+  const isReadOnly =
+    isDisabled || !permissions.has(Permissions.Sales.Quotes.Edit);
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [temporaryItems, setTemporaryItems] = useState<TemporaryItems>({});
@@ -457,7 +459,7 @@ const QuoteBillOfProcess = ({
     .map((item) => item.id);
 
   const onReorder = (items: ItemWithData[]) => {
-    if (!permissions.has({ "sales.quotes": "Edit" }) || isDisabled) return;
+    if (!permissions.has(Permissions.Sales.Quotes.Edit) || isDisabled) return;
     const newItems = items.map((item, index) => ({
       ...item,
       data: {
@@ -577,7 +579,7 @@ const QuoteBillOfProcess = ({
         content: (
           <div className="flex flex-col">
             <div>
-              {permissions.has({ "sales.quotes": "Edit" }) ? (
+              {permissions.has(Permissions.Sales.Quotes.Edit) ? (
                 <Editor
                   label={t`Work Instructions`}
                   initialValue={
@@ -585,7 +587,7 @@ const QuoteBillOfProcess = ({
                   }
                   onUpload={onUploadImage}
                   onChange={(content) => {
-                    if (!permissions.has({ "sales.quotes": "Edit" })) return;
+                    if (!permissions.has(Permissions.Sales.Quotes.Edit)) return;
                     setWorkInstructions((prev) => ({
                       ...prev,
                       [item.id]: content
@@ -790,7 +792,7 @@ const QuoteBillOfProcess = ({
               ref={addOperationButtonRef}
               variant="secondary"
               isDisabled={
-                !permissions.has({ "sales.quotes": "Edit" }) ||
+                !permissions.has(Permissions.Sales.Quotes.Edit) ||
                 selectedItemId !== null ||
                 isDisabled
               }

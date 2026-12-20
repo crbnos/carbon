@@ -23,6 +23,7 @@ import {
   updateCompanySession
 } from "@carbon/auth/session.server";
 import { getUserClaims } from "@carbon/auth/users.server";
+import { Permissions } from "@carbon/database/access";
 import { withEmailDelivery } from "@carbon/ee";
 import { isApprovalRequired } from "@carbon/ee/approvals.server";
 import { isAuditLogEnabled } from "@carbon/ee/audit.server";
@@ -593,7 +594,7 @@ function AppShell({
     (entityBlocking || !itarCertification.userCertified)
   ) {
     if (entityBlocking) {
-      itarScreen = permissions.has({ "users.accounts": "Edit" }) ? (
+      itarScreen = permissions.has(Permissions.Users.Accounts.Edit) ? (
         <ItarEntityCertification
           companyName={companyName ?? "your company"}
           riderPdfPath={ITAR_RIDER_PDF_PATH}

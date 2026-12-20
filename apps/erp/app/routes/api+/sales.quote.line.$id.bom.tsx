@@ -4,6 +4,7 @@
 
 import { authorize } from "@carbon/auth/auth.server";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import type { LoaderFunctionArgs } from "react-router";
 import { flattenTree } from "~/components/TreeView";
 import type { BomOperation } from "~/utils/bom";
@@ -15,9 +16,10 @@ import {
 import { makeDurations } from "~/utils/duration";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "sales.quotes": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Sales.Quotes.View
+  );
 
   const { id } = params;
   const withOperations = request.url.includes("withOperations=true");

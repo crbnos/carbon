@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -55,7 +56,9 @@ const MoveAccountForm = ({
     }
   });
 
-  const isDisabled = !permissions.has({ "accounting.chartOfAccounts": "Edit" });
+  const isDisabled = !permissions.has(
+    Permissions.Accounting.ChartOfAccounts.Edit
+  );
 
   return (
     <ModalDrawerProvider type="modal">

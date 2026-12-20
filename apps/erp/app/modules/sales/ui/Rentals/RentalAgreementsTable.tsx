@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MenuIcon, MenuItem, useDisclosure } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -171,7 +172,7 @@ const RentalAgreementsTable = memo(
       return (row: RentalAgreementListItem) => (
         <>
           <MenuItem
-            disabled={!permissions.has({ "sales.rentalAgreements": "View" })}
+            disabled={!permissions.has(Permissions.Sales.RentalAgreements.View)}
             onClick={() => {
               navigate(path.to.rentalAgreement(row.id!));
             }}
@@ -181,7 +182,7 @@ const RentalAgreementsTable = memo(
           </MenuItem>
           <MenuItem
             disabled={
-              !permissions.has({ "sales.rentalAgreements": "Full" }) ||
+              !permissions.has(Permissions.Sales.RentalAgreements.Full) ||
               !canDeleteRentalAgreement(row)
             }
             destructive
@@ -208,7 +209,7 @@ const RentalAgreementsTable = memo(
             left: ["rentalAgreementId"]
           }}
           primaryAction={
-            permissions.has({ "sales.rentalAgreements": "Create" }) && (
+            permissions.has(Permissions.Sales.RentalAgreements.Create) && (
               <New
                 label={t`Rental Agreement`}
                 to={path.to.newRentalAgreement}

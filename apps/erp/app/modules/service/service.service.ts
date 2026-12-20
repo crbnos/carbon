@@ -14,6 +14,7 @@ import {
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import type { Database, Json } from "@carbon/database";
 import { getCompanyTimeZone, journalReference } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
@@ -3095,8 +3096,8 @@ export type CreateServiceInvoiceResult = {
 };
 
 export const createServiceInvoicePermission = {
-  "service.jobs": "Edit",
-  "invoicing.salesInvoices": "Create"
+  ...Permissions.Service.Jobs.Edit,
+  ...Permissions.Invoicing.SalesInvoices.Create
 } satisfies PermissionRule<z.output<typeof createServiceInvoiceInput>>;
 
 /**

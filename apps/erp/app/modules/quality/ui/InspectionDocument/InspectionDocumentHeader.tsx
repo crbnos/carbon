@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -170,7 +171,9 @@ export default function InspectionDocumentHeader({
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "quality.inspectionPlans": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Quality.InspectionPlans.Full)
+              }
               onClick={onDelete}
             >
               <LuTrash2 className="mr-2 size-4" />
@@ -223,7 +226,7 @@ export default function InspectionDocumentHeader({
             renderStatus={(v) => <QualityDocumentStatus status={v.status} />}
             isNewVersionDisabled={newVersionFetcher.state !== "idle"}
             onNewVersion={
-              permissions.has({ "quality.inspectionPlans": "Create" })
+              permissions.has(Permissions.Quality.InspectionPlans.Create)
                 ? () =>
                     newVersionFetcher.submit(
                       {},
@@ -243,7 +246,9 @@ export default function InspectionDocumentHeader({
                   type="button"
                   isLoading={activateFetcher.state !== "idle"}
                   isDisabled={
-                    !permissions.has({ "quality.inspectionPlans": "Edit" }) ||
+                    !permissions.has(
+                      Permissions.Quality.InspectionPlans.Edit
+                    ) ||
                     activateFetcher.state !== "idle" ||
                     hasPendingEdits
                   }

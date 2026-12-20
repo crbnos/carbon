@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { MultiSelect, ValidatedForm } from "@carbon/form";
 import {
@@ -102,7 +103,7 @@ const ContractProductsGrid = ({
   const { currencyCode } = contract;
   const contractEndDate = contract.endDate;
   const currencyDecimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canEdit = permissions.has(Permissions.Sales.ServiceContracts.Edit);
 
   const addProducts = useDisclosure();
   const editing = useDrawerItem<ContractLine>();
@@ -369,7 +370,7 @@ const ContractProductsGrid = ({
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "sales.serviceContracts": "Full" })}
+            disabled={!permissions.has(Permissions.Sales.ServiceContracts.Full)}
             onClick={() => openDelete(line)}
           >
             <MenuIcon icon={<LuTrash />} />
@@ -398,7 +399,7 @@ const ContractProductsGrid = ({
           <Button
             leftIcon={<LuPlus />}
             isDisabled={
-              !permissions.has({ "sales.serviceContracts": "Create" })
+              !permissions.has(Permissions.Sales.ServiceContracts.Create)
             }
             onClick={addProducts.onOpen}
           >
@@ -442,7 +443,7 @@ const ContractProductsGrid = ({
               variant="secondary"
               leftIcon={<LuPlus />}
               isDisabled={
-                !permissions.has({ "sales.serviceContracts": "Create" })
+                !permissions.has(Permissions.Sales.ServiceContracts.Create)
               }
               onClick={addProducts.onOpen}
             >

@@ -5,6 +5,7 @@
 import { assertIsPost, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import { contractRateCeilingValidator } from "@carbon/ee/indirect-rates";
 import {
@@ -32,9 +33,10 @@ function failure(message: string) {
  *  an Active contract. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, client, companyId, userId } = await authorize(request, {
-    "sales.serviceContracts": "Edit"
-  });
+  const { api, client, companyId, userId } = await authorize(
+    request,
+    Permissions.Sales.ServiceContracts.Edit
+  );
 
   const { lineId } = params;
   if (!lineId) throw new Error("Could not find lineId");

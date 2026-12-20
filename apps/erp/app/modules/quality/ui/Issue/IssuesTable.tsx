@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   MENU_ITEM_SHORTCUTS,
@@ -329,7 +330,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.edit}
-            disabled={!permissions.has({ "quality.issues": "Edit" })}
+            disabled={!permissions.has(Permissions.Quality.Issues.Edit)}
             onClick={() => {
               navigate(`${path.to.issue(row.id!)}`);
             }}
@@ -340,7 +341,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "quality.issues": "Full" })}
+            disabled={!permissions.has(Permissions.Quality.Issues.Full)}
             onClick={() => {
               flushSync(() => {
                 setSelectedIssue(row);
@@ -365,7 +366,7 @@ const IssuesTable = memo((props: IssuesTableProps) => {
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "quality.issues": "Create" }) && (
+          permissions.has(Permissions.Quality.Issues.Create) && (
             <New label={t`Issue`} to={path.to.newIssue} />
           )
         }

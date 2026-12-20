@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { Button, HStack } from "@carbon/react";
 import { patchOf } from "@carbon/utils/object";
 import { useLingui } from "@lingui/react/macro";
@@ -221,7 +222,7 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
       columns={columns}
       data={optimisticData}
       primaryAction={
-        data.length > 0 && permissions.has({ "production.jobs": "Edit" }) ? (
+        data.length > 0 && permissions.has(Permissions.Production.Jobs.Edit) ? (
           <fetcher.Form action={path.to.jobRecalculate(jobId)} method="post">
             <Button
               leftIcon={<LuRefreshCcwDot />}
@@ -237,7 +238,7 @@ const JobOperationsTable = memo((props: JobOperationsTableProps) => {
       }
       editableComponents={editableComponents}
       title={t`Operations`}
-      withInlineEditing={permissions.has({ "production.jobs": "Edit" })}
+      withInlineEditing={permissions.has(Permissions.Production.Jobs.Edit)}
     />
   );
 });

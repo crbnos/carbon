@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -146,7 +147,7 @@ export default function ManualPegForm({
               withBlocker={false}
               isDisabled={
                 options.length === 0 ||
-                !permissions.has({ "projects.projects": "Edit" })
+                !permissions.has(Permissions.Projects.Projects.Edit)
               }
             >
               <Trans>Save</Trans>

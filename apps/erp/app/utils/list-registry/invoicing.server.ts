@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   CHARGES_PAGING,
   getCharges,
@@ -86,7 +87,7 @@ async function withInvoiceGlCodes<T extends { id: string | null }>(
 
 export const salesInvoicesList = searchList({
   key: "sales-invoices",
-  gate: { "invoicing.salesInvoices": "View" },
+  gate: Permissions.Invoicing.SalesInvoices.View,
   paging: SALES_INVOICES_PAGING,
   service: getSalesInvoices,
   params: { customerId: "customerId" },
@@ -106,7 +107,7 @@ export const salesInvoicesList = searchList({
 
 export const purchaseInvoicesList = searchList({
   key: "purchase-invoices",
-  gate: { "invoicing.purchaseInvoices": "View" },
+  gate: Permissions.Invoicing.PurchaseInvoices.View,
   paging: PURCHASE_INVOICES_PAGING,
   service: getPurchaseInvoices,
   params: { supplierId: "supplierId" },
@@ -118,7 +119,7 @@ export const purchaseInvoicesList = searchList({
 
 export const paymentsList = {
   key: "payments",
-  gate: { "invoicing.payments": "View" },
+  gate: Permissions.Invoicing.Payments.View,
   ...PAYMENTS_PAGING,
   query: (
     client,
@@ -173,21 +174,21 @@ function memosQuery(party: "customer" | "supplier") {
 
 export const creditMemosList = {
   key: "credit-memos",
-  gate: { "invoicing.creditMemos": "View" },
+  gate: Permissions.Invoicing.CreditMemos.View,
   ...MEMOS_PAGING,
   query: memosQuery("customer")
 } satisfies ListDefinition;
 
 export const supplierCreditsList = {
   key: "supplier-credits",
-  gate: { "invoicing.supplierCredits": "View" },
+  gate: Permissions.Invoicing.SupplierCredits.View,
   ...MEMOS_PAGING,
   query: memosQuery("supplier")
 } satisfies ListDefinition;
 
 export const chargesList = searchList({
   key: "charges",
-  gate: { "invoicing.charges": "View" },
+  gate: Permissions.Invoicing.Charges.View,
   paging: CHARGES_PAGING,
   service: getCharges,
   params: { type: "type", status: "status" }
@@ -195,7 +196,7 @@ export const chargesList = searchList({
 
 export const reimbursementsList = searchList({
   key: "reimbursements",
-  gate: { "invoicing.reimbursements": "View" },
+  gate: Permissions.Invoicing.Reimbursements.View,
   paging: REIMBURSEMENTS_PAGING,
   service: getReimbursements,
   params: { status: "status", employeeId: "employeeId" }

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -562,7 +563,7 @@ export function useCreateProjectLabel() {
     onError: (data) =>
       toast.error(data.error?.message ?? t`Failed to create the label`)
   });
-  if (!permissions.has({ "projects.projects": "Create" })) return null;
+  if (!permissions.has(Permissions.Projects.Projects.Create)) return null;
   return (name: string, onCreated: (id: string) => void) => {
     onCreatedRef.current = onCreated;
     fetcher.submit(

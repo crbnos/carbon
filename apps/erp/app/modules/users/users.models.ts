@@ -9,8 +9,8 @@ import {
   type ModuleEnum,
   moduleId,
   moduleOf,
-  type PageGate,
-  pageById
+  pageById,
+  Permissions
 } from "@carbon/database/access";
 import { consolePinSchema } from "@carbon/ee/console-pin";
 import { supportedLanguages } from "@carbon/locale";
@@ -99,9 +99,9 @@ export const accessVersionField = z.string().min(1).optional();
  * deactivated person, a console operator) holds the caller to it.
  */
 export const employeeAccountCreateGate = {
-  "users.accounts": "Edit",
-  "people.employees": "Create"
-} as const satisfies PageGate;
+  ...Permissions.Users.Accounts.Edit,
+  ...Permissions.People.Employees.Create
+};
 
 export const modulePreferencesValidator = z.object({
   preferences: z.array(
@@ -116,19 +116,13 @@ export const modulePreferencesValidator = z.object({
 });
 
 /** Who runs the Employees bulk permission edits ("Edit permissions", "Reset to role"). */
-export const bulkPermissionsGate = {
-  "users.accounts": "Edit"
-} as const satisfies PageGate;
+export const bulkPermissionsGate = Permissions.Users.Accounts.Edit;
 
 /** Who resends invites (`resendInvites`, the Employees "Send invites" bulk action). */
-export const resendInvitesGate = {
-  "users.accounts": "Create"
-} as const satisfies PageGate;
+export const resendInvitesGate = Permissions.Users.Accounts.Create;
 
 /** Who deactivates users (`deactivateUsers`, the Employees "Deactivate users" bulk action). */
-export const deactivateUsersGate = {
-  "users.accounts": "Full"
-} as const satisfies PageGate;
+export const deactivateUsersGate = Permissions.Users.Accounts.Full;
 
 /** `add` only grants; `update` also takes away what the form leaves unticked. */
 export const bulkPermissionEditTypes = ["add", "update"] as const;
@@ -231,15 +225,15 @@ export const convertOperatorValidator = z.object({
 
 /** `users.convertConsoleOperator`: it creates a sign-in account and moves the person to an employee type (Accounts). */
 export const convertConsoleOperatorPermission = {
-  "users.operators": "Edit",
-  "users.accounts": "Edit"
-} satisfies PageGate;
+  ...Permissions.Users.Operators.Edit,
+  ...Permissions.Users.Accounts.Edit
+};
 
 /** `users.resetConsoleOperatorPin` on someone who is not a console operator (`isConsoleOperatorOf`). */
 export const nonOperatorPinResetPermission = {
-  "users.accounts": "Edit",
-  "settings.people": "Edit"
-} satisfies PageGate;
+  ...Permissions.Users.Accounts.Edit,
+  ...Permissions.Settings.People.Edit
+};
 
 /** Whether a person is a console operator of the company: PIN-only and of its Console Operator type. */
 export function isConsoleOperatorOf(

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   MENU_ITEM_SHORTCUTS,
   MenuIcon,
@@ -100,7 +101,9 @@ const DepreciationRunTable = memo(
         <>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.view}
-            disabled={!permissions.has({ "accounting.depreciation": "View" })}
+            disabled={
+              !permissions.has(Permissions.Accounting.Depreciation.View)
+            }
             onClick={() => navigate(path.to.depreciationRun(row.id))}
           >
             <MenuIcon icon={<LuEye />} />
@@ -109,7 +112,9 @@ const DepreciationRunTable = memo(
           {row.status === "Draft" && (
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
-              disabled={!permissions.has({ "accounting.depreciation": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Accounting.Depreciation.Full)
+              }
               destructive
               onClick={() => {
                 setSelectedRun(row);

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { type LoaderFunctionArgs, useLoaderData } from "react-router";
 import ProjectStock from "~/modules/projects/ui/Stock/ProjectStock";
@@ -14,9 +15,10 @@ const TRANSFER_LIMIT = 10;
 
 /** The project's own stock, its open borrows owed and lent, and its latest transfers. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");

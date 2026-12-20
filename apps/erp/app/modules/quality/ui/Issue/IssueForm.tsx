@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   CreatableCombobox,
   DatePicker,
@@ -260,8 +261,8 @@ const IssueForm = ({
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "quality.issues": "Edit" })
-                : !permissions.has({ "quality.issues": "Create" })
+                ? !permissions.has(Permissions.Quality.Issues.Edit)
+                : !permissions.has(Permissions.Quality.Issues.Create)
             }
           >
             <Trans>Save</Trans>

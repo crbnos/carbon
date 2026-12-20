@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { LoaderFunctionArgs } from "react-router";
@@ -16,8 +17,8 @@ const logger = getLogger("erp", "rental-agreement", "pdf");
  *  with the agreement's invoice edit. Nothing is saved. */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const { api, client, companyId, companyGroupId } = await authorize(request, {
-    "sales.rentalAgreements": "Edit",
-    "invoicing.salesInvoices": "Create"
+    ...Permissions.Sales.RentalAgreements.Edit,
+    ...Permissions.Invoicing.SalesInvoices.Create
   });
 
   const { id } = params;

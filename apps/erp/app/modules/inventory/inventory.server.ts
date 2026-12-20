@@ -8,7 +8,12 @@ import {
 } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
 import type { Json } from "@carbon/database";
-import { anyOf, type PageId, writersOf } from "@carbon/database/access";
+import {
+  anyOf,
+  type PageId,
+  writersOf,
+  Permissions
+} from "@carbon/database/access";
 import { classify } from "@carbon/database/database-error";
 import {
   materialRequestStatus,
@@ -164,7 +169,7 @@ export const createReceipt = defineServiceFn({
     sourceDocument: z.enum(receiptSourceDocumentType).optional(),
     sourceDocumentId: z.string().default("")
   }),
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, { sourceDocument, sourceDocumentId }) {
     const locationId = await service.defaultLocationOf(ctx);
@@ -281,7 +286,7 @@ export const updateReceipt = defineServiceFn({
     supplierId: z.string().optional(),
     customFields: customFieldsInput
   }),
-  permission: { "inventory.receipts": "Edit" },
+  permission: Permissions.Inventory.Receipts.Edit,
 
   async run(ctx, { id, ...receipt }) {
     const current = await ctx.asCaller.supabase
@@ -431,7 +436,7 @@ export const postReceipt = defineServiceFn({
     acknowledgement: z.string().optional(),
     postingDate: z.string().optional()
   }),
-  permission: { "inventory.receipts": "Edit" },
+  permission: Permissions.Inventory.Receipts.Edit,
 
   async run(ctx, { receiptId, acknowledged, acknowledgement, postingDate }) {
     const companyId = ctx.company.id;
@@ -697,7 +702,7 @@ export const postReceipt = defineServiceFn({
  */
 export const voidReceipt = defineServiceFn({
   input: z.object({ receiptId: z.string() }),
-  permission: { "inventory.receipts": "Edit" },
+  permission: Permissions.Inventory.Receipts.Edit,
 
   async run(ctx, { receiptId }) {
     const receipt = await ctx.asCaller.supabase
@@ -762,7 +767,7 @@ export const splitReceiptLine = defineServiceFn({
     locationId: z.string().min(1),
     quantity: z.number()
   }),
-  permission: { "inventory.receipts": "Edit" },
+  permission: Permissions.Inventory.Receipts.Edit,
 
   async run(ctx, { receiptId, receiptLineId, locationId, quantity }) {
     const line = await ctx.asCaller.supabase
@@ -821,7 +826,7 @@ export const updateReceiptLines = defineServiceFn({
     field: z.enum(["storageUnitId", "receivedQuantity"]),
     value: z.string().nullable()
   }),
-  permission: { "inventory.receipts": "Edit" },
+  permission: Permissions.Inventory.Receipts.Edit,
 
   async run(ctx, { ids, field, value }) {
     const lines = await ctx.asCaller.supabase
@@ -1023,7 +1028,7 @@ export const updateReceiptLines = defineServiceFn({
  */
 export const updateReceiptFixedAssetLine = defineServiceFn({
   input: receiptFixedAssetLineUpdateValidator,
-  permission: { "inventory.receipts": "Edit" },
+  permission: Permissions.Inventory.Receipts.Edit,
 
   async run(ctx, { id, ...change }) {
     const serviceRole = ctx.asSystem.supabase;
@@ -1086,7 +1091,7 @@ export const setReceiptLineBatch = defineServiceFn({
     properties: z.record(z.string(), z.unknown()).default({}),
     trackedEntityId: z.string().optional()
   }),
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, input) {
     const [line, receipt] = await Promise.all([
@@ -1210,7 +1215,7 @@ export const setReceiptLineSerial = defineServiceFn({
         path: ["expiryDate"]
       }
     ),
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, input) {
     const line = await service.receiptLineOf(ctx, input);
@@ -1296,7 +1301,7 @@ const RECEIPT_IMPORT_UNVERIFIED =
  */
 export const previewReceiptSerialImport = defineServiceFn({
   input: previewReceiptSerialImportValidator,
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, input) {
     const started = performance.now();
@@ -1359,7 +1364,7 @@ export const previewReceiptSerialImport = defineServiceFn({
  */
 export const applyReceiptSerialImport = defineServiceFn({
   input: applyReceiptSerialImportValidator,
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, input) {
     const started = performance.now();
@@ -1380,7 +1385,7 @@ export const applyReceiptSerialImport = defineServiceFn({
     const loaded = await service.loadReceiptSerialImport(ctx, input);
     if (isServiceError(loaded)) return loaded;
 
-    const lacksEdit = ctx.lacks({ "inventory.receipts": "Edit" });
+    const lacksEdit = ctx.lacks(Permissions.Inventory.Receipts.Edit);
     const sameUpload =
       confirmation.path === input.filePath &&
       confirmation.file === loaded.digest &&
@@ -1512,7 +1517,7 @@ export const setReceiptLineSerialProperties = defineServiceFn({
     receiptLineId: z.string(),
     properties: z.record(z.string(), z.unknown())
   }),
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, input) {
     const line = await service.receiptLineOf(ctx, input);
@@ -1573,7 +1578,7 @@ export const assignReceiptReturnEntity = defineServiceFn({
     trackedEntityId: z.string(),
     index: z.number().int().min(0).optional()
   }),
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, { receiptId, receiptLineId, trackedEntityId, index }) {
     const client = ctx.asCaller.supabase;
@@ -1757,7 +1762,7 @@ export const removeReceiptReturnEntity = defineServiceFn({
     receiptLineId: z.string(),
     trackedEntityId: z.string()
   }),
-  permission: { "inventory.receipts": "Create" },
+  permission: Permissions.Inventory.Receipts.Create,
 
   async run(ctx, { receiptId, receiptLineId, trackedEntityId }) {
     const [returnLine, entity, receipt] = await Promise.all([
@@ -1852,7 +1857,7 @@ export const createShipment = defineServiceFn({
     sourceDocument: z.enum(shipmentSourceDocumentType).optional(),
     sourceDocumentId: z.string().default("")
   }),
-  permission: { "inventory.shipments": "Create" },
+  permission: Permissions.Inventory.Shipments.Create,
 
   async run(ctx, { sourceDocument, sourceDocumentId }) {
     let locationId = await service.defaultLocationOf(ctx);
@@ -1998,7 +2003,7 @@ export const updateShipment = defineServiceFn({
     customerId: z.string().optional(),
     customFields: customFieldsInput
   }),
-  permission: { "inventory.shipments": "Edit" },
+  permission: Permissions.Inventory.Shipments.Edit,
 
   async run(ctx, { id, ...shipment }) {
     const current = await ctx.asCaller.supabase
@@ -2163,7 +2168,7 @@ export const postShipment = defineServiceFn({
     postingDate: z.string().optional(),
     locale: z.string().describe(IGNORED_LOCALE).optional()
   }),
-  permission: { "inventory.shipments": "Edit" },
+  permission: Permissions.Inventory.Shipments.Edit,
 
   async run(ctx, { shipmentId, acknowledged, postingDate }) {
     const companyId = ctx.company.id;
@@ -2493,7 +2498,7 @@ export const postShipment = defineServiceFn({
  */
 export const voidShipment = defineServiceFn({
   input: z.object({ shipmentId: z.string() }),
-  permission: { "inventory.shipments": "Edit" },
+  permission: Permissions.Inventory.Shipments.Edit,
 
   async run(ctx, { shipmentId }) {
     const shipment = await ctx.asCaller.supabase
@@ -2553,7 +2558,7 @@ export const splitShipmentLine = defineServiceFn({
     locationId: z.string().min(1),
     quantity: z.number()
   }),
-  permission: { "inventory.shipments": "Edit" },
+  permission: Permissions.Inventory.Shipments.Edit,
 
   async run(ctx, { shipmentId, shipmentLineId, locationId, quantity }) {
     const line = await ctx.asCaller.supabase
@@ -2612,7 +2617,7 @@ export const updateShipmentLines = defineServiceFn({
     field: z.enum(["storageUnitId", "shippedQuantity", "serialNumber"]),
     value: z.string().nullable()
   }),
-  permission: { "inventory.shipments": "Edit" },
+  permission: Permissions.Inventory.Shipments.Edit,
 
   async run(ctx, { ids, field, value }) {
     const lines = await ctx.asCaller.supabase
@@ -2669,7 +2674,7 @@ export const updateShipmentLines = defineServiceFn({
  */
 export const updateShipmentFixedAssetLine = defineServiceFn({
   input: shipmentFixedAssetLineUpdateValidator,
-  permission: { "inventory.shipments": "Edit" },
+  permission: Permissions.Inventory.Shipments.Edit,
 
   async run(ctx, { id, ...change }) {
     const serviceRole = ctx.asSystem.supabase;
@@ -2744,7 +2749,7 @@ export const assignShipmentLineEntity = defineServiceFn({
       index: z.number().int().min(0)
     })
   ]),
-  permission: { "inventory.shipments": "Create" },
+  permission: Permissions.Inventory.Shipments.Create,
 
   async run(ctx, input) {
     const { shipmentId, shipmentLineId, trackedEntityId } = input;
@@ -3007,7 +3012,7 @@ export const createStockTransfer = defineServiceFn({
       ),
     customFields: customFieldsInput
   }),
-  permission: { "inventory.stockTransfers": "Create" },
+  permission: Permissions.Inventory.StockTransfers.Create,
 
   async run(
     ctx,
@@ -3228,7 +3233,7 @@ export const createStockTransfer = defineServiceFn({
  */
 export const pickAllStockTransferLines = defineServiceFn({
   input: z.object({ stockTransferId: z.string().min(1) }),
-  permission: { "inventory.stockTransfers": "Create" },
+  permission: Permissions.Inventory.StockTransfers.Create,
 
   async run(ctx, { stockTransferId }) {
     const transfer = await ctx.asCaller.supabase
@@ -3298,7 +3303,7 @@ export const pickAllStockTransferLines = defineServiceFn({
  */
 export const getTrackedStockAtLocation = defineServiceFn({
   input: z.object({ locationId: z.string().min(1) }),
-  permission: { "inventory.stockTransfers": "View" },
+  permission: Permissions.Inventory.StockTransfers.View,
 
   async run(ctx, { locationId }) {
     const stock = await Result.tryPromise({
@@ -3346,7 +3351,7 @@ export const assignBatchToUnnumberedStock = defineServiceFn({
     comment: z.string().nullish()
   }),
   // Creates stock records, like an inventory adjustment.
-  permission: { "inventory.quantities": "Edit" },
+  permission: Permissions.Inventory.Quantities.Edit,
 
   async run(ctx, input) {
     const assigned = await Result.tryPromise({
@@ -3404,7 +3409,7 @@ export const setStockTransferStatus = defineServiceFn({
     status: z.enum(stockTransferStatusType),
     acknowledged: z.boolean().default(false)
   }),
-  permission: { "inventory.stockTransfers": "Edit" },
+  permission: Permissions.Inventory.StockTransfers.Edit,
 
   async run(ctx, { id, status, acknowledged }) {
     const current = await ctx.asCaller.supabase
@@ -3426,7 +3431,7 @@ export const setStockTransferStatus = defineServiceFn({
     }
     // Reopening unlocks completed inventory moves.
     if (status !== "Completed" && current.data.status === "Completed") {
-      const lacking = ctx.lacks({ "inventory.stockTransfers": "Full" });
+      const lacking = ctx.lacks(Permissions.Inventory.StockTransfers.Full);
       if (lacking) return lacking;
     }
 
@@ -3549,7 +3554,7 @@ export const pickStockTransferLine = defineServiceFn({
     locationId: z.string(),
     trackedEntityId: z.string().optional()
   }),
-  permission: { "inventory.stockTransfers": "Create" },
+  permission: Permissions.Inventory.StockTransfers.Create,
 
   async run(ctx, { lineId, quantity, locationId, trackedEntityId }) {
     const line = await service.stockTransferLineOf(ctx, lineId, {
@@ -3595,7 +3600,7 @@ export const unpickStockTransferLine = defineServiceFn({
     locationId: z.string(),
     trackedEntityId: z.string().optional()
   }),
-  permission: { "inventory.stockTransfers": "Create" },
+  permission: Permissions.Inventory.StockTransfers.Create,
 
   async run(ctx, { lineId, locationId, trackedEntityId }) {
     const line = await service.stockTransferLineOf(ctx, lineId);
@@ -3643,7 +3648,7 @@ export const pickStockTransferLineEntity = defineServiceFn({
     quantity: z.number().positive(),
     locationId: z.string().min(1)
   }),
-  permission: { "inventory.stockTransfers": "Edit" },
+  permission: Permissions.Inventory.StockTransfers.Edit,
 
   async run(ctx, { lineId, trackedEntityId, quantity, locationId }) {
     const line = await service.stockTransferLineOf(ctx, lineId, {
@@ -3694,7 +3699,7 @@ export const updateStockTransferLines = defineServiceFn({
     field: z.enum(["fromStorageUnitId", "toStorageUnitId"]),
     value: z.string().nullable()
   }),
-  permission: { "inventory.stockTransfers": "Edit" },
+  permission: Permissions.Inventory.StockTransfers.Edit,
 
   async run(ctx, { ids, field, value }) {
     const refusal = await service.updateStockTransferLineStorageUnits(
@@ -3751,7 +3756,7 @@ export const setWarehouseTransferStatus = defineServiceFn({
     status: z.enum(warehouseTransferStatusType),
     acknowledged: z.boolean().default(false)
   }),
-  permission: { "inventory.warehouseTransfers": "Edit" },
+  permission: Permissions.Inventory.WarehouseTransfers.Edit,
 
   async run(ctx, { id, status, acknowledged }) {
     const transfer = await ctx.asCaller.supabase
@@ -3840,7 +3845,7 @@ export const createWarehouseTransferLine = defineServiceFn({
     unitOfMeasureCode: z.string().optional(),
     ...warehouseTransferLineFields
   }),
-  permission: { "inventory.warehouseTransfers": "Edit" },
+  permission: Permissions.Inventory.WarehouseTransfers.Edit,
 
   async run(ctx, { transferId, ...line }) {
     const transfer = await service.unlockedWarehouseTransfer(ctx, transferId);
@@ -3881,7 +3886,7 @@ export const updateWarehouseTransferLine = defineServiceFn({
     id: z.string(),
     ...warehouseTransferLineFields
   }),
-  permission: { "inventory.warehouseTransfers": "Edit" },
+  permission: Permissions.Inventory.WarehouseTransfers.Edit,
 
   async run(ctx, { transferId, id, ...line }) {
     const transfer = await service.unlockedWarehouseTransfer(ctx, transferId);
@@ -3920,7 +3925,7 @@ export const updateWarehouseTransferLine = defineServiceFn({
  */
 export const removeWarehouseTransferLine = defineServiceFn({
   input: z.object({ transferId: z.string(), id: z.string() }),
-  permission: { "inventory.warehouseTransfers": "Edit" },
+  permission: Permissions.Inventory.WarehouseTransfers.Edit,
 
   async run(ctx, { transferId, id }) {
     const transfer = await service.unlockedWarehouseTransfer(ctx, transferId);
@@ -3969,7 +3974,7 @@ export const createInventoryCount = defineServiceFn({
     storageUnitIds: z.array(z.string()).optional(),
     itemType: z.enum(inventoryItemTypes).optional()
   }),
-  permission: { "inventory.inventoryCount": "Create" },
+  permission: Permissions.Inventory.InventoryCount.Create,
 
   async run(ctx, { locationId, isBlind, notes, storageUnitIds, itemType }) {
     const companyId = ctx.company.id;
@@ -4065,7 +4070,7 @@ export const createReceiptPutAway = defineServiceFn({
     receiptId: z.string(),
     acknowledged: z.boolean().default(false)
   }),
-  permission: { "inventory.stockTransfers": "Create" },
+  permission: Permissions.Inventory.StockTransfers.Create,
 
   async run(ctx, { receiptId, acknowledged }) {
     const receipt = await ctx.asSystem.supabase
@@ -4146,7 +4151,7 @@ export const createReceiptPutAway = defineServiceFn({
  */
 export const postInventoryCount = defineServiceFn({
   input: z.object({ inventoryCountId: z.string() }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
 
   async run(ctx, { inventoryCountId }) {
     const header = await service.getInventoryCount(
@@ -4277,7 +4282,7 @@ export const adjustInventory = defineServiceFn({
       message: "Location is required"
     }),
   // The adjustment route's gate, and the update the posting itself requires.
-  permission: { "inventory.quantities": "Edit" },
+  permission: Permissions.Inventory.Quantities.Edit,
 
   async run(ctx, { acknowledged, ...adjustment }) {
     const refused = await service.refuseTrackedAdjustment(ctx, adjustment);
@@ -4348,7 +4353,7 @@ export const removeStorageUnit = defineServiceFn({
     storageUnitId: z.string(),
     cascade: z.boolean().default(false)
   }),
-  permission: { "inventory.storageUnits": "Full" },
+  permission: Permissions.Inventory.StorageUnits.Full,
 
   async run(ctx, { storageUnitId, cascade }) {
     const unit = await ctx.asCaller.supabase
@@ -4408,7 +4413,7 @@ export const setPickingListStatus = defineServiceFn({
     status: z.enum(pickingListStatusType),
     acknowledged: z.boolean().optional()
   }),
-  permission: { "inventory.pickingLists": "Edit" },
+  permission: Permissions.Inventory.PickingLists.Edit,
 
   async run(ctx, { pickingListId, status, acknowledged }) {
     const client = ctx.asCaller.supabase;
@@ -4433,7 +4438,7 @@ export const setPickingListStatus = defineServiceFn({
       isPickingListLocked(current.data.status) &&
       !isPickingListLocked(status)
     ) {
-      const lacking = ctx.lacks({ "inventory.pickingLists": "Full" });
+      const lacking = ctx.lacks(Permissions.Inventory.PickingLists.Full);
       if (lacking) return lacking;
     }
 
@@ -4544,7 +4549,7 @@ export const createMaterialRequest = defineServiceFn({
     quantity: z.number().positive().optional(),
     note: z.string().optional()
   }),
-  permission: { "inventory.pickingLists": "Create" },
+  permission: Permissions.Inventory.PickingLists.Create,
   async run(ctx, { jobOperationId, itemId, jobMaterialId, quantity, note }) {
     const created = await materialRequests.createMaterialRequest(
       ctx.asCaller.supabase,
@@ -4585,7 +4590,7 @@ export const dismissMaterialRequest = defineServiceFn({
     materialRequestId: z.string().min(1),
     reason: z.string().trim().min(1, "A reason is required").max(500)
   }),
-  permission: { "inventory.pickingLists": "Edit" },
+  permission: Permissions.Inventory.PickingLists.Edit,
   async run(ctx, { materialRequestId, reason }) {
     // No API caller updates a request: the gate above is the check.
     const dismissed = await materialRequests.dismissMaterialRequest(
@@ -4625,7 +4630,7 @@ export const dismissMaterialRequest = defineServiceFn({
 export const cancelMaterialRequest = defineServiceFn({
   input: z.object({ materialRequestId: z.string().min(1) }),
   // Whoever may raise a request may take their own back.
-  permission: { "inventory.pickingLists": "Create" },
+  permission: Permissions.Inventory.PickingLists.Create,
   async run(ctx, { materialRequestId }) {
     // The write matches the requester, so no other check is needed.
     const cancelled = await materialRequests.cancelMaterialRequest(
@@ -4684,7 +4689,7 @@ export const resolveMaterialRequest = defineServiceFn({
       .min(1)
       .optional()
   }),
-  permission: { "inventory.pickingLists": "Edit" },
+  permission: Permissions.Inventory.PickingLists.Edit,
   async run(ctx, input) {
     const resolved = await invokePosting(
       ctx,
@@ -4732,7 +4737,7 @@ export const getMaterialRequests = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -4779,7 +4784,7 @@ export const getMaterialRequestSummary = defineServiceFn({
       .optional(),
     offset: z.number().int().min(0).default(0)
   }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     if (parseDate(input.from).compare(parseDate(input.to)) > 0) {
       return new ValidationError({
@@ -4815,7 +4820,7 @@ export const updatePickingList = defineServiceFn({
     notes: optionalTiptapDoc,
     customFields: customFieldValues.optional()
   }),
-  permission: { "inventory.pickingLists": "Edit" },
+  permission: Permissions.Inventory.PickingLists.Edit,
 
   async run(ctx, { pickingListId, customFields, ...fields }) {
     const existing = await service.getPickingList(
@@ -4871,7 +4876,7 @@ export const pickPickingListLineChecked = defineServiceFn({
     quantity: z.number().min(0),
     markShort: z.boolean().optional()
   }),
-  permission: { "inventory.pickingLists": "Edit" },
+  permission: Permissions.Inventory.PickingLists.Edit,
 
   async run(ctx, { pickingListId, pickingListLineId, quantity, markShort }) {
     const owned = await refuseUnlessOwned(ctx, "pickingListLine", {
@@ -4919,7 +4924,7 @@ export const pickPickingListLineEntity = defineServiceFn({
     quantity: z.number().min(0),
     unpick: z.boolean().optional()
   }),
-  permission: { "inventory.pickingLists": "Edit" },
+  permission: Permissions.Inventory.PickingLists.Edit,
 
   async run(
     ctx,
@@ -5017,7 +5022,10 @@ export const scanKanban = defineServiceFn({
   permission: "employee",
 
   async run(ctx, { kanbanId }): Promise<KanbanScan | ServiceError> {
-    const refusedKey = refuseKeyWithout(ctx, { "inventory.kanbans": "Edit" });
+    const refusedKey = refuseKeyWithout(
+      ctx,
+      Permissions.Inventory.Kanbans.Edit
+    );
     if (refusedKey) return refusedKey;
 
     const client = ctx.asCaller.supabase;
@@ -5488,7 +5496,7 @@ export const deleteBatchProperty = defineServiceFn({
  */
 export const deleteKanban = defineServiceFn({
   input: z.looseObject({ kanbanId: z.string() }),
-  permission: { "inventory.kanbans": "Full" },
+  permission: Permissions.Inventory.Kanbans.Full,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "kanban", {
       id: input.kanbanId
@@ -5512,7 +5520,7 @@ export const deleteKanban = defineServiceFn({
  */
 export const deleteReceipt = defineServiceFn({
   input: z.looseObject({ receiptId: z.string() }),
-  permission: { "inventory.receipts": "Full" },
+  permission: Permissions.Inventory.Receipts.Full,
   async run(ctx, input) {
     const receipt = await ctx.asCaller.supabase
       .from("receipt")
@@ -5549,7 +5557,7 @@ export const deleteReceipt = defineServiceFn({
  */
 export const deleteReceiptLine = defineServiceFn({
   input: z.looseObject({ receiptLineId: z.string() }),
-  permission: { "inventory.receipts": "Full" },
+  permission: Permissions.Inventory.Receipts.Full,
   async run(ctx, input) {
     // Holds the receipt Draft while it deletes, so a post that has claimed
     // the receipt never loses a line it is posting.
@@ -5585,7 +5593,7 @@ export const deleteReceiptLine = defineServiceFn({
  */
 export const deleteShipment = defineServiceFn({
   input: z.looseObject({ shipmentId: z.string() }),
-  permission: { "inventory.shipments": "Full" },
+  permission: Permissions.Inventory.Shipments.Full,
   async run(ctx, input) {
     const shipment = await ctx.asCaller.supabase
       .from("shipment")
@@ -5629,7 +5637,7 @@ export const deleteShipment = defineServiceFn({
  */
 export const deleteShipmentLine = defineServiceFn({
   input: z.looseObject({ shipmentLineId: z.string() }),
-  permission: { "inventory.shipments": "Full" },
+  permission: Permissions.Inventory.Shipments.Full,
   async run(ctx, input) {
     const line = await ctx.asCaller.supabase
       .from("shipmentLine")
@@ -5678,7 +5686,7 @@ export const deleteShipmentLine = defineServiceFn({
  */
 export const deleteShippingMethod = defineServiceFn({
   input: z.looseObject({ shippingMethodId: z.string() }),
-  permission: { "inventory.shippingMethods": "Full" },
+  permission: Permissions.Inventory.ShippingMethods.Full,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "shippingMethod", {
       id: input.shippingMethodId
@@ -5705,7 +5713,7 @@ export const deleteShippingMethod = defineServiceFn({
  */
 export const deleteStockTransfer = defineServiceFn({
   input: z.looseObject({ stockTransferId: z.string() }),
-  permission: { "inventory.stockTransfers": "Full" },
+  permission: Permissions.Inventory.StockTransfers.Full,
   async run(ctx, input) {
     const transfer = await service.unlockedStockTransfer(
       ctx,
@@ -5733,7 +5741,7 @@ export const deleteStockTransfer = defineServiceFn({
  */
 export const deleteStockTransferLine = defineServiceFn({
   input: z.looseObject({ stockTransferLineId: z.string() }),
-  permission: { "inventory.stockTransfers": "Full" },
+  permission: Permissions.Inventory.StockTransfers.Full,
   async run(ctx, input) {
     const line = await ctx.asCaller.supabase
       .from("stockTransferLine")
@@ -5775,7 +5783,7 @@ export const deleteStockTransferLine = defineServiceFn({
  */
 export const deleteWarehouseTransfer = defineServiceFn({
   input: z.looseObject({ transferId: z.string() }),
-  permission: { "inventory.warehouseTransfers": "Full" },
+  permission: Permissions.Inventory.WarehouseTransfers.Full,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "warehouseTransfer", {
       id: input.transferId
@@ -5814,7 +5822,7 @@ export const getItemLedgerActivity = defineServiceFn({
     direction: z.enum(["older", "newer"]).optional(),
     inclusive: z.boolean().optional()
   }),
-  permission: { "inventory.quantities": "View" },
+  permission: Permissions.Inventory.Quantities.View,
   async run(ctx, input) {
     const page = await utils.getItemLedgerActivity(
       ctx.asCaller.supabase,
@@ -5844,7 +5852,7 @@ export const getItemLedgerBalance = defineServiceFn({
     locationId: z.string(),
     entryNumber: z.number().optional()
   }),
-  permission: { "inventory.quantities": "View" },
+  permission: Permissions.Inventory.Quantities.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5866,7 +5874,7 @@ export const getItemLedgerBalance = defineServiceFn({
  */
 export const getBatchProperties = defineServiceFn({
   input: z.looseObject({ itemIds: z.array(z.string()) }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5900,7 +5908,7 @@ export const getInventoryItems = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.quantities": "View" },
+  permission: Permissions.Inventory.Quantities.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -5933,7 +5941,7 @@ export const getInventoryValuation = defineServiceFn({
     locationId: z.string().nullable().optional()
   }),
   // A valuation is the accounting report's: inventory rights alone see no cost.
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5961,7 +5969,7 @@ export const getInventoryValuation = defineServiceFn({
  */
 export const getInventoryValuationTieOut = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string().nullable().optional() }),
-  permission: { "accounting.reporting": "View" },
+  permission: Permissions.Accounting.Reporting.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -5988,7 +5996,7 @@ export const getInventoryValuationTieOut = defineServiceFn({
  */
 export const createInventoryReconciliationJournal = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { "accounting.journalEntries": "Create" },
+  permission: Permissions.Accounting.JournalEntries.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6022,7 +6030,7 @@ export const getKanbans = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.kanbans": "View" },
+  permission: Permissions.Inventory.Kanbans.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6043,7 +6051,7 @@ export const getKanbans = defineServiceFn({
  */
 export const getKanban = defineServiceFn({
   input: z.looseObject({ kanbanId: z.string() }),
-  permission: { "inventory.kanbans": "View" },
+  permission: Permissions.Inventory.Kanbans.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6067,7 +6075,7 @@ export const getKanban = defineServiceFn({
  */
 export const getKanbanProjectedQuantities = defineServiceFn({
   input: z.looseObject({ kanbanIds: z.array(z.string()) }),
-  permission: { "inventory.kanbans": "View" },
+  permission: Permissions.Inventory.Kanbans.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6088,7 +6096,7 @@ export const getKanbanProjectedQuantities = defineServiceFn({
  */
 export const getStockTransfer = defineServiceFn({
   input: z.looseObject({ stockTransferId: z.string() }),
-  permission: { "inventory.stockTransfers": "View" },
+  permission: Permissions.Inventory.StockTransfers.View,
   async run(ctx, input) {
     const transfer = await service.getStockTransfer(
       ctx.asCaller.supabase,
@@ -6111,7 +6119,7 @@ export const getStockTransfer = defineServiceFn({
  */
 export const getStockTransferLines = defineServiceFn({
   input: z.looseObject({ stockTransferId: z.string() }),
-  permission: { "inventory.stockTransfers": "View" },
+  permission: Permissions.Inventory.StockTransfers.View,
   async run(ctx, input) {
     const lines = await service.getStockTransferLines(
       ctx.asCaller.supabase,
@@ -6145,7 +6153,7 @@ export const getStockTransfers = defineServiceFn({
     search: z.string().nullable().optional(),
     locationId: z.string().nullable().optional()
   }),
-  permission: { "inventory.stockTransfers": "View" },
+  permission: Permissions.Inventory.StockTransfers.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6177,7 +6185,7 @@ export const getReceipts = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6197,7 +6205,7 @@ export const getReceipts = defineServiceFn({
  */
 export const getReceipt = defineServiceFn({
   input: z.looseObject({ receiptId: z.string() }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     const receipt = await service.getReceipt(
       ctx.asCaller.supabase,
@@ -6217,7 +6225,7 @@ export const getReceipt = defineServiceFn({
  */
 export const getReceiptLines = defineServiceFn({
   input: z.looseObject({ receiptId: z.string() }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     const lines = await service.getReceiptLines(
       ctx.asCaller.supabase,
@@ -6244,7 +6252,7 @@ export const getReceiptRelatedItems = defineServiceFn({
     supplierInteractionId: z.string().nullable(),
     salesReturnOrderId: z.string().nullable()
   }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     return await service.getReceiptRelatedItems(
       ctx.asCaller.supabase,
@@ -6262,7 +6270,7 @@ export const getReceiptRelatedItems = defineServiceFn({
  */
 export const getReceiptTracking = defineServiceFn({
   input: z.looseObject({ receiptId: z.string() }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6287,7 +6295,7 @@ export const getReceiptTracking = defineServiceFn({
 export const getReceiptFiles = defineServiceFn({
   // One storage listing per line.
   input: z.looseObject({ lineIds: z.array(z.string()).max(200) }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6341,7 +6349,7 @@ export const getAvailableTrackedEntities = defineServiceFn({
     excludeLineId: z.string().nullable().optional(),
     inStorageUnit: z.looseObject({ id: z.string().nullable() }).optional()
   }),
-  permission: { "inventory.trackedEntities": "View" },
+  permission: Permissions.Inventory.TrackedEntities.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6364,7 +6372,7 @@ export const getAvailableTrackedEntities = defineServiceFn({
  */
 export const getPickOrder = defineServiceFn({
   input: z.looseObject({ itemId: z.string(), locationId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     return await service.getPickOrder(
       ctx.asCaller.supabase,
@@ -6451,7 +6459,7 @@ export const getStorageUnitsListForLocation = defineServiceFn({
  */
 export const getStorageUnitsTreeForLocation = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6471,7 +6479,7 @@ export const getStorageUnitsTreeForLocation = defineServiceFn({
  */
 export const getStorageUnit = defineServiceFn({
   input: z.looseObject({ storageUnitId: z.string() }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     const unit = await service.getStorageUnit(
       ctx.asCaller.supabase,
@@ -6495,7 +6503,7 @@ export const getStorageUnit = defineServiceFn({
  */
 export const getEffectiveWorkCenterId = defineServiceFn({
   input: z.looseObject({ storageUnitId: z.string() }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "storageUnit", {
       id: input.storageUnitId
@@ -6530,7 +6538,7 @@ export const getStorageUnitRoots = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6554,7 +6562,7 @@ export const getStorageUnitRoots = defineServiceFn({
  */
 export const getStorageUnitChildren = defineServiceFn({
   input: z.looseObject({ parentId: z.string() }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     const children = await service.getStorageUnitChildren(
       ctx.asCaller.supabase,
@@ -6582,7 +6590,7 @@ export const getStorageUnitSubtrees = defineServiceFn({
     rootIds: z.array(z.string()),
     maxDepth: z.number()
   }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6607,7 +6615,7 @@ export const getStorageUnitSubtrees = defineServiceFn({
  */
 export const getStorageUnitParentIdsWithChildren = defineServiceFn({
   input: z.looseObject({ locationId: z.string() }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6631,7 +6639,7 @@ export const getStorageUnitParentIdsWithChildren = defineServiceFn({
  */
 export const searchStorageUnitsWithAncestors = defineServiceFn({
   input: z.looseObject({ locationId: z.string(), search: z.string() }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6664,7 +6672,7 @@ export const getStockMovements = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.movements": "View" },
+  permission: Permissions.Inventory.Movements.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6696,7 +6704,7 @@ export const getShipments = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.shipments": "View" },
+  permission: Permissions.Inventory.Shipments.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6716,7 +6724,7 @@ export const getShipments = defineServiceFn({
  */
 export const getShipment = defineServiceFn({
   input: z.looseObject({ shipmentId: z.string() }),
-  permission: { "inventory.shipments": "View" },
+  permission: Permissions.Inventory.Shipments.View,
   async run(ctx, input) {
     const shipment = await service.getShipment(
       ctx.asCaller.supabase,
@@ -6739,7 +6747,7 @@ export const getShipment = defineServiceFn({
  */
 export const getShipmentLines = defineServiceFn({
   input: z.looseObject({ shipmentId: z.string() }),
-  permission: { "inventory.shipments": "View" },
+  permission: Permissions.Inventory.Shipments.View,
   async run(ctx, input) {
     const lines = await service.getShipmentLines(
       ctx.asCaller.supabase,
@@ -6766,7 +6774,7 @@ export const getShipmentRelatedItems = defineServiceFn({
     shipmentId: z.string(),
     sourceDocumentId: z.string()
   }),
-  permission: { "inventory.shipments": "View" },
+  permission: Permissions.Inventory.Shipments.View,
   async run(ctx, input) {
     // The reads below run by these ids alone: both must be this company's
     // shipment and its own source document.
@@ -6793,7 +6801,7 @@ export const getShipmentRelatedItems = defineServiceFn({
  */
 export const getShipmentTracking = defineServiceFn({
   input: z.looseObject({ shipmentId: z.string() }),
-  permission: { "inventory.shipments": "View" },
+  permission: Permissions.Inventory.Shipments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6817,7 +6825,7 @@ export const getShipmentTracking = defineServiceFn({
  */
 export const getRentalShipmentLines = defineServiceFn({
   input: z.looseObject({ shipmentId: z.string() }),
-  permission: { "inventory.shipments": "View" },
+  permission: Permissions.Inventory.Shipments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6841,7 +6849,7 @@ export const getRentalShipmentLines = defineServiceFn({
  */
 export const getRentalReceiptLines = defineServiceFn({
   input: z.looseObject({ receiptId: z.string() }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -6861,7 +6869,7 @@ export const getRentalReceiptLines = defineServiceFn({
  */
 export const getShippingMethod = defineServiceFn({
   input: z.looseObject({ shippingMethodId: z.string() }),
-  permission: { "inventory.shippingMethods": "View" },
+  permission: Permissions.Inventory.ShippingMethods.View,
   async run(ctx, input) {
     const method = await service.getShippingMethod(
       ctx.asCaller.supabase,
@@ -6892,7 +6900,7 @@ export const getShippingMethods = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.shippingMethods": "View" },
+  permission: Permissions.Inventory.ShippingMethods.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -6959,7 +6967,7 @@ export const getTrackedEntities = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.trackedEntities": "View" },
+  permission: Permissions.Inventory.TrackedEntities.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7036,7 +7044,7 @@ export const updateTrackedEntityExpiry = defineServiceFn({
       .max(500),
     source: z.string().optional()
   }),
-  permission: { "inventory.trackedEntities": "Edit" },
+  permission: Permissions.Inventory.TrackedEntities.Edit,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "trackedEntity", {
       id: input.trackedEntityId
@@ -7071,7 +7079,7 @@ export const mergeTrackedEntities = defineServiceFn({
     trackedEntityIds: z.array(z.string()).min(2),
     readableId: z.string().nullable().optional()
   }),
-  permission: { "inventory.trackedEntities": "Edit" },
+  permission: Permissions.Inventory.TrackedEntities.Edit,
   async run(ctx, { trackedEntityIds, readableId }) {
     // As the system: the gate above is the `issue` posting's own rule for a
     // merge, and the posting reads the lots by this company.
@@ -7110,7 +7118,7 @@ export const getWarehouseTransfers = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.warehouseTransfers": "View" },
+  permission: Permissions.Inventory.WarehouseTransfers.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7133,7 +7141,7 @@ export const getWarehouseTransfers = defineServiceFn({
  */
 export const getWarehouseTransfer = defineServiceFn({
   input: z.looseObject({ transferId: z.string() }),
-  permission: { "inventory.warehouseTransfers": "View" },
+  permission: Permissions.Inventory.WarehouseTransfers.View,
   async run(ctx, input) {
     const transfer = await service.getWarehouseTransfer(
       ctx.asCaller.supabase,
@@ -7157,7 +7165,7 @@ export const getWarehouseTransfer = defineServiceFn({
  */
 export const getWarehouseTransferRelatedItems = defineServiceFn({
   input: z.looseObject({ transferId: z.string() }),
-  permission: { "inventory.warehouseTransfers": "View" },
+  permission: Permissions.Inventory.WarehouseTransfers.View,
   async run(ctx, input) {
     return await service.getWarehouseTransferRelatedItems(
       ctx.asCaller.supabase,
@@ -7174,7 +7182,7 @@ export const getWarehouseTransferRelatedItems = defineServiceFn({
  */
 export const getWarehouseTransferLine = defineServiceFn({
   input: z.looseObject({ transferId: z.string(), lineId: z.string() }),
-  permission: { "inventory.warehouseTransfers": "View" },
+  permission: Permissions.Inventory.WarehouseTransfers.View,
   async run(ctx, input) {
     const line = await service.getWarehouseTransferLine(
       ctx.asCaller.supabase,
@@ -7198,7 +7206,7 @@ export const getWarehouseTransferLine = defineServiceFn({
  */
 export const getWarehouseTransferLines = defineServiceFn({
   input: z.looseObject({ transferId: z.string() }),
-  permission: { "inventory.warehouseTransfers": "View" },
+  permission: Permissions.Inventory.WarehouseTransfers.View,
   async run(ctx, input) {
     const lines = await service.getWarehouseTransferLines(
       ctx.asCaller.supabase,
@@ -7223,7 +7231,7 @@ export const getWarehouseTransferLines = defineServiceFn({
  */
 export const getStockMovementEffectiveQuantity = defineServiceFn({
   input: z.looseObject({ itemLedgerId: z.string() }),
-  permission: { "inventory.movements": "View" },
+  permission: Permissions.Inventory.Movements.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7270,7 +7278,7 @@ export const getInventoryCounts = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.inventoryCount": "View" },
+  permission: Permissions.Inventory.InventoryCount.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7290,7 +7298,7 @@ export const getInventoryCounts = defineServiceFn({
  */
 export const getInventoryCount = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "inventory.inventoryCount": "View" },
+  permission: Permissions.Inventory.InventoryCount.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7322,7 +7330,7 @@ export const getInventoryCountLines = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.inventoryCount": "View" },
+  permission: Permissions.Inventory.InventoryCount.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -7358,7 +7366,7 @@ export const getInventoryCountGroups = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.inventoryCount": "View" },
+  permission: Permissions.Inventory.InventoryCount.View,
   async run(ctx, input) {
     const header = await service.getInventoryCount(
       ctx.asCaller.supabase,
@@ -7416,7 +7424,7 @@ export const getInventoryCountGroups = defineServiceFn({
  */
 export const getInventoryCountLineSummary = defineServiceFn({
   input: z.looseObject({ inventoryCountId: z.string() }),
-  permission: { "inventory.inventoryCount": "View" },
+  permission: Permissions.Inventory.InventoryCount.View,
   async run(ctx, input) {
     return await service.getInventoryCountLineSummary(
       ctx.asCaller.supabase,
@@ -7436,7 +7444,7 @@ export const getInventoryCountLineSummary = defineServiceFn({
  */
 export const getInventoryCountMovements = defineServiceFn({
   input: z.looseObject({ inventoryCountId: z.string() }),
-  permission: { "inventory.inventoryCount": "View" },
+  permission: Permissions.Inventory.InventoryCount.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -7460,7 +7468,7 @@ export const getInventoryCountMovements = defineServiceFn({
  */
 export const deleteInventoryCount = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "inventory.inventoryCount": "Full" },
+  permission: Permissions.Inventory.InventoryCount.Full,
   async run(ctx, input) {
     const count = await service.getInventoryCount(
       ctx.asCaller.supabase,
@@ -7501,7 +7509,7 @@ export const updateInventoryCountLine = defineServiceFn({
     id: z.string().min(1),
     countedQuantity: z.number().min(0).optional()
   }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, { id, countedQuantity }) {
     const updated = await service.updateInventoryCountLine(ctx.asSystem.pg, {
       id,
@@ -7546,7 +7554,7 @@ export const recordInventoryCountScan = defineServiceFn({
     itemId: z.string().optional(),
     quantity: z.number().min(0).optional()
   }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, input) {
     const result = await service.recordInventoryCountUnit(ctx.asSystem.pg, {
       inventoryCountId: input.inventoryCountId,
@@ -7583,7 +7591,7 @@ export const addInventoryCountUnit = defineServiceFn({
     itemId: z.string().min(1),
     quantity: z.number().min(0).optional()
   }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, input) {
     const result = await service.recordInventoryCountUnit(ctx.asSystem.pg, {
       inventoryCountId: input.inventoryCountId,
@@ -7622,7 +7630,7 @@ export const setInventoryCountUnnumberedQuantity = defineServiceFn({
     storageUnitId: z.string().nullable().optional(),
     quantity: z.number().int().min(0)
   }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, input) {
     const result = await service.setInventoryCountUnnumberedQuantity(
       ctx.asSystem.pg,
@@ -7664,7 +7672,7 @@ export const assignInventoryCountSerial = defineServiceFn({
     lineId: z.string().min(1),
     readableId: z.string().trim().min(1)
   }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, input) {
     const result = await service.assignInventoryCountSerial(ctx.asSystem.pg, {
       lineId: input.lineId,
@@ -7723,7 +7731,7 @@ export const importInventoryCountResults = defineServiceFn({
       )
       .max(20000)
   }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, input) {
     const result = await service.importInventoryCountRows(ctx.asSystem.pg, {
       inventoryCountId: input.inventoryCountId,
@@ -7751,7 +7759,7 @@ export const importInventoryCountResults = defineServiceFn({
  */
 export const removeInventoryCountUnit = defineServiceFn({
   input: z.object({ lineId: z.string().min(1) }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, { lineId }) {
     const removed = await service.removeInventoryCountUnit(ctx.asSystem.pg, {
       lineId,
@@ -7782,7 +7790,7 @@ export const updateInventoryCountStatus = defineServiceFn({
     id: z.string(),
     status: z.enum(["Draft", "Pending"])
   }),
-  permission: { "inventory.inventoryCount": "Edit" },
+  permission: Permissions.Inventory.InventoryCount.Edit,
   async run(ctx, { id, status }) {
     const from = inventoryCountStatusFrom(status);
     const count = await service.getInventoryCount(
@@ -7970,7 +7978,7 @@ const kanbanInput = z
  */
 export const createKanban = defineServiceFn({
   input: kanbanInput,
-  permission: { "inventory.kanbans": "Create" },
+  permission: Permissions.Inventory.Kanbans.Create,
   async run(ctx, { id: _id, ...input }) {
     const refused = await service.refuseNonNettableKanbanUnits(ctx, [
       input.storageUnitId,
@@ -8009,7 +8017,7 @@ export const updateKanban = defineServiceFn({
   input: kanbanInput.extend({
     id: z.string().describe("The kanban to update.")
   }),
-  permission: { "inventory.kanbans": "Edit" },
+  permission: Permissions.Inventory.Kanbans.Edit,
   async run(ctx, input) {
     // Only a unit the update sets: a kanban whose unit became non-nettable
     // later stays editable; scanKanban and replenishKanban refuse its scans.
@@ -8076,7 +8084,7 @@ export const createStorageUnit = defineServiceFn({
       .optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "inventory.storageUnits": "Create" },
+  permission: Permissions.Inventory.StorageUnits.Create,
   async run(ctx, { id: _id, ...input }) {
     const refused = await service.refuseLinesideKitRack(ctx, input);
     if (refused) return refused;
@@ -8124,7 +8132,7 @@ export const updateStorageUnit = defineServiceFn({
       id: z.string().describe("The storage unit to update.").optional()
     })
     .required({ id: true }),
-  permission: { "inventory.storageUnits": "Edit" },
+  permission: Permissions.Inventory.StorageUnits.Edit,
   async run(ctx, input) {
     // The update matches by id alone: it must be this company's unit. The
     // same read gives the fields the update may leave as they are.
@@ -8169,7 +8177,7 @@ export const createShippingMethod = defineServiceFn({
     trackingUrl: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "inventory.shippingMethods": "Create" },
+  permission: Permissions.Inventory.ShippingMethods.Create,
   async run(ctx, { id: _id, ...input }) {
     return unwrap(
       ctx,
@@ -8200,7 +8208,7 @@ export const updateShippingMethod = defineServiceFn({
       id: z.string().describe("The shipping method to update.").optional()
     })
     .required({ id: true }),
-  permission: { "inventory.shippingMethods": "Edit" },
+  permission: Permissions.Inventory.ShippingMethods.Edit,
   async run(ctx, input) {
     // The update matches by id alone: it must be this company's method.
     const owned = await refuseUnlessOwned(ctx, "shippingMethod", {
@@ -8236,7 +8244,7 @@ export const createStockTransferLine = defineServiceFn({
     requiresBatchTracking: booleanField(),
     requiresSerialTracking: booleanField()
   }),
-  permission: { "inventory.stockTransfers": "Create" },
+  permission: Permissions.Inventory.StockTransfers.Create,
   async run(ctx, input) {
     if (isSameStorageUnit(input.fromStorageUnitId, input.toStorageUnitId)) {
       return new ValidationError({ message: SAME_STORAGE_UNIT_MESSAGE });
@@ -8278,7 +8286,7 @@ export const updateStockTransferLine = defineServiceFn({
       id: z.string().describe("The line to update.").optional()
     })
     .required({ id: true }),
-  permission: { "inventory.stockTransfers": "Edit" },
+  permission: Permissions.Inventory.StockTransfers.Edit,
   async run(ctx, input) {
     if (isSameStorageUnit(input.fromStorageUnitId, input.toStorageUnitId)) {
       return new ValidationError({ message: SAME_STORAGE_UNIT_MESSAGE });
@@ -8341,7 +8349,7 @@ export const updateStockTransferLine = defineServiceFn({
  */
 export const getStorageUnitDescendants = defineServiceFn({
   input: z.looseObject({ storageUnitId: z.string() }),
-  permission: { "inventory.storageUnits": "View" },
+  permission: Permissions.Inventory.StorageUnits.View,
   async run(ctx, input) {
     const descendants = await service.getStorageUnitDescendants(
       ctx.asCaller.supabase,
@@ -8591,7 +8599,7 @@ export const updateStorageType = defineServiceFn({
  */
 export const getShelfLifeForItems = defineServiceFn({
   input: z.looseObject({ itemIds: z.array(z.string()) }),
-  permission: { "inventory.receipts": "View" },
+  permission: Permissions.Inventory.Receipts.View,
   async run(ctx, { itemIds }) {
     if (itemIds.length === 0) return [];
     return unwrap(
@@ -8616,7 +8624,7 @@ export const getShelfLifeForItems = defineServiceFn({
  */
 export const getTrackedEntityExpirations = defineServiceFn({
   input: z.looseObject({ trackedEntityIds: z.array(z.string()) }),
-  permission: { "inventory.trackedEntities": "View" },
+  permission: Permissions.Inventory.TrackedEntities.View,
   async run(ctx, { trackedEntityIds }) {
     if (trackedEntityIds.length === 0) {
       return {} as Record<string, string | null>;
@@ -8660,7 +8668,7 @@ export const getPickingLists = defineServiceFn({
     assignee: z.string().nullable().optional(),
     locationId: z.string().nullable().optional()
   }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -8680,7 +8688,7 @@ export const getPickingLists = defineServiceFn({
  */
 export const getPickingList = defineServiceFn({
   input: z.looseObject({ pickingListId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     const list = await service.getPickingList(
       ctx.asCaller.supabase,
@@ -8705,7 +8713,7 @@ export const getPickingList = defineServiceFn({
  */
 export const getPicksByJobMaterial = defineServiceFn({
   input: z.looseObject({ jobId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8725,7 +8733,7 @@ export const getPicksByJobMaterial = defineServiceFn({
  */
 export const getPickingListLines = defineServiceFn({
   input: z.looseObject({ pickingListId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     const lines = await service.getPickingListLines(
       ctx.asCaller.supabase,
@@ -8748,7 +8756,7 @@ export const getPickingListLines = defineServiceFn({
  */
 export const getPickingListRelatedItems = defineServiceFn({
   input: z.looseObject({ pickingListId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     return await service.getPickingListRelatedItems(
       ctx.asCaller.supabase,
@@ -8769,7 +8777,7 @@ export const getPickingListRelatedItems = defineServiceFn({
  */
 export const getPickingListAvailability = defineServiceFn({
   input: z.looseObject({ pickingListId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "pickingList", {
       id: input.pickingListId
@@ -8794,7 +8802,7 @@ export const getPickingListAvailability = defineServiceFn({
  */
 export const getPickingListRecommendations = defineServiceFn({
   input: z.looseObject({ pickingListId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "pickingList", {
       id: input.pickingListId
@@ -8817,7 +8825,7 @@ export const getPickingListRecommendations = defineServiceFn({
  */
 export const getPickingListLine = defineServiceFn({
   input: z.looseObject({ lineId: z.string() }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     const line = await service.getPickingListLine(
       ctx.asCaller.supabase,
@@ -8840,7 +8848,7 @@ export const getPickingListLine = defineServiceFn({
  */
 export const deletePickingList = defineServiceFn({
   input: z.looseObject({ pickingListId: z.string() }),
-  permission: { "inventory.pickingLists": "Full" },
+  permission: Permissions.Inventory.PickingLists.Full,
   async run(ctx, input) {
     const owned = await refuseUnlessOwned(ctx, "pickingList", {
       id: input.pickingListId
@@ -8871,7 +8879,7 @@ export const getPickingSchedule = defineServiceFn({
     locationId: z.string(),
     search: z.string().nullable().optional()
   }),
-  permission: { "inventory.pickingLists": "View" },
+  permission: Permissions.Inventory.PickingLists.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8907,7 +8915,7 @@ export const generatePickingList = defineServiceFn({
     assignee: z.string().nullable().optional(),
     dueDate: z.string().nullable().optional()
   }),
-  permission: { "inventory.pickingLists": "Create" },
+  permission: Permissions.Inventory.PickingLists.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8941,7 +8949,7 @@ export const insertWarehouseTransfer = defineServiceFn({
     reference: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "inventory.warehouseTransfers": "Create" },
+  permission: Permissions.Inventory.WarehouseTransfers.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -8974,7 +8982,7 @@ export const updateWarehouseTransfer = defineServiceFn({
     reference: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "inventory.warehouseTransfers": "Edit" },
+  permission: Permissions.Inventory.WarehouseTransfers.Edit,
   async run(ctx, input) {
     const transfer = await service.unlockedWarehouseTransfer(ctx, input.id);
     if (transfer instanceof Error) return transfer;

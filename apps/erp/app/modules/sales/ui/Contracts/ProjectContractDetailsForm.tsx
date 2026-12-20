@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { InputControlled, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { getTestId } from "@carbon/testing";
 import { parseDate } from "@internationalized/date";
@@ -244,8 +245,8 @@ const ProjectContractDetailsForm = ({
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "sales.serviceContracts": "Edit" })
-                : !permissions.has({ "sales.serviceContracts": "Create" })
+                ? !permissions.has(Permissions.Sales.ServiceContracts.Edit)
+                : !permissions.has(Permissions.Sales.ServiceContracts.Create)
             }
           >
             <Trans>Next</Trans>

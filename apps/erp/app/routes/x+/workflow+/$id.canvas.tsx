@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
@@ -19,9 +20,10 @@ import { path } from "~/utils/path";
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId } = await authorize(request, {
-    "workflows.workflows": "Edit"
-  });
+  const { client, companyId } = await authorize(
+    request,
+    Permissions.Workflows.Workflows.Edit
+  );
   await requireFeature({
     request,
     companyId,

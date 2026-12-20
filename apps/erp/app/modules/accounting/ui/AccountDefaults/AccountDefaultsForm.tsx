@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { TermId } from "@carbon/content/glossary";
+import { Permissions } from "@carbon/database/access";
 import { downloadCsv } from "@carbon/files/csv";
 import { ValidatedForm } from "@carbon/form";
 import {
@@ -654,7 +655,9 @@ const AccountDefaultsForm = ({
   const onClose = () => closeRoute();
   const [salesAccount, setSalesAccount] = useState(initialValues.salesAccount);
 
-  const isDisabled = !permissions.has({ "accounting.defaultAccounts": "Edit" });
+  const isDisabled = !permissions.has(
+    Permissions.Accounting.DefaultAccounts.Edit
+  );
   const categoryGroups = useAccountDefaultGroups();
 
   const accountOptions: Record<

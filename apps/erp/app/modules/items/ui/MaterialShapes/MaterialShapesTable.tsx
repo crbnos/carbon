@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Copy,
@@ -118,7 +119,7 @@ const MaterialShapesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "parts.shapes": "Edit" }) ||
+                !permissions.has(Permissions.Parts.Shapes.Edit) ||
                 row.companyId === null
               }
               onClick={() => {
@@ -133,7 +134,7 @@ const MaterialShapesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "parts.shapes": "Full" }) ||
+                !permissions.has(Permissions.Parts.Shapes.Full) ||
                 row.companyId === null
               }
               destructive
@@ -165,7 +166,7 @@ const MaterialShapesTable = memo(
           }
         ]}
         primaryAction={
-          permissions.has({ "parts.shapes": "Create" }) && (
+          permissions.has(Permissions.Parts.Shapes.Create) && (
             <New
               label={t`Material Shape`}
               to={`${path.to.newMaterialForm}?${params.toString()}`}

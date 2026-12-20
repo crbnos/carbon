@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -52,7 +53,9 @@ const ChangeNoticeTypesTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.has({ "parts.changeNoticeTypes": "Edit" })}
+              disabled={
+                !permissions.has(Permissions.Parts.ChangeNoticeTypes.Edit)
+              }
               onClick={() => {
                 navigate(
                   `${path.to.changeNoticeType(row.id)}?${params.toString()}`
@@ -65,7 +68,9 @@ const ChangeNoticeTypesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "parts.changeNoticeTypes": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Parts.ChangeNoticeTypes.Full)
+              }
               onClick={() => {
                 navigate(
                   `${path.to.deleteChangeNoticeType(
@@ -90,7 +95,7 @@ const ChangeNoticeTypesTable = memo(
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "parts.changeNoticeTypes": "Create" }) && (
+          permissions.has(Permissions.Parts.ChangeNoticeTypes.Create) && (
             <New
               label={t`Type`}
               to={`${path.to.newChangeNoticeType}?${params.toString()}`}

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, DropdownMenuIcon, DropdownMenuItem } from "@carbon/react";
 import { Trans } from "@lingui/react/macro";
 import { LuCircleCheck, LuCircleX, LuSend } from "react-icons/lu";
@@ -31,7 +32,7 @@ export default function ProjectStockTransferHeader({
   const permissions = usePermissions();
   const fetcher = useFetcher<{}>();
   const typeLabels = useStockTransferTypeLabels();
-  const canUpdate = permissions.has({ "projects.projects": "Edit" });
+  const canUpdate = permissions.has(Permissions.Projects.Projects.Edit);
   const pendingAction = fetcher.formData?.get("action");
   const isBusy = fetcher.state !== "idle";
 

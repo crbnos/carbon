@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import { Suspense } from "react";
 import { LuCreditCard, LuKeyRound } from "react-icons/lu";
@@ -52,12 +53,16 @@ const RevenueRecognitionRunDocuments = () => {
     relatedItems?: Promise<PeriodRunRelatedItems>;
   }>(path.to.revenueRecognitionRun(runId));
 
-  const rentalAgreements = permissions.has({ "sales.rentalAgreements": "View" })
+  const rentalAgreements = permissions.has(
+    Permissions.Sales.RentalAgreements.View
+  )
     ? [...(routeData?.rentalAgreements ?? [])].sort((a, b) =>
         a.rentalAgreementId.localeCompare(b.rentalAgreementId)
       )
     : [];
-  const salesInvoices = permissions.has({ "invoicing.salesInvoices": "View" })
+  const salesInvoices = permissions.has(
+    Permissions.Invoicing.SalesInvoices.View
+  )
     ? [...(routeData?.salesInvoices ?? [])].sort((a, b) =>
         a.invoiceId.localeCompare(b.invoiceId)
       )

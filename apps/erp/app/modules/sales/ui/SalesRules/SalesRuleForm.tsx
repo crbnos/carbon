@@ -8,6 +8,7 @@
 // Reuses the shared storage-rules builder components, parameterized with the
 // sales-rule surface catalog + field pool.
 
+import { Permissions } from "@carbon/database/access";
 import { Boolean, ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -94,8 +95,8 @@ export default function SalesRuleForm({
 
   const isEditing = !!initialValues.id;
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.salesRules": "Edit" })
-    : !permissions.has({ "sales.salesRules": "Create" });
+    ? !permissions.has(Permissions.Sales.SalesRules.Edit)
+    : !permissions.has(Permissions.Sales.SalesRules.Create);
 
   const conditionAstInitial: ConditionAst = (initialValues.conditionAst as
     | ConditionAst

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -311,7 +312,7 @@ export default function ProjectStockTransferLines({
 
   const isEditable =
     transfer.status === "Draft" &&
-    permissions.has({ "projects.projects": "Edit" });
+    permissions.has(Permissions.Projects.Projects.Edit);
   const isPosted = transfer.status === "Posted";
 
   return (

@@ -4,6 +4,7 @@
 
 import { journalReference, type Database } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   ACCOUNT_DEFAULT_COLUMNS,
   ACCOUNT_TYPES,
@@ -1844,9 +1845,9 @@ export function fiscalYearPeriodDates(
 
 /** `accounting.importChartOfAccounts`: the import also re-points the default accounts and the asset classes. */
 export const importChartOfAccountsPermission = {
-  "accounting.chartOfAccounts": "Edit",
-  "accounting.defaultAccounts": "Edit",
-  "accounting.assetClasses": "Edit"
+  ...Permissions.Accounting.ChartOfAccounts.Edit,
+  ...Permissions.Accounting.DefaultAccounts.Edit,
+  ...Permissions.Accounting.AssetClasses.Edit
 } satisfies PageGate;
 
 /** A drill-down link to an account's ledger drawer, made only by `ledgerPathFor`. */

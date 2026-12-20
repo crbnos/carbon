@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -66,7 +67,7 @@ const IssueTypesTable = memo((props: IssueTypesTableProps) => {
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "quality.issueTypes": "Full" })}
+            disabled={!permissions.has(Permissions.Quality.IssueTypes.Full)}
             onClick={() => {
               navigate(
                 `${path.to.deleteIssueType(row.id)}?${params.toString()}`
@@ -89,7 +90,7 @@ const IssueTypesTable = memo((props: IssueTypesTableProps) => {
       columns={columns}
       count={count}
       primaryAction={
-        permissions.has({ "quality.issueTypes": "Create" }) && (
+        permissions.has(Permissions.Quality.IssueTypes.Create) && (
           <New
             label={t`Issue Type`}
             to={`${path.to.newIssueType}?${params.toString()}`}

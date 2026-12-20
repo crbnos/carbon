@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import {
   canApproveRequest,
   getLatestApprovalRequestForDocument
@@ -23,9 +24,10 @@ import { getDatabaseClient } from "~/services/database.server";
 import { path } from "~/utils/path";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId, crId } = params;
   if (!projectId) throw new Error("Could not find projectId");
@@ -82,7 +84,7 @@ export default function ProjectChangeRequestRoute() {
 
   const { review, pendingApprover } = useLoaderData<typeof loader>();
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "projects.projects": "Edit" });
+  const canUpdate = permissions.has(Permissions.Projects.Projects.Edit);
 
   return (
     <ChangeRequestReview

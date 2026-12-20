@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Checkbox,
   DropdownMenuContent,
@@ -118,7 +119,7 @@ const UnitOfMeasuresTable = memo(
           <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={
-              !permissions.has({ "parts.units": "Edit" }) ||
+              !permissions.has(Permissions.Parts.Units.Edit) ||
               fetcher.state !== "idle"
             }
             onClick={() => onSetActive(selectedRows, true)}
@@ -128,7 +129,7 @@ const UnitOfMeasuresTable = memo(
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={
-              !permissions.has({ "parts.units": "Edit" }) ||
+              !permissions.has(Permissions.Parts.Units.Edit) ||
               fetcher.state !== "idle"
             }
             onClick={() => onSetActive(selectedRows, false)}
@@ -147,7 +148,7 @@ const UnitOfMeasuresTable = memo(
           <>
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
-              disabled={!permissions.has({ "parts.units": "Edit" })}
+              disabled={!permissions.has(Permissions.Parts.Units.Edit)}
               onClick={() => {
                 navigate(`${path.to.uom(row.id)}?${params.toString()}`);
               }}
@@ -160,7 +161,7 @@ const UnitOfMeasuresTable = memo(
               destructive
               // Each is built in; the database refuses to delete it.
               disabled={
-                !permissions.has({ "parts.units": "Full" }) ||
+                !permissions.has(Permissions.Parts.Units.Full) ||
                 row.code === EACH_UNIT_OF_MEASURE_CODE
               }
               onClick={() => {
@@ -189,7 +190,7 @@ const UnitOfMeasuresTable = memo(
           }
         ]}
         primaryAction={
-          permissions.has({ "parts.units": "Create" }) && (
+          permissions.has(Permissions.Parts.Units.Create) && (
             <New
               label={t`Unit of Measure`}
               to={`${path.to.newUom}?${params.toString()}`}

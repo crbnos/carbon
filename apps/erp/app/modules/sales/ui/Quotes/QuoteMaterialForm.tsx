@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -327,7 +328,7 @@ const QuoteMaterialForm = ({
           </VStack>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.has({ "sales.quotes": "Edit" })}>
+          <Submit isDisabled={!permissions.has(Permissions.Sales.Quotes.Edit)}>
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

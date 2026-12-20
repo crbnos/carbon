@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -67,8 +68,8 @@ const AttributeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "people.attributes": "Edit" })
-    : !permissions.has({ "people.attributes": "Create" });
+    ? !permissions.has(Permissions.People.Attributes.Edit)
+    : !permissions.has(Permissions.People.Attributes.Create);
 
   const [isList, setIsList] = useState(
     initialValues.attributeDataTypeId === DataType.List

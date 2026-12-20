@@ -12,7 +12,11 @@ import {
   fetchAllRecords,
   getCompanyTimeZone
 } from "@carbon/database";
-import { type ExpandedClaims, holdsGate } from "@carbon/database/access";
+import {
+  type ExpandedClaims,
+  holdsGate,
+  Permissions
+} from "@carbon/database/access";
 import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import {
   type Kysely,
@@ -8986,7 +8990,7 @@ export async function draftLeaseSetupPath(
     .eq("companyId", companyId)
     .maybeSingle();
   if (lease.error || lease.data?.status !== "Draft") return null;
-  if (!holdsGate(permissions, { "purchasing.leases": "Edit" }, companyId)) {
+  if (!holdsGate(permissions, Permissions.Purchasing.Leases.Edit, companyId)) {
     return null;
   }
   return path.to.leaseSetup(id, "assets");
@@ -11158,9 +11162,10 @@ export const finalizeSupplierQuoteInput = z.object({
   supplierQuoteId: z.string()
 });
 
-export const finalizeSupplierQuotePermission = {
-  "purchasing.supplierQuotes": "Create"
-} satisfies PermissionRule<z.output<typeof finalizeSupplierQuoteInput>>;
+export const finalizeSupplierQuotePermission = Permissions.Purchasing
+  .SupplierQuotes.Create satisfies PermissionRule<
+  z.output<typeof finalizeSupplierQuoteInput>
+>;
 
 /**
  * Marks a supplier quote Active and copies its prices into the supplier's
@@ -11633,9 +11638,10 @@ const calculateLeadTimeInDays = (
   }
 };
 
-export const updatePurchasedPricesPermission = {
-  "purchasing.purchaseOrders": "Edit"
-} satisfies PermissionRule<z.output<typeof updatePurchasedPricesInput>>;
+export const updatePurchasedPricesPermission = Permissions.Purchasing
+  .PurchaseOrders.Edit satisfies PermissionRule<
+  z.output<typeof updatePurchasedPricesInput>
+>;
 
 export async function updatePurchasedPrices(
   ctx: ServiceContext,
@@ -14689,9 +14695,8 @@ export const postLeaseInput = payloadValidator;
 
 export type PostLeaseInput = LeasePayload;
 
-export const postLeaseActionPermission = {
-  "purchasing.leases": "Edit"
-} satisfies PermissionRule<z.output<typeof postLeaseInput>>;
+export const postLeaseActionPermission = Permissions.Purchasing.Leases
+  .Edit satisfies PermissionRule<z.output<typeof postLeaseInput>>;
 
 export async function postLeaseAction(
   ctx: ServiceContext,
@@ -15138,8 +15143,8 @@ export const createLeaseInvoicesInput = z.object({
 });
 
 export const createLeaseInvoicesPermission = {
-  "purchasing.leases": "Edit",
-  "invoicing.purchaseInvoices": "Create"
+  ...Permissions.Purchasing.Leases.Edit,
+  ...Permissions.Invoicing.PurchaseInvoices.Create
 } satisfies PermissionRule<z.output<typeof createLeaseInvoicesInput>>;
 
 /** Drafts the lease invoices due on or before `asOf` (see

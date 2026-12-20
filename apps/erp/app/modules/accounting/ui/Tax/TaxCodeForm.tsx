@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   effectiveComponents,
   effectiveTaxPercent,
@@ -104,8 +105,8 @@ const TaxCodeForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "accounting.taxCodes": "Edit" })
-    : !permissions.has({ "accounting.taxCodes": "Create" });
+    ? !permissions.has(Permissions.Accounting.TaxCodes.Edit)
+    : !permissions.has(Permissions.Accounting.TaxCodes.Create);
 
   // The authority typed into a row's Authority picker, being created.
   const createAuthority = useDrawerItem<{ rowKey: string; name: string }>();

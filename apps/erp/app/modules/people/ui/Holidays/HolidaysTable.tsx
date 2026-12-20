@@ -4,6 +4,7 @@
 
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 
+import { Permissions } from "@carbon/database/access";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo } from "react";
@@ -98,7 +99,7 @@ const HolidaysTable = memo((props: HolidaysTableProps) => {
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "people.holidays": "Full" })}
+            disabled={!permissions.has(Permissions.People.Holidays.Full)}
             destructive
             onClick={() => {
               navigate(`${path.to.deleteHoliday(row.id)}?${params.toString()}`);
@@ -120,7 +121,7 @@ const HolidaysTable = memo((props: HolidaysTableProps) => {
       count={count}
       columns={columns}
       primaryAction={
-        permissions.has({ "people.holidays": "Create" }) && (
+        permissions.has(Permissions.People.Holidays.Create) && (
           <New label={t`Holiday`} to={`new?${params.toString()}`} />
         )
       }

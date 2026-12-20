@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -58,8 +59,8 @@ const SupplierStageForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "purchasing.supplierStages": "Edit" })
-    : !permissions.has({ "purchasing.supplierStages": "Create" });
+    ? !permissions.has(Permissions.Purchasing.SupplierStages.Edit)
+    : !permissions.has(Permissions.Purchasing.SupplierStages.Create);
 
   return (
     <ModalDrawerProvider type={type}>

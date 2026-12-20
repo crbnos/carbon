@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
@@ -13,9 +14,10 @@ import { upsertProcedureStep } from "~/modules/production/production.service";
 
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "production.procedures": "Create"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Production.Procedures.Create
+  );
 
   const { id: procedureId } = params;
   if (!procedureId) throw new Error("id is not found");

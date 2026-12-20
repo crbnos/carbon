@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { companyHasFeature } from "@carbon/ee/plan.server";
 import {
@@ -32,9 +33,10 @@ import { getDatabaseClient } from "~/services/database.server";
 const logger = getLogger("erp", "project-costs");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId } = params;
   if (!projectId) throw new Error("Could not find projectId");

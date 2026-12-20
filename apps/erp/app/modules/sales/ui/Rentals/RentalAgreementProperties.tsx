@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import {
   Boolean,
   DatePicker,
@@ -214,7 +215,7 @@ const RentalAgreementProperties = () => {
   ];
   const isInvoicingReadOnly =
     !["Draft", "Active"].includes(agreement.status ?? "") ||
-    !permissions.has({ "sales.rentalAgreements": "Edit" });
+    !permissions.has(Permissions.Sales.RentalAgreements.Edit);
 
   // Payment terms, the customer PO, tax and the Rental Site are read when
   // each invoice is drafted, so they stay editable while Active, like
@@ -230,7 +231,7 @@ const RentalAgreementProperties = () => {
 
   const isDisabled =
     agreement.status !== "Draft" ||
-    !permissions.has({ "sales.rentalAgreements": "Edit" });
+    !permissions.has(Permissions.Sales.RentalAgreements.Edit);
   const moneyFormat = INPUT_FORMAT.money(currencyCode, currencyDecimals);
   const moneyStep = INPUT_STEP.money(currencyDecimals);
   // Only a fixed term can be a sales-type lease, so these inputs matter only

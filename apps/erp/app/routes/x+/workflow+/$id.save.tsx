@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import {
   CURRENT_DEFINITION_FORMAT_VERSION,
@@ -25,9 +26,10 @@ const logger = getLogger("erp", "workflow-save");
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId } = await authorize(request, {
-    "workflows.workflows": "Edit"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Workflows.Workflows.Edit
+  );
   await requireFeature({
     request,
     companyId,

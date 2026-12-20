@@ -6,6 +6,7 @@ import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { type JSONContent, RecordOutlet, VStack } from "@carbon/react";
 import { redirect } from "@carbon/utils/redirect";
@@ -47,7 +48,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.rfqSummary?.rfqId, "Purchasing RFQ");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, { "purchasing.rfqs": "View" });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Purchasing.Rfqs.View
+  );
 
   const { rfqId } = params;
   if (!rfqId) throw new Error("Could not find rfqId");

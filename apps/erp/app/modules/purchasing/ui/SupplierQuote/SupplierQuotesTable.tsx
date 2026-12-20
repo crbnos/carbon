@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   HStack,
   MENU_ITEM_SHORTCUTS,
@@ -256,7 +257,9 @@ const SupplierQuotesTable = memo(
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "purchasing.supplierQuotes": "Full" })}
+            disabled={
+              !permissions.has(Permissions.Purchasing.SupplierQuotes.Full)
+            }
             onClick={() => {
               setSelectedSupplierQuote(row);
               deleteSupplierQuoteModal.onOpen();
@@ -289,7 +292,7 @@ const SupplierQuotesTable = memo(
             updatedBy: false
           }}
           primaryAction={
-            permissions.has({ "purchasing.supplierQuotes": "Create" }) && (
+            permissions.has(Permissions.Purchasing.SupplierQuotes.Create) && (
               <New label={t`Supplier Quote`} to={path.to.newSupplierQuote} />
             )
           }

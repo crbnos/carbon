@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   DatePicker,
   InputControlled,
@@ -109,7 +110,7 @@ const ChangeNoticeProperties = () => {
   const linkedNonConformance = routeData?.linkedNonConformance ?? null;
   const isLocked = isChangeNoticeLocked(changeNotice?.status);
   const isImplementation = changeNotice?.status === "Implementation";
-  const canUpdate = permissions.has({ "parts.changeNotices": "Edit" });
+  const canUpdate = permissions.has(Permissions.Parts.ChangeNotices.Edit);
 
   const fetcher = useAction<typeof action>({
     onError: (data) => {

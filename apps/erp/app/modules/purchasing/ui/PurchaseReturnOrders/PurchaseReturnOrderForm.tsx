@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -189,8 +190,8 @@ const PurchaseReturnOrderForm = ({
           <Submit
             isDisabled={
               isEditing
-                ? !permissions.has({ "purchasing.returns": "Edit" })
-                : !permissions.has({ "purchasing.returns": "Create" })
+                ? !permissions.has(Permissions.Purchasing.Returns.Edit)
+                : !permissions.has(Permissions.Purchasing.Returns.Create)
             }
           >
             <Trans>Save</Trans>

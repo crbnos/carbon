@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import {
   MENU_ITEM_SHORTCUTS,
@@ -87,7 +88,7 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
           destructive
           disabled={
             row.status !== "Draft" ||
-            !permissions.has({ "invoicing.payments": "Full" })
+            !permissions.has(Permissions.Invoicing.Payments.Full)
           }
           onClick={() => {
             setSelectedPayment(row);
@@ -232,7 +233,7 @@ const PaymentsTable = memo((props: PaymentsTableProps) => {
           reference: false
         }}
         primaryAction={
-          permissions.has({ "invoicing.payments": "Create" }) && (
+          permissions.has(Permissions.Invoicing.Payments.Create) && (
             <New label={t`Payment`} to={path.to.paymentNew} />
           )
         }

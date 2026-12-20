@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Combobox,
@@ -245,7 +246,7 @@ const StockTransfersTable = memo(
                   : MENU_ITEM_SHORTCUTS.edit
               }
               disabled={
-                !permissions.has({ "inventory.stockTransfers": "Edit" })
+                !permissions.has(Permissions.Inventory.StockTransfers.Edit)
               }
               onClick={() => {
                 navigate(
@@ -261,7 +262,7 @@ const StockTransfersTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "inventory.stockTransfers": "Full" }) ||
+                !permissions.has(Permissions.Inventory.StockTransfers.Full) ||
                 !!row.completedAt ||
                 ["Completed", "In Progress"].includes(row.status)
               }
@@ -308,7 +309,7 @@ const StockTransfersTable = memo(
                   window.location.href = getLocationPath(selected);
                 }}
               />
-              {permissions.has({ "inventory.stockTransfers": "Create" }) && (
+              {permissions.has(Permissions.Inventory.StockTransfers.Create) && (
                 <New
                   label={t`Stock Transfer`}
                   to={`${path.to.newStockTransfer}?location=${locationId}`}

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -116,7 +117,7 @@ export function ProjectProperties() {
   if (!project) return null;
 
   const isDisabled =
-    !permissions.has({ "projects.projects": "Edit" }) ||
+    !permissions.has(Permissions.Projects.Projects.Edit) ||
     project.status === "Closed";
   const common = { projectId, elementId: "", isDisabled };
 

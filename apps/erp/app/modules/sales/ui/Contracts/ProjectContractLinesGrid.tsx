@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { useLoaderQuery } from "@carbon/query";
 import {
@@ -125,7 +126,7 @@ const ProjectContractLinesGrid = ({
   const contractId = contract.id!;
   const { currencyCode } = contract;
   const currencyDecimals = useCurrencyDecimals(currencyCode);
-  const canEdit = permissions.has({ "sales.serviceContracts": "Edit" });
+  const canEdit = permissions.has(Permissions.Sales.ServiceContracts.Edit);
   // In DCAA mode the funding actions own a line's funded amount.
   const fundedByActions = settings.timekeepingControls === "DCAA";
   // The CLIN column shows only to a company that does government contracting.
@@ -494,7 +495,7 @@ const ProjectContractLinesGrid = ({
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
             destructive
-            disabled={!permissions.has({ "sales.serviceContracts": "Full" })}
+            disabled={!permissions.has(Permissions.Sales.ServiceContracts.Full)}
             onClick={() => openDelete(line)}
           >
             <MenuIcon icon={<LuTrash />} />
@@ -535,7 +536,7 @@ const ProjectContractLinesGrid = ({
             className="mt-4"
             leftIcon={<LuPlus />}
             isDisabled={
-              !permissions.has({ "sales.serviceContracts": "Create" })
+              !permissions.has(Permissions.Sales.ServiceContracts.Create)
             }
             onClick={openAddLine}
           >
@@ -570,7 +571,7 @@ const ProjectContractLinesGrid = ({
               variant="secondary"
               leftIcon={<LuPlus />}
               isDisabled={
-                !permissions.has({ "sales.serviceContracts": "Create" })
+                !permissions.has(Permissions.Sales.ServiceContracts.Create)
               }
               onClick={openAddLine}
             >

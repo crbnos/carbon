@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getApprovalRulesForApprover } from "@carbon/ee/approvals.server";
 import {
   HStack,
@@ -39,9 +40,10 @@ export const handle: Handle = {
 export const shouldRevalidate = revalidateIgnoringTabDisplay;
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "accounting.costCenters": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Accounting.CostCenters.View
+  );
 
   const [costCenters, approvalRules] = await Promise.all([
     api.accounting.getCostCentersTree({}),

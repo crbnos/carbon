@@ -27,6 +27,7 @@ import {
   otherPlanningWeekIsoDay,
   type Json
 } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { DOCUMENT_JOURNAL_STATUSES } from "@carbon/database/accounting-posting";
 import {
   type Kysely,
@@ -18122,9 +18123,8 @@ export const assignSerialNumbersInput = z.object({
  *
  * Idempotent: it no-ops when the seed is already numbered or already split.
  */
-export const assignSerialNumbersPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof assignSerialNumbersInput>>;
+export const assignSerialNumbersPermission = Permissions.Production.Jobs
+  .Edit satisfies PermissionRule<z.output<typeof assignSerialNumbersInput>>;
 
 export async function assignSerialNumbers(
   ctx: ServiceContext,
@@ -20348,9 +20348,8 @@ export const getMethodInput = z.object({
 /** `newQuoteId` is set by quoteToQuote. */
 export type GetMethodResult = { success: boolean; newQuoteId?: string };
 
-export const getMethodPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof getMethodInput>>;
+export const getMethodPermission = Permissions.Production.Jobs
+  .Edit satisfies PermissionRule<z.output<typeof getMethodInput>>;
 
 /** Copies a method (BOM + BOP) between items, quotes and jobs, per `type`. */
 // Configuration rule fields name the rows they configure, joined by ":":
@@ -28768,9 +28767,8 @@ async function recalculatePriorities(
   return prioritizedOps;
 }
 
-export const rescheduleJobPermission = {
-  "production.jobs": "Edit"
-} satisfies PermissionRule<z.output<typeof rescheduleInput>>;
+export const rescheduleJobPermission = Permissions.Production.Jobs
+  .Edit satisfies PermissionRule<z.output<typeof rescheduleInput>>;
 
 /**
  * Re-plans a job's operations: backward-schedules their dates from the job's due

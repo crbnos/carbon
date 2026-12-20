@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -111,7 +112,7 @@ const SalesReturnOrderHeader = () => {
   const creditDisclosure = useDisclosure();
   const deleteDisclosure = useDisclosure();
 
-  const canUpdate = permissions.has({ "sales.returns": "Edit" });
+  const canUpdate = permissions.has(Permissions.Sales.Returns.Edit);
 
   const menuItems = (
     <>
@@ -139,7 +140,7 @@ const SalesReturnOrderHeader = () => {
         destructive
         disabled={
           !["Draft", "Cancelled"].includes(status ?? "") ||
-          !permissions.has({ "sales.returns": "Full" }) ||
+          !permissions.has(Permissions.Sales.Returns.Full) ||
           !permissions.is("employee")
         }
         onClick={deleteDisclosure.onOpen}
@@ -220,7 +221,7 @@ const SalesReturnOrderHeader = () => {
                   leftIcon={<LuPackageCheck />}
                   isDisabled={
                     isCreatingDocument ||
-                    !permissions.has({ "inventory.receipts": "Create" })
+                    !permissions.has(Permissions.Inventory.Receipts.Create)
                   }
                   onClick={receive}
                 >
@@ -238,7 +239,7 @@ const SalesReturnOrderHeader = () => {
                     leftIcon={<LuTruck />}
                     isDisabled={
                       isCreatingDocument ||
-                      !permissions.has({ "inventory.shipments": "Create" })
+                      !permissions.has(Permissions.Inventory.Shipments.Create)
                     }
                     onClick={shipBack}
                   >
@@ -255,7 +256,9 @@ const SalesReturnOrderHeader = () => {
                       leftIcon={<LuCreditCard />}
                       variant="secondary"
                       isDisabled={
-                        !permissions.has({ "invoicing.creditMemos": "Create" })
+                        !permissions.has(
+                          Permissions.Invoicing.CreditMemos.Create
+                        )
                       }
                       onClick={creditDisclosure.onOpen}
                     >
@@ -288,7 +291,7 @@ const SalesReturnOrderHeader = () => {
                       isLoading={replacementFetcher.state !== "idle"}
                       isDisabled={
                         replacementFetcher.state !== "idle" ||
-                        !permissions.has({ "sales.returns": "Create" })
+                        !permissions.has(Permissions.Sales.Returns.Create)
                       }
                       onClick={() => {
                         replacementFetcher.submit(null, {

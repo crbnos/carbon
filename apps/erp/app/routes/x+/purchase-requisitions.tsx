@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -69,7 +70,7 @@ export default function MyPurchaseRequisitionsRoute() {
   const { rows } = useLoaderData<typeof loader>();
   const formatQuantity = useQuantityFormatter();
   const permissions = usePermissions();
-  const isBuyer = permissions.has({ "purchasing.purchaseOrders": "View" });
+  const isBuyer = permissions.has(Permissions.Purchasing.PurchaseOrders.View);
   const cancel = useAction();
 
   return (

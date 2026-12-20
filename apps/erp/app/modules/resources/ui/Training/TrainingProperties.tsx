@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Select, ValidatedForm } from "@carbon/form";
 import { toastServiceError, useAction } from "@carbon/query";
 import {
@@ -164,7 +165,7 @@ const TrainingProperties = () => {
           name: z.string()
         })}
         className="w-full"
-        isReadOnly={!permissions.has({ "resources.training": "Edit" })}
+        isReadOnly={!permissions.has(Permissions.Resources.Training.Edit)}
       >
         <InputControlled
           label={t`Name`}
@@ -186,7 +187,7 @@ const TrainingProperties = () => {
         table="training"
         value={assignee ?? ""}
         variant="inline"
-        isReadOnly={!permissions.has({ "resources.training": "Edit" })}
+        isReadOnly={!permissions.has(Permissions.Resources.Training.Edit)}
       />
 
       <ValidatedForm
@@ -301,7 +302,7 @@ const TrainingProperties = () => {
             onChange={(value) => {
               onUpdate("grantsAbilityId", value?.value ?? null);
             }}
-            isReadOnly={!permissions.has({ "resources.training": "Edit" })}
+            isReadOnly={!permissions.has(Permissions.Resources.Training.Edit)}
           />
         </span>
       </ValidatedForm>

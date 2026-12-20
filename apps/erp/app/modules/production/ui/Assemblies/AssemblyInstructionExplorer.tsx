@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction, useRevalidator } from "@carbon/query";
 import {
   Button,
@@ -344,7 +345,7 @@ function AssemblyInstructionExplorer({
     );
     if (
       steps.length > 0 ||
-      !permissions.has({ "production.assemblies": "Edit" })
+      !permissions.has(Permissions.Production.Assemblies.Edit)
     )
       return;
     submitGenerate("generate");
@@ -525,7 +526,7 @@ function AssemblyInstructionExplorer({
               {planJob?.error ??
                 "Motion planning failed. Retry to run it again."}
             </span>
-            {permissions.has({ "production.assemblies": "Edit" }) && (
+            {permissions.has(Permissions.Production.Assemblies.Edit) && (
               <Button
                 size="sm"
                 variant="secondary"
@@ -571,7 +572,7 @@ function AssemblyInstructionExplorer({
                 onPreviewStep={onPreviewStep}
                 onDeleteStep={stepToDelete.open}
               />
-            ) : permissions.has({ "production.assemblies": "Edit" }) ? (
+            ) : permissions.has(Permissions.Production.Assemblies.Edit) ? (
               <div className="flex h-full w-full flex-col items-center justify-center px-6 py-10">
                 <div className="flex w-full max-w-[280px] flex-col items-center text-center">
                   <div
@@ -655,7 +656,7 @@ function AssemblyInstructionExplorer({
                 className="flex-1"
                 isDisabled={
                   isDisabled ||
-                  !permissions.has({ "production.assemblies": "Edit" }) ||
+                  !permissions.has(Permissions.Production.Assemblies.Edit) ||
                   newStepFetcher.state !== "idle"
                 }
                 isLoading={newStepFetcher.state !== "idle"}
@@ -666,7 +667,7 @@ function AssemblyInstructionExplorer({
                 Add Step
               </Button>
               {modelUploadId &&
-                permissions.has({ "production.assemblies": "Edit" }) && (
+                permissions.has(Permissions.Production.Assemblies.Edit) && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <IconButton

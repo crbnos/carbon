@@ -7,6 +7,7 @@ import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database, Json } from "@carbon/database";
 import { fetchAllByIds } from "@carbon/database";
 import type { Gate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import {
   type FkDisplayTable,
   fkDisplayRegistry,
@@ -860,7 +861,7 @@ export type OptionsProvider = {
  * picking it builds a workflow that cannot run.
  */
 const connectionProvider: OptionsProvider = {
-  permission: { "workflows.workflows": "View" },
+  permission: Permissions.Workflows.Workflows.View,
   resolve: async ({ companyId, params }) => {
     const piece = params.piece;
     if (!piece) return { options: [] };
@@ -899,7 +900,7 @@ const connectionProvider: OptionsProvider = {
  * so it cannot reach a vendor a user could not otherwise call.
  */
 const propertyProvider: OptionsProvider = {
-  permission: { "workflows.workflows": "Edit" },
+  permission: Permissions.Workflows.Workflows.Edit,
   resolve: async ({ companyId, params, values }) => {
     const { piece, action: actionName, prop } = params;
     const connectionId = values[INTEGRATION_CONNECTION_INPUT];

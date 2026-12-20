@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   HStack,
@@ -42,8 +43,8 @@ const QualityDocumentForm = ({
 
   const isEditing = initialValues.id !== undefined;
   const isDisabled = isEditing
-    ? !permissions.has({ "quality.qualityDocuments": "Edit" })
-    : !permissions.has({ "quality.qualityDocuments": "Create" });
+    ? !permissions.has(Permissions.Quality.QualityDocuments.Edit)
+    : !permissions.has(Permissions.Quality.QualityDocuments.Create);
 
   return (
     <ModalDrawerProvider type="modal">

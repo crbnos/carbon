@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Badge,
@@ -199,7 +200,7 @@ const QualityDocumentsTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "quality.qualityDocuments": "Edit" })
+                !permissions.has(Permissions.Quality.QualityDocuments.Edit)
               }
               onClick={() => {
                 navigate(`${path.to.qualityDocument(row.id!)}`);
@@ -212,7 +213,7 @@ const QualityDocumentsTable = memo(
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
               disabled={
-                !permissions.has({ "quality.qualityDocuments": "Full" })
+                !permissions.has(Permissions.Quality.QualityDocuments.Full)
               }
               onClick={() => {
                 flushSync(() => {
@@ -238,7 +239,7 @@ const QualityDocumentsTable = memo(
           columns={columns}
           count={count}
           primaryAction={
-            permissions.has({ "quality.qualityDocuments": "Create" }) && (
+            permissions.has(Permissions.Quality.QualityDocuments.Create) && (
               <div className="flex items-center gap-2">
                 {data.length === 0 && (
                   <seedFetcher.Form

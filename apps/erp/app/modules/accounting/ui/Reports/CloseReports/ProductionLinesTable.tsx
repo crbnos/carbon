@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useMemo } from "react";
@@ -60,9 +61,9 @@ const ProductionLinesTable = memo(
     const movementLabels = useWipMovementLabels();
     const itemLink = useItemLink();
     const pageViews = useReportViews(views);
-    const canViewEmployees = usePermissions().has({
-      "people.employees": "View"
-    });
+    const canViewEmployees = usePermissions().has(
+      Permissions.People.Employees.View
+    );
 
     const columns = useMemo<ColumnDef<ProductionReportLine>[]>(
       () => [

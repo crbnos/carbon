@@ -299,7 +299,7 @@ type ParamReader = string | ((params: URLSearchParams) => unknown);
  * ```ts
  * export const salesOrdersList = searchList({
  *   key: "sales-orders",
- *   gate: { "sales.salesOrders": "View" },
+ *   gate: Permissions.Sales.SalesOrders.View,
  *   paging: SALES_ORDERS_PAGING,
  *   service: getSalesOrders,
  *   params: { status: "status", customerId: "customerId" }

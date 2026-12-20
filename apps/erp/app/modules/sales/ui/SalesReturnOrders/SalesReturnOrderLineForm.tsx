@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { Combobox, useAutofillQuery, ValidatedForm } from "@carbon/form";
 import { getLogger } from "@carbon/logger";
 import { useAction } from "@carbon/query";
@@ -385,8 +386,8 @@ const SalesReturnOrderLineForm = ({
   };
 
   const isDisabled = isEditing
-    ? !permissions.has({ "sales.returns": "Edit" })
-    : !permissions.has({ "sales.returns": "Create" });
+    ? !permissions.has(Permissions.Sales.Returns.Edit)
+    : !permissions.has(Permissions.Sales.Returns.Create);
 
   // Once the return is confirmed, the line's item, quantity, price, and
   // restocking fee are locked on the server (they set the credit basis and are
@@ -588,7 +589,7 @@ const SalesReturnOrderLineForm = ({
                         // Not isLocked: full receipt auto-completes the RMA,
                         // and disposition happens after goods arrive.
                         status === "Cancelled" ||
-                        !permissions.has({ "sales.returns": "Edit" }) ||
+                        !permissions.has(Permissions.Sales.Returns.Edit) ||
                         dispositionFetcher.state !== "idle"
                       }
                     >
@@ -637,7 +638,7 @@ const SalesReturnOrderLineForm = ({
                       isLoading={receivingFetcher.state !== "idle"}
                       isDisabled={
                         receivingFetcher.state !== "idle" ||
-                        !permissions.has({ "sales.returns": "Edit" })
+                        !permissions.has(Permissions.Sales.Returns.Edit)
                       }
                       onClick={onToggleReceiving}
                     >

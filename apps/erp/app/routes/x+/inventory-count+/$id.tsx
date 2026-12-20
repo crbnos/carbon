@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet } from "@carbon/react";
 import { pluckUnique } from "@carbon/utils/arrays";
@@ -49,9 +50,10 @@ export const meta: MetaFunction<typeof loader> = ({ data }) =>
   recordMeta(data?.inventoryCount?.inventoryCountId, "Inventory Count");
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, api } = await authorize(request, {
-    "inventory.inventoryCount": "View"
-  });
+  const { client, companyId, api } = await authorize(
+    request,
+    Permissions.Inventory.InventoryCount.View
+  );
 
   const { id } = params;
   if (!id) throw new Error("Could not find id");

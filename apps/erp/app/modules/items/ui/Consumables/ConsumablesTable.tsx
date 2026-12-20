@@ -25,6 +25,7 @@ import {
 } from "@carbon/react";
 import { distinctItemText } from "@carbon/utils/items";
 
+import { Permissions } from "@carbon/database/access";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
 import { memo, useCallback, useMemo, useState } from "react";
@@ -583,7 +584,7 @@ const ConsumablesTable = memo(
           </MenuItem>
           <MenuItem
             shortcut={MENU_ITEM_SHORTCUTS.delete}
-            disabled={!permissions.has({ "parts.consumables": "Full" })}
+            disabled={!permissions.has(Permissions.Parts.Consumables.Full)}
             destructive
             onClick={() => {
               setSelectedItem(row);
@@ -622,9 +623,9 @@ const ConsumablesTable = memo(
             }
           ]}
           primaryAction={
-            permissions.has({ "parts.consumables": "Create" }) && (
+            permissions.has(Permissions.Parts.Consumables.Create) && (
               <div className="flex items-center gap-2">
-                {permissions.has({ "parts.itemGroups": "View" }) && (
+                {permissions.has(Permissions.Parts.ItemGroups.View) && (
                   <Button
                     variant="secondary"
                     leftIcon={<LuGroup />}

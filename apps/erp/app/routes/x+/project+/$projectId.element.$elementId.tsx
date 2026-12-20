@@ -5,6 +5,7 @@
 import { assertIsPost, error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { elementEarnedValueValidator } from "@carbon/ee/project-control";
 import { validator } from "@carbon/form";
@@ -38,9 +39,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId, userId } = await authorize(request, {
-    "projects.projects": "View"
-  });
+  const { client, companyId, userId } = await authorize(
+    request,
+    Permissions.Projects.Projects.View
+  );
 
   const { projectId, elementId } = params;
   if (!projectId) throw new Error("Could not find projectId");
@@ -92,9 +94,10 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
  */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { api, companyId } = await authorize(request, {
-    "projects.projects": "Edit"
-  });
+  const { api, companyId } = await authorize(
+    request,
+    Permissions.Projects.Projects.Edit
+  );
   const { projectId, elementId } = params;
   if (!projectId) throw new Error("Could not find projectId");
   if (!elementId) throw new Error("Could not find elementId");

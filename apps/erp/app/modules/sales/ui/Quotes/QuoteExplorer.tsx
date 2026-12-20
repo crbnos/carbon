@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -115,7 +116,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
   const deleteLineDisclosure = useDisclosure();
   const [deleteLine, setDeleteLine] = useState<QuotationLine | null>(null);
   const isDisabled =
-    !permissions.has({ "sales.quotes": "Full" }) ||
+    !permissions.has(Permissions.Sales.Quotes.Full) ||
     isQuoteLocked(quoteData?.quote?.status);
 
   const onDeleteLine = (line: QuotationLine) => {
@@ -150,7 +151,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
   const realQuoteLines = (quoteData?.lines ?? []) as QuotationLine[];
   const canReorder =
     !isDisabled &&
-    permissions.has({ "sales.quotes": "Edit" }) &&
+    permissions.has(Permissions.Sales.Quotes.Edit) &&
     realQuoteLines.length > 1;
 
   const editMode = useLineOrderEditMode<QuotationLine>({
@@ -206,7 +207,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
             )
           ) : (
             <Empty>
-              {permissions.has({ "sales.quotes": "Edit" }) && (
+              {permissions.has(Permissions.Sales.Quotes.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -233,7 +234,7 @@ export default function QuoteExplorer({ methods }: QuoteExplorerProps) {
                 className="flex-1"
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
-                  isDisabled || !permissions.has({ "sales.quotes": "Edit" })
+                  isDisabled || !permissions.has(Permissions.Sales.Quotes.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -487,7 +488,7 @@ function QuoteLineItem({
         <div className="absolute right-2 z-10">
           <HStack spacing={1}>
             {line.methodType === "Make to Order" &&
-              permissions.has({ "sales.quotes": "Edit" }) &&
+              permissions.has(Permissions.Sales.Quotes.Edit) &&
               line.status !== "No Quote" && (
                 <IconButton
                   aria-label={
@@ -651,7 +652,8 @@ function QuoteLineItem({
                   shortcut={MENU_ITEM_SHORTCUTS.delete}
                   destructive
                   disabled={
-                    isDisabled || !permissions.has({ "sales.quotes": "Full" })
+                    isDisabled ||
+                    !permissions.has(Permissions.Sales.Quotes.Full)
                   }
                   onClick={(e) => {
                     e.stopPropagation();
@@ -668,7 +670,7 @@ function QuoteLineItem({
       </HStack>
       {disclosure.isOpen &&
         line.methodType === "Make to Order" &&
-        permissions.has({ "sales.quotes": "Edit" }) &&
+        permissions.has(Permissions.Sales.Quotes.Edit) &&
         line.status !== "No Quote" && (
           <VStack className="border-b border-border p-1">
             <QuoteBoMExplorer

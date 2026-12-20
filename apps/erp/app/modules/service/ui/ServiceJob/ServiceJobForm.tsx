@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { SelectControlled, ValidatedForm } from "@carbon/form";
 import type { JSONContent } from "@carbon/react";
 import {
@@ -261,7 +262,9 @@ const ServiceJobForm = ({ initialValues, units }: ServiceJobFormProps) => {
           </VStack>
         </CardContent>
         <CardFooter>
-          <Submit isDisabled={!permissions.has({ "service.jobs": "Create" })}>
+          <Submit
+            isDisabled={!permissions.has(Permissions.Service.Jobs.Create)}
+          >
             <Trans>Save</Trans>
           </Submit>
         </CardFooter>

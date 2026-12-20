@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -65,7 +66,7 @@ export default function ProjectStockTransferDetails({
   const formatQuantity = useQuantityFormatter();
   const isEditable =
     transfer.status === "Draft" &&
-    permissions.has({ "projects.projects": "Edit" });
+    permissions.has(Permissions.Projects.Projects.Edit);
 
   // The transfer's own owners stay listed even when a project no longer
   // keeps project stock, so the form never loses its value.

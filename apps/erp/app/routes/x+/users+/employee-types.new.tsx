@@ -4,6 +4,7 @@
 
 import { respond } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
+import { Permissions } from "@carbon/database/access";
 import type { StoredGrant } from "@carbon/database/access-write";
 import { requireFeature } from "@carbon/ee/plan.server";
 import { validator } from "@carbon/form";
@@ -14,9 +15,10 @@ import { path } from "~/utils/path";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   // Edit, as `createEmployeeType` asks: the grants are written without RLS.
-  const { companyId } = await authorize(request, {
-    "users.employeeTypes": "Edit"
-  });
+  const { companyId } = await authorize(
+    request,
+    Permissions.Users.EmployeeTypes.Edit
+  );
   await requireFeature({
     request,
     companyId,

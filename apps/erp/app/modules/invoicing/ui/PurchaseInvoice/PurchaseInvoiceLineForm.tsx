@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { convertUnitPrice } from "@carbon/database/supplier-part-price";
 import {
@@ -165,8 +166,8 @@ const PurchaseInvoiceLineForm = ({
       routeData?.purchaseInvoice?.status ?? ""
     ) &&
     permissions.has({
-      "invoicing.purchaseInvoices": "Edit",
-      "accounting.journalEntries": "Edit"
+      ...Permissions.Invoicing.PurchaseInvoices.Edit,
+      ...Permissions.Accounting.JournalEntries.Edit
     });
   // Settlement decimals come from the document currency's row (loader data);
   // 2 is only the last resort for a currency-less document
@@ -437,8 +438,8 @@ const PurchaseInvoiceLineForm = ({
   });
 
   const isDisabled = isEditing
-    ? !permissions.has({ "invoicing.purchaseInvoices": "Edit" })
-    : !permissions.has({ "invoicing.purchaseInvoices": "Create" });
+    ? !permissions.has(Permissions.Invoicing.PurchaseInvoices.Edit)
+    : !permissions.has(Permissions.Invoicing.PurchaseInvoices.Create);
 
   // These badges render DOCUMENT-currency values, so both formatters take the
   // document's currency and decimals. Defaulting to base currency is what

@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { safeStorageFileName, storage } from "@carbon/files";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
@@ -75,7 +76,7 @@ const UserAttributesForm = ({ attributeCategory }: UserAttributesFormProps) => {
   >({});
 
   const isAuthorized = !personId;
-  if (!isAuthorized && !permissions.has({ "people.attributes": "Edit" }))
+  if (!isAuthorized && !permissions.has(Permissions.People.Attributes.Edit))
     throw new Error("Unauthorized");
 
   const userId = isAuthorized ? user.id : personId;

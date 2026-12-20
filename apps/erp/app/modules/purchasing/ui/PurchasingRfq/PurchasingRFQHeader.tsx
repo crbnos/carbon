@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Alert,
   AlertDescription,
@@ -97,7 +98,7 @@ const PurchasingRFQHeader = () => {
         disabled={
           status !== "Closed" ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "purchasing.rfqs": "Edit" })
+          !permissions.has(Permissions.Purchasing.Rfqs.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -116,7 +117,7 @@ const PurchasingRFQHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.has({ "purchasing.rfqs": "Full" }) ||
+          !permissions.has(Permissions.Purchasing.Rfqs.Full) ||
           !permissions.is("employee")
         }
         destructive
@@ -266,7 +267,7 @@ const PurchasingRFQHeader = () => {
                 onClick={cancelReasonModal.onOpen}
                 isDisabled={
                   (status !== "Draft" && status !== "Requested") ||
-                  !permissions.has({ "purchasing.rfqs": "Edit" })
+                  !permissions.has(Permissions.Purchasing.Rfqs.Edit)
                 }
                 leftIcon={<LuCircleX />}
                 variant="secondary"

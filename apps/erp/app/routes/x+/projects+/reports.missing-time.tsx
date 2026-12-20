@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { validationError, validator } from "@carbon/form";
 import {
   Badge,
@@ -220,7 +221,7 @@ export default function MissingTimeReportRoute() {
   const permissions = usePermissions();
   const [, setParams] = useUrlParams();
   const fetcher = useFetcher<typeof action>();
-  const canChangePeople = permissions.has({ "people.employees": "Edit" });
+  const canChangePeople = permissions.has(Permissions.People.Employees.Edit);
   const canRemind = permissions.has(missingTimeReminderGate);
 
   const columns = useMemo<ColumnDef<Row>[]>(() => {

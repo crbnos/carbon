@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -960,7 +961,7 @@ function SubAssemblyRow({
             destructive
             disabled={
               isDisabled ||
-              !permissions.has({ "production.assemblies": "Full" })
+              !permissions.has(Permissions.Production.Assemblies.Full)
             }
             onClick={onDelete}
           >
@@ -1157,7 +1158,9 @@ function StepRow({
             <DropdownMenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               destructive
-              disabled={!permissions.has({ "production.assemblies": "Full" })}
+              disabled={
+                !permissions.has(Permissions.Production.Assemblies.Full)
+              }
               onClick={onDelete}
             >
               <DropdownMenuIcon icon={<LuTrash />} />

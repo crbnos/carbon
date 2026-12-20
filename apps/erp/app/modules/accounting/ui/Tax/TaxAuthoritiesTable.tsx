@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { MENU_ITEM_SHORTCUTS, MenuIcon, MenuItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -79,7 +80,7 @@ const TaxAuthoritiesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.edit}
               disabled={
-                !permissions.has({ "accounting.taxAuthorities": "Edit" })
+                !permissions.has(Permissions.Accounting.TaxAuthorities.Edit)
               }
               onClick={() => {
                 navigate(
@@ -93,7 +94,7 @@ const TaxAuthoritiesTable = memo(
             <MenuItem
               shortcut={MENU_ITEM_SHORTCUTS.delete}
               disabled={
-                !permissions.has({ "accounting.taxAuthorities": "Full" })
+                !permissions.has(Permissions.Accounting.TaxAuthorities.Full)
               }
               onClick={() => {
                 navigate(
@@ -116,7 +117,7 @@ const TaxAuthoritiesTable = memo(
         columns={columns}
         count={count}
         primaryAction={
-          permissions.has({ "accounting.taxAuthorities": "Create" }) && (
+          permissions.has(Permissions.Accounting.TaxAuthorities.Create) && (
             <New label={t`Tax Authority`} to={`new?${params.toString()}`} />
           )
         }

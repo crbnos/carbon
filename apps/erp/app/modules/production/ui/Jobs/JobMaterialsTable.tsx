@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { consumableInWholeAssemblies } from "@carbon/database/supersession-pick";
 import {
   Badge,
@@ -764,7 +765,8 @@ const JobMaterialsTable = memo(
         columns={columns}
         data={filteredData}
         primaryAction={
-          data.length > 0 && permissions.has({ "production.jobs": "Edit" }) ? (
+          data.length > 0 &&
+          permissions.has(Permissions.Production.Jobs.Edit) ? (
             <fetcher.Form action={path.to.jobRecalculate(jobId)} method="post">
               <Button
                 leftIcon={<LuRefreshCcwDot />}

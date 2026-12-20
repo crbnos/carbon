@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { LuHistory } from "react-icons/lu";
@@ -58,7 +59,7 @@ export function ProjectSidebar() {
     (milestone) => milestone.id === project.lockPlanAfterMilestoneId
   );
   const canMoveElements =
-    permissions.has({ "projects.projects": "Edit" }) &&
+    permissions.has(Permissions.Projects.Projects.Edit) &&
     !isClosed &&
     (data.activeChangeRequest
       ? data.activeChangeRequest.status === "Draft"
@@ -75,7 +76,7 @@ export function ProjectSidebar() {
           changeRequests={data.openChangeRequests}
           active={data.activeChangeRequest}
           canCreate={
-            permissions.has({ "projects.projects": "Edit" }) && !isClosed
+            permissions.has(Permissions.Projects.Projects.Edit) && !isClosed
           }
           className="min-w-0 max-w-none flex-1"
         />

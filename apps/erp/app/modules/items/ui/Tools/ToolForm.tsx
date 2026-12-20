@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { convertKbToString } from "@carbon/files";
 import { supportedModelTypes } from "@carbon/files/cad";
 import { ValidatedForm } from "@carbon/form";
@@ -432,8 +433,8 @@ const ToolForm = ({
                 isLoading={fetcher.state !== "idle"}
                 isDisabled={
                   isEditing
-                    ? !permissions.has({ "parts.tools": "Edit" })
-                    : !permissions.has({ "parts.tools": "Create" })
+                    ? !permissions.has(Permissions.Parts.Tools.Edit)
+                    : !permissions.has(Permissions.Parts.Tools.Create)
                 }
               >
                 <Trans>Save</Trans>

@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { anyOf, ITEM_PAGES } from "@carbon/database/access";
+import { anyOf, ITEM_PAGES, Permissions } from "@carbon/database/access";
 import {
   DropdownMenuIcon,
   DropdownMenuItem,
@@ -89,7 +89,7 @@ const ItemRecordHeader = ({
       <DropdownMenuSeparator />
       <DropdownMenuItem
         disabled={
-          !permissions.has({ "purchasing.rfqs": "Create" }) ||
+          !permissions.has(Permissions.Purchasing.Rfqs.Create) ||
           !permissions.is("employee")
         }
         onClick={requestQuoteModal.onOpen}
@@ -111,7 +111,7 @@ const ItemRecordHeader = ({
       {withChangeNotice && (
         <>
           <DropdownMenuItem
-            disabled={!permissions.has({ "parts.changeNotices": "Create" })}
+            disabled={!permissions.has(Permissions.Parts.ChangeNotices.Create)}
             onClick={changeNoticeModal.onOpen}
           >
             <DropdownMenuIcon icon={<LuGitPullRequestArrow />} />

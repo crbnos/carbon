@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   cn,
@@ -111,7 +112,7 @@ export default function SalesInvoiceExplorer() {
   const lines = salesInvoiceData?.salesInvoiceLines ?? [];
   const canReorder =
     !isDisabled &&
-    permissions.has({ "invoicing.salesInvoices": "Edit" }) &&
+    permissions.has(Permissions.Invoicing.SalesInvoices.Edit) &&
     lines.length > 1;
 
   const editMode = useLineOrderEditMode<SalesInvoiceLine>({
@@ -152,7 +153,7 @@ export default function SalesInvoiceExplorer() {
             )
           ) : (
             <Empty>
-              {permissions.has({ "invoicing.salesInvoices": "Edit" }) && (
+              {permissions.has(Permissions.Invoicing.SalesInvoices.Edit) && (
                 <Button
                   isDisabled={isDisabled}
                   leftIcon={<LuCirclePlus />}
@@ -180,7 +181,7 @@ export default function SalesInvoiceExplorer() {
                 shortcut={EXPLORER_SHORTCUTS.addLine}
                 isDisabled={
                   isDisabled ||
-                  !permissions.has({ "invoicing.salesInvoices": "Edit" })
+                  !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
                 }
                 leftIcon={<LuCirclePlus />}
                 variant="secondary"
@@ -336,7 +337,7 @@ function SalesInvoiceLineItem({
                 destructive
                 disabled={
                   isDisabled ||
-                  !permissions.has({ "invoicing.salesInvoices": "Edit" })
+                  !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
                 }
                 onClick={(e) => {
                   e.stopPropagation();

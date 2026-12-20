@@ -4,6 +4,7 @@
 
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { Json } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { CURRENT_DEFINITION_FORMAT_VERSION } from "@carbon/ee/workflows";
 import { InternalError } from "@carbon/errors";
 import { z } from "zod";
@@ -24,7 +25,7 @@ export const createWorkflow = defineServiceFn({
     name: z.string().trim().min(1),
     description: z.string().optional()
   }),
-  permission: { "workflows.workflows": "Create" },
+  permission: Permissions.Workflows.Workflows.Create,
 
   async run(ctx, { name, description }) {
     const gated = await service.refuseUnlessWorkflowsEnabled(ctx);
@@ -80,7 +81,7 @@ export const createWorkflow = defineServiceFn({
  */
 export const deleteWorkflow = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "workflows.workflows": "Full" },
+  permission: Permissions.Workflows.Workflows.Full,
 
   async run(ctx, { id }) {
     const gated = await service.refuseUnlessWorkflowsEnabled(ctx);

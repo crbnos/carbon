@@ -7,6 +7,7 @@ import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { convertKbToString } from "@carbon/files";
 import {
   Hidden,
@@ -145,9 +146,10 @@ async function clearStaleExportFailure(
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { client, companyId, email } = await authorize(request, {
-    "settings.backups": "Edit"
-  });
+  const { client, companyId, email } = await authorize(
+    request,
+    Permissions.Settings.Backups.Edit
+  );
   // Business/Enterprise feature, plus an internal/local-dev escape hatch. Home,
   // not Settings: Settings may open on this page and loop.
   if (!(await canManageBackups(companyId, email))) {
@@ -171,9 +173,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { client, companyId, userId, email } = await authorize(request, {
-    "settings.backups": "Edit"
-  });
+  const { client, companyId, userId, email } = await authorize(
+    request,
+    Permissions.Settings.Backups.Edit
+  );
   if (!(await canManageBackups(companyId, email))) {
     throw redirect(path.to.authenticatedRoot);
   }

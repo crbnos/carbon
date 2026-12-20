@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import {
   Button,
@@ -120,7 +121,7 @@ const FixedAssetCapitalizeCipForm = ({
               <HStack>
                 <Submit
                   isDisabled={
-                    !permissions.has({ "accounting.assets": "Create" })
+                    !permissions.has(Permissions.Accounting.Assets.Create)
                   }
                 >
                   <Trans>Capitalize</Trans>

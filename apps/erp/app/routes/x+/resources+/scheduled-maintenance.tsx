@@ -5,6 +5,7 @@
 import { error } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { getLogger } from "@carbon/logger";
 import { RecordOutlet, VStack } from "@carbon/react";
 import { msg } from "@lingui/core/macro";
@@ -26,9 +27,10 @@ export const handle: Handle = {
 };
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { api, client, companyId } = await authorize(request, {
-    "resources.schedules": "View"
-  });
+  const { api, client, companyId } = await authorize(
+    request,
+    Permissions.Resources.Schedules.View
+  );
 
   const searchParams = new URL(request.url).searchParams;
   const locationId = searchParams.get("location");

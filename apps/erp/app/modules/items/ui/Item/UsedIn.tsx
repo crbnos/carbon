@@ -3,7 +3,12 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { Database, Json } from "@carbon/database";
-import { anyOf, ITEM_PAGES, type PageId } from "@carbon/database/access";
+import {
+  anyOf,
+  ITEM_PAGES,
+  type PageId,
+  Permissions
+} from "@carbon/database/access";
 import {
   Badge,
   Count,
@@ -334,7 +339,7 @@ export function RevisionsItem({
             </div>
           </button>
         </UsedInGroupTooltip>
-        {permissions.has({ "parts.parts": "Create" }) &&
+        {permissions.has(Permissions.Parts.Parts.Create) &&
           (isChangeNoticeLocked ? (
             <ItemChangeNoticeLock
               changeNotices={openChangeNotices}
@@ -400,7 +405,7 @@ export function RevisionsItem({
                     />
                     <span className="truncate">{child.documentReadableId}</span>
                   </Hyperlink>
-                  {permissions.has({ "parts.parts": "Edit" }) && (
+                  {permissions.has(Permissions.Parts.Parts.Edit) && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <IconButton

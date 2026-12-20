@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useRuleViolations } from "@carbon/ee/rules";
 import { Select, Submit, ValidatedForm } from "@carbon/form";
 import {
@@ -84,7 +85,7 @@ const SalesRFQHeader = () => {
           routeData?.rfqSummary?.status === "Draft" ||
           (routeData?.opportunity?.quotes.length ?? 0) > 0 ||
           statusFetcher.state !== "idle" ||
-          !permissions.has({ "sales.rfqs": "Edit" })
+          !permissions.has(Permissions.Sales.Rfqs.Edit)
         }
         onClick={() => {
           statusFetcher.submit(
@@ -103,7 +104,7 @@ const SalesRFQHeader = () => {
         shortcut={MENU_ITEM_SHORTCUTS.delete}
         disabled={
           isLocked ||
-          !permissions.has({ "sales.rfqs": "Full" }) ||
+          !permissions.has(Permissions.Sales.Rfqs.Full) ||
           !permissions.is("employee")
         }
         destructive
@@ -138,7 +139,7 @@ const SalesRFQHeader = () => {
                     isDisabled={
                       status !== "Draft" ||
                       routeData?.lines?.length === 0 ||
-                      !permissions.has({ "sales.rfqs": "Edit" })
+                      !permissions.has(Permissions.Sales.Rfqs.Edit)
                     }
                     isLoading={
                       statusFetcher.state !== "idle" &&
@@ -159,7 +160,7 @@ const SalesRFQHeader = () => {
                   isDisabled={
                     status !== "Ready for Quote" ||
                     routeData?.lines?.length === 0 ||
-                    !permissions.has({ "sales.rfqs": "Edit" })
+                    !permissions.has(Permissions.Sales.Rfqs.Edit)
                   }
                   leftIcon={<LuCircleCheck />}
                   variant={status === "Draft" ? "primary" : "secondary"}
@@ -218,7 +219,7 @@ const SalesRFQHeader = () => {
                 isDisabled={
                   status !== "Ready for Quote" ||
                   statusFetcher.state !== "idle" ||
-                  !permissions.has({ "sales.rfqs": "Edit" })
+                  !permissions.has(Permissions.Sales.Rfqs.Edit)
                 }
                 isLoading={
                   statusFetcher.state !== "idle" &&

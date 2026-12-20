@@ -28,7 +28,7 @@ import {
   type Json,
   journalReference
 } from "@carbon/database";
-import { holdsGate } from "@carbon/database/access";
+import { holdsGate, Permissions } from "@carbon/database/access";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -5595,9 +5595,8 @@ function certificationTextHash(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-export const submitTimesheetWeekPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof submitTimesheetWeekInput>>;
+export const submitTimesheetWeekPermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<z.output<typeof submitTimesheetWeekInput>>;
 
 /**
  * Submits an employee's Draft entries in the ISO week that starts on
@@ -5816,9 +5815,8 @@ function currentEntry(rows: EntryRow[]): EntryRow | null {
   return null;
 }
 
-export const saveTimesheetEntryPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof saveTimesheetEntryInput>>;
+export const saveTimesheetEntryPermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<z.output<typeof saveTimesheetEntryInput>>;
 
 /**
  * Saves one cell of an employee's timesheet (employee, date, charge number,
@@ -6472,9 +6470,8 @@ async function writeRevision(
 // ---------------------------------------------------------------------------
 // post-timesheet
 
-export const postTimesheetPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof postTimesheetInput>>;
+export const postTimesheetPermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<z.output<typeof postTimesheetInput>>;
 
 /**
  * Posts Submitted or Approved timesheet entries: the cost (hours × the labor
@@ -7302,9 +7299,8 @@ export type PostProjectExpenseResult = {
   projectLedgerId: string | null;
 };
 
-export const postProjectExpensePermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof postProjectExpenseInput>>;
+export const postProjectExpensePermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<z.output<typeof postProjectExpenseInput>>;
 
 /**
  * Posts a project expense entry (a cost with no invoice: mileage, a meal, a
@@ -7580,9 +7576,8 @@ export type PostProjectIssueResult = {
   projectLedgerId: string | null;
 };
 
-export const postProjectIssuePermission = {
-  "inventory.quantities": "Edit"
-} satisfies PermissionRule<z.output<typeof postProjectIssueInput>>;
+export const postProjectIssuePermission = Permissions.Inventory.Quantities
+  .Edit satisfies PermissionRule<z.output<typeof postProjectIssueInput>>;
 
 /** One item ledger row of a project issue or return: its bin and stripe. */
 type ProjectIssueDraw = {
@@ -8354,9 +8349,10 @@ export type PostProjectStockTransferResult = {
   journalId: string | null;
 };
 
-export const postProjectStockTransferPermission = {
-  "projects.projects": "Edit"
-} satisfies PermissionRule<z.output<typeof postProjectStockTransferInput>>;
+export const postProjectStockTransferPermission = Permissions.Projects.Projects
+  .Edit satisfies PermissionRule<
+  z.output<typeof postProjectStockTransferInput>
+>;
 
 /**
  * Posts an Approved project stock transfer (Projects Phase 2a): stock moves
@@ -15718,7 +15714,7 @@ async function getApprovalCount(
 ): Promise<number> {
   const canApprove = holdsGate(
     args.permissions,
-    { "projects.approvals": "Edit" },
+    Permissions.Projects.Approvals.Edit,
     args.companyId
   );
   if (!canApprove) return 0;
@@ -15746,7 +15742,7 @@ async function getBillingReviewCount(
 ): Promise<number> {
   const canReview = holdsGate(
     args.permissions,
-    withContractRead({ "projects.approvals": "Edit" }),
+    withContractRead(Permissions.Projects.Approvals.Edit),
     args.companyId
   );
   if (!canReview) return 0;

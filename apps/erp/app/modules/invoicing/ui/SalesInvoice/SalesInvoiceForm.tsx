@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
 import {
   Card,
@@ -272,8 +273,8 @@ const SalesInvoiceForm = ({ initialValues }: SalesInvoiceFormProps) => {
             isDisabled={
               isEditing
                 ? isLocked ||
-                  !permissions.has({ "invoicing.salesInvoices": "Edit" })
-                : !permissions.has({ "invoicing.salesInvoices": "Create" })
+                  !permissions.has(Permissions.Invoicing.SalesInvoices.Edit)
+                : !permissions.has(Permissions.Invoicing.SalesInvoices.Create)
             }
           >
             <Trans>Save</Trans>

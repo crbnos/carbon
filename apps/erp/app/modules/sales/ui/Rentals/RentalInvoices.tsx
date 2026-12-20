@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Badge,
   Button,
@@ -104,9 +105,9 @@ export default function RentalInvoices({
   const isActive = rentalAgreement.status === "Active";
   const isManual = rentalAgreement.effectiveInvoiceAutomation === "Manual";
   const canInvoice =
-    permissions.has({ "sales.rentalAgreements": "Edit" }) &&
-    permissions.has({ "invoicing.salesInvoices": "Create" });
-  const canViewPdf = permissions.has({ "invoicing.salesInvoices": "View" });
+    permissions.has(Permissions.Sales.RentalAgreements.Edit) &&
+    permissions.has(Permissions.Invoicing.SalesInvoices.Create);
+  const canViewPdf = permissions.has(Permissions.Invoicing.SalesInvoices.View);
 
   const newInvoice = useDisclosure();
   const [previewed, setPreviewed] = useState<Previewed | null>(null);

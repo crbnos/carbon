@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { DatePicker, Select } from "@carbon/form";
 import { toastServiceError } from "@carbon/query";
@@ -112,7 +113,7 @@ const ContractBillTo = ({
   const { save, submit } = useContractTermSave(contractId);
   const isDisabled =
     contract.status !== "Draft" ||
-    !permissions.has({ "sales.serviceContracts": "Edit" });
+    !permissions.has(Permissions.Sales.ServiceContracts.Edit);
   const billTo = contract.invoiceCustomerId ?? contract.customerId ?? "";
 
   const onChange = (field: Term, value: string | null) => {
@@ -441,7 +442,7 @@ const ContractInvoiceAutomation = ({
         helperText={invoiceAutomationHint(
           contract.invoiceAutomation ?? companySettings.invoiceAutomation
         )}
-        isReadOnly={!permissions.has({ "sales.serviceContracts": "Edit" })}
+        isReadOnly={!permissions.has(Permissions.Sales.ServiceContracts.Edit)}
         options={[
           {
             value: COMPANY_DEFAULT,
@@ -552,7 +553,7 @@ export const ContractRevenueMigration = ({
         field="recognizeRevenueFrom"
         isDisabled={
           contract.status !== "Draft" ||
-          !permissions.has({ "sales.serviceContracts": "Edit" })
+          !permissions.has(Permissions.Sales.ServiceContracts.Edit)
         }
         onSave={(field, value) => {
           if ((contract[field as keyof Contract] ?? null) === (value ?? null))

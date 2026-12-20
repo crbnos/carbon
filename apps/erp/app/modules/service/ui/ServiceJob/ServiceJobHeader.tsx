@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { useAction } from "@carbon/query";
 import {
   Button,
@@ -88,7 +89,7 @@ const ServiceJobHeader = () => {
     job?.billingMethod === "Fixed Price" && job?.fixedPrice === null;
 
   const permissions = usePermissions();
-  const canUpdate = permissions.has({ "service.jobs": "Edit" });
+  const canUpdate = permissions.has(Permissions.Service.Jobs.Edit);
   const cancelModal = useDisclosure();
   const sendModal = useDisclosure();
   const completeModal = useDisclosure();
@@ -180,8 +181,8 @@ const ServiceJobHeader = () => {
     (status === "Open" || status === "In Progress" || status === "On Hold");
   const canInvoice =
     permissions.has({
-      "service.jobs": "Edit",
-      "invoicing.salesInvoices": "Create"
+      ...Permissions.Service.Jobs.Edit,
+      ...Permissions.Invoicing.SalesInvoices.Create
     }) &&
     !isBusy &&
     status === "Completed" &&

@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import { ValidatedForm } from "@carbon/form";
 import { useAction } from "@carbon/query";
 import {
@@ -72,8 +73,8 @@ const UnitOfMeasureForm = ({
   const isBuiltIn =
     isEditing && initialValues.code === EACH_UNIT_OF_MEASURE_CODE;
   const isDisabled = isEditing
-    ? !permissions.has({ "parts.units": "Edit" })
-    : !permissions.has({ "parts.units": "Create" });
+    ? !permissions.has(Permissions.Parts.Units.Edit)
+    : !permissions.has(Permissions.Parts.Units.Create);
 
   return (
     <ModalDrawerProvider type={type}>

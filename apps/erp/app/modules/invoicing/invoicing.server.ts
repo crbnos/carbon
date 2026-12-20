@@ -6,6 +6,7 @@ import { anyOfRule, rowRule } from "@carbon/api/permissions";
 import { backdatedPostingDateInput } from "@carbon/api/postings";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import { paged, payload, run, unwrap } from "@carbon/api/service-tools.server";
+import { Permissions } from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import { classify } from "@carbon/database/database-error";
 import {
@@ -180,7 +181,7 @@ const salesInvoiceFields = [
  */
 export const updateSalesInvoiceField = defineServiceFn({
   input: service.fieldUpdate(salesInvoiceFields),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
 
   async run(ctx, { ids, field, value }) {
     if (field === "customerId") {
@@ -225,7 +226,7 @@ export const createSalesInvoiceLine = defineServiceFn({
   input: salesInvoiceLineInput.safeExtend({
     taxCodeId: z.string().optional()
   }),
-  permission: { "invoicing.salesInvoices": "Create" },
+  permission: Permissions.Invoicing.SalesInvoices.Create,
 
   async run(ctx, { id: _id, acknowledged, customFields, ...input }) {
     const line = service.salesInvoiceLineRow(input);
@@ -322,7 +323,7 @@ export const createSalesInvoiceLine = defineServiceFn({
  */
 export const updateSalesInvoiceLine = defineServiceFn({
   input: salesInvoiceLineInput.safeExtend({ id: z.string() }),
-  permission: { "invoicing.salesInvoices": "Create" },
+  permission: Permissions.Invoicing.SalesInvoices.Create,
 
   async run(ctx, { id, acknowledged, customFields, ...input }) {
     const line = service.salesInvoiceLineRow(input);
@@ -454,7 +455,7 @@ export const updateSalesInvoiceLine = defineServiceFn({
  */
 export const deleteDraftSalesInvoiceLine = defineServiceFn({
   input: z.object({ invoiceId: z.string(), lineId: z.string() }),
-  permission: { "invoicing.salesInvoices": "Full" },
+  permission: Permissions.Invoicing.SalesInvoices.Full,
 
   async run(ctx, { invoiceId, lineId }) {
     const locked = await service.unlockedSalesInvoice(
@@ -495,7 +496,7 @@ export const deleteDraftSalesInvoiceLine = defineServiceFn({
  */
 export const recalculateSalesInvoiceTaxes = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
 
   async run(ctx, { invoiceId }) {
     const locked = await service.unlockedSalesInvoice(
@@ -537,7 +538,7 @@ export const recalculateSalesInvoiceTaxes = defineServiceFn({
  */
 export const deleteDraftSalesInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { "invoicing.salesInvoices": "Full" },
+  permission: Permissions.Invoicing.SalesInvoices.Full,
 
   async run(ctx, { invoiceId }) {
     const locked = await service.unlockedSalesInvoice(
@@ -580,7 +581,7 @@ export const deleteDraftSalesInvoice = defineServiceFn({
  */
 export const voidSalesInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
 
   async run(ctx, { invoiceId }) {
     const invoice = await ctx.asCaller.supabase
@@ -662,7 +663,7 @@ export const sendSalesInvoice = defineServiceFn({
     cc: z.array(z.string()).optional(),
     bcc: z.array(z.string()).optional()
   }),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
 
   async run(ctx, { invoiceId, via, customerContact, cc, bcc }) {
     const companyId = ctx.company.id;
@@ -794,7 +795,7 @@ export const checkSalesInvoicePostingDate = defineServiceFn({
     invoiceId: z.string(),
     postingDate: z.iso.date()
   }),
-  permission: { "invoicing.salesInvoices": "View" },
+  permission: Permissions.Invoicing.SalesInvoices.View,
   async run(ctx, input) {
     const refused = await refuseUnlessOwned(ctx, "salesInvoice", {
       id: input.invoiceId
@@ -836,7 +837,7 @@ export const postSalesInvoice = defineServiceFn({
     postingDate: backdatedPostingDateInput,
     expectedDueDate: z.iso.date().optional()
   }),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
 
   async run(ctx, input) {
     const { invoiceId, notification, customerContact } = input;
@@ -1113,7 +1114,7 @@ export const createPurchaseInvoice = defineServiceFn({
     taxAmount: z.number().default(0),
     documentPath: z.string().optional()
   }),
-  permission: { "invoicing.purchaseInvoices": "Create" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Create,
 
   async run(
     ctx,
@@ -1252,7 +1253,7 @@ const purchaseInvoiceFields = [
  */
 export const updatePurchaseInvoiceField = defineServiceFn({
   input: service.fieldUpdate(purchaseInvoiceFields),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
 
   async run(ctx, { ids, field, value }) {
     return service.updateInvoiceField(ctx, "purchaseInvoice", {
@@ -1290,7 +1291,7 @@ export const checkPurchaseInvoicePostingDate = defineServiceFn({
     postingDate: z.iso.date(),
     ifDateRefused: z.enum(["today"]).optional()
   }),
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, input) {
     const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
       id: input.invoiceId
@@ -1330,7 +1331,7 @@ export const postPurchaseInvoice = defineServiceFn({
     postingDate: backdatedPostingDateInput,
     ifDateRefused: z.enum(["today"]).optional()
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
 
   async run(ctx, { invoiceId, skipReceiptPost, postingDate, ifDateRefused }) {
     const client = ctx.asCaller.supabase;
@@ -1527,7 +1528,7 @@ export const postPurchaseInvoice = defineServiceFn({
  */
 export const voidPurchaseInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
 
   async run(ctx, { invoiceId }) {
     const invoice = await ctx.asCaller.supabase
@@ -1599,7 +1600,7 @@ export const voidPurchaseInvoice = defineServiceFn({
  */
 export const deleteDraftPurchaseInvoice = defineServiceFn({
   input: z.object({ invoiceId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "Full" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Full,
 
   async run(ctx, { invoiceId }) {
     const locked = await service.unlockedPurchaseInvoice(
@@ -1637,7 +1638,7 @@ export const deleteDraftPurchaseInvoice = defineServiceFn({
  */
 export const deleteDraftPurchaseInvoiceLine = defineServiceFn({
   input: z.object({ invoiceId: z.string(), lineId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "Full" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Full,
 
   async run(ctx, { invoiceId, lineId }) {
     const locked = await service.unlockedPurchaseInvoice(
@@ -1691,7 +1692,7 @@ export const mapPurchaseInvoiceLines = defineServiceFn({
       })
     )
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
 
   async run(ctx, { invoiceId, mappings }) {
     // A mapped Comment line gains an item and a price, which a posted
@@ -1864,7 +1865,7 @@ export const createPayment = defineServiceFn({
     seedInvoiceIds: z.array(z.string()).default([]),
     financingRequestId: z.string().optional()
   }),
-  permission: { "invoicing.payments": "Create" },
+  permission: Permissions.Invoicing.Payments.Create,
 
   async run(
     ctx,
@@ -1988,7 +1989,7 @@ export const createPayment = defineServiceFn({
  */
 export const postPayment = defineServiceFn({
   input: z.object({ paymentId: z.string() }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
 
   async run(ctx, { paymentId }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
@@ -2049,7 +2050,7 @@ export const voidPayment = defineServiceFn({
     paymentId: z.string(),
     postingDate: z.iso.date().optional()
   }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
 
   async run(ctx, { paymentId, postingDate }) {
     const refused = await refuseUnlessOwned(ctx, "payment", { id: paymentId });
@@ -2227,7 +2228,7 @@ export const deleteDraftMemo = defineServiceFn({
  */
 export const voidCharge = defineServiceFn({
   input: z.object({ chargeId: z.string() }),
-  permission: { "invoicing.charges": "Edit" },
+  permission: Permissions.Invoicing.Charges.Edit,
 
   async run(ctx, { chargeId }) {
     const refused = await refuseUnlessOwned(ctx, "charge", { id: chargeId });
@@ -2265,7 +2266,7 @@ const adjustInput = z.object({ asOfDate: z.string().optional() });
  */
 export const adjustReceivables = defineServiceFn({
   input: adjustInput,
-  permission: { "accounting.journalEntries": "Create" },
+  permission: Permissions.Accounting.JournalEntries.Create,
   run: (ctx, { asOfDate }) => service.adjustTieOut(ctx, "receivables", asOfDate)
 });
 
@@ -2283,7 +2284,7 @@ export const adjustReceivables = defineServiceFn({
  */
 export const adjustPayables = defineServiceFn({
   input: adjustInput,
-  permission: { "accounting.journalEntries": "Create" },
+  permission: Permissions.Accounting.JournalEntries.Create,
   run: (ctx, { asOfDate }) => service.adjustTieOut(ctx, "payables", asOfDate)
 });
 
@@ -2309,7 +2310,7 @@ const reimbursementInput = reimbursementUpdateValidator.safeExtend({
  */
 export const saveReimbursement = defineServiceFn({
   input: reimbursementInput,
-  permission: { "invoicing.reimbursements": "Edit" },
+  permission: Permissions.Invoicing.Reimbursements.Edit,
 
   async run(ctx, { lines, customFields, ...header }) {
     // Each line's charge number: the company's project, and an element of it.
@@ -2370,7 +2371,7 @@ export const saveReimbursement = defineServiceFn({
  */
 export const saveAndPostReimbursement = defineServiceFn({
   input: reimbursementInput,
-  permission: { "invoicing.reimbursements": "Edit" },
+  permission: Permissions.Invoicing.Reimbursements.Edit,
 
   async run(ctx, input) {
     if (
@@ -2401,7 +2402,7 @@ export const saveAndPostReimbursement = defineServiceFn({
  */
 export const postReimbursement = defineServiceFn({
   input: z.object({ reimbursementId: z.string() }),
-  permission: { "invoicing.reimbursements": "Edit" },
+  permission: Permissions.Invoicing.Reimbursements.Edit,
 
   async run(ctx, { reimbursementId }) {
     const reimbursement = await service.loadReimbursement(ctx, reimbursementId);
@@ -2449,7 +2450,7 @@ export const postReimbursement = defineServiceFn({
  */
 export const voidReimbursement = defineServiceFn({
   input: z.object({ reimbursementId: z.string() }),
-  permission: { "invoicing.reimbursements": "Edit" },
+  permission: Permissions.Invoicing.Reimbursements.Edit,
 
   async run(ctx, { reimbursementId }) {
     const refused = await refuseUnlessOwned(ctx, "reimbursement", {
@@ -2489,7 +2490,7 @@ export const payReimbursement = defineServiceFn({
   input: reimbursementPaymentValidator.safeExtend({
     reimbursementId: z.string()
   }),
-  permission: { "invoicing.payments": "Create" },
+  permission: Permissions.Invoicing.Payments.Create,
 
   async run(ctx, { reimbursementId, amount, paymentDate, bankAccount }) {
     const client = ctx.asCaller.supabase;
@@ -2648,7 +2649,7 @@ export const payReimbursement = defineServiceFn({
  */
 export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
   input: z.looseObject({ purchaseOrderId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "Create" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Create,
   async run(ctx, input) {
     // As the system: approval requests have no API read policy.
     const refused = await purchaseOrderFundsGate(
@@ -2681,7 +2682,7 @@ export const createPurchaseInvoiceFromPurchaseOrder = defineServiceFn({
  */
 export const createSalesInvoiceFromSalesOrder = defineServiceFn({
   input: z.looseObject({ salesOrderId: z.string() }),
-  permission: { "invoicing.salesInvoices": "Create" },
+  permission: Permissions.Invoicing.SalesInvoices.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2707,7 +2708,7 @@ export const createSalesInvoiceFromSalesOrder = defineServiceFn({
  */
 export const createSalesInvoiceFromShipment = defineServiceFn({
   input: z.looseObject({ shipmentId: z.string() }),
-  permission: { "invoicing.salesInvoices": "Create" },
+  permission: Permissions.Invoicing.SalesInvoices.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2729,7 +2730,7 @@ export const createSalesInvoiceFromShipment = defineServiceFn({
  */
 export const getPurchaseInvoice = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2757,7 +2758,7 @@ export const getPurchaseInvoices = defineServiceFn({
     search: z.string().nullable().optional(),
     supplierId: z.string().nullable().optional()
   }),
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2777,7 +2778,7 @@ export const getPurchaseInvoices = defineServiceFn({
  */
 export const getPurchaseInvoiceDelivery = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2796,7 +2797,7 @@ export const getPurchaseInvoiceDelivery = defineServiceFn({
  */
 export const getPurchaseInvoiceLines = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2815,7 +2816,7 @@ export const getPurchaseInvoiceLines = defineServiceFn({
  */
 export const getPurchaseInvoiceLine = defineServiceFn({
   input: z.looseObject({ purchaseInvoiceLineId: z.string() }),
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2834,7 +2835,7 @@ export const getPurchaseInvoiceLine = defineServiceFn({
  */
 export const getSalesInvoice = defineServiceFn({
   input: z.looseObject({ salesInvoiceId: z.string() }),
-  permission: { "invoicing.salesInvoices": "View" },
+  permission: Permissions.Invoicing.SalesInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2859,7 +2860,7 @@ export const getSalesInvoices = defineServiceFn({
     search: z.string().nullable().optional(),
     customerId: z.string().nullable().optional()
   }),
-  permission: { "invoicing.salesInvoices": "View" },
+  permission: Permissions.Invoicing.SalesInvoices.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -2879,7 +2880,7 @@ export const getSalesInvoices = defineServiceFn({
  */
 export const getSalesInvoiceShipment = defineServiceFn({
   input: z.looseObject({ salesInvoiceId: z.string() }),
-  permission: { "invoicing.salesInvoices": "View" },
+  permission: Permissions.Invoicing.SalesInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2898,7 +2899,7 @@ export const getSalesInvoiceShipment = defineServiceFn({
  */
 export const getSalesInvoiceLines = defineServiceFn({
   input: z.looseObject({ salesInvoiceId: z.string() }),
-  permission: { "invoicing.salesInvoices": "View" },
+  permission: Permissions.Invoicing.SalesInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2917,7 +2918,7 @@ export const getSalesInvoiceLines = defineServiceFn({
  */
 export const getSalesInvoiceLine = defineServiceFn({
   input: z.looseObject({ salesInvoiceLineId: z.string() }),
-  permission: { "invoicing.salesInvoices": "View" },
+  permission: Permissions.Invoicing.SalesInvoices.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2940,7 +2941,7 @@ export const getSalesInvoiceLine = defineServiceFn({
  */
 export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -2963,7 +2964,7 @@ export const updatePurchaseInvoiceExchangeRate = defineServiceFn({
  */
 export const updateSalesInvoiceExchangeRate = defineServiceFn({
   input: z.looseObject({ id: z.string(), exchangeRate: z.number() }),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3004,7 +3005,7 @@ export const updatePurchaseInvoice = defineServiceFn({
     exchangeRateUpdatedAt: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     // A posted invoice keeps its supplier, currency and exchange rate: the
     // posting booked that supplier's payable at that amount, and an accounting
@@ -3097,7 +3098,7 @@ export const upsertPurchaseInvoiceDelivery = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     // The shipping cost is part of the invoice's amount: refused once the
     // invoice is not a Draft (see the service).
@@ -3197,7 +3198,7 @@ export const createPurchaseInvoiceLine = defineServiceFn({
       )
       .optional()
   }),
-  permission: { "invoicing.purchaseInvoices": "Create" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Create,
   async run(ctx, input) {
     if (input.id) {
       const refused = await refuseUnlessOwned(ctx, "purchaseInvoiceLine", {
@@ -3329,7 +3330,7 @@ export const updatePurchaseInvoiceLine = defineServiceFn({
         .optional()
     })
     .required({ id: true }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     // The line must be on the invoice named, so the invoice the write locks
     // is the line's own.
@@ -3419,7 +3420,7 @@ export const updatePurchaseInvoiceLineOrder = defineServiceFn({
     invoiceId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     return await service.updatePurchaseInvoiceLineOrder(
       ctx.asSystem.pg,
@@ -3462,7 +3463,7 @@ export const insertSalesInvoice = defineServiceFn({
     exchangeRateUpdatedAt: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "invoicing.salesInvoices": "Create" },
+  permission: Permissions.Invoicing.SalesInvoices.Create,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3513,7 +3514,7 @@ export const upsertSalesInvoiceShipment = defineServiceFn({
     incotermLocation: z.string().optional(),
     customFields: customFieldValues.optional()
   }),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3539,7 +3540,7 @@ export const updateSalesInvoiceLineOrder = defineServiceFn({
     invoiceId: z.string(),
     updates: z.array(z.looseObject({ id: z.string(), sortOrder: z.number() }))
   }),
-  permission: { "invoicing.salesInvoices": "Edit" },
+  permission: Permissions.Invoicing.SalesInvoices.Edit,
   async run(ctx, input) {
     return await service.updateSalesInvoiceLineOrder(
       ctx.asSystem.pg,
@@ -3558,7 +3559,7 @@ export const updateSalesInvoiceLineOrder = defineServiceFn({
  */
 export const getPayment = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3587,7 +3588,7 @@ export const getPayments = defineServiceFn({
     supplierId: z.string().nullable().optional(),
     counterpartyIds: z.array(z.string()).nullable().optional()
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3607,7 +3608,7 @@ export const getPayments = defineServiceFn({
  */
 export const getCharge = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "invoicing.charges": "View" },
+  permission: Permissions.Invoicing.Charges.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3636,7 +3637,7 @@ export const getCharges = defineServiceFn({
       .optional(),
     status: z.enum(["Draft", "Posted", "Voided"]).nullable().optional()
   }),
-  permission: { "invoicing.charges": "View" },
+  permission: Permissions.Invoicing.Charges.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3656,7 +3657,7 @@ export const getCharges = defineServiceFn({
  */
 export const getReimbursement = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "invoicing.reimbursements": "View" },
+  permission: Permissions.Invoicing.Reimbursements.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3686,7 +3687,7 @@ export const getReimbursements = defineServiceFn({
     status: z.enum(["Draft", "Posted", "Voided"]).nullable().optional(),
     employeeId: z.string().nullable().optional()
   }),
-  permission: { "invoicing.reimbursements": "View" },
+  permission: Permissions.Invoicing.Reimbursements.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -3709,7 +3710,7 @@ export const getReimbursements = defineServiceFn({
  */
 export const getReimbursementRelatedItems = defineServiceFn({
   input: z.looseObject({ reimbursementId: z.string() }),
-  permission: { "invoicing.reimbursements": "View" },
+  permission: Permissions.Invoicing.Reimbursements.View,
   async run(ctx, input) {
     return await service.getReimbursementRelatedItems(
       ctx.asCaller.supabase,
@@ -3728,7 +3729,7 @@ export const getReimbursementRelatedItems = defineServiceFn({
  */
 export const getInvoiceSettlements = defineServiceFn({
   input: z.looseObject({ paymentId: z.string() }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3756,7 +3757,7 @@ export const getInvoiceSettlementsForInvoice = defineServiceFn({
     side: z.enum(["sales", "purchase"]),
     invoiceId: z.string()
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3803,7 +3804,7 @@ export const getOpenSalesInvoicesForCustomer = defineServiceFn({
     customerId: z.string(),
     currencyCode: z.string().optional()
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3830,7 +3831,7 @@ export const getOpenPurchaseInvoicesForSupplier = defineServiceFn({
     supplierId: z.string(),
     currencyCode: z.string().optional()
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3858,7 +3859,7 @@ export const getOpenReimbursementsForEmployee = defineServiceFn({
     employeeId: z.string(),
     currencyCode: z.string().optional()
   }),
-  permission: { "invoicing.reimbursements": "View" },
+  permission: Permissions.Invoicing.Reimbursements.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3919,7 +3920,7 @@ export const getAvailableOnAccountCreditSources = defineServiceFn({
     ]),
     currencyCode: z.string()
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     // Invoicing staff can use deposits without access to the underlying journals.
     return unwrap(
@@ -3970,7 +3971,7 @@ export const updatePayment = defineServiceFn({
       id: z.string().describe("The payment to change.").optional()
     })
     .required({ id: true }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -3994,7 +3995,7 @@ export const updatePayment = defineServiceFn({
  */
 export const deletePayment = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "invoicing.payments": "Full" },
+  permission: Permissions.Invoicing.Payments.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4037,7 +4038,7 @@ export const replaceInvoiceSettlements = defineServiceFn({
       })
     )
   }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, input) {
     return await service.replaceInvoiceSettlements(
       ctx.asSystem.pg,
@@ -4249,7 +4250,7 @@ export const getAvailableCreditsForParty = defineServiceFn({
     excludePaymentId: z.string().optional(),
     currencyCode: z.string().optional()
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4274,7 +4275,7 @@ export const getAvailableCreditsForParty = defineServiceFn({
  */
 export const getCompanyHasOpenCredits = defineServiceFn({
   input: z.looseObject({ side: z.enum(["sales", "purchase"]) }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return await service.getCompanyHasOpenCredits(
       ctx.asCaller.supabase,
@@ -4294,7 +4295,7 @@ export const getStagedCreditsForPayment = defineServiceFn({
     paymentId: z.string(),
     side: z.enum(["sales", "purchase"])
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4335,7 +4336,7 @@ export const applyCreditsToInvoices = defineServiceFn({
       })
     )
   }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, input) {
     return await service.applyCreditsToInvoices(
       ctx.asSystem.pg,
@@ -4351,7 +4352,7 @@ export const applyCreditsToInvoices = defineServiceFn({
  */
 export const getArTieOut = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { "invoicing.receivables": "View" },
+  permission: Permissions.Invoicing.Receivables.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4371,7 +4372,7 @@ export const getArTieOut = defineServiceFn({
  */
 export const getApTieOut = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { "invoicing.payables": "View" },
+  permission: Permissions.Invoicing.Payables.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4391,7 +4392,7 @@ export const getApTieOut = defineServiceFn({
  */
 export const getArOpenByCustomer = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { "invoicing.receivables": "View" },
+  permission: Permissions.Invoicing.Receivables.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4411,7 +4412,7 @@ export const getArOpenByCustomer = defineServiceFn({
  */
 export const getApOpenBySupplier = defineServiceFn({
   input: z.looseObject({ asOfDate: z.string() }),
-  permission: { "invoicing.payables": "View" },
+  permission: Permissions.Invoicing.Payables.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4442,7 +4443,7 @@ export const getArAging = defineServiceFn({
     asOfDate: z.string(),
     options: agingOptions.optional()
   }),
-  permission: { "invoicing.receivables": "View" },
+  permission: Permissions.Invoicing.Receivables.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4468,7 +4469,7 @@ export const getApAging = defineServiceFn({
     asOfDate: z.string(),
     options: agingOptions.optional()
   }),
-  permission: { "invoicing.payables": "View" },
+  permission: Permissions.Invoicing.Payables.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -4492,10 +4493,10 @@ const forceDeleteDocumentType = z.enum(forceDeleteDocumentTypes);
 const forceDeleteRule = {
   by: "documentType",
   rules: {
-    purchaseInvoice: { "invoicing.purchaseInvoices": "Full" },
-    salesInvoice: { "invoicing.salesInvoices": "Full" },
-    payment: { "invoicing.payments": "Full" },
-    receipt: { "inventory.receipts": "Full" }
+    purchaseInvoice: Permissions.Invoicing.PurchaseInvoices.Full,
+    salesInvoice: Permissions.Invoicing.SalesInvoices.Full,
+    payment: Permissions.Invoicing.Payments.Full,
+    receipt: Permissions.Inventory.Receipts.Full
   }
 } as const;
 
@@ -5160,8 +5161,8 @@ export const changeSalesInvoiceLineAccount = defineServiceFn({
     accountId: z.string().min(1)
   }),
   permission: {
-    "invoicing.salesInvoices": "Edit",
-    "accounting.journalEntries": "Edit"
+    ...Permissions.Invoicing.SalesInvoices.Edit,
+    ...Permissions.Accounting.JournalEntries.Edit
   },
   async run(ctx, input) {
     return run(ctx, "change-invoice-line-account", () =>
@@ -5197,8 +5198,8 @@ export const changePurchaseInvoiceLineAccount = defineServiceFn({
     accountId: z.string().min(1)
   }),
   permission: {
-    "invoicing.purchaseInvoices": "Edit",
-    "accounting.journalEntries": "Edit"
+    ...Permissions.Invoicing.PurchaseInvoices.Edit,
+    ...Permissions.Accounting.JournalEntries.Edit
   },
   async run(ctx, input) {
     return run(ctx, "change-invoice-line-account", () =>
@@ -5241,7 +5242,7 @@ export const adjustPurchaseInvoiceRounding = defineServiceFn({
     invoiceId: z.string().min(1),
     targetTotal: z.number().finite()
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     return run(ctx, "adjust-purchase-invoice-rounding", () =>
       service.adjustPurchaseInvoiceRounding(ctx, input)
@@ -5280,7 +5281,7 @@ export const changePurchaseInvoicePostingDate = defineServiceFn({
     invoiceId: z.string().min(1),
     postingDate: z.iso.date()
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
       id: input.invoiceId
@@ -5306,7 +5307,7 @@ export const changePurchaseInvoicePostingDate = defineServiceFn({
  */
 export const getPurchaseInvoiceRampBillLinkOptions = defineServiceFn({
   input: z.object({ invoiceId: z.string().min(1) }),
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, { invoiceId }) {
     return getRampBillLinkOptions(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -5340,7 +5341,7 @@ export const linkPurchaseInvoiceToRampBill = defineServiceFn({
     invoiceId: z.string().min(1),
     rampBill: z.string().min(1)
   }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, { invoiceId, rampBill }) {
     const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
       id: invoiceId
@@ -5379,7 +5380,7 @@ export const linkPurchaseInvoiceToRampBill = defineServiceFn({
  */
 export const unlinkPurchaseInvoiceFromRampBill = defineServiceFn({
   input: z.object({ invoiceId: z.string().min(1) }),
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, { invoiceId }) {
     const refused = await refuseUnlessOwned(ctx, "purchaseInvoice", {
       id: invoiceId
@@ -5417,7 +5418,7 @@ export const unlinkPurchaseInvoiceFromRampBill = defineServiceFn({
  */
 export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
   input: service.purchaseInvoiceLedgerPostingInput,
-  permission: { "invoicing.purchaseInvoices": "View" },
+  permission: Permissions.Invoicing.PurchaseInvoices.View,
   async run(ctx, input) {
     return run(ctx, "preview-purchase-invoice-ledger-posting", () =>
       service.previewPurchaseInvoiceLedgerPosting(ctx, input)
@@ -5454,7 +5455,7 @@ export const previewPurchaseInvoiceLedgerPosting = defineServiceFn({
  */
 export const postPurchaseInvoiceToLedger = defineServiceFn({
   input: service.purchaseInvoiceLedgerPostingInput,
-  permission: { "invoicing.purchaseInvoices": "Edit" },
+  permission: Permissions.Invoicing.PurchaseInvoices.Edit,
   async run(ctx, input) {
     return run(ctx, "post-purchase-invoice-to-ledger", () =>
       service.postPurchaseInvoiceToLedger(ctx, input)
@@ -5470,8 +5471,8 @@ export const getSalesInvoiceLinePostedAccount = defineServiceFn({
     lineId: z.string().min(1)
   }),
   permission: {
-    "invoicing.salesInvoices": "View",
-    "accounting.journalEntries": "View"
+    ...Permissions.Invoicing.SalesInvoices.View,
+    ...Permissions.Accounting.JournalEntries.View
   },
   async run(ctx, input) {
     return run(ctx, "invoice-line-posted-account", () =>
@@ -5487,8 +5488,8 @@ export const getPurchaseInvoiceLinePostedAccount = defineServiceFn({
     lineId: z.string().min(1)
   }),
   permission: {
-    "invoicing.purchaseInvoices": "View",
-    "accounting.journalEntries": "View"
+    ...Permissions.Invoicing.PurchaseInvoices.View,
+    ...Permissions.Accounting.JournalEntries.View
   },
   async run(ctx, input) {
     return run(ctx, "invoice-line-posted-account", () =>
@@ -5529,7 +5530,7 @@ export const getPaymentRequests = defineServiceFn({
     limit: z.number().int().min(1).max(500).default(100),
     offset: z.number().int().min(0).default(0)
   }),
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     const companyId = ctx.company.id;
     const status: (typeof paymentRequestStatusTypes)[number][] = input.status
@@ -5606,7 +5607,7 @@ export const getPaymentRequests = defineServiceFn({
  */
 export const getPaymentRequestsForDocument = defineServiceFn({
   input: paymentRequestTarget,
-  permission: { "invoicing.payments": "View" },
+  permission: Permissions.Invoicing.Payments.View,
   async run(ctx, input) {
     return paymentRequests.getPaymentRequestsForDocument(ctx.asSystem.pg, {
       companyId: ctx.company.id,
@@ -5628,7 +5629,7 @@ export const getPaymentRequestsForDocument = defineServiceFn({
  */
 export const createPaymentRequest = defineServiceFn({
   input: paymentRequestValidator,
-  permission: { "invoicing.payments": "Create" },
+  permission: Permissions.Invoicing.Payments.Create,
   async run(ctx, input) {
     const result = await service.inPaymentRequestTx(ctx, async (db) => {
       const { request, replayed } = await paymentRequests.createPaymentRequest(
@@ -5673,7 +5674,7 @@ export const updatePaymentRequest = defineServiceFn({
     description: z.string().max(500).nullable().optional(),
     status: z.enum(["Planned", "Ready"])
   }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, { id, ...input }) {
     const result = await service.inPaymentRequestTx(ctx, (db) =>
       paymentRequests.updatePaymentRequest(db, {
@@ -5699,7 +5700,7 @@ export const updatePaymentRequest = defineServiceFn({
  */
 export const markPaymentRequestReady = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, { id }) {
     const result = await service.inPaymentRequestTx(ctx, (db) =>
       paymentRequests.markPaymentRequestReady(db, {
@@ -5722,7 +5723,7 @@ export const markPaymentRequestReady = defineServiceFn({
  */
 export const markPaymentRequestPlanned = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, { id }) {
     return service.inPaymentRequestTx(ctx, (db) =>
       paymentRequests.markPaymentRequestPlanned(db, {
@@ -5747,7 +5748,7 @@ export const markPaymentRequestPlanned = defineServiceFn({
  */
 export const cancelPaymentRequest = defineServiceFn({
   input: z.object({ id: z.string().min(1) }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, { id }) {
     return service.inPaymentRequestTx(ctx, async (db) => {
       const before = await db
@@ -5792,7 +5793,7 @@ export const cancelPaymentRequest = defineServiceFn({
  */
 export const linkPaymentRequestPayment = defineServiceFn({
   input: z.object({ id: z.string().min(1), paymentId: z.string().min(1) }),
-  permission: { "invoicing.payments": "Edit" },
+  permission: Permissions.Invoicing.Payments.Edit,
   async run(ctx, { id, paymentId }) {
     return service.inPaymentRequestTx(ctx, async (db) => {
       const request = await paymentRequests.settlePaymentRequest(db, {

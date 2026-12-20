@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { useCarbon } from "@carbon/auth";
+import { Permissions } from "@carbon/database/access";
 import type { ContractBillingBasis } from "@carbon/database/contract-schedule";
 import { round } from "@carbon/database/precision";
 import { useAutofillQuery, ValidatedForm } from "@carbon/form";
@@ -236,12 +237,12 @@ const ContractLineForm = ({
   const isDisabled =
     isLocked ||
     (isEditing
-      ? !permissions.has({ "sales.serviceContracts": "Edit" })
-      : !permissions.has({ "sales.serviceContracts": "Create" }));
+      ? !permissions.has(Permissions.Sales.ServiceContracts.Edit)
+      : !permissions.has(Permissions.Sales.ServiceContracts.Create));
   const canDelete =
     isEditing &&
     !isLocked &&
-    permissions.has({ "sales.serviceContracts": "Full" });
+    permissions.has(Permissions.Sales.ServiceContracts.Full);
 
   // A non-taxable item takes no tax.
   const itemAutofill = useAutofillQuery({

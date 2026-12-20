@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   Button,
   DropdownMenuIcon,
@@ -45,7 +46,7 @@ export function useJournalEntryMenu(
   const copyFetcher = useFetcher();
   const submit = useSubmit();
 
-  const canEdit = permissions.has({ "accounting.journalEntries": "Edit" });
+  const canEdit = permissions.has(Permissions.Accounting.JournalEntries.Edit);
   const isDraft = journalEntry.status === "Draft";
   // A run's journal is reversed through its run (Reverse Run), not here.
   const canReverse =
@@ -53,7 +54,7 @@ export function useJournalEntryMenu(
     journalEntry.status === "Posted" &&
     !isRunJournalSource(journalEntry.sourceType);
   const canDelete =
-    permissions.has({ "accounting.journalEntries": "Full" }) &&
+    permissions.has(Permissions.Accounting.JournalEntries.Full) &&
     permissions.is("employee");
 
   const items =

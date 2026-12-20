@@ -10,7 +10,7 @@ import {
 import { paged, payload, unwrap } from "@carbon/api/service-tools.server";
 import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { deactivateUser } from "@carbon/auth/users.server";
-import { LEVELS, pageById } from "@carbon/database/access";
+import { LEVELS, pageById, Permissions } from "@carbon/database/access";
 import { Result } from "@carbon/database/postgrest";
 import { generateConsolePin, setEmployeePin } from "@carbon/ee/console.server";
 import {
@@ -129,7 +129,7 @@ export const inviteEmployee = defineServiceFn({
     locationId: z.string().min(1),
     usPersonAttestation: z.boolean().default(false)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: Permissions.Users.Accounts.Create,
   async run(ctx, input) {
     const refusedKey = refuseKeyWithout(ctx, employeeAccountCreateGate);
     if (refusedKey) return refusedKey;
@@ -231,9 +231,9 @@ export const inviteCustomerContact = defineServiceFn({
     customerContactId: z.string().min(1),
     customerId: z.string().min(1)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: Permissions.Users.Accounts.Create,
   async run(ctx, { customerContactId, customerId }) {
-    const lacking = ctx.lacks({ "sales.customers": "Edit" });
+    const lacking = ctx.lacks(Permissions.Sales.Customers.Edit);
     if (lacking) return lacking;
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "customer",
@@ -286,9 +286,9 @@ export const inviteSupplierContact = defineServiceFn({
     supplierContactId: z.string().min(1),
     supplierId: z.string().min(1)
   }),
-  permission: { "users.accounts": "Create" },
+  permission: Permissions.Users.Accounts.Create,
   async run(ctx, { supplierContactId, supplierId }) {
-    const lacking = ctx.lacks({ "purchasing.suppliers": "Edit" });
+    const lacking = ctx.lacks(Permissions.Purchasing.Suppliers.Edit);
     if (lacking) return lacking;
     const uninvitable = await service.refuseUninvitableContact(ctx, {
       role: "supplier",
@@ -465,7 +465,7 @@ export const revokeInvites = defineServiceFn({
   input: z.object({
     userIds: z.array(z.string().min(1)).min(1).max(100)
   }),
-  permission: { "users.accounts": "Full" },
+  permission: Permissions.Users.Accounts.Full,
   async run(ctx, { userIds }) {
     const pending = await service.readRevocableInvites(ctx, userIds);
     if (pending.isErr()) return pending.error;
@@ -937,7 +937,7 @@ const groupMembers = z
  */
 export const createGroup = defineServiceFn({
   input: z.object({ name: z.string().trim().min(1), selections: groupMembers }),
-  permission: { "users.groups": "Create" },
+  permission: Permissions.Users.Groups.Create,
   async run(ctx, { name, selections }) {
     const members = service.groupMembersOf(selections);
     const foreign = await service.refuseForeignGroupMembers(ctx, members);
@@ -980,7 +980,7 @@ export const updateGroup = defineServiceFn({
     name: z.string().trim().min(1),
     selections: groupMembers
   }),
-  permission: { "users.groups": "Edit" },
+  permission: Permissions.Users.Groups.Edit,
   async run(ctx, { id, name, selections }) {
     const missing = await refuseUnlessOwned(ctx, "group", { id });
     if (missing) return missing;
@@ -1020,7 +1020,7 @@ export const updateGroup = defineServiceFn({
  */
 export const addConsoleOperator = defineServiceFn({
   input: createOperatorValidator,
-  permission: { "users.operators": "Create" },
+  permission: Permissions.Users.Operators.Create,
   async run(ctx, { firstName, lastName, locationId, pin: chosenPin }) {
     const companyId = ctx.company.id;
     const operatorType = await ctx.asSystem.supabase
@@ -1095,7 +1095,7 @@ export const addConsoleOperator = defineServiceFn({
  */
 export const resetConsoleOperatorPin = defineServiceFn({
   input: consolePinValidator.extend({ operatorId: z.string().min(1) }),
-  permission: { "users.operators": "Edit" },
+  permission: Permissions.Users.Operators.Edit,
   async run(ctx, { operatorId, pin: chosenPin }) {
     const refused = await service.refusePinReset(ctx, operatorId);
     if (refused) return refused;
@@ -1163,7 +1163,7 @@ export const certifyItarEntity = defineServiceFn({
     title: z.string(),
     complianceContact: z.string()
   }),
-  permission: { "users.accounts": "Edit" },
+  permission: Permissions.Users.Accounts.Edit,
   async run(ctx, form) {
     if (ctx.actor.type !== "user")
       return new ForbiddenError({ message: RIDER_SIGNER });
@@ -1230,7 +1230,7 @@ export const certifyItarUser = defineServiceFn({
  */
 export const getItarCertificationStatus = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "settings.itarCertifications": "View" },
+  permission: Permissions.Settings.ItarCertifications.View,
   async run(ctx) {
     return await service.getItarCertificationStatus(
       ctx.asCaller.supabase,
@@ -1274,7 +1274,7 @@ export const getItarEntityCertification = defineServiceFn({
  */
 export const getItarCertificationReport = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "settings.itarCertifications": "View" },
+  permission: Permissions.Settings.ItarCertifications.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1299,7 +1299,7 @@ export const getItarCertificationReport = defineServiceFn({
  */
 export const deleteGroup = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.groups": "Full" },
+  permission: Permissions.Users.Groups.Full,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1328,7 +1328,7 @@ export const getCustomers = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1350,7 +1350,7 @@ export const getCustomers = defineServiceFn({
  */
 export const getEmployee = defineServiceFn({
   input: z.looseObject({ id: z.string() }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1369,7 +1369,7 @@ export const getEmployee = defineServiceFn({
  */
 export const getUnrevokedInviteEmails = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1388,7 +1388,7 @@ export const getUnrevokedInviteEmails = defineServiceFn({
  */
 export const getUsersWithVerifiedMfa = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1421,7 +1421,7 @@ export const getEmployees = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1455,7 +1455,7 @@ export const getConsoleOperators = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.operators": "View" },
+  permission: Permissions.Users.Operators.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1477,7 +1477,7 @@ export const getConsoleOperators = defineServiceFn({
  */
 export const getEmployeeType = defineServiceFn({
   input: z.looseObject({ employeeTypeId: z.string() }),
-  permission: { "users.employeeTypes": "View" },
+  permission: Permissions.Users.EmployeeTypes.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1528,7 +1528,7 @@ export const getEmployeeTypes = defineServiceFn({
  */
 export const getInvitable = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx) {
     return unwrap(
       ctx,
@@ -1547,7 +1547,7 @@ export const getInvitable = defineServiceFn({
  */
 export const getModules = defineServiceFn({
   input: z.record(z.string(), z.unknown()),
-  permission: { "users.employeeTypes": "View" },
+  permission: Permissions.Users.EmployeeTypes.View,
   async run() {
     return service.getModules();
   }
@@ -1562,7 +1562,7 @@ export const getModules = defineServiceFn({
  */
 export const getGroup = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1583,7 +1583,7 @@ export const getGroup = defineServiceFn({
  */
 export const getGroupMembers = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1613,7 +1613,7 @@ export const getGroups = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return paged(
       ctx,
@@ -1639,7 +1639,7 @@ export const getGroups = defineServiceFn({
  */
 export const getGroupEmails = defineServiceFn({
   input: z.looseObject({ groupIds: z.array(z.string()) }),
-  permission: { "users.groups": "View" },
+  permission: Permissions.Users.Groups.View,
   async run(ctx, input) {
     return await service.getGroupEmails(
       ctx.asCaller.supabase,
@@ -1670,7 +1670,7 @@ export const getUserSelectGroups = defineServiceFn({
     limit: z.number(),
     offset: z.number()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1692,7 +1692,7 @@ export const getUserSelectGroups = defineServiceFn({
  */
 export const getUserSelectGroupMembers = defineServiceFn({
   input: z.looseObject({ groupId: z.string() }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1726,7 +1726,7 @@ export const searchUsersForSelect = defineServiceFn({
     excludeSelf: z.boolean().optional(),
     allowedIds: z.array(z.string()).optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return unwrap(
       ctx,
@@ -1753,7 +1753,7 @@ export const searchUsersForSelect = defineServiceFn({
  */
 export const resolveUserSelectIds = defineServiceFn({
   input: z.looseObject({ ids: z.array(z.string()) }),
-  permission: { "users.accounts": "Edit" },
+  permission: Permissions.Users.Accounts.Edit,
   async run(ctx, input) {
     return await service.resolveUserSelectIds(
       ctx.asCaller.supabase,
@@ -1783,7 +1783,7 @@ export const getSuppliers = defineServiceFn({
     offset: z.number().int().default(0),
     search: z.string().nullable().optional()
   }),
-  permission: { "users.accounts": "View" },
+  permission: Permissions.Users.Accounts.View,
   async run(ctx, input) {
     return paged(
       ctx,

@@ -8,7 +8,11 @@ import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { unwrap } from "@carbon/api/service-tools.server";
 import type { Database, Json, Tables } from "@carbon/database";
 import { fetchAllFromTable, getCompanyTimeZone } from "@carbon/database";
-import { type ExpandedClaims, holdsGate } from "@carbon/database/access";
+import {
+  type ExpandedClaims,
+  holdsGate,
+  Permissions
+} from "@carbon/database/access";
 import { toBaseAmount } from "@carbon/database/accounting-currency";
 import {
   type Kysely,
@@ -15355,7 +15359,7 @@ export async function draftContractSetupPath(
     .maybeSingle();
   if (contract.error || contract.data?.status !== "Draft") return null;
   if (
-    !holdsGate(permissions, { "sales.serviceContracts": "Edit" }, companyId)
+    !holdsGate(permissions, Permissions.Sales.ServiceContracts.Edit, companyId)
   ) {
     return null;
   }
@@ -15379,7 +15383,7 @@ export async function draftRentalAgreementSetupPath(
     .maybeSingle();
   if (agreement.error || agreement.data?.status !== "Draft") return null;
   if (
-    !holdsGate(permissions, { "sales.rentalAgreements": "Edit" }, companyId)
+    !holdsGate(permissions, Permissions.Sales.RentalAgreements.Edit, companyId)
   ) {
     return null;
   }
@@ -18899,8 +18903,8 @@ export const createRentalInvoicesInput = z.object({
 });
 
 export const createRentalInvoicesPermission = {
-  "sales.rentalAgreements": "Edit",
-  "invoicing.salesInvoices": "Create"
+  ...Permissions.Sales.RentalAgreements.Edit,
+  ...Permissions.Invoicing.SalesInvoices.Create
 } satisfies PermissionRule<z.output<typeof createRentalInvoicesInput>>;
 
 /** Drafts the rental invoices due on or before `asOf` (see
@@ -21652,9 +21656,8 @@ export const postRentalAgreementInput = payloadValidator;
 
 export type PostRentalAgreementInput = RentalAgreementPayload;
 
-export const postRentalAgreementPermission = {
-  "sales.rentalAgreements": "Edit"
-} satisfies PermissionRule<z.output<typeof postRentalAgreementInput>>;
+export const postRentalAgreementPermission = Permissions.Sales.RentalAgreements
+  .Edit satisfies PermissionRule<z.output<typeof postRentalAgreementInput>>;
 
 /** Activates, releases a unit of, closes or cancels a rental agreement, per
  *  `type` — each one transaction that locks the agreement row first. */
@@ -25301,9 +25304,8 @@ async function revertCancellation(
 
 // ---------------------------------------------------------------------------
 
-export const postCustomerContractPermission = {
-  "sales.serviceContracts": "Edit"
-} satisfies PermissionRule<z.output<typeof postCustomerContractInput>>;
+export const postCustomerContractPermission = Permissions.Sales.ServiceContracts
+  .Edit satisfies PermissionRule<z.output<typeof postCustomerContractInput>>;
 
 /** Confirms, edits the schedule of, amends, cancels or reverts the
  *  cancellation of a customer contract, per `type`. */
@@ -26239,8 +26241,8 @@ export const createContractInvoicesInput = z.object({
 });
 
 export const createContractInvoicesPermission = {
-  "sales.serviceContracts": "Edit",
-  "invoicing.salesInvoices": "Create"
+  ...Permissions.Sales.ServiceContracts.Edit,
+  ...Permissions.Invoicing.SalesInvoices.Create
 } satisfies PermissionRule<z.output<typeof createContractInvoicesInput>>;
 
 /** Drafts the contract invoices due on or before `asOf` (see
@@ -26759,8 +26761,8 @@ export const createProjectBillingInvoicesInput = z.object({
 });
 
 export const createProjectBillingInvoicesPermission = {
-  "sales.serviceContracts": "Edit",
-  "invoicing.salesInvoices": "Create"
+  ...Permissions.Sales.ServiceContracts.Edit,
+  ...Permissions.Invoicing.SalesInvoices.Create
 } satisfies PermissionRule<z.output<typeof createProjectBillingInvoicesInput>>;
 
 /** Drafts the project billing invoices due on `asOf` (see
@@ -26789,9 +26791,10 @@ export const generateContractBillableItemsInput = z.object({
   through: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 });
 
-export const generateContractBillableItemsPermission = {
-  "sales.serviceContracts": "Edit"
-} satisfies PermissionRule<z.output<typeof generateContractBillableItemsInput>>;
+export const generateContractBillableItemsPermission = Permissions.Sales
+  .ServiceContracts.Edit satisfies PermissionRule<
+  z.output<typeof generateContractBillableItemsInput>
+>;
 
 export type GenerateContractBillableItemsResult = {
   /** The number of billable items written. */

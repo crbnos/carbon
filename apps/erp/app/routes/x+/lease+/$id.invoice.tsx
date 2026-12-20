@@ -5,6 +5,7 @@
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
+import { Permissions } from "@carbon/database/access";
 import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
@@ -20,8 +21,8 @@ export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   // Drafts purchase invoices, so the invoicing permission is required too.
   const { client, companyId, userId } = await authorize(request, {
-    "purchasing.leases": "Edit",
-    "invoicing.purchaseInvoices": "Create"
+    ...Permissions.Purchasing.Leases.Edit,
+    ...Permissions.Invoicing.PurchaseInvoices.Create
   });
 
   const { id } = params;

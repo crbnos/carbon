@@ -4,6 +4,7 @@
 
 import type { Database, Json } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { Permissions } from "@carbon/database/access";
 import { invoiceLinePricing } from "@carbon/database/contract-schedule";
 import { equals, round } from "@carbon/database/precision";
 import type { TaxCodeInput } from "@carbon/database/tax-components";
@@ -1162,8 +1163,8 @@ export function customerPortalEarliestExpiry(
 
 /** `sales.createContractFromSalesOrder`: it marks the order's lines invoiced and makes a contract. */
 export const createContractFromSalesOrderPermission = {
-  "sales.salesOrders": "Edit",
-  "sales.serviceContracts": "Create"
+  ...Permissions.Sales.SalesOrders.Edit,
+  ...Permissions.Sales.ServiceContracts.Create
 } satisfies PageGate;
 
 type DeliveryDateStatus = Database["public"]["Enums"]["deliveryDateStatus"];

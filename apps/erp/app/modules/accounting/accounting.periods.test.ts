@@ -3,6 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { Permissions } from "@carbon/database/access";
 import { describe, expect, it } from "vitest";
 import type {
   PeriodCloseTaskRow,
@@ -200,7 +201,7 @@ describe("refusal", () => {
 
   // A person refused for a missing page must be told which page to ask for.
   it("returns an access refusal as it is, naming the pages it needs", () => {
-    const forbidden = ctx.lacks({ "accounting.journalEntries": "View" });
+    const forbidden = ctx.lacks(Permissions.Accounting.JournalEntries.View);
     expect(refusal(ctx, forbidden, "Failed")).toBe(forbidden);
     expect(forbidden?.reason).toEqual({
       code: "needsAccess",

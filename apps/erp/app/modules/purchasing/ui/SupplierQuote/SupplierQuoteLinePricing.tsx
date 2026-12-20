@@ -4,6 +4,7 @@
 
 import { useCarbon } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import { Permissions } from "@carbon/database/access";
 import { round } from "@carbon/database/precision";
 import { getLogger } from "@carbon/logger";
 import {
@@ -112,7 +113,7 @@ const SupplierQuoteLinePricing = ({
   );
   const isReverseCharge = useIsReverseCharge();
   const isEditable =
-    permissions.has({ "purchasing.supplierQuotes": "Edit" }) &&
+    permissions.has(Permissions.Purchasing.SupplierQuotes.Edit) &&
     ["Draft"].includes(routeData?.quote?.status ?? "");
 
   const { carbon } = useCarbon();

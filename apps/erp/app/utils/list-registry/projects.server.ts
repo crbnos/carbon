@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { Permissions } from "@carbon/database/access";
 import {
   getProjectCostTotals,
   getProjects,
@@ -17,7 +18,7 @@ import { searchList } from "./index.server";
  */
 export const projectsList = searchList({
   key: "projects",
-  gate: { "projects.projects": "View" },
+  gate: Permissions.Projects.Projects.View,
   paging: PROJECTS_PAGING,
   service: getProjects,
   rows: async (rows, { companyId }) => {
