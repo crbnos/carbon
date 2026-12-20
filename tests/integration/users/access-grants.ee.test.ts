@@ -236,6 +236,35 @@ describe("writeAccessGrants", () => {
   });
 });
 
+// The cap a key has, for a role and a person too: an Accounts or Employee
+// Types editor gives no one access they do not hold themselves.
+test.for(["role", "person"] as const)(
+  "refuses a %s above its writer and keeps what it had",
+  async (type) => {
+    const subject =
+      type === "role"
+        ? { employeeTypeId: ids.otherType }
+        : { userId: ids.mover };
+    const before = await readGrants(db, ids.ours, subject);
+
+    const { error } = await writeAccessGrants(db, {
+      companyId: ids.ours,
+      subject,
+      change: {
+        set: [{ module: "Accounting", page: null, level: "Full" }]
+      },
+      actor: settingsEditor().actor,
+      actorId: ids.user
+    });
+
+    expect(error).toMatchObject({
+      category: "forbidden",
+      message: expect.stringMatching(/cannot have more access than you/)
+    });
+    expect(await readGrants(db, ids.ours, subject)).toEqual(before);
+  }
+);
+
 describe("createApiKey", () => {
   test("refuses a key with more access than its creator, and creates none", async () => {
     const name = `${prefix}-users-full`;
@@ -800,12 +829,13 @@ describe("the guards inside a grant write", () => {
     expect(await grantsOf({ userId: ids.self })).toEqual([
       { module: "Users", page: "users.accounts", level: "Edit" }
     ]);
-    // A change that keeps their Edit passes.
+    // A change that keeps their Edit passes (one that raises nothing: a
+    // writer gives no one, themselves included, more than they hold).
     expect(
       (
         await write({
           change: {
-            set: [...own, { module: "Sales", page: null, level: "View" }]
+            set: [...own, { module: "Sales", page: null, level: "None" }]
           },
           actor: asSelf
         })

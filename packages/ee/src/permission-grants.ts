@@ -282,32 +282,35 @@ export function refusedModules(
 }
 
 /**
- * The pages where a key's grants after a write exceed both the actor's level and
- * what the key held before: what a key write refuses. Levels compare as `levelOf`
- * reads them, so a module grant counts on every page it reaches.
+ * The pages where a subject's grants after a write exceed both the actor's
+ * level and what the subject held before: what a grant write refuses, so no
+ * one gives a role, a person or a key more than they hold. Levels compare as
+ * `levelOf` reads them, so a module grant counts on every page it reaches.
  */
-export function keyGrantsAboveActor({
+export function grantsAboveActor({
+  type,
   actor,
   companyId,
   before,
   after
 }: {
+  type: AccessSubjectType;
   actor: ExpandedClaims;
   companyId: string;
   before: readonly Omit<Grant, "subject">[];
   after: readonly GrantInput[];
 }): PageId[] {
-  const asKey = (
+  const asSubject = (
     grants: readonly (Omit<Grant, "subject" | "level"> & {
       level: Level | null;
     })[]
   ): LevelSubject => ({
     grants: grants.flatMap((g) =>
-      g.level === null ? [] : [{ ...g, level: g.level, subject: "key" }]
+      g.level === null ? [] : [{ ...g, level: g.level, subject: type }]
     )
   });
-  const was = asKey(before);
-  const will = asKey(after);
+  const was = asSubject(before);
+  const will = asSubject(after);
   return PAGES.flatMap(({ id }) => {
     const level = levelOf(will, id).level;
     if (level === "None" || levelReaches(levelOf(was, id).level, level))

@@ -49,7 +49,8 @@ import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   adminRoleRefusal,
-  keyAboveActorRefusal,
+  aboveActorError,
+  aboveActorRefusal,
   lockSubjectRow,
   otherTypeRefusal,
   type ReadAdminTypeId,
@@ -62,6 +63,7 @@ import {
 import {
   bulkEditGrants,
   type GrantRow,
+  grantsAboveActor,
   refusedModules,
   SUBJECT_RULES,
   subjectTypeOf
@@ -290,6 +292,38 @@ export async function adminRemovalRefusal(
 }
 
 /**
+ * Putting a person on a role (`to`) that holds more than its writer, past the
+ * role they had (`from`; null for someone new): a move, an invite or a new
+ * console operator gives them the role's access, so it is capped as a grant
+ * write is (`grantsAboveActor`).
+ */
+export async function roleAboveActorRefusal(
+  db: Kysely<KyselyDatabase> | KyselyTx,
+  {
+    companyId,
+    actor,
+    from,
+    to
+  }: { companyId: string; actor?: Actor; from: string | null; to: string }
+): Promise<ForbiddenError | null> {
+  if (!actor || actor.type === "system") return null;
+  const before = from
+    ? await readGrants(db, companyId, { employeeTypeId: from })
+    : [];
+  const after = await readGrants(db, companyId, { employeeTypeId: to });
+  return aboveActorError(
+    "This employee type has more access than you",
+    grantsAboveActor({
+      type: "role",
+      actor: actor.permissions,
+      companyId,
+      before,
+      after
+    })
+  );
+}
+
+/**
  * Refuses putting a person on, taking them off, or removing them while on the
  * company's Admin type unless `actor` is an Admin there or the system. An API
  * key never may.
@@ -353,8 +387,8 @@ type SharedReads = {
  * Write the grants of a role, a person or an API key in the company: the one
  * grant write. It checks the entitlement (`SUBJECT_RULES[…].feature`; an
  * `entitlement` error), that the subject is the company's, the modules the
- * subject may hold (`refusedModules`), and that a key gets no more than
- * `actor` holds (`keyGrantsAboveActor`; a `forbidden` error); clamps each
+ * subject may hold (`refusedModules`), and that no subject gets more than
+ * `actor` holds (`grantsAboveActor`; a `forbidden` error); clamps each
  * level to its page; writes in one transaction; clears the caches the change
  * reaches (the person's claims, every member of the role, the key's record);
  * and writes the audit event: `permission_changed` with the claim keys before
@@ -732,7 +766,7 @@ async function writeInTransaction(
     otherTypeRefusal(row, expectedType) ??
     staleVersionRefusal(before, row, { subject, expectedVersion }) ??
     unentitledSetRefusal(unentitledSet, change, before) ??
-    keyAboveActorRefusal({ type, change, actor, companyId, before });
+    aboveActorRefusal({ type, change, actor, companyId, before });
   if (refused) throw refused;
   if (!isNew) await subjectRow?.(tx);
 
@@ -916,6 +950,8 @@ async function moveEmployee(
     adminTypeId: admins.adminTypeId
   });
   if (adminRefusal) throw adminRefusal;
+  const above = await roleAboveActorRefusal(tx, { companyId, actor, from, to });
+  if (above) throw above;
   const lastAdmin = await lastAdminRefusal(tx, companyId, admins, {
     userId,
     from,

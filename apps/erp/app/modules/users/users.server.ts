@@ -22,6 +22,7 @@ import {
   adminRemovalRefusal,
   adminTypeChangeRefusal,
   deleteEmployeeType as removeEmployeeType,
+  roleAboveActorRefusal,
   subjectEntitlement
 } from "@carbon/ee/permissions.server";
 import { companyHasFeature } from "@carbon/ee/plan.server";
@@ -164,6 +165,13 @@ export const inviteEmployee = defineServiceFn({
       typeIds: [employeeType, existing?.employeeTypeId]
     });
     if (adminRefused) return adminRefused;
+    const above = await roleAboveActorRefusal(ctx.asSystem.pg, {
+      companyId,
+      actor: ctx.actor,
+      from: existing?.employeeTypeId ?? null,
+      to: employeeType
+    });
+    if (above) return above;
 
     // 22 CFR 120.62: the inviter attests the invitee is a U.S. person.
     if (CONTROLLED_ENVIRONMENT && !input.usPersonAttestation) {
@@ -1040,6 +1048,14 @@ export const addConsoleOperator = defineServiceFn({
     // employeeJob insert policies.
     const lacking = ctx.lacks(employeeAccountCreateGate);
     if (lacking) return lacking;
+    // The PIN comes back to the caller, who can then act as the operator.
+    const above = await roleAboveActorRefusal(ctx.asSystem.pg, {
+      companyId,
+      actor: ctx.actor,
+      from: null,
+      to: operatorType.data.id
+    });
+    if (above) return above;
 
     const created = await service.createConsoleOperator(ctx.asSystem.pg, {
       firstName,

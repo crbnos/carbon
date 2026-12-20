@@ -25,7 +25,8 @@ import {
   ForbiddenError
 } from "@carbon/errors";
 import {
-  keyGrantsAboveActor,
+  grantsAboveActor,
+  SUBJECT_RULES,
   overrideSubject,
   pageName
 } from "./permission-grants";
@@ -155,8 +156,8 @@ export function unentitledSetRefusal(
     : null;
 }
 
-/** A key write that would give the key more than its writer holds (`keyGrantsAboveActor`). */
-export function keyAboveActorRefusal({
+/** A grant write that would give the subject more than its writer holds (`grantsAboveActor`). */
+export function aboveActorRefusal({
   type,
   change,
   actor,
@@ -169,20 +170,31 @@ export function keyAboveActorRefusal({
   companyId: string;
   before: readonly StoredGrant[];
 }): ForbiddenError | null {
-  if (type !== "key" || !("set" in change) || !actor) return null;
+  if (!("set" in change) || !actor) return null;
   if (actor.type === "system") return null;
-  const above = keyGrantsAboveActor({
+  const above = grantsAboveActor({
+    type,
     actor: actor.permissions,
     companyId,
     before,
     after: change.set
   });
+  const noun = SUBJECT_RULES[type].noun;
+  return aboveActorError(
+    `${noun[0]!.toUpperCase()}${noun.slice(1)} cannot have more access than you`,
+    above
+  );
+}
+
+/** The refusal naming the pages a write would give above its writer, or null. */
+export function aboveActorError(
+  lead: string,
+  above: readonly string[]
+): ForbiddenError | null {
   if (!above.length) return null;
   const shown = above.slice(0, 5).map(pageName).join(", ");
   const more = above.length > 5 ? ` and ${above.length - 5} more` : "";
-  return new ForbiddenError({
-    message: `An API key cannot have more access than you: ${shown}${more}`
-  });
+  return new ForbiddenError({ message: `${lead}: ${shown}${more}` });
 }
 
 /** The pages that let a person manage users: losing Edit on one locks them out. */

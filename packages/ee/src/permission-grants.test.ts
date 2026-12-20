@@ -15,7 +15,7 @@ import {
   ACCESS_READER_GATE,
   accessSubject,
   bulkEditGrants,
-  keyGrantsAboveActor,
+  grantsAboveActor,
   pageName,
   refusedModules,
   rowLevel,
@@ -275,7 +275,7 @@ describe("accessSubject", () => {
   });
 });
 
-describe("keyGrantsAboveActor", () => {
+describe("grantsAboveActor", () => {
   const companyId = "co_1";
   const actor = (grants: Grant[], admin = false) =>
     claimsFor({ role: "employee", admin, grants }, companyId).permissions;
@@ -286,7 +286,8 @@ describe("keyGrantsAboveActor", () => {
 
   it("refuses a module grant on each page of the module the actor holds lower", () => {
     expect(
-      keyGrantsAboveActor({
+      grantsAboveActor({
+        type: "key",
         actor: actor([
           person("Users", null, "Edit"),
           person("Users", "users.groups", "View")
@@ -301,7 +302,8 @@ describe("keyGrantsAboveActor", () => {
   it("allows lowering, removing and keeping what the key already held", () => {
     const before = [g("Users", null, "Full"), g("Sales", null, "Edit")];
     expect(
-      keyGrantsAboveActor({
+      grantsAboveActor({
+        type: "key",
         actor: actor([person("Users", null, "View")]),
         companyId,
         before,
@@ -313,7 +315,8 @@ describe("keyGrantsAboveActor", () => {
       })
     ).toEqual([]);
     expect(
-      keyGrantsAboveActor({
+      grantsAboveActor({
+        type: "key",
         actor: actor([]),
         companyId,
         before,
