@@ -182447,7 +182447,7 @@ export default {
         },
         status: {
           default: "Open",
-          enum: ["Open", "Dismissed", "Cancelled"],
+          enum: ["Open", "Ordered", "Dismissed", "Cancelled"],
           format: 'public."purchaseRequisitionStatus"',
           type: "string"
         },

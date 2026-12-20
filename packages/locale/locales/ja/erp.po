@@ -2412,6 +2412,9 @@ msgstr "発注書のタグが変更される"
 msgid "A purchase order's type changes"
 msgstr "発注書の種類が変更される"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "品質上の問題―記録された特別採用または不具合で、調査およびアクションタスクの設定可能なワークフローを備えています。"
 
@@ -20241,6 +20244,9 @@ msgstr "所要日目標"
 msgid "Needed {0}"
 msgstr "{0}が必要"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "必要日"
 
@@ -25729,6 +25735,9 @@ msgstr "発注書の強制削除"
 msgid "Purchase Order ID"
 msgstr "発注書ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "発注書明細"
 
@@ -25779,6 +25788,9 @@ msgstr "購入数量"
 
 msgid "Purchase receipts"
 msgstr "購入入荷"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "購買返品"

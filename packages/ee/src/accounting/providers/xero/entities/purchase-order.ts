@@ -5,6 +5,7 @@
 import type { KyselyTx } from "@carbon/database/client";
 import { purchaseOrderStatus } from "@carbon/database/lifecycle";
 import { distributeRoundingResidual } from "@carbon/database/precision";
+import { reopenOrderedPurchaseRequisitions } from "@carbon/database/purchase-requisition";
 import { createMappingService } from "../../../core/external-mapping";
 import {
   type Accounting,
@@ -684,7 +685,14 @@ export class PurchaseOrderSyncer extends BaseEntitySyncer<
     purchaseOrderId: string,
     lines: Accounting.PurchaseOrderLine[]
   ): Promise<void> {
-    // Delete existing lines
+    // The lines are replaced, so a requisition ordered onto one is back in the
+    // buyer queue: the new lines carry no link to it.
+    await reopenOrderedPurchaseRequisitions(tx, {
+      companyId: this.companyId,
+      userId: null,
+      at: new Date().toISOString(),
+      purchaseOrderIds: [purchaseOrderId]
+    });
     await tx
       .deleteFrom("purchaseOrderLine")
       .where("purchaseOrderId", "=", purchaseOrderId)

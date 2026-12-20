@@ -2412,6 +2412,9 @@ msgstr "Tagi zamówienia zakupu zmieniają się"
 msgid "A purchase order's type changes"
 msgstr "Typ zamówienia zakupu zmienia się"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Wydanie jakości — zalogowane odstępstwo lub wada z konfigurowalnym przepływem pracy analizy przyczyn i zadań działań."
 
@@ -20241,6 +20244,9 @@ msgstr "Termin zapotrzebowania"
 msgid "Needed {0}"
 msgstr "Potrzebne {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Potrzebne do"
 
@@ -25729,6 +25735,9 @@ msgstr "Wymuszenie usunięcia zamówienia zakupu"
 msgid "Purchase Order ID"
 msgstr "Numer zamówienia zakupu"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "Linia Zamówienia Zakupu"
 
@@ -25779,6 +25788,9 @@ msgstr "Ilość zakupu"
 
 msgid "Purchase receipts"
 msgstr "Przyjęcia od dostawców"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Zwrot zakupu"

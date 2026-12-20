@@ -2412,6 +2412,9 @@ msgstr "A purchase order's tags changes"
 msgid "A purchase order's type changes"
 msgstr "A purchase order's type changes"
 
+msgid "A purchase requisition is ordered"
+msgstr "A purchase requisition is ordered"
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 
@@ -20241,6 +20244,9 @@ msgstr "Need-by target"
 msgid "Needed {0}"
 msgstr "Needed {0}"
 
+msgid "Needed by"
+msgstr "Needed by"
+
 msgid "Needed By"
 msgstr "Needed By"
 
@@ -25729,6 +25735,9 @@ msgstr "Purchase Order Force Delete"
 msgid "Purchase Order ID"
 msgstr "Purchase Order ID"
 
+msgid "Purchase order line"
+msgstr "Purchase order line"
+
 msgid "Purchase Order Line"
 msgstr "Purchase Order Line"
 
@@ -25779,6 +25788,9 @@ msgstr "Purchase Qty"
 
 msgid "Purchase receipts"
 msgstr "Purchase receipts"
+
+msgid "Purchase requisition"
+msgstr "Purchase requisition"
 
 msgid "Purchase Return"
 msgstr "Purchase Return"

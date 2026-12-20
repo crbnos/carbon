@@ -1224,7 +1224,7 @@
     {"name":"purchasing_modifyLease","classification":"WRITE","schema":"b20798c327c0","response":"9fb51372ff53","permission":"purchasing.leases:create+update+view","paginates":false},
     {"name":"purchasing_movePurchaseOrderLines","classification":"WRITE","schema":"39ac1a652eef","response":"82492cf2b419","permission":"purchasing.purchaseOrders:create+update+view","paginates":false},
     {"name":"purchasing_orderPlannedPurchases","classification":"WRITE","schema":"1de041e0ea77","response":"715dcd9866b9","permission":"purchasing.purchaseOrders:create+view","paginates":false},
-    {"name":"purchasing_orderPurchaseRequisitions","classification":"WRITE","schema":"0eb0c2be01ed","response":"ce43c705f050","permission":"purchasing.purchaseOrders:create+view","paginates":false},
+    {"name":"purchasing_orderPurchaseRequisitions","classification":"WRITE","schema":"0eb0c2be01ed","response":"4d1be5a06ab0","permission":"purchasing.purchaseOrders:create+view","paginates":false},
     {"name":"purchasing_overrideLeaseLineClassification","classification":"WRITE","schema":"0fd57b2fd3ce","response":"b75a6f5aff44","permission":"accounting.leases:create+update+view","paginates":false},
     {"name":"purchasing_purchaseLeaseLine","classification":"WRITE","schema":"66c7f49b4877","response":"bb4487ea3e25","permission":"purchasing.leases:create+update+view","paginates":false},
     {"name":"purchasing_removeLeaseLineClassificationOverride","classification":"WRITE","schema":"5339a0f61baa","response":"58ef28d4f5cf","permission":"accounting.leases:create+update+view","paginates":false},

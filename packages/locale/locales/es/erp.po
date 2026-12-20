@@ -2412,6 +2412,9 @@ msgstr "Las etiquetas de una orden de compra cambian"
 msgid "A purchase order's type changes"
 msgstr "El tipo de una orden de compra cambia"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Un problema de calidad — un permiso de desviación registrado o un defecto con un flujo de trabajo configurable de investigación y tareas de acción."
 
@@ -20241,6 +20244,9 @@ msgstr "Necesario para"
 msgid "Needed {0}"
 msgstr "Necesario {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Necesario el"
 
@@ -25729,6 +25735,9 @@ msgstr "Eliminación forzada de orden de compra"
 msgid "Purchase Order ID"
 msgstr "ID de Orden de Compra"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "Línea de Orden de Compra"
 
@@ -25779,6 +25788,9 @@ msgstr "Cantidad de Compra"
 
 msgid "Purchase receipts"
 msgstr "Recepciones de compra"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Devolución de compra"

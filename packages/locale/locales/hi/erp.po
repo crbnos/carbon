@@ -2412,6 +2412,9 @@ msgstr "किसी क्रय आदेश के टैग में पर
 msgid "A purchase order's type changes"
 msgstr "किसी क्रय आदेश के प्रकार में परिवर्तन"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "एक गुणवत्ता समस्या — एक लॉग किया गया विचलन अनुमति या दोष जांच और कार्य कार्य की एक कॉन्फ़िगरेबल वर्कफ़्लो के साथ।"
 
@@ -20241,6 +20244,9 @@ msgstr "आवश्यकता-द्वारा लक्ष्य"
 msgid "Needed {0}"
 msgstr "आवश्यक {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "आवश्यक तिथि"
 
@@ -25729,6 +25735,9 @@ msgstr "क्रय आदेश ज़बरन हटाएँ"
 msgid "Purchase Order ID"
 msgstr "क्रय आदेश ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "क्रय आदेश पंक्ति"
 
@@ -25779,6 +25788,9 @@ msgstr "खरीद मात्रा"
 
 msgid "Purchase receipts"
 msgstr "क्रय प्राप्ति"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "क्रय रिटर्न"

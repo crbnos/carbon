@@ -34,6 +34,7 @@ import {
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
+import { reopenOrderedPurchaseRequisitions } from "@carbon/database/purchase-requisition";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -57,6 +58,7 @@ import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
@@ -2538,10 +2540,13 @@ export const deletePurchaseOrders = defineServiceFn({
       (order) => order.status!
     );
     // One transaction: a delete that fails (an invoice line still names the
-    // order) must leave its approval requests pending.
+    // order) must leave its approval requests pending. The orders still in the
+    // status they were checked in are locked first, so requisitions are
+    // reopened only for orders that go.
     const removed = await ctx.transaction(async (tx) => {
-      const rows = await tx.asSystem.pg
-        .deleteFrom("purchaseOrder")
+      const locked = await tx.asSystem.pg
+        .selectFrom("purchaseOrder")
+        .select("id")
         .where("companyId", "=", companyId)
         .where((eb) =>
           eb.or(
@@ -2557,6 +2562,21 @@ export const deletePurchaseOrders = defineServiceFn({
             )
           )
         )
+        .orderBy("id")
+        .forUpdate()
+        .execute();
+      if (locked.length === 0) return [];
+      const purchaseOrderIds = locked.map((order) => order.id);
+      await reopenOrderedPurchaseRequisitions(tx.asSystem.pg, {
+        companyId,
+        userId,
+        at: datetime.timestamp(),
+        purchaseOrderIds
+      });
+      const rows = await tx.asSystem.pg
+        .deleteFrom("purchaseOrder")
+        .where("companyId", "=", companyId)
+        .where("id", "in", purchaseOrderIds)
         .returning(["id", "status"])
         .execute();
       await service.cancelPendingApprovals(tx.asSystem.pg, {
@@ -3114,6 +3134,12 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
         await service.cancelPendingApprovals(db, {
           companyId,
           userId,
+          purchaseOrderIds: [request.purchaseOrderId]
+        });
+        await reopenOrderedPurchaseRequisitions(db, {
+          companyId,
+          userId,
+          at: now,
           purchaseOrderIds: [request.purchaseOrderId]
         });
         await db
@@ -5580,14 +5606,7 @@ export const deletePurchaseOrderLine = defineServiceFn({
     return service.amendPurchaseOrder(
       ctx,
       line.data.purchaseOrderId,
-      async () =>
-        unwrap(
-          ctx,
-          await service.deletePurchaseOrderLine(
-            ctx.asCaller.supabase,
-            input.purchaseOrderLineId
-          )
-        ),
+      () => service.deletePurchaseOrderLine(ctx, input.purchaseOrderLineId),
       { line: { ...line.data, purchaseQuantity: null }, restatesStatus: true }
     );
   }
@@ -10527,6 +10546,22 @@ export const orderPurchaseRequisitions = defineServiceFn({
         cause: settled.error
       });
     }
+    // Keyed by the PO line, so a resend dedupes and a reorder after the line
+    // was deleted is a new moment.
+    await Promise.all(
+      ordered.map((row) =>
+        raiseMoment("purchasing.requisitionOrdered", {
+          outputs: {
+            purchaseRequisition: { id: row.requisitionId },
+            purchaseOrder: { id: row.purchaseOrderId },
+            orderedBy: { id: userId }
+          },
+          companyId,
+          actorId: userId,
+          momentId: `requisition-ordered:${row.purchaseOrderLineId}`
+        })
+      )
+    );
 
     const handled = new Set([
       ...ordered.map((row) => row.requisitionId),

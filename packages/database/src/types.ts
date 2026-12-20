@@ -119221,7 +119221,7 @@ export type Database = {
       purchasePriceUpdateTiming:
         | "Purchase Invoice Post"
         | "Purchase Order Finalize";
-      purchaseRequisitionStatus: "Open" | "Dismissed" | "Cancelled";
+      purchaseRequisitionStatus: "Open" | "Ordered" | "Dismissed" | "Cancelled";
       purchaseReturnOrderStatus:
         | "Draft"
         | "To Ship"

@@ -590,6 +590,15 @@ export const WORKFLOW_EVENTS: Record<string, BuiltEvent> = {
     permission: "purchasing.purchaseOrders",
     match: { table: "purchaseOrder", operation: "UPDATE", field: "tags" }
   },
+  "purchasing.requisitionOrdered": {
+    outputs: {
+      purchaseRequisition: { kind: "entity", of: "purchaseRequisition" },
+      purchaseOrder: { kind: "entity", of: "purchaseOrder" },
+      orderedBy: { kind: "entity", of: "user" }
+    },
+    permission: "purchasing.purchaseOrders",
+    match: { moment: "purchasing.requisitionOrdered" }
+  },
   "quote.assignee.changed": {
     outputs: {
       record: { kind: "entity", of: "quote" },
@@ -1347,6 +1356,22 @@ export const WORKFLOW_ENTITIES: Record<string, Record<string, ValueType>> = {
     jobReadableId: { kind: "primitive", of: "string" },
     createdFromPlanning: { kind: "primitive", of: "boolean" }
   },
+  purchaseRequisition: {
+    id: { kind: "primitive", of: "string" },
+    locationId: { kind: "primitive", of: "string" },
+    itemId: { kind: "entity", of: "item" },
+    quantity: { kind: "primitive", of: "number" },
+    neededBy: { kind: "primitive", of: "date" },
+    jobId: { kind: "entity", of: "job" },
+    note: { kind: "primitive", of: "string" },
+    supplierId: { kind: "entity", of: "supplier" },
+    status: { kind: "primitive", of: "string" },
+    purchaseOrderLineId: { kind: "primitive", of: "string" },
+    dismissedReason: { kind: "primitive", of: "string" },
+    createdBy: { kind: "entity", of: "user" },
+    createdAt: { kind: "primitive", of: "date" },
+    materialRequestId: { kind: "primitive", of: "string" }
+  },
   quote: {
     id: { kind: "primitive", of: "string" },
     quoteId: { kind: "primitive", of: "string" },
@@ -1570,6 +1595,7 @@ export const WORKFLOW_ENTITY_PAGES: Record<string, EventPermission> = {
   nonConformanceType: "quality.issueTypes",
   purchaseInvoice: "invoicing.purchaseInvoices",
   purchaseOrder: "purchasing.purchaseOrders",
+  purchaseRequisition: "purchasing.purchaseOrders",
   quote: "sales.quotes",
   receipt: "inventory.receipts",
   salesInvoice: "invoicing.salesInvoices",
@@ -1705,6 +1731,9 @@ export const WORKFLOW_ENTITY_ENUMS: Record<
       "Needs Approval"
     ],
     purchaseOrderType: ["Purchase", "Return", "Outside Processing"]
+  },
+  purchaseRequisition: {
+    status: ["Open", "Ordered", "Dismissed", "Cancelled"]
   },
   quote: {
     status: [

@@ -3,12 +3,15 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import type { KyselyDatabase } from "@carbon/database/client";
+import { purchaseRequisitionStatus } from "@carbon/database/lifecycle";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 
 // `purchaseRequisition` is written only by the server (its policy is
 // service-only), so these take the system's database handle and scope every
 // statement to the company themselves.
+
+const LIVE = purchaseRequisitionStatus.sets.live;
 
 /** Is a live requisition (to order, or on order) already out for the request? */
 export async function hasOpenPurchaseRequisition(
@@ -20,7 +23,7 @@ export async function hasOpenPurchaseRequisition(
     .select("id")
     .where("materialRequestId", "=", args.materialRequestId)
     .where("companyId", "=", args.companyId)
-    .where("status", "=", "Open")
+    .where("status", "in", LIVE)
     .executeTakeFirst();
   return !!open;
 }
@@ -103,7 +106,7 @@ export async function requestPurchaseForMaterialRequest(
       oc
         .columns(["materialRequestId", "companyId"])
         .where("materialRequestId", "is not", null)
-        .where("status", "=", "Open")
+        .where("status", "in", LIVE)
         .doNothing()
     )
     .returning("id")
@@ -118,7 +121,7 @@ export async function requestPurchaseForMaterialRequest(
       join
         .onRef("pr.materialRequestId", "=", "mr.id")
         .onRef("pr.companyId", "=", "mr.companyId")
-        .on("pr.status", "=", "Open")
+        .on("pr.status", "in", LIVE)
     )
     .select(["mr.status", "mr.itemId", "pr.id as purchaseRequisitionId"])
     .where("mr.id", "=", materialRequestId)

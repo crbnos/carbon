@@ -67,6 +67,17 @@ export const WORKFLOW_MOMENTS = {
     table: "shipment",
     outputs: { shipment: t.entity("shipment"), postedBy: t.entity("user") }
   },
+  // Raised by `orderPurchaseRequisitions` for each requisition it puts on a PO
+  // line; the requisition's `createdBy` is who asked for it.
+  "purchasing.requisitionOrdered": {
+    label: "A purchase requisition is ordered",
+    table: "purchaseRequisition",
+    outputs: {
+      purchaseRequisition: t.entity("purchaseRequisition"),
+      purchaseOrder: t.entity("purchaseOrder"),
+      orderedBy: t.entity("user")
+    }
+  },
   "invoicing.salesInvoicePosted": {
     label: "A sales invoice is posted",
     table: "salesInvoice",

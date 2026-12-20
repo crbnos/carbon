@@ -5,11 +5,17 @@
 // Purchase requisitions: anyone asks purchasing for a quantity of a part; a buyer
 // orders it from the queue onto a Draft PO line for the chosen supplier.
 
+import {
+  hasOpenPurchaseRequisition,
+  requestPurchaseForMaterialRequest
+} from "@mes/services/purchase-requisition.server";
 import { type Company, unwrap, USER, seedBatch } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";
 import {
   cancelPurchaseRequisition,
   createPurchaseRequisition,
+  deletePurchaseOrderLine,
+  deletePurchaseOrders,
   dismissPurchaseRequisitions,
   getMyPurchaseRequisitions,
   getPurchaseRequisition,
@@ -303,7 +309,8 @@ test("two buyers ordering the same requisition at once make one line", async ({
 
 test("deleting the PO line puts the requisition back in the queue", async ({
   as,
-  company
+  company,
+  connect
 }) => {
   await boughtPart(company);
   const { id } = unwrap(
@@ -312,16 +319,96 @@ test("deleting the PO line puts the requisition back in the queue", async ({
   unwrap(await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] }));
   const [line] = await purchaseOrderLines(company);
 
-  await company.db
-    .deleteFrom("purchaseOrderLine")
-    .where("id", "=", line!.id)
-    .execute();
+  // A delete that leaves the requisition Ordered is refused.
+  await expect(
+    company.db
+      .deleteFrom("purchaseOrderLine")
+      .where("id", "=", line!.id)
+      .execute()
+  ).rejects.toThrow(/still used by a "purchaseRequisition"/);
+
+  // An edit of a purchase order holds one connection for its lock.
+  const pg = await connect({ maxConnections: 2 });
+  unwrap(
+    await deletePurchaseOrderLine(as.employee(BUYER, { pg }), {
+      purchaseOrderLineId: line!.id
+    })
+  );
 
   expect(
     unwrap(await getPurchaseRequisitions(as.employee(BUYER), {})).map(
       (r) => r.id
     )
   ).toEqual([id]);
+  expect(
+    unwrap(await getPurchaseRequisition(as.employee(SUPERVISOR), { id }))
+  ).toMatchObject({ status: "Open", purchaseOrderId: null });
+});
+
+test("deleting the PO puts its requisitions back in the queue", async ({
+  as,
+  company
+}) => {
+  await boughtPart(company);
+  const { id } = unwrap(
+    await createPurchaseRequisition(as.employee(SUPERVISOR), ask(company, 20))
+  );
+  const placed = unwrap(
+    await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] })
+  );
+
+  unwrap(
+    await deletePurchaseOrders(as.employee(BUYER), {
+      purchaseOrderIds: [placed.purchaseOrders[0]!.id]
+    })
+  );
+
+  expect(await purchaseOrderLines(company)).toEqual([]);
+  expect(
+    unwrap(await getPurchaseRequisition(as.employee(SUPERVISOR), { id }))
+  ).toMatchObject({ status: "Open", purchaseOrderId: null });
+});
+
+test("a material request's requisition, once ordered, is still its one live requisition", async ({
+  as,
+  company
+}) => {
+  await boughtPart(company);
+  const materialRequestId = `${company.prefix}-mr`;
+  await seedBatch(company, (trx) =>
+    trx
+      .insertInto("materialRequest")
+      .values({
+        id: materialRequestId,
+        companyId: company.companyId,
+        locationId: company.locationId,
+        itemId: company.partId,
+        quantity: 20,
+        createdBy: USER
+      })
+      .execute()
+  );
+  const args = {
+    companyId: company.companyId,
+    userId: USER,
+    materialRequestId
+  };
+  const first = await requestPurchaseForMaterialRequest(company.db, args);
+  expect(first).toMatchObject({ ok: true, created: true });
+  const id = (first as { id: string }).id;
+  unwrap(await orderPurchaseRequisitions(as.employee(BUYER), { ids: [id] }));
+
+  expect(await requestPurchaseForMaterialRequest(company.db, args)).toEqual({
+    ok: true,
+    id,
+    created: false
+  });
+  expect(
+    await hasOpenPurchaseRequisition(company.db, {
+      companyId: company.companyId,
+      materialRequestId
+    })
+  ).toBe(true);
 });
 
 test("a requisition with no supplier is refused, and ordering it later works once one is chosen", async ({

@@ -2412,6 +2412,9 @@ msgstr "발주서의 태그가 변경됩니다."
 msgid "A purchase order's type changes"
 msgstr "발주서의 유형이 변경됩니다."
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "품질 불량으로 기록된 특채 또는 결함이며 조사 및 작업의 구성 가능한 워크플로를 갖습니다."
 
@@ -20241,6 +20244,9 @@ msgstr "소요 일자"
 msgid "Needed {0}"
 msgstr "필요한 {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "필요일"
 
@@ -25729,6 +25735,9 @@ msgstr "발주서 강제 삭제"
 msgid "Purchase Order ID"
 msgstr "발주서 ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "발주서 라인"
 
@@ -25779,6 +25788,9 @@ msgstr "구매 수량"
 
 msgid "Purchase receipts"
 msgstr "구매 입고"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "구매 반품"

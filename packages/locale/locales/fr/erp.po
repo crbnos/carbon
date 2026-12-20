@@ -2412,6 +2412,9 @@ msgstr "Les étiquettes d'un bon de commande changent"
 msgid "A purchase order's type changes"
 msgstr "Le type d'un bon de commande change"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Un problème de qualité — une dérogation ou un défaut signalé avec un workflow configurable d'investigation et de tâches d'action."
 
@@ -20241,6 +20244,9 @@ msgstr "Date de besoin"
 msgid "Needed {0}"
 msgstr "Nécessaire {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Date de besoin"
 
@@ -25729,6 +25735,9 @@ msgstr "Suppression forcée du bon de commande"
 msgid "Purchase Order ID"
 msgstr "Numéro de bon de commande"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "Ligne de bon de commande"
 
@@ -25779,6 +25788,9 @@ msgstr "Quantité d'achat"
 
 msgid "Purchase receipts"
 msgstr "Réceptions d'achats"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Retour d'achat"

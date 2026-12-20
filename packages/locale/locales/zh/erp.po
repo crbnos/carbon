@@ -2412,6 +2412,9 @@ msgstr "采购订单的标签已变更"
 msgid "A purchase order's type changes"
 msgstr "采购订单的类型已变更"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "一个质量问题——一条记录的偏差许可或缺陷，具有可配置的调查和行动任务工作流。"
 
@@ -20241,6 +20244,9 @@ msgstr "需要日期"
 msgid "Needed {0}"
 msgstr "需要{0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "需求日期"
 
@@ -25729,6 +25735,9 @@ msgstr "采购订单强制删除"
 msgid "Purchase Order ID"
 msgstr "采购订单ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "采购订单行"
 
@@ -25779,6 +25788,9 @@ msgstr "采购数量"
 
 msgid "Purchase receipts"
 msgstr "采购收货"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "采购退货"

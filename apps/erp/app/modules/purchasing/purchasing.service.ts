@@ -11,6 +11,7 @@ import {
   isServiceError,
   NotFoundRefusal,
   RuleRefusal,
+  refusal,
   type ServiceError,
   ValidationRefusal,
   withFailureMessage
@@ -65,6 +66,7 @@ import {
   EPSILON,
   round
 } from "@carbon/database/precision";
+import { reopenOrderedPurchaseRequisitions } from "@carbon/database/purchase-requisition";
 import { withInspectionRelease } from "@carbon/database/quality";
 import {
   gte,
@@ -413,19 +415,35 @@ async function clearPlanningOrigin(
   return { error: cleared.error };
 }
 
+/** Deletes a PO line, reopening the requisition ordered onto it in the same transaction. */
 export async function deletePurchaseOrderLine(
-  client: SupabaseClient<Database>,
+  ctx: ServiceContext,
   purchaseOrderLineId: string
-) {
-  const cleared = await clearPlanningOrigin(client, { purchaseOrderLineId });
-  if (cleared.error) return { data: null, error: cleared.error };
-  return requireAffected(
-    client
-      .from("purchaseOrderLine")
-      .delete()
-      .eq("id", purchaseOrderLineId)
-      .select("id")
-  );
+): Promise<{ id: string }[] | ServiceError> {
+  const cleared = await clearPlanningOrigin(ctx.asCaller.supabase, {
+    purchaseOrderLineId
+  });
+  if (cleared.error) return refusal(cleared.error);
+  const companyId = ctx.company.id;
+  const deleted = await ctx.transaction(async (tx) => {
+    await reopenOrderedPurchaseRequisitions(tx.asSystem.pg, {
+      companyId,
+      userId: ctx.auditUserId,
+      at: datetime.timestamp(),
+      purchaseOrderLineIds: [purchaseOrderLineId]
+    });
+    return tx.asSystem.pg
+      .deleteFrom("purchaseOrderLine")
+      .where("id", "=", purchaseOrderLineId)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .executeTakeFirst();
+  });
+  if (deleted.isErr()) return deleted.error;
+  if (!deleted.value) {
+    return new NotFoundRefusal({ message: "Purchase order line not found" });
+  }
+  return [deleted.value];
 }
 
 /**
@@ -2465,6 +2483,12 @@ export async function restorePurchaseOrderVersion(
 
     const stamp = { updatedBy: userId, updatedAt: datetime.timestamp() };
     if (plan.deleteIds.length > 0) {
+      await reopenOrderedPurchaseRequisitions(trx, {
+        companyId,
+        userId,
+        at: stamp.updatedAt,
+        purchaseOrderLineIds: plan.deleteIds
+      });
       await trx
         .deleteFrom("purchaseOrderLine")
         .where("id", "in", plan.deleteIds)
@@ -5095,8 +5119,11 @@ export async function applyPurchasingPlanningActions(
     //     claim to keep and nothing to un-claim.
     const cancels = held.filter((a) => a.type === "Cancel");
     if (cancels.length > 0) {
-      const deleted = await trx
-        .deleteFrom("purchaseOrderLine")
+      // Locked, then reopened and deleted by id: a requisition is reopened
+      // only for a line that is really deleted.
+      const deletable = await trx
+        .selectFrom("purchaseOrderLine")
+        .select("id")
         .where(
           "id",
           "in",
@@ -5126,9 +5153,24 @@ export async function applyPurchasingPlanningActions(
             )
           )
         )
-        .returning("id")
+        .orderBy("id")
+        .forUpdate()
         .execute();
-      for (const row of deleted) changedLines.add(row.id);
+      const deletedIds = deletable.map((row) => row.id);
+      if (deletedIds.length > 0) {
+        await reopenOrderedPurchaseRequisitions(trx, {
+          companyId,
+          userId,
+          at: datetime.timestamp(),
+          purchaseOrderLineIds: deletedIds
+        });
+        await trx
+          .deleteFrom("purchaseOrderLine")
+          .where("id", "in", deletedIds)
+          .where("companyId", "=", companyId)
+          .execute();
+      }
+      for (const id of deletedIds) changedLines.add(id);
     }
 
     // 3. settle: applied, or refused and un-claimed
@@ -15162,8 +15204,9 @@ export async function createLeaseInvoices(
 }
 
 // ── Purchase requisitions ───────────────────────────────────────────────────
-// A requisition is ordered while it points at a PO line: deleting the line
-// nulls the pointer (ON DELETE SET NULL) and the requisition is back in the queue.
+// A requisition is Ordered exactly while it points at a PO line. Deleting the
+// line reopens it first (`reopenOrderedPurchaseRequisitions`), so it is back in
+// the queue.
 
 /** The PO statuses whose unreceived lines count as already on order. */
 const ON_ORDER_STATUSES = [
@@ -15271,10 +15314,8 @@ export async function insertPurchaseRequisition(
   return existing ?? null;
 }
 
-/** Where a requisition is: Ordered while it points at a PO line, else its status. */
 export type PurchaseRequisitionState =
-  | Database["public"]["Enums"]["purchaseRequisitionStatus"]
-  | "Ordered";
+  Database["public"]["Enums"]["purchaseRequisitionStatus"];
 
 /** A purchase requisition, as every read returns it. */
 export type PurchaseRequisition = {
@@ -15337,7 +15378,6 @@ function selectPurchaseRequisitions(
       "pr.supplierId",
       "s.name as supplierName",
       "pr.status",
-      "pr.purchaseOrderLineId",
       "pr.dismissedReason",
       "po.id as purchaseOrderId",
       "po.purchaseOrderId as purchaseOrderReadableId",
@@ -15348,20 +15388,6 @@ function selectPurchaseRequisitions(
     .where("pr.companyId", "=", companyId);
 }
 
-function toPurchaseRequisition<
-  T extends Omit<PurchaseRequisition, "status"> & {
-    status: Database["public"]["Enums"]["purchaseRequisitionStatus"];
-    purchaseOrderLineId: string | null;
-  }
->({ purchaseOrderLineId, ...row }: T) {
-  return {
-    ...row,
-    status: (purchaseOrderLineId
-      ? "Ordered"
-      : row.status) as PurchaseRequisitionState
-  };
-}
-
 /** One requisition of the company, or undefined. */
 export async function getPurchaseRequisition(
   db: Kysely<KyselyDatabase>,
@@ -15370,7 +15396,7 @@ export async function getPurchaseRequisition(
   const row = await selectPurchaseRequisitions(db, args.companyId)
     .where("pr.id", "=", args.id)
     .executeTakeFirst();
-  return row && toPurchaseRequisition(row);
+  return row;
 }
 
 /** One user's requisitions, newest first. */
@@ -15383,7 +15409,7 @@ export async function getMyPurchaseRequisitions(
     .orderBy("pr.createdAt", "desc")
     .limit(args.limit)
     .execute();
-  return rows.map(toPurchaseRequisition);
+  return rows;
 }
 
 export type PurchaseRequisitionSupplierOption = {
@@ -15519,7 +15545,6 @@ export async function getPurchaseRequisitionQueue(
       ).as("draftPurchaseOrder")
     ])
     .where("pr.status", "=", "Open")
-    .where("pr.purchaseOrderLineId", "is", null)
     .$if(!!locationId, (qb) => qb.where("pr.locationId", "=", locationId!))
     .$if(!!after, (qb) =>
       qb.where((eb) =>
@@ -15534,12 +15559,10 @@ export async function getPurchaseRequisitionQueue(
     .orderBy("pr.id")
     .limit(args.limit)
     .execute();
-  return rows.map(
-    (row) => toPurchaseRequisition(row) as PurchaseRequisitionQueueRow
-  );
+  return rows as PurchaseRequisitionQueueRow[];
 }
 
-/** Points open, unordered requisitions at a supplier of the company; the ids changed. */
+/** Points open requisitions at a supplier of the company; the ids changed. */
 export async function setPurchaseRequisitionSupplier(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; userId: string; ids: string[]; supplierId: string }
@@ -15554,7 +15577,6 @@ export async function setPurchaseRequisitionSupplier(
     .where("id", "in", args.ids)
     .where("companyId", "=", args.companyId)
     .where("status", "=", "Open")
-    .where("purchaseOrderLineId", "is", null)
     .where(({ exists, selectFrom }) =>
       exists(
         selectFrom("supplier")
@@ -15596,14 +15618,13 @@ export async function updatePurchaseRequisition(
     .where("companyId", "=", args.companyId)
     .where("createdBy", "=", args.userId)
     .where("status", "=", "Open")
-    .where("purchaseOrderLineId", "is", null)
     .returning("id")
     .executeTakeFirst();
   return row !== undefined;
 }
 
 /**
- * Moves open, unordered requisitions to Dismissed or Cancelled; the ids changed.
+ * Moves open requisitions to Dismissed or Cancelled; the ids changed.
  * `createdBy` limits it to one requester's own (a cancel).
  */
 export async function closePurchaseRequisitions(
@@ -15628,8 +15649,7 @@ export async function closePurchaseRequisitions(
     })
     .where("id", "in", args.ids)
     .where("companyId", "=", args.companyId)
-    .where("status", "in", purchaseRequisitionStatus.from(args.status))
-    .where("purchaseOrderLineId", "is", null);
+    .where("status", "in", purchaseRequisitionStatus.from(args.status));
   if (args.createdBy) query = query.where("createdBy", "=", args.createdBy);
   const rows = await query.returning("id").execute();
   return rows.map((row) => row.id);
@@ -15668,7 +15688,7 @@ export type PurchaseRequisitionToOrder = {
     | null;
 };
 
-/** The open, unordered requisitions among `ids`, with what their PO lines are priced from. */
+/** The open requisitions among `ids`, with what their PO lines are priced from. */
 export async function getPurchaseRequisitionsToOrder(
   db: Kysely<KyselyDatabase>,
   args: { companyId: string; ids: string[] }
@@ -15750,7 +15770,6 @@ export async function getPurchaseRequisitionsToOrder(
     .where("pr.companyId", "=", args.companyId)
     .where("pr.id", "in", args.ids)
     .where("pr.status", "=", "Open")
-    .where("pr.purchaseOrderLineId", "is", null)
     .orderBy("pr.neededBy")
     .orderBy("pr.id")
     .execute();
@@ -15868,14 +15887,20 @@ export type PurchaseRequisitionLine = {
  * Orders requisitions onto Draft POs; call it in a transaction. The target POs
  * are locked in id order (two buyers adding to one PO wait, never deadlock)
  * and must still be Draft. Then the requisitions are locked, also in id order,
- * and each one still open, unordered and for the supplier it was priced for
- * gets its PO line. One someone else ordered, dismissed or re-pointed
- * meanwhile is skipped. Returns the requisitions ordered, with their PO.
+ * and each one still Open and for the supplier it was priced for is Ordered
+ * onto its PO line. One someone else ordered, dismissed or re-pointed
+ * meanwhile is skipped. Returns the requisitions ordered, with their PO line.
  */
 export async function orderPurchaseRequisitionLines(
   tx: Kysely<KyselyDatabase>,
   args: { companyId: string; userId: string; lines: PurchaseRequisitionLine[] }
-): Promise<{ requisitionId: string; purchaseOrderId: string }[]> {
+): Promise<
+  {
+    requisitionId: string;
+    purchaseOrderId: string;
+    purchaseOrderLineId: string;
+  }[]
+> {
   const { companyId, userId } = args;
   if (args.lines.length === 0) return [];
   const drafts = await tx
@@ -15899,7 +15924,6 @@ export async function orderPurchaseRequisitionLines(
     )
     .where("companyId", "=", companyId)
     .where("status", "=", "Open")
-    .where("purchaseOrderLineId", "is", null)
     .orderBy("id")
     .forUpdate()
     .execute();
@@ -15993,6 +16017,7 @@ export async function orderPurchaseRequisitionLines(
         lineOf = lineOf.when("id", "=", row.requisitionId).then(row.lineId);
       }
       return {
+        status: "Ordered" as const,
         purchaseOrderLineId: lineOf.end(),
         updatedBy: userId,
         updatedAt: datetime.timestamp()
@@ -16007,7 +16032,8 @@ export async function orderPurchaseRequisitionLines(
     .execute();
   return ordered.map((row) => ({
     requisitionId: row.requisitionId,
-    purchaseOrderId: row.line.purchaseOrderId
+    purchaseOrderId: row.line.purchaseOrderId,
+    purchaseOrderLineId: row.lineId
   }));
 }
 
