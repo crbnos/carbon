@@ -19,6 +19,6 @@ export async function action({ request }: ActionFunctionArgs) {
   return unconsumeFromUnit(
     { companyId, userId, client },
     await request.json(),
-    { client: getCarbonServiceRole(), post: erpPosting }
+    { serviceRole: getCarbonServiceRole(), post: erpPosting }
   );
 }

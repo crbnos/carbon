@@ -39,7 +39,7 @@ export async function action({ request }: ActionFunctionArgs) {
   if (validation.error) return validationError(validation.error);
 
   return issueScannedItem({ companyId, userId, client }, validation.data, {
-    client: getCarbonServiceRole(),
+    serviceRole: getCarbonServiceRole(),
     post: erpPosting
   });
 }

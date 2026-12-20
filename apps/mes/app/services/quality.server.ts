@@ -483,6 +483,19 @@ export async function getInspectionOutcomeState(
   };
 }
 
+/** The `issue` type that completes units at the inspected operation. */
+export function completionIssueType(
+  state: Pick<
+    InspectionOutcomeState,
+    "requiresSerialTracking" | "requiresBatchTracking" | "batchTrackedEntityId"
+  >
+) {
+  if (state.requiresSerialTracking) return "jobOperationSerialComplete";
+  return state.requiresBatchTracking && state.batchTrackedEntityId
+    ? "jobOperationBatchComplete"
+    : "jobOperation";
+}
+
 /**
  * One `issue` serial-complete per unit (quantity 1), carrying the provenance
  * links. Sequential on purpose: each complete mints the next Reserved entity
@@ -573,7 +586,10 @@ export async function postBulkCompletion(
     (s) => s.status === "Passed" && !state.linkedSampleIds.has(s.id)
   );
 
-  if (state.requiresBatchTracking && state.batchTrackedEntityId) {
+  if (
+    completionIssueType(state) === "jobOperationBatchComplete" &&
+    state.batchTrackedEntityId
+  ) {
     const response = await erpPosting(
       "issue",
       { client, companyId: args.companyId, userId: args.userId },

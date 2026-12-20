@@ -14,7 +14,10 @@ import { setEmployeePin } from "@carbon/ee/console.server";
 import { userMiddleware } from "@mes/middleware/user";
 import { action as logoutAction } from "@mes/routes/_public+/logout";
 import { action } from "@mes/routes/x+/console.toggle";
-import { forgetTerminal } from "@mes/services/console-toggle";
+import {
+  CONSOLE_TOGGLE_REFUSALS,
+  forgetTerminal
+} from "@mes/services/console-toggle";
 import type { Company } from "@tests/helpers/company";
 import type { Db } from "@tests/helpers/database";
 import { callRoute } from "@tests/helpers/route";
@@ -93,14 +96,12 @@ type Outcome = {
   /** The PIN pad's refusal: nobody is pinned in. */
   pinPad: boolean;
   deviceCookie: "set" | "cleared" | "untouched";
-  /** The code a returned refusal carries for the switch to word; a thrown one would replace the shell. */
-  refusal: string | null;
+  /** What a returned refusal says; a thrown one would replace the shell. */
   error: string | null;
 };
 
 type Answer = {
   reason?: { code?: string };
-  refusal?: string;
   error?: string;
 };
 
@@ -132,7 +133,6 @@ function outcome(result: unknown): Outcome {
       : /Max-Age=0/i.test(device)
         ? "cleared"
         : "set",
-    refusal: answer.refusal ?? null,
     error: answer.error ?? null
   };
 }
@@ -140,7 +140,6 @@ function outcome(result: unknown): Outcome {
 const UNCHANGED = {
   pinPad: false,
   deviceCookie: "untouched",
-  refusal: null,
   error: null
 } as const;
 
@@ -157,7 +156,7 @@ describe("leaving console mode", () => {
     expect(outcome(result)).toEqual({
       ...UNCHANGED,
       status: 403,
-      refusal: "notStation"
+      error: CONSOLE_TOGGLE_REFUSALS.notStation
     });
   });
 
@@ -186,7 +185,7 @@ describe("leaving console mode", () => {
     expect(outcome(result)).toEqual({
       ...UNCHANGED,
       status: 403,
-      refusal: "notStation"
+      error: CONSOLE_TOGGLE_REFUSALS.notStation
     });
   });
 });
@@ -234,7 +233,7 @@ describe("entering console mode", () => {
     expect(outcome(result)).toEqual({
       ...UNCHANGED,
       status: 403,
-      refusal: "noPin"
+      error: CONSOLE_TOGGLE_REFUSALS.noPin
     });
   });
 

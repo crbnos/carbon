@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { isRead } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { resolveConsolePinIn } from "@carbon/auth/console-pin.server";
 import {
@@ -17,12 +18,6 @@ import { forgetTerminalResponse } from "#/services/console-mode.server";
 import { getLocation, setLocation } from "#/services/location.server";
 
 const log = getLogger("mes", "user-middleware");
-
-// Only a GET/HEAD can be redirected back to its own URL: a POST's URL is
-// usually an action-only resource route, and the browser would follow the
-// redirect with a GET that has no loader to answer it.
-const isRead = (request: Request) =>
-  request.method === "GET" || request.method === "HEAD";
 
 export const userMiddleware: MiddlewareFunction = async (
   { context, request },
@@ -108,7 +103,8 @@ export const userMiddleware: MiddlewareFunction = async (
   }
 
   // Relative, never `request.url`: behind a reverse proxy that is the internal
-  // origin, off the domain the session cookie is scoped to.
+  // origin, off the domain the session cookie is scoped to. Only a read: a
+  // write's URL is usually an action-only route, with no loader for the GET.
   if (updated && isRead(request)) {
     const { pathname, search } = new URL(request.url);
     const headers = new Headers();

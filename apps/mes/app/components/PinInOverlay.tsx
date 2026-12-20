@@ -33,14 +33,10 @@ import {
 } from "react-icons/lu";
 import { Form, useNavigation } from "react-router";
 import { useConsolePinAction } from "#/hooks/useConsolePinAction";
-import {
-  type ConsoleToggleRefusal,
-  forgetTerminal
-} from "#/services/console-toggle";
+import { forgetTerminal } from "#/services/console-toggle";
 import { DISMISS_PIN_OVERLAY_SHORTCUT } from "#/shortcuts";
 import { usePeople } from "#/stores";
 import { path } from "#/utils/path";
-import { ConsoleToggleRefusalText } from "./UserNav";
 
 const RECENT_KEY_PREFIX = "console-recent-";
 const MAX_RECENT = 5;
@@ -118,9 +114,6 @@ export function PinInOverlay({
   const navigation = useNavigation();
   // The PIN pad is the station account's, for "Exit console mode".
   const [leaving, setLeaving] = useState(false);
-  const [leaveRefusal, setLeaveRefusal] = useState<ConsoleToggleRefusal | null>(
-    null
-  );
   const pinLabelId = useId();
   const pinErrorId = useId();
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -129,10 +122,7 @@ export function PinInOverlay({
   const { action: pinInFetcher, submit: submitPinInAction } =
     useConsolePinAction({
       // Leaving succeeds by turning console mode off: the shell then drops the picker.
-      onSuccess: (result) => {
-        if (result.refusal) setLeaveRefusal(result.refusal);
-        else if (result.success) onDismiss?.();
-      },
+      onSuccess: () => onDismiss?.(),
       onError: (result) => {
         if (result.error) setPinError(result.error);
         setPin("");
@@ -187,7 +177,6 @@ export function PinInOverlay({
     setLeaving(false);
     setPin("");
     setPinError(null);
-    setLeaveRefusal(null);
   };
 
   // Choosing the person already chosen clears the choice, unless it was chosen to leave.
@@ -382,18 +371,15 @@ export function PinInOverlay({
                     onChange={(value) => {
                       setPin(value);
                       setPinError(null);
-                      setLeaveRefusal(null);
                     }}
                     onComplete={handlePinComplete}
                     disabled={changingPin}
                     autoFocus
                     // One name for both PINs; the line above says whose.
                     aria-label={t`PIN`}
-                    aria-invalid={pinError || leaveRefusal ? true : undefined}
+                    aria-invalid={pinError ? true : undefined}
                     aria-describedby={
-                      pinError || leaveRefusal
-                        ? `${pinLabelId} ${pinErrorId}`
-                        : pinLabelId
+                      pinError ? `${pinLabelId} ${pinErrorId}` : pinLabelId
                     }
                     containerClassName="[&_[data-slot=input-otp-slot]]:text-[0rem]"
                   >
@@ -428,17 +414,13 @@ export function PinInOverlay({
                     <LuLoader className="h-4 w-4 animate-spin text-muted-foreground" />
                   )}
                 </div>
-                {(pinError || leaveRefusal) && (
+                {pinError && (
                   <p
                     id={pinErrorId}
                     role="alert"
                     className="text-xs text-destructive"
                   >
-                    {leaveRefusal ? (
-                      <ConsoleToggleRefusalText refusal={leaveRefusal} />
-                    ) : (
-                      pinError
-                    )}
+                    {pinError}
                   </p>
                 )}
               </div>

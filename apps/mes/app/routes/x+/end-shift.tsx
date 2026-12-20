@@ -2,51 +2,71 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { postingGate } from "@carbon/api/postings";
+import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
-import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { clearConsolePinIn } from "@carbon/auth/console-pin.server";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import type { ActionFunctionArgs } from "react-router";
 import { data } from "react-router";
-import { endProductionEvents } from "#/services/operations.service";
+import {
+  endProductionEvents,
+  postEndedProductionEvents
+} from "#/services/operations.service";
 
 const log = getLogger("mes");
 
 export async function action({ request }: ActionFunctionArgs) {
-  const { companyId, userId, consoleMode } = await authorize(request, {});
-  await request.formData();
+  assertIsPost(request);
+  // Ends every timer of the operator's, as a timer End does (`x+/idle-stop.tsx`).
+  const { client, companyId, userId, consoleMode } = await authorize(
+    request,
+    postingGate("operation-timer", "End")
+  );
 
-  // The operator's own timers (`employeeId` is the caller), ended as the
-  // service role like a timer End: whoever may start their time may stop it.
-  const serviceRole = getCarbonServiceRole();
-  const updates = await endProductionEvents(serviceRole, {
+  const ended = await endProductionEvents(client, {
     companyId,
     employeeId: userId,
     endTime: datetime.timestamp()
   });
 
-  if (updates.error) {
+  if (ended.error) {
+    log.error("Failed to end the timers on end shift", {
+      companyId,
+      error: ended.error
+    });
     return data(
-      { success: false, message: updates.error.message },
+      { success: false, message: "Failed to end your timers" },
       { status: 500 }
     );
   }
+  // Batch time posts when the batch completes: this skips it.
+  await postEndedProductionEvents(client, {
+    companyId,
+    userId,
+    ids: ended.data.map((event) => event.id)
+  });
 
-  // Clock out the operator if time card is enabled
-  const settings = await serviceRole
+  const settings = await client
     .from("companySettings")
-    .select("*")
+    .select("timeCardEnabled")
     .eq("id", companyId)
     .single();
+  if (settings.error) {
+    log.error("Failed to read the time card setting on end shift", {
+      companyId,
+      error: settings.error
+    });
+  }
 
-  if ((settings.data as any)?.timeCardEnabled) {
-    const clockOutResult = await serviceRole
+  if (settings.data?.timeCardEnabled) {
+    const clockOutResult = await client
       .from("timeCardEntry")
       .update({
         clockOut: datetime.timestamp(),
         updatedBy: userId
-      } as any)
+      })
       .eq("employeeId", userId)
       .eq("companyId", companyId)
       .is("clockOut", null);

@@ -56,10 +56,10 @@ const LOOKUP_FAILED = "Could not check this unit. Try again.";
  * the genealogy).
  */
 export async function getTravelerTarget(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: { trackedEntityId: string; companyId: string }
 ): Promise<TravelerTarget | null> {
-  const { data, error } = await client.rpc("get_traveler_target", {
+  const { data, error } = await serviceRole.rpc("get_traveler_target", {
     p_tracked_entity_id: args.trackedEntityId,
     p_company_id: args.companyId
   });
@@ -81,7 +81,7 @@ export async function getTravelerTarget(
  * not throw the label away.
  */
 export async function findTrackedEntityByCode(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: { code: string; companyId: string }
 ): Promise<
   | { kind: "found"; entity: TrackedEntity }
@@ -89,7 +89,7 @@ export async function findTrackedEntityByCode(
   | { kind: "ambiguous" }
   | { kind: "error" }
 > {
-  const byId = await client
+  const byId = await serviceRole
     .from("trackedEntity")
     .select("*")
     .eq("id", args.code)
@@ -105,7 +105,7 @@ export async function findTrackedEntityByCode(
   }
   if (byId.data) return { kind: "found", entity: byId.data };
 
-  const byReadableId = await client
+  const byReadableId = await serviceRole
     .from("trackedEntity")
     .select("*")
     .eq("readableId", args.code)
@@ -134,7 +134,7 @@ export async function findTrackedEntityByCode(
  * history is never cut off at the row cap.
  */
 export async function getUnitConsumption(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: { companyId: string; unitIds: string[] }
 ): Promise<
   | { data: Map<string, TravelerConsumption[]>; error: null }
@@ -146,7 +146,7 @@ export async function getUnitConsumption(
 
   const [consumed, returned] = await Promise.all([
     fetchAllByIds(unitIds, (batch) =>
-      client
+      serviceRole
         .from("trackedActivity")
         .select(
           "id, attributes, trackedActivityOutput!inner(trackedEntityId), trackedActivityInput(trackedEntityId, quantity, trackedEntity(status, itemId))"
@@ -157,7 +157,7 @@ export async function getUnitConsumption(
         .order("id")
     ),
     fetchAllByIds(unitIds, (batch) =>
-      client
+      serviceRole
         .from("trackedActivity")
         .select(
           "id, attributes, trackedActivityInput!inner(trackedEntityId), trackedActivityOutput(trackedEntityId, quantity)"
@@ -262,7 +262,7 @@ export async function getUnitConsumption(
  * read for any number of operations.
  */
 export async function getOperationScopes(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: { companyId: string; operationIds: string[] }
 ): Promise<
   | { data: Map<string, Set<string>>; error: null }
@@ -273,7 +273,7 @@ export async function getOperationScopes(
   if (operationIds.length === 0) return { data: scopes, error: null };
 
   const rows = await fetchAllByIds(operationIds, (batch) =>
-    client
+    serviceRole
       .from("jobOperationTrackedEntity")
       .select("jobOperationId, trackedEntityId")
       .in("jobOperationId", batch)
@@ -307,7 +307,7 @@ export async function getOperationScopes(
  * the traveler chooser only mirror it.
  */
 export async function resolveTravelerMaterial(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: {
     companyId: string;
     jobOperationId: string;
@@ -316,13 +316,13 @@ export async function resolveTravelerMaterial(
   }
 ): Promise<{ materialId: string; quantity: number } | { refusal: string }> {
   const [unitRead, operationRead] = await Promise.all([
-    client
+    serviceRole
       .from("trackedEntity")
       .select("id, status, quantity, itemId, sourceDocument, sourceDocumentId")
       .eq("id", args.trackedEntityId)
       .eq("companyId", args.companyId)
       .maybeSingle(),
-    client
+    serviceRole
       .from("jobOperation")
       .select("jobMakeMethodId, jobMakeMethod(requiresSerialTracking)")
       .eq("id", args.jobOperationId)
@@ -358,7 +358,7 @@ export async function resolveTravelerMaterial(
 
   const [materialsRead, consumption, itemRead] = await Promise.all([
     operation?.jobMakeMethodId && unit.itemId
-      ? client
+      ? serviceRole
           .from("jobMaterial")
           .select(
             "id, jobOperationId, quantity, estimatedQuantity, quantityIssued, requiresBatchTracking"
@@ -368,13 +368,13 @@ export async function resolveTravelerMaterial(
           .eq("companyId", args.companyId)
       : Promise.resolve({ data: [], error: null }),
     parentIsSerial
-      ? getUnitConsumption(client, {
+      ? getUnitConsumption(serviceRole, {
           companyId: args.companyId,
           unitIds: [args.parentTrackedEntityId]
         })
       : Promise.resolve({ data: null, error: null }),
     unit.itemId
-      ? client
+      ? serviceRole
           .from("item")
           .select("readableIdWithRevision")
           .eq("id", unit.itemId)
@@ -422,9 +422,9 @@ export async function resolveTravelerMaterial(
   // lot holds where the job can draw it: the same stock the Issue dialog
   // lists, so a quarantined lot or one at another location is refused.
   if (picked.material.requiresBatchTracking && unit.itemId) {
-    const scope = await getJobOperationIssueScope(client, args);
+    const scope = await getJobOperationIssueScope(serviceRole, args);
     const stock = scope.locationId
-      ? await getIssueLotStock(client, {
+      ? await getIssueLotStock(serviceRole, {
           companyId: args.companyId,
           locationId: scope.locationId,
           itemIds: [unit.itemId],
@@ -549,7 +549,7 @@ const MAX_CLAIM_OPTIONS = 10;
  *   otherwise the operator chooses.
  */
 export async function resolveTravelerScan(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: {
     companyId: string;
     locationId: string | null;
@@ -561,32 +561,39 @@ export async function resolveTravelerScan(
   const { companyId, locationId, employeeId, at } = args;
 
   const [target, workCenterId, active] = await Promise.all([
-    getTravelerTarget(client, {
+    getTravelerTarget(serviceRole, {
       trackedEntityId: args.trackedEntityId,
       companyId
     }),
-    getOperatorWorkCenter(client, { companyId, locationId, employeeId }),
+    getOperatorWorkCenter(serviceRole, { companyId, locationId, employeeId }),
     (async () => {
       // An operation page reads its own job's location, which need not be
       // the operator's.
-      const jobLocationId = at
-        ? ((
-            await client
-              .from("jobOperation")
-              .select("job(locationId)")
-              .eq("id", at.operationId)
-              .eq("companyId", companyId)
-              .maybeSingle()
-          ).data?.job?.locationId ?? null)
-        : locationId;
+      let jobLocationId = locationId;
+      if (at) {
+        const operation = await serviceRole
+          .from("jobOperation")
+          .select("job(locationId)")
+          .eq("id", at.operationId)
+          .eq("companyId", companyId)
+          .maybeSingle();
+        if (operation.error) {
+          log.error("Could not read the scanned operation's job location", {
+            companyId,
+            operationId: at.operationId,
+            error: operation.error
+          });
+        }
+        jobLocationId = operation.data?.job?.locationId ?? null;
+      }
       return jobLocationId
-        ? getActiveJobOperationsByLocation(client, jobLocationId, [])
+        ? getActiveJobOperationsByLocation(serviceRole, jobLocationId, [])
         : null;
     })()
   ]);
   if (!target) return { kind: "notFound" };
 
-  const { data: row } = await client
+  const { data: row, error: rowError } = await serviceRole
     .from("trackedEntity")
     .select(
       "id, readableId, status, itemId, sourceDocument, sourceDocumentId, attributes, item(readableIdWithRevision, name, itemTrackingType)"
@@ -594,6 +601,13 @@ export async function resolveTravelerScan(
     .eq("id", target.trackedEntityId)
     .eq("companyId", companyId)
     .maybeSingle();
+  if (rowError) {
+    log.error("Could not read the unit a label travels with", {
+      companyId,
+      trackedEntityId: target.trackedEntityId,
+      error: rowError
+    });
+  }
   if (!row) return { kind: "notFound" };
   const { item, ...entity } = row;
   // A received unit may name its item as its source document only.
@@ -616,7 +630,7 @@ export async function resolveTravelerScan(
   // so the unit reads as in production rather than free to claim.
   const scopes =
     (
-      await getOperationScopes(client, {
+      await getOperationScopes(serviceRole, {
         companyId,
         operationIds: rows.map((r) => r.id)
       })
@@ -671,7 +685,7 @@ export async function resolveTravelerScan(
   // A free unit. On an operation page only that operation may take it, so a
   // wrong scan is refused instead of landing in another job.
   const scope = at ? rows.filter((r) => r.id === at.operationId) : rows;
-  const claims = await getClaimOptions(client, {
+  const claims = await getClaimOptions(serviceRole, {
     companyId,
     operations: scope,
     workCenterId,
@@ -699,7 +713,7 @@ export async function resolveTravelerScan(
     }
     // Nothing is waiting for the kit: a released job may start a unit for it.
     if (itemId && item?.itemTrackingType === "Serial") {
-      const start = await getStartOption(client, {
+      const start = await getStartOption(serviceRole, {
         companyId,
         operations: scope,
         workCenterId,
@@ -715,7 +729,7 @@ export async function resolveTravelerScan(
     return {
       kind: "info",
       unit,
-      storageUnitName: await getUnitStorageUnitName(client, {
+      storageUnitName: await getUnitStorageUnitName(serviceRole, {
         companyId,
         trackedEntityId: entity.id
       })
@@ -758,13 +772,13 @@ export async function resolveTravelerScan(
  * the requirement under a lock) and the scan resolves once more.
  */
 export async function scanTraveler(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   post: typeof erpPosting,
   args: {
     companyId: string;
     userId: string;
     /** The operator's client: the issue posts as them. */
-    operator: SupabaseClient<Database>;
+    client: SupabaseClient<Database>;
     locationId: string | null;
     employeeId: string | null;
     trackedEntityId: string;
@@ -785,14 +799,14 @@ export async function scanTraveler(
   let lastError = "Could not issue this unit. Try again.";
   let pickUnit = false;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const resolution = await resolveTravelerScan(client, args);
+    const resolution = await resolveTravelerScan(serviceRole, args);
     if (resolution.kind === "start") {
       const started = await startTravelerUnit(
-        client,
+        serviceRole,
         {
           companyId: args.companyId,
           userId: args.userId,
-          operator: args.operator,
+          client: args.client,
           trackedEntityId: resolution.unit.id,
           operationId: resolution.operationId,
           materialId: resolution.materialId
@@ -822,11 +836,11 @@ export async function scanTraveler(
     // Step attribution belongs to the unit on screen only.
     const sameUnit = args.at?.trackedEntityId === claim.parentTrackedEntityId;
     const issued = await issueTravelerUnit(
-      client,
+      serviceRole,
       {
         companyId: args.companyId,
         userId: args.userId,
-        operator: args.operator,
+        client: args.client,
         // The unit the label travels with now: a kit's chamber, not the kit.
         trackedEntityId: resolution.unit.id,
         claim,
@@ -856,12 +870,12 @@ export async function scanTraveler(
  * one left (`resolveWorkUnit`, mode `claim`).
  */
 export async function issueTravelerUnit(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: {
     companyId: string;
     userId: string;
     /** The operator's client: the issue posts as them. */
-    operator: SupabaseClient<Database>;
+    client: SupabaseClient<Database>;
     trackedEntityId: string;
     claim: TravelerClaim;
     /** The unit on the screen the scan was made on, at the claim's operation. */
@@ -875,7 +889,7 @@ export async function issueTravelerUnit(
 > {
   const { companyId, userId, claim } = args;
   const work = await resolveWorkUnit({
-    client,
+    client: serviceRole,
     companyId,
     operationId: claim.operationId,
     requestedUnitId: claim.parentTrackedEntityId,
@@ -886,7 +900,7 @@ export async function issueTravelerUnit(
     return { error: work.message, retryable: false, pickUnit: work.pickUnit };
   }
 
-  const refusal = await abilityBlockRefusal(client, {
+  const refusal = await abilityBlockRefusal(serviceRole, {
     operationId: claim.operationId,
     employeeId: userId,
     companyId
@@ -895,7 +909,7 @@ export async function issueTravelerUnit(
 
   // The gate every traveler issue passes: the right item, still needed, and
   // the quantity (a batch lot takes what the material still needs).
-  const resolved = await resolveTravelerMaterial(client, {
+  const resolved = await resolveTravelerMaterial(serviceRole, {
     companyId,
     jobOperationId: claim.operationId,
     trackedEntityId: args.trackedEntityId,
@@ -907,7 +921,7 @@ export async function issueTravelerUnit(
 
   const issued = await post(
     "issue",
-    { companyId, userId, client: args.operator },
+    { companyId, userId, client: args.client },
     {
       type: "trackedEntitiesToOperation",
       materialId: resolved.materialId,
@@ -939,12 +953,12 @@ export async function issueTravelerUnit(
 
 /** One ERP posting creates, numbers and consumes the unit, or none of it. A retry after a lost response opens the unit the kit went into. */
 async function startTravelerUnit(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: {
     companyId: string;
     userId: string;
     /** The operator's client: the posting runs as them. */
-    operator: SupabaseClient<Database>;
+    client: SupabaseClient<Database>;
     trackedEntityId: string;
     operationId: string;
     materialId: string;
@@ -955,7 +969,7 @@ async function startTravelerUnit(
   | { error: string; retryable: boolean }
 > {
   const { companyId, userId, operationId } = args;
-  const refusal = await abilityBlockRefusal(client, {
+  const refusal = await abilityBlockRefusal(serviceRole, {
     operationId,
     employeeId: userId,
     companyId
@@ -964,7 +978,7 @@ async function startTravelerUnit(
 
   const started = await post(
     "issue",
-    { companyId, userId, client: args.operator },
+    { companyId, userId, client: args.client },
     {
       type: "trackedEntityToNewUnit",
       jobOperationId: operationId,
@@ -1000,7 +1014,7 @@ async function startTravelerUnit(
 
 /** The operator's station today, from the people assignment. */
 async function getOperatorWorkCenter(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: {
     companyId: string;
     locationId: string | null;
@@ -1009,9 +1023,9 @@ async function getOperatorWorkCenter(
 ): Promise<string | null> {
   if (!args.locationId || !args.employeeId) return null;
   const today = datetime.today(
-    await getLocationTimeZone(client, args.locationId, args.companyId)
+    await getLocationTimeZone(serviceRole, args.locationId, args.companyId)
   );
-  const assignment = await getMyPeopleAssignment(client, {
+  const assignment = await getMyPeopleAssignment(serviceRole, {
     companyId: args.companyId,
     employeeId: args.employeeId,
     date: today.toString()
@@ -1027,7 +1041,7 @@ async function getOperatorWorkCenter(
  * methods, and what is consumed into the serial ones, in one batch each.
  */
 async function getClaimOptions(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: {
     companyId: string;
     operations: ActiveOperation[];
@@ -1056,7 +1070,7 @@ async function getClaimOptions(
   // the location, too many for one `.in()`.
   const [materialsRead, makeMethodsRead] = await Promise.all([
     fetchAllByIds(makeMethodIds, (batch) =>
-      client
+      serviceRole
         .from("jobMaterial")
         .select(
           "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
@@ -1067,7 +1081,7 @@ async function getClaimOptions(
         .order("id")
     ),
     fetchAllByIds(makeMethodIds, (batch) =>
-      client
+      serviceRole
         .from("jobMakeMethod")
         .select("id, requiresSerialTracking")
         .in("id", batch)
@@ -1113,7 +1127,7 @@ async function getClaimOptions(
   // Live units only: a consumed or scrapped unit is never a parent. A make
   // method's units all come in one group, so each keeps its axis order.
   const units = await fetchAllByIds(candidateMakeMethodIds, (batch) =>
-    client
+    serviceRole
       .from("trackedEntity")
       .select("id, readableId, status, attributes")
       .in("attributes->>Job Make Method", batch)
@@ -1158,8 +1172,8 @@ async function getClaimOptions(
       (unitIds.get(r.jobMakeMethodId) ?? []).filter((id) => isOpenAt(id, r.id))
     );
   const [consumption, facts] = await Promise.all([
-    getUnitConsumption(client, { companyId, unitIds: serialUnitIds }),
-    readOperationUnitFacts(client, {
+    getUnitConsumption(serviceRole, { companyId, unitIds: serialUnitIds }),
+    readOperationUnitFacts(serviceRole, {
       companyId,
       operationIds: candidates
         .filter((r) => serialMakeMethodIds.has(r.jobMakeMethodId))
@@ -1197,7 +1211,7 @@ async function getClaimOptions(
 
 /** The first operation a free serial unit can start at, if a job has room; `error` on a failed read. */
 async function getStartOption(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: {
     companyId: string;
     operations: ActiveOperation[];
@@ -1209,7 +1223,7 @@ async function getStartOption(
   | { error: false; option: { operationId: string; materialId: string } | null }
 > {
   const { companyId, operations, workCenterId, itemId } = args;
-  const facts = await readOperationUnitFacts(client, {
+  const facts = await readOperationUnitFacts(serviceRole, {
     companyId,
     operationIds: operations.map((o) => o.id)
   });
@@ -1223,7 +1237,7 @@ async function getStartOption(
 
   const [materialsRead, makeMethodsRead] = await Promise.all([
     fetchAllByIds(makeMethodIds, (batch) =>
-      client
+      serviceRole
         .from("jobMaterial")
         .select(
           "id, jobMakeMethodId, jobOperationId, quantity, estimatedQuantity, quantityIssued"
@@ -1234,7 +1248,7 @@ async function getStartOption(
         .order("id")
     ),
     fetchAllByIds(makeMethodIds, (batch) =>
-      client
+      serviceRole
         .from("jobMakeMethod")
         .select("id, parentMaterialId, job(quantity)")
         .in("id", batch)
@@ -1264,7 +1278,7 @@ async function getStartOption(
   const rootIds = [...jobQuantity.keys()];
   // Ordered by id, so each page continues where the last ended.
   const units = await fetchAllByIds(rootIds, (batch) =>
-    client
+    serviceRole
       .from("trackedEntity")
       .select("quantity, attributes")
       .in("attributes->>Job Make Method", batch)
@@ -1314,23 +1328,37 @@ async function getStartOption(
 
 /** The storage unit a unit sits in, for the "nothing needs it" card. */
 async function getUnitStorageUnitName(
-  client: ServiceRole,
+  serviceRole: ServiceRole,
   args: { companyId: string; trackedEntityId: string }
 ): Promise<string | null> {
-  const { data: ledgers } = await client
+  // The card only names the storage unit: a failed read leaves it out.
+  const { data: ledgers, error: ledgersError } = await serviceRole
     .from("itemLedger")
     .select("trackedEntityId, storageUnitId, quantity")
     .eq("trackedEntityId", args.trackedEntityId)
     .eq("companyId", args.companyId);
+  if (ledgersError) {
+    log.error("Could not read where a unit is stored", {
+      ...args,
+      error: ledgersError
+    });
+  }
   const storageUnitId =
     resolveTrackedEntityBins(ledgers ?? []).get(args.trackedEntityId)
       ?.storageUnitId ?? null;
   if (!storageUnitId) return null;
-  const { data } = await client
+  const { data, error } = await serviceRole
     .from("storageUnit")
     .select("name")
     .eq("id", storageUnitId)
     .eq("companyId", args.companyId)
     .maybeSingle();
+  if (error) {
+    log.error("Could not read a storage unit's name", {
+      companyId: args.companyId,
+      storageUnitId,
+      error
+    });
+  }
   return data?.name ?? null;
 }

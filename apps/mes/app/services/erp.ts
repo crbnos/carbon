@@ -17,12 +17,7 @@ import {
   VERCEL_ENV
 } from "@carbon/auth";
 import type { Database } from "@carbon/database";
-import {
-  ForbiddenError,
-  InternalError,
-  refusal,
-  UnavailableError
-} from "@carbon/errors";
+import { InternalError, refusal, UnavailableError } from "@carbon/errors";
 import { categoryOfStatus, isErrorCategory } from "@carbon/errors/error-status";
 import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
@@ -48,7 +43,7 @@ type Caller = {
   /**
    * Who the posting runs as. A signed-in user's client: the posting checks
    * that user's permission first. The service role: the system, for a write
-   * the caller's own gate already covers. An API key's client is refused.
+   * the caller's own gate already covers.
    */
   client: SupabaseClient<Database>;
 };
@@ -94,16 +89,6 @@ export async function erpPostingAs<K extends MesPostingName>(
   input: ErpPostingInput<K>,
   credential: ClientCredential
 ): Promise<PostingOutcome<PostingContract[K]["output"]>> {
-  // An API key's credential cannot ride the signed call, and posting it as the
-  // system would skip every posting gate.
-  if (credential.apiKey) {
-    return {
-      data: null,
-      error: new ForbiddenError({
-        message: "An API key cannot post from MES"
-      })
-    };
-  }
   // A throw here is this deployment's set-up (ERP_URL, SESSION_SECRET, a
   // client with no signed-in user), not the network: retrying will not help.
   let url: string;
@@ -214,12 +199,11 @@ export function issuePosting(caller: Caller): PostIssue {
   return (input) => erpPosting("issue", caller, input);
 }
 
-/** What a posting reads of the caller's client: its key, its `Authorization`
- *  header when a user is signed in, and whether it carries an API key. */
+/** What a posting reads of the caller's client: its key, and its
+ *  `Authorization` header when a user is signed in. */
 export type ClientCredential = {
   key?: string;
   authorization?: string;
-  apiKey?: boolean;
 };
 
 function credentialOf(client: SupabaseClient<Database>): ClientCredential {
@@ -227,11 +211,7 @@ function credentialOf(client: SupabaseClient<Database>): ClientCredential {
     supabaseKey?: string;
     headers?: Record<string, string>;
   };
-  return {
-    key: supabaseKey,
-    authorization: headers?.Authorization,
-    apiKey: !!headers?.["carbon-key"]
-  };
+  return { key: supabaseKey, authorization: headers?.Authorization };
 }
 
 /** The caller's `Bearer` header, or "" when the client is the service role. */

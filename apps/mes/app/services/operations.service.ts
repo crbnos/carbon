@@ -2450,8 +2450,8 @@ export async function insertScrapQuantity(
  * Posts the events a press ended (machine cost to WIP), as an operator's own
  * End posts theirs. Batch timers post at batch completion, so they are left.
  * A failure is logged, never thrown: the operation-finish catch-up posts what
- * is still unposted. `client` is the service role: the postings run as the
- * system.
+ * is still unposted. The postings run as `client`: the operator, whose timer
+ * End gate is the posting's own, or the service role.
  */
 export async function postEndedProductionEvents(
   client: SupabaseClient<Database>,
@@ -2479,15 +2479,14 @@ export async function postEndedProductionEvents(
 /**
  * Posts an ended event's time to the GL. An event the posting refused or
  * skipped (`success: false`) stays unposted: it is logged, not thrown, and the
- * operation-finish and job-completion catch-ups post it later. The cost is a
- * side effect of the timer the operator was allowed to run: the system posts it.
+ * operation-finish and job-completion catch-ups post it later.
  */
 async function postEventTime(
-  serviceRole: SupabaseClient<Database>,
+  client: SupabaseClient<Database>,
   { companyId, userId }: { companyId: string; userId: string },
   productionEventId: string
 ) {
-  const caller = { companyId, userId, client: serviceRole };
+  const caller = { companyId, userId, client };
   const posted = await erpPosting("post-production-event", caller, {
     productionEventId
   });
@@ -2523,6 +2522,7 @@ export async function endProductionEventsForJobOperation(
     .eq("companyId", args.companyId);
 }
 
+/** Ends every open event of the employee; returns the ended ids to post. */
 export async function endProductionEvents(
   client: SupabaseClient<Database>,
   args: { companyId: string; employeeId: string; endTime: string }
@@ -2534,7 +2534,8 @@ export async function endProductionEvents(
     })
     .is("endTime", null)
     .eq("employeeId", args.employeeId)
-    .eq("companyId", args.companyId);
+    .eq("companyId", args.companyId)
+    .select("id");
 }
 
 /** Ends every open event on the work center; returns the ended ids to post. */

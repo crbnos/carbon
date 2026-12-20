@@ -107,7 +107,7 @@ export async function verifyConsolePin(
     await terminalRatelimit.refund(terminalKey);
     return {
       ok: false,
-      error: "This person cannot pin in here. Ask an admin.",
+      error: "This person is not set up in this company. Ask an admin.",
       status: 400
     };
   }

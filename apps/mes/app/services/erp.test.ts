@@ -61,24 +61,6 @@ describe("erpPosting", () => {
     expect(callerAuthorization(undefined, SECRET)).toBe("");
   });
 
-  it("refuses an API key's client and sends nothing", async () => {
-    const sent = erp(Response.json({ data: { success: true }, error: null }));
-    const apiKey = {
-      key: "anon-key",
-      authorization: "Bearer anon-key",
-      apiKey: true
-    };
-    const { data, error } = await erpPostingAs(
-      "recalculate",
-      { companyId, userId },
-      input,
-      apiKey
-    );
-    expect(data).toBeNull();
-    expect(error).toMatchObject({ category: "forbidden", status: 403 });
-    expect(sent).toHaveLength(0);
-  });
-
   it("forwards a user's token and signs it in caller mode", async () => {
     const authorization = callerAuthorization(
       { key: "anon-key", authorization: "Bearer user-token" },

@@ -33,7 +33,7 @@ import { getLogger } from "@carbon/logger";
 import type { PrintingSettings } from "@carbon/printing";
 import { getPrinterChoices } from "@carbon/printing";
 import { PrintingProvider } from "@carbon/printing/ui";
-import { RouteRealtime, useLoaderQuery, useRevalidator } from "@carbon/query";
+import { RouteRealtime, useLoaderQuery } from "@carbon/query";
 import { RefreshRate, setClientCompanyId } from "@carbon/query/cache";
 import {
   AnnouncementBar,
@@ -97,6 +97,8 @@ import ShortcutHelp from "#/components/ShortcutHelp";
 import { TimeCardWarning } from "#/components/TimeCardWarning";
 import { userContext } from "#/context";
 import { useIdle } from "#/hooks";
+import { useRevalidateWhen } from "#/hooks/useRevalidateWhen";
+import { shellLoadedAt, useShellLoadedAt } from "#/hooks/useShellLoadedAt";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
 import {
@@ -128,10 +130,6 @@ import { postTravelerScan } from "#/utils/travelerScan";
 
 const log = getLogger("mes", "auth");
 const CONSOLE_PIN_PEER_TIMEOUT_MS = 30_000;
-
-// Set from the component when loader data arrives, not in shouldRevalidate:
-// link prefetching calls that too.
-let shellLoadedAt = Date.now();
 
 export const shouldRevalidate: ShouldRevalidateFunction = deferRootActionPost(
   ({
@@ -166,8 +164,8 @@ export const shouldRevalidate: ShouldRevalidateFunction = deferRootActionPost(
     // only once the data has aged out — that covers out-of-band changes.
     if (!formMethod || formMethod === "GET") {
       return (
-        Date.now() - shellLoadedAt > SHELL_MAX_AGE_MS ||
-        consolePinChangedSince(shellLoadedAt)
+        Date.now() - shellLoadedAt() > SHELL_MAX_AGE_MS ||
+        consolePinChangedSince(shellLoadedAt())
       );
     }
 
@@ -433,23 +431,16 @@ export function ErrorBoundary() {
   // no longer holds (someone pinned in, or console mode is off), revalidate:
   // the page loads for a terminal that may act, or the shell learns nobody is
   // pinned in and shows the PIN pad.
-  const refusalIsStale =
-    unpinned && (!shell.consoleMode || shell.pinnedInUser !== null);
-  const revalidator = useRevalidator();
-  useEffect(() => {
-    if (refusalIsStale && revalidator.state === "idle") {
-      void revalidator.revalidate();
-    }
-  }, [refusalIsStale, revalidator]);
+  useRevalidateWhen(
+    unpinned && (!shell.consoleMode || shell.pinnedInUser !== null)
+  );
   if (unpinned) return <AppShell loaderData={shell} page={null} />;
   return <RootErrorBoundary error={error} logoutAction={path.to.logout} />;
 }
 
 export default function AuthenticatedRoute() {
   const loaderData = useLoaderData<typeof loader>();
-  useEffect(() => {
-    shellLoadedAt = Date.now();
-  }, [loaderData]);
+  useShellLoadedAt(loaderData);
   // Keyed by company: a form kept after a switch would save the previous company's values.
   return (
     <AppShell

@@ -26,11 +26,16 @@ export async function action({ request, params }: ActionFunctionArgs) {
     }
   );
   // A terminal stays in its company: `client` here is the pinned operator's,
-  // and the shell offers no switch in console mode.
+  // and the shell offers no switch in console mode. Not a thrown 403, which
+  // would replace the whole shell with the error page.
   if (consoleMode) {
-    throw new Response("Leave console mode before you switch company.", {
-      status: 403
-    });
+    throw redirect(
+      requestReferrer(request) ?? path.to.authenticatedRoot,
+      await flash(
+        request,
+        error(null, "Leave console mode before you switch company.")
+      )
+    );
   }
   const companies = await getCompanies(client, userId);
 

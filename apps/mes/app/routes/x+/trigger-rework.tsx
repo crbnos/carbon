@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { combineGates, postingGate } from "@carbon/api/postings";
 import { assertIsPost, error, success } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
@@ -15,6 +14,7 @@ import {
   correctionIdOfTarget,
   triggerReworkValidator
 } from "#/services/models";
+import { reworkGate } from "#/utils/rework";
 
 const log = getLogger("mes");
 
@@ -24,17 +24,11 @@ export async function action({ request }: ActionFunctionArgs) {
   // The target is an earlier operation, or one of the part's corrections (for
   // example a "send to rework station" routing). Which posting runs decides
   // the gate, so the target is read before `authorize`.
-  const jobCorrectionId = correctionIdOfTarget(
-    String(formData.get("targetJobOperationId") ?? "")
-  );
+  const target = String(formData.get("targetJobOperationId") ?? "");
+  const jobCorrectionId = correctionIdOfTarget(target);
   const { client, companyId, userId } = await authorize(
     request,
-    combineGates(
-      postingGate(
-        jobCorrectionId !== null ? "trigger-correction" : "trigger-rework"
-      ),
-      postingGate("recalculate")
-    )
+    reworkGate(target)
   );
 
   const validation = await validator(triggerReworkValidator).validate(formData);

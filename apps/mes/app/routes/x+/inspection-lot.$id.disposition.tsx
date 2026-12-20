@@ -16,7 +16,6 @@ import {
 import { trackedEntityStatus } from "@carbon/database/lifecycle";
 import { dispositionInspection } from "@carbon/database/quality";
 import { validationError, validator } from "@carbon/form";
-import { reasonText } from "@carbon/utils/error-reason";
 import { redirect } from "@carbon/utils/redirect";
 import type { ActionFunctionArgs } from "react-router";
 import { getDatabaseClient } from "#/services/database.server";
@@ -33,6 +32,7 @@ import {
 import {
   checkRequiredScans,
   checkStrictBackflush,
+  completionIssueType,
   createInspectionRejectionIssue,
   getInspectionOutcomeState,
   postBulkCompletion,
@@ -41,6 +41,7 @@ import {
 import { getSerialCompletionCandidates } from "#/utils/inspectionOutcome";
 import { readOrigin, withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { reworkGate } from "#/utils/rework";
 
 /**
  * One decision surface: the quality verdict carries its physical outcome.
@@ -253,39 +254,23 @@ export async function action({ request, params }: ActionFunctionArgs) {
       ? [postingGate("issue", "jobOperationDryRun")]
       : []),
     ...(completionQuantity > 0
-      ? [
-          postingGate(
-            "issue",
-            state.requiresSerialTracking
-              ? "jobOperationSerialComplete"
-              : state.requiresBatchTracking && state.batchTrackedEntityId
-                ? "jobOperationBatchComplete"
-                : "jobOperation"
-          )
-        ]
+      ? [postingGate("issue", completionIssueType(state))]
       : []),
     ...(scrapping ? [postingGate("issue", "jobOperation")] : []),
-    ...(reworking
-      ? [
-          postingGate(
-            correctionIdOfTarget(targetOperationId!) !== null
-              ? "trigger-correction"
-              : "trigger-rework"
-          ),
-          postingGate("recalculate")
-        ]
-      : [])
+    ...(reworking ? [reworkGate(targetOperationId!)] : [])
   ];
   const postingsGate = combineGates(...gates);
   if (!holdsGate(permissions, postingsGate, companyId)) {
-    const reason = refusalReason(
-      postingsGate,
-      userActor({ role, permissions }),
-      companyId
-    );
+    // What `authorize` flashes when it refuses a gate.
     return fail(
-      null,
-      reason ? reasonText(reason) : "You do not have permission to do this"
+      {
+        reason: refusalReason(
+          postingsGate,
+          userActor({ role, permissions }),
+          companyId
+        )
+      },
+      "Access Denied"
     );
   }
 

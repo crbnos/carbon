@@ -21,11 +21,19 @@ export type EnterConsoleRefusal = "otherTerminal" | "noPin";
 /** Why console mode may not be left. */
 export type LeaveConsoleRefusal = "notStation";
 
-/** Why console.toggle refused, as a stable code the switch words (`ConsoleToggleRefusalText`). */
+/** Why console.toggle refused. */
 export type ConsoleToggleRefusal =
   | EnterConsoleRefusal
   | LeaveConsoleRefusal
   | "notEnabled";
+
+/** What console.toggle answers for each refusal, as it answers a wrong PIN. */
+export const CONSOLE_TOGGLE_REFUSALS: Record<ConsoleToggleRefusal, string> = {
+  otherTerminal: "This browser is a console terminal for another company.",
+  noPin: "Set your console PIN in the ERP before you turn on console mode.",
+  notStation: "Pin in as the station account to leave console mode.",
+  notEnabled: "Console mode is not turned on for this company."
+};
 
 /**
  * Why this browser may not become a terminal (`null` when it may), once

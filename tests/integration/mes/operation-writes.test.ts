@@ -720,10 +720,9 @@ test("an item sticker scan issues nothing and asks for the unit", async ({
 
 const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
   issueTravelerUnit(
-    scene.deps.client,
+    scene.deps.serviceRole,
     {
       ...scene.caller,
-      operator: scene.deps.client,
       trackedEntityId: "part",
       claim: {
         operationId: scene.op,

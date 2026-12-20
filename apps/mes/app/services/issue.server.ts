@@ -111,7 +111,7 @@ export async function issueScannedItem(
     parentTrackedEntityId?: string;
   },
   deps: {
-    client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
+    serviceRole: Awaited<ReturnType<typeof getCarbonServiceRole>>;
     /** Runs as `caller.client`. */
     post: typeof erpPosting;
   }
@@ -130,7 +130,7 @@ export async function issueScannedItem(
 > {
   const { companyId } = caller;
   const { jobOperationId, itemId } = input;
-  const serviceRole = deps.client;
+  const { serviceRole } = deps;
 
   const operation = await serviceRole
     .from("jobOperation")
@@ -306,7 +306,7 @@ export async function unconsumeFromUnit(
   { companyId, userId, client }: Caller,
   payload: unknown,
   deps: {
-    client: Awaited<ReturnType<typeof getCarbonServiceRole>>;
+    serviceRole: Awaited<ReturnType<typeof getCarbonServiceRole>>;
     post: typeof erpPosting;
   }
 ) {
@@ -333,7 +333,7 @@ export async function unconsumeFromUnit(
     );
   }
 
-  const serviceRole = deps.client;
+  const { serviceRole } = deps;
 
   // materialReceive surface — return-to-stock from a job operation. Resolve
   // workCenter via jobMaterial → jobOperation. Skip rule eval if material's

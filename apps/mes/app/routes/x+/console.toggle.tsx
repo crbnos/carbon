@@ -19,6 +19,7 @@ import {
 } from "#/services/console-mode.server";
 import { verifyConsolePin } from "#/services/console-pin.server";
 import {
+  CONSOLE_TOGGLE_REFUSALS,
   type ConsoleToggleRefusal,
   consoleTogglePermission,
   enterConsoleRefusal,
@@ -28,9 +29,10 @@ import { getDatabaseClient } from "#/services/database.server";
 
 const log = getLogger("mes", "console-toggle");
 
+// Every failure is `{ error }`, as a wrong PIN is (`useConsolePinAction`).
 // Returned, never thrown: a thrown 403 would replace the whole shell with the error page.
 const refuse = (refusal: ConsoleToggleRefusal) =>
-  data({ refusal }, { status: 403 });
+  data({ error: CONSOLE_TOGGLE_REFUSALS[refusal] }, { status: 403 });
 
 export async function action({ request }: ActionFunctionArgs) {
   assertIsPost(request);
