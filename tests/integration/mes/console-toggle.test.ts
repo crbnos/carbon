@@ -15,10 +15,14 @@ import {
   setConsoleDevice
 } from "@carbon/auth/session.server";
 import { setEmployeePin } from "@carbon/ee/console.server";
+import { AccountLockout, Ratelimit } from "@carbon/kv";
 import { userMiddleware } from "@mes/middleware/user";
 import { action as logoutAction } from "@mes/routes/_public+/logout";
 import { action } from "@mes/routes/x+/console.toggle";
-import { browserSession } from "@mes/services/console-pin.server";
+import {
+  browserSession,
+  verifyConsolePin
+} from "@mes/services/console-pin.server";
 import {
   CONSOLE_TOGGLE_REFUSALS,
   forgetTerminal
@@ -491,6 +495,62 @@ describe("the browser's token on a console terminal", () => {
       pinnedUserId: null
     });
     expect(browser.accessToken).toBe(session.accessToken);
+  });
+});
+
+// Without Redis no wrong PIN is counted, so no PIN is checked: four digits
+// fall to an uncounted script in minutes.
+describe("a console PIN check while Redis does not answer", () => {
+  const check = (company: Company, stationId: string) =>
+    verifyConsolePin(new Request("http://mes.test/x/console/pin-in"), {
+      companyId: company.companyId,
+      sessionUserId: stationId,
+      userId: stationId,
+      pin: PIN
+    });
+  const refused = {
+    ok: false,
+    error: "PIN checks are unavailable. Try again shortly.",
+    status: 503
+  };
+
+  test("refuses even the right PIN when the terminal's limit is not counted", async ({
+    db,
+    company
+  }) => {
+    const terminal = await station(db, company, { terminal: true, pin: true });
+    const down = vi.spyOn(Ratelimit.prototype, "limit").mockResolvedValue({
+      success: true,
+      limit: 0,
+      remaining: 0,
+      reset: 0,
+      pending: Promise.resolve(),
+      unavailable: true
+    });
+    try {
+      expect(await check(company, terminal.userId)).toEqual(refused);
+    } finally {
+      down.mockRestore();
+    }
+  });
+
+  test("refuses even the right PIN when the operator's attempt is not counted", async ({
+    db,
+    company
+  }) => {
+    const terminal = await station(db, company, { terminal: true, pin: true });
+    const down = vi
+      .spyOn(AccountLockout.prototype, "recordFailure")
+      .mockResolvedValue({
+        locked: false,
+        retryAfterSeconds: 0,
+        unavailable: true
+      });
+    try {
+      expect(await check(company, terminal.userId)).toEqual(refused);
+    } finally {
+      down.mockRestore();
+    }
   });
 });
 

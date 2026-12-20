@@ -16,14 +16,16 @@ import { getClientIp } from "@carbon/utils/headers";
 import { getDatabaseClient } from "#/services/database.server";
 
 // A PIN is four digits — 10,000 values — so the verifier, not the PIN, is what
-// stops a guess-every-code attack. Two layers, both in Redis (fail-open, like
-// login):
+// stops a guess-every-code attack. Two layers, both in Redis, and unlike
+// login they fail CLOSED: without Redis nothing counts, and an uncounted
+// four-digit PIN falls to a script in minutes.
 // - per OPERATOR (`AccountLockout`): 5 wrong PINs in 15 min lock that operator's
 //   pin-in with exponential backoff, however many terminals the guesses come from;
 // - per TERMINAL (`Ratelimit`): caps how many WRONG PINs one console session can
 //   submit across all operators, so spreading guesses across people does not
-//   reset the budget. Only failures count — a busy shift change must not lock
-//   the kiosk.
+//   reset the budget: 30 in 15 min, and 100 a day, so a patient terminal gets
+//   about a 1 % chance a day at someone's PIN, not 25 %. Only failures count —
+//   a busy shift change must not lock the kiosk.
 // Both are CONSUMED before the PIN is checked and given back when the request
 // turns out not to be a wrong guess. Checking first and recording only on
 // failure let a parallel burst all pass the check before any failure landed,
@@ -35,11 +37,24 @@ const pinLockout = new AccountLockout({
   window: "15 m"
 });
 
-const terminalRatelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(30, "15 m"),
-  prefix: "@carbon/console-pin:terminal"
-});
+const terminalLimits = [
+  new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(30, "15 m"),
+    prefix: "@carbon/console-pin:terminal"
+  }),
+  new Ratelimit({
+    redis,
+    limiter: Ratelimit.slidingWindow(100, "24 h"),
+    prefix: "@carbon/console-pin:terminal-day"
+  })
+];
+
+/** Gives the terminal's attempt back to every limit. */
+const refundTerminal = (key: string) =>
+  Promise.all(terminalLimits.map((limit) => limit.refund(key)));
+
+const UNAVAILABLE_PIN_ERROR = "PIN checks are unavailable. Try again shortly.";
 
 const log = getLogger("mes", "console-pin-in");
 
@@ -72,10 +87,26 @@ export async function verifyConsolePin(
   const terminalKey = `${companyId}:${sessionUserId}`;
 
   // The Lua script counts and refuses in one step, so of N concurrent requests
-  // at most the remaining budget get past here. Redis down → fails open, like
-  // login.
-  const terminal = await terminalRatelimit.limit(terminalKey);
-  if (!terminal.success) {
+  // at most the remaining budget get past here. A refused limit counted
+  // nothing, so a refusal gives back only the limits that counted.
+  const terminal = await Promise.all(
+    terminalLimits.map((limit) => limit.limit(terminalKey))
+  );
+  const refundCounted = () =>
+    Promise.all(
+      terminalLimits.map((limit, i) =>
+        terminal[i]!.success ? limit.refund(terminalKey) : null
+      )
+    );
+  if (terminal.some((limit) => limit.unavailable)) {
+    await refundCounted();
+    log.error("Redis is unavailable: refusing console PIN checks", {
+      companyId
+    });
+    return { ok: false, error: UNAVAILABLE_PIN_ERROR, status: 503 };
+  }
+  if (terminal.some((limit) => !limit.success)) {
+    await refundCounted();
     logAuthEvent("login_rate_limited", {
       userId: sessionUserId,
       companyId,
@@ -94,7 +125,7 @@ export async function verifyConsolePin(
 
   if (eligible.error) {
     // Not a PIN guess: give the terminal's attempt back.
-    await terminalRatelimit.refund(terminalKey);
+    await refundTerminal(terminalKey);
     log.error("Failed to check a console pin-in", {
       companyId,
       userId,
@@ -108,7 +139,7 @@ export async function verifyConsolePin(
   }
 
   if (!eligible.data) {
-    await terminalRatelimit.refund(terminalKey);
+    await refundTerminal(terminalKey);
     return {
       ok: false,
       error: "This person is not set up in this company. Ask an admin.",
@@ -119,8 +150,15 @@ export async function verifyConsolePin(
   // Counts this attempt against the person. Same atomic window, so a burst
   // gets at most `maxAttempts` PIN checks; the one after engages the lock.
   const attempt = await pinLockout.recordFailure(lockoutKey);
+  if (attempt.unavailable) {
+    await refundTerminal(terminalKey);
+    log.error("Redis is unavailable: refusing console PIN checks", {
+      companyId
+    });
+    return { ok: false, error: UNAVAILABLE_PIN_ERROR, status: 503 };
+  }
   if (attempt.locked) {
-    await terminalRatelimit.refund(terminalKey);
+    await refundTerminal(terminalKey);
     logAuthEvent("login_locked", {
       userId,
       companyId,
@@ -146,7 +184,7 @@ export async function verifyConsolePin(
     // error never locks an operator out; earlier wrong PINs still count.
     await Promise.all([
       pinLockout.refund(lockoutKey),
-      terminalRatelimit.refund(terminalKey)
+      refundTerminal(terminalKey)
     ]);
     log.error("Failed to check a console PIN", { companyId, userId, error });
     return {
@@ -160,7 +198,7 @@ export async function verifyConsolePin(
     // Nothing to guess: give both attempts back.
     await Promise.all([
       pinLockout.reset(lockoutKey),
-      terminalRatelimit.refund(terminalKey)
+      refundTerminal(terminalKey)
     ]);
     return {
       ok: false,
@@ -184,7 +222,7 @@ export async function verifyConsolePin(
   // A correct PIN counts against neither budget.
   await Promise.all([
     pinLockout.reset(lockoutKey),
-    terminalRatelimit.refund(terminalKey)
+    refundTerminal(terminalKey)
   ]);
   logAuthEvent("login_success", {
     userId,
