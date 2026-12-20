@@ -62,6 +62,7 @@ import { noRequiredColumnWithoutDefault } from "./conformance/migrations/no-requ
 import { noViewWithoutInvoker } from "./conformance/migrations/no-view-without-invoker";
 import { moduleShape } from "./conformance/modules/module-shape";
 import { noDuplicatedAppFile } from "./conformance/modules/no-duplicated-app-file";
+import { noParentImport } from "./conformance/modules/no-parent-import";
 import { noServerCodeInClient } from "./conformance/modules/no-server-code-in-client";
 import { serviceFnFile } from "./conformance/modules/service-fn-file";
 import { sideEffectImportDeclared } from "./conformance/modules/side-effect-import-declared";
@@ -181,6 +182,7 @@ export const CHECKS: Check[] = [
   noLocalTimezone,
   noDateUtc,
   gateViaPermissions,
+  noParentImport,
   noIntegrationIdBranching,
   testMocksOwnModule,
   databaseTestsHome,
