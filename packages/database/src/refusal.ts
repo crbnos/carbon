@@ -2,19 +2,19 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { rawDatabaseError } from "@carbon/database/database-error";
-import {
-  isTaggedError,
-  TaggedError,
-  type TaggedErrorInstance
-} from "@carbon/database/postgrest";
-import { describeCause, type FailureReason } from "@carbon/utils/error-reason";
+import { rawDatabaseError } from "./database-error";
 import { databaseRefusal } from "./database-refusal";
+import { describeCause, type FailureReason } from "./error-reason";
 import {
   ERROR_STATUS,
   type ErrorCategory,
   isErrorCategory
 } from "./error-status";
+import {
+  isTaggedError,
+  TaggedError,
+  type TaggedErrorInstance
+} from "./postgrest";
 import { SERVICE_RULE_ERROR_CODE } from "./rule-error";
 
 /** The message of a failure the caller cannot fix: its cause is logged, never sent. */

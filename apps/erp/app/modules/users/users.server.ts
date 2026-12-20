@@ -4,15 +4,6 @@
 
 import { accountProfileValidator } from "@carbon/account";
 import {
-  ForbiddenRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  refusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
-import {
   defineServiceFn,
   type ErrorCategory
 } from "@carbon/api/service-fn.server";
@@ -21,6 +12,15 @@ import { CONTROLLED_ENVIRONMENT } from "@carbon/auth";
 import { deactivateUser } from "@carbon/auth/users.server";
 import { LEVELS, pageById } from "@carbon/database/access";
 import { Result } from "@carbon/database/postgrest";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/database/refusal";
 import { generateConsolePin, setEmployeePin } from "@carbon/ee/console.server";
 import {
   ACCESS_READER_GATE,

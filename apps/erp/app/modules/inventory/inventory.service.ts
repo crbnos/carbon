@@ -410,7 +410,7 @@ import {
   refusal,
   type ServiceError,
   ValidationRefusal
-} from "@carbon/api/refusal";
+} from "@carbon/database/refusal";
 import { textToRichTextDoc } from "@carbon/utils/tiptap";
 import {
   type ActivityStepRecord,

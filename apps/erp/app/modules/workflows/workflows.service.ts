@@ -2,7 +2,6 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { EntitlementRefusal } from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database, Json } from "@carbon/database";
@@ -14,6 +13,7 @@ import {
   isFkDisplayTable
 } from "@carbon/database/audit.config";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { EntitlementRefusal } from "@carbon/database/refusal";
 import {
   needsReconnect,
   readConnections,

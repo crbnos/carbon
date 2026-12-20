@@ -10,9 +10,9 @@ import {
   type PostingOutcome,
   registerPostings
 } from "@carbon/api/postings.server";
-import { InternalFailure } from "@carbon/api/refusal";
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import { InternalFailure } from "@carbon/database/refusal";
 import { createMappingService } from "@carbon/ee/accounting";
 import { persistIntegrationSecrets } from "@carbon/ee/integrations/secrets";
 import {

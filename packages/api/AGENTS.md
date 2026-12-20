@@ -34,7 +34,7 @@ cd tests && pnpm exec vitest list integration/platform
 
 - Service function — one operation: input schema, permission rule and body. Routes, the REST API and the MCP server all call the same one.
 - Gate — the permission check `defineServiceFn` runs before the body. The rules are in `packages/api/src/permissions.ts`; they are evaluated by `admits` in `@carbon/database/access`, as a route's gate is.
-- Refusal — a returned `ServiceError` (`src/refusal.ts`), declared like better-result's `TaggedError` with the `category` that gives its HTTP status; its `_tag` goes out as `code`. Built from props: `new RuleRefusal({ message })`. `run` returns it bare or in an `Err`.
+- Refusal — a returned `ServiceError` (`@carbon/database/refusal`), declared like better-result's `TaggedError` with the `category` that gives its HTTP status; its `_tag` goes out as `code`. Built from props: `new RuleRefusal({ message })`. `run` returns it bare or in an `Err`.
 - Named refusal — when a caller branches on one refusal: `class PeriodClosed extends Refusal("PeriodClosed", "rule")<{ periodId: string }> {}`, then `new PeriodClosed({ periodId, message })`. Match its `_tag`, never its message.
 - `refusal()` — `refusal(category, props)` for a category known at run time; `refusal(error)` for anything as a `ServiceError`: a refusal as it is, a database failure by its kind (`classify`), anything else an `InternalFailure`.
 - Reading a result — an operation and `ctx.transaction` give a better-result `Result`: `if (r.isErr()) return r.error;`, then `r.value`. `ctx.transaction` never throws: a throw in its body comes back as its refusal (check `transaction-result-used`). `toResult` sends a result to a route as `{ data, error }`, the error with its `code`.

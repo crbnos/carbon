@@ -8,7 +8,7 @@
 // with a message for the user. The lines themselves are pinned by
 // packages/database/src/run-journals.test.ts.
 
-import { ValidationRefusal } from "@carbon/api/refusal";
+import { ValidationRefusal } from "@carbon/database/refusal";
 import { describe, expect, test } from "vitest";
 import {
   buildLegacyDepreciationJournals,

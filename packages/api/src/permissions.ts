@@ -15,7 +15,7 @@ import {
   ForbiddenRefusal,
   NotFoundRefusal,
   ValidationRefusal
-} from "./refusal";
+} from "@carbon/database/refusal";
 
 export type { GateLevel };
 

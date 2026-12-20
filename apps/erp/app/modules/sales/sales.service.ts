@@ -4,17 +4,6 @@
 
 import { openai } from "@ai-sdk/openai";
 import type { PermissionRule } from "@carbon/api/permissions";
-import {
-  ConflictRefusal,
-  EntitlementRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  Refusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import type { ServiceContext } from "@carbon/api/service-fn.server";
 import { unwrap } from "@carbon/api/service-tools.server";
 import type { Database, Json, Tables } from "@carbon/database";
@@ -107,6 +96,17 @@ import {
   round
 } from "@carbon/database/precision";
 import { lockIssueDispositions } from "@carbon/database/quality";
+import {
+  ConflictRefusal,
+  EntitlementRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  Refusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/database/refusal";
 import { monthEnd } from "@carbon/database/revenue-schedule";
 import { updateRowsById } from "@carbon/database/rows";
 import { getNextSequence, getNextSequences } from "@carbon/database/sequence";

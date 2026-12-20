@@ -9,8 +9,8 @@ import {
   databaseRefusal,
   withCallerValues,
   withConstraintColumns
-} from "./database-refusal";
-import { InternalFailure } from "./refusal";
+} from "@carbon/database/database-refusal";
+import { InternalFailure } from "@carbon/database/refusal";
 import {
   createServiceContext,
   defineServiceFn,

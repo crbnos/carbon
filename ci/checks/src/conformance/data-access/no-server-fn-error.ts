@@ -13,12 +13,12 @@ export const noServerFnError = defineCheck({
   files: typescript,
   id: "no-server-fn-error",
   description:
-    "A building block or posting engine refuses with a refusal from @carbon/api/refusal, never a ServerFnError",
+    "A building block or posting engine refuses with a refusal from @carbon/database/refusal, never a ServerFnError",
   provenance: {
     deprecates:
       "ServerFnError, InvalidInputError, NotFoundError and ForbiddenError, and the bridges that turned them into refusals",
     replacedBy:
-      "throw new NotFoundRefusal({ message }) (@carbon/api/refusal); a posting's throw becomes its refusal in engineRefusal",
+      "throw new NotFoundRefusal({ message }) (@carbon/database/refusal); a posting's throw becomes its refusal in engineRefusal",
     since: "2026-12-14",
     guards: {
       rule: ".claude/rules/conventions-services.md",
@@ -33,12 +33,12 @@ export const noServerFnError = defineCheck({
       pattern:
         /\b(?:ServerFnError|InvalidInputError|toServerFnError|serverFnRefusal|serverFnFailure|fromServerFn)\b/g,
       message:
-        "Refuse with a refusal from @carbon/api/refusal: throw new ValidationRefusal({ message }), NotFoundRefusal, RuleRefusal, InternalFailure"
+        "Refuse with a refusal from @carbon/database/refusal: throw new ValidationRefusal({ message }), NotFoundRefusal, RuleRefusal, InternalFailure"
     },
     {
       pattern: /\b(?:new|class)\s+(?:NotFoundError|ForbiddenError)\b/g,
       message:
-        "Refuse with NotFoundRefusal or ForbiddenRefusal from @carbon/api/refusal"
+        "Refuse with NotFoundRefusal or ForbiddenRefusal from @carbon/database/refusal"
     }
   ]
 });

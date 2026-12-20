@@ -3,7 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { verifyInternalCall } from "@carbon/api/internal-call";
-import { isServiceError } from "@carbon/api/refusal";
+import { isServiceError } from "@carbon/database/refusal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { callerAuthorization, erpPostingAs, erpPostingRequest, erpPostingUrl } =

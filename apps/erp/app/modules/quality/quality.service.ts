@@ -35,14 +35,6 @@ const logger = getLogger("erp", "quality");
 import { openai } from "@ai-sdk/openai";
 
 import type { PermissionRule } from "@carbon/api/permissions";
-import {
-  ConflictRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  RuleRefusal,
-  type ServiceError,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import { type ServiceContext } from "@carbon/api/service-fn.server";
 import {
   loadTrackedEntityStripes,
@@ -76,6 +68,14 @@ import {
   setInspectionRelease,
   withInspectionRelease
 } from "@carbon/database/quality";
+import {
+  ConflictRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  RuleRefusal,
+  type ServiceError,
+  ValidationRefusal
+} from "@carbon/database/refusal";
 import { inOrder, many, newIds } from "@carbon/database/rows";
 import { openApprovalRequests } from "@carbon/ee/approvals/document.server";
 import { notifyIssueCreated } from "@carbon/ee/notifications";

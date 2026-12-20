@@ -2,18 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { categoryOfStatus, isErrorCategory } from "@carbon/api/error-status";
 import type { MES_POSTINGS, MesPostingName } from "@carbon/api/postings";
 import type {
   PostingContract,
   PostingOutcome
 } from "@carbon/api/postings.server";
-import {
-  ForbiddenRefusal,
-  InternalFailure,
-  refusal,
-  UnavailableRefusal
-} from "@carbon/api/refusal";
 import {
   CarbonEdition,
   CONTROLLED_ENVIRONMENT,
@@ -24,6 +17,16 @@ import {
   VERCEL_ENV
 } from "@carbon/auth";
 import type { Database } from "@carbon/database";
+import {
+  categoryOfStatus,
+  isErrorCategory
+} from "@carbon/database/error-status";
+import {
+  ForbiddenRefusal,
+  InternalFailure,
+  refusal,
+  UnavailableRefusal
+} from "@carbon/database/refusal";
 import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
 import { Edition } from "@carbon/utils/types";

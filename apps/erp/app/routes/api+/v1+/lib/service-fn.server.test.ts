@@ -2,8 +2,8 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ConflictRefusal } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
+import { ConflictRefusal } from "@carbon/database/refusal";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { AuthedContext } from "./base.server";

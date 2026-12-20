@@ -2,11 +2,11 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { NotFoundRefusal } from "@carbon/api/refusal";
 import {
   DownloadTokenExpiredError,
   verifyDownloadToken
 } from "@carbon/auth/download-token.server";
+import { NotFoundRefusal } from "@carbon/database/refusal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { documentLink } from "~/modules/documents/documents.service";
 import { ERP_URL } from "~/utils/path";

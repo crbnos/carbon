@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InternalFailure } from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import type { Json } from "@carbon/database";
+import { InternalFailure } from "@carbon/database/refusal";
 import { CURRENT_DEFINITION_FORMAT_VERSION } from "@carbon/ee/workflows";
 import { z } from "zod";
 import { createNode, TRIGGER_POSITION } from "./ui/Builder/graph";

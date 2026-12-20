@@ -3,17 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import {
-  ConflictRefusal,
-  ForbiddenRefusal,
-  InternalFailure,
-  NotFoundRefusal,
-  refusal,
-  RuleRefusal,
-  type ServiceError,
-  UnavailableRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
-import {
   type ErrorCategory,
   type ServiceContext
 } from "@carbon/api/service-fn.server";
@@ -63,6 +52,17 @@ import {
   withTransaction
 } from "@carbon/database/client";
 import { Result } from "@carbon/database/postgrest";
+import {
+  ConflictRefusal,
+  ForbiddenRefusal,
+  InternalFailure,
+  NotFoundRefusal,
+  refusal,
+  RuleRefusal,
+  type ServiceError,
+  UnavailableRefusal,
+  ValidationRefusal
+} from "@carbon/database/refusal";
 import { InviteEmail } from "@carbon/documents/email";
 import { isCompanyAdmin } from "@carbon/ee/approvals.server";
 import { insertAuditLogEntries } from "@carbon/ee/audit.server";

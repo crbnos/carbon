@@ -6,14 +6,6 @@
 // The building blocks they run are in `service.service.ts`.
 
 import { postServiceJobInput } from "@carbon/api/postings";
-import {
-  ConflictRefusal,
-  InternalFailure,
-  isServiceError,
-  NotFoundRefusal,
-  RuleRefusal,
-  ValidationRefusal
-} from "@carbon/api/refusal";
 import { defineServiceFn } from "@carbon/api/service-fn.server";
 import {
   paged,
@@ -30,6 +22,14 @@ import {
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { round } from "@carbon/database/precision";
+import {
+  ConflictRefusal,
+  InternalFailure,
+  isServiceError,
+  NotFoundRefusal,
+  RuleRefusal,
+  ValidationRefusal
+} from "@carbon/database/refusal";
 import { getLogger } from "@carbon/logger";
 import { datetime } from "@carbon/utils/datetime";
 import { isServiceJobLocked, suggestCoverage } from "@carbon/utils/service-job";

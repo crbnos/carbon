@@ -13,7 +13,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 ## Do
 
 - Put MES services flat in `apps/mes/app/services/{name}.service.ts`, and MES server-only helpers in `{name}.server.ts` beside them. MES has no `modules/` tree.
-- In `run`, return the value or a refusal from `@carbon/api/refusal`. Callers get a `Result`, never a throw.
+- In `run`, return the value or a refusal from `@carbon/database/refusal`. Callers get a `Result`, never a throw.
 - Give `permission` each page the function needs and the lowest level there: `{ "inventory.receipts": "Edit" }`. The page is the one that owns the table the function writes (else reads), or the page whose route calls it.
 - Gate on `"employee"` only for a read every screen needs (locations, units), and only when RLS lets every employee read every table it touches.
 - Gate a table several pages share (`item` by type, `memo` by party) on the row: `rowRule(table, level, { id })`, or `itemRule` for items. Gate a list with no one row on `anyOfRule(table, level)`.
@@ -34,7 +34,7 @@ Applies when you write an ERP service function (a `defineServiceFn` const in `{m
 - Give a building block the client as its first argument: `client: SupabaseClient<Database>`, or `db: Kysely<KyselyDatabase>` for a transaction.
 - Or take `client: DatabaseClient` (`@carbon/database/postgrest`) and return the query; the operation returns its `Result`. Copy the units of measure in `items/items.service.ts`.
 - Return the raw supabase `{ data, error }` from a building block. No `try/catch`, no `if (error) throw`.
-- When a building block refuses, throw a refusal from `@carbon/api/refusal` (`throw new NotFoundRefusal({ message })`). The gate, `ctx.transaction` and the posting runner give it back as it is.
+- When a building block refuses, throw a refusal from `@carbon/database/refusal` (`throw new NotFoundRefusal({ message })`). The gate, `ctx.transaction` and the posting runner give it back as it is.
 - Use `.single()` when exactly one row is expected and `.maybeSingle()` for zero or one.
 - Give a list `companyId` and a `GenericQueryFilters` argument, select with `{ count: listCount(args) }`, scope it by `.eq("companyId", companyId)` even under RLS, and run `setGenericQueryFilters(query, args, [defaultSort])`.
 - Read an unpaginated full list (a select dropdown) with `fetchAllFromTable` from `@carbon/database`.

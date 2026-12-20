@@ -4,9 +4,9 @@
 
 import { toDatabaseError } from "@carbon/database/database-error";
 import { MoveRefusedError } from "@carbon/database/lifecycle";
+import { InternalFailure, NotFoundRefusal } from "@carbon/database/refusal";
 import { describe, expect, it } from "vitest";
 import { engineRefusal, failedOnServer } from "./errors";
-import { InternalFailure, NotFoundRefusal } from "./refusal";
 
 describe("engineRefusal", () => {
   it("shows an authored message as a validation refusal, logged at the default status", () => {

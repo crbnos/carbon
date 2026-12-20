@@ -2,7 +2,6 @@
 // Carbon Enterprise file, licensed only under the Carbon Commercial License
 // (packages/ee/LICENSE). Not AGPL. Running, modifying, or copying it beyond those terms requires a commercial license.
 
-import { refusal, type ServiceError } from "@carbon/api/refusal";
 import type { Actor } from "@carbon/api/service-fn.server";
 import { getClaims } from "@carbon/auth";
 import {
@@ -36,6 +35,7 @@ import {
 } from "@carbon/database/access-write";
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import { classify } from "@carbon/database/database-error";
+import { refusal, type ServiceError } from "@carbon/database/refusal";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {

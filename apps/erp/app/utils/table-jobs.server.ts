@@ -3,7 +3,6 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { readGate } from "@carbon/api/permissions";
-import type { ServiceError } from "@carbon/api/refusal";
 import { authorize } from "@carbon/auth/auth.server";
 import {
   getCarbonServiceRole,
@@ -11,6 +10,7 @@ import {
 } from "@carbon/auth/client.server";
 import type { Gate } from "@carbon/database/access";
 import type { Result } from "@carbon/database/postgrest";
+import type { ServiceError } from "@carbon/database/refusal";
 import { SUBJECT_RULES } from "@carbon/ee/permission-grants";
 import { adminsAmong, isCompanyAdmin } from "@carbon/ee/permissions.server";
 import { companyFeatureState } from "@carbon/ee/plan.server";

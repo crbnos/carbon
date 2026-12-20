@@ -3,6 +3,11 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 import { holdsGate } from "@carbon/database/access";
+import {
+  ForbiddenRefusal,
+  NotFoundRefusal,
+  ValidationRefusal
+} from "@carbon/database/refusal";
 import { describe, expect, it } from "vitest";
 import {
   anyOfRule,
@@ -12,11 +17,6 @@ import {
   resolvePermissions,
   rowRule
 } from "./permissions";
-import {
-  ForbiddenRefusal,
-  NotFoundRefusal,
-  ValidationRefusal
-} from "./refusal";
 
 describe("resolvePermissions", () => {
   const rule: PermissionRule<{ type: "post" | "void" }> = {

@@ -4,12 +4,12 @@
 
 // Postgres leaves the key out of a refusal's detail under row-level security.
 // The columns then come from the constraint it named, in the real catalog.
-import { InternalFailure } from "@carbon/api/refusal";
 import { refusalDetail, defineServiceFn } from "@carbon/api/service-fn.server";
 import {
   databaseRefusal,
   withConstraintColumns
-} from "@packages/api/src/database-refusal";
+} from "@carbon/database/database-refusal";
+import { InternalFailure } from "@carbon/database/refusal";
 import { keyCaller } from "@tests/helpers/callers";
 import { USER } from "@tests/helpers/company";
 import { expect, test } from "@tests/helpers/test";

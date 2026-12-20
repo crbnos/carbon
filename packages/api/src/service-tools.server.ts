@@ -8,15 +8,15 @@
 // engine's throw into a refusal (`run`).
 
 import { classify } from "@carbon/database/database-error";
-import { getLogger } from "@carbon/logger";
-import { failSpan, withSpan } from "@carbon/logger/span";
-import { engineRefusal, failedOnServer } from "./errors";
 import {
   isServiceError,
   refusal,
   type ServiceError,
   withFailureMessage
-} from "./refusal";
+} from "@carbon/database/refusal";
+import { getLogger } from "@carbon/logger";
+import { failSpan, withSpan } from "@carbon/logger/span";
+import { engineRefusal, failedOnServer } from "./errors";
 import type { ServiceContext } from "./service-fn.server";
 
 const logger = getLogger("api");

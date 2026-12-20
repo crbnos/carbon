@@ -4,10 +4,10 @@
 
 import { createHash } from "node:crypto";
 import { resolvePermissions } from "@carbon/api/permissions";
-import { ForbiddenRefusal } from "@carbon/api/refusal";
 import type { Database } from "@carbon/database";
 import { type PageGate, pageById } from "@carbon/database/access";
 import type { KyselyDatabase } from "@carbon/database/client";
+import { ForbiddenRefusal } from "@carbon/database/refusal";
 import { SUPABASE_SERVICE_ROLE_KEY } from "@carbon/env";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { insertCompany } from "@tests/helpers/company";

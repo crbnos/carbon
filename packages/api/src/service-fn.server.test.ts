@@ -6,15 +6,15 @@ import {
   Result as QueryResult,
   toDatabaseError
 } from "@carbon/database/postgrest";
-import { getLogger } from "@carbon/logger";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
-import { z } from "zod";
 import {
   InternalFailure,
   isServiceError,
   NotFoundRefusal,
   RuleRefusal
-} from "./refusal";
+} from "@carbon/database/refusal";
+import { getLogger } from "@carbon/logger";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { z } from "zod";
 import {
   type Actor,
   createServiceContext,

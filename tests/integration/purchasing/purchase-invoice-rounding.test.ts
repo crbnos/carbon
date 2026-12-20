@@ -7,8 +7,8 @@
 // it, and matching the other lines removes it. On a posted invoice the change
 // is also posted, so payables and the invoice balance follow it.
 
-import { isServiceError } from "@carbon/api/refusal";
 import { round } from "@carbon/database/precision";
+import { isServiceError } from "@carbon/database/refusal";
 import {
   type Company,
   stampCutover,

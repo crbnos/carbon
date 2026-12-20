@@ -6,8 +6,8 @@
 // the rental line's unit, only while it is On Rent on the customer's
 // agreement, never beside a sold unit, and counts on the customer assets list.
 
-import { ValidationRefusal } from "@carbon/api/refusal";
 import { createServiceContext } from "@carbon/api/service-fn.server";
+import { ValidationRefusal } from "@carbon/database/refusal";
 import { unwrap, USER } from "@tests/helpers/company";
 import { createRental, type Rental } from "@tests/helpers/rental";
 import { getTestServiceRoleClient } from "@tests/helpers/supabase";

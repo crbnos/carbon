@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { SERVICE_RULE_ERROR_CODE } from "@carbon/api";
+import { SERVICE_RULE_ERROR_CODE } from "@carbon/database/rule-error";
 
-export { SERVICE_RULE_ERROR_CODE } from "@carbon/api";
+export { SERVICE_RULE_ERROR_CODE } from "@carbon/database/rule-error";
 export { parseJobFilePath } from "@carbon/files/media";
 export { sanitize } from "@carbon/utils/supabase";
 

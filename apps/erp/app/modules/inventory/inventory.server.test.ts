@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { InternalFailure, ValidationRefusal } from "@carbon/api/refusal";
+import { InternalFailure, ValidationRefusal } from "@carbon/database/refusal";
 import { testContext } from "@tests/helpers/test-context";
 import { describe, expect, it } from "vitest";
 import { adjustInventory } from "~/modules/inventory/inventory.server";

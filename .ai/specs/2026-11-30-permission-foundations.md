@@ -331,7 +331,7 @@ Every guard throws a `Refusal` inside `writeInTransaction`, so a refusal rolls b
 
 `saveEmployeeType` (`:555-598`) refuses a rename of the Admin role. It checks the locked row's `systemType` before `subjectRow` writes the name. It also receives the actor: `writeEmployeeType` (`users.service.ts:3423-3437`) passes `ctx.actor`, which `saveEmployeeType` does not pass today (`:576-581`).
 
-`AccessWriteError.code` gains `conflict` (`:101`). The error category `conflict` (409) exists (`packages/api/src/database-refusal.ts:30-42`).
+`AccessWriteError.code` gains `conflict` (`:101`). The error category `conflict` (409) exists (`packages/database/src/database-refusal.ts`).
 
 #### Last active admin (ENG-330, user decision 2)
 

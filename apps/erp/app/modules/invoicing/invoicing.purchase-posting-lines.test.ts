@@ -2,9 +2,9 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidationRefusal } from "@carbon/api/refusal";
 import { debitSigned } from "@carbon/database/ledger";
 import { SCALE } from "@carbon/database/precision";
+import { ValidationRefusal } from "@carbon/database/refusal";
 import { splitLineTax } from "@carbon/database/tax-components";
 import { credit, debit } from "@carbon/utils/accounting";
 import { describe, expect, test } from "vitest";

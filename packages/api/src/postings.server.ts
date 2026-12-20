@@ -5,10 +5,11 @@
 // The postings a caller that cannot import the ERP calls: `@carbon/jobs` and
 // `@carbon/ee` in the ERP's process, MES over a signed HTTP call. The ERP
 // registers them once at start (`registerPostings`). Each answers
-// `{ data, error }`, with the refusal it gave (`@carbon/api/refusal`).
+// `{ data, error }`, with the refusal it gave (`@carbon/database/refusal`).
 
 import type { Database } from "@carbon/database";
 import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import type { ServiceError } from "@carbon/database/refusal";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import type {
@@ -35,7 +36,6 @@ import type {
   triggerCorrectionInput,
   triggerReworkInput
 } from "./postings";
-import type { ServiceError } from "./refusal";
 
 /**
  * What the caller holds. With a `client`, the caller behind it must hold the

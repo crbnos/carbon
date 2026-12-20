@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import { ValidationRefusal } from "@carbon/api/refusal";
+import { ValidationRefusal } from "@carbon/database/refusal";
 import { describe, expect, it } from "vitest";
 import {
   buildAssemblyToolStepLinks,

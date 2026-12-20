@@ -18,6 +18,13 @@ import {
   reasonText
 } from "@carbon/database/database-error";
 import {
+  databaseRefusal,
+  reasonColumns,
+  withCallerValues,
+  withConstraintColumns
+} from "@carbon/database/database-refusal";
+import type { ERROR_STATUS } from "@carbon/database/error-status";
+import {
   type DatabaseClient,
   database,
   Err,
@@ -26,27 +33,6 @@ import {
   Ok,
   Result
 } from "@carbon/database/postgrest";
-import type { redis } from "@carbon/kv";
-import { getLogger } from "@carbon/logger";
-import type { FailureReason } from "@carbon/utils/error-reason";
-import { NO_ORIGIN, originOf, type RequestOrigin } from "@carbon/utils/headers";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { z } from "zod";
-import {
-  databaseRefusal,
-  reasonColumns,
-  withCallerValues,
-  withConstraintColumns
-} from "./database-refusal";
-import type { ERROR_STATUS } from "./error-status";
-import {
-  type PermissionRule,
-  type Requirement,
-  type RowsToRead,
-  readGate,
-  requirementOfRows,
-  resolvePermissions
-} from "./permissions";
 import {
   ForbiddenRefusal,
   InternalFailure,
@@ -57,11 +43,28 @@ import {
   refusal,
   type ServiceError,
   ValidationRefusal
-} from "./refusal";
+} from "@carbon/database/refusal";
+import type { redis } from "@carbon/kv";
+import { getLogger } from "@carbon/logger";
+import type { FailureReason } from "@carbon/utils/error-reason";
+import { NO_ORIGIN, originOf, type RequestOrigin } from "@carbon/utils/headers";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import {
+  type PermissionRule,
+  type Requirement,
+  type RowsToRead,
+  readGate,
+  requirementOfRows,
+  resolvePermissions
+} from "./permissions";
 
 const logger = getLogger("api", "service-fn");
 
-export { ERROR_STATUS, type ErrorCategory } from "./error-status";
+export {
+  ERROR_STATUS,
+  type ErrorCategory
+} from "@carbon/database/error-status";
 
 /**
  * Who made the call, and what they hold. Stated by the entry point that
@@ -523,7 +526,7 @@ export type ServiceFn<I extends z.ZodType, R> = {
 /**
  * Define an operation once: its input, who may run it, and what it does.
  *
- * `run` returns its value, or a refusal (`@carbon/api/refusal`), bare or in an
+ * `run` returns its value, or a refusal (`@carbon/database/refusal`), bare or in an
  * `Err`. Callers always get a `Result`, never an exception: whatever `run`
  * returns or throws becomes its refusal by one path (`refusal`, then
  * `withDetail`), and anything the caller cannot fix is an `InternalFailure`

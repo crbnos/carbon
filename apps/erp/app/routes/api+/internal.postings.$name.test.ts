@@ -8,7 +8,7 @@ import {
   type Postings,
   registerPostings
 } from "@carbon/api/postings.server";
-import { InternalFailure, Refusal } from "@carbon/api/refusal";
+import { InternalFailure, Refusal } from "@carbon/database/refusal";
 import { describe, expect, it } from "vitest";
 import { action } from "./internal.postings.$name";
 

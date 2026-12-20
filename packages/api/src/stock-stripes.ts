@@ -18,7 +18,7 @@ import type {
   Kysely,
   KyselyTx
 } from "@carbon/database/client";
-import { ValidationRefusal } from "./refusal";
+import { ValidationRefusal } from "@carbon/database/refusal";
 
 /** A stock stripe: a project id, or null for common stock. */
 export type StockStripe = string | null;

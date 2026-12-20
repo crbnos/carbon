@@ -9,13 +9,13 @@
 // never repeated: only column, table and constraint names, which are the API's
 // own field names. The caller's own input may be (`withCallerValues`).
 
-import type { Kysely, KyselyDatabase } from "@carbon/database/client";
+import type { Kysely, KyselyDatabase } from "./client";
 import {
   classify,
   type DatabaseErrorKind,
   type ValueReason,
   reasonText
-} from "@carbon/database/database-error";
+} from "./database-error";
 import type { ErrorCategory } from "./error-status";
 
 export type DatabaseRefusal = {
