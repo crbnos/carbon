@@ -7550,6 +7550,9 @@ msgstr "勾选左侧的操作以构建批次。"
 msgid "Check Quantity"
 msgstr "检查数量"
 
+msgid "Check that the month is still open in your books."
+msgstr "请确认该月份在您的账册中仍未结账。"
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "请检查以下详细信息。已过账的发票无法编辑。"
 
@@ -35011,6 +35014,9 @@ msgstr "此序列号"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "此共享章节已不存在。请移除该区块或重新创建该章节。"
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "此发货将过账到 {postingMonth}"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "此工作中心运行需要特定技能的工作 — 仅当具有资格的操作员值班时才运行；人员配置委员会上指定的操作员进一步形成可用的人工。"

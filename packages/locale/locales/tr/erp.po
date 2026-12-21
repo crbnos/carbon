@@ -7550,6 +7550,9 @@ msgstr "Toplu işi oluşturmak için sol tarafta operasyonları kontrol edin."
 msgid "Check Quantity"
 msgstr "Miktarı kontrol et"
 
+msgid "Check that the month is still open in your books."
+msgstr "Ayın defterlerinizde hâlâ açık olduğunu kontrol edin."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Aşağıdaki ayrıntıları kontrol edin. Muhasebeleştirilmiş bir fatura düzenlenemez."
 
@@ -35011,6 +35014,9 @@ msgstr "Bu seri numarası"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Bu ortak bölüm artık mevcut değil. Bloğu kaldırın veya bölümü yeniden oluşturun."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "Bu sevkiyat {postingMonth} dönemine kaydedilecek"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Bu istasyon yetkinlik kapısı geçmeli işleri çalıştırır — yalnızca nitelikli operatör vardiyada olduğu sürece çalışır; kadro tarafından atanan operatörler kullanılabilir işçiliği şekillendirir."

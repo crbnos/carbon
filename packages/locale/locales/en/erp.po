@@ -7550,6 +7550,9 @@ msgstr "Check operations on the left to build the batch."
 msgid "Check Quantity"
 msgstr "Check Quantity"
 
+msgid "Check that the month is still open in your books."
+msgstr "Check that the month is still open in your books."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Check the details below. A posted invoice can't be edited."
 
@@ -35011,6 +35014,9 @@ msgstr "This serial"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "This shared section no longer exists. Remove the block or recreate the section."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "This shipment posts to {postingMonth}"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."

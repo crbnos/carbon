@@ -27,13 +27,23 @@ import {
 import { getTestId } from "@carbon/testing";
 import { getItemReadableId } from "@carbon/utils/items";
 import type { TrackedEntityAttributes } from "@carbon/utils/types";
-import { getLocalTimeZone, parseDate, today } from "@internationalized/date";
+import {
+  getLocalTimeZone,
+  parseDate,
+  startOfMonth,
+  today
+} from "@internationalized/date";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { useNavigation, useParams } from "react-router";
 import { DateTime } from "~/components";
-import { useCompanyToday, useSettings, useUser } from "~/hooks";
+import {
+  useCompanyToday,
+  useDateFormatter,
+  useSettings,
+  useUser
+} from "~/hooks";
 import { useItems } from "~/stores";
 import { path } from "~/utils/path";
 import {
@@ -97,6 +107,15 @@ const ShipmentPostBody = ({
   const isDated = isDelivery || isSalesOrder;
   const companyToday = useCompanyToday();
   const [postingDate, setPostingDate] = useState(companyToday);
+  const { formatDate } = useDateFormatter();
+  // Books kept outside Carbon may already be closed for an earlier month.
+  const isEarlierMonth =
+    isSalesOrder &&
+    parseDate(postingDate).compare(startOfMonth(parseDate(companyToday))) < 0;
+  const postingMonth = formatDate(postingDate, {
+    month: "long",
+    year: "numeric"
+  });
 
   // Mirror the statuses lines.tracking accepted when the entity was assigned:
   // On Hold on a return to a customer, Available or Rejected on a return to
@@ -327,6 +346,17 @@ const ShipmentPostBody = ({
               onChange={(d) => d && setPostingDate(d.toString())}
             />
           </FormControl>
+        )}
+        {isEarlierMonth && (
+          <Alert variant="warning" className="mb-4">
+            <LuTriangleAlert className="h-4 w-4" />
+            <AlertTitle>
+              <Trans>This shipment posts to {postingMonth}</Trans>
+            </AlertTitle>
+            <AlertDescription>
+              <Trans>Check that the month is still open in your books.</Trans>
+            </AlertDescription>
+          </Alert>
         )}
         {validationErrors.length > 0 && (
           <Alert variant="destructive">

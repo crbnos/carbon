@@ -7550,6 +7550,9 @@ msgstr "Seleziona le operazioni a sinistra per creare il batch."
 msgid "Check Quantity"
 msgstr "Verifica quantità"
 
+msgid "Check that the month is still open in your books."
+msgstr "Verifica che il mese sia ancora aperto nei tuoi registri."
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "Verificare i dettagli qui sotto. Una fattura registrata non può essere modificata."
 
@@ -35011,6 +35014,9 @@ msgstr "Questo numero seriale"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "Questa sezione condivisa non esiste più. Rimuovi il blocco o ricrea la sezione."
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "Questa spedizione viene registrata nel mese di {postingMonth}"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "Questa stazione esegue lavoro controllato dalle competenze — viene eseguito solo mentre un operatore qualificato è in turno; gli operatori assegnati sulla tavola di assegnazione modellano ulteriormente la manodopera disponibile."

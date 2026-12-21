@@ -30,7 +30,7 @@ Posting decrements inventory and bumps the source line's sent quantity; a sales 
 
 ## Shipment date
 
-The post dialog of a sales order shipment asks for **"Shipped on"**: the day the goods left. It is today by default and cannot be later. The shipment, its stock movements, its cost of goods sold and its journal entry take that date, and the packing slip prints it. After [accounting setup](/docs/reference/accounting#setting-up-accounting), the date cannot be before the cutover and its accounting period must be open. A past date needs only permission to post the shipment, not Edit on Journal Entries. A shipment that sells a fixed asset posts today.
+The post dialog of a sales order shipment asks for **"Shipped on"**: the day the goods left. It is today by default and cannot be later. A date in an earlier month shows a warning that names the month: check that it is still open in books kept outside Carbon. The shipment, its stock movements, its cost of goods sold and its journal entry take that date, and the packing slip prints it. After [accounting setup](/docs/reference/accounting#setting-up-accounting), the date cannot be before the cutover and its accounting period must be open. A past date needs only permission to post the shipment, not Edit on Journal Entries. A shipment that sells a fixed asset posts today.
 
 ## Shipping units a job builds
 

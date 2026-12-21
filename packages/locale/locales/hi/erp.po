@@ -7550,6 +7550,9 @@ msgstr "बैच बनाने के लिए बाईं ओर ऑपर
 msgid "Check Quantity"
 msgstr "मात्रा जाँचें"
 
+msgid "Check that the month is still open in your books."
+msgstr "जाँचें कि यह महीना आपकी पुस्तकों में अभी भी खुला है।"
+
 msgid "Check the details below. A posted invoice can't be edited."
 msgstr "नीचे दिए गए विवरण जाँचें। पोस्ट किया गया चालान संपादित नहीं किया जा सकता।"
 
@@ -35011,6 +35014,9 @@ msgstr "यह सीरियल"
 
 msgid "This shared section no longer exists. Remove the block or recreate the section."
 msgstr "यह साझा अनुभाग अब मौजूद नहीं है। ब्लॉक निकालें या अनुभाग दोबारा बनाएँ।"
+
+msgid "This shipment posts to {postingMonth}"
+msgstr "यह शिपमेंट {postingMonth} में पोस्ट होगा"
 
 msgid "This station runs ability-gated work — it only runs while a qualified operator is on shift; operators assigned on the manning board further shape available labor."
 msgstr "यह स्टेशन कौशल-गेटेड कार्य चलाता है — यह केवल तब चलता है जब एक योग्य ऑपरेटर शिफ्ट पर हो; मानिंग बोर्ड पर असाइन किए गए ऑपरेटर उपलब्ध श्रम को आगे आकार देते हैं।"

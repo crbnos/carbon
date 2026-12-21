@@ -65,6 +65,22 @@ export class Shipment extends TestRecord<{ id: string }> {
       const printed = pdfText(file.body);
       for (const text of texts) expect(printed).toContain(text);
     },
+    /** Its post dialog says `warning` for a sales order shipment dated
+     *  `flagged`, and drops it for one dated `clear`. */
+    warnsForShipDate: async (
+      flagged: string,
+      clear: string,
+      warning: string
+    ) => {
+      const { ui } = this;
+      await this.app.goto(this.page);
+      await ui.action("shipment.post").tap();
+      const dialog = ui.dialog("shipment.post");
+      await dialog.type("Shipped on", flagged);
+      await dialog.sees(warning);
+      await dialog.type("Shipped on", clear);
+      await dialog.lacks(warning);
+    },
     /** Its post stops on a warning that says these. */
     warnsOnPost: async (...texts: (string | RegExp)[]) => {
       const { ui } = this;
