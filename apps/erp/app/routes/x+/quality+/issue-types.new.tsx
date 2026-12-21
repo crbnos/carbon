@@ -57,7 +57,7 @@ export async function action({ request }: ActionFunctionArgs) {
     ...d,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (classify(insertIssueType.error)?.kind === "duplicate") {
     return validationError({
