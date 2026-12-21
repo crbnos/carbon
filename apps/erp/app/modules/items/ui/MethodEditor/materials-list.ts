@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { round } from "@carbon/database/precision";
+import {
+  type MaterialConsumption,
+  materialConsumption
+} from "@carbon/lib/production/consumption";
+import type { MethodDocument, MethodRecorded } from "../../items.utils";
+import {
+  EMPTY_KEYS,
+  groupKey,
+  isGone,
+  isOff,
+  type MethodModel,
+  operationLabels,
+  type RowKey,
+  rowValues
+} from "./state/model";
+
+/** A step linked to a line, with its share: null for the line's whole quantity. */
+export type MaterialStepUse = {
+  step: RowKey;
+  /** The step's place in its operation, from 1. */
+  number: number;
+  quantity: number | null;
+};
+
+/** A point of use of a kit part: the step that uses it and that step's operation. */
+export type KitPartUse = {
+  step: RowKey;
+  operation: RowKey | null;
+  quantity: number;
+};
+
+export type KitPart = {
+  itemId: string;
+  perKit: number;
+  uses: KitPartUse[];
+  /** Issued with the kit and used at no step: the quantity per kit less its uses, never below 0. */
+  unplaced: number;
+};
+
+/** A job line's issue so far. */
+export type MaterialIssued = {
+  quantity: number;
+  /** The line's estimated quantity; null when it has none. */
+  required: number | null;
+  /** The lots and serials still consumed into the line. */
+  tracked: { readableId: string; quantity: number }[];
+};
+
+/** A consumption whose operation is the editor's row key, as the line and the first operation it is given are. */
+export type RowConsumption = Omit<MaterialConsumption, "at"> & {
+  at: { operationId: RowKey; byDefault: boolean } | null;
+};
+
+export type MaterialRow = {
+  key: RowKey;
+  itemId: string;
+  quantity: number;
+  unit: string | null;
+  consumption: RowConsumption;
+  /** In step order. */
+  steps: MaterialStepUse[];
+  /** Null unless the line is a kit. */
+  kitParts: KitPart[] | null;
+  /** Null unless the method is a job's. */
+  issued: MaterialIssued | null;
+  /** Under an operation that is off: kept on the method, left off its jobs. */
+  off: boolean;
+};
+
+export type MaterialGroup = {
+  /** Null only when the method has no operations. */
+  operation: RowKey | null;
+  /** "1", "1a": as `operationLabels` gives it. */
+  label: string | null;
+  name: string | null;
+  rows: MaterialRow[];
+};
+
+const text = (value: unknown) => (value == null ? "" : String(value));
+
+/** A make method holds a bin per location; a job or quote line holds one. */
+export function storageUnitIdsOf(
+  v: Readonly<Record<string, unknown>>
+): string[] {
+  const many = v.storageUnitIds;
+  if (Array.isArray(many)) return many.map(String);
+  if (many && typeof many === "object")
+    return Object.values(many).filter(Boolean).map(String);
+  return v.storageUnitId ? [String(v.storageUnitId)] : [];
+}
+
+/**
+ * PURE. The method's part lines grouped by the operation that consumes them,
+ * in routing order, as the editor holds them now. A line with no operation
+ * joins the group of the first operation that is on, after its own lines,
+ * because the floor consumes it there (`consumption.at.byDefault`). A group
+ * is listed only when it holds a line or a kit part's point of use: an
+ * operation that consumes nothing has nothing to show. Deleted rows are left
+ * out; lines under an operation that is off stay, marked `off`.
+ */
+export function buildMaterialsList(
+  model: MethodModel,
+  head: Pick<MethodDocument, "kitContents" | "labels">,
+  recorded?: MethodRecorded
+): MaterialGroup[] {
+  const values = (key: RowKey) =>
+    rowValues(model.rows.get(key)!, model.edits.get(key));
+  const opKeys = model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS;
+  const labels = operationLabels(model);
+  const firstOperation =
+    opKeys.find((key) => !isOff(model, key)) ?? opKeys[0] ?? null;
+
+  // The steps linked to each line, and each kit line's points of use.
+  const stepsOf = new Map<RowKey, MaterialStepUse[]>();
+  const usesOf = new Map<RowKey, Map<string, KitPartUse[]>>();
+  const opsWithUses = new Set<RowKey | null>();
+  for (const op of opKeys) {
+    const steps = model.children.get(groupKey(op, "step")) ?? EMPTY_KEYS;
+    steps.forEach((step, i) => {
+      for (const link of model.links.get(step) ?? []) {
+        if (link.entity !== "materialStep" || isGone(model, link.target))
+          continue;
+        const use = { step, number: i + 1, quantity: link.quantity };
+        const list = stepsOf.get(link.target);
+        if (list) list.push(use);
+        else stepsOf.set(link.target, [use]);
+      }
+      for (const use of model.uses.get(step) ?? []) {
+        if (isGone(model, use.kit)) continue;
+        let parts = usesOf.get(use.kit);
+        if (!parts) usesOf.set(use.kit, (parts = new Map()));
+        const at = { step, operation: op, quantity: use.quantity };
+        const list = parts.get(use.itemId);
+        if (list) list.push(at);
+        else parts.set(use.itemId, [at]);
+        opsWithUses.add(op);
+      }
+    });
+  }
+
+  const kitPartsOf = (
+    key: RowKey,
+    v: Readonly<Record<string, unknown>>
+  ): KitPart[] | null => {
+    const id = model.rows.get(key)!.id;
+    const contents = id ? head.kitContents.get(id) : undefined;
+    const isKit = (v.methodType === "Make to Order" && !!v.kit) || !!contents;
+    if (!isKit) return null;
+    return [...(contents ?? [])].map(([itemId, perKit]) => {
+      const uses = usesOf.get(key)?.get(itemId) ?? [];
+      const placed = uses.reduce((sum, use) => sum + use.quantity, 0);
+      return {
+        itemId,
+        perKit,
+        uses,
+        unplaced: Math.max(0, round(perKit - placed))
+      };
+    });
+  };
+
+  const issuedOf = (
+    key: RowKey,
+    v: Readonly<Record<string, unknown>>
+  ): MaterialIssued | null => {
+    if (!recorded) return null;
+    const id = model.rows.get(key)!.id;
+    return {
+      quantity: (id && recorded.materialIssued.get(id)) || 0,
+      required:
+        v.estimatedQuantity == null ? null : Number(v.estimatedQuantity),
+      tracked: (id && recorded.trackedIssued.get(id)) || []
+    };
+  };
+
+  const toRow = (key: RowKey, operation: RowKey | null): MaterialRow => {
+    const v = values(key);
+    const itemId = text(v.itemId);
+    const item = head.labels.items[itemId];
+    return {
+      key,
+      itemId,
+      quantity: Number(v.quantity ?? 0),
+      unit:
+        (v.unitOfMeasureCode as string | null) ??
+        item?.unitOfMeasureCode ??
+        null,
+      consumption: materialConsumption(
+        {
+          itemType: text(v.itemType),
+          methodType: text(v.methodType),
+          itemTrackingType: item?.itemTrackingType ?? null,
+          kit: !!v.kit,
+          storageUnitIds: storageUnitIdsOf(v),
+          operationId: operation
+        },
+        firstOperation
+      ) as RowConsumption,
+      steps: stepsOf.get(key) ?? [],
+      kitParts: kitPartsOf(key, v),
+      issued: issuedOf(key, v),
+      off: isOff(model, key)
+    };
+  };
+
+  const loose = (model.children.get(groupKey(null, "material")) ?? EMPTY_KEYS)
+    .filter((key) => !isGone(model, key))
+    .map((key) => toRow(key, null));
+
+  if (opKeys.length === 0)
+    return loose.length
+      ? [{ operation: null, label: null, name: null, rows: loose }]
+      : [];
+
+  return opKeys.flatMap((op) => {
+    const rows = (model.children.get(groupKey(op, "material")) ?? EMPTY_KEYS)
+      .filter((key) => !isGone(model, key))
+      .map((key) => toRow(key, op));
+    if (op === firstOperation) rows.push(...loose);
+    if (rows.length === 0 && !opsWithUses.has(op)) return [];
+    return [
+      {
+        operation: op,
+        label: labels.get(op) ?? null,
+        name: text(values(op).description) || null,
+        rows
+      }
+    ];
+  });
+}
