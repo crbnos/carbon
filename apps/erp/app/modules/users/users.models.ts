@@ -86,6 +86,18 @@ export const employeeTypeIdInput = z.object({
   employeeTypeId: z.string().min(1)
 });
 
+/** "Edit permissions" on the Employees table: the levels set on each selected person. */
+export const editPermissionsParams = z.object({
+  grants: permissionsValidator.shape.grants,
+  addOnly: z.boolean(),
+  ip: z.string().optional()
+});
+
+/** "Reset to role" on the Employees table: the role whose people lose their own settings. */
+export const resetToRoleParams = employeeTypeIdInput.extend({
+  ip: z.string().optional()
+});
+
 /**
  * The `accessVersion` `getAccessGrants` returned, sent back as
  * `expectedVersion`. It covers the grants and a person's employee type or a

@@ -47,21 +47,19 @@ import { systemContext } from "~/modules/service-context.server";
 import {
   bulkPermissionsGate,
   deactivateUsersGate,
-  resendInvitesGate
+  editPermissionsParams,
+  resendInvitesGate,
+  resetToRoleParams
 } from "~/modules/users/users.models";
 import {
+  bulkEditPeoplePermissions,
   queueInviteResends,
   queueUserDeactivations,
+  resetPeopleToRole,
   selectUsersForBulkAction
 } from "~/modules/users/users.service";
 import { getDatabaseClient } from "~/services/database.server";
 import { problemLines, readClaims } from "~/utils/table-jobs-helpers.server";
-import {
-  editPermissions,
-  editPermissionsParams,
-  resetToRole,
-  resetToRoleParams
-} from "~/utils/user-bulk-actions.server";
 import { decodeCursor } from "./cursor";
 import {
   exportListRows,
@@ -523,7 +521,11 @@ const BULK_ACTIONS = {
     idsPerStep: 100,
     alwaysInBackground: true,
     params: editPermissionsParams,
-    run: editPermissions
+    run: async (ids, params, context) =>
+      bulkEditPeoplePermissions(getDatabaseClient(), ids, params, {
+        ...context,
+        actorClaims: await readClaims(context)
+      })
   }),
   "users.resetToRole": defineBulkAction({
     label: "Reset to role",
@@ -534,7 +536,11 @@ const BULK_ACTIONS = {
     idsPerStep: 100,
     alwaysInBackground: true,
     params: resetToRoleParams,
-    run: resetToRole
+    run: async (ids, params, context) =>
+      resetPeopleToRole(getDatabaseClient(), ids, params, {
+        ...context,
+        actorClaims: await readClaims(context)
+      })
   })
 };
 

@@ -59,8 +59,11 @@ import { insertAuditLogEntries } from "@carbon/ee/audit.server";
 import { accessSubject, subjectGates } from "@carbon/ee/permission-grants";
 import {
   type AccessChange,
+  bulkEditPeople,
+  type PersonAccessResult,
   saveEmployeeType,
-  writeAccessGrants
+  writeAccessGrants,
+  writePeopleAccess
 } from "@carbon/ee/permissions.server";
 import {
   emailDomain,
@@ -84,6 +87,10 @@ import {
   ValidationError
 } from "@carbon/errors";
 import { batchTrigger, trigger } from "@carbon/jobs";
+import type {
+  TableBulkActionResult,
+  TableJobContext
+} from "@carbon/jobs/inngest";
 import { redis } from "@carbon/kv";
 import { getLogger } from "@carbon/logger";
 import {
@@ -118,12 +125,16 @@ import {
   canBulkActOnUser,
   employeeAccountCreateGate,
   isConsoleOperatorOf,
+  type editPermissionsParams,
   type modulePreferencesValidator,
-  nonOperatorPinResetPermission
+  nonOperatorPinResetPermission,
+  type resetToRoleParams
 } from "~/modules/users/users.models";
 import type { GenericQueryFilters, Paging } from "~/utils/query";
 import { LIST_COUNT, listCount, setGenericQueryFilters } from "~/utils/query";
 import { sanitize } from "~/utils/supabase";
+import type { TableJobClaims } from "~/utils/table-jobs";
+import { problemLines } from "~/utils/table-jobs-helpers.server";
 import type { UserSelectGroupMembers } from "./types";
 
 const logger = getLogger("erp", "users");
@@ -4183,4 +4194,127 @@ export async function selectUsersForBulkAction(args: {
     .filter((row) => canBulkActOnUser(args.action, row, context))
     .flatMap((row) => (row.id ? [row.id] : []));
   return { allowed, skipped: ids.length - allowed.length };
+}
+
+/** A bulk permission step's caller: the job's company and user, with the claims read fresh for the step. */
+type PeopleAccessStep = TableJobContext & { actorClaims: TableJobClaims };
+
+/** "Edit permissions": the same levels over each selected person's own and role's grants. */
+export async function bulkEditPeoplePermissions(
+  db: Kysely<KyselyDatabase>,
+  userIds: string[],
+  { grants, addOnly, ip }: z.infer<typeof editPermissionsParams>,
+  { companyId, userId, actorClaims }: PeopleAccessStep
+): Promise<TableBulkActionResult> {
+  const selected = await selectUsersForBulkAction({
+    action: "permissions",
+    userIds,
+    companyId,
+    actorId: userId
+  });
+  const writes = await bulkEditPeople(db, {
+    companyId,
+    userIds: selected.allowed,
+    grants,
+    addOnly,
+    actorId: userId,
+    actorClaims,
+    ip
+  });
+  const result = await peopleAccessResult(db, writes, companyId);
+  return { ...result, skipped: selected.skipped + result.skipped };
+}
+
+/**
+ * "Reset to role": clears the own settings of each person still on the role
+ * when their write runs; one who moved to another type meanwhile keeps theirs.
+ */
+export async function resetPeopleToRole(
+  db: Kysely<KyselyDatabase>,
+  userIds: string[],
+  { employeeTypeId, ip }: z.infer<typeof resetToRoleParams>,
+  { companyId, userId, actorClaims }: PeopleAccessStep
+): Promise<TableBulkActionResult> {
+  const writes = await writePeopleAccess(db, {
+    companyId,
+    userIds: [...new Set(userIds)],
+    actorId: userId,
+    actorClaims,
+    ip,
+    change: { set: [] },
+    expectedType: employeeTypeId,
+    reason: "role-reset"
+  });
+  return peopleAccessResult(db, writes, companyId);
+}
+
+/**
+ * A step's result from each person's write: an `internal` error counts as
+ * failed (and is logged here); any other error or no change, as skipped.
+ */
+async function peopleAccessResult(
+  db: Kysely<KyselyDatabase>,
+  writes: PersonAccessResult[],
+  companyId: string
+): Promise<TableBulkActionResult> {
+  let done = 0;
+  let unchanged = 0;
+  const refused: { id: string; message: string }[] = [];
+  const failed: { id: string; message: string }[] = [];
+  for (const { userId, error, changed } of writes) {
+    if (!error) {
+      if (changed) done++;
+      else unchanged++;
+    } else if (error.category === "internal") {
+      logger.error("Failed to write a person's access in a bulk action", {
+        companyId,
+        userId,
+        error: error.cause
+      });
+      failed.push({ id: userId, message: error.message });
+    } else {
+      refused.push({ id: userId, message: error.message });
+    }
+  }
+  const problems = [...failed, ...refused];
+  const names = await userNames(
+    db,
+    problems.map((p) => p.id),
+    companyId
+  );
+  return {
+    done,
+    skipped: unchanged + refused.length,
+    failed: failed.length,
+    ...problemLines(
+      problems.map((p) => ({
+        readableId: names.get(p.id) ?? p.id,
+        message: p.message
+      }))
+    )
+  };
+}
+
+/** The full names of `userIds`, for a bulk action's problem lines. Empty
+ *  when the read fails: the lines then name the ids. */
+async function userNames(
+  db: Kysely<KyselyDatabase>,
+  userIds: string[],
+  companyId: string
+): Promise<Map<string, string>> {
+  if (userIds.length === 0) return new Map();
+  try {
+    const rows = await db
+      .selectFrom("user")
+      .select(["id", "fullName"])
+      .where("id", "in", userIds)
+      .execute();
+    return new Map(rows.map((row) => [row.id, row.fullName ?? row.id]));
+  } catch (error) {
+    logger.error("Failed to read the names of a bulk action's users", {
+      companyId,
+      error
+    });
+    return new Map();
+  }
 }
