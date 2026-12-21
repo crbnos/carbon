@@ -2182,6 +2182,9 @@ msgstr "Fatura muhasebeleştirme tarihine sahip bir muhasebe fişi, satırın mu
 msgid "A kanban creates a stock transfer"
 msgstr "Bir Kanban bir stok transferi oluşturur"
 
+msgid "A label and a value"
+msgstr "Bir etiket ve bir değer"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "Bir işçilik kategorisi, içindeki kişilerin maliyet ve faturalandırma oranlarını belirler."
 
@@ -2836,6 +2839,12 @@ msgstr "Emilim"
 msgid "Academy"
 msgstr "Akademi"
 
+msgid "Accent"
+msgstr "Vurgu"
+
+msgid "Accent text"
+msgstr "Vurgu metni"
+
 msgid "Accept"
 msgstr "Kabul et"
 
@@ -3110,6 +3119,9 @@ msgstr "Tamamlamada İşlem"
 
 msgid "Action Status"
 msgstr "Aksiyon Durumu"
+
+msgid "Action Tasks"
+msgstr "Eylem görevleri"
 
 msgid "Action Type"
 msgstr "Aksiyon Türü"
@@ -3400,6 +3412,9 @@ msgstr "Kimlik Doğrulayıcı Uygulaması Ekle"
 
 msgid "Add Back to Report"
 msgstr "Raporda Geri Ekle"
+
+msgid "Add block"
+msgstr "Blok ekle"
 
 msgid "Add Calibration Record"
 msgstr "Kalibrasyon Kaydı Ekle"
@@ -3858,6 +3873,12 @@ msgstr "Adres satırı 1"
 
 msgid "Address line2"
 msgstr "Adres satırı 2"
+
+msgid "Addresses & Details"
+msgstr "Adresler ve ayrıntılar"
+
+msgid "Addresses, values, item details"
+msgstr "Adresler, değerler, stok kartı ayrıntıları"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "Varlığın hiçbir zaman yüklenmediği, örneğin maliyeti kaydedilmemiş bir iş emrinin İşçiliği ve malzemeleri gibi maliyetleri ekler. Değer, harcanan hesaptan varlığa kaydedilir: önceki yıl için Dağıtılmamış kârlar veya bu yıl'ın İşçilik veya malzeme gideri."
@@ -4648,6 +4669,9 @@ msgstr "Bundan sonra taslak olarak hazırlanan faturalara uygulanır"
 msgid "Applies to Projects"
 msgstr "Projelere uygulanır"
 
+msgid "Applies to the whole document."
+msgstr "Tüm belgeye uygulanır."
+
 msgid "Apply"
 msgstr "Uygula"
 
@@ -4718,6 +4742,9 @@ msgstr "Dağıtılmış"
 
 msgid "Approaching {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB cap."
 msgstr "Yaklaşan {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB sınırı."
+
+msgid "Approval"
+msgstr "Onay"
 
 msgid "Approval Date"
 msgstr "Onay Tarihi"
@@ -5900,6 +5927,9 @@ msgstr "Menüye geri dön"
 msgid "Back to Missing Time"
 msgstr "Eksik Zamana Geri Dön"
 
+msgid "Back to templates"
+msgstr "Şablonlara dön"
+
 msgid "Back to traceability"
 msgstr "İzlenebilirliğe geri dön"
 
@@ -6421,8 +6451,17 @@ msgstr "Pano"
 msgid "Body"
 msgstr "Gövde"
 
+msgid "Body font"
+msgstr "Gövde yazı tipi"
+
 msgid "Body for the email you want to send"
 msgstr "Göndermek istediğiniz e-postanın gövdesi"
+
+msgid "Body section"
+msgstr "Gövde bölümü"
+
+msgid "Body text"
+msgstr "Gövde metni"
 
 msgid "Body Type"
 msgstr "Gövde Türü"
@@ -6510,6 +6549,9 @@ msgstr "Her iki test geçti; Finansman sağlanmamış olduğunu düşünün (§4
 
 msgid "Bottleneck"
 msgstr "Darboğaz"
+
+msgid "Bottom"
+msgstr "Alt"
 
 msgid "Branch an editable copy of this version that you can change and publish."
 msgstr "Bu sürümün düzenlenebilir bir kopyasını oluşturun, değiştirebilir ve yayınlayabilirsiniz."
@@ -7195,6 +7237,12 @@ msgstr "CC E-posta"
 
 msgid "Ceiling"
 msgstr "Tavan"
+
+msgid "Center"
+msgstr "Ortala"
+
+msgid "Centered"
+msgstr "Ortalanmış"
 
 msgid "Cert Version"
 msgstr "Sertifika Versiyonu"
@@ -9567,6 +9615,9 @@ msgstr "Oluştur & Anlık Görüntü"
 msgid "Create a change notice for the new revision and open it"
 msgstr "Yeni revizyon için bir değişiklik bildirisi oluştur ve aç"
 
+msgid "Create a custom field"
+msgstr "Özel alan oluştur"
+
 msgid "Create a job"
 msgstr "İş oluştur"
 
@@ -9596,6 +9647,9 @@ msgstr "Yeni bir teklif kimliği ile teklif oluştur"
 
 msgid "Create a sales order"
 msgstr "Satış siparişi oluştur"
+
+msgid "Create a shared section"
+msgstr "Ortak bölüm oluştur"
 
 msgid "Create Account"
 msgstr "Hesap Oluştur"
@@ -9992,10 +10046,16 @@ msgstr "Uygulanan krediler"
 msgid "Critical"
 msgstr "Kritik"
 
+msgid "Crop"
+msgstr "Kırp"
+
 #. placeholder {0}: round(c.x * 100, 0)
 #. placeholder {1}: round(c.y * 100, 0)
 msgid "Crop area: {0}% from left, {1}% from top. Arrow keys move it."
 msgstr "Kırpma alanı: soldan %{0}, üstten %{1}. Ok tuşlarıyla taşıyın."
+
+msgid "Crop logo"
+msgstr "Logoyu kırp"
 
 #. placeholder {0}: round(c.width * 100, 0)
 #. placeholder {1}: round(c.height * 100, 0)
@@ -10107,6 +10167,9 @@ msgstr "Özel Alan"
 
 msgid "Custom Field"
 msgstr "Özel Alan"
+
+msgid "Custom fields"
+msgstr "Özel alanlar"
 
 msgid "Custom Fields"
 msgstr "Özel Alanlar"
@@ -11197,6 +11260,9 @@ msgstr "Satış Siparişini Sil"
 msgid "Delete Schedule"
 msgstr "Programı Sil"
 
+msgid "Delete section"
+msgstr "Bölümü sil"
+
 msgid "Delete Selected"
 msgstr "Seçilenleri Sil"
 
@@ -11858,6 +11924,9 @@ msgstr "Partileri dağıt"
 msgid "Dissolving {0} returns its {memberCount} operations to the schedule un-run and deletes the batch. A batch with recorded production must be completed instead."
 msgstr "{0} çözüldüğünde, {memberCount} operasyonu zamanlamaya yürütülmemiş olarak geri verir ve toplu işi siler. Kaydedilmiş üretimi olan bir toplu iş yerine tamamlanmalıdır."
 
+msgid "Divider line"
+msgstr "Ayırıcı çizgi"
+
 msgid "Doc-Backed"
 msgstr "Belge Destekli"
 
@@ -12047,6 +12116,9 @@ msgstr "Sürükle tutma"
 
 msgid "Drag steps here to build them on their own."
 msgstr "Adımları kendi kendilerine inşa etmek için buraya sürükleyin."
+
+msgid "Drag the box to move it, drag the bottom-right handle to resize."
+msgstr "Taşımak için kutuyu sürükleyin, boyutunu değiştirmek için sağ alttaki tutamacı sürükleyin."
 
 msgid "Drag the red waypoints in the viewer"
 msgstr "Görüntüleyicide kırmızı yol noktalarını sürükleyin"
@@ -12562,6 +12634,9 @@ msgstr "Maliyet Merkezini Düzenle"
 msgid "Edit Count"
 msgstr "Sayımı Düzenle"
 
+msgid "Edit crop"
+msgstr "Kırpmayı düzenle"
+
 msgid "Edit Currency"
 msgstr "Para Birimi Düzenle"
 
@@ -12622,6 +12697,9 @@ msgstr "Hata Modunu Düzenle"
 msgid "Edit Fixed Asset"
 msgstr "Sabit Kıymet Düzenle"
 
+msgid "Edit footer section"
+msgstr "Alt bilgi bölümünü düzenle"
+
 msgid "Edit Funding"
 msgstr "Finansmanı Düzenle"
 
@@ -12633,6 +12711,9 @@ msgstr "Ölçüm Aleti Türü Düzenle"
 
 msgid "Edit Group"
 msgstr "Grubu Düzenle"
+
+msgid "Edit header section"
+msgstr "Üst bilgi bölümünü düzenle"
 
 msgid "Edit Holiday"
 msgstr "Tatil Düzenle"
@@ -12814,6 +12895,9 @@ msgstr "Programı Düzenle"
 
 msgid "Edit Scheduled Maintenance"
 msgstr "Planlanmış Bakımı Düzenle"
+
+msgid "Edit section"
+msgstr "Bölümü düzenle"
 
 msgid "Edit Sequence"
 msgstr "Numaralandırma Düzenle"
@@ -13080,6 +13164,9 @@ msgstr "Boş = tüm öğeleri eşleştir"
 
 msgid "Empty list"
 msgstr "Boş liste"
+
+msgid "Empty space"
+msgstr "Boş alan"
 
 msgid "Empty work centers"
 msgstr "Boş iş merkezleri"
@@ -14479,6 +14566,9 @@ msgstr "Alan bilgisi"
 msgid "Field Mapping"
 msgstr "Alan Adlandırma"
 
+msgid "Field name"
+msgstr "Alan adı"
+
 msgid "Fields"
 msgstr "Alanlar"
 
@@ -14845,6 +14935,9 @@ msgstr "Yazı tipi"
 msgid "Footer"
 msgstr "Alt bilgi"
 
+msgid "Footer is hidden — turn it on with the eye toggle to apply these."
+msgstr "Alt bilgi gizli — bunları uygulamak için göz simgesiyle açın."
+
 msgid "For <0/>"
 msgstr "İçin <0/>"
 
@@ -14926,6 +15019,9 @@ msgstr "Form 6765 Section G"
 
 msgid "Format"
 msgstr "Biçim"
+
+msgid "Formatted text with merge fields"
+msgstr "Birleştirme alanları içeren biçimlendirilmiş metin"
 
 msgid "Formula"
 msgstr "Formül"
@@ -15073,6 +15169,9 @@ msgstr "Tam adı"
 
 msgid "Full setup and migrations"
 msgstr "Tam kurulum ve göçler"
+
+msgid "Full width"
+msgstr "Tam genişlik"
 
 msgid "Full Year"
 msgstr "Tam Yıl"
@@ -15635,14 +15734,32 @@ msgstr "Çatışması var"
 msgid "Has operations that can't be scheduled"
 msgstr "Planlanmayan operasyonları var"
 
+msgid "Header"
+msgstr "Üst bilgi"
+
+msgid "Header layout"
+msgstr "Üst bilgi düzeni"
+
 msgid "Headers"
 msgstr "Başlıklar"
+
+msgid "Heading"
+msgstr "Başlık"
+
+msgid "Heading (optional)"
+msgstr "Başlık (isteğe bağlı)"
 
 msgid "Heading {level}"
 msgstr "Başlık {level}"
 
+msgid "Headings"
+msgstr "Başlıklar"
+
 msgid "Healthy"
 msgstr "Sağlıklı"
+
+msgid "Height (pt)"
+msgstr "Yükseklik (pt)"
 
 msgid "Help"
 msgstr "Yardım"
@@ -15698,8 +15815,17 @@ msgstr "Belgeler ve aktiviteyi gizle"
 msgid "Hide drawing"
 msgstr "Teknik resmi gizle"
 
+msgid "Hide Footer"
+msgstr "Alt bilgiyi gizle"
+
+msgid "Hide Header"
+msgstr "Üstbilgiyi gizle"
+
 msgid "Hide lines"
 msgstr "Satırları Gizle"
+
+msgid "Hide logo"
+msgstr "Logoyu gizle"
 
 msgid "Hide menu"
 msgstr "Menüyü gizle"
@@ -16101,6 +16227,9 @@ msgstr "Fikirler, öneriler veya sorunlar?"
 
 msgid "Idempotency key"
 msgstr "İdempotentlik Anahtarı"
+
+msgid "Identification"
+msgstr "Tanımlayıcı bilgiler"
 
 msgid "Identifier"
 msgstr "Tanımlayıcı"
@@ -17125,6 +17254,9 @@ msgstr "Düzenleme Tarihi"
 msgid "Issue description"
 msgstr "Açıklama"
 
+msgid "Issue Details"
+msgstr "Uygunsuzluk ayrıntıları"
+
 msgid "Issue material"
 msgstr "Malzeme çıkışı"
 
@@ -17344,6 +17476,9 @@ msgstr "Ürün Kapsamı"
 msgid "item shelf life rules"
 msgstr "Stok kartı raf ömrü kuralları"
 
+msgid "Item text"
+msgstr "Stok kartı metni"
+
 msgid "Item Type"
 msgstr "Stok kartı türü"
 
@@ -17425,6 +17560,9 @@ msgstr "İş emri maliyeti <0/> tarihinde başlar"
 
 msgid "Job cost starts when accounting is set up"
 msgstr "İş emri maliyeti muhasebe kurulduğunda başlar"
+
+msgid "Job Details"
+msgstr "İş emri ayrıntıları"
 
 msgid "Job ID"
 msgstr "İş Emri Kimliği"
@@ -17664,6 +17802,9 @@ msgstr "anahtar"
 msgid "Key"
 msgstr "Anahtar"
 
+msgid "Key-Value List"
+msgstr "Anahtar-değer listesi"
+
 msgid "Keyboard shortcuts"
 msgstr "Klavye kısayolları"
 
@@ -17685,9 +17826,18 @@ msgstr "etiket"
 msgid "Label"
 msgstr "Etiket"
 
+msgid "Label (optional)"
+msgstr "Etiket (isteğe bağlı)"
+
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "Etiket {0}"
+
+msgid "Label / value rows"
+msgstr "Etiket / değer satırları"
+
+msgid "Label printers always print the logo in black & white."
+msgstr "Etiket yazıcıları logoyu her zaman siyah beyaz yazdırır."
 
 msgid "Label size"
 msgstr "Etiket boyutu"
@@ -18315,6 +18465,9 @@ msgstr "Satır Ürün Kimliği"
 msgid "Line items"
 msgstr "Satır kalemleri"
 
+msgid "Line Items"
+msgstr "Satırlar"
+
 msgid "Line Non-Taxable Add-On"
 msgstr "Satır Vergi Dışı Eki"
 
@@ -18347,6 +18500,9 @@ msgstr "Satır Türü"
 
 msgid "Line unpicked"
 msgstr "Satır alınmadı"
+
+msgid "Line-items header bar"
+msgstr "Satırlar üstbilgi çubuğu"
 
 msgid "Linear Team"
 msgstr "Lineer Takım"
@@ -18633,6 +18789,9 @@ msgstr "Oturum açın veya yeni bir hesap oluşturun"
 
 msgid "Logo"
 msgstr "Logo"
+
+msgid "Logo is hidden — turn it on with the eye toggle in the list."
+msgstr "Logo gizli — listedeki göz düğmesiyle açın."
 
 msgid "Logo removed successfully"
 msgstr "Logo başarıyla kaldırıldı"
@@ -18966,6 +19125,9 @@ msgstr "Yönet"
 msgid "Manage authentication and sign-in requirements for your company."
 msgstr "Şirketiniz için kimlik doğrulama ve oturum açma gereksinimlerini yönetin."
 
+msgid "Manage custom fields"
+msgstr "Özel alanları yönet"
+
 msgid "Manage how shelf life is tracked, computed, and enforced across inventory."
 msgstr "Envanterdeki raf ömrünün nasıl izlendiğini, hesaplandığını ve uygulandığını yönetin."
 
@@ -19051,6 +19213,9 @@ msgstr "Eşlenen cihazlar"
 
 msgid "Mapped values"
 msgstr "Eşlenen değerler"
+
+msgid "Mark"
+msgstr "İşaret"
 
 #. placeholder {0}: i18n._(step.gate)
 msgid "Mark \"{0}\" as passed?"
@@ -19695,6 +19860,9 @@ msgstr "Size borçlu"
 
 msgid "Money you owe"
 msgstr "Borçlu olduğunuz para"
+
+msgid "Mono"
+msgstr "Mono"
 
 msgid "Month"
 msgstr "Ay"
@@ -20541,6 +20709,9 @@ msgstr "Yeni Satış Siparişi Kalemi"
 msgid "New Scheduled Maintenance"
 msgstr "Yeni Planlanmış Bakım"
 
+msgid "New section"
+msgstr "Yeni bölüm"
+
 msgid "New Serial Number"
 msgstr "Yeni Seri Numarası"
 
@@ -20549,6 +20720,9 @@ msgstr "Yeni Hizmet"
 
 msgid "New Service Job"
 msgstr "Yeni Hizmet İş Emri"
+
+msgid "New shared section"
+msgstr "Yeni ortak bölüm"
 
 msgid "New Shift"
 msgstr "Yeni Vardiya"
@@ -20984,6 +21158,9 @@ msgstr "Şirket bulunamadı"
 
 msgid "No companies match \"{query}\""
 msgstr "Hiçbir şirket \"{query}\" ile eşleşmiyor"
+
+msgid "No company logo set — upload one in company settings to crop it."
+msgstr "Şirket logosu ayarlanmamış — kırpmak için şirket ayarlarından bir logo yükleyin."
 
 msgid "No completed jobs within range"
 msgstr "Aralıkta tamamlanmış İş emri yok"
@@ -21720,6 +21897,9 @@ msgstr "Hizmet iş emri bulunamadı"
 
 msgid "No services yet. Add the services this contract bills."
 msgstr "Henüz hizmet yok. Bu sözleşmenin faturalaması yapılan hizmetleri ekleyin."
+
+msgid "No shared sections yet."
+msgstr "Henüz ortak bölüm yok."
 
 msgid "No shifts configured — assuming Mon–Fri, 8h days"
 msgstr "Vardiya yapılandırılmadı — Pzt–Cum, 8s günler varsayılıyor"
@@ -22787,6 +22967,9 @@ msgstr "Hata! Erişmeye çalıştığınız bağlantı Süresi doldu veya artık
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Üzgünüz! Erişim sağlamaya çalıştığınız bağlantı geçerli değil."
 
+msgid "Opacity (%)"
+msgstr "Opaklık (%)"
+
 msgid "Open"
 msgstr "Aç"
 
@@ -22978,6 +23161,9 @@ msgstr "Açık Satış Siparişleri"
 
 msgid "Open Scheduled"
 msgstr "Planlanmış Açık"
+
+msgid "Open section library"
+msgstr "Bölüm kitaplığını aç"
 
 msgid "Open service job"
 msgstr "Hizmet iş emrini aç"
@@ -23549,6 +23735,24 @@ msgstr "Sayfa"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "Sayfa {pdfViewPage} / {documentPageCount}"
+
+msgid "Page 1"
+msgstr "Sayfa 1"
+
+msgid "Page 1 of 3"
+msgstr "Sayfa 1 / 3"
+
+msgid "Page break"
+msgstr "Sayfa sonu"
+
+msgid "Page footer"
+msgstr "Sayfa altbilgisi"
+
+msgid "Page header"
+msgstr "Sayfa üstbilgisi"
+
+msgid "Page numbers"
+msgstr "Sayfa numaraları"
 
 msgid "Paid"
 msgstr "Ödendi"
@@ -24936,6 +25140,9 @@ msgstr "{0} Etiket Yazdır"
 msgid "Print batch list"
 msgstr "Parti Listesini Yazdır"
 
+msgid "Print in black & white"
+msgstr "Siyah beyaz yazdır"
+
 msgid "Print job deleted"
 msgstr "Yazdırma işi silindi"
 
@@ -24967,6 +25174,9 @@ msgstr "İş emrinin son operasyonu tamamlandığında bu stok kartının seri e
 
 msgid "Print travelers at the pick"
 msgstr "Toplamada iş takip kartlarını yazdır"
+
+msgid "Printed before the value, e.g. “{printedName}: …”."
+msgstr "Değerden önce yazdırılır, ör. “{printedName}: …”."
 
 msgid "Printed on every invoice"
 msgstr "Her faturada basılır"
@@ -25003,6 +25213,9 @@ msgstr "Şu şekilde yazdırılır"
 
 msgid "Prints each document's own notes. The preview shows sample notes. Edit them on the document itself."
 msgstr "Her belgenin kendi notlarını yazdırır. Önizlemede örnek notlar gösterilir. Notları belgenin üzerinde düzenleyin."
+
+msgid "Prints once the order is approved."
+msgstr "Sipariş onaylandığında yazdırılır."
 
 msgid "Priorities"
 msgstr "Öncelikler"
@@ -26661,6 +26874,12 @@ msgstr "Kaydedildi"
 msgid "Registration failed"
 msgstr "Kayıt Başarısız Oldu"
 
+msgid "Registration line"
+msgstr "Kayıt satırı"
+
+msgid "Registration number"
+msgstr "Kayıt numarası"
+
 msgid "Registration Number"
 msgstr "Sicil Numarası"
 
@@ -27374,6 +27593,9 @@ msgstr "Onay iste"
 msgid "Request date"
 msgstr "İstek tarihi"
 
+msgid "Request for Quote"
+msgstr "Teklif talebi"
+
 msgid "Request Force Delete"
 msgstr "Talebi zorla sil"
 
@@ -27476,6 +27698,9 @@ msgstr "İki faktörlü kimlik doğrulamayı gerektir"
 
 msgid "Required"
 msgstr "Gerekli"
+
+msgid "Required — always shown"
+msgstr "Zorunlu — her zaman gösterilir"
 
 msgid "Required Action"
 msgstr "Gerekli Eylem"
@@ -27889,6 +28114,9 @@ msgstr "İadeler"
 msgid "Returns:"
 msgstr "Döndürür:"
 
+msgid "Reusable rich-text blocks referenced across your documents. Edit once — every document updates."
+msgstr "Belgelerinizde birden çok kez kullanılabilen zengin metin blokları. Bir kez düzenleyin — tüm belgeler güncellenir."
+
 msgid "Rev {revision}"
 msgstr "Sürüm {revision}"
 
@@ -28108,6 +28336,9 @@ msgstr "İnceleyen"
 msgid "Reviewer"
 msgstr "İnceleyen"
 
+msgid "Reviewers"
+msgstr "İnceleyiciler"
+
 msgid "Revision"
 msgstr "Revizyon"
 
@@ -28173,6 +28404,9 @@ msgid "RFQs"
 msgstr "Teklif Talepleri"
 
 msgid "Rich text"
+msgstr "Zengin metin"
+
+msgid "Rich Text"
 msgstr "Zengin metin"
 
 msgid "Ride Carbon dimensions along on pushed journals. Each slot maps one Carbon dimension to one provider analytics target; the value mapping below pairs individual dimension values with provider options."
@@ -28632,6 +28866,9 @@ msgstr "Sandbox"
 
 msgid "Sandbox Recipients"
 msgstr "Sandbox Alıcıları"
+
+msgid "Sans"
+msgstr "Sans"
 
 msgid "Satisfied by"
 msgstr "Tarafından Tatmin Edilen"
@@ -29188,6 +29425,9 @@ msgstr "Bölüm E satır 38, Görevli Ücretleri Nitelikli Araştırma Giderleri
 
 msgid "Section saved"
 msgstr "Bölüm kaydedildi"
+
+msgid "Section titles (BILL TO, NOTES…)"
+msgstr "Bölüm başlıkları (FATURA ALICISI, NOTLAR…)"
 
 msgid "Secure your account with 2FA"
 msgstr "Hesabınızı 2FA ile güvenli hale getirin"
@@ -29801,6 +30041,9 @@ msgstr "{partNumber} için seri numaraları"
 msgid "Series"
 msgstr "Seri"
 
+msgid "Serif"
+msgstr "Serif"
+
 msgid "service"
 msgstr "hizmet"
 
@@ -29965,6 +30208,9 @@ msgstr "Mali yıl ayarlarını ayarlayın."
 msgid "Set the job's bill rate first."
 msgstr "Önce iş emrinin fatura oranını ayarlayın."
 
+msgid "Set the logo from the Logo item under Header."
+msgstr "Logoyu, Üst bilgi altındaki Logo öğesinden ayarlayın."
+
 msgid "Set the Migration Clearing account to an active Equity account that is not a group."
 msgstr "Geçiş Tasfiyesi hesabını grup olmayan aktif bir Özkaynak hesabına ayarlayın."
 
@@ -30112,8 +30358,14 @@ msgstr "Paylaşılan"
 msgid "Shared channel"
 msgstr "Paylaşılan kanal"
 
+msgid "Shared Section"
+msgstr "Ortak Bölüm"
+
 msgid "Shared Section (deleted)"
 msgstr "Ortak bölüm (silindi)"
+
+msgid "Shared sections"
+msgstr "Ortak bölümler"
 
 msgid "Shared Sections"
 msgstr "Paylaşılan Bölümler"
@@ -30441,6 +30693,9 @@ msgstr "Bloğu göster"
 msgid "Show calculation"
 msgstr "Hesaplamayı göster"
 
+msgid "Show company address"
+msgstr "Şirket adresini göster"
+
 msgid "Show customer IDs"
 msgstr "Müşteri ID'lerini göster"
 
@@ -30449,6 +30704,12 @@ msgstr "Ayrıntıları göster"
 
 msgid "Show details for {lineName}"
 msgstr "{lineName} ayrıntılarını göster"
+
+msgid "Show document number"
+msgstr "Belge numarasını göster"
+
+msgid "Show document title"
+msgstr "Belge başlığını göster"
 
 msgid "Show documents and activity"
 msgstr "Belgeler ve etkinliği göster"
@@ -30462,6 +30723,12 @@ msgstr "Süreleri Göster"
 msgid "Show fewer"
 msgstr "Daha azını göster"
 
+msgid "Show Footer"
+msgstr "Alt bilgiyi göster"
+
+msgid "Show Header"
+msgstr "Üst bilgiyi göster"
+
 msgid "Show item IDs on lines"
 msgstr "Satırlarda stok kartı ID'lerini göster"
 
@@ -30470,6 +30737,9 @@ msgstr "Klavye kısayollarını göster"
 
 msgid "Show lines"
 msgstr "Satırları Göster"
+
+msgid "Show logo"
+msgstr "Logoyu göster"
 
 msgid "Show menu"
 msgstr "Menüyü göster"
@@ -30498,6 +30768,9 @@ msgstr "QR kodlarını göster"
 msgid "Show raw"
 msgstr "Ham göster"
 
+msgid "Show signature"
+msgstr "İmzayı göster"
+
 msgid "Show summary"
 msgstr "Özet göster"
 
@@ -30515,6 +30788,9 @@ msgstr "Bu girişin değişikliklerini göster"
 
 msgid "Show the items on {label}"
 msgstr "{label} üzerindeki öğeleri göster"
+
+msgid "Show thumbnails"
+msgstr "Küçük resimleri göster"
 
 msgid "Show trailing zeros"
 msgstr "Sondaki sıfırları göster"
@@ -30563,6 +30839,15 @@ msgstr "Oluşturulan PDF'lerin her sayfasının arkasında soluk bir arka plan o
 
 msgid "Shown at the bottom of every page."
 msgstr "Her sayfanın altında gösterilir."
+
+msgid "Shown in the header of every document."
+msgstr "Her belgenin üst bilgisinde gösterilir."
+
+msgid "Shown on {registrationDocuments} documents."
+msgstr "{registrationDocuments} belgede gösterilir."
+
+msgid "Shown on the tax row, e.g. \"VAT 15%\"."
+msgstr "Vergi satırında gösterilir, ör. “KDV %15”."
 
 msgid "Shown to the customer on the invoice"
 msgstr "Müşteriye faturada gösterilir"
@@ -30674,6 +30959,9 @@ msgstr "Siteler, konumlar, iş merkezleri, kullanıcılar, tedarikçiler ve şir
 
 msgid "Size"
 msgstr "Boyut"
+
+msgid "Size (% of width)"
+msgstr "Boyut (genişlik yüzdesi)"
 
 msgid "Sizes"
 msgstr "Boyutlar"
@@ -30823,9 +31111,6 @@ msgstr "Bir şeyler yanlış gitti"
 msgid "Something went wrong. Please try again."
 msgstr "Bir şeyler ters gitti. Lütfen tekrar deneyin."
 
-msgid "Soon"
-msgstr "Yakında"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "Tüm malzemelerdeki en erken son kullanma tarihi bitmiş ürünü belirler."
 
@@ -30915,6 +31200,12 @@ msgstr "Kaynak Türü"
 
 msgid "SP Metadata URL"
 msgstr "SP Meta Veri URL'si"
+
+msgid "Space, divider, or page break"
+msgstr "Boşluk, ayırıcı veya sayfa sonu"
+
+msgid "Spacer / Divider"
+msgstr "Boşluk / Ayırıcı"
 
 msgid "Span"
 msgstr "Zaman Aralığı"
@@ -31442,6 +31733,9 @@ msgstr "Stripe'ın henüz bu Carbon müşterisi için bir müşterisi yok. Onay 
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Bu Carbon müşterisi için Stripe'da henüz müşteri yok. Muhasebeleştirme, bağlı hesabınızda bir tane oluşturacak."
+
+msgid "Striped rows"
+msgstr "Çizgili satırlar"
 
 msgid "Structure"
 msgstr "Yapı"
@@ -32342,6 +32636,9 @@ msgstr "Vergi Kimlik Numarası"
 msgid "Tax Information"
 msgstr "Vergi Bilgileri"
 
+msgid "Tax label"
+msgstr "Vergi etiketi"
+
 msgid "Tax ledger"
 msgstr "Vergi defteri"
 
@@ -32520,6 +32817,9 @@ msgstr "Sonlandırma Cezası"
 msgid "Terms"
 msgstr "Koşullar"
 
+msgid "Terms & Conditions"
+msgstr "Şartlar ve Koşullar"
+
 msgid "Terms and Privacy"
 msgstr "Şartlar ve Gizlilik"
 
@@ -32552,6 +32852,12 @@ msgstr "Metin"
 
 msgid "Text color"
 msgstr "Metin rengi"
+
+msgid "Text field"
+msgstr "Metin alanı"
+
+msgid "Text on the accent bar"
+msgstr "Vurgu çubuğundaki metin"
 
 msgid "Text size"
 msgstr "Metin boyutu"
@@ -33141,6 +33447,9 @@ msgstr "Aşağıdaki Satırlar eksik Fiyat veya Tedarik süresi içeriyor:"
 msgid "The following tasks are not done yet:"
 msgstr "Aşağıdaki Görevler henüz Bitti değil:"
 
+msgid "The footer is shared by every document."
+msgstr "Alt bilgi tüm belgelerde ortaktır."
+
 msgid "The forms and shapes your raw materials come in"
 msgstr "Hammaddelerinizin sahip olduğu şekil ve türler"
 
@@ -33170,6 +33479,12 @@ msgstr "Malzemelerinizi sınıflandıran dereceler"
 
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "Bu hesabın toplanacağı grup hesabı; türünü, sınıfını ve beyan yerleşimini belirler."
+
+msgid "The header is shared by every document — same logo, fields, and banner everywhere."
+msgstr "Üst bilgi tüm belgelerde ortaktır — her yerde aynı logo, alanlar ve afiş kullanılır."
+
+msgid "The header section isn't available yet — save the template first."
+msgstr "Üst bilgi bölümü henüz kullanılamıyor — önce şablonu kaydedin."
 
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "Bu İş merkezi üzerinde operatör İşçiliğinin saatlik Maliyeti; kaydedilen işçilik saatlerine göre bir İş emrinin Yarı mamul Maliyetine yüklenir."
@@ -35179,6 +35494,9 @@ msgstr "Araçlar"
 msgid "Tools"
 msgstr "Araçlar"
 
+msgid "Top"
+msgstr "Üst"
+
 msgid "Top level"
 msgstr "Üst düzey"
 
@@ -35187,6 +35505,9 @@ msgstr "Sayfa üstü"
 
 msgid "Top-level classification (asset / liability / equity / revenue / expense); set only on root groups, inherited by children."
 msgstr "Üst düzey sınıflandırma (varlık / yükümlülük / özkaynak / hasılat / gider); yalnızca kök gruplar üzerinde ayarlayın, alt gruplar tarafından devralınır."
+
+msgid "Top-right"
+msgstr "Sağ üst"
 
 msgid "Topic"
 msgstr "Konu"
@@ -35360,6 +35681,9 @@ msgstr "İzlenen varlık kimliği, seri veya parti"
 msgid "Tracking"
 msgstr "Takip"
 
+msgid "Tracking Label"
+msgstr "Takip etiketi"
+
 msgid "Tracking method"
 msgstr "İzleme yöntemi"
 
@@ -35527,6 +35851,9 @@ msgstr "Tarafından tetiklendi"
 
 msgid "Triggers"
 msgstr "Tetikleyiciler"
+
+msgid "Truncate to one line"
+msgstr "Tek satıra kırp"
 
 msgid "Try a different name."
 msgstr "Farklı bir ad deneyin."
@@ -36218,6 +36545,9 @@ msgstr "Yükle"
 
 msgid "Upload a PDF first"
 msgstr "Önce bir PDF yükleyin"
+
+msgid "Upload a watermark logo in Logos to see it."
+msgstr "Görmek için Logolar bölümünden bir filigran logosu yükleyin."
 
 msgid "Upload chart"
 msgstr "Hesap planını yükle"
@@ -37032,6 +37362,9 @@ msgstr "İzle"
 
 msgid "Watch full video"
 msgstr "Tüm videoyu izle"
+
+msgid "Watermark"
+msgstr "Filigran"
 
 msgid "WBS code"
 msgstr "WBS kodu"
@@ -37860,6 +38193,9 @@ msgstr "hf"
 msgid "Won"
 msgstr "Kazanıldı"
 
+msgid "Wordmark"
+msgstr "Yazı logosu"
+
 msgid "Wordmark Dark Mode"
 msgstr "Sözlük Karanlık Mod"
 
@@ -37979,6 +38315,9 @@ msgstr "Yalnızca sıkı geriye dönük tüketim açıkken çalışır."
 
 msgid "Worst Performing Machines"
 msgstr "En kötü performans gösteren makineler"
+
+msgid "Wrap to new lines"
+msgstr "Yeni satırlara sar"
 
 msgid "Write"
 msgstr "Yaz"
@@ -38298,6 +38637,9 @@ msgstr "Takımınız, yapı ve erişim."
 
 msgid "Your vendor list"
 msgstr "Satıcı listeniz"
+
+msgid "Your watermark logo (set in Logos), faint behind the document."
+msgstr "Filigran logonuz (Logolar bölümünde ayarlanır), belgenin arkasında silik görünür."
 
 msgid "yourself"
 msgstr "kendiniz"

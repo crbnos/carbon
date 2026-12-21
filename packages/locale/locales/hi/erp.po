@@ -2182,6 +2182,9 @@ msgstr "चालान की पोस्टिंग तिथि वाल�
 msgid "A kanban creates a stock transfer"
 msgstr "कानबान एक स्टॉक स्थानांतरण बनाता है"
 
+msgid "A label and a value"
+msgstr "एक लेबल और एक मान"
+
 msgid "A labor category sets the cost and bill rates of the people in it."
 msgstr "एक श्रम श्रेणी इसमें लोगों की लागत और बिलिंग दरें निर्धारित करती है।"
 
@@ -2836,6 +2839,12 @@ msgstr "अवशोषण"
 msgid "Academy"
 msgstr "अकादमी"
 
+msgid "Accent"
+msgstr "ऐक्सेंट"
+
+msgid "Accent text"
+msgstr "ऐक्सेंट टेक्स्ट"
+
 msgid "Accept"
 msgstr "स्वीकार करें"
 
@@ -3110,6 +3119,9 @@ msgstr "समापन पर कार्य"
 
 msgid "Action Status"
 msgstr "कार्रवाई स्थिति"
+
+msgid "Action Tasks"
+msgstr "क्रिया कार्य"
 
 msgid "Action Type"
 msgstr "कार्रवाई प्रकार"
@@ -3400,6 +3412,9 @@ msgstr "ऑथेंटिकेटर ऐप जोड़ें"
 
 msgid "Add Back to Report"
 msgstr "रिपोर्ट में वापस जोड़ें"
+
+msgid "Add block"
+msgstr "ब्लॉक जोड़ें"
 
 msgid "Add Calibration Record"
 msgstr "अंशांकन रिकॉर्ड जोड़ें"
@@ -3858,6 +3873,12 @@ msgstr "पता पंक्ति 1"
 
 msgid "Address line2"
 msgstr "पता पंक्ति 2"
+
+msgid "Addresses & Details"
+msgstr "पते और विवरण"
+
+msgid "Addresses, values, item details"
+msgstr "पते, मान, आइटम विवरण"
 
 msgid "Adds cost the asset was never charged with, such as the labor and material of a job that recorded none. The value is booked to the asset from the account it was spent from: Retained Earnings for an earlier year, or this year's labor or material expense."
 msgstr "परिसंपत्ति को वह लागत जोड़ता है जो कभी चार्ज नहीं की गई थी, जैसे कि एक जॉब का श्रम और सामग्री जिसमें कुछ रिकॉर्ड नहीं किया गया था। यह मान परिसंपत्ति को उस खाते से बुक किया जाता है जहाँ से खर्च किया गया था: एक पिछले वर्ष के लिए प्रतिधारित आय, या इस वर्ष का श्रम या सामग्री व्यय।"
@@ -4648,6 +4669,9 @@ msgstr "अब से ड्राफ्ट किए गए चालानो�
 msgid "Applies to Projects"
 msgstr "प्रोजेक्ट पर लागू होता है"
 
+msgid "Applies to the whole document."
+msgstr "यह पूरे दस्तावेज़ पर लागू होता है।"
+
 msgid "Apply"
 msgstr "लागू करें"
 
@@ -4718,6 +4742,9 @@ msgstr "विभाजित"
 
 msgid "Approaching {PO_EMAIL_ATTACHMENT_LIMIT_MB} MB cap."
 msgstr "{PO_EMAIL_ATTACHMENT_LIMIT_MB} MB सीमा के करीब पहुंच रहे हैं।"
+
+msgid "Approval"
+msgstr "अनुमोदन"
 
 msgid "Approval Date"
 msgstr "अनुमोदन तारीख"
@@ -5900,6 +5927,9 @@ msgstr "मेनू में वापस जाएं"
 msgid "Back to Missing Time"
 msgstr "लापता समय पर वापस"
 
+msgid "Back to templates"
+msgstr "टेम्पलेट पर वापस जाएँ"
+
 msgid "Back to traceability"
 msgstr "ट्रेसेबिलिटी पर वापस जाएं"
 
@@ -6421,8 +6451,17 @@ msgstr "बोर्ड"
 msgid "Body"
 msgstr "निकाय"
 
+msgid "Body font"
+msgstr "मुख्य पाठ फ़ॉन्ट"
+
 msgid "Body for the email you want to send"
 msgstr "आप जो ईमेल भेजना चाहते हैं उसका निकाय"
+
+msgid "Body section"
+msgstr "मुख्य पाठ अनुभाग"
+
+msgid "Body text"
+msgstr "मुख्य पाठ"
 
 msgid "Body Type"
 msgstr "बॉडी प्रकार"
@@ -6510,6 +6549,9 @@ msgstr "दोनों परीक्षाएँ पास होती ह�
 
 msgid "Bottleneck"
 msgstr "अड़चन"
+
+msgid "Bottom"
+msgstr "नीचे"
 
 msgid "Branch an editable copy of this version that you can change and publish."
 msgstr "इस संस्करण की एक संपादन योग्य प्रति शाखा करें जिसे आप बदल सकते हैं और प्रकाशित कर सकते हैं।"
@@ -7195,6 +7237,12 @@ msgstr "सीसी ईमेल"
 
 msgid "Ceiling"
 msgstr "छत"
+
+msgid "Center"
+msgstr "केंद्र"
+
+msgid "Centered"
+msgstr "केंद्रित"
 
 msgid "Cert Version"
 msgstr "सर्ट संस्करण"
@@ -9567,6 +9615,9 @@ msgstr "बनाएं और स्नैपशॉट लें"
 msgid "Create a change notice for the new revision and open it"
 msgstr "नए रिवीजन के लिए एक परिवर्तन सूचना बनाएँ और इसे खोलें"
 
+msgid "Create a custom field"
+msgstr "कस्टम फ़ील्ड बनाएँ"
+
 msgid "Create a job"
 msgstr "एक नौकरी बनाएँ"
 
@@ -9596,6 +9647,9 @@ msgstr "एक नई उद्धरण ID के साथ एक उद्ध
 
 msgid "Create a sales order"
 msgstr "एक विक्रय आदेश बनाएँ"
+
+msgid "Create a shared section"
+msgstr "साझा अनुभाग बनाएँ"
 
 msgid "Create Account"
 msgstr "खाता बनाएं"
@@ -9992,10 +10046,16 @@ msgstr "क्रेडिट लागू किए गए"
 msgid "Critical"
 msgstr "गंभीर"
 
+msgid "Crop"
+msgstr "क्रॉप करें"
+
 #. placeholder {0}: round(c.x * 100, 0)
 #. placeholder {1}: round(c.y * 100, 0)
 msgid "Crop area: {0}% from left, {1}% from top. Arrow keys move it."
 msgstr "क्रॉप क्षेत्र: बाएँ से {0}%, ऊपर से {1}%। तीर कुंजियों से इसे स्थानांतरित करें।"
+
+msgid "Crop logo"
+msgstr "लोगो क्रॉप करें"
 
 #. placeholder {0}: round(c.width * 100, 0)
 #. placeholder {1}: round(c.height * 100, 0)
@@ -10107,6 +10167,9 @@ msgstr "कस्टम फ़ील्ड"
 
 msgid "Custom Field"
 msgstr "कस्टम फील्ड"
+
+msgid "Custom fields"
+msgstr "कस्टम फ़ील्ड"
 
 msgid "Custom Fields"
 msgstr "कस्टम फील्ड्स"
@@ -11197,6 +11260,9 @@ msgstr "विक्रय आदेश हटाएँ"
 msgid "Delete Schedule"
 msgstr "शेड्यूल हटाएं"
 
+msgid "Delete section"
+msgstr "अनुभाग हटाएँ"
+
 msgid "Delete Selected"
 msgstr "चयनित हटाएँ"
 
@@ -11858,6 +11924,9 @@ msgstr "बैच भंग करें"
 msgid "Dissolving {0} returns its {memberCount} operations to the schedule un-run and deletes the batch. A batch with recorded production must be completed instead."
 msgstr "भंग करने से {0} अपने {memberCount} ऑपरेशन को शेड्यूल को अचलित लौटाता है और बैच को हटा देता है। उत्पादन रिकॉर्ड के साथ एक बैच को पूर्ण किया जाना चाहिए।"
 
+msgid "Divider line"
+msgstr "विभाजक रेखा"
+
 msgid "Doc-Backed"
 msgstr "दस्तावेज़-समर्थित"
 
@@ -12047,6 +12116,9 @@ msgstr "ड्रैग हैंडल"
 
 msgid "Drag steps here to build them on their own."
 msgstr "उन्हें अपने आप पर बनाने के लिए यहां चरणों को खींचें।"
+
+msgid "Drag the box to move it, drag the bottom-right handle to resize."
+msgstr "बॉक्स को ले जाने के लिए उसे खींचें, आकार बदलने के लिए नीचे-दाएँ हैंडल को खींचें।"
 
 msgid "Drag the red waypoints in the viewer"
 msgstr "दर्शक में लाल waypoints को ड्रैग करें"
@@ -12562,6 +12634,9 @@ msgstr "लागत केंद्र संपादित करें"
 msgid "Edit Count"
 msgstr "गणना संपादित करें"
 
+msgid "Edit crop"
+msgstr "क्रॉप संपादित करें"
+
 msgid "Edit Currency"
 msgstr "मुद्रा संपादित करें"
 
@@ -12622,6 +12697,9 @@ msgstr "विफलता मोड संपादित करें"
 msgid "Edit Fixed Asset"
 msgstr "अचल संपत्ति संपादित करें"
 
+msgid "Edit footer section"
+msgstr "फ़ुटर अनुभाग संपादित करें"
+
 msgid "Edit Funding"
 msgstr "संपादित करें फंडिंग"
 
@@ -12633,6 +12711,9 @@ msgstr "गेज प्रकार संपादित करें"
 
 msgid "Edit Group"
 msgstr "समूह संपादित करें"
+
+msgid "Edit header section"
+msgstr "हेडर अनुभाग संपादित करें"
 
 msgid "Edit Holiday"
 msgstr "छुट्टी संपादित करें"
@@ -12814,6 +12895,9 @@ msgstr "शेड्यूल संपादित करें"
 
 msgid "Edit Scheduled Maintenance"
 msgstr "निर्धारित रखरखाव संपादित करें"
+
+msgid "Edit section"
+msgstr "अनुभाग संपादित करें"
 
 msgid "Edit Sequence"
 msgstr "अनुक्रम संपादित करें"
@@ -13080,6 +13164,9 @@ msgstr "खाली = हर आइटम से मेल खाएं"
 
 msgid "Empty list"
 msgstr "खाली सूची"
+
+msgid "Empty space"
+msgstr "खाली जगह"
 
 msgid "Empty work centers"
 msgstr "खाली वर्क सेंटर"
@@ -14479,6 +14566,9 @@ msgstr "फील्ड जानकारी"
 msgid "Field Mapping"
 msgstr "फील्ड मैपिंग"
 
+msgid "Field name"
+msgstr "फ़ील्ड नाम"
+
 msgid "Fields"
 msgstr "फील्ड्स"
 
@@ -14845,6 +14935,9 @@ msgstr "फ़ॉन्ट"
 msgid "Footer"
 msgstr "फ़ुटर"
 
+msgid "Footer is hidden — turn it on with the eye toggle to apply these."
+msgstr "फ़ुटर छिपा है — इन्हें लागू करने के लिए आँख वाले टॉगल से इसे चालू करें।"
+
 msgid "For <0/>"
 msgstr "के लिए <0/>"
 
@@ -14926,6 +15019,9 @@ msgstr "Form 6765 Section G"
 
 msgid "Format"
 msgstr "प्रारूप"
+
+msgid "Formatted text with merge fields"
+msgstr "मर्ज फ़ील्ड सहित स्वरूपित पाठ"
 
 msgid "Formula"
 msgstr "सूत्र"
@@ -15073,6 +15169,9 @@ msgstr "पूरा नाम"
 
 msgid "Full setup and migrations"
 msgstr "पूर्ण सेटअप और माइग्रेशन"
+
+msgid "Full width"
+msgstr "पूरी चौड़ाई"
 
 msgid "Full Year"
 msgstr "पूर्ण वर्ष"
@@ -15635,14 +15734,32 @@ msgstr "संघर्ष है"
 msgid "Has operations that can't be scheduled"
 msgstr "ऐसे ऑपरेशन हैं जिन्हें शेड्यूल नहीं किया जा सकता"
 
+msgid "Header"
+msgstr "हेडर"
+
+msgid "Header layout"
+msgstr "हेडर लेआउट"
+
 msgid "Headers"
 msgstr "हेडर"
+
+msgid "Heading"
+msgstr "शीर्षक"
+
+msgid "Heading (optional)"
+msgstr "शीर्षक (वैकल्पिक)"
 
 msgid "Heading {level}"
 msgstr "शीर्षक {level}"
 
+msgid "Headings"
+msgstr "शीर्षक"
+
 msgid "Healthy"
 msgstr "स्वस्थ"
+
+msgid "Height (pt)"
+msgstr "ऊँचाई (pt)"
 
 msgid "Help"
 msgstr "मदद"
@@ -15698,8 +15815,17 @@ msgstr "दस्तावेज़ और गतिविधि छिपाए
 msgid "Hide drawing"
 msgstr "ड्राइंग छिपाएं"
 
+msgid "Hide Footer"
+msgstr "फ़ुटर छिपाएँ"
+
+msgid "Hide Header"
+msgstr "हेडर छिपाएँ"
+
 msgid "Hide lines"
 msgstr "पंक्तियां छुपाएं"
+
+msgid "Hide logo"
+msgstr "लोगो छिपाएँ"
 
 msgid "Hide menu"
 msgstr "मेन्यू छिपाएँ"
@@ -16101,6 +16227,9 @@ msgstr "विचार, सुझाव या समस्याएं?"
 
 msgid "Idempotency key"
 msgstr "समरूपता कुंजी"
+
+msgid "Identification"
+msgstr "पहचान"
 
 msgid "Identifier"
 msgstr "पहचानकर्ता"
@@ -17125,6 +17254,9 @@ msgstr "जारी करने की तारीख"
 msgid "Issue description"
 msgstr "समस्या विवरण"
 
+msgid "Issue Details"
+msgstr "गैर-अनुरूपता विवरण"
+
 msgid "Issue material"
 msgstr "सामग्री निर्गम"
 
@@ -17344,6 +17476,9 @@ msgstr "आइटम स्कोप"
 msgid "item shelf life rules"
 msgstr "आइटम शेल्फ लाइफ नियम"
 
+msgid "Item text"
+msgstr "आइटम पाठ"
+
 msgid "Item Type"
 msgstr "आइटम प्रकार"
 
@@ -17425,6 +17560,9 @@ msgstr "जॉब लागत <0/> से शुरू होती है"
 
 msgid "Job cost starts when accounting is set up"
 msgstr "लेखांकन सेट अप होने पर जॉब लागत शुरू होती है"
+
+msgid "Job Details"
+msgstr "जॉब विवरण"
 
 msgid "Job ID"
 msgstr "जॉब आईडी"
@@ -17664,6 +17802,9 @@ msgstr "कुंजी"
 msgid "Key"
 msgstr "कुंजी"
 
+msgid "Key-Value List"
+msgstr "कुंजी-मान सूची"
+
 msgid "Keyboard shortcuts"
 msgstr "कीबोर्ड शॉर्टकट"
 
@@ -17685,9 +17826,18 @@ msgstr "लेबल"
 msgid "Label"
 msgstr "लेबल"
 
+msgid "Label (optional)"
+msgstr "लेबल (वैकल्पिक)"
+
 #. placeholder {0}: index + 1
 msgid "Label {0}"
 msgstr "लेबल {0}"
+
+msgid "Label / value rows"
+msgstr "लेबल / मान पंक्तियाँ"
+
+msgid "Label printers always print the logo in black & white."
+msgstr "लेबल प्रिंटर हमेशा लोगो को ब्लैक एंड व्हाइट में प्रिंट करते हैं।"
 
 msgid "Label size"
 msgstr "लेबल का आकार"
@@ -18315,6 +18465,9 @@ msgstr "लाइन आइटम आईडी"
 msgid "Line items"
 msgstr "पंक्ति आइटम"
 
+msgid "Line Items"
+msgstr "आइटम पंक्तियाँ"
+
 msgid "Line Non-Taxable Add-On"
 msgstr "लाइन गैर-कर योग्य ऐड-ऑन"
 
@@ -18347,6 +18500,9 @@ msgstr "पंक्ति प्रकार"
 
 msgid "Line unpicked"
 msgstr "पंक्ति अनपिक की गई"
+
+msgid "Line-items header bar"
+msgstr "आइटम पंक्तियों की शीर्ष पट्टी"
 
 msgid "Linear Team"
 msgstr "Linear Team"
@@ -18633,6 +18789,9 @@ msgstr "लॉगिन करें या नया खाता बनाए�
 
 msgid "Logo"
 msgstr "लोगो"
+
+msgid "Logo is hidden — turn it on with the eye toggle in the list."
+msgstr "लोगो छिपा हुआ है — सूची में आँख वाले टॉगल से इसे चालू करें।"
 
 msgid "Logo removed successfully"
 msgstr "लोगो सफलतापूर्वक हटाया गया"
@@ -18966,6 +19125,9 @@ msgstr "प्रबंधित करें"
 msgid "Manage authentication and sign-in requirements for your company."
 msgstr "अपनी कंपनी के लिए प्रमाणीकरण और साइन-इन आवश्यकताओं का प्रबंधन करें।"
 
+msgid "Manage custom fields"
+msgstr "कस्टम फ़ील्ड प्रबंधित करें"
+
 msgid "Manage how shelf life is tracked, computed, and enforced across inventory."
 msgstr "शेल्फ लाइफ को कैसे ट्रैक किया जाता है, गणना की जाती है, और इन्वेंटरी में लागू किया जाता है, इसे प्रबंधित करें।"
 
@@ -19051,6 +19213,9 @@ msgstr "मैप किए गए डिवाइस"
 
 msgid "Mapped values"
 msgstr "मैप किए गए मान"
+
+msgid "Mark"
+msgstr "चिह्न"
 
 #. placeholder {0}: i18n._(step.gate)
 msgid "Mark \"{0}\" as passed?"
@@ -19695,6 +19860,9 @@ msgstr "आपको देय धन"
 
 msgid "Money you owe"
 msgstr "आप जो पैसे देते हैं"
+
+msgid "Mono"
+msgstr "मोनो"
 
 msgid "Month"
 msgstr "महीना"
@@ -20541,6 +20709,9 @@ msgstr "नई विक्रय आदेश पंक्ति"
 msgid "New Scheduled Maintenance"
 msgstr "नया निर्धारित रखरखाव"
 
+msgid "New section"
+msgstr "नया अनुभाग"
+
 msgid "New Serial Number"
 msgstr "नया सीरियल नंबर"
 
@@ -20549,6 +20720,9 @@ msgstr "नई सेवा"
 
 msgid "New Service Job"
 msgstr "नया सेवा जॉब"
+
+msgid "New shared section"
+msgstr "नया साझा अनुभाग"
 
 msgid "New Shift"
 msgstr "नई शिफ्ट"
@@ -20984,6 +21158,9 @@ msgstr "कोई कंपनी नहीं मिली"
 
 msgid "No companies match \"{query}\""
 msgstr "कोई कंपनी \"{query}\" से मेल नहीं खाती"
+
+msgid "No company logo set — upload one in company settings to crop it."
+msgstr "कंपनी का कोई लोगो सेट नहीं है — उसे काटने के लिए कंपनी सेटिंग्स में एक लोगो अपलोड करें।"
 
 msgid "No completed jobs within range"
 msgstr "रेंज में कोई पूर्ण जॉब नहीं"
@@ -21720,6 +21897,9 @@ msgstr "कोई सेवा जॉब नहीं मिला"
 
 msgid "No services yet. Add the services this contract bills."
 msgstr "अभी तक कोई सेवा नहीं है। इस अनुबंध के बिलिंग सेवा जोड़ें।"
+
+msgid "No shared sections yet."
+msgstr "अभी कोई साझा अनुभाग नहीं है।"
 
 msgid "No shifts configured — assuming Mon–Fri, 8h days"
 msgstr "कोई शिफ्ट कॉन्फ़िगर नहीं किया गया — मान लिया गया सोम–शुक्र, 8h दिन"
@@ -22787,6 +22967,9 @@ msgstr "अरे! आप जिस लिंक को एक्सेस क�
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "अरे! आप जिस लिंक को एक्सेस करने का प्रयास कर रहे हैं वह मान्य नहीं है।"
 
+msgid "Opacity (%)"
+msgstr "अपारदर्शिता (%)"
+
 msgid "Open"
 msgstr "खोलें"
 
@@ -22978,6 +23161,9 @@ msgstr "खुले विक्रय आदेश"
 
 msgid "Open Scheduled"
 msgstr "खुली अनुसूचित"
+
+msgid "Open section library"
+msgstr "अनुभाग लाइब्रेरी खोलें"
 
 msgid "Open service job"
 msgstr "सेवा जॉब खोलें"
@@ -23549,6 +23735,24 @@ msgstr "पृष्ठ"
 
 msgid "Page {pdfViewPage} of {documentPageCount}"
 msgstr "पृष्ठ {pdfViewPage} का {documentPageCount}"
+
+msgid "Page 1"
+msgstr "पृष्ठ 1"
+
+msgid "Page 1 of 3"
+msgstr "पृष्ठ 1 का 3"
+
+msgid "Page break"
+msgstr "पृष्ठ विराम"
+
+msgid "Page footer"
+msgstr "पृष्ठ फ़ुटर"
+
+msgid "Page header"
+msgstr "पृष्ठ हेडर"
+
+msgid "Page numbers"
+msgstr "पृष्ठ संख्याएँ"
 
 msgid "Paid"
 msgstr "भुगतान किया गया"
@@ -24936,6 +25140,9 @@ msgstr "{0} लेबल प्रिंट करें"
 msgid "Print batch list"
 msgstr "बैच सूची प्रिंट करें"
 
+msgid "Print in black & white"
+msgstr "ब्लैक एंड व्हाइट में प्रिंट करें"
+
 msgid "Print job deleted"
 msgstr "प्रिंट जॉब हटाया गया"
 
@@ -24967,6 +25174,9 @@ msgstr "जब किसी जॉब का अंतिम ऑपरेशन 
 
 msgid "Print travelers at the pick"
 msgstr "पिकिंग पर ट्रैवलर प्रिंट करें"
+
+msgid "Printed before the value, e.g. “{printedName}: …”."
+msgstr "मान से पहले प्रिंट होगा, जैसे “{printedName}: …”।"
 
 msgid "Printed on every invoice"
 msgstr "हर चालान पर छपता है"
@@ -25003,6 +25213,9 @@ msgstr "इस रूप में प्रिंट होगा"
 
 msgid "Prints each document's own notes. The preview shows sample notes. Edit them on the document itself."
 msgstr "हर दस्तावेज़ के अपने नोट प्रिंट होते हैं। पूर्वावलोकन में नमूना नोट दिखते हैं। उन्हें दस्तावेज़ पर ही संपादित करें।"
+
+msgid "Prints once the order is approved."
+msgstr "ऑर्डर अनुमोदित होने के बाद प्रिंट होगा।"
 
 msgid "Priorities"
 msgstr "प्राथमिकताएं"
@@ -26661,6 +26874,12 @@ msgstr "पंजीकृत"
 msgid "Registration failed"
 msgstr "पंजीकरण विफल"
 
+msgid "Registration line"
+msgstr "पंजीकरण पंक्ति"
+
+msgid "Registration number"
+msgstr "पंजीकरण संख्या"
+
 msgid "Registration Number"
 msgstr "पंजीकरण संख्या"
 
@@ -27374,6 +27593,9 @@ msgstr "अनुमोदन का अनुरोध करें"
 msgid "Request date"
 msgstr "अनुरोध तारीख"
 
+msgid "Request for Quote"
+msgstr "कोटेशन अनुरोध"
+
 msgid "Request Force Delete"
 msgstr "अनुरोध ज़बरन हटाएँ"
 
@@ -27476,6 +27698,9 @@ msgstr "दो-कारक प्रमाणीकरण की आवश्�
 
 msgid "Required"
 msgstr "आवश्यक"
+
+msgid "Required — always shown"
+msgstr "आवश्यक — हमेशा दिखाया जाता है"
 
 msgid "Required Action"
 msgstr "आवश्यक कार्रवाई"
@@ -27889,6 +28114,9 @@ msgstr "वापसियाँ"
 msgid "Returns:"
 msgstr "रिटर्न:"
 
+msgid "Reusable rich-text blocks referenced across your documents. Edit once — every document updates."
+msgstr "आपके दस्तावेज़ों में उपयोग होने वाले पुन: प्रयोग योग्य रिच-टेक्स्ट ब्लॉक। एक बार संपादित करें — हर दस्तावेज़ अपडेट हो जाएगा।"
+
 msgid "Rev {revision}"
 msgstr "Rev {revision}"
 
@@ -28108,6 +28336,9 @@ msgstr "समीक्षक"
 msgid "Reviewer"
 msgstr "समीक्षक"
 
+msgid "Reviewers"
+msgstr "समीक्षक"
+
 msgid "Revision"
 msgstr "रिवीजन"
 
@@ -28173,6 +28404,9 @@ msgid "RFQs"
 msgstr "आरएफक्यू"
 
 msgid "Rich text"
+msgstr "रिच टेक्स्ट"
+
+msgid "Rich Text"
 msgstr "रिच टेक्स्ट"
 
 msgid "Ride Carbon dimensions along on pushed journals. Each slot maps one Carbon dimension to one provider analytics target; the value mapping below pairs individual dimension values with provider options."
@@ -28632,6 +28866,9 @@ msgstr "सैंडबॉक्स"
 
 msgid "Sandbox Recipients"
 msgstr "सैंडबॉक्स प्राप्तकर्ता"
+
+msgid "Sans"
+msgstr "सैंस"
 
 msgid "Satisfied by"
 msgstr "द्वारा संतुष्ट"
@@ -29188,6 +29425,9 @@ msgstr "Section E line 38, अधिकारियों का वेतन QR
 
 msgid "Section saved"
 msgstr "अनुभाग सहेजा गया"
+
+msgid "Section titles (BILL TO, NOTES…)"
+msgstr "अनुभाग शीर्षक (बिल टू, नोट्स…)"
 
 msgid "Secure your account with 2FA"
 msgstr "2FA के साथ अपने खाते को सुरक्षित करें"
@@ -29801,6 +30041,9 @@ msgstr "{partNumber} के सीरियल नंबर"
 msgid "Series"
 msgstr "श्रृंखला"
 
+msgid "Serif"
+msgstr "सेरिफ़"
+
 msgid "service"
 msgstr "सेवा"
 
@@ -29965,6 +30208,9 @@ msgstr "वित्तीय वर्ष सेटिंग्स सेट �
 msgid "Set the job's bill rate first."
 msgstr "पहले जॉब की बिल दर सेट करें।"
 
+msgid "Set the logo from the Logo item under Header."
+msgstr "हेडर के अंतर्गत लोगो आइटम से लोगो सेट करें।"
+
 msgid "Set the Migration Clearing account to an active Equity account that is not a group."
 msgstr "माइग्रेशन क्लीयरिंग खाता को एक सक्रिय इक्विटी खाता पर सेट करें जो एक समूह नहीं है।"
 
@@ -30112,8 +30358,14 @@ msgstr "साझा"
 msgid "Shared channel"
 msgstr "साझा चैनल"
 
+msgid "Shared Section"
+msgstr "साझा अनुभाग"
+
 msgid "Shared Section (deleted)"
 msgstr "साझा अनुभाग (हटाया गया)"
+
+msgid "Shared sections"
+msgstr "साझा अनुभाग"
 
 msgid "Shared Sections"
 msgstr "साझा अनुभाग"
@@ -30441,6 +30693,9 @@ msgstr "ब्लॉक दिखाएँ"
 msgid "Show calculation"
 msgstr "गणना दिखाएं"
 
+msgid "Show company address"
+msgstr "कंपनी का पता दिखाएँ"
+
 msgid "Show customer IDs"
 msgstr "ग्राहक ID दिखाएँ"
 
@@ -30449,6 +30704,12 @@ msgstr "विवरण दिखाएं"
 
 msgid "Show details for {lineName}"
 msgstr "{lineName} का विवरण दिखाएँ"
+
+msgid "Show document number"
+msgstr "दस्तावेज़ संख्या दिखाएँ"
+
+msgid "Show document title"
+msgstr "दस्तावेज़ का शीर्षक दिखाएँ"
 
 msgid "Show documents and activity"
 msgstr "दस्तावेज़ और गतिविधि दिखाएं"
@@ -30462,6 +30723,12 @@ msgstr "अवधि दिखाएं"
 msgid "Show fewer"
 msgstr "कम दिखाएं"
 
+msgid "Show Footer"
+msgstr "फ़ुटर दिखाएँ"
+
+msgid "Show Header"
+msgstr "हेडर दिखाएँ"
+
 msgid "Show item IDs on lines"
 msgstr "पंक्तियों पर आइटम ID दिखाएँ"
 
@@ -30470,6 +30737,9 @@ msgstr "कीबोर्ड शॉर्टकट दिखाएँ"
 
 msgid "Show lines"
 msgstr "पंक्तियां दिखाएं"
+
+msgid "Show logo"
+msgstr "लोगो दिखाएँ"
 
 msgid "Show menu"
 msgstr "मेन्यू दिखाएँ"
@@ -30498,6 +30768,9 @@ msgstr "QR कोड दिखाएं"
 msgid "Show raw"
 msgstr "कच्चा दिखाएं"
 
+msgid "Show signature"
+msgstr "हस्ताक्षर दिखाएँ"
+
 msgid "Show summary"
 msgstr "सारांश दिखाएं"
 
@@ -30515,6 +30788,9 @@ msgstr "इस प्रविष्टि में परिवर्तन �
 
 msgid "Show the items on {label}"
 msgstr "{label} पर आइटम्स दिखाएं"
+
+msgid "Show thumbnails"
+msgstr "थंबनेल दिखाएँ"
 
 msgid "Show trailing zeros"
 msgstr "अंत के शून्य दिखाएँ"
@@ -30563,6 +30839,15 @@ msgstr "जनरेट की गई PDF के हर पेज के पी�
 
 msgid "Shown at the bottom of every page."
 msgstr "हर पेज के नीचे दिखता है।"
+
+msgid "Shown in the header of every document."
+msgstr "हर दस्तावेज़ के हेडर में दिखाया जाता है।"
+
+msgid "Shown on {registrationDocuments} documents."
+msgstr "{registrationDocuments} दस्तावेज़ों पर दिखाया जाता है।"
+
+msgid "Shown on the tax row, e.g. \"VAT 15%\"."
+msgstr "कर की पंक्ति पर दिखाया जाता है, जैसे “VAT 15%”।"
 
 msgid "Shown to the customer on the invoice"
 msgstr "चालान पर ग्राहक को दिखाया जाता है"
@@ -30674,6 +30959,9 @@ msgstr "साइटें, स्थान, वर्क सेंटर, उ�
 
 msgid "Size"
 msgstr "आकार"
+
+msgid "Size (% of width)"
+msgstr "आकार (चौड़ाई का %)"
 
 msgid "Sizes"
 msgstr "आकार"
@@ -30823,9 +31111,6 @@ msgstr "कुछ गलत हो गया"
 msgid "Something went wrong. Please try again."
 msgstr "कुछ गलत हो गया। कृपया पुनः प्रयास करें।"
 
-msgid "Soon"
-msgstr "जल्द ही"
-
 msgid "Soonest expiry across every material sets the finished good."
 msgstr "सबसे जल्दी समाप्त होने वाली सामग्री तैयार माल को निर्धारित करती है।"
 
@@ -30915,6 +31200,12 @@ msgstr "सोर्सिंग प्रकार"
 
 msgid "SP Metadata URL"
 msgstr "SP मेटाडेटा URL"
+
+msgid "Space, divider, or page break"
+msgstr "स्थान, विभाजक या पृष्ठ विराम"
+
+msgid "Spacer / Divider"
+msgstr "स्पेसर / विभाजक"
 
 msgid "Span"
 msgstr "अवधि"
@@ -31442,6 +31733,9 @@ msgstr "Stripe के पास इस Carbon ग्राहक के लि�
 
 msgid "Stripe has no customer for this Carbon customer yet. Posting will create one on your connected account."
 msgstr "Stripe के पास इस Carbon ग्राहक के लिए अभी कोई ग्राहक नहीं है। पोस्टिंग आपके जुड़े खाते पर एक नया ग्राहक बना देगी।"
+
+msgid "Striped rows"
+msgstr "धारीदार पंक्तियाँ"
 
 msgid "Structure"
 msgstr "संरचना"
@@ -32342,6 +32636,9 @@ msgstr "टैक्स आईडी"
 msgid "Tax Information"
 msgstr "कर जानकारी"
 
+msgid "Tax label"
+msgstr "कर लेबल"
+
 msgid "Tax ledger"
 msgstr "कर बहीखाता"
 
@@ -32520,6 +32817,9 @@ msgstr "समाप्ति दंड"
 msgid "Terms"
 msgstr "शर्तें"
 
+msgid "Terms & Conditions"
+msgstr "नियम और शर्तें"
+
 msgid "Terms and Privacy"
 msgstr "शर्तें और गोपनीयता"
 
@@ -32552,6 +32852,12 @@ msgstr "टेक्स्ट"
 
 msgid "Text color"
 msgstr "टेक्स्ट रंग"
+
+msgid "Text field"
+msgstr "टेक्स्ट फ़ील्ड"
+
+msgid "Text on the accent bar"
+msgstr "एक्सेंट बार पर टेक्स्ट"
 
 msgid "Text size"
 msgstr "पाठ आकार"
@@ -33141,6 +33447,9 @@ msgstr "निम्नलिखित पंक्ति वस्तुओं 
 msgid "The following tasks are not done yet:"
 msgstr "निम्नलिखित कार्य अभी तक हो नहीं गए हैं:"
 
+msgid "The footer is shared by every document."
+msgstr "फ़ुटर हर दस्तावेज़ में साझा होता है।"
+
 msgid "The forms and shapes your raw materials come in"
 msgstr "वे रूप और आकार जिनमें आपका कच्चा माल आता है"
 
@@ -33170,6 +33479,12 @@ msgstr "वह ग्रेड जो आपकी सामग्री को 
 
 msgid "The group account this account rolls up to; determines its type, class, and statement placement."
 msgstr "वह समूह खाता जिसमें यह खाता जोड़ा जाता है; इसका प्रकार, वर्ग और विवरण प्लेसमेंट निर्धारित करता है।"
+
+msgid "The header is shared by every document — same logo, fields, and banner everywhere."
+msgstr "हेडर हर दस्तावेज़ में साझा होता है — हर जगह एक ही लोगो, फ़ील्ड और बैनर।"
+
+msgid "The header section isn't available yet — save the template first."
+msgstr "हेडर अनुभाग अभी उपलब्ध नहीं है — पहले टेम्पलेट सहेजें।"
 
 msgid "The hourly cost of operator labor on this work center; combined with logged labor hours to charge labor cost into a job's WIP."
 msgstr "इस वर्क सेंटर पर ऑपरेटर श्रम की प्रति घंटा लागत; दर्ज श्रम घंटों के साथ संयुक्त होकर श्रम लागत को जॉब के WIP में चार्ज करने के लिए।"
@@ -35179,6 +35494,9 @@ msgstr "उपकरण"
 msgid "Tools"
 msgstr "उपकरण"
 
+msgid "Top"
+msgstr "ऊपर"
+
 msgid "Top level"
 msgstr "शीर्ष स्तर"
 
@@ -35187,6 +35505,9 @@ msgstr "पृष्ठ का ऊपरी भाग"
 
 msgid "Top-level classification (asset / liability / equity / revenue / expense); set only on root groups, inherited by children."
 msgstr "शीर्ष-स्तर वर्गीकरण (संपत्ति / देयता / इक्विटी / राजस्व / व्यय); केवल मूल समूहों पर सेट, बच्चों द्वारा विरासत में।"
+
+msgid "Top-right"
+msgstr "ऊपर दाएँ"
 
 msgid "Topic"
 msgstr "विषय"
@@ -35360,6 +35681,9 @@ msgstr "ट्रैक की गई इकाई ID, सीरियल, य�
 msgid "Tracking"
 msgstr "ट्रैकिंग"
 
+msgid "Tracking Label"
+msgstr "ट्रैकिंग लेबल"
+
 msgid "Tracking method"
 msgstr "ट्रैकिंग विधि"
 
@@ -35527,6 +35851,9 @@ msgstr "ट्रिगर किया गया"
 
 msgid "Triggers"
 msgstr "ट्रिगर"
+
+msgid "Truncate to one line"
+msgstr "एक लाइन तक सीमित करें"
 
 msgid "Try a different name."
 msgstr "एक अलग नाम आज़माएँ।"
@@ -36218,6 +36545,9 @@ msgstr "अपलोड करें"
 
 msgid "Upload a PDF first"
 msgstr "पहले एक PDF अपलोड करें"
+
+msgid "Upload a watermark logo in Logos to see it."
+msgstr "देखने के लिए लोगो में वॉटरमार्क लोगो अपलोड करें।"
 
 msgid "Upload chart"
 msgstr "चार्ट अपलोड करें"
@@ -37032,6 +37362,9 @@ msgstr "देखें"
 
 msgid "Watch full video"
 msgstr "पूरा वीडियो देखें"
+
+msgid "Watermark"
+msgstr "वॉटरमार्क"
 
 msgid "WBS code"
 msgstr "WBS कोड"
@@ -37860,6 +38193,9 @@ msgstr "हफ्ते"
 msgid "Won"
 msgstr "जीता"
 
+msgid "Wordmark"
+msgstr "वर्डमार्क"
+
 msgid "Wordmark Dark Mode"
 msgstr "वर्डमार्क डार्क मोड"
 
@@ -37979,6 +38315,9 @@ msgstr "यह केवल तब काम करता है जब सख�
 
 msgid "Worst Performing Machines"
 msgstr "सबसे खराब प्रदर्शन करने वाली मशीनें"
+
+msgid "Wrap to new lines"
+msgstr "नई लाइनों में लपेटें"
 
 msgid "Write"
 msgstr "लिखें"
@@ -38297,6 +38636,9 @@ msgstr "आपकी टीम, संरचना, और पहुंच।"
 
 msgid "Your vendor list"
 msgstr "आपकी विक्रेता सूची"
+
+msgid "Your watermark logo (set in Logos), faint behind the document."
+msgstr "आपका वॉटरमार्क लोगो (लोगो में सेट किया गया), दस्तावेज़ के पीछे हल्का दिखेगा।"
 
 msgid "yourself"
 msgstr "अपने आप"

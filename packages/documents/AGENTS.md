@@ -21,10 +21,11 @@ cd packages/documents && pnpm exec vitest list
 
 ## Where to start reading
 
-- Which documents exist and their samples: `DOCUMENT_PDFS` in `src/pdf/preview-documents.tsx`. A new block-driven document registers there, or the template preview cannot show it.
+- A new document type: add its entry to `DOCUMENT_DEFINITIONS` in `src/template/documents.ts`. The entry holds the default blocks, texts, variables and edit types of the type.
+- Which documents print and their samples: `DOCUMENT_PDFS` in `src/pdf/preview-documents.tsx`. Register a new block-driven document there too, or the template preview cannot show it.
 - A block: `({ block, data }) => JSX.Element | null`, keyed in the document's `registry.tsx` under `src/pdf/blocks/`.
 - Texts a template can edit: `makeText` in `src/template/texts/index.ts` and the document's catalog beside it.
-- Values a text can print: `MERGE_FIELDS`, `LINE_MERGE_FIELDS` in `src/template/mergeFields.ts`.
+- Values a text can print: `mergeFields` and `lineMergeFields` of the type's entry in `DOCUMENT_DEFINITIONS` (`src/template/documents.ts`). `MERGE_FIELDS` and `LINE_MERGE_FIELDS` (`src/template/mergeFields.ts`) read them by type.
 - Fonts: `getSafeFontFamily` in `src/pdf/fonts.ts`.
 - Email previews: `src/email/previews/`, served by `pnpm email:previews`.
 
