@@ -660,8 +660,8 @@ export async function loadBuildable(
  * each with what its materials still have to be issued. Two reads.
  *
  * Read from "job", not "openProductionOrders": that view is MRP's supply, so
- * it leaves out a job made for a sales order. The statuses are the view's. What remains is as "openSalesOrderLines" nets
- * a job: quantity less received to inventory less shipped.
+ * it leaves out a job made for a sales order. Use the same remaining good
+ * units as "openSalesOrderLines" so shipping a receipt counts only once.
  *
  * Only jobs whose materials are common-segment demand, as the stock they are
  * compared with is: a job of a planning group or of a project that keeps its
@@ -682,12 +682,12 @@ async function loadOpenJobs(
   }>`
     SELECT j."id", j."jobId" AS "readableId", j."status", j."dueDate",
       j."priority",
-      j."quantity" - j."quantityReceivedToInventory" - j."quantityShipped" AS "quantityRemaining"
+      util.job_remaining_supply(j."quantity", j."quantityReceivedToInventory", j."quantityShipped") AS "quantityRemaining"
     FROM "job" j
     WHERE j."companyId" = ${companyId} AND j."locationId" = ${locationId}
       AND j."itemId" = ${itemId}
       AND j."status" IN ('Planned', 'Ready', 'In Progress', 'Paused')
-      AND j."quantity" - j."quantityReceivedToInventory" - j."quantityShipped" > 0
+      AND util.job_remaining_supply(j."quantity", j."quantityReceivedToInventory", j."quantityShipped") > 0
       AND COALESCE(j."planningGroupId", project_planning_segment(j."projectId"), '') = ''
   `.execute(db);
   if (jobs.rows.length === 0) return [];

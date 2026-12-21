@@ -176,7 +176,7 @@ export const attachments = {
   },
   itemUnitSalePrice: { events: true },
   job: {
-    before: ["sync_job_complete_or_canceled"],
+    before: ["check_received_job_item", "sync_job_complete_or_canceled"],
     after: [
       "sync_insert_job_make_method",
       "sync_job_recompute_service_line",

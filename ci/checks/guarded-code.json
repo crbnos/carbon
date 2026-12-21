@@ -235,7 +235,13 @@
     },
     {
       "file": "apps/erp/app/modules/production/production.server.ts",
-      "functions": ["receiveJobOutput"],
+      "functions": [
+        "receiveJobOutput",
+        "setJobItem",
+        "updateJobDetails",
+        "updateProductionQuantity",
+        "deleteProductionQuantity"
+      ],
       "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
     },
     {

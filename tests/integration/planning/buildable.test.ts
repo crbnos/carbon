@@ -270,8 +270,8 @@ describe("loadBuildable against a migrated database", () => {
     transaction: { db }
   }) => {
     const { id, companyId, locationId, job } = await planIn(db);
-    // Made for the sales order, 4 good units and 1 scrap allowance, 1
-    // received and 1 shipped: 2 remain. 6 RAW still to issue.
+    // Of four good units, the one shipped was received first. Three remain.
+    // The scrap allowance is not supply. Six RAW are still to issue.
     await job(
       "WO-READY",
       {
@@ -305,8 +305,8 @@ describe("loadBuildable against a migrated database", () => {
     // 18 RAW on hand, 3 committed to the sales order: 15 for the jobs.
     // WO-READY takes 6 and leaves 9 of the 12 WO-SHORT needs. No OTHER.
     expect(result).toMatchObject({
-      quantityInProduction: 3,
-      quantityReadyToFinish: 2,
+      quantityInProduction: 4,
+      quantityReadyToFinish: 3,
       quantityWaitingOnParts: 1,
       // The jobs' own 18 RAW leave nothing to start more with.
       quantityBuildable: 0,
@@ -314,7 +314,7 @@ describe("loadBuildable against a migrated database", () => {
         {
           readableId: "WO-READY",
           status: "In Progress",
-          quantityRemaining: 2,
+          quantityRemaining: 3,
           hasAllParts: true,
           shortItems: 0
         },
@@ -339,6 +339,52 @@ describe("loadBuildable against a migrated database", () => {
         { readableId: "OTHER", isMade: false, quantityShort: 2, jobs: 1 }
       ]
     });
+  });
+
+  test("only shipments beyond receipts reduce the good units still to build", async ({
+    transaction: { db }
+  }) => {
+    const { id, companyId, locationId, job } = await planIn(db);
+    await job(
+      "WO-DIRECT",
+      {
+        status: "In Progress",
+        quantity: 10,
+        salesOrderId: id("so"),
+        quantityShipped: 7,
+        quantityReceivedToInventory: 2
+      },
+      []
+    );
+    await job(
+      "WO-STOCK",
+      {
+        status: "Ready",
+        quantity: 10,
+        salesOrderId: id("so"),
+        quantityShipped: 1,
+        quantityReceivedToInventory: 9
+      },
+      []
+    );
+    const result = await buildableOf(db, {
+      companyId,
+      locationId,
+      itemId: id("FG")
+    });
+    expect(result?.quantityInProduction).toBe(4);
+    expect(result?.jobs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          readableId: "WO-DIRECT",
+          quantityRemaining: 3
+        }),
+        expect.objectContaining({
+          readableId: "WO-STOCK",
+          quantityRemaining: 1
+        })
+      ])
+    );
   });
 
   test("returns null for an item that is not the company's", async ({
