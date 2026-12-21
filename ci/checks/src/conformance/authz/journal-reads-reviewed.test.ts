@@ -42,32 +42,20 @@ describe("journal-reads-reviewed", () => {
       line: 3,
       snippet: 'getOrderJournalLines: from("journalLines")'
     });
-    expect(violation?.message).toContain("accounting.journalEntries");
+    expect(violation?.message).toContain(
+      "Permissions.Accounting.JournalEntries"
+    );
     expect(violation?.message).toContain(LIST);
   });
 
   it("passes the same reader once it has a reviewed entry", () => {
-    expect(
-      find(unlisted, {
-        [SERVICE]: {
-          getOrderJournalLines: { reason: "returns per-order totals only" }
-        }
-      })
-    ).toEqual([]);
-  });
-
-  it("flags a reviewed entry with no reason", () => {
-    expect(
-      find(unlisted, { [SERVICE]: { getOrderJournalLines: { reason: " " } } })
-    ).toMatchObject([
-      { file: LIST, snippet: `${SERVICE}: getOrderJournalLines` }
-    ]);
+    expect(find(unlisted, { [SERVICE]: ["getOrderJournalLines"] })).toEqual([]);
   });
 
   it("flags a listed function that reads no journal records any more", () => {
     const violations = find(
       `export async function getOrder(client, id) {\n  return client.from("salesOrder").select("*").eq("id", id);\n}\n`,
-      { [SERVICE]: { getOrder: { reason: "old" } } }
+      { [SERVICE]: ["getOrder"] }
     );
     expect(violations).toMatchObject([
       { file: LIST, snippet: `${SERVICE}: getOrder` }
@@ -97,9 +85,9 @@ describe("journal-reads-reviewed", () => {
   );
 
   it("flags a listed function that now gates on Journal Entries", () => {
-    expect(
-      find(gatedRoute, { [SERVICE]: { loader: { reason: "old" } } })
-    ).toMatchObject([{ file: LIST, snippet: `${SERVICE}: loader` }]);
+    expect(find(gatedRoute, { [SERVICE]: ["loader"] })).toMatchObject([
+      { file: LIST, snippet: `${SERVICE}: loader` }
+    ]);
   });
 
   it("still flags a read whose function names Journal Entries only in a message", () => {
@@ -198,9 +186,9 @@ describe("journal-reads-reviewed", () => {
 
   it("flags a listed posting, which needs no entry", () => {
     const posting = `export async function voidDocument(db) {\n  await db.selectFrom("journal").selectAll().execute();\n  return db.insertInto("journal").values({}).execute();\n}\n`;
-    expect(
-      find(posting, { [SERVICE]: { voidDocument: { reason: "a posting" } } })
-    ).toMatchObject([{ file: LIST, snippet: `${SERVICE}: voidDocument` }]);
+    expect(find(posting, { [SERVICE]: ["voidDocument"] })).toMatchObject([
+      { file: LIST, snippet: `${SERVICE}: voidDocument` }
+    ]);
   });
 
   // A lock is taken to write the rows (a reversal, a void); it shows them to no one.
@@ -211,6 +199,67 @@ describe("journal-reads-reviewed", () => {
       expect(find(locker)).toEqual([]);
     }
   );
+
+  // The building block reads; the operations that call it hold the gate.
+  const SERVER = "apps/erp/app/modules/sales/sales.server.ts";
+  const operation = (name: string, gate: string, body: string) =>
+    `export const ${name} = defineServiceFn({\n  permission: ${gate},\n  run: (ctx) => ${body}\n});\n`;
+  const withCallers = (...operations: string[]) =>
+    journalReadsReviewed.find({
+      files: [
+        { file: SERVICE, contents: unlisted },
+        { file: SERVER, contents: operations.join("") }
+      ],
+      reviewed: {}
+    });
+
+  it("needs no entry for a reader every caller of which gates on Journal Entries", () => {
+    expect(
+      withCallers(
+        operation(
+          "getLines",
+          "Permissions.Accounting.JournalEntries.View",
+          "service.getOrderJournalLines(ctx.client)"
+        ),
+        operation(
+          "getTotals",
+          "Permissions.Accounting.JournalEntries.View",
+          "sumLines(ctx)"
+        ),
+        `async function sumLines(ctx) {\n  return service.getOrderJournalLines(ctx.client);\n}\n`
+      )
+    ).toEqual([]);
+  });
+
+  it("flags a reader one of whose callers does not gate on Journal Entries", () => {
+    expect(
+      withCallers(
+        operation(
+          "getLines",
+          "Permissions.Accounting.JournalEntries.View",
+          "service.getOrderJournalLines(ctx.client)"
+        ),
+        operation(
+          "getOrderTotals",
+          "Permissions.Sales.SalesOrders.View",
+          "service.getOrderJournalLines(ctx.client)"
+        )
+      ).map((v) => v.snippet)
+    ).toEqual(['getOrderJournalLines: from("journalLines")']);
+  });
+
+  it("does not count a call to the operation through api as a call to the reader", () => {
+    expect(
+      withCallers(
+        operation(
+          "getOrderJournalLines",
+          "Permissions.Accounting.JournalEntries.View",
+          "service.getOrderJournalLines(ctx.client)"
+        ),
+        `export async function loader({ request }) {\n  const { api } = await authorize(request, Permissions.Sales.SalesOrders.View);\n  return api.sales.getOrderJournalLines({});\n}\n`
+      )
+    ).toEqual([]);
+  });
 
   it("keeps a reader whose sibling function writes journals", () => {
     const file = `export async function reader(db) {\n  return db.selectFrom("journal").selectAll().execute();\n}\nexport async function writer(db) {\n  return db.insertInto("journal").values({}).execute();\n}\n`;

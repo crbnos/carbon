@@ -15,10 +15,9 @@ import { lineOf } from "../../sources/text";
 
 // Journal RLS stays module-wide on purpose (reports and close checks read it under other pages), so a
 // journal read under another page's gate shows records to a person with None on Journal Entries. A
-// function that reads journal records gates on Journal Entries itself, writes or locks them (a
-// posting, a void), or has a reviewed entry in `journal-reads.json`. A gate set by a caller is not
-// seen, so a building block read through one still needs its entry, and its reason says only what
-// the function does with the rows: a caller's gate named there would go stale unseen.
+// function that reads journal records gates on Journal Entries, writes or locks them (a posting, a
+// void), is called only by functions that gate on it (directly or through their own callers, matched
+// by name in the ERP and ee), or is listed in `journal-reads.json`.
 export const journalReadsReviewed = defineCheck({
   id: "journal-reads-reviewed",
   description:
@@ -27,7 +26,7 @@ export const journalReadsReviewed = defineCheck({
     deprecates:
       "a read of journal records under another page's gate, which RLS (module-wide) lets through",
     replacedBy:
-      "gate the read on accounting.journalEntries, or add the function to ci/checks/src/conformance/authz/journal-reads.json with the reason",
+      "gate the read, or every caller of it, on Permissions.Accounting.JournalEntries, or list the function in ci/checks/src/conformance/authz/journal-reads.json",
     since: "2026-11-30",
     guards: {
       rule: ".claude/rules/authz-manifest.md",
@@ -37,10 +36,8 @@ export const journalReadsReviewed = defineCheck({
   },
   reads: {
     files: requestHandlingTypescript,
-    // The reviewed reads: by file, then function, the reason.
-    reviewed: (
-      root: string
-    ): Record<string, Record<string, { reason: string }>> =>
+    // The reviewed reads: the functions of each file.
+    reviewed: (root: string): Record<string, string[]> =>
       JSON.parse(
         readFileSync(
           join(root, "ci/checks/src/conformance/authz/journal-reads.json"),
@@ -110,6 +107,13 @@ export const journalReadsReviewed = defineCheck({
         : undefined;
 
     type Scope = { name: string; node: Node };
+    /** A function's gate and the names it calls, to judge the functions it calls. */
+    type Caller = {
+      file: string;
+      name: string;
+      gated: boolean;
+      calls: Set<string>;
+    };
     type Site = {
       file: string;
       fn: string;
@@ -186,18 +190,26 @@ export const journalReadsReviewed = defineCheck({
     };
 
     /**
-     * Where a file reads journal records, and the functions in it that write or lock them.
-     * `text` is the file with its comments blanked.
+     * Where a file reads journal records, the functions in it that write or lock them, and each
+     * function's gate and calls. `text` is the file with its comments blanked.
      */
     function journalSites(
       file: string,
       text: string
-    ): { sites: Site[]; writers: Set<string> } {
+    ): { sites: Site[]; writers: Set<string>; callers: Caller[] } {
       const sites: Site[] = [];
       const writers = new Set<string>();
+      const callers = new Map<string, Caller>();
       for (const statement of parseTypescript(file, text).program.body) {
         for (const { node: part, scope, skip } of partsOf(statement)) {
           const gated = GATE.test(text.slice(scope.node.start, scope.node.end));
+          const caller = callers.get(scope.name) ?? {
+            file,
+            name: scope.name,
+            gated,
+            calls: new Set<string>()
+          };
+          callers.set(scope.name, caller);
           const add = (node: Node, what: string) =>
             sites.push({
               file,
@@ -215,6 +227,13 @@ export const journalReadsReviewed = defineCheck({
             });
           walk(part, (node, ancestors) => {
             if (node === skip) return false;
+            // A call through `api.<module>.<op>` runs the operation, which checks its own gate.
+            let root: Node =
+              node.type === "CallExpression" ? node.callee : node;
+            while (root.type === "MemberExpression") root = root.object;
+            const called = nameOf(node);
+            if (called && !(root.type === "Identifier" && root.name === "api"))
+              caller.calls.add(called);
             if (node.type === "TaggedTemplateExpression") {
               const { tag } = node;
               const isSql =
@@ -311,16 +330,16 @@ export const journalReadsReviewed = defineCheck({
           });
         }
       }
-      return { sites, writers };
+      return { sites, writers, callers: [...callers.values()] };
     }
 
     /**
-     * Each unreviewed read, once per function, then each reviewed entry that reads nothing now
-     * or gives no reason. `reads` are the sites that neither gate nor write.
+     * Each unlisted read, once per function, then each listed function that reads nothing now
+     * or no longer needs its entry. `reads` are the sites no gate covers.
      */
     function reconcile(
       reads: readonly Site[],
-      reviewed: Record<string, Record<string, { reason: string }>>
+      reviewed: Record<string, string[]>
     ): Violation[] {
       const violations: Violation[] = [];
       const read = new Set<string>();
@@ -328,25 +347,22 @@ export const journalReadsReviewed = defineCheck({
         const key = `${site.file}\0${site.fn}`;
         if (read.has(key)) continue;
         read.add(key);
-        if (reviewed[site.file]?.[site.fn]) continue;
+        if (reviewed[site.file]?.includes(site.fn)) continue;
         violations.push({
           file: site.file,
           line: site.line,
           snippet: `${site.fn}: ${site.what}`,
-          message: `${site.fn} reads journal records (${site.what}). RLS lets any Accounting page read them, but Journal Entries is exactReads. Gate it on { "accounting.journalEntries": "View" }, or add "${site.fn}" under "${site.file}" in ${LIST} with the reason a person without Journal Entries may see these rows.`
+          message: `${site.fn} reads journal records (${site.what}). RLS lets any Accounting page read them, but Journal Entries is exactReads. Gate it, or every function that calls it, on Permissions.Accounting.JournalEntries.View, or list "${site.fn}" under "${site.file}" in ${LIST} when a person without Journal Entries may see these rows.`
         });
       }
       for (const [file, functions] of Object.entries(reviewed)) {
-        for (const [fn, { reason }] of Object.entries(functions)) {
-          const stale = !read.has(`${file}\0${fn}`);
-          if (!stale && reason?.trim()) continue;
+        for (const fn of functions) {
+          if (read.has(`${file}\0${fn}`)) continue;
           violations.push({
             file: LIST,
             line: 0,
             snippet: `${file}: ${fn}`,
-            message: stale
-              ? `${LIST} lists ${fn} in ${file}, which reads no journal records now, writes them, or gates on Journal Entries. Remove the entry.`
-              : `${LIST} lists ${fn} in ${file} with no reason. Say why a person without Journal Entries may see these rows.`
+            message: `${LIST} lists ${fn} in ${file}, which reads no journal records now, writes them, or is gated on Journal Entries, itself or by its callers. Remove the entry.`
           });
         }
       }
@@ -354,13 +370,65 @@ export const journalReadsReviewed = defineCheck({
     }
 
     return ({ files, reviewed }) => {
+      const sources = files.filter(
+        ({ file }) =>
+          ROOTS.some((root) => file.startsWith(root)) &&
+          !/\.test\.tsx?$/.test(file)
+      );
+      const analyzed = new Map<string, ReturnType<typeof journalSites>>();
+      const analyze = (file: string, contents: string) => {
+        let found = analyzed.get(file);
+        if (!found) {
+          found = journalSites(file, blankComments(contents));
+          analyzed.set(file, found);
+        }
+        return found;
+      };
+      // The names each file calls, read cheaply to pick the files to parse for a function's callers.
+      const named = sources.map(({ file, contents }) => ({
+        file,
+        contents,
+        names: new Set(contents.match(/[A-Za-z_$][\w$]*(?=\s*\()/g))
+      }));
+      const callersOf = (fn: string) =>
+        named
+          .filter(({ names }) => names.has(fn))
+          .flatMap(({ file, contents }) => analyze(file, contents).callers)
+          .filter((caller) => caller.calls.has(fn));
+      // Every caller gates on Journal Entries, or is itself called only by ones that do.
+      const coveredByKey = new Map<string, boolean>();
+      const covered = (fn: string, seen: Set<string>): boolean => {
+        const callers = callersOf(fn.split(".").pop() ?? fn).filter(
+          (caller) => !seen.has(`${caller.file}\0${caller.name}`)
+        );
+        return (
+          callers.length > 0 &&
+          callers.every(
+            (caller) =>
+              caller.gated ||
+              covered(
+                caller.name,
+                new Set([...seen, `${caller.file}\0${caller.name}`])
+              )
+          )
+        );
+      };
+
+      const coveredSite = ({ file, fn }: Site) => {
+        const key = `${file}\0${fn}`;
+        if (!coveredByKey.has(key))
+          coveredByKey.set(key, covered(fn, new Set([key])));
+        return coveredByKey.get(key);
+      };
+
       const reads: Site[] = [];
-      for (const { file, contents } of files) {
-        if (!ROOTS.some((root) => file.startsWith(root))) continue;
+      for (const { file, contents } of sources) {
         if (!/journal/i.test(contents)) continue;
-        const { sites, writers } = journalSites(file, blankComments(contents));
+        const { sites, writers } = analyze(file, contents);
         reads.push(
-          ...sites.filter((site) => !site.gated && !writers.has(site.fn))
+          ...sites.filter(
+            (site) => !site.gated && !writers.has(site.fn) && !coveredSite(site)
+          )
         );
       }
       return reconcile(reads, reviewed);

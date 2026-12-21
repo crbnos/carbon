@@ -1,256 +1,96 @@
 {
-  "apps/erp/app/modules/accounting/accounting.server.ts": {
-    "reverseDepreciationRun": {
-      "reason": "reads the run's journals' posting dates to date the reversals; returns no journal rows"
-    }
-  },
-  "apps/erp/app/modules/accounting/accounting.service.ts": {
-    "generalLedgerLinesQuery": {
-      "reason": "the General Ledger's journal lines; its callers gate on Journal Entries"
-    },
-    "withGeneralLedgerDimensions": {
-      "reason": "the General Ledger lines' dimensions; its callers gate on Journal Entries"
-    },
-    "getDimensionPivotLines": {
-      "reason": "journal lines by dimension; its callers gate on Journal Entries"
-    },
-    "getPeriodExternalGlSyncReadiness": {
-      "reason": "counts the period's unsynced journals; returns a count"
-    },
-    "computePeriodReadiness": {
-      "reason": "period close checks: the period's Draft journals' number and status, and Posted totals; no lines"
-    },
-    "getJournalLineDimensions": {
-      "reason": "journal line dimensions; its callers gate on Journal Entries"
-    },
-    "getJournalEntries": {
-      "reason": "the journal entry list; its callers gate on Journal Entries"
-    },
-    "getJournalEntry": {
-      "reason": "one journal entry; its callers gate on Journal Entries"
-    },
-    "getJournalEntryRelatedItems": {
-      "reason": "a journal entry's Documents panel; its callers gate on Journal Entries"
-    },
-    "saveJournalEntryWithLines": {
-      "reason": "reads the stored lines of the Draft it saves, to diff them; returns no journal rows"
-    },
-    "getPeriodRunRelatedItems": {
-      "reason": "a run's Documents panel: number and status of its own run journals; no amounts or lines"
-    },
-    "getFixedAssetRelatedItems": {
-      "reason": "the asset's disposal journal id, number and status; no amounts or lines"
-    },
-    "getAccountingSyncTieOutCell": {
-      "reason": "a tie-out cell's journals; its callers gate on Journal Entries"
-    },
-    "scopedJournals": {
-      "reason": "a subquery of journal ids"
-    },
-    "taxLiabilityLedger": {
-      "reason": "joins journal to keep Posted taxLedger rows; returns no journal rows"
-    },
-    "reverseJournalEntry": {
-      "reason": "reads the original's status, source and date to refuse or date its reversal; returns no journal rows"
-    },
-    "selectUnrelievedCost": {
-      "reason": "system posting: reads ledger rows' journal accounts to write cost relief"
-    },
-    "readVoidDates": {
-      "reason": "the void date of each voided invoice or memo; no journal rows"
-    },
-    "documentsVoidedIn": {
-      "reason": "a subquery of the ids of documents voided in the period"
-    },
-    "readSalesDetailTieOut": {
-      "reason": "sales journal totals by account and document; no journal rows"
-    },
-    "selectWipLines": {
-      "reason": "a query builder; executes nothing, each caller has its own entry"
-    },
-    "readWipTimeReversals": {
-      "reason": "time entry reversal amounts by job; no journal rows"
-    },
-    "readJobStockLines": {
-      "reason": "job issue and receipt totals by account and item; no journal rows"
-    },
-    "readProductionTieOut": {
-      "reason": "absorption account totals by source; no journal rows"
-    },
-    "readProductionLines": {
-      "reason": "the Production report's WIP journal lines; its callers gate on Journal Entries"
-    },
-    "readProductionExceptions": {
-      "reason": "tests whether a time entry has a journal line; returns no journal rows"
-    }
-  },
-  "apps/erp/app/modules/invoicing/invoicing.service.ts": {
-    "getSettlementRelatedItems": {
-      "reason": "the document's own journal id, number and status; no amounts or lines"
-    },
-    "getOpenInvoicesForParty": {
-      "reason": "open balances per invoice; no journal rows"
-    },
-    "getOpenReimbursementsForEmployee": {
-      "reason": "open balances per reimbursement; no journal rows"
-    },
-    "readLegacyDepositRefunds": {
-      "reason": "refunded deposit totals per payment; no journal rows"
-    },
-    "readClientLegacyDepositRefunds": {
-      "reason": "refunded deposit totals per payment; no journal rows"
-    },
-    "loadTransactionInvoices": {
-      "reason": "system settlement: reads invoice control lines to size applications"
-    },
-    "loadTransactionReimbursements": {
-      "reason": "system settlement: reads reimbursement control lines to size applications"
-    },
-    "readTargetControlLines": {
-      "reason": "system payment posting: reads the settled documents' control lines"
-    },
-    "readSourceControlLines": {
-      "reason": "system payment posting: reads the funding documents' control lines"
-    },
-    "refuseCreditReleasedAfter": {
-      "reason": "system payment void: returns a refusal only"
-    },
-    "rebuildPaymentJournals": {
-      "reason": "system legacy rebuild: reads control lines to rebuild payment journals"
-    },
-    "postedProcessorFee": {
-      "reason": "system payment void: reads the fee off the payment's own journal"
-    },
-    "invoiceLineLegs": {
-      "reason": "reads the invoice's own journal legs; returns a refusal or the line's position"
-    },
-    "loadInvoiceProjectCharges": {
-      "reason": "system invoice posting: reads receipt journal accounts to charge the variance"
-    },
-    "rebuildPreCutoverSalesInvoice": {
-      "reason": "system invoice void: sums the invoice's own journals by account; no journal rows"
-    },
-    "loadPurchaseDateLines": {
-      "reason": "receipt journals' posting dates for the past-date rule; no journal rows"
-    },
-    "planPurchaseInvoiceLedgerPosting": {
-      "reason": "plans the GR/IR clearing from receipt journal lines; returns the plan, no journal rows"
-    }
-  },
-  "apps/erp/app/modules/production/production.service.ts": {
-    "readPostedNet": {
-      "reason": "system posting: reads what the event already posted to diff it"
-    }
-  },
-  "apps/erp/app/modules/projects/projects.service.ts": {
-    "selectUnrelievedCloseCost": {
-      "reason": "system project close: reads ledger rows' journal accounts to relieve WIP"
-    },
-    "onInventoryAccount": {
-      "reason": "a SQL predicate on a ledger row's journal line account; returns no journal rows"
-    },
-    "loadTimesheetBookings": {
-      "reason": "system timesheet posting: reads the bookings' journal lines to reverse them"
-    },
-    "loadExpenseCreditAccount": {
-      "reason": "system expense posting: reads the original journal line's account"
-    },
-    "postProjectExpense": {
-      "reason": "system expense posting: reads the expense's own journal lines; returns no journal rows"
-    }
-  },
-  "apps/erp/app/modules/purchasing/purchasing.service.ts": {
-    "getLeaseRelatedDocuments": {
-      "reason": "the lease's journal ids for the Documents panel; no amounts"
-    },
-    "voidLeaseJournal": {
-      "reason": "system lease posting: reads the lease's own journal to reverse it"
-    },
-    "cancel": {
-      "reason": "system lease cancel: reads the lease's own journals to void them"
-    }
-  },
-  "apps/erp/app/modules/service/service.service.ts": {
-    "reconcileServiceJobTime": {
-      "reason": "system time posting: reads what the job's journal holds to diff it"
-    }
-  },
-  "apps/erp/app/modules/shared/shared.service.ts": {
-    "documentJournalLines": {
-      "reason": "system inventory posting: reads the document's own journal lines"
-    },
-    "loadJournalEntryImportLookups": {
-      "reason": "the journal entry import: reads existing references to refuse duplicates"
-    },
-    "claimJournalReference": {
-      "reason": "the journal entry import: tests whether a journal holds a reference"
-    }
-  },
-  "apps/erp/app/routes/x+/invoicing+/charges.$id.tsx": {
-    "loader": {
-      "reason": "the charge's own journal id, number and status; no amounts or lines"
-    }
-  },
-  "apps/erp/app/routes/x+/reimbursements+/$reimbursementId.tsx": {
-    "loader": {
-      "reason": "the reimbursement's own journal id, number and status; no amounts or lines"
-    }
-  },
-  "packages/ee/src/accounting/core/dimension-mapping.ts": {
-    "loadJournalLineDimensions": {
-      "reason": "system provider sync: reads the dimensions of the journals it pushes"
-    },
-    "getUnmappedSlottedDimensionValues": {
-      "reason": "distinct unmapped dimension values; no journal rows"
-    }
-  },
-  "packages/ee/src/accounting/core/document-costing.ts": {
-    "loadBillCostingLines": {
-      "reason": "system provider sync: reads the bill's journal lines to push them"
-    },
-    "loadChargeCostingLines": {
-      "reason": "system provider sync: reads the charge's journal lines to push them"
-    }
-  },
-  "packages/ee/src/accounting/core/memo-party.ts": {
-    "memoPartyLookupFromDatabase": {
-      "reason": "system provider sync: reads one memo journal's party"
-    },
-    "memoPartyLookupFromClient": {
-      "reason": "system provider sync: reads one memo journal's party"
-    }
-  },
-  "packages/ee/src/accounting/core/sales-invoice-source.ts": {
-    "loadSalesInvoices": {
-      "reason": "system provider sync: reads the invoices' journals to push them"
-    }
-  },
-  "packages/ee/src/accounting/providers/quickbooks-online/entities/journal-entry.ts": {
-    "QboJournalEntrySyncer.fetchLocal": {
-      "reason": "system provider sync: reads the journal it pushes"
-    }
-  },
-  "packages/ee/src/accounting/providers/rillet/entities/journal-entry.ts": {
-    "RilletJournalEntrySyncer.fetchLocal": {
-      "reason": "system provider sync: reads the journal it pushes"
-    }
-  },
-  "packages/ee/src/accounting/providers/xero/entities/journal-entry.ts": {
-    "JournalEntrySyncer.fetchLocal": {
-      "reason": "system provider sync: reads the journal it pushes"
-    }
-  },
-  "packages/ee/src/indirect-rates/ice.server.ts": {
-    "buildIceSchedule": {
-      "reason": "journal totals by account and pool; no journal rows"
-    }
-  },
-  "packages/ee/src/indirect-rates/loaders.server.ts": {
-    "loadGlCells": {
-      "reason": "journal totals by account, pool and month; no journal rows"
-    },
-    "loadAbsorbedOverhead": {
-      "reason": "absorbed overhead totals; no journal rows"
-    }
-  }
+  "apps/erp/app/modules/accounting/accounting.server.ts": [
+    "reverseDepreciationRun"
+  ],
+  "apps/erp/app/modules/accounting/accounting.service.ts": [
+    "computePeriodReadiness",
+    "documentsVoidedIn",
+    "generalLedgerLinesQuery",
+    "getFixedAssetRelatedItems",
+    "getJournalEntry",
+    "getPeriodExternalGlSyncReadiness",
+    "getPeriodRunRelatedItems",
+    "readJobStockLines",
+    "readProductionExceptions",
+    "readProductionTieOut",
+    "readSalesDetailTieOut",
+    "readVoidDates",
+    "readWipTimeReversals",
+    "saveJournalEntryWithLines",
+    "scopedJournals",
+    "selectUnrelievedCost",
+    "selectWipLines",
+    "taxLiabilityLedger",
+    "withGeneralLedgerDimensions"
+  ],
+  "apps/erp/app/modules/invoicing/invoicing.service.ts": [
+    "getOpenInvoicesForParty",
+    "getOpenReimbursementsForEmployee",
+    "getSettlementRelatedItems",
+    "loadInvoiceProjectCharges",
+    "loadPurchaseDateLines",
+    "loadTransactionInvoices",
+    "loadTransactionReimbursements",
+    "planPurchaseInvoiceLedgerPosting",
+    "postedProcessorFee",
+    "readClientLegacyDepositRefunds",
+    "readLegacyDepositRefunds",
+    "readSourceControlLines",
+    "readTargetControlLines",
+    "rebuildPaymentJournals",
+    "rebuildPreCutoverSalesInvoice",
+    "refuseCreditReleasedAfter"
+  ],
+  "apps/erp/app/modules/production/production.service.ts": ["readPostedNet"],
+  "apps/erp/app/modules/projects/projects.service.ts": [
+    "loadExpenseCreditAccount",
+    "loadTimesheetBookings",
+    "onInventoryAccount",
+    "postProjectExpense",
+    "selectUnrelievedCloseCost"
+  ],
+  "apps/erp/app/modules/purchasing/purchasing.service.ts": [
+    "cancel",
+    "getLeaseRelatedDocuments",
+    "voidLeaseJournal"
+  ],
+  "apps/erp/app/modules/service/service.service.ts": [
+    "reconcileServiceJobTime"
+  ],
+  "apps/erp/app/modules/shared/shared.service.ts": [
+    "claimJournalReference",
+    "documentJournalLines",
+    "loadJournalEntryImportLookups"
+  ],
+  "apps/erp/app/routes/x+/invoicing+/charges.$id.tsx": ["loader"],
+  "apps/erp/app/routes/x+/reimbursements+/$reimbursementId.tsx": ["loader"],
+  "packages/ee/src/accounting/core/dimension-mapping.ts": [
+    "getUnmappedSlottedDimensionValues",
+    "loadJournalLineDimensions"
+  ],
+  "packages/ee/src/accounting/core/document-costing.ts": [
+    "loadBillCostingLines",
+    "loadChargeCostingLines"
+  ],
+  "packages/ee/src/accounting/core/memo-party.ts": [
+    "memoPartyLookupFromClient",
+    "memoPartyLookupFromDatabase"
+  ],
+  "packages/ee/src/accounting/core/sales-invoice-source.ts": [
+    "loadSalesInvoices"
+  ],
+  "packages/ee/src/accounting/providers/quickbooks-online/entities/journal-entry.ts": [
+    "QboJournalEntrySyncer.fetchLocal"
+  ],
+  "packages/ee/src/accounting/providers/rillet/entities/journal-entry.ts": [
+    "RilletJournalEntrySyncer.fetchLocal"
+  ],
+  "packages/ee/src/accounting/providers/xero/entities/journal-entry.ts": [
+    "JournalEntrySyncer.fetchLocal"
+  ],
+  "packages/ee/src/indirect-rates/ice.server.ts": ["buildIceSchedule"],
+  "packages/ee/src/indirect-rates/loaders.server.ts": [
+    "loadAbsorbedOverhead",
+    "loadGlCells"
+  ]
 }
