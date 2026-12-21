@@ -25597,11 +25597,8 @@ msgstr "Wybierz rachunek"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "Wybierz istniejącą regułę z biblioteki lub utwórz nową, aby rozpocząć wymuszanie kontroli na tym elemencie."
 
-msgid "Pick from {binName}"
-msgstr "Pobierz z {binName}"
-
-msgid "Pick from its storage unit"
-msgstr "Pobierz z jego jednostki magazynowej"
+msgid "Pick from {list}"
+msgstr "Pobierz z {list}"
 
 msgid "Pick from stock"
 msgstr "Pobierz z zapasu"

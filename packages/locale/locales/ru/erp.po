@@ -25597,11 +25597,8 @@ msgstr "Выберите счет"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "Выберите существующее правило из библиотеки или создайте новое, чтобы начать применять проверки для этого товара."
 
-msgid "Pick from {binName}"
-msgstr "Отбор из {binName}"
-
-msgid "Pick from its storage unit"
-msgstr "Отбор из его единицы хранения"
+msgid "Pick from {list}"
+msgstr "Отбор из {list}"
 
 msgid "Pick from stock"
 msgstr "Отбор из запаса"

@@ -5,7 +5,7 @@
 import { Badge, cn, ToggleGroup, ToggleGroupItem } from "@carbon/react";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useCallback, useState } from "react";
-import { LuChevronRight } from "react-icons/lu";
+import { LuChevronRight, LuNetwork } from "react-icons/lu";
 import { useSearchParams } from "react-router";
 import { useQuantityFormatter } from "~/hooks";
 import {
@@ -22,7 +22,7 @@ import {
   type RowKey,
   rowValues
 } from "./state/model";
-import { useConsumptionLabel } from "./useConsumptionLabel";
+import { useConsumptionLabel, useSourceLabel } from "./useConsumptionLabel";
 import { WhereUsed } from "./WhereUsed";
 
 const VIEW = "view";
@@ -74,11 +74,14 @@ const OP_CHIP =
  */
 export function MaterialsView({
   header,
-  isDisabled
+  isDisabled,
+  onOpenChild
 }: {
   /** The pane's toolbar and view switch, left of the List | Grid toggle. */
   header: ReactNode;
   isDisabled: boolean;
+  /** Opens a Make to Order line's own method in the flow, as the Flow view does. */
+  onOpenChild: (childMethodId: string) => void;
 }) {
   const { t } = useLingui();
   const [layout, setLayout] = useMaterialsLayout();
@@ -106,13 +109,17 @@ export function MaterialsView({
       {layout === GRID_LAYOUT ? (
         <WhereUsed isDisabled={isDisabled} />
       ) : (
-        <MaterialsList />
+        <MaterialsList onOpenChild={onOpenChild} />
       )}
     </div>
   );
 }
 
-function MaterialsList() {
+function MaterialsList({
+  onOpenChild
+}: {
+  onOpenChild: (childMethodId: string) => void;
+}) {
   const model = useMethodEditor((s) => s.model);
   const head = useMethodEditor((s) => s.head);
   // The model changes in place: `version` renders the list again when it does.
@@ -183,6 +190,7 @@ function MaterialsList() {
             open={open}
             onToggle={toggle}
             onSelect={(key) => select([key])}
+            onOpenChild={onOpenChild}
           />
         ))}
       </div>
@@ -197,7 +205,8 @@ function Group({
   primary,
   open,
   onToggle,
-  onSelect
+  onSelect,
+  onOpenChild
 }: {
   group: MaterialGroup;
   model: MethodModel;
@@ -206,6 +215,7 @@ function Group({
   open: ReadonlySet<RowKey>;
   onToggle: (key: RowKey) => void;
   onSelect: (key: RowKey) => void;
+  onOpenChild: (childMethodId: string) => void;
 }) {
   const label = group.label ?? "";
   return (
@@ -238,6 +248,7 @@ function Group({
           open={open.has(row.key)}
           onToggle={onToggle}
           onSelect={onSelect}
+          onOpenChild={onOpenChild}
         />
       ))}
     </>
@@ -251,7 +262,8 @@ function Row({
   selected,
   open,
   onToggle,
-  onSelect
+  onSelect,
+  onOpenChild
 }: {
   row: MaterialRow;
   model: MethodModel;
@@ -260,9 +272,11 @@ function Row({
   open: boolean;
   onToggle: (key: RowKey) => void;
   onSelect: (key: RowKey) => void;
+  onOpenChild: (childMethodId: string) => void;
 }) {
   const { t } = useLingui();
   const consumptionLabel = useConsumptionLabel();
+  const sourceLabel = useSourceLabel();
   const formatQuantity = useQuantityFormatter();
   const item = useLabels().items[row.itemId];
   const id = item?.readableIdWithRevision ?? t`Choose a part`;
@@ -272,13 +286,7 @@ function Row({
     ? (labels.get(row.consumption.at.operationId) ?? "")
     : null;
   const kitParts = row.kitParts?.length ? row.kitParts : null;
-  // Source, spec §3. Bin names are not in the editor's labels, so a pick reads "Pick from stock".
-  const source =
-    row.consumption.source.type === "buy"
-      ? t`Buy to order`
-      : row.consumption.source.type === "make"
-        ? t`Made in this job`
-        : t`Pick from stock`;
+  const source = sourceLabel(row.consumption.source);
   const byDefault = row.consumption.at?.byDefault ?? false;
   const consumed = consumptionLabel(row.consumption.consumption.type, opLabel);
 
@@ -335,7 +343,21 @@ function Row({
         <span className="text-right tabular-nums">
           {quantity} {unit}
         </span>
-        <span className="truncate">{source}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{source}</span>
+          {row.childMethodId && (
+            // Above the row's stretched select button, so it opens the flow instead.
+            <button
+              type="button"
+              onClick={() => onOpenChild(row.childMethodId!)}
+              aria-label={t`Open flow`}
+              title={t`Open flow`}
+              className="relative z-10 shrink-0 rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <LuNetwork className="size-3.5" />
+            </button>
+          )}
+        </span>
         <span>
           <Tracking tracking={row.consumption.tracking} />
         </span>

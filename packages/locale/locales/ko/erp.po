@@ -25597,11 +25597,8 @@ msgstr "계정 선택"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "라이브러리에서 기존 규칙을 선택하거나 새 규칙을 만들어 이 항목에 대한 검사를 시작합니다."
 
-msgid "Pick from {binName}"
-msgstr "{binName}에서 피킹"
-
-msgid "Pick from its storage unit"
-msgstr "보관 단위에서 피킹"
+msgid "Pick from {list}"
+msgstr "{list}에서 피킹"
 
 msgid "Pick from stock"
 msgstr "재고에서 피킹"

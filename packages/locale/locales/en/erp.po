@@ -25597,11 +25597,8 @@ msgstr "Pick an account"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 
-msgid "Pick from {binName}"
-msgstr "Pick from {binName}"
-
-msgid "Pick from its storage unit"
-msgstr "Pick from its storage unit"
+msgid "Pick from {list}"
+msgstr "Pick from {list}"
 
 msgid "Pick from stock"
 msgstr "Pick from stock"

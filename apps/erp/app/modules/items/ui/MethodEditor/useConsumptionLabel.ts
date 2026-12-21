@@ -4,6 +4,9 @@
 
 import type { MaterialConsumption } from "@carbon/lib/production/consumption";
 import { useLingui } from "@lingui/react/macro";
+import { useStorageUnitsTree } from "~/components/Form/StorageUnit";
+import { useUser } from "~/hooks";
+import { useLabels } from "./state/hooks";
 
 type ConsumptionType = MaterialConsumption["consumption"]["type"];
 
@@ -27,5 +30,32 @@ export function useConsumptionLabel() {
       case "notIssued":
         return t`Not issued`;
     }
+  };
+}
+
+/**
+ * The words for where a part comes from, shared by the part panel and the
+ * Materials tab. A pick names its bins: saved ones from the document's labels,
+ * and one picked since from the storage units of the user's location.
+ * `bins` narrows a pick to the given bin ids (the panel's Pull From location).
+ */
+export function useSourceLabel() {
+  const { t } = useLingui();
+  const saved = useLabels().storageUnits;
+  const { defaults } = useUser();
+  const picked = useStorageUnitsTree(defaults.locationId ?? null);
+  return (source: MaterialConsumption["source"], bins?: string[]): string => {
+    if (source.type === "buy") return t`Buy to order`;
+    if (source.type === "make") return t`Made in this job`;
+    const names = [
+      ...new Set(
+        (bins ?? source.storageUnitIds)
+          .map((id) => saved[id] ?? picked.find((unit) => unit.id === id)?.name)
+          .filter((name): name is string => !!name)
+      )
+    ];
+    if (names.length === 0) return t`Pick from stock`;
+    const list = names.join(", ");
+    return t`Pick from ${list}`;
   };
 }

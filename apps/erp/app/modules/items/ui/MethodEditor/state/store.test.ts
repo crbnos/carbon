@@ -43,7 +43,8 @@ const head = (revision = 6): MethodDocument => ({
     processes: {},
     workCenters: {},
     procedures: {},
-    supplierProcesses: {}
+    supplierProcesses: {},
+    storageUnits: {}
   }
 });
 

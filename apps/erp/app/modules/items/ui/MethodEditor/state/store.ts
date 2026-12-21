@@ -188,7 +188,8 @@ const mergeLabels = (
   supplierProcesses: {
     ...older.supplierProcesses,
     ...newer.supplierProcesses
-  }
+  },
+  storageUnits: { ...older.storageUnits, ...newer.storageUnits }
 });
 
 const newLineage = () => `lin_${crypto.randomUUID().replaceAll("-", "")}`;

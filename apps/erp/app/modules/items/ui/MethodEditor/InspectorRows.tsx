@@ -25,7 +25,6 @@ import {
   UnitOfMeasure,
   WorkCenter
 } from "~/components/Form";
-import { useStorageUnitsTree } from "~/components/Form/StorageUnit";
 import { useUser } from "~/hooks";
 import { methodType, operationTypes } from "~/modules/shared/shared.models";
 import { path } from "~/utils/path";
@@ -56,7 +55,7 @@ import {
   useRow
 } from "./state/hooks";
 import type { RowKey } from "./state/model";
-import { useConsumptionLabel } from "./useConsumptionLabel";
+import { useConsumptionLabel, useSourceLabel } from "./useConsumptionLabel";
 
 type Picked = { value: string; label: string | ReactNode } | null;
 const id = (picked: Picked) => picked?.value ?? null;
@@ -455,26 +454,34 @@ export function PartFields() {
 function useMaterialRow(key: RowKey): MaterialRow | null {
   const model = useMethodEditor((s) => s.model);
   const kitContents = useMethodEditor((s) => s.head.kitContents);
+  const childMethods = useMethodEditor((s) => s.head.childMethods);
   // The store's labels, not the head's: they hold items picked since the load.
   const labels = useLabels();
   return useMemo(() => {
-    for (const group of buildMaterialsList(model, { kitContents, labels }))
+    for (const group of buildMaterialsList(model, {
+      kitContents,
+      labels,
+      childMethods
+    }))
       for (const material of group.rows)
         if (material.key === key) return material;
     return null;
-  }, [model, kitContents, labels, key]);
+  }, [model, kitContents, labels, childMethods, key]);
 }
 
-/** The line's bin at the Pull From location, by name; null when it has none there. */
-function useBinName(locationId: string | undefined): string | null {
+/**
+ * A make method line's bin at the Pull From location, as a list for
+ * `useSourceLabel`; undefined for a quote or job line, which names one bin.
+ */
+function usePullFromBins(locationId: string | undefined): string[] | undefined {
   const { row } = useRowForm();
   const bins = row.values.storageUnitIds;
-  const binId =
-    locationId && bins && typeof bins === "object" && !Array.isArray(bins)
-      ? ((bins as Record<string, string>)[locationId] ?? null)
-      : null;
-  const units = useStorageUnitsTree(binId ? locationId : null);
-  return binId ? (units.find((unit) => unit.id === binId)?.name ?? null) : null;
+  if (!bins || typeof bins !== "object" || Array.isArray(bins))
+    return undefined;
+  const binId = locationId
+    ? (bins as Record<string, string>)[locationId]
+    : undefined;
+  return binId ? [binId] : [];
 }
 
 /**
@@ -488,22 +495,13 @@ function ConsumptionFacts({ locationId }: { locationId: string | undefined }) {
   const labels = useLabels();
   const material = useMaterialRow(row.key);
   const op = useOperationNumber(material?.consumption.at?.operationId ?? null);
-  const binName = useBinName(locationId);
+  const bins = usePullFromBins(locationId);
+  const sourceLabel = useSourceLabel();
   if (!material) return null;
   const { source, tracking, consumption, at } = material.consumption;
   const looseKit = labels.items[material.itemId]?.looseKit ?? false;
 
-  const sourceText =
-    source.type === "buy"
-      ? t`Buy to order`
-      : source.type === "make"
-        ? t`Made in this job`
-        : binName
-          ? t`Pick from ${binName}`
-          : // A job or quote line names one bin, without the location to name it by.
-            source.storageUnitIds.length > 0 && row.values.storageUnitId
-            ? t`Pick from its storage unit`
-            : t`Pick from stock`;
+  const sourceText = sourceLabel(source, bins);
 
   const trackingText = {
     Serial: t`Serial`,

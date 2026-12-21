@@ -97,7 +97,8 @@ function methodDoc(over: Partial<MethodDocument> = {}): MethodDocument {
       processes: {},
       workCenters: {},
       procedures: {},
-      supplierProcesses: {}
+      supplierProcesses: {},
+      storageUnits: {}
     },
     ...over
   };

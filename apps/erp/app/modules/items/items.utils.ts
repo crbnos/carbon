@@ -530,6 +530,8 @@ export type MethodLabels = {
   procedures: Record<string, string>;
   /** The supplier's name, by `operationSupplierProcessId`. */
   supplierProcesses: Record<string, string>;
+  /** A material line's Pull From bin, by storage unit id: its name. */
+  storageUnits: Record<string, string>;
 };
 
 /** One commit of a method's history, without its changes. */

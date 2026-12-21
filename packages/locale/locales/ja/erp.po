@@ -25597,11 +25597,8 @@ msgstr "アカウントを選択"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "ライブラリから既存のルールを選択するか、新しいルールを作成してこのアイテムのチェックを実行し始めます。"
 
-msgid "Pick from {binName}"
-msgstr "{binName} からピッキング"
-
-msgid "Pick from its storage unit"
-msgstr "その保管ユニットからピッキング"
+msgid "Pick from {list}"
+msgstr "{list} からピッキング"
 
 msgid "Pick from stock"
 msgstr "在庫からピッキング"

@@ -25597,11 +25597,8 @@ msgstr "एक खाता चुनें"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "इस आइटम पर जांच लागू करना शुरू करने के लिए लाइब्रेरी से एक मौजूदा नियम चुनें या एक नया नियम बनाएं।"
 
-msgid "Pick from {binName}"
-msgstr "{binName} से पिकिंग"
-
-msgid "Pick from its storage unit"
-msgstr "इसकी भंडारण इकाई से पिकिंग"
+msgid "Pick from {list}"
+msgstr "{list} से पिकिंग"
 
 msgid "Pick from stock"
 msgstr "स्टॉक से पिकिंग"

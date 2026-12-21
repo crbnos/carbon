@@ -66,6 +66,8 @@ export type MaterialRow = {
   steps: MaterialStepUse[];
   /** Null unless the line is a kit. */
   kitParts: KitPart[] | null;
+  /** A Make to Order line's own make method, whose flow it opens; null otherwise. */
+  childMethodId: string | null;
   /** Null unless the method is a job's. */
   issued: MaterialIssued | null;
   /** Under an operation that is off: kept on the method, left off its jobs. */
@@ -105,7 +107,7 @@ export function storageUnitIdsOf(
  */
 export function buildMaterialsList(
   model: MethodModel,
-  head: Pick<MethodDocument, "kitContents" | "labels">,
+  head: Pick<MethodDocument, "kitContents" | "labels" | "childMethods">,
   recorded?: MethodRecorded
 ): MaterialGroup[] {
   const values = (key: RowKey) =>
@@ -177,6 +179,17 @@ export function buildMaterialsList(
     };
   };
 
+  const childMethodOf = (
+    key: RowKey,
+    v: Readonly<Record<string, unknown>>
+  ): string | null => {
+    if (v.methodType !== "Make to Order") return null;
+    if (typeof v.materialMakeMethodId === "string" && v.materialMakeMethodId)
+      return v.materialMakeMethodId;
+    const id = model.rows.get(key)!.id;
+    return (id && head.childMethods[id]) || null;
+  };
+
   const toRow = (key: RowKey, operation: RowKey | null): MaterialRow => {
     const v = values(key);
     const itemId = text(v.itemId);
@@ -202,6 +215,7 @@ export function buildMaterialsList(
       ) as RowConsumption,
       steps: stepsOf.get(key) ?? [],
       kitParts: kitPartsOf(key, v),
+      childMethodId: childMethodOf(key, v),
       issued: issuedOf(key, v),
       off: isOff(model, key)
     };

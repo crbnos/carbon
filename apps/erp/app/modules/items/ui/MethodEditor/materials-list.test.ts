@@ -122,13 +122,14 @@ const head: MethodDocument = {
   ]),
   corrections: [],
   rework: [],
-  childMethods: {},
+  childMethods: { body: "mm_body" },
   labels: {
     items: { "FS-2002": item("Batch"), "FS-3001": item("Non-Inventory") },
     processes: {},
     workCenters: {},
     procedures: {},
-    supplierProcesses: {}
+    supplierProcesses: {},
+    storageUnits: {}
   }
 };
 
@@ -177,6 +178,9 @@ describe("buildMaterialsList", () => {
       consumption: { type: "backflush" },
       at: { operationId: OP1, byDefault: true }
     });
+    // A Make to Order line opens its own method; a picked line opens none.
+    expect(rowOf(groups, "FS-1100").childMethodId).toBe("mm_body");
+    expect(rowOf(groups, "FS-3002").childMethodId).toBeNull();
   });
 
   it("gives each line its consumption by its item's tracking and the steps that take it", () => {
@@ -194,6 +198,7 @@ describe("buildMaterialsList", () => {
       },
       steps: [{ step: "step:L-s2b", number: 2, quantity: null }],
       kitParts: null,
+      childMethodId: null,
       issued: null,
       off: false
     });

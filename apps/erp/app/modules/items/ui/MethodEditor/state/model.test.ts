@@ -107,7 +107,8 @@ const doc = (type: "make" | "job" = "make"): MethodDocument => ({
     processes: {},
     workCenters: {},
     procedures: {},
-    supplierProcesses: {}
+    supplierProcesses: {},
+    storageUnits: {}
   }
 });
 

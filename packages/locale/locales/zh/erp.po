@@ -25597,11 +25597,8 @@ msgstr "选择账户"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "从库中选择现有规则或创建新规则以开始对此项目强制执行检查。"
 
-msgid "Pick from {binName}"
-msgstr "从 {binName} 拣货"
-
-msgid "Pick from its storage unit"
-msgstr "从其存储单元拣货"
+msgid "Pick from {list}"
+msgstr "从 {list} 拣货"
 
 msgid "Pick from stock"
 msgstr "从库存拣货"

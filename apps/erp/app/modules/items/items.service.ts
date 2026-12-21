@@ -12987,7 +12987,7 @@ type UndecidedColumn = {
 // or listed in UnreadColumns, so a snapshot never silently loses content.
 void ([] as UndecidedColumn[] satisfies never[]);
 
-type MethodLabelKind = keyof MethodLabels;
+type MethodLabelKind = Exclude<keyof MethodLabels, "storageUnits">;
 
 /** The columns of each row entity that name another record, and the labels they fill. */
 const LABELLED_COLUMNS: Partial<
@@ -13035,7 +13035,8 @@ const emptyMethodLabels = (): MethodLabels => ({
   processes: {},
   workCenters: {},
   procedures: {},
-  supplierProcesses: {}
+  supplierProcesses: {},
+  storageUnits: {}
 });
 
 /**
@@ -13213,7 +13214,8 @@ export async function readMethodDocuments(
     readKitContents(db, type, materials, companyId, labels),
     type === "job"
       ? readJobRecorded(db, operationIds, stepIds, materials, companyId)
-      : Promise.resolve(undefined)
+      : Promise.resolve(undefined),
+    readStorageUnitLabels(db, materials, companyId, labels)
   ]);
 
   for (const root of roots) {
@@ -13283,6 +13285,34 @@ export async function readMethodDocuments(
     if (doc) doc.childMethods[materialId] = levelId;
   }
   return documents;
+}
+
+/**
+ * The names of the bins the material lines pull from, into `labels`: a make
+ * method line holds a bin per location (`storageUnitIds`), a quote or job
+ * line one (`storageUnitId`).
+ */
+async function readStorageUnitLabels(
+  db: Kysely<KyselyDatabase>,
+  materials: readonly MethodRow[],
+  companyId: string,
+  labels: MethodLabels
+): Promise<void> {
+  const ids = new Set<string>();
+  for (const material of materials) {
+    const many = material.storageUnitIds;
+    if (many && typeof many === "object")
+      for (const id of Object.values(many)) if (id) ids.add(String(id));
+    if (material.storageUnitId) ids.add(String(material.storageUnitId));
+  }
+  if (ids.size === 0) return;
+  const rows = await db
+    .selectFrom("storageUnit")
+    .select(["id", "name"])
+    .where("id", "in", [...ids])
+    .where("companyId", "=", companyId)
+    .execute();
+  for (const row of rows) labels.storageUnits[row.id] = row.name;
 }
 
 type CorrectionTrigger = MethodFlowCorrection["triggers"][number];

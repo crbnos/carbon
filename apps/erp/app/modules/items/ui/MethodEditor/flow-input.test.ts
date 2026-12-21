@@ -98,7 +98,8 @@ const head: MethodDocument = {
     processes: {},
     workCenters: {},
     procedures: {},
-    supplierProcesses: {}
+    supplierProcesses: {},
+    storageUnits: {}
   }
 };
 

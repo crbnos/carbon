@@ -780,6 +780,14 @@ export function MethodTree({
   const location = useLocation();
   const root = useMethodEditor((s) => s.root);
   const selectOne = useCallback((key: RowKey) => select([key]), [select]);
+  // A Make part's own method, in the flow, with the way back to this view.
+  const openChild = (childMethodId: string) =>
+    navigate(
+      `${path.to.method(root.type, childMethodId)}?${new URLSearchParams({
+        view: FLOW,
+        from: `${location.pathname}${location.search}`
+      })}`
+    );
 
   if (view === FLOW) {
     return (
@@ -788,16 +796,7 @@ export function MethodTree({
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
         </div>
-        <MethodFlow
-          onSelect={selectOne}
-          onOpenChild={(childMethodId) =>
-            navigate(
-              `${path.to.method(root.type, childMethodId)}?${new URLSearchParams(
-                { view: FLOW, from: `${location.pathname}${location.search}` }
-              )}`
-            )
-          }
-        />
+        <MethodFlow onSelect={selectOne} onOpenChild={openChild} />
       </div>
     );
   }
@@ -806,6 +805,7 @@ export function MethodTree({
     return (
       <MaterialsView
         isDisabled={isDisabled}
+        onOpenChild={openChild}
         header={
           <>
             {toolbar}

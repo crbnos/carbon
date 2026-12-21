@@ -112,7 +112,8 @@ const doc = (): MethodDocument => ({
     processes: {},
     workCenters: { "wc-saw": "Saw", "wc-tig": "TIG" },
     procedures: {},
-    supplierProcesses: {}
+    supplierProcesses: {},
+    storageUnits: {}
   }
 });
 

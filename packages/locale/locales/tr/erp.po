@@ -25597,11 +25597,8 @@ msgstr "Bir hesap seçin"
 msgid "Pick an existing rule from the library or create a new one to start enforcing checks on this item."
 msgstr "Bu öğe üzerinde kontroller uygulamaya başlamak için kitaplıktan mevcut bir kural seçin veya yeni bir kural oluşturun."
 
-msgid "Pick from {binName}"
-msgstr "{binName} konumundan toplama"
-
-msgid "Pick from its storage unit"
-msgstr "Kendi depolama biriminden toplama"
+msgid "Pick from {list}"
+msgstr "{list} konumundan toplama"
 
 msgid "Pick from stock"
 msgstr "Stoktan toplama"
