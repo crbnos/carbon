@@ -24,6 +24,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - An operation claimed `MAX_SYNC_OPERATION_ATTEMPTS` times parks as Failed (`drainSyncOperations`).
 - Period close passes "External GL sync complete" only when every journal of the period has a terminal disposition for every active integration, and no invoice, bill, credit or payment posted in the period has a Failed or Warning latest operation (`getPeriodExternalGlSyncReadiness`; the documents: `tests/integration/accounting/period-close-external-sync.test.ts`).
 - A void reaches Rillet and Xero (`pushXeroVoids`), and a refused one parks REMOTE_VOID_REFUSED; Xero has no memo void (`MEMO_NATIVE_VOID_PROVIDERS`). QuickBooks voids (`pushQboVoids`, `voidRemotePayment`) are proved in `tests/integration/integrations/accounting-sync/qbo-void.ee.test.ts`.
+- A files operation sends nothing once `sendAttachments` is off or the document is voided, and a storage failure other than a missing file fails it instead of refusing the file (`AttachmentSyncerBase`).
 
 ## Where to start reading
 
@@ -60,6 +61,7 @@ cd tests && pnpm exec vitest list integration/integrations/accounting-sync \
 - Service Revenue — a service job's invoice line takes its posted Service Revenue account (`serviceRevenueAccountId`), not the Sales account.
 - externalIntegrationMapping — the one store of external ids: one row per entity type, entity, integration and company; an external id is unique unless `allowDuplicateExternalId`. Besides the entity types it holds `employeeVendor`, `merchant`, `dimension`, `dimensionValue`, `taxCode`, `salesItem` and `shippingItem` rows.
 - Card charges as provider objects — a Charge with a supplier, or a Credit, syncs as the provider's native card charge (`isDocBackedCharge`) and its journal is `DOC_BACKED`. Payment, Cashback, Repayment and a Charge with no supplier push as journals. A charge's posting and VOID journals are found through journal lines with `documentType` Charge, never `charge.journalId`, so the void is never pushed twice.
+- Files — with `sendAttachments` on (missing is off), a document push that closes Completed queues its files as `invoiceAttachments` or `billAttachments`, one row per document (`getAttachmentFollowUp`, `core/attachments.ts`). A refused file is a Warning `ATTACHMENT_REFUSED`, a grant without the file scope `ATTACHMENT_SCOPE_MISSING`; the document's own row stays Completed. A bill's files are those uploaded to it (its `document` rows) and those in its own folder, never the rest of the supplier interaction's shared folder (`selectBillFiles`). "Send files for earlier documents" queues the rest from `sendAttachmentsFrom`, voided documents left out (`accounting-attachment-backfill.ts`).
 - Payment sync-back — when a family is in `documents` mode (`isPaymentSyncbackEnabled`), provider payments pull back as a Draft that is then posted, and Carbon-born Posted payments push. A payment with a mapping is provider-known and never pushed back.
 
 ### Provider wire facts

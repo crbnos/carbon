@@ -146,6 +146,25 @@ export async function copyDraftReceipt(
 }
 
 export async function shipSalesOrder(f: Company, key = "1"): Promise<string> {
+  const shipmentId = await draftSalesOrderShipment(f, key);
+  unwrap(
+    await invokePosting(
+      handlesOf(f.ctx),
+      "post-shipment",
+      { type: "post", shipmentId },
+      postShipment
+    )
+  );
+  return shipmentId;
+}
+
+/** A Draft shipment of all 4 parts of a new sales order, not yet posted;
+ *  with `assetId`, the order also sells that fixed asset. */
+export async function draftSalesOrderShipment(
+  f: Company,
+  key = "1",
+  assetId?: string
+): Promise<string> {
   const salesOrderId = `${f.prefix}-so-${key}`;
   await seedBatch(f, async (trx) => {
     await trx
@@ -180,6 +199,21 @@ export async function shipSalesOrder(f: Company, key = "1"): Promise<string> {
         createdBy: USER
       })
       .execute();
+    if (assetId) {
+      await trx
+        .insertInto("salesOrderLine")
+        .values({
+          salesOrderId,
+          salesOrderLineType: "Fixed Asset",
+          assetId,
+          saleQuantity: 1,
+          unitPrice: 300,
+          locationId: f.locationId,
+          companyId: f.companyId,
+          createdBy: USER
+        })
+        .execute();
+    }
   });
   const shipment = unwrap(
     await invokeCreate(handlesOf(f.ctx), {
@@ -187,14 +221,6 @@ export async function shipSalesOrder(f: Company, key = "1"): Promise<string> {
       salesOrderId,
       locationId: f.locationId
     })
-  );
-  unwrap(
-    await invokePosting(
-      handlesOf(f.ctx),
-      "post-shipment",
-      { type: "post", shipmentId: shipment.id },
-      postShipment
-    )
   );
   return shipment.id;
 }

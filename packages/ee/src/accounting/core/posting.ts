@@ -753,7 +753,12 @@ export const JOURNAL_ENTRY_SYNC_ERROR_CODES = [
   "PROVIDER_CHANGED",
   // The record Carbon is linked to could not be found in the provider. If it
   // was deleted there, a person creates it again (`recreateDeletedRemote`).
-  "REMOTE_NOT_FOUND"
+  "REMOTE_NOT_FOUND",
+  // A document's files: the ledger refused some (size, type, count or name)
+  // while the document itself synced, or the connection's grant predates the
+  // file permission and needs a reconnect (`core/attachments.ts`).
+  "ATTACHMENT_REFUSED",
+  "ATTACHMENT_SCOPE_MISSING"
 ] as const;
 
 export type JournalEntrySyncErrorCode =

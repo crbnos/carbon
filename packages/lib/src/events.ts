@@ -819,6 +819,15 @@ export type Events = {
     };
   };
 
+  // Send the files of documents already in the ledger, from the date the
+  // company set (`sendAttachmentsFrom`), when it has files turned on.
+  "carbon/accounting-attachment-backfill": {
+    data: {
+      companyId: string;
+      provider: string;
+    };
+  };
+
   // Sends a company's history to its accounting provider from the go-live
   // date (postingSync.syncFromDate): documents posted from it or still open,
   // their payments, and journals.
@@ -849,7 +858,40 @@ export type Events = {
       userId?: string;
       // Echoed into the run record so the page can find its own run.
       requestId?: string;
-      trigger?: "manual" | "schedule";
+      trigger?: "manual" | "schedule" | "change";
+    };
+  };
+
+  // Mount push on change: the event-queue drainer's MOUNT_PUBLISH records,
+  // queued changes to customers, suppliers and parts of companies with
+  // "Push changes as they happen" on
+  "carbon/event-mount-publish": {
+    data: {
+      records: Array<{
+        event: {
+          table: string;
+          recordId: string;
+          operation: "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE";
+          [key: string]: unknown;
+        };
+        companyId: string;
+      }>;
+    };
+  };
+
+  // One company's changed entity type, debounced into one push
+  "carbon/mount-publish.changed": {
+    data: {
+      companyId: string;
+      entityType: "customer" | "supplier" | "item";
+    };
+  };
+
+  // Mount NC loop (mount-nc-sweep every minute, or "Send and read NCs now"):
+  // send new NCs to Mount, read Mount's status, complete the NCs Mount closed
+  "carbon/mount-nc-sync": {
+    data: {
+      companyId: string;
     };
   };
 

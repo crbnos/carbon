@@ -94,6 +94,7 @@ import { userContext } from "#/context";
 import { useIdle } from "#/hooks";
 import { userMiddleware } from "#/middleware/user";
 import type { loader as systemStatusLoader } from "#/routes/api+/system-status";
+import { ADJUST_INVENTORY_GATE } from "#/services/inventory.service";
 import { getItarCertificationStatus } from "#/services/itar.service";
 import { getActiveMaintenanceEventsCount } from "#/services/maintenance.service";
 import { getOpenMaterialRequestCount } from "#/services/material-request.service";
@@ -106,11 +107,13 @@ import { getOpenServiceJobsCount } from "#/services/service.service";
 import {
   CONSOLE_PIN_CHANNEL,
   CONSOLE_PIN_PAUSE_EVENTS,
-  CONSOLE_PIN_SOURCE_ID
+  CONSOLE_PIN_SOURCE_ID,
+  consolePinChangedSince
 } from "#/utils/console-pin-activity";
 import { parseItemCode } from "#/utils/itemScan";
 import { kanbanScanPath } from "#/utils/kanban";
 import { ERP_URL, MES_URL, path } from "#/utils/path";
+import { allowedQueues } from "#/utils/queues";
 import { parseTravelerCode } from "#/utils/traveler";
 import { postTravelerScan } from "#/utils/travelerScan";
 
@@ -153,7 +156,10 @@ export const shouldRevalidate: ShouldRevalidateFunction = deferRootActionPost(
     // Only a mutation can change what the shell returns, so a GET re-runs it
     // only once the data has aged out — that covers out-of-band changes.
     if (!formMethod || formMethod === "GET") {
-      return Date.now() - shellLoadedAt > SHELL_MAX_AGE_MS;
+      return (
+        Date.now() - shellLoadedAt > SHELL_MAX_AGE_MS ||
+        consolePinChangedSince(shellLoadedAt)
+      );
     }
 
     return defaultShouldRevalidate;
@@ -274,13 +280,25 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
   // Entering console mode needs Settings → People at Edit on the SESSION user (the
   // console.toggle action enforces it); the sidebar only offers the switch to
   // them, or to a terminal already in console mode so it can always leave.
+  const sessionClaims = await getUserClaims(userId, companyId);
   const canEnterConsoleMode =
     consoleEnabled &&
     holdsGate(
-      (await getUserClaims(userId, companyId)).permissions,
+      sessionClaims.permissions,
       { "settings.people": "Edit" },
       companyId
     );
+  // The menu follows the acting user: on a console, the pinned operator.
+  const actingPermissions =
+    effectiveUserId === userId
+      ? sessionClaims.permissions
+      : (await getUserClaims(effectiveUserId, companyId)).permissions;
+  const queues = allowedQueues(actingPermissions, companyId);
+  const canAdjustInventory = holdsGate(
+    actingPermissions,
+    ADJUST_INVENTORY_GATE,
+    companyId
+  );
 
   // Org-enforced MFA, mirroring the ERP shell. Enrollment itself lives only in
   // the ERP (MES has no account settings), so the gate here points there.
@@ -328,6 +346,8 @@ export async function loader({ request, context }: LoaderFunctionArgs) {
     activeMaintenanceCount: activeMaintenanceCount.count ?? 0,
     openServiceJobCount: openServiceJobCount.count ?? 0,
     openMaterialRequestCount: openMaterialRequestCount.count ?? 0,
+    queues,
+    canAdjustInventory,
     company,
     companies: companies.data ?? [],
     consoleEnabled,

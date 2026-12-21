@@ -19,7 +19,11 @@ import {
   linearOnInstall,
   linearOnUninstall
 } from "./linear/hooks.server";
-import { mountHealthcheck } from "./mount/hooks.server";
+import {
+  mountHealthcheck,
+  mountOnSave,
+  mountOnUninstall
+} from "./mount/hooks.server";
 import { onshapeHealthcheck, onshapeOnUninstall } from "./onshape/hooks.server";
 import {
   ONSHAPE_GOVERNMENT_INTEGRATION_ID,
@@ -124,8 +128,13 @@ const serverHooks: Record<string, IntegrationServerHooks> = {
     onUpdate: linearOnInstall,
     onUninstall: linearOnUninstall
   },
+  // A save re-runs the install convergence, so the push-on-change
+  // subscriptions follow the stored switches even if one write was lost.
   mount: {
-    onHealthcheck: mountHealthcheck
+    onHealthcheck: mountHealthcheck,
+    onInstall: mountOnSave,
+    onUpdate: mountOnSave,
+    onUninstall: mountOnUninstall
   },
   onshape: {
     onUninstall: onshapeOnUninstall,

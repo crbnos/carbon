@@ -686,7 +686,8 @@ export const Constants = {
         "Printing",
         "Workflows",
         "Projects",
-        "Service"
+        "Service",
+        "Mes"
       ],
       month: [
         "January",

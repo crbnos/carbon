@@ -229,7 +229,9 @@ const ENTITY_LABELS: Record<string, string> = {
   rampVendor: "Ramp Vendor",
   billPostingDate: "Bill Posting Date",
   // A receipt file of a card charge on an order, by its id in Ramp.
-  cardReceipt: "Card Receipt"
+  cardReceipt: "Card Receipt",
+  invoiceAttachments: "Invoice Files",
+  billAttachments: "Bill Files"
 };
 
 /**
@@ -246,7 +248,9 @@ const ENTITY_PATHS: Record<string, (id: string) => string> = {
   salesOrder: path.to.salesOrder,
   invoice: path.to.salesInvoice,
   charge: path.to.charge,
-  reimbursement: path.to.reimbursement
+  reimbursement: path.to.reimbursement,
+  invoiceAttachments: path.to.salesInvoice,
+  billAttachments: path.to.purchaseInvoice
 };
 
 export function getEntityLabel(entityType: string): string {
