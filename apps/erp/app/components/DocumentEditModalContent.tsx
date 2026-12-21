@@ -34,13 +34,16 @@ import {
   changedNotes,
   changedPartNumberDisplay,
   DocumentTemplateProvider,
-  useDocumentTemplate,
+  type PreviewEntity,
+  useEditorSave,
   useEditorStore,
-  useIsDirty,
-  useLoadPrintedValues
+  useIsDirty
 } from "./DocumentTemplateEditor/context";
 
 const logger = getLogger("erp", "document-edit-modal");
+
+// One record's document previews only that record.
+const NO_PREVIEW_ENTITIES: PreviewEntity[] = [];
 
 type DocumentEditor = NonNullable<
   Awaited<ReturnType<typeof documentEditLoader>>["data"]["data"]
@@ -112,6 +115,10 @@ export default function DocumentEditModal({
             key={`${documentType}:${documentId}`}
             documentType={templateType}
             actionPath={actionPath}
+            valuesPath={path.to.api.documentEditValues(
+              documentType,
+              documentId
+            )}
             initialBlocks={printed.blocks}
             initialTheme={editor.template.theme}
             initialSettings={printed.settings as DocumentSettings}
@@ -119,7 +126,7 @@ export default function DocumentEditModal({
             initialFooterSectionId={editor.template.footerSectionId ?? null}
             sections={editor.sections}
             customFields={editor.customFields}
-            previewEntities={[]}
+            previewEntities={NO_PREVIEW_ENTITIES}
             termsSeed={
               (editor.termsSeed ?? undefined) as JSONContent | undefined
             }
@@ -150,9 +157,6 @@ export default function DocumentEditModal({
               if (!stillEditing) close();
             }}
           >
-            <DocumentValuesLoader
-              path={path.to.api.documentEditValues(documentType, documentId)}
-            />
             <DocumentEditBar
               onCancel={close}
               previewPath={path.to.api.documentEditPreview(
@@ -168,12 +172,6 @@ export default function DocumentEditModal({
       </ModalContent>
     </Modal>
   );
-}
-
-/** Reads the record's own values, for the pencils and the preview's clicks. */
-function DocumentValuesLoader({ path: valuesPath }: { path: string }) {
-  useLoadPrintedValues(valuesPath);
-  return null;
 }
 
 /**
@@ -220,8 +218,9 @@ function DocumentEditBar({
   previewPath: string;
 }) {
   const { t } = useLingui();
-  const { save, refuseDraft, isSaving, blocks, settings } =
-    useDocumentTemplate();
+  const blocks = useEditorStore((s) => s.blocks);
+  const settings = useEditorStore((s) => s.settings);
+  const { save, refuseDraft, isSaving } = useEditorSave();
   const isDirty = useIsDirty();
   const document = useEditorStore((s) => s.document);
   const notes = useEditorStore(changedNotes);

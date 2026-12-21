@@ -7,6 +7,7 @@ What each accounting provider accepts and answers, as the sync code relies on it
 - `Idempotency-Key` is forgotten after six minutes, sooner than a Retry. A document an earlier attempt may have created is first looked up by the reference Carbon writes (`recoverInvoice`, `recoverPayment`).
 - A payment's `Account` must be a BANK-type account; a mapped code that is not one parks a Warning (`providers/xero/entities/payment.ts`).
 - `Reference` is dropped on an ACCPAY invoice, so a reimbursement's create recovery keys on `InvoiceNumber` (`providers/xero/entities/reimbursement.ts`).
+- Files: at most 10 per invoice or bill, each under 10 MB; an oversized upload can drop the connection, so size is checked first. A file already on the document by name is not sent again, and there is no delete (`providers/xero/entities/attachments.ts`).
 
 ## Rillet
 

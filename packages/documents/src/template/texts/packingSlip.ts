@@ -7,83 +7,83 @@ import type { DocumentTextCatalog } from "./types";
 
 export const packingSlipTexts = {
   document: [
-    { key: "title", kind: "heading", default: "Packing Slip" },
-    { key: "documentNumber", kind: "field", default: "{shipment.number}" },
+    { key: "title", role: "heading", default: "Packing Slip" },
+    { key: "documentNumber", role: "field", default: "{shipment.number}" },
     // The title of a rental shipment's slip.
-    { key: "rentalTitle", kind: "heading", default: "Delivery Ticket" },
+    { key: "rentalTitle", role: "heading", default: "Delivery Ticket" },
     // The title of a contract delivery's slip.
     {
       key: "receivingReportTitle",
-      kind: "heading",
+      role: "heading",
       default: "Receiving Report"
     },
     ...FOOTER_TEXTS
   ],
   parties: [
-    { key: "shipTo", kind: "heading", default: "Ship To" },
+    { key: "shipTo", role: "heading", default: "Ship To" },
     ...addressTexts("customer"),
-    { key: "shipmentDetails", kind: "heading", default: "Shipment Details" },
-    { key: "date", kind: "field", default: "Date: {shipment.date}" },
+    { key: "shipmentDetails", role: "heading", default: "Shipment Details" },
+    { key: "date", role: "field", default: "Date: {shipment.date}" },
     {
       key: "sourceDocument",
-      kind: "field",
+      role: "field",
       default: "{shipment.sourceDocument}: {shipment.sourceDocumentId}"
     },
     {
       key: "customerPoNumber",
-      kind: "field",
+      role: "field",
       default: "Customer PO #: {shipment.customerReference}"
     },
     // The same reference on a Receiving Report.
     {
       key: "contractNumber",
-      kind: "field",
+      role: "field",
       default: "Contract No.: {shipment.customerReference}"
     },
     {
       key: "tracking",
-      kind: "field",
+      role: "field",
       default: "Tracking: {shipment.trackingNumber}"
     }
   ],
   details: [
-    { key: "shipping", kind: "heading", default: "Shipping" },
-    { key: "method", kind: "field", default: "Method: {shipment.method}" },
-    { key: "payment", kind: "heading", default: "Payment" },
-    { key: "terms", kind: "field", default: "Terms: {shipment.paymentTerm}" }
+    { key: "shipping", role: "heading", default: "Shipping" },
+    { key: "method", role: "field", default: "Method: {shipment.method}" },
+    { key: "payment", role: "heading", default: "Payment" },
+    { key: "terms", role: "field", default: "Terms: {shipment.paymentTerm}" }
   ],
   lineItems: [
-    { key: "description", kind: "text", default: "Description" },
+    { key: "description", role: "text", default: "Description" },
     cell("itemCell", "{line.item}", "description", "line"),
     cell("descriptionCell", "{line.description}", "description", "line"),
-    { key: "qty", kind: "column", default: "Qty" },
+    { key: "qty", role: "column", default: "Qty" },
     cell(
       "qtyCell",
       "{line.shippedQuantity} / {line.orderQuantity} {line.unit}",
       "qty",
       "line"
     ),
-    { key: "serialBatch", kind: "column", default: "Serial/Batch" },
+    { key: "serialBatch", role: "column", default: "Serial/Batch" },
     cell("serialBatchCell", "{line.serialBatch}", "serialBatch", "line"),
     // A rental shipment lists its units in a table of its own.
     {
       key: "rentalDescription",
-      kind: "text",
+      role: "text",
       default: "Description",
       section: "rental"
     },
     cell("rentalNameCell", "{unit.name}", "rentalDescription", "unit"),
     cell("rentalAssetCell", "{unit.assetId}", "rentalDescription", "unit"),
-    { key: "rentalQty", kind: "column", default: "Qty", section: "rental" },
+    { key: "rentalQty", role: "column", default: "Qty", section: "rental" },
     cell("rentalQtyCell", "{unit.quantity}", "rentalQty", "unit"),
-    { key: "serial", kind: "column", default: "Serial" },
+    { key: "serial", role: "column", default: "Serial" },
     cell("serialCell", "{unit.serial}", "serial", "unit")
   ],
-  notes: [{ key: "notes", kind: "heading", default: "Notes" }],
+  notes: [{ key: "notes", role: "heading", default: "Notes" }],
   terms: [
     {
       key: "standardTermsAndConditions",
-      kind: "heading",
+      role: "heading",
       default: "Standard Terms & Conditions"
     }
   ]

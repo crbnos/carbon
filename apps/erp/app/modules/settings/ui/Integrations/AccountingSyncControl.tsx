@@ -134,55 +134,44 @@ export function AccountingSyncControl({
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            {checked ? (
-              <Trans>
-                Records and posted journals are being sent to and received from
-                this provider.
-              </Trans>
-            ) : isBlocked ? (
+            <Trans>
+              Sends records and posted journals to this provider and brings its
+              changes back.
+            </Trans>
+            {isBlocked && organizationChange && (
               <>
-                <Trans>Nothing is synced until you turn sync on.</Trans>
-                {organizationChange && (
-                  <>
-                    {" "}
-                    <Trans>
-                      Connected to another company than the one Carbon's links
-                      belong to.
-                    </Trans>
-                  </>
-                )}
-                {currencyMismatch && (
-                  <CurrencyMismatchText
-                    ledgerCurrency={currencyMismatch.ledgerCurrency}
-                    companyCurrency={currencyMismatch.companyCurrency}
-                  />
-                )}
-                {unmappedRequiredCount > 0 && (
-                  <>
-                    {" "}
-                    <Plural
-                      value={unmappedRequiredCount}
-                      one="Map the # remaining required account first."
-                      other="Map the # remaining required accounts first."
-                    />
-                  </>
-                )}
-                {unmappedTaxCodeCount > 0 && (
-                  <>
-                    {" "}
-                    <Plural
-                      value={unmappedTaxCodeCount}
-                      one="Map the # remaining tax code first."
-                      other="Map the # remaining tax codes first."
-                    />
-                  </>
-                )}
+                {" "}
+                <Trans>
+                  Connected to another company than the one Carbon's links
+                  belong to.
+                </Trans>
               </>
-            ) : (
-              <Trans>
-                Nothing is synced until you turn sync on. Every required account
-                is mapped.
-              </Trans>
+            )}
+            {isBlocked && currencyMismatch && (
+              <CurrencyMismatchText
+                ledgerCurrency={currencyMismatch.ledgerCurrency}
+                companyCurrency={currencyMismatch.companyCurrency}
+              />
+            )}
+            {isBlocked && unmappedRequiredCount > 0 && (
+              <>
+                {" "}
+                <Plural
+                  value={unmappedRequiredCount}
+                  one="Map the # remaining required account first."
+                  other="Map the # remaining required accounts first."
+                />
+              </>
+            )}
+            {isBlocked && unmappedTaxCodeCount > 0 && (
+              <>
+                {" "}
+                <Plural
+                  value={unmappedTaxCodeCount}
+                  one="Map the # remaining tax code first."
+                  other="Map the # remaining tax codes first."
+                />
+              </>
             )}
           </p>
           {isBlocked && organizationChange && (

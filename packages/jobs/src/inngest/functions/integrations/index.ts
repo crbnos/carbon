@@ -2,6 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+export { accountingAttachmentBackfillFunction } from "./accounting-attachment-backfill";
 export { accountingConsolidationFunction } from "./accounting-consolidation";
 export { accountingHistorySyncFunction } from "./accounting-history-sync";
 export { accountingJournalBackfillFunction } from "./accounting-journal-backfill";
@@ -11,7 +12,10 @@ export { accountingPullSweepFunction } from "./accounting-pull-sweep";
 export { accountingReconciliationFunction } from "./accounting-reconciliation";
 export { jiraSyncFunction, syncIssueFromJiraSchema } from "./jira";
 export { linearSyncFunction, syncIssueFromLinearSchema } from "./linear";
+export { mountNcSweepFunction } from "./mount-nc-sweep";
+export { mountNcSyncFunction } from "./mount-nc-sync";
 export { mountPublishFunction } from "./mount-publish";
+export { mountPublishChangedFunction } from "./mount-publish-changed";
 export { mountSweepFunction } from "./mount-sweep";
 export { oeeSweepFunction } from "./oee-sweep";
 export { oeeDeviceSyncFunction, oeeSyncFunction } from "./oee-sync";

@@ -41,6 +41,7 @@ import {
   journalReference
 } from "@carbon/database";
 import type { PageGate } from "@carbon/database/access";
+import { isBeforeCutover } from "@carbon/database/accounting-cutover-dates";
 import type {
   KyselyDatabase as DB,
   Kysely,
@@ -160,11 +161,12 @@ import {
 } from "@carbon/files";
 import { parseCsvLines } from "@carbon/files/csv";
 import { trigger } from "@carbon/jobs";
+import { quantityStepOrderRefusal } from "@carbon/lib/production/operation-status";
 import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { defaultAutoPrint } from "@carbon/printing";
 import { getCachedPrinterConfig } from "@carbon/printing/printing.server";
-import { credit, debit } from "@carbon/utils/accounting";
+import { credit, debit, postingYearRefusal } from "@carbon/utils/accounting";
 import { indexByMapped, pluckUnique } from "@carbon/utils/arrays";
 import { buildBatchMergeRecords } from "@carbon/utils/batch-merge";
 import { splitPickAcrossMembers } from "@carbon/utils/batch-pick-split";
@@ -262,6 +264,7 @@ import {
   calculateCOGS,
   chunked,
   clearShipmentTags,
+  confirmInvoicePostingPeriod,
   createAdjustmentJournal,
   documentJournalLines,
   type ExpiredEntityPolicy,
@@ -290,6 +293,7 @@ import {
   lockPostable,
   lockUntrackedDraws,
   planUntrackedDraw,
+  refuseClosedPostingPeriod,
   refuseVoidBeforeCutover,
   resolveAccountingPeriod,
   resolveInventoryAccount,
@@ -21725,12 +21729,65 @@ async function adjustmentItemCosts(
 export const postShipmentInput = z.object({
   type: z.enum(["post", "void"]),
   shipmentId: z.string(),
-  /** The delivery date of a rental shipment. Other sources ignore it. */
+  /**
+   * The day a sales order shipment left, or a rental or contract delivery
+   * arrived. Other sources ignore it and post today.
+   */
   postingDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
 });
+
+export const SHIPMENT_DATE_AFTER_TODAY_ERROR =
+  "The shipment date cannot be after today.";
+
+export const SHIPMENT_DATE_FIXED_ASSET_ERROR =
+  "A shipment that sells a fixed asset posts today.";
+
+/**
+ * The past day a sales order shipment left, or null when it posts today. It
+ * needs no permission beyond posting the shipment: it records when the goods
+ * left, and a locked or closed period keeps it out of finished books.
+ *
+ * @throws ValidationRefusal for a malformed or future day, a year before
+ *   1900, one before the cutover, or one in a locked or closed period.
+ */
+async function pastShipmentDate(
+  db: Kysely<KyselyDatabase>,
+  args: {
+    companyId: string;
+    requested: string | undefined;
+    today: string;
+    cutoverDate: string | null;
+  }
+): Promise<string | null> {
+  const { requested, today, cutoverDate } = args;
+  if (!requested || requested === today) return null;
+  let date: CalendarDate;
+  try {
+    date = parseDate(requested);
+  } catch {
+    throw new ValidationRefusal({
+      message: "Use a shipment date in YYYY-MM-DD form."
+    });
+  }
+  if (date.compare(parseDate(today)) > 0) {
+    throw new ValidationRefusal({ message: SHIPMENT_DATE_AFTER_TODAY_ERROR });
+  }
+  const shippedOn = date.toString();
+  const yearRefusal = postingYearRefusal(shippedOn);
+  if (yearRefusal) throw new ValidationRefusal({ message: yearRefusal });
+  if (isBeforeCutover(shippedOn, cutoverDate)) {
+    throw new ValidationRefusal({
+      message: `The shipment date cannot be before the accounting cutover (${cutoverDate}).`
+    });
+  }
+  if (cutoverDate) {
+    await refuseClosedPostingPeriod(db, args.companyId, shippedOn);
+  }
+  return shippedOn;
+}
 
 export const postShipmentPermission = {
   "inventory.shipments": "Edit"
@@ -22057,7 +22114,7 @@ export async function postShipment(
             // company's accounting cutover, Posted after it. Read here to
             // decide whether to resolve a period, and again inside the
             // transaction.
-            const { postingStatus, accountDefaults, dimensions } =
+            const { postingStatus, cutoverDate, accountDefaults, dimensions } =
               await readPostingContext(db, companyId, [
                 "Customer",
                 "CustomerType",
@@ -22070,6 +22127,13 @@ export async function postShipment(
             const dimensionMap = new Map<string, string>(
               dimensions.map((dim) => [dim.entityType, dim.id])
             );
+            const pastDate = await pastShipmentDate(db, {
+              companyId,
+              requested: postingDate,
+              today,
+              cutoverDate
+            });
+            const shippedOn = pastDate ?? today;
 
             const itemLedgerInserts: ItemLedgerInsert[] = [];
 
@@ -22266,7 +22330,7 @@ export async function postShipment(
 
               if (itemTrackingType === "Inventory") {
                 itemLedgerInserts.push({
-                  postingDate: today,
+                  postingDate: shippedOn,
                   itemId: shipmentLine.itemId,
                   quantity: round(-shippedQuantity),
                   locationId: shipmentLine.locationId ?? locationId,
@@ -22288,7 +22352,7 @@ export async function postShipment(
                     )?.["Shipment Line"] === shipmentLine.id
                 )?.id;
                 itemLedgerInserts.push({
-                  postingDate: today,
+                  postingDate: shippedOn,
                   itemId: shipmentLine.itemId,
                   quantity: round(-shippedQuantity),
                   locationId: shipmentLine.locationId ?? locationId,
@@ -22317,7 +22381,7 @@ export async function postShipment(
 
                 lineTracking?.forEach((tracking) => {
                   itemLedgerInserts.push({
-                    postingDate: today,
+                    postingDate: shippedOn,
                     itemId: shipmentLine.itemId,
                     quantity: -1,
                     locationId: shipmentLine.locationId ?? locationId,
@@ -22417,7 +22481,7 @@ export async function postShipment(
                 };
 
                 if (sentComplete && !salesOrderLine.sentDate) {
-                  updates[salesOrderLine.id]!.sentDate = today;
+                  updates[salesOrderLine.id]!.sentDate = shippedOn;
                 }
 
                 return updates;
@@ -22448,6 +22512,13 @@ export async function postShipment(
                 sol.saleQuantity > 0 &&
                 shippedFaSoLineIds.has(sol.id)
             );
+            // The asset's disposal and its depreciation stop on the day the
+            // sale posts, so a past date would end its depreciation early.
+            if (pastDate && faSalesOrderLines.length > 0) {
+              throw new ValidationRefusal({
+                message: SHIPMENT_DATE_FIXED_ASSET_ERROR
+              });
+            }
 
             for (const faSoLine of faSalesOrderLines) {
               const assetRecord = await single<
@@ -22635,9 +22706,10 @@ export async function postShipment(
             // (ClientRead) while the REST hop runs, and any hang there leaves
             // an orphan that exhausts the pool (size 1) for every subsequent
             // post-shipment invocation. A Provisional journal has no
-            // accounting period.
+            // accounting period. A past date's period is resolved in the
+            // transaction instead, holding it open until commit.
             const accountingPeriodId =
-              postingStatus === "Posted"
+              postingStatus === "Posted" && !pastDate
                 ? await getCurrentAccountingPeriod(companyId, db, today)
                 : null;
 
@@ -22647,6 +22719,10 @@ export async function postShipment(
             await db.transaction().execute(async (trx) => {
               await lockPostable(trx, "shipment", shipmentId, companyId);
               await assertPostingStatusUnchanged(trx, companyId, postingStatus);
+              const periodId =
+                postingStatus === "Posted" && pastDate
+                  ? await confirmInvoicePostingPeriod(trx, companyId, pastDate)
+                  : accountingPeriodId;
               await lockOrderLinesAsRead(
                 trx,
                 "salesOrderLine",
@@ -22713,7 +22789,7 @@ export async function postShipment(
                 .updateTable("shipment")
                 .set({
                   status: "Posted",
-                  postingDate: today,
+                  postingDate: shippedOn,
                   postedBy: userId
                 })
                 .where("id", "=", shipmentId)
@@ -22802,7 +22878,7 @@ export async function postShipment(
                     itemLedgerItemId: shipmentLine?.itemId ?? null,
                     companyId: splitInfo.companyId,
                     userId,
-                    postingDate: today,
+                    postingDate: shippedOn,
                     childStatus: "Consumed"
                   });
 
@@ -22948,7 +23024,7 @@ export async function postShipment(
                 customerLocationId: salesOrderDelivery.data.dropShipment
                   ? salesOrderDelivery.data.customerLocationId
                   : salesOrder.data.customerLocationId,
-                shippedDate: today
+                shippedDate: shippedOn
               });
 
               if (Object.keys(jobUpdates).length > 0) {
@@ -23002,7 +23078,7 @@ export async function postShipment(
                     remainingQuantity: 0,
                     projectId: null,
                     companyId,
-                    postingDate: today
+                    postingDate: shippedOn
                   })
                   .execute();
               }
@@ -23021,8 +23097,8 @@ export async function postShipment(
               if (journal.lines.length > 0) {
                 await insertShipmentJournal(trx, {
                   journal,
-                  accountingPeriodId,
-                  postingDate: today,
+                  accountingPeriodId: periodId,
+                  postingDate: shippedOn,
                   postingStatus,
                   dimensionIdByEntity: dimensionMap,
                   companyId,
@@ -33908,6 +33984,73 @@ export async function dryRunJobOperationIssues(
 }
 
 /**
+ * Issue the batch an operator took off the shelf to replace a scrapped one:
+ * the same item, Available, with enough at the job's location. It is consumed
+ * into the unit the scrapped batch went into, from the bin its ledger names,
+ * so the reopened requirement is filled again with a known lot and bin.
+ */
+async function issueShelfReplacement(
+  trx: Transaction<KyselyDatabase>,
+  args: {
+    db: Kysely<KyselyDatabase>;
+    companyId: string;
+    userId: string;
+    materialId: string;
+    entity: ScrappableEntity;
+    replacementId: string;
+    quantity: number;
+    locationId: string;
+    companyToday: CalendarDate;
+    postingStatus: AutomaticJournalStatus;
+    accountDefaults: ConsumeAccountDefaults;
+    dimensionMap: Map<string, string>;
+  }
+) {
+  const { companyId, entity, replacementId, quantity, locationId, ...rest } =
+    args;
+  const taken = await trx
+    .selectFrom("trackedEntity as e")
+    .leftJoin("itemLedger as l", (join) =>
+      join
+        .onRef("l.trackedEntityId", "=", "e.id")
+        .on("l.companyId", "=", companyId)
+        .on("l.locationId", "=", locationId)
+    )
+    .where("e.id", "=", replacementId)
+    .where("e.companyId", "=", companyId)
+    .groupBy("e.id")
+    .select((eb) => [
+      "e.readableId",
+      "e.status",
+      eb.fn.coalesce("e.itemId", "e.sourceDocumentId").as("itemId"),
+      eb.fn
+        .coalesce(eb.fn.sum<string>("l.quantity"), sql<string>`0`)
+        .as("onHand")
+    ])
+    .executeTakeFirst();
+  const name = taken?.readableId ?? "That batch";
+  if (!taken || taken.itemId !== entity.itemId) {
+    throw new ValidationRefusal({
+      message: `${name} is not a ${entity.itemReadableId} batch`
+    });
+  }
+  if (taken.status !== "Available") {
+    throw new ValidationRefusal({ message: `${name} is not available` });
+  }
+  if (round(Number(taken.onHand)) < round(quantity)) {
+    throw new ValidationRefusal({
+      message: `${name} holds ${round(Number(taken.onHand))} here`
+    });
+  }
+  await consumeTrackedEntitiesIntoOperation(trx, {
+    ...rest,
+    companyId,
+    parentTrackedEntityId: entity.parentEntityId!,
+    children: [{ trackedEntityId: replacementId, quantity }]
+  });
+}
+
+/**
  * Scrap a serial or batch that was consumed at an operation: split off the
  * scrapped quantity of a batch, mark it Scrapped under a Scrap activity (its
  * genealogy keeps where it was used), relieve its cost from WIP, and reopen
@@ -35584,6 +35727,13 @@ export async function issueMaterial(
             message: `The job is already ${job.status.toLowerCase()}. Reload the operation.`
           });
         }
+        // The completion's quantity can finish the operation: step order
+        // under Block refuses it as it refuses Done.
+        const outOfOrder = await quantityStepOrderRefusal(trx, {
+          companyId,
+          jobOperationIds: [row.jobOperationId]
+        });
+        if (outOfOrder) throw new RuleRefusal({ message: outOfOrder });
         return job;
       };
 
@@ -36889,19 +37039,18 @@ export async function issueMaterial(
         itemId: string,
         trackedEntityId: string | null
       ) => `${materialId}:${itemId}:${trackedEntityId ?? ""}`;
-      // The shelf holds a tracked part's serials or batches, so the water
-      // spider brings one and the station scans it in. An untracked part
-      // comes off the shelf only when its item says the operator may get it.
-      const refuseShelf = (part: {
-        readableId: string;
-        isTracked: boolean;
-        operatorPicksScrapReplacement: boolean;
-      }) => {
-        if (replacement !== "Shelf" || shelfReplacementAllowed(part)) return;
+      // A part comes off the shelf only when its item says the operator may
+      // get it, and only if untracked or a batch used on the unit: the water
+      // spider brings a serial, or a part of a kit, to be scanned in.
+      const refuseShelf = (
+        readableId: string,
+        unit: Parameters<typeof shelfReplacementAllowed>[0]
+      ) => {
+        if (replacement !== "Shelf" || shelfReplacementAllowed(unit)) return;
         throw new ValidationRefusal({
-          message: part.isTracked
-            ? "Ask the water spider for a tracked part: its serial or batch is scanned in at the station"
-            : `${part.readableId} is not set to come off the shelf: ask the water spider`
+          message: !unit.operatorPicksScrapReplacement
+            ? `${readableId} is not set to come off the shelf: ask the water spider`
+            : "Ask the water spider for a serial or a part of a kit: it is scanned in at the station"
         });
       };
       const lines = validatedPayload.lines.map((line) => {
@@ -36930,16 +37079,31 @@ export async function issueMaterial(
               message: `${entity.readableId} holds ${entity.quantity}`
             });
           }
-          refuseShelf({
-            readableId: entity.itemReadableId,
-            isTracked: true,
-            operatorPicksScrapReplacement: entity.operatorPicksScrapReplacement
-          });
+          refuseShelf(entity.itemReadableId, entity);
+          // The batch taken off the shelf is named, so its bin is known.
+          const replacementId = line.replacementTrackedEntityId ?? null;
+          if ((replacement === "Shelf") !== (replacementId !== null)) {
+            throw new ValidationRefusal({
+              message:
+                replacement === "Shelf"
+                  ? `Scan the ${entity.itemReadableId} batch you took off the shelf`
+                  : "Only a batch taken off the shelf is named as the replacement"
+            });
+          }
+          if (
+            replacementId === entity.trackedEntityId ||
+            !entity.parentEntityId
+          ) {
+            throw new ValidationRefusal({
+              message: `Scan another ${entity.itemReadableId} batch from the shelf`
+            });
+          }
           return {
             materialId: line.materialId,
             itemId: entity.itemId,
             quantity,
-            entity
+            entity,
+            replacementId
           };
         }
         const part = material?.parts.find((p) => p.itemId === line.itemId);
@@ -36948,12 +37112,13 @@ export async function issueMaterial(
             message: "This part cannot be scrapped at this operation"
           });
         }
-        refuseShelf(part);
+        refuseShelf(part.readableId, part);
         return {
           materialId: line.materialId,
           itemId: line.itemId,
           quantity,
-          entity: null
+          entity: null,
+          replacementId: null
         };
       });
       const keys = lines.map((l) =>
@@ -36977,6 +37142,15 @@ export async function issueMaterial(
         });
       }
       const itemIds = [...new Set(lines.map((line) => line.itemId))];
+      // Batches taken off the shelf are issued as the Issue dialog does.
+      const consumeContext = lines.some((line) => line.replacementId)
+        ? await Promise.all([
+            getCompanyTimeZone(db, companyId).then((zone) =>
+              datetime.today(zone)
+            ),
+            loadConsumeAccountingContext(db, companyId)
+          ])
+        : null;
 
       await db.transaction().execute(async (trx) => {
         await assertPostingStatusUnchanged(
@@ -37154,6 +37328,21 @@ export async function issueMaterial(
               operation,
               accounting: wipAccounting
             });
+            if (line.replacementId && consumeContext) {
+              await issueShelfReplacement(trx, {
+                db,
+                companyId,
+                userId,
+                materialId: line.materialId,
+                entity: line.entity,
+                replacementId: line.replacementId,
+                quantity,
+                locationId: operation.locationId,
+                companyToday: consumeContext[0],
+                postingStatus: scrapAccounting.postingStatus,
+                ...consumeContext[1]
+              });
+            }
           } else {
             // A water spider's replacement is issued when its request
             // resolves, so a bad part that was already consumed is relieved

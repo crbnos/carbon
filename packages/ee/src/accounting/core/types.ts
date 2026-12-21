@@ -432,7 +432,11 @@ export type AccountingEntityType =
    * the provider has none. Distinct from `employee`, which is declared above
    * for a (still unimplemented) payroll-employee master sync.
    */
-  | "reimbursement";
+  | "reimbursement"
+  /** A sales invoice's PDF on the provider's invoice, keyed by the invoice id. */
+  | "invoiceAttachments"
+  /** The files of a purchase invoice sent to the provider's bill, keyed by its id. */
+  | "billAttachments";
 
 export interface EntityConfig {
   /** Is this entity sync active? */
