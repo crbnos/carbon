@@ -18,6 +18,7 @@ Applies when you add or change a table, column, view or trigger. The steps are i
 - Index `companyId` and every foreign key, `createdBy` included.
 - Add company-scoped uniqueness as a named constraint with `ALTER TABLE … ADD CONSTRAINT … UNIQUE ("companyId", …)`, not inline.
 - Use `TEXT` for ids, names and strings; bare `NUMERIC` for amounts and fractional quantities; `INTEGER` for whole counts; `TIMESTAMP WITH TIME ZONE` for instants; `DATE` for calendar dates; `BOOLEAN NOT NULL DEFAULT …` for flags; `JSONB` for custom fields and structured config; `TEXT[]` for tags and id arrays. `customFields JSONB` and `tags TEXT[]` are the optional extension columns.
+- When adding a `customFields` column, attach the `apply_custom_field_patch` trigger as in `packages/database/supabase/migrations/20261221115600_patch-form-custom-fields.sql`. It consumes the form marker and preserves omitted fields.
 - Add the table's row-level security rule to `packages/database/src/authz/manifest.ts`. For a table without `companyId`, reach the company through the parent (`viaParent`). See `authz-manifest.md`.
 - Gate writes on the write permission, not on visibility.
 - Add a trigger only for real derived state (a status recomputation, a search index, the event dispatch), in its own migration. Use the event system for async side effects (`event-system.md`).

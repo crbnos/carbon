@@ -53,18 +53,23 @@ export const getFormDataArray = (
   return out;
 };
 
+/**
+ * Only form saves and operations that promise a partial update opt in.
+ * apply_custom_field_patch consumes the marker before the row is stored.
+ */
+export function customFieldPatch<T extends Json>(fields: Record<string, T>) {
+  return { ...fields, "$carbon:customFields": "patch-v1" };
+}
+
+/** Collect only the custom fields submitted by this form. */
 export const setCustomFields = (
   formData: FormData
 ): Record<string, string | number | boolean> => {
-  let result: Record<string, string | number | boolean> = {};
-  for (let [key, value] of formData.entries()) {
-    if (
-      (key.startsWith("custom-") && typeof value === "string") ||
-      typeof value === "number" ||
-      typeof value === "boolean"
-    ) {
-      result[key.replace("custom-", "")] = value;
+  const result: Record<string, string> = {};
+  for (const [key, value] of formData) {
+    if (key.startsWith("custom-") && typeof value === "string") {
+      result[key.slice("custom-".length)] = value;
     }
   }
-  return result;
+  return customFieldPatch(result);
 };

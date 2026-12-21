@@ -108,6 +108,7 @@ import {
   salesRfqToQuotePermission
 } from "~/modules/shared/shared.utils";
 import { getUserDefaults } from "~/modules/users/users.service";
+import { customFieldPatch } from "~/utils/form";
 import { stripSpecialCharacters } from "~/utils/string";
 import { sanitize } from "~/utils/supabase";
 import { inheritableInvoiceAutomations } from "../settings/settings.models";
@@ -4811,10 +4812,7 @@ export const updateContractTerms = defineServiceFn({
       ...(exchangeRate !== undefined ? { exchangeRate } : {}),
       id,
       updatedBy: ctx.auditUserId,
-      customFields: {
-        ...((current.data.customFields ?? {}) as Record<string, unknown>),
-        ...customFields
-      } as NonNullable<Json>
+      customFields: customFieldPatch(customFields ?? {})
     });
     if (update.error) {
       return new RuleRefusal({

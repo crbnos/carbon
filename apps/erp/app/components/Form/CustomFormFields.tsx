@@ -8,11 +8,12 @@ import {
   Input,
   Number,
   Select,
-  useAdditionalValidatorsContext
+  useAdditionalValidatorsContext,
+  useFormStateContext
 } from "@carbon/form";
 import { toSafeHref } from "@carbon/utils/url";
 import { useLingui } from "@lingui/react/macro";
-import { useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo } from "react";
 import { useCustomFieldsSchema } from "~/hooks/useCustomFieldsSchema";
 import { DataType } from "~/modules/shared/types";
 import Customer from "./Customer";
@@ -29,6 +30,7 @@ const CustomFormFields = ({ table, tags = [] }: CustomFormFieldsProps) => {
   const customFormSchema = useCustomFieldsSchema();
   const tableFields = customFormSchema?.[table];
   const additionalValidatorCtx = useAdditionalValidatorsContext();
+  const { isDisabled, isReadOnly } = useFormStateContext();
   // A stable memo key that keeps each tag whole; joining on "," split a tag
   // containing a comma into two.
   const tagsKey = JSON.stringify(tags);
@@ -110,11 +112,20 @@ const CustomFormFields = ({ table, tags = [] }: CustomFormFieldsProps) => {
         switch (field.dataTypeId) {
           case DataType.Boolean:
             return (
-              <Boolean
-                key={field.id}
-                name={getCustomFieldName(field.id)}
-                label={field.name}
-              />
+              <Fragment key={field.id}>
+                {/* An unchecked switch posts nothing. A checked switch posts
+                    "on" after this value, and setCustomFields keeps the last. */}
+                <input
+                  type="hidden"
+                  name={getCustomFieldName(field.id)}
+                  value=""
+                  disabled={isDisabled || isReadOnly}
+                />
+                <Boolean
+                  name={getCustomFieldName(field.id)}
+                  label={field.name}
+                />
+              </Fragment>
             );
           case DataType.Date:
             return (
