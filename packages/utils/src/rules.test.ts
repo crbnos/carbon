@@ -22,9 +22,15 @@ import {
   SURFACE_CONTEXT_AVAILABILITY,
   TRANSACTION_SURFACES
 } from "./rules";
+import { conditionAstSchema } from "./rules-schema";
 
 const ruleOf = (
-  conditions: Array<{ field: string; op: string; value?: unknown }>,
+  conditions: Array<{
+    field: string;
+    op: string;
+    value?: unknown;
+    valueField?: string;
+  }>,
   overrides: Partial<StorageRuleRow> = {}
 ): StorageRuleRow => ({
   id: overrides.id ?? "rule_1",
@@ -300,6 +306,129 @@ describe("required-field pre-check", () => {
     expect(violations).toHaveLength(1);
     expect(violations[0]?.message).toBe("storage type must be set");
     expect(violations[0]?.message).not.toContain("required");
+  });
+});
+
+describe("valueField", () => {
+  const sameTypeRule = ruleOf(
+    [
+      {
+        field: "storageUnit.storageTypeId",
+        op: "eq",
+        valueField: "item.storageTypeId"
+      }
+    ],
+    { id: "rule_same_type", message: "Store in {condition[0].name}." }
+  );
+
+  it("valueField passes an item with no storage type", () => {
+    const rule = compileRule(sameTypeRule);
+    for (const item of [{}, { storageTypeId: null }, { storageTypeId: "" }]) {
+      const ctx: RuleContext = {
+        item,
+        storageUnit: { storageTypeId: undefined }
+      };
+      expect(evaluateRules([rule], ctx, "receipt")).toEqual([]);
+    }
+  });
+
+  // An empty item side leaves the comparison out, so "Match none" cannot turn
+  // it into a refusal of every untyped item.
+  it.each([
+    ["all", "eq"],
+    ["all", "neq"],
+    ["any", "eq"],
+    ["none", "eq"],
+    ["none", "neq"]
+  ] as const)("valueField passes an untyped item under %s %s", (kind, op) => {
+    const rule = compileRule({
+      ...sameTypeRule,
+      conditionAst: {
+        kind,
+        conditions: [
+          {
+            field: "storageUnit.storageTypeId",
+            op,
+            valueField: "item.storageTypeId"
+          }
+        ]
+      }
+    });
+    const ctx: RuleContext = {
+      item: { storageTypeId: null },
+      storageUnit: { storageTypeId: ["st_frozen"] }
+    };
+    expect(evaluateRules([rule], ctx, "receipt")).toEqual([]);
+  });
+
+  it("valueField under Match none still refuses a typed item in a bin of its type", () => {
+    const rule = compileRule({
+      ...sameTypeRule,
+      conditionAst: {
+        kind: "none",
+        conditions: [
+          {
+            field: "storageUnit.storageTypeId",
+            op: "eq",
+            valueField: "item.storageTypeId"
+          }
+        ]
+      }
+    });
+    const ctx: RuleContext = {
+      item: { storageTypeId: "st_frozen" },
+      storageUnit: { storageTypeId: ["st_frozen"] }
+    };
+    expect(evaluateRules([rule], ctx, "receipt")).toHaveLength(1);
+  });
+
+  it("valueField passes a bin whose parent carries the item's type", () => {
+    const rule = compileRule(sameTypeRule);
+    const ctx: RuleContext = {
+      item: { storageTypeId: "st_frozen" },
+      storageUnit: { storageTypeId: ["st_ambient", "st_frozen"] }
+    };
+    expect(evaluateRules([rule], ctx, "receipt")).toEqual([]);
+  });
+
+  it("valueField fails a bin with no types against a typed item", () => {
+    const rule = compileRule(sameTypeRule);
+    const ctx: RuleContext = {
+      item: { storageTypeId: "st_frozen" },
+      storageUnit: { id: "su_1" }
+    };
+    const violations = evaluateRules([rule], ctx, "receipt", {
+      resolveConditionValue: (cond) =>
+        cond.value === "st_frozen" ? "Frozen" : undefined
+    });
+    expect(violations.map((v) => v.message)).toEqual(["Store in Frozen."]);
+  });
+
+  // An empty side is left out, so only the item's side may be the compared one:
+  // the other way round an untyped bin would take every typed item.
+  it.each<[string, string, string, boolean]>([
+    ["storageUnit.storageTypeId", "eq", "item.storageTypeId", true],
+    ["storageUnit.storageTypeId", "neq", "item.storageTypeId", true],
+    ["item.storageTypeId", "eq", "storageUnit.storageTypeId", false],
+    ["storageUnit.storageTypeId", "in", "item.storageTypeId", false],
+    ["storageUnit.locationId", "eq", "item.storageTypeId", false],
+    ["item.type", "eq", "item.storageTypeId", false],
+    ["storageUnit.storageTypeId", "eq", "item.typo", false]
+  ])("the schema takes %s %s %s: %s", (field, op, valueField, valid) => {
+    const parsed = conditionAstSchema.safeParse({
+      kind: "all",
+      conditions: [{ field, op, valueField }]
+    });
+    expect(parsed.success).toBe(valid);
+  });
+
+  it("valueField fails a bin of another type", () => {
+    const rule = compileRule(sameTypeRule);
+    const ctx: RuleContext = {
+      item: { storageTypeId: "st_frozen" },
+      storageUnit: { storageTypeId: ["st_ambient"] }
+    };
+    expect(evaluateRules([rule], ctx, "receipt")).toHaveLength(1);
   });
 });
 

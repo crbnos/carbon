@@ -381,6 +381,7 @@ import {
   inventoryCountGroupId,
   liveShipmentTags,
   planSerialExpiryWrite,
+  receiptLinesMissingDefaultBin,
   type SerialExpiryWrite,
   serialExpiryArgument,
   serialLineShortfalls,
@@ -6554,6 +6555,19 @@ export async function getStorageTypeUsage(
     .limit(5);
 }
 
+/** Counts the items whose storage type this is; deleting the type clears theirs. */
+export async function getStorageTypeItemCount(
+  client: SupabaseClient<Database>,
+  id: string,
+  companyId: string
+) {
+  return client
+    .from("itemStorage")
+    .select("itemId", { count: "exact", head: true })
+    .eq("companyId", companyId)
+    .eq("storageTypeId", id);
+}
+
 /** Deletes a storage type and takes it off every storage unit that has it, in one transaction. */
 export async function deleteStorageTypeWithCascade(
   db: Kysely<KyselyDatabase>,
@@ -8834,6 +8848,79 @@ export async function refuseUnheldInspectedReceiptLines(
 }
 
 /**
+ * Refuses receipt lines with no storage unit whose item has an active default storage
+ * unit at the line's location. Skips Non-Inventory items and lines that
+ * receive nothing. Returns the refusal message, one sentence per item, or null.
+ */
+export async function refuseReceiptLinesWithoutDefaultBin(
+  db: Kysely<KyselyDatabase>,
+  companyId: string,
+  lines: Array<{
+    itemId: string | null;
+    locationId: string | null;
+    storageUnitId: string | null;
+    receivedQuantity: number | string | null;
+  }>
+): Promise<string | null> {
+  const candidates = lines.filter(
+    (line): line is typeof line & { itemId: string; locationId: string } =>
+      !!line.itemId &&
+      !!line.locationId &&
+      !line.storageUnitId &&
+      Number(line.receivedQuantity ?? 0) > 0
+  );
+  if (candidates.length === 0) return null;
+  const itemIds = [...new Set(candidates.map((line) => line.itemId))];
+  const [defaults, items] = await Promise.all([
+    db
+      .selectFrom("pickMethod")
+      .innerJoin("storageUnit", (join) =>
+        join
+          .onRef("storageUnit.id", "=", "pickMethod.defaultStorageUnitId")
+          .onRef("storageUnit.companyId", "=", "pickMethod.companyId")
+          .onRef("storageUnit.locationId", "=", "pickMethod.locationId")
+      )
+      .select(["pickMethod.itemId", "pickMethod.locationId"])
+      .where("pickMethod.companyId", "=", companyId)
+      .where("pickMethod.itemId", "in", itemIds)
+      .where("storageUnit.active", "=", true)
+      .execute(),
+    db
+      .selectFrom("item")
+      .select([
+        "id",
+        "readableId",
+        "readableIdWithRevision",
+        "itemTrackingType"
+      ])
+      .where("companyId", "=", companyId)
+      .where("id", "in", itemIds)
+      .execute()
+  ]);
+  const missing = receiptLinesMissingDefaultBin(candidates, {
+    defaults: new Set(defaults.map((row) => `${row.itemId}:${row.locationId}`)),
+    nonInventory: new Set(
+      items
+        .filter((item) => item.itemTrackingType === "Non-Inventory")
+        .map((item) => item.id)
+    ),
+    readableIds: new Map(
+      items.map((item) => [
+        item.id,
+        item.readableIdWithRevision ?? item.readableId
+      ])
+    )
+  });
+  if (missing.length === 0) return null;
+  return missing
+    .map(
+      (readableId) =>
+        `${readableId} has a default storage unit at this location. Choose a storage unit.`
+    )
+    .join(" ");
+}
+
+/**
  * The lines of a receipt that open an inspection lot when posted: a part with a
  * Receipt inspection plan, unless the order is outside processing or its project
  * consumes it at receipt. `holdsStock` is false for a non-inventory part, which
@@ -10491,6 +10578,7 @@ export async function savePackingSlip(ctx: ServiceContext, shipmentId: string) {
 
     const pdf = await renderPackingSlip({
       client: ctx.asCaller.supabase,
+      role: ctx.actor.type === "user" ? ctx.actor.role : null,
       serviceRole,
       companyId,
       shipmentId
@@ -16843,6 +16931,17 @@ export async function postReceipt(
       throw new NotFoundRefusal({ message: "Receipt not found" });
     const receiptHeader = receipt.data;
     if (receiptLines.error) throw new Error("Failed to fetch receipt lines");
+    if (type === "post") {
+      const missingBin = await refuseReceiptLinesWithoutDefaultBin(
+        db,
+        companyId,
+        receiptLines.data.map((line) => ({
+          ...line,
+          locationId: line.locationId ?? receiptHeader.locationId
+        }))
+      );
+      if (missingBin) throw new ValidationRefusal({ message: missingBin });
+    }
     // Serial units past their line's quantity, as the claim found them: no
     // write below moves them, and the transaction that commits the post
     // releases them. A post that fails leaves them on the draft.
@@ -32745,7 +32844,8 @@ async function assertUnitsNotInProduction(
  * job's remaining quantity (`estimatedQuantity`, else `quantity`, less
  * `quantityIssued`) above zero. The MES `resolveTravelerMaterial` makes the
  * same test before the posting; this one is authoritative. The Issue dialog
- * makes it too: `overIssue` on the refusal lets the dialog ask the operator
+ * makes it too, and passes `issuing`, so an issue past what is still needed
+ * asks as well: `overIssue` on the refusal lets the dialog ask the operator
  * to confirm.
  */
 class OverIssue extends Refusal("OverIssue", "validation")<{
@@ -32757,13 +32857,28 @@ async function assertTravelerRequirementOpen(
   {
     companyId,
     jobMaterial,
-    parentTrackedEntityId
+    parentTrackedEntityId,
+    issuing
   }: {
     companyId: string;
     jobMaterial: Selectable<KyselyDatabase["jobMaterial"]>;
     parentTrackedEntityId: string;
+    /** What the dialog issues now; a traveler scan leaves it out. */
+    issuing?: number;
   }
 ): Promise<void> {
+  const name = jobMaterial.description || "material";
+  const unit = jobMaterial.unitOfMeasureCode
+    ? ` ${jobMaterial.unitOfMeasureCode}`
+    : "";
+  const refuseBeyond = (remaining: number, whose: string) => {
+    if (issuing !== undefined && round(issuing) - remaining > EPSILON) {
+      throw new OverIssue({
+        message: `${whose} needs only ${remaining}${unit} more ${name}`,
+        overIssue: true
+      });
+    }
+  };
   const makeMethod = await trx
     .selectFrom("jobMakeMethod")
     .select("requiresSerialTracking")
@@ -32776,10 +32891,11 @@ async function assertTravelerRequirementOpen(
     const remaining = round(required - (jobMaterial.quantityIssued ?? 0));
     if (remaining <= EPSILON) {
       throw new OverIssue({
-        message: `This job already has all its ${jobMaterial.description || "material"}`,
+        message: `This job already has all its ${name}`,
         overIssue: true
       });
     }
+    refuseBeyond(remaining, "This job");
     return;
   }
 
@@ -32823,10 +32939,11 @@ async function assertTravelerRequirementOpen(
   );
   if (remaining <= EPSILON) {
     throw new OverIssue({
-      message: `This unit already has its ${jobMaterial.description || "material"}`,
+      message: `This unit already has its ${name}`,
       overIssue: true
     });
   }
+  refuseBeyond(remaining, "This unit");
 }
 
 const FLOOR_JOB_STATUSES = new Set(["Ready", "In Progress", "Paused"]);
@@ -33039,6 +33156,7 @@ async function consumeTrackedEntitiesIntoOperation(
     overrideReason,
     travelerScan,
     refuseOverIssue,
+    refuseOvershoot,
     companyId,
     userId,
     companyToday,
@@ -33064,6 +33182,8 @@ async function consumeTrackedEntitiesIntoOperation(
     travelerScan?: boolean;
     /** The Issue dialog, not yet confirmed: the same lock and refusal. */
     refuseOverIssue?: boolean;
+    /** Under the same lock, also refuse an issue past what the job still needs. */
+    refuseOvershoot?: boolean;
     companyId: string;
     userId: string;
     companyToday: CalendarDate;
@@ -33154,7 +33274,7 @@ async function consumeTrackedEntitiesIntoOperation(
       .where("id", "=", materialId)
       .where("companyId", "=", companyId)
       .selectAll();
-    if (travelerScan || refuseOverIssue) {
+    if (travelerScan || refuseOverIssue || refuseOvershoot) {
       jobMaterialQuery = jobMaterialQuery.forUpdate();
     }
     jobMaterial = await jobMaterialQuery.executeTakeFirst();
@@ -33170,8 +33290,30 @@ async function consumeTrackedEntitiesIntoOperation(
       await assertTravelerRequirementOpen(trx, {
         companyId,
         jobMaterial,
-        parentTrackedEntityId
+        parentTrackedEntityId,
+        // `refuseOvershoot` callers refuse the excess themselves, below.
+        issuing:
+          refuseOverIssue && !refuseOvershoot
+            ? roundedChildTotal(children)
+            : undefined
       });
+    }
+    // The caller judged the need before this lock; another issue may have
+    // filled part of it since.
+    if (refuseOvershoot && jobMaterial) {
+      const stillNeeded = round(
+        (jobMaterial.estimatedQuantity ?? jobMaterial.quantity ?? 0) -
+          (jobMaterial.quantityIssued ?? 0)
+      );
+      const name = jobMaterial.description || "material";
+      if (roundedChildTotal(children) - stillNeeded > EPSILON) {
+        throw new ValidationRefusal({
+          message:
+            stillNeeded > EPSILON
+              ? `This job needs only ${stillNeeded} more ${name}`
+              : `This job already has all its ${name}`
+        });
+      }
     }
 
     // Check if any tracked entity has a different sourceDocumentId than the material's itemId
@@ -33348,6 +33490,11 @@ async function consumeTrackedEntitiesIntoOperation(
     })),
     job?.locationId
   );
+  const expiredOverride =
+    expiredPolicy === "BlockWithOverride" &&
+    !!overrideExpired &&
+    !!overrideReason?.trim() &&
+    expiredEntities(trackedEntities, companyToday).length > 0;
   const localLedgers = job?.locationId
     ? itemLedgers.filter((row) => row.locationId === job.locationId)
     : itemLedgers;
@@ -33391,7 +33538,10 @@ async function consumeTrackedEntitiesIntoOperation(
         ...(jobOperationStepId
           ? { "Job Operation Step": jobOperationStepId }
           : {}),
-        ...(unitNumber !== undefined ? { Unit: unitNumber } : {})
+        ...(unitNumber !== undefined ? { Unit: unitNumber } : {}),
+        ...(expiredOverride
+          ? { "Expired Override Reason": overrideReason!.trim() }
+          : {})
       },
       companyId,
       createdBy: userId
@@ -34920,6 +35070,7 @@ async function issuePartToOperation(
     jobOperationStepId,
     adjustmentType,
     refuseOverIssue,
+    refuseShort,
     maxQuantityIssued,
     fromStorageUnitId,
     materialItemId,
@@ -34937,6 +35088,8 @@ async function issuePartToOperation(
     jobOperationStepId?: string;
     adjustmentType: "Set Quantity" | "Positive Adjmt." | "Negative Adjmt.";
     refuseOverIssue?: boolean;
+    /** Refuse a draw the job's nettable stock at the location does not cover. */
+    refuseShort?: boolean;
     maxQuantityIssued?: number;
     fromStorageUnitId?: string;
     /** The part `materialId` must still take, checked under its lock. */
@@ -35008,7 +35161,8 @@ async function issuePartToOperation(
         "itemTrackingType",
         "name",
         "readableIdWithRevision",
-        "type"
+        "type",
+        "unitOfMeasureCode"
       ])
       .executeTakeFirst()
   ]);
@@ -35129,12 +35283,28 @@ async function issuePartToOperation(
             (row.projectId ?? null) === projectId
         )
         .reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
+    const available = bins.map((bin) => ({
+      ...bin,
+      quantity: bin.quantity + planned(bin.storageUnitId, bin.projectId ?? null)
+    }));
+    // Picks and lineside stock have already covered part of the issue. Check
+    // only the balance under the draw lock, against the same bins we draw.
+    if (refuseShort && adjustmentType === "Negative Adjmt.") {
+      const warehouse = round(
+        available.reduce(
+          (sum, bin) => (bin.nettable ? sum + Math.max(0, bin.quantity) : sum),
+          0
+        )
+      );
+      if (round(drawQuantity) - warehouse > EPSILON) {
+        const onHand = round(quantity - drawQuantity + warehouse);
+        throw new ValidationRefusal({
+          message: `Only ${onHand}${item?.unitOfMeasureCode ? ` ${item.unitOfMeasureCode}` : ""} of ${item?.readableIdWithRevision ?? "the item"} is on hand for ${job?.jobId ?? "the job"}.`
+        });
+      }
+    }
     return planStripedUntrackedDraw({
-      bins: bins.map((bin) => ({
-        ...bin,
-        quantity:
-          bin.quantity + planned(bin.storageUnitId, bin.projectId ?? null)
-      })),
+      bins: available,
       stripes,
       preferredStorageUnitId,
       quantity: drawQuantity
@@ -35175,7 +35345,6 @@ async function issuePartToOperation(
     });
     if (problem) throw new ValidationRefusal({ message: problem });
   }
-
   if (materialId) {
     // Locked, so two issues of one material never both write
     // quantityIssued from the same read.
@@ -35347,7 +35516,7 @@ async function issuePartToOperation(
             storageUnitId,
             quantity: remaining,
             plannedRows: itemLedgerInserts,
-            preventNegative: strictSettings.preventNegative,
+            preventNegative: refuseShort || strictSettings.preventNegative,
             jobReadableId: job?.jobId ?? material.jobId
           });
         }
@@ -36705,6 +36874,7 @@ export async function issueMaterial(
         jobOperationStepId,
         adjustmentType,
         refuseOverIssue,
+        refuseShort,
         maxQuantityIssued
       } = validatedPayload;
 
@@ -36732,9 +36902,11 @@ export async function issueMaterial(
           itemId,
           quantity,
           materialId,
+          materialItemId: refuseOverIssue ? itemId : undefined,
           jobOperationStepId,
           adjustmentType,
           refuseOverIssue,
+          refuseShort,
           maxQuantityIssued,
           accountDefaults,
           dimensionMap,
@@ -37970,6 +38142,7 @@ export async function issueMaterial(
         overrideReason,
         travelerScan,
         allowOverIssue,
+        refuseOvershoot,
         companyId,
         userId
       } = validatedPayload;
@@ -38016,6 +38189,7 @@ export async function issueMaterial(
           overrideReason,
           travelerScan,
           refuseOverIssue: !travelerScan && !allowOverIssue,
+          refuseOvershoot,
           companyId,
           userId,
           companyToday,

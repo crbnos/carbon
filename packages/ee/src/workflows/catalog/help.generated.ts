@@ -11,6 +11,7 @@ export const WORKFLOW_FIELD_HELP: Record<string, TermId> = {
   "action.job.create.input.dueDate": "job-due-date",
   "action.job.create.input.itemId": "item",
   "action.job.create.input.salesOrderLineId": "job-sales-order-line",
+  "action.job.issueMaterial.input.itemId": "item",
   "action.job.update.input.assignee": "assignee",
   "action.job.update.input.deadlineType": "job-deadline-type",
   "action.job.update.input.dueDate": "job-due-date",

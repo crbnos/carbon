@@ -35,6 +35,7 @@ cd packages/react && pnpm exec vitest list src/__tests__/useKeyboardWedge.test.t
 - Which unit a write names: `resolveWorkUnit` (`packages/lib/src/production/work-unit-resolve.ts`) on the server, `useWorkUnit` (`hooks/useWorkUnit.ts`) on the screen.
 - One serial unit's records from every operation: `getUnitStepRecords` (`operations.service.ts`), shown by `UnitStepRecordsModal`.
 - Scans: `useKeyboardWedge` (`packages/react/src/hooks/useKeyboardWedge.ts`), then `scanTraveler` (`apps/mes/app/services/traveler.server.ts`), `issueScannedItem` (`apps/mes/app/services/issue.server.ts`), `kanbanCompleteTarget` (`apps/mes/app/utils/kanban.ts`).
+- Issue lots: `getIssueLotsForItem`.
 - Unit holds: `readUnitHolds` (`packages/lib/src/production/unit-hold-read.ts`).
 - The line feed: `getLineFeed` (`apps/mes/app/services/inventory.service.ts`), `buildStationBoard`, `buildLaneBoard` (`apps/mes/app/services/line-feed.ts`).
 
