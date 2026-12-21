@@ -928,7 +928,7 @@ function useProgressByOperation(
           : initial.progress;
       const result = applyProductionEventChange(base, change);
       if (result.resync) {
-        revalidate();
+        void revalidate();
         return;
       }
       latest.current = { seed: initial.progress, progress: result.progress };

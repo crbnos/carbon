@@ -2430,6 +2430,12 @@ msgstr "As tags de um pedido de compra mudam"
 msgid "A purchase order's type changes"
 msgstr "O tipo de um pedido de compra muda"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Um problema de qualidade — um desvio registrado ou defeito com um fluxo de trabalho configurável de tarefas de investigação e ação."
 
@@ -20377,6 +20383,9 @@ msgstr "Alvo de necessidade"
 msgid "Needed {0}"
 msgstr "Necessário {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Necessário até"
 
@@ -21066,6 +21075,9 @@ msgstr "Nenhum {0} ainda"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Nenhum trabalho do {departmentName} está agendado neste local."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Sem {title} ainda"
@@ -25904,6 +25916,9 @@ msgstr "ID do pedido de compra"
 msgid "Purchase Order ID"
 msgstr "ID do pedido de compra"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "Linha de pedido de compra"
 
@@ -25954,6 +25969,9 @@ msgstr "Qtd. de Compra"
 
 msgid "Purchase receipts"
 msgstr "Recebimentos de compra"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Devolução de compra"
@@ -27729,6 +27747,9 @@ msgstr "Substitui o instantâneo revisado pelos dados atuais da Ordem de produç
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Substituir o PDF remove todos os posicionamentos de balão neste documento. As linhas de características e seus valores permanecem; você pode colocar balões novamente no novo desenho."
+
+msgid "Replenish"
+msgstr "Reabastecer"
 
 msgid "Replenishment"
 msgstr "Reabastecimento"
@@ -36924,9 +36945,9 @@ msgstr "Enviado: {0}"
 msgid "Uploading"
 msgstr "Enviando arquivo"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Enviando {0}"
 
@@ -38813,7 +38834,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Ainda não criou nenhum contacto."
 
 msgid "You haven't requested anything yet"
-msgstr "Você ainda não solicitou nada"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Você mantém a unidade em seus livros e a deprecia. O aluguel é receita conforme é ganho."

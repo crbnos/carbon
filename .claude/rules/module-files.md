@@ -47,9 +47,9 @@ Applies when you add or move code in an ERP module, or write a route loader or a
 ## Enforced by a check
 
 - `module-shape`: no `index.ts` or `index.server.ts`, and no `.server` file other than `<module>.server.ts`.
-- `service-fn-file`: `<module>.server.ts` holds only imports, types, plain constants and exported service functions.
+- `carbon/service-fn-file`: `<module>.server.ts` holds only imports, types, plain constants and exported service functions.
 - `no-server-code-in-client`: no value import of a `.service` or `.server` file from components, hooks, `ui/`, models, utils or types.
-- `route-action-shape`: a write goes through a service function, not the route.
+- `carbon/route-action-shape`: a write goes through a service function, not the route.
 - `loader-reads-through-api`: a loader does not call a building block that a service function wraps.
 - `apps/erp/app/modules/shared/shared.posting-permissions.test.ts`: every posting permission names a real page, and none is open to every member without review.
 

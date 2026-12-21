@@ -3857,11 +3857,20 @@ msgstr "सुधार शुरू करें"
 msgid "Start Job"
 msgstr "जॉब शुरू करें"
 
+msgid "Start Labor"
+msgstr "श्रम शुरू करें"
+
+msgid "Start Machine"
+msgstr "मशीन शुरू करें"
+
 msgid "Start maintenance"
 msgstr "रखरखाव शुरू करें"
 
 msgid "Start or pause the operation"
 msgstr "ऑपरेशन को शुरू करें या रोकें"
+
+msgid "Start Setup"
+msgstr "सेटअप शुरू करें"
 
 msgid "Start work"
 msgstr "कार्य शुरू करें"
@@ -4506,9 +4515,9 @@ msgstr "हस्ताक्षर अपलोड किया गया"
 msgid "Uploaded: {0}"
 msgstr "अपलोड किया गया: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "अपलोड किया जा रहा है {0}"
 

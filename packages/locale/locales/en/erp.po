@@ -2430,6 +2430,12 @@ msgstr "A purchase order's tags changes"
 msgid "A purchase order's type changes"
 msgstr "A purchase order's type changes"
 
+msgid "A purchase requisition is ordered"
+msgstr "A purchase requisition is ordered"
+
+msgid "A purchase requisition is received"
+msgstr "A purchase requisition is received"
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 
@@ -20377,6 +20383,9 @@ msgstr "Need-by target"
 msgid "Needed {0}"
 msgstr "Needed {0}"
 
+msgid "Needed by"
+msgstr "Needed by"
+
 msgid "Needed By"
 msgstr "Needed By"
 
@@ -21066,6 +21075,9 @@ msgstr "No {0} yet"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "No {departmentName} work is scheduled at this location."
+
+msgid "No {statusName} requisitions"
+msgstr "No {statusName} requisitions"
 
 msgid "No {title} yet"
 msgstr "No {title} yet"
@@ -25904,6 +25916,9 @@ msgstr "Purchase order ID"
 msgid "Purchase Order ID"
 msgstr "Purchase Order ID"
 
+msgid "Purchase order line"
+msgstr "Purchase order line"
+
 msgid "Purchase Order Line"
 msgstr "Purchase Order Line"
 
@@ -25954,6 +25969,9 @@ msgstr "Purchase Qty"
 
 msgid "Purchase receipts"
 msgstr "Purchase receipts"
+
+msgid "Purchase requisition"
+msgstr "Purchase requisition"
 
 msgid "Purchase Return"
 msgstr "Purchase Return"
@@ -27729,6 +27747,9 @@ msgstr "Replaces the reviewed snapshot with the current data of the Job."
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
+
+msgid "Replenish"
+msgstr "Replenish"
 
 msgid "Replenishment"
 msgstr "Replenishment"
@@ -36924,9 +36945,9 @@ msgstr "Uploaded: {0}"
 msgid "Uploading"
 msgstr "Uploading"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Uploading {0}"
 

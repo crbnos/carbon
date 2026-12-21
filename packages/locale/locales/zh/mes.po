@@ -3857,11 +3857,20 @@ msgstr "开始纠正"
 msgid "Start Job"
 msgstr "开始工单"
 
+msgid "Start Labor"
+msgstr "开始人工"
+
+msgid "Start Machine"
+msgstr "开始机器"
+
 msgid "Start maintenance"
 msgstr "开始维护"
 
 msgid "Start or pause the operation"
 msgstr "开始或暂停工序"
+
+msgid "Start Setup"
+msgstr "开始换型"
 
 msgid "Start work"
 msgstr "开工"
@@ -4506,9 +4515,9 @@ msgstr "已上传的签名"
 msgid "Uploaded: {0}"
 msgstr "已上传：{0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "正在上传 {0}"
 

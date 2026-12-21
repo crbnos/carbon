@@ -2430,6 +2430,12 @@ msgstr "किसी क्रय आदेश के टैग में पर
 msgid "A purchase order's type changes"
 msgstr "किसी क्रय आदेश के प्रकार में परिवर्तन"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "एक गुणवत्ता समस्या — एक लॉग किया गया विचलन अनुमति या दोष जांच और कार्य कार्य की एक कॉन्फ़िगरेबल वर्कफ़्लो के साथ।"
 
@@ -20377,6 +20383,9 @@ msgstr "आवश्यकता-द्वारा लक्ष्य"
 msgid "Needed {0}"
 msgstr "आवश्यक {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "आवश्यक तिथि"
 
@@ -21066,6 +21075,9 @@ msgstr "अभी कोई {0} नहीं"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "इस स्थान पर कोई {departmentName} कार्य निर्धारित नहीं है।"
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "अभी {title} नहीं है"
@@ -25904,6 +25916,9 @@ msgstr "क्रय आदेश ID"
 msgid "Purchase Order ID"
 msgstr "क्रय आदेश ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "क्रय आदेश पंक्ति"
 
@@ -25954,6 +25969,9 @@ msgstr "खरीद मात्रा"
 
 msgid "Purchase receipts"
 msgstr "क्रय प्राप्ति"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "क्रय रिटर्न"
@@ -27729,6 +27747,9 @@ msgstr "समीक्षित स्नैपशॉट को जॉब क�
 
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDF को बदलने से इस दस्तावेज़ पर सभी बैलून प्लेसमेंट हटा दिए जाते हैं। विशेषता पंक्तियां और उनके मान रहते हैं; आप नए चित्र पर फिर से बैलून रख सकते हैं।"
+
+msgid "Replenish"
+msgstr "पुनःपूर्ति करें"
 
 msgid "Replenishment"
 msgstr "पुनःपूर्ति"
@@ -36924,9 +36945,9 @@ msgstr "अपलोड किया गया: {0}"
 msgid "Uploading"
 msgstr "अपलोड हो रहा है"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "अपलोड किया जा रहा है {0}"
 
@@ -38813,7 +38834,7 @@ msgid "You haven't created any contacts yet."
 msgstr "आपने अभी तक कोई संपर्क नहीं बनाया है।"
 
 msgid "You haven't requested anything yet"
-msgstr "आपने अभी तक कोई अनुरोध नहीं किया है"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "आप इकाई को अपनी किताबों में रखते हैं और इसका मूल्यह्रास करते हैं। किराया राजस्व है क्योंकि यह अर्जित किया जाता है।"

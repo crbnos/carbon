@@ -12,7 +12,7 @@ FROM public."inspectionTrackedEntity" link
 JOIN public.inspection lot ON lot.id = link."inspectionId" AND lot."companyId" = link."companyId"
 WHERE lot."sourceDocument" = 'Manual' AND lot.status IN ('Pending', 'In Progress');
 
--- Forked from 20261221142251_partial-job-receipt.sql.
+-- Forked from 20261221180512_partial-job-receipt.sql.
 CREATE OR REPLACE FUNCTION util.job_serial_receipt_capacity(
   p_job_id text, p_company_id text, p_make_method_id text, p_item_id text,
   p_asset_target text, p_blocked_unit_ids text[], p_open_held_unit_ids text[] DEFAULT NULL
@@ -65,7 +65,7 @@ AS $function$
   WHERE j.id = p_job_id AND j."companyId" = p_company_id
 $function$;
 
--- Forked from 20261221142251_partial-job-receipt.sql.
+-- Forked from 20261221180512_partial-job-receipt.sql.
 CREATE OR REPLACE FUNCTION util.job_receipt_preview_state(p_job_id text, p_company_id text)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path TO 'public'
 AS $function$
@@ -120,7 +120,7 @@ AS $function$
   WHERE j.id = p_job_id AND j."companyId" = p_company_id
 $function$;
 
--- Forked from 20261221142309_proportional-job-receipt-cost.sql.
+-- Forked from 20261221180623_proportional-job-receipt-cost.sql.
 CREATE OR REPLACE FUNCTION util.receive_job_output(p_job_id text, p_quantity_complete numeric, p_storage_unit_id text, p_location_id text, p_company_id text, p_user_id text, p_worked_unit_ids text[], p_complete_job boolean DEFAULT true)
  RETURNS void
  LANGUAGE plpgsql
@@ -1843,7 +1843,7 @@ BEGIN
 END;
 $function$;
 
--- Forked from 20261221142251_partial-job-receipt.sql.
+-- Forked from 20261221180512_partial-job-receipt.sql.
 CREATE OR REPLACE FUNCTION public.receive_finished_job_output(
   p_job_id text,
   p_quantity_complete numeric,
