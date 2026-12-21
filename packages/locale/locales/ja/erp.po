@@ -2430,6 +2430,12 @@ msgstr "発注書のタグが変更される"
 msgid "A purchase order's type changes"
 msgstr "発注書の種類が変更される"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "品質上の問題―記録された特別採用または不具合で、調査およびアクションタスクの設定可能なワークフローを備えています。"
 
@@ -20362,6 +20368,9 @@ msgstr "所要日目標"
 msgid "Needed {0}"
 msgstr "{0}が必要"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "必要日"
 
@@ -21051,6 +21060,9 @@ msgstr "まだ{0}がありません"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "この拠点では{departmentName}の作業はスケジュール済みではありません。"
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "{title}はまだありません"
@@ -25880,6 +25892,9 @@ msgstr "発注書ID"
 msgid "Purchase Order ID"
 msgstr "発注書ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "発注書明細"
 
@@ -25930,6 +25945,9 @@ msgstr "購入数量"
 
 msgid "Purchase receipts"
 msgstr "購入入荷"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "購買返品"
@@ -38762,7 +38780,7 @@ msgid "You haven't created any contacts yet."
 msgstr "まだ担当者を作成していません。"
 
 msgid "You haven't requested anything yet"
-msgstr "まだ依頼はありません"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "あなたはユニットを帳簿に記載し、それを減価償却します。レンタル料は発生時に売上高として計上されます。"

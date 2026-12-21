@@ -2430,6 +2430,12 @@ msgstr "Die Tags einer Bestellung ändern sich"
 msgid "A purchase order's type changes"
 msgstr "Der Typ einer Bestellung ändert sich"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Ein Qualitätsproblem – eine dokumentierte Sonderfreigabe oder ein Mangel mit einem konfigurierbaren Workflow aus Untersuchungs- und Maßnahmen-Aufgaben."
 
@@ -20362,6 +20368,9 @@ msgstr "Benötigtdatum"
 msgid "Needed {0}"
 msgstr "Benötigt bis {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Benötigt bis"
 
@@ -21051,6 +21060,9 @@ msgstr "Noch keine {0}"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Es ist keine {departmentName}-Arbeit an diesem Standort geplant."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Noch keine {title}"
@@ -25880,6 +25892,9 @@ msgstr "Bestell-ID"
 msgid "Purchase Order ID"
 msgstr "Bestellnummer"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "Bestellposition"
 
@@ -25930,6 +25945,9 @@ msgstr "Kaufmenge"
 
 msgid "Purchase receipts"
 msgstr "Wareneingänge"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Rückgabe"
@@ -38762,7 +38780,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Du hast noch keine Kontakte erstellt."
 
 msgid "You haven't requested anything yet"
-msgstr "Sie haben noch nichts angefordert"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Die Einheit bleibt in Ihren Büchern und wird abgeschrieben. Miete ist Umsatzerlös, wenn sie verdient wird."

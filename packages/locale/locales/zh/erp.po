@@ -2430,6 +2430,12 @@ msgstr "采购订单的标签已变更"
 msgid "A purchase order's type changes"
 msgstr "采购订单的类型已变更"
 
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
+
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "一个质量问题——一条记录的偏差许可或缺陷，具有可配置的调查和行动任务工作流。"
 
@@ -20362,6 +20368,9 @@ msgstr "需要日期"
 msgid "Needed {0}"
 msgstr "需要{0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "需求日期"
 
@@ -21051,6 +21060,9 @@ msgstr "还没有{0}"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "此地点没有安排{departmentName}工作。"
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "暂无 {title}"
@@ -25880,6 +25892,9 @@ msgstr "采购订单 ID"
 msgid "Purchase Order ID"
 msgstr "采购订单ID"
 
+msgid "Purchase order line"
+msgstr ""
+
 msgid "Purchase Order Line"
 msgstr "采购订单行"
 
@@ -25930,6 +25945,9 @@ msgstr "采购数量"
 
 msgid "Purchase receipts"
 msgstr "采购收货"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "采购退货"
@@ -38763,7 +38781,7 @@ msgid "You haven't created any contacts yet."
 msgstr "你还没有创建任何联系人。"
 
 msgid "You haven't requested anything yet"
-msgstr "您还没有提交任何申请。"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "您将该件保留在账簿中并对其进行折旧。租金作为收入按应计基础确认。"
