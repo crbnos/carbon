@@ -647,8 +647,8 @@ function PickingListLineItem({
             <TooltipContent className="max-w-[240px]">
               {preventsNegativePicking ? (
                 <Trans>
-                  No warehouse stock is on record for this item. It cannot be
-                  picked until the count is corrected.
+                  No stock this line can take is on record, and picks beyond
+                  stock are blocked.
                 </Trans>
               ) : (
                 <Trans>

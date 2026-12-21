@@ -28548,10 +28548,23 @@ function pickableStock(bins: readonly BinStock[]): number {
   );
 }
 
-/** Counts are often wrong, so a pick may take more than `bins` hold and leave
- *  one below zero, unless the company turned on `preventNegativePicking`. Call
- *  it with the line's stripe read under `lockUntrackedDraws`, net of
- *  inspection holds. */
+// Counts are often wrong, so a pick may take more than there is and leave a
+// unit below zero, unless the company turned on `preventNegativePicking`.
+async function picksStopAtStock(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string
+): Promise<boolean> {
+  const settings = await trx
+    .selectFrom("companySettings")
+    .select("preventNegativePicking")
+    .where("id", "=", companyId)
+    .executeTakeFirst();
+  return settings?.preventNegativePicking === true;
+}
+
+/** Refuses a pick beyond `bins`: call it only when `picksStopAtStock`, with
+ *  the line's stripe read under `lockUntrackedDraws`, net of inspection
+ *  holds. */
 async function assertPickWithinStock(
   trx: Transaction<KyselyDatabase>,
   args: {
@@ -28565,19 +28578,12 @@ async function assertPickWithinStock(
     scanQuantity: number;
     /** What the line had picked before. */
     picked: number;
-    markShort: boolean;
+    via: "pick" | "markShort" | "scan";
   }
 ) {
   const { companyId, itemId, bins } = args;
   const available = pickableStock(bins);
   if (round(args.scanQuantity) <= available) return;
-
-  const settings = await trx
-    .selectFrom("companySettings")
-    .select("preventNegativePicking")
-    .where("id", "=", companyId)
-    .executeTakeFirst();
-  if (!settings?.preventNegativePicking) return;
 
   const item = await trx
     .selectFrom("item")
@@ -28601,17 +28607,7 @@ async function assertPickWithinStock(
           : `the pick needs ${quantity}`
     }.`
   ];
-  const belowZero = round(
-    -bins.reduce(
-      (sum, bin) => sum + (bin.nettable ? Math.min(0, bin.quantity) : 0),
-      0
-    )
-  );
-  if (belowZero > 0) {
-    sentences.push(
-      `Storage units below zero cancel ${belowZero} of what the others hold.`
-    );
-  }
+  sentences.push(...(await stockBelowZero(trx, companyId, bins)));
   const notCounted = await stockAPickCannotTake(trx, args);
   if (notCounted.length > 0) {
     sentences.push(`Not counted: ${notCounted.join(", ")}.`);
@@ -28620,12 +28616,66 @@ async function assertPickWithinStock(
     notCounted.length > 0
       ? "make that stock available"
       : "correct the stock count";
+  const Remedy = `${remedy.charAt(0).toUpperCase()}${remedy.slice(1)}`;
   sentences.push(
-    args.markShort
+    args.via === "markShort"
       ? `Enter at most ${round(picked + Math.max(0, available))}, or ${remedy} first.`
-      : `${remedy.charAt(0).toUpperCase()}${remedy.slice(1)}, or mark the line Short.`
+      : args.via === "scan"
+        ? available > 0
+          ? `Scan again and take at most ${available}, or ${remedy} first.`
+          : `${Remedy} before scanning again.`
+        : `${Remedy}, or mark the line Short.`
   );
   throw new ValidationRefusal({ message: sentences.join(" ") });
+}
+
+// Names each place the line's stock is below zero: the stock it cancels is on
+// a shelf, so a picker who counts only the shelves finds nothing wrong.
+async function stockBelowZero(
+  trx: Transaction<KyselyDatabase>,
+  companyId: string,
+  bins: readonly BinStock[]
+): Promise<string[]> {
+  const negative = bins.filter((bin) => bin.nettable && bin.quantity < 0);
+  if (negative.length === 0) return [];
+  const unitIds = negative.flatMap((bin) =>
+    bin.storageUnitId === null ? [] : [bin.storageUnitId]
+  );
+  const units =
+    unitIds.length === 0
+      ? []
+      : await trx
+          .selectFrom("storageUnit")
+          .select(["id", "name"])
+          .where("companyId", "=", companyId)
+          .where("id", "in", unitIds)
+          .execute();
+  const names = new Map(units.map((unit) => [unit.id, unit.name]));
+  const places = negative.map(
+    (bin) =>
+      `${bin.storageUnitId === null ? "stock with no storage unit" : (names.get(bin.storageUnitId) ?? bin.storageUnitId)} at ${round(bin.quantity)}`
+  );
+  const held = round(
+    bins.reduce(
+      (sum, bin) => sum + (bin.nettable ? Math.max(0, bin.quantity) : 0),
+      0
+    )
+  );
+  const cancelled = round(
+    Math.min(held, -negative.reduce((sum, bin) => sum + bin.quantity, 0))
+  );
+  const list =
+    places.length === 1
+      ? places[0]
+      : `${places.slice(0, -1).join(", ")} and ${places[places.length - 1]}`;
+  return [
+    `Below zero: ${list}.`,
+    ...(held > 0
+      ? [
+          `${places.length === 1 ? "That cancels" : "Those cancel"} ${cancelled} of the ${held} held elsewhere.`
+        ]
+      : [])
+  ];
 }
 
 /** The stock at the location a refused pick did not count, each part named for
@@ -28671,11 +28721,12 @@ async function stockAPickCannotTake(
             companyId,
             itemIds: [itemId],
             locationId,
-            stripes: otherStripes,
-            inspectionHolds: "all"
+            stripes: otherStripes
           })
         ).get(itemId) ?? []);
-  const notLineside = [...bins, ...others].filter((bin) => !bin.lineside);
+  // Only the line's own stripe: releasing another owner's stock would not let
+  // this line take it.
+  const notLineside = bins.filter((bin) => !bin.lineside);
   const inUnits = round(
     notLineside.reduce(
       (sum, bin) => sum + (bin.nettable ? 0 : Math.max(0, bin.quantity)),
@@ -28685,14 +28736,19 @@ async function stockAPickCannotTake(
   const inspected = round(
     notLineside.reduce((sum, bin) => sum + (bin.inspectionHeldQuantity ?? 0), 0)
   );
-  const shared = Math.max(
-    0,
-    pickableStock(others.filter((bin) => (bin.projectId ?? null) === null))
-  );
-  const projects = Math.max(
-    0,
-    pickableStock(others.filter((bin) => (bin.projectId ?? null) !== null))
-  );
+  // Another owner's stock counts wherever it sits: no release lets this line
+  // take it.
+  const ownedHere = (owned: (bin: BinStock) => boolean) =>
+    Math.max(
+      0,
+      round(
+        others
+          .filter((bin) => !bin.lineside && owned(bin))
+          .reduce((sum, bin) => sum + bin.quantity, 0)
+      )
+    );
+  const shared = ownedHere((bin) => (bin.projectId ?? null) === null);
+  const projects = ownedHere((bin) => (bin.projectId ?? null) !== null);
   return [
     inUnits > 0 && `${inUnits} in inactive or non-nettable storage units`,
     inspected > 0 && `${inspected} held for inspection`,
@@ -28769,11 +28825,11 @@ async function pickUntrackedLine(
     pickingListLineId: string;
     pickingListId: string;
     quantity: number;
-    /** What this pick and the later ones of its scan take from the same stock:
-     *  a refusal names the count the picker took, not one kit's share of it. */
+    /** What this pick and the later ones of its scan take from the same stock
+     *  owner: a refusal names that count, not one kit's share of it. */
     scanQuantity?: number;
-    /** The pick marks the line Short: a refusal says how many it may take. */
-    markShort?: boolean;
+    /** Where the pick came from: a refusal advises what that screen can do. */
+    via?: "pick" | "markShort" | "scan";
     locationId: string;
     userId: string;
     companyId: string;
@@ -28785,7 +28841,7 @@ async function pickUntrackedLine(
     pickingListLineId,
     quantity,
     scanQuantity = quantity,
-    markShort = false,
+    via = "pick",
     locationId,
     userId,
     companyId,
@@ -28819,6 +28875,9 @@ async function pickUntrackedLine(
     locationId,
     itemIds: [line.itemId]
   });
+  // Stopping at stock counts and draws only stock no inspection lot holds;
+  // with the setting off a pick draws as it always has.
+  const stopAtStock = await picksStopAtStock(trx, companyId);
   const stripe = line.projectId ?? null;
   const bins =
     (
@@ -28827,7 +28886,7 @@ async function pickUntrackedLine(
         itemIds: [line.itemId],
         locationId,
         stripes: [stripe],
-        inspectionHolds: "all"
+        ...(stopAtStock && { inspectionHolds: "all" as const })
       })
     ).get(line.itemId) ?? [];
   const nettableBins = bins.filter((bin) => bin.nettable);
@@ -28837,17 +28896,19 @@ async function pickUntrackedLine(
     quantity
   });
   await assertPickSourceNettable(trx, companyId, sourceStorageUnitId);
-  await assertPickWithinStock(trx, {
-    companyId,
-    locationId,
-    itemId: line.itemId,
-    stripe,
-    bins,
-    quantity,
-    scanQuantity,
-    picked: line.quantityPicked ?? 0,
-    markShort
-  });
+  if (stopAtStock) {
+    await assertPickWithinStock(trx, {
+      companyId,
+      locationId,
+      itemId: line.itemId,
+      stripe,
+      bins,
+      quantity,
+      scanQuantity,
+      picked: line.quantityPicked ?? 0,
+      via
+    });
+  }
   const draws = planStripedUntrackedDraw({
     bins: nettableBins,
     stripes: [stripe],
@@ -28992,7 +29053,7 @@ export async function postPicking(
           pickingListLineId,
           pickingListId,
           quantity,
-          markShort,
+          via: markShort ? "markShort" : "pick",
           locationId,
           userId,
           companyId,
@@ -29096,6 +29157,7 @@ export async function postPicking(
             pickingListId,
             quantity: pick.quantity,
             scanQuantity,
+            via: "scan",
             locationId,
             userId,
             companyId,

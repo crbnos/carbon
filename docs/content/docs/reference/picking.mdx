@@ -78,7 +78,7 @@ A pick may take what the list's location has in stock for the line, in all its s
 - stock that belongs to a project, for a line of a job outside it;
 - shared stock and other projects' stock, for a line of a project's job: it picks only its own project's stock.
 
-Putting a pick back is never blocked. The setting covers untracked material only.
+A pick takes stock no inspection lot holds before it takes from the line's own storage unit. Putting a pick back is never blocked. The setting covers untracked material only.
 
 ## Related
 
@@ -115,8 +115,8 @@ A serial- or batch-tracked line was picked through the plain quantity path. Trac
 The company blocks [picks beyond stock](#block-picks-beyond-stock), and the location has less untracked stock than the pick needs. On a line already partly picked, the message names what this pick adds ("needs 4 more on top of the 2 already picked"); on a scan that picks several lines, what the scan needs.
 
 - "Not counted: …" names stock at the location the pick cannot take, and why. Move or release that stock, then pick again.
-- "Storage units below zero cancel …" means another storage unit is short on record. Count it.
-- Otherwise, if the parts are there, the count is wrong: receive them or post an adjustment, then pick again. If they are not, press **"Short"** and enter how many were pulled. Inside the Short dialog the message says how many you can enter.
+- "Below zero: …" names each storage unit below zero, or stock recorded in no storage unit, and how much of the stock elsewhere it cancels. Count those and post an adjustment, then pick again.
+- Otherwise, if the parts are there, the count is wrong: receive them or post an adjustment, then pick again. If they are not, press **"Short"** and enter how many were pulled. Inside the Short dialog the message says how many you can enter; after a scan, how many a new scan can take.
 
 ### "No lineside destination is set for this line"
 The line has no lineside bin to move stock into, so the transfer has nowhere to land. The operation's work center needs a lineside storage unit configured before the pick can post.
