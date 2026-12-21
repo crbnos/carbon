@@ -1,10 +1,11 @@
 name: Nightly alert
 
 # Posts to Slack when a workflow's scheduled run on main fails. No pull request
-# shows that run, so without this it stays red until someone opens Actions.
+# shows that run, and GitHub notifies one person of it: whoever last changed
+# the workflow's schedule.
 #
-# secrets.SLACK_NIGHTLY_WEBHOOK_URL: a Slack incoming webhook, which posts to
-# the one channel it was made for.
+# Optional. secrets.SLACK_NIGHTLY_WEBHOOK_URL: a Slack incoming webhook, which
+# posts to the one channel it was made for. Unset, nothing is posted.
 on:
   workflow_run:
     # Every workflow with a `schedule`, by its `name`.
@@ -33,8 +34,8 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           if [ -z "$WEBHOOK_URL" ]; then
-            echo "::error::$WORKFLOW failed on main, and Slack was not told: the secret SLACK_NIGHTLY_WEBHOOK_URL is not set. $RUN_URL"
-            exit 1
+            echo "::notice::Nothing posted: the secret SLACK_NIGHTLY_WEBHOOK_URL is not set."
+            exit 0
           fi
           jq -n --arg text "<$RUN_URL|$WORKFLOW> failed on main last night, at ${SHA:0:10}." '{text: $text}' |
             curl --fail --silent --show-error --header 'Content-Type: application/json' --data @- "$WEBHOOK_URL"

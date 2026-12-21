@@ -5,8 +5,8 @@ name: Checks
 # Lint, Typecheck and Test in full, unless main has not changed since the night
 # before. That catches what `--affected` missed and what two pull requests
 # break only together, and saves Turborepo's cache for main, the one cache
-# besides its own a pull request can restore. A night that fails is posted to
-# Slack (nightly-alert.yml).
+# besides its own a pull request can restore. A night that fails can be
+# posted to Slack (nightly-alert.yml).
 on:
   pull_request:
     branches: [main]
