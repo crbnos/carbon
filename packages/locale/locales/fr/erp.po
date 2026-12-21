@@ -18096,6 +18096,12 @@ msgstr "Nom"
 msgid "Last Name"
 msgstr "Nom de famille"
 
+msgid "Last Printed At"
+msgstr "Dernière impression le"
+
+msgid "Last Printed By"
+msgstr "Dernière impression par"
+
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "Le dernier envoi {when} a échoué : {0}"
@@ -25339,6 +25345,9 @@ msgstr "Imprimantes"
 
 msgid "Printing"
 msgstr "Impression"
+
+msgid "Prints"
+msgstr "Impressions"
 
 msgid "Prints as"
 msgstr "S'imprime comme"

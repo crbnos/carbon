@@ -10,14 +10,14 @@ cd tests && pnpm exec vitest list integration/mes/partial-id-tag integration/mes
 cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 ```
 
-- Who may save and read a tag, and that no API caller updates one: `tests/integration/sql/partial-id-tag-policies.test.sql`.
+- Who may save and read a tag, that no API caller updates one, and that only the server records a print: `tests/integration/sql/partial-id-tag-policies.test.sql`.
 - There are no browser tests for the MES.
 
 ## Rules no test proves yet
 
 - The tag route does not check that the lines add up to the logged quantity: it cannot see it. Only the dialog holds the lines to the total (`linesMatch` disables Log).
 - The dialog saves the tags only after the log answers `completed`. A refused log saves no tag.
-- The download routes in `apps/mes/app/routes/file+/partial-id-tag+/` print Active tags only, at most `MAX_PARTIAL_ID_TAGS`, always at 4x6.
+- The download routes in `apps/mes/app/routes/file+/partial-id-tag+/` print at most `MAX_PARTIAL_ID_TAGS`, always at 4x6.
 - A tag prints at 4x6 whatever the printer's media size (`renderPartialIdTag`).
 - A serial part shows no switch and no Partial ID Tags item. The assembly view saves tags, but only the operation view's More actions lists them.
 
@@ -27,9 +27,10 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 - The log's answer: with `returnResult` set, `completeOperationQuantity` (`apps/mes/app/services/complete.server.ts`) answers `completed` and `redirectTo` instead of a redirect, so the dialog stays open to save its tags. The operation and assembly pages skip their reload after a log that finishes and after the tag save (`keepsPageForPartialIdTags`): a finished last operation completes the job, and the reload's floor rule would leave the page first.
 - The save: `savePartialIdTags` (`apps/mes/app/services/partial-id-tags.server.ts`), from `x+/partial-id-tags.new.tsx`. It inserts the rows as the operator, then queues one print job per tag.
 - The list, Reprint and Void: `PartialIdTagsModal.tsx`, from More actions in `JobOperation.tsx`. The void: `voidPartialIdTag` (`apps/mes/app/services/partial-id-tags.service.ts`).
-- The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `generatePartialIdTagZPL` or `PartialIdTagPDF` (`@carbon/documents`). Both read as the service role: the label prints the job's customer, which takes the Sales module to read.
+- The label, for the print queue and the downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), then `generatePartialIdTagZPL` or `PartialIdTagPDF` (`@carbon/documents`). Both read as the service role: the label prints the job's customer, which takes the Sales module to read. The downloads go through `readPartialIdTagDownload` (`partial-id-tags.server.ts`).
+- Who printed a tag: `recordPartialIdTagPrints` (`packages/lib/src/partial-id-tag-label.server.ts`), from the print task's `recordPrint` and from `readPartialIdTagDownload`. The tag list and the ERP view read it with the tags.
 - The ERP view: `getJobPartialIdTags` (`apps/erp/app/modules/production/production.server.ts`), `PartialIdTagsTable.tsx`.
-- The access rule: `partialIdTag` in `packages/database/src/authz/manifest.ts`. The statuses: `partialIdTagStatus`.
+- The access rules: `partialIdTag` and `partialIdTagPrint` in `packages/database/src/authz/manifest.ts`. The statuses: `partialIdTagStatus`.
 
 ## Domain terms
 
@@ -37,6 +38,7 @@ cd packages/documents && pnpm exec vitest list src/zpl/partialIdTagZPL
 - Void — Active to Void (`partialIdTagStatus`), with `voidedBy` and `voidedAt`. Any operator voids a tag from the list. The void route writes as the service role, because no API caller may update a tag. A Void tag stays in the list, and a new print of it fails (`resolvePartialIdTagData`).
 - The second request — the tags save in their own request, after the log. A failed save keeps the logged quantity, and Try again sends only the tags.
 - Download — the printer choice that queues nothing. The dialog then links one PDF and one ZPL file of the new tags.
+- Print record — one `partialIdTagPrint` row per tag each time it goes to a printer (after its label renders, with the printer's name and print job) or into a PDF or ZPL download: who and when. Only the server writes one; a reprint adds a row, and a void tag's failed reprint adds none.
 
 ## How it connects
 

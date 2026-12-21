@@ -1261,6 +1261,12 @@ msgstr "PDFをダウンロード"
 msgid "Download ZPL"
 msgstr "ZPLをダウンロード"
 
+msgid "Downloaded as PDF"
+msgstr "PDFとしてダウンロード済み"
+
+msgid "Downloaded as ZPL"
+msgstr "ZPLとしてダウンロード済み"
+
 msgid "Draft"
 msgstr "下書き"
 
@@ -2548,6 +2554,9 @@ msgstr "このリストにありません"
 msgid "Not picked"
 msgstr "未ピッキング"
 
+msgid "Not printed yet"
+msgstr "未印刷"
+
 msgid "Not scheduled"
 msgstr "スケジュール未設定"
 
@@ -3005,6 +3014,12 @@ msgstr "一部IDタグを印刷"
 msgid "Print travelers"
 msgstr "現品票を印刷"
 
+msgid "Printed"
+msgstr "印刷済み"
+
+msgid "Printed on {printerName}"
+msgstr "{printerName}で印刷済み"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "承認した発注書に印刷"
 
@@ -3016,6 +3031,9 @@ msgstr "プリンター"
 
 msgid "Printer Settings"
 msgstr "プリンター設定"
+
+msgid "Prints of {tagNumber}"
+msgstr "{tagNumber}の印刷履歴"
 
 msgid "Priority"
 msgstr "優先度"

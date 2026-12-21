@@ -3447,11 +3447,17 @@ export async function getPartialIdTags(
 ) {
   let query = client
     .from("partialIdTag")
-    .select("*, jobOperation(description), item(readableIdWithRevision)", {
-      count: listCount(args)
-    })
+    .select(
+      "*, jobOperation(description), item(readableIdWithRevision), partialIdTagPrint(output, printerName, createdBy, createdAt)",
+      { count: listCount(args) }
+    )
     .eq("jobId", jobId)
-    .eq("companyId", companyId);
+    .eq("companyId", companyId)
+    // Each tag's prints newest first: the first is the last print.
+    .order("createdAt", {
+      referencedTable: "partialIdTagPrint",
+      ascending: false
+    });
 
   if (args?.search) {
     query = query.or(searchFilter(["partialIdTagId", "remarks"], args.search));

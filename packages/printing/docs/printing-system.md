@@ -35,7 +35,7 @@ The generate and deliver functions, the printer cache and routing have no tests.
 - Which printer: `getPrinterContextForSource`, `resolveContextAssignment`, `getCachedPrinterConfig` (`packages/printing/`).
 - Should a completed unit print a label: `shouldPrintOperationLabel` (`@carbon/database/travelers`), called by `printOperationLabel` (`@carbon/lib/production/operation-label`), which the MES's `autoPrintOperationLabel` and the ERP's `completeTrackedOperation` bind to their print queue.
 - Travelers: `claimTravelerPrint`, `releaseTravelerPrintClaim`, `printTravelersOnStart` (ERP `inventory.service.ts`, MES `services/printing.server.ts`).
-- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`.
+- A partial ID tag's label, for the print task and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`), read by `resolvePartialIdTagData`. Who printed a tag: `recordPartialIdTagPrints`, called by the task's `recordPrint` once a tag's label goes to a printer, and by the MES downloads.
 
 ## Domain terms
 

@@ -1261,6 +1261,12 @@ msgstr "Baixar PDF"
 msgid "Download ZPL"
 msgstr "Baixar ZPL"
 
+msgid "Downloaded as PDF"
+msgstr "Baixado como PDF"
+
+msgid "Downloaded as ZPL"
+msgstr "Baixado como ZPL"
+
 msgid "Draft"
 msgstr "Rascunho"
 
@@ -2548,6 +2554,9 @@ msgstr "Não está nesta lista"
 msgid "Not picked"
 msgstr "Não separado"
 
+msgid "Not printed yet"
+msgstr "Ainda não impresso"
+
 msgid "Not scheduled"
 msgstr "Não agendado"
 
@@ -3005,6 +3014,12 @@ msgstr "Imprimir etiquetas ID parciais"
 msgid "Print travelers"
 msgstr "Imprimir fichas de acompanhamento"
 
+msgid "Printed"
+msgstr "Impresso"
+
+msgid "Printed on {printerName}"
+msgstr "Impresso em {printerName}"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Impresso nos pedidos de compra que você aprova."
 
@@ -3016,6 +3031,9 @@ msgstr "Impressora"
 
 msgid "Printer Settings"
 msgstr "Configurações de Impressora"
+
+msgid "Prints of {tagNumber}"
+msgstr "Impressões de {tagNumber}"
 
 msgid "Priority"
 msgstr "Prioridade"

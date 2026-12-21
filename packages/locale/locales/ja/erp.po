@@ -18096,6 +18096,12 @@ msgstr "姓"
 msgid "Last Name"
 msgstr "姓"
 
+msgid "Last Printed At"
+msgstr "最終印刷日時"
+
+msgid "Last Printed By"
+msgstr "最終印刷者"
+
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "前回の{when}の送信は失敗しました: {0}"
@@ -25339,6 +25345,9 @@ msgstr "プリンター"
 
 msgid "Printing"
 msgstr "印刷"
+
+msgid "Prints"
+msgstr "印刷回数"
 
 msgid "Prints as"
 msgstr "印刷内容"

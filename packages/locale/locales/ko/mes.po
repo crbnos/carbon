@@ -1261,6 +1261,12 @@ msgstr "PDF 다운로드"
 msgid "Download ZPL"
 msgstr "ZPL 다운로드"
 
+msgid "Downloaded as PDF"
+msgstr "PDF로 다운로드됨"
+
+msgid "Downloaded as ZPL"
+msgstr "ZPL로 다운로드됨"
+
 msgid "Draft"
 msgstr "초안"
 
@@ -2548,6 +2554,9 @@ msgstr "이 목록에 없음"
 msgid "Not picked"
 msgstr "피킹 안 됨"
 
+msgid "Not printed yet"
+msgstr "아직 인쇄되지 않음"
+
 msgid "Not scheduled"
 msgstr "예약되지 않음"
 
@@ -3005,6 +3014,12 @@ msgstr "부분 ID 태그 인쇄"
 msgid "Print travelers"
 msgstr "작업 이동표 인쇄"
 
+msgid "Printed"
+msgstr "인쇄됨"
+
+msgid "Printed on {printerName}"
+msgstr "{printerName}에서 인쇄됨"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "승인하는 발주서에 인쇄됩니다."
 
@@ -3016,6 +3031,9 @@ msgstr "프린터"
 
 msgid "Printer Settings"
 msgstr "프린터 설정"
+
+msgid "Prints of {tagNumber}"
+msgstr "{tagNumber}의 인쇄 내역"
 
 msgid "Priority"
 msgstr "우선순위"

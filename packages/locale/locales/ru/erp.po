@@ -18096,6 +18096,12 @@ msgstr "Фамилия"
 msgid "Last Name"
 msgstr "Фамилия"
 
+msgid "Last Printed At"
+msgstr "Дата последней печати"
+
+msgid "Last Printed By"
+msgstr "Кто последним напечатал"
+
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "Последняя попытка отправки {when} не удалась: {0}"
@@ -25339,6 +25345,9 @@ msgstr "Принтеры"
 
 msgid "Printing"
 msgstr "Печать"
+
+msgid "Prints"
+msgstr "Печати"
 
 msgid "Prints as"
 msgstr "Печатается как"

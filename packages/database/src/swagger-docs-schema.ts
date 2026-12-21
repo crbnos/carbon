@@ -37307,6 +37307,186 @@ export default {
         tags: ["plannedOrder"]
       }
     },
+    "/partialIdTagPrint": {
+      get: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.partialIdTagId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.output"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.printerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.printJobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.updatedAt"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/order"
+          },
+          {
+            $ref: "#/parameters/range"
+          },
+          {
+            $ref: "#/parameters/rangeUnit"
+          },
+          {
+            $ref: "#/parameters/offset"
+          },
+          {
+            $ref: "#/parameters/limit"
+          },
+          {
+            $ref: "#/parameters/preferCount"
+          }
+        ],
+        responses: {
+          "200": {
+            description: "OK",
+            schema: {
+              items: {
+                $ref: "#/definitions/partialIdTagPrint"
+              },
+              type: "array"
+            }
+          },
+          "206": {
+            description: "Partial Content"
+          }
+        },
+        tags: ["partialIdTagPrint"]
+      },
+      post: {
+        parameters: [
+          {
+            $ref: "#/parameters/body.partialIdTagPrint"
+          },
+          {
+            $ref: "#/parameters/select"
+          },
+          {
+            $ref: "#/parameters/preferPost"
+          }
+        ],
+        responses: {
+          "201": {
+            description: "Created"
+          }
+        },
+        tags: ["partialIdTagPrint"]
+      },
+      delete: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.partialIdTagId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.output"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.printerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.printJobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.updatedAt"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["partialIdTagPrint"]
+      },
+      patch: {
+        parameters: [
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.id"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.companyId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.partialIdTagId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.output"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.printerName"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.printJobId"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.createdBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.createdAt"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.updatedBy"
+          },
+          {
+            $ref: "#/parameters/rowFilter.partialIdTagPrint.updatedAt"
+          },
+          {
+            $ref: "#/parameters/body.partialIdTagPrint"
+          },
+          {
+            $ref: "#/parameters/preferReturn"
+          }
+        ],
+        responses: {
+          "204": {
+            description: "No Content"
+          }
+        },
+        tags: ["partialIdTagPrint"]
+      }
+    },
     "/supplierTax": {
       get: {
         parameters: [
@@ -165769,6 +165949,69 @@ export default {
       },
       type: "object"
     },
+    partialIdTagPrint: {
+      required: [
+        "id",
+        "companyId",
+        "partialIdTagId",
+        "output",
+        "createdBy",
+        "createdAt"
+      ],
+      properties: {
+        id: {
+          default: "public.id('ptp'::text)",
+          description: "Note:\nThis is a Primary Key.<pk/>",
+          format: "text",
+          type: "string"
+        },
+        companyId: {
+          description:
+            "Note:\nThis is a Primary Key.<pk/>\nThis is a Foreign Key to `company.id`.<fk table='company' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        partialIdTagId: {
+          format: "text",
+          type: "string"
+        },
+        output: {
+          enum: ["Printer", "PDF", "ZPL"],
+          format: 'public."partialIdTagPrintOutput"',
+          type: "string"
+        },
+        printerName: {
+          format: "text",
+          type: "string"
+        },
+        printJobId: {
+          format: "text",
+          type: "string"
+        },
+        createdBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        createdAt: {
+          default: "now()",
+          format: "timestamp with time zone",
+          type: "string"
+        },
+        updatedBy: {
+          description:
+            "Note:\nThis is a Foreign Key to `user.id`.<fk table='user' column='id'/>",
+          format: "text",
+          type: "string"
+        },
+        updatedAt: {
+          format: "timestamp with time zone",
+          type: "string"
+        }
+      },
+      type: "object"
+    },
     supplierTax: {
       required: ["supplierId", "taxExempt", "companyId"],
       properties: {
@@ -228751,6 +228994,75 @@ export default {
       type: "string"
     },
     "rowFilter.plannedOrder.updatedAt": {
+      name: "updatedAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "body.partialIdTagPrint": {
+      name: "partialIdTagPrint",
+      description: "partialIdTagPrint",
+      required: false,
+      in: "body",
+      schema: {
+        $ref: "#/definitions/partialIdTagPrint"
+      }
+    },
+    "rowFilter.partialIdTagPrint.id": {
+      name: "id",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.companyId": {
+      name: "companyId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.partialIdTagId": {
+      name: "partialIdTagId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.output": {
+      name: "output",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.printerName": {
+      name: "printerName",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.printJobId": {
+      name: "printJobId",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.createdBy": {
+      name: "createdBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.createdAt": {
+      name: "createdAt",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.updatedBy": {
+      name: "updatedBy",
+      required: false,
+      in: "query",
+      type: "string"
+    },
+    "rowFilter.partialIdTagPrint.updatedAt": {
       name: "updatedAt",
       required: false,
       in: "query",

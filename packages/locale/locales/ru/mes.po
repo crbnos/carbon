@@ -1261,6 +1261,12 @@ msgstr "Скачать PDF"
 msgid "Download ZPL"
 msgstr "Скачать ZPL"
 
+msgid "Downloaded as PDF"
+msgstr "Скачано как PDF"
+
+msgid "Downloaded as ZPL"
+msgstr "Скачано как ZPL"
+
 msgid "Draft"
 msgstr "Черновик"
 
@@ -2548,6 +2554,9 @@ msgstr "Нет в этом списке"
 msgid "Not picked"
 msgstr "Не отобрано"
 
+msgid "Not printed yet"
+msgstr "Ещё не напечатано"
+
 msgid "Not scheduled"
 msgstr "Не запланировано"
 
@@ -3005,6 +3014,12 @@ msgstr "Печать частичных ID-этикеток"
 msgid "Print travelers"
 msgstr "Печать маршрутных листов"
 
+msgid "Printed"
+msgstr "Напечатано"
+
+msgid "Printed on {printerName}"
+msgstr "Напечатано на {printerName}"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Напечатано на заказах поставщику, которые вы утверждаете."
 
@@ -3016,6 +3031,9 @@ msgstr "Принтер"
 
 msgid "Printer Settings"
 msgstr "Настройки принтера"
+
+msgid "Prints of {tagNumber}"
+msgstr "Распечатки {tagNumber}"
 
 msgid "Priority"
 msgstr "Приоритет"

@@ -5,15 +5,22 @@
 // The tag route (`x+/partial-id-tags.new.tsx`): the second request of a Log
 // completed with partial ID tags on, after the quantity is logged. It saves
 // one tag per line and queues their print jobs. It cannot see the logged
-// quantity, so it does not check the lines' total.
+// quantity, so it does not check the lines' total. And the tags of a PDF or
+// ZPL download (`file+/partial-id-tag+/`), each recorded as printed.
 
 import type { Database } from "@carbon/database";
+import type { PartialIdTagLabelItem } from "@carbon/documents/zpl";
 import { batchTrigger } from "@carbon/jobs";
+import {
+  loadPartialIdTagLabels,
+  recordPartialIdTagPrints
+} from "@carbon/lib/partial-id-tag-label.server";
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import { partialIdTagsValidator } from "#/services/models";
 import { insertPartialIdTags } from "#/services/partial-id-tags.service";
+import { MAX_PARTIAL_ID_TAGS } from "#/utils/partialIdTags";
 
 const logger = getLogger("mes", "partial-id-tags");
 
@@ -165,4 +172,63 @@ export async function savePartialIdTags(
     tags: tags.map(({ id, partialIdTagId }) => ({ id, partialIdTagId })),
     printFailed
   };
+}
+
+/**
+ * The labels of a download (`?ids=a,b`, the routes under
+ * `file+/partial-id-tag+/`): the Active tags of the company, recorded as
+ * downloaded by the operator before the file is made, as a download leaves no
+ * other trace. A void tag is never printed again. Pass the service role, as the
+ * print queue reads: a tag prints the job's customer, which an operator without
+ * Sales cannot read. Every read and write names the company.
+ */
+export async function readPartialIdTagDownload(
+  serviceRole: SupabaseClient<Database>,
+  {
+    request,
+    companyId,
+    userId,
+    output
+  }: {
+    request: Request;
+    companyId: string;
+    userId: string;
+    output: "PDF" | "ZPL";
+  }
+): Promise<{ labels: PartialIdTagLabelItem[] } | { refused: Response }> {
+  const ids = [
+    ...new Set(
+      (new URL(request.url).searchParams.get("ids") ?? "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean)
+    )
+  ].slice(0, MAX_PARTIAL_ID_TAGS);
+
+  const labels = (await loadPartialIdTagLabels(serviceRole, { companyId, ids }))
+    .filter((label) => label.status === "Active")
+    .map(({ status: _status, ...label }) => label);
+  if (labels.length === 0) {
+    return {
+      refused: new Response("No partial ID tags found", { status: 404 })
+    };
+  }
+
+  const recorded = await recordPartialIdTagPrints(serviceRole, {
+    companyId,
+    userId,
+    partialIdTagIds: labels.map((label) => label.id),
+    output
+  });
+  if (recorded.error) {
+    logger.error("Failed to record the partial ID tag download", {
+      companyId,
+      output,
+      error: recorded.error
+    });
+    return {
+      refused: new Response("Failed to record the download", { status: 500 })
+    };
+  }
+  return { labels };
 }

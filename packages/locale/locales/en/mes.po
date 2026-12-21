@@ -1261,6 +1261,12 @@ msgstr "Download PDF"
 msgid "Download ZPL"
 msgstr "Download ZPL"
 
+msgid "Downloaded as PDF"
+msgstr "Downloaded as PDF"
+
+msgid "Downloaded as ZPL"
+msgstr "Downloaded as ZPL"
+
 msgid "Draft"
 msgstr "Draft"
 
@@ -2548,6 +2554,9 @@ msgstr "Not on this list"
 msgid "Not picked"
 msgstr "Not picked"
 
+msgid "Not printed yet"
+msgstr "Not printed yet"
+
 msgid "Not scheduled"
 msgstr "Not scheduled"
 
@@ -3005,6 +3014,12 @@ msgstr "Print partial ID tags"
 msgid "Print travelers"
 msgstr "Print travelers"
 
+msgid "Printed"
+msgstr "Printed"
+
+msgid "Printed on {printerName}"
+msgstr "Printed on {printerName}"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Printed on the purchase orders you approve."
 
@@ -3016,6 +3031,9 @@ msgstr "Printer"
 
 msgid "Printer Settings"
 msgstr "Printer Settings"
+
+msgid "Prints of {tagNumber}"
+msgstr "Prints of {tagNumber}"
 
 msgid "Priority"
 msgstr "Priority"

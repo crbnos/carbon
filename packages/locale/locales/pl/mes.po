@@ -1261,6 +1261,12 @@ msgstr "Pobierz PDF"
 msgid "Download ZPL"
 msgstr "Pobierz ZPL"
 
+msgid "Downloaded as PDF"
+msgstr "Pobrano jako PDF"
+
+msgid "Downloaded as ZPL"
+msgstr "Pobrano jako ZPL"
+
 msgid "Draft"
 msgstr "Wersja robocza"
 
@@ -2548,6 +2554,9 @@ msgstr "Nie ma na tej liście"
 msgid "Not picked"
 msgstr "Nie pobrano"
 
+msgid "Not printed yet"
+msgstr "Jeszcze nie wydrukowano"
+
 msgid "Not scheduled"
 msgstr "Niezaplanowane"
 
@@ -3005,6 +3014,12 @@ msgstr "Drukuj częściowe etykiety ID"
 msgid "Print travelers"
 msgstr "Drukuj przewodniki"
 
+msgid "Printed"
+msgstr "Wydrukowano"
+
+msgid "Printed on {printerName}"
+msgstr "Wydrukowano na {printerName}"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Drukuje się na zamówieniach zakupu, które zatwierdzasz."
 
@@ -3016,6 +3031,9 @@ msgstr "Drukarka"
 
 msgid "Printer Settings"
 msgstr "Ustawienia drukarki"
+
+msgid "Prints of {tagNumber}"
+msgstr "Wydruki etykiety {tagNumber}"
 
 msgid "Priority"
 msgstr "Priorytet"

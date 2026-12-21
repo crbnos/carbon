@@ -18096,6 +18096,12 @@ msgstr "성"
 msgid "Last Name"
 msgstr "성"
 
+msgid "Last Printed At"
+msgstr "마지막 인쇄 시간"
+
+msgid "Last Printed By"
+msgstr "마지막 인쇄자"
+
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "마지막 전송 {when} 실패: {0}"
@@ -25339,6 +25345,9 @@ msgstr "프린터"
 
 msgid "Printing"
 msgstr "인쇄"
+
+msgid "Prints"
+msgstr "인쇄 횟수"
 
 msgid "Prints as"
 msgstr "인쇄 내용"

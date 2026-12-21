@@ -29,7 +29,7 @@ cd packages/lib && pnpm exec vitest list
 - Tracked materials before output, for the MES and the ERP's `completeOperation`: the read is `getRequiredScanShortfall` in `src/production/required-scans-read.ts`, the rule `unissuedTrackedMaterials` in `src/production/required-scans.ts`.
 - A completion's checks and its serial or batch posting: `checkCompletion`, `postTrackedCompletion` in `src/production/completion.ts`; a material issue: `issueUntrackedMaterial`, `issueTrackedMaterial` in `src/production/material-issue.ts`; a step result: `recordStep`, `deleteOperatorStepRecord` in `src/production/step-record.ts`. Whether a completed unit's label prints: `printOperationLabel` in `src/production/operation-label.ts`. Each refuses with a `FloorRefusal` (`src/production/refusal.ts`), whose `code` the ERP's operations turn into a named refusal for API callers.
 - One read of a sales invoice for its PDF and email: `loadSalesInvoiceDocument` (`packages/lib/src/sales-invoice-document.server.tsx`).
-- One read of partial ID tags for their labels, for the print queue and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`). It reads the job now, so a reprint shows the job as it is.
+- One read of partial ID tags for their labels, for the print queue and the MES downloads: `loadPartialIdTagLabels` (`packages/lib/src/partial-id-tag-label.server.ts`). It reads the job now, so a reprint shows the job as it is. Its one writer of who printed a tag: `recordPartialIdTagPrints`.
 - Work done on the platform: `trackWorkEvent` in `src/telemetry/capture.ts`.
 - A business moment for workflows: `raiseMoment` (`packages/lib/src/workflows/raise-moment.ts`).
 

@@ -86,6 +86,29 @@ const PartialIdTagsTable = memo(
           }
         },
         {
+          id: "prints",
+          header: t`Prints`,
+          cell: ({ row }) => row.original.partialIdTagPrint.length
+        },
+        {
+          id: "lastPrintedBy",
+          header: t`Last Printed By`,
+          cell: ({ row }) => {
+            const [last] = row.original.partialIdTagPrint;
+            return last ? <EmployeeAvatar employeeId={last.createdBy} /> : null;
+          }
+        },
+        {
+          id: "lastPrintedAt",
+          header: t`Last Printed At`,
+          cell: ({ row }) => {
+            const [last] = row.original.partialIdTagPrint;
+            return last ? (
+              <DateTime value={last.createdAt} variant="absolute" />
+            ) : null;
+          }
+        },
+        {
           accessorKey: "createdBy",
           header: t`Created By`,
           cell: ({ row }) => (

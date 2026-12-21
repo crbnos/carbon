@@ -1261,6 +1261,12 @@ msgstr "PDF'i İndir"
 msgid "Download ZPL"
 msgstr "ZPL'i İndir"
 
+msgid "Downloaded as PDF"
+msgstr "PDF olarak indirildi"
+
+msgid "Downloaded as ZPL"
+msgstr "ZPL olarak indirildi"
+
 msgid "Draft"
 msgstr "Taslak"
 
@@ -2548,6 +2554,9 @@ msgstr "Bu listede yok"
 msgid "Not picked"
 msgstr "Toplanmadı"
 
+msgid "Not printed yet"
+msgstr "Henüz yazdırılmadı"
+
 msgid "Not scheduled"
 msgstr "Planlanmamış"
 
@@ -3005,6 +3014,12 @@ msgstr "Kısmi ID etiketlerini yazdır"
 msgid "Print travelers"
 msgstr "İş takip kartlarını yazdır"
 
+msgid "Printed"
+msgstr "Yazdırıldı"
+
+msgid "Printed on {printerName}"
+msgstr "{printerName} üzerinde yazdırıldı"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "Onayladığınız satın alma siparişlerine yazdırılır."
 
@@ -3016,6 +3031,9 @@ msgstr "Yazıcı"
 
 msgid "Printer Settings"
 msgstr "Yazıcı Ayarları"
+
+msgid "Prints of {tagNumber}"
+msgstr "{tagNumber} için yazdırmalar"
 
 msgid "Priority"
 msgstr "Öncelik"

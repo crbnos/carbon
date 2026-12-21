@@ -18096,6 +18096,12 @@ msgstr "अंतिम नाम"
 msgid "Last Name"
 msgstr "अंतिम नाम"
 
+msgid "Last Printed At"
+msgstr "अंतिम प्रिंट का समय"
+
+msgid "Last Printed By"
+msgstr "अंतिम प्रिंट करने वाला"
+
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "अंतिम पुश ({when}) विफल हुआ: {0}"
@@ -25339,6 +25345,9 @@ msgstr "प्रिंटर"
 
 msgid "Printing"
 msgstr "मुद्रण"
+
+msgid "Prints"
+msgstr "प्रिंट"
 
 msgid "Prints as"
 msgstr "इस रूप में प्रिंट होगा"

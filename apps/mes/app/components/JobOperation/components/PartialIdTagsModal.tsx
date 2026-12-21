@@ -20,7 +20,7 @@ import { SCALE_FORMAT } from "@carbon/utils/format";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useNumberFormatter } from "@react-aria/i18n";
 import { useState } from "react";
-import { LuBan } from "react-icons/lu";
+import { LuBan, LuDownload, LuPrinter } from "react-icons/lu";
 import { DateTime, PrintButton } from "#/components";
 import EmployeeAvatar from "#/components/EmployeeAvatar";
 import type { loader as partialIdTagsLoader } from "#/routes/api+/partial-id-tags";
@@ -276,6 +276,63 @@ function PartialIdTagItem({
           {tag.voidedAt && <DateTime value={tag.voidedAt} variant="absolute" />}
         </div>
       )}
+      <PartialIdTagPrints
+        tagNumber={tagNumber}
+        prints={tag.partialIdTagPrint}
+      />
     </li>
+  );
+}
+
+/** Who printed a tag and how, newest first: each printer print and download. */
+function PartialIdTagPrints({
+  tagNumber,
+  prints
+}: {
+  tagNumber: string;
+  prints: PartialIdTag["partialIdTagPrint"];
+}) {
+  const { t } = useLingui();
+
+  if (prints.length === 0) {
+    return (
+      <span className="text-sm text-muted-foreground">
+        <Trans>Not printed yet</Trans>
+      </span>
+    );
+  }
+
+  return (
+    <ul
+      aria-label={t`Prints of ${tagNumber}`}
+      className="flex flex-col gap-1 text-sm text-muted-foreground"
+    >
+      {prints.map((print) => {
+        const printerName = print.printerName;
+        return (
+          <li
+            key={print.id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          >
+            {print.output === "Printer" ? (
+              <LuPrinter className="size-4 shrink-0" />
+            ) : (
+              <LuDownload className="size-4 shrink-0" />
+            )}
+            <span>
+              {print.output === "PDF"
+                ? t`Downloaded as PDF`
+                : print.output === "ZPL"
+                  ? t`Downloaded as ZPL`
+                  : printerName
+                    ? t`Printed on ${printerName}`
+                    : t`Printed`}
+            </span>
+            <EmployeeAvatar employeeId={print.createdBy} />
+            <DateTime value={print.createdAt} variant="absolute" />
+          </li>
+        );
+      })}
+    </ul>
   );
 }

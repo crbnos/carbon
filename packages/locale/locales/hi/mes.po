@@ -1261,6 +1261,12 @@ msgstr "PDF डाउनलोड करें"
 msgid "Download ZPL"
 msgstr "ZPL डाउनलोड करें"
 
+msgid "Downloaded as PDF"
+msgstr "PDF के रूप में डाउनलोड किया गया"
+
+msgid "Downloaded as ZPL"
+msgstr "ZPL के रूप में डाउनलोड किया गया"
+
 msgid "Draft"
 msgstr "ड्राफ्ट"
 
@@ -2548,6 +2554,9 @@ msgstr "इस सूची में नहीं है"
 msgid "Not picked"
 msgstr "पिक नहीं किया गया"
 
+msgid "Not printed yet"
+msgstr "अभी तक प्रिंट नहीं हुआ"
+
 msgid "Not scheduled"
 msgstr "निर्धारित नहीं"
 
@@ -3005,6 +3014,12 @@ msgstr "आंशिक ID टैग प्रिंट करें"
 msgid "Print travelers"
 msgstr "ट्रैवलर प्रिंट करें"
 
+msgid "Printed"
+msgstr "प्रिंट हुआ"
+
+msgid "Printed on {printerName}"
+msgstr "{printerName} पर प्रिंट हुआ"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "आप जिन क्रय आदेशों को अनुमोदित करते हैं उन पर प्रिंट किया गया।"
 
@@ -3016,6 +3031,9 @@ msgstr "प्रिंटर"
 
 msgid "Printer Settings"
 msgstr "प्रिंटर सेटिंग्स"
+
+msgid "Prints of {tagNumber}"
+msgstr "{tagNumber} के प्रिंट"
 
 msgid "Priority"
 msgstr "प्राथमिकता"

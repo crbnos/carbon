@@ -728,6 +728,7 @@ export const Constants = {
         "Outside Processing"
       ],
       parameterSource: ["Manual", "Sum", "Min", "Max", "Formula", "Item"],
+      partialIdTagPrintOutput: ["Printer", "PDF", "ZPL"],
       partialIdTagStatus: ["Active", "Void"],
       partNumberDisplay: [
         "Ours First",

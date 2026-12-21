@@ -1261,6 +1261,12 @@ msgstr "下载 PDF"
 msgid "Download ZPL"
 msgstr "下载 ZPL"
 
+msgid "Downloaded as PDF"
+msgstr "以 PDF 下载"
+
+msgid "Downloaded as ZPL"
+msgstr "以 ZPL 下载"
+
 msgid "Draft"
 msgstr "草稿"
 
@@ -2548,6 +2554,9 @@ msgstr "不在此清单中"
 msgid "Not picked"
 msgstr "未拣货"
 
+msgid "Not printed yet"
+msgstr "尚未打印"
+
 msgid "Not scheduled"
 msgstr "未安排"
 
@@ -3005,6 +3014,12 @@ msgstr "打印部分ID标签"
 msgid "Print travelers"
 msgstr "打印流转卡"
 
+msgid "Printed"
+msgstr "已打印"
+
+msgid "Printed on {printerName}"
+msgstr "已在 {printerName} 上打印"
+
 msgid "Printed on the purchase orders you approve."
 msgstr "打印在您审批的采购订单上。"
 
@@ -3016,6 +3031,9 @@ msgstr "打印机"
 
 msgid "Printer Settings"
 msgstr "打印机设置"
+
+msgid "Prints of {tagNumber}"
+msgstr "{tagNumber} 的打印记录"
 
 msgid "Priority"
 msgstr "优先级"

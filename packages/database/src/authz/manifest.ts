@@ -1247,6 +1247,14 @@ export const manifest = {
     ),
     update: false
   }),
+  // Who printed a tag: the print task and the MES downloads write it as the
+  // service role, and no API caller changes the record.
+  partialIdTagPrint: company({
+    read: "employee",
+    create: false,
+    update: false,
+    delete: false
+  }),
   partner: company({ read: "employee" }),
   passkeyCredential: policies({ all: owner("userId") }),
   pauseReason: company({ read: "employee" }),

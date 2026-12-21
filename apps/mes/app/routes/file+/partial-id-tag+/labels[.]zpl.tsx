@@ -6,37 +6,24 @@ import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { resolveCompanyLabelLogo } from "@carbon/documents/labels";
 import { generatePartialIdTagZPL } from "@carbon/documents/zpl";
-import { loadPartialIdTagLabels } from "@carbon/lib/partial-id-tag-label.server";
 import { labelSizes } from "@carbon/utils/labels";
 import type { LoaderFunctionArgs } from "react-router";
 import { getCompanyLogoForLabel } from "#/services/labelLogo.server";
-import { MAX_PARTIAL_ID_TAGS } from "#/utils/partialIdTags";
+import { readPartialIdTagDownload } from "#/services/partial-id-tags.server";
 import { MES_URL } from "#/utils/path";
 
 /** The new tags of a log as one ZPL file, one 4x6 label per Active tag. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { companyId } = await authorize(request, {});
-  // As the service role, like the print queue: a tag prints the job's
-  // customer, which an operator without Sales cannot read. Every read names
-  // the company.
+  const { companyId, userId } = await authorize(request, {});
   const serviceRole = getCarbonServiceRole();
 
-  const ids = [
-    ...new Set(
-      (new URL(request.url).searchParams.get("ids") ?? "")
-        .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean)
-    )
-  ].slice(0, MAX_PARTIAL_ID_TAGS);
-
-  // A void tag is never printed again.
-  const labels = (await loadPartialIdTagLabels(serviceRole, { companyId, ids }))
-    .filter((label) => label.status === "Active")
-    .map(({ status: _status, ...label }) => label);
-  if (labels.length === 0) {
-    return new Response("No partial ID tags found", { status: 404 });
-  }
+  const download = await readPartialIdTagDownload(serviceRole, {
+    request,
+    companyId,
+    userId,
+    output: "ZPL"
+  });
+  if ("refused" in download) return download.refused;
 
   // The tag's layout is fixed at 4x6, whatever size the request names.
   const labelSize = labelSizes.find((size) => size.id === "label4x6");
@@ -47,7 +34,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     labelSize
   );
 
-  const zplOutput = labels
+  const zplOutput = download.labels
     .map((label) => generatePartialIdTagZPL(label, labelSize, MES_URL, logo))
     .join("\n");
 

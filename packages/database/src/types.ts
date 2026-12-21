@@ -50002,6 +50002,159 @@ export type Database = {
           }
         ];
       };
+      partialIdTagPrint: {
+        Row: {
+          companyId: string;
+          createdAt: string;
+          createdBy: string;
+          id: string;
+          output: Database["public"]["Enums"]["partialIdTagPrintOutput"];
+          partialIdTagId: string;
+          printerName: string | null;
+          printJobId: string | null;
+          updatedAt: string | null;
+          updatedBy: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          companyId: string;
+          createdAt?: string;
+          createdBy: string;
+          id?: string;
+          output: Database["public"]["Enums"]["partialIdTagPrintOutput"];
+          partialIdTagId: string;
+          printerName?: string | null;
+          printJobId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Update: {
+          companyId?: string;
+          createdAt?: string;
+          createdBy?: string;
+          id?: string;
+          output?: Database["public"]["Enums"]["partialIdTagPrintOutput"];
+          partialIdTagId?: string;
+          printerName?: string | null;
+          printJobId?: string | null;
+          updatedAt?: string | null;
+          updatedBy?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "partialIdTagPrint_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "companies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "company";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "customFieldTables";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_companyId_fkey";
+            columns: ["companyId"];
+            isOneToOne: false;
+            referencedRelation: "integrations";
+            referencedColumns: ["companyId"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_createdBy_fkey";
+            columns: ["createdBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_partialIdTagId_fkey";
+            columns: ["partialIdTagId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "partialIdTag";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_printJobId_fkey";
+            columns: ["printJobId", "companyId"];
+            isOneToOne: false;
+            referencedRelation: "printJob";
+            referencedColumns: ["id", "companyId"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeeSummary";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "employeesAcrossCompanies";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "user";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "partialIdTagPrint_updatedBy_fkey";
+            columns: ["updatedBy"];
+            isOneToOne: false;
+            referencedRelation: "userDefaults";
+            referencedColumns: ["userId"];
+          }
+        ];
+      };
       partner: {
         Row: {
           abilityId: string;
@@ -119348,6 +119501,7 @@ export type Database = {
         | "Inspection"
         | "Outside Processing";
       parameterSource: "Manual" | "Sum" | "Min" | "Max" | "Formula" | "Item";
+      partialIdTagPrintOutput: "Printer" | "PDF" | "ZPL";
       partialIdTagStatus: "Active" | "Void";
       partNumberDisplay:
         | "Ours First"

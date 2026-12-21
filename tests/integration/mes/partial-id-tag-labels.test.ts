@@ -255,17 +255,19 @@ test("reads no tag of another company", async ({
   expect(labels).toEqual([]);
 });
 
-/** The ZPL download of `ids`, as an operator of `f` who holds the Jobs page only. */
+/** The ZPL download of `ids`, as an operator of `f` who holds the Jobs page
+ *  only; `by` is that operator. */
 async function download(f: Company, ids: string[]) {
-  const { headers } = await employeeSession(f, [
+  const { headers, userId } = await employeeSession(f, [
     { module: "Production", page: "production.jobs", level: "View" }
   ]);
   const url = `http://mes.test/file/partial-id-tag/labels.zpl?ids=${ids.join(",")}`;
-  return downloadZpl({
+  const response = await downloadZpl({
     request: new Request(url, { headers }),
     params: {},
     context: {}
   } as unknown as Parameters<typeof downloadZpl>[0]);
+  return Object.assign(response, { by: userId });
 }
 
 // Reading a customer takes the Sales module; the print queue reads as the
@@ -298,6 +300,42 @@ test("a download prints the job's customer for an operator without Sales access"
 
   expect(response.status).toBe(200);
   expect(await response.text()).toContain("^FH^FDAcme Pallets^FS");
+});
+
+// A download leaves no print job: the record is the only trace of who has the
+// labels. A void tag is never printed again, so it is neither in the file nor
+// recorded.
+test("a download records who downloaded each Active tag, and leaves a void tag out", async ({
+  company
+}) => {
+  const job = await createJob(company, "tags", 2000);
+  const active = await insertTag(company, job.jobId);
+  const voided = await insertTag(company, job.jobId, {
+    containerNumber: 3,
+    status: "Void",
+    voidedBy: USER,
+    voidedAt: "2026-12-18T20:00:00Z"
+  });
+
+  const response = await download(company, [active.id, voided.id]);
+
+  expect(response.status).toBe(200);
+  expect((await response.text()).match(/\^XA/g)).toHaveLength(1);
+  expect(
+    await company.db
+      .selectFrom("partialIdTagPrint")
+      .select(["partialIdTagId", "output", "printerName", "createdBy"])
+      .where("companyId", "=", company.companyId)
+      .where("partialIdTagId", "in", [active.id, voided.id])
+      .execute()
+  ).toEqual([
+    {
+      partialIdTagId: active.id,
+      output: "ZPL",
+      printerName: null,
+      createdBy: response.by
+    }
+  ]);
 });
 
 test("a download answers not found for another company's tag", async ({

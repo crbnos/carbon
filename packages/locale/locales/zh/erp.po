@@ -18096,6 +18096,12 @@ msgstr "姓氏"
 msgid "Last Name"
 msgstr "姓氏"
 
+msgid "Last Printed At"
+msgstr "上次打印时间"
+
+msgid "Last Printed By"
+msgstr "上次打印人"
+
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "上次推送 {when} 失败：{0}"
@@ -25339,6 +25345,9 @@ msgstr "打印机"
 
 msgid "Printing"
 msgstr "打印"
+
+msgid "Prints"
+msgstr "打印次数"
 
 msgid "Prints as"
 msgstr "打印为"

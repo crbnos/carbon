@@ -69,7 +69,7 @@ export async function voidPartialIdTag(
   };
 }
 
-/** The job's tags, newest first, for the MES list. */
+/** The job's tags, newest first, each with who printed it and how, for the MES list. */
 export async function getJobPartialIdTags(
   client: SupabaseClient<Database>,
   args: { jobId: string; companyId: string }
@@ -77,12 +77,16 @@ export async function getJobPartialIdTags(
   return client
     .from("partialIdTag")
     .select(
-      "id, partialIdTagId, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdBy, createdAt, voidedBy, voidedAt, jobOperation(description)"
+      "id, partialIdTagId, quantity, unitOfMeasureCode, containerNumber, containerCount, remarks, status, createdBy, createdAt, voidedBy, voidedAt, jobOperation(description), partialIdTagPrint(id, output, printerName, createdBy, createdAt)"
     )
     .eq("jobId", args.jobId)
     .eq("companyId", args.companyId)
     .order("createdAt", { ascending: false })
-    .order("containerNumber");
+    .order("containerNumber")
+    .order("createdAt", {
+      referencedTable: "partialIdTagPrint",
+      ascending: false
+    });
 }
 
 /** The job a tag belongs to, for the QR target. */

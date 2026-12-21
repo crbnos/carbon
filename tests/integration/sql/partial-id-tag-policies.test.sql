@@ -1,6 +1,8 @@
 -- The partialIdTag policies (packages/database/src/authz/manifest.ts): any
 -- employee tags what they log, as its author, Active and naming rows of their
 -- own company only; no API caller voids a tag, and another company reads none.
+-- Who printed a tag (partialIdTagPrint) is read by any employee of the company
+-- and written by the server only.
 -- Run from the repository root against an existing local database:
 -- pnpm exec oxnode scripts/run-local-accounting-check.ts psql -X -v ON_ERROR_STOP=1 -f tests/integration/sql/partial-id-tag-policies.test.sql
 -- All fixtures and role changes are confined to the rolled-back transaction.
@@ -22,7 +24,7 @@ DECLARE
   w text := gen_random_uuid()::text;  -- plain employee of A, no permissions at all
   v text := gen_random_uuid()::text;  -- employee of B only
   loc_a text; loc_b text; item_a text; item_b text; job_a text; job_b text;
-  tag_id text; tag_number text; n int;
+  tag_id text; tag_number text; print_id text; n int;
 BEGIN
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Tags A ' || id(), 'system') RETURNING id INTO group_a;
   INSERT INTO "companyGroup" (name, "createdBy") VALUES ('Tags B ' || id(), 'system') RETURNING id INTO group_b;
@@ -116,6 +118,43 @@ BEGIN
   ASSERT n = 0, 'an employee of another company read the tag';
   RESET ROLE;
   RAISE NOTICE 'PASS another company reads no tag of A';
+
+  -- 7. The server records who printed a tag; any employee of A reads it.
+  INSERT INTO "partialIdTagPrint" ("companyId", "partialIdTagId", output, "printerName", "createdBy")
+    VALUES (company_a, tag_id, 'Printer', 'Laser 4x6', w)
+    RETURNING id INTO print_id;
+  PERFORM pg_temp.act_as(w);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO n FROM "partialIdTagPrint" WHERE id = print_id;
+  ASSERT n = 1, 'an employee with no Jobs page could not read who printed the tag';
+  RESET ROLE;
+  RAISE NOTICE 'PASS an employee reads who printed a tag';
+
+  -- 8. No API caller writes the print record: it is the server's.
+  PERFORM pg_temp.act_as(w);
+  SET LOCAL ROLE authenticated;
+  BEGIN
+    INSERT INTO "partialIdTagPrint" ("companyId", "partialIdTagId", output, "createdBy")
+      VALUES (company_a, tag_id, 'PDF', w);
+    RAISE EXCEPTION 'an employee recorded a print through the API';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  UPDATE "partialIdTagPrint" SET "createdBy" = v WHERE id = print_id AND "companyId" = company_a;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  ASSERT n = 0, 'an employee changed who printed a tag through the API';
+  DELETE FROM "partialIdTagPrint" WHERE id = print_id AND "companyId" = company_a;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  ASSERT n = 0, 'an employee deleted a print record through the API';
+  RESET ROLE;
+  RAISE NOTICE 'PASS no API caller records, changes or deletes a print';
+
+  -- 9. Another company reads none of A's print records.
+  PERFORM pg_temp.act_as(v);
+  SET LOCAL ROLE authenticated;
+  SELECT count(*) INTO n FROM "partialIdTagPrint" WHERE id = print_id;
+  ASSERT n = 0, 'an employee of another company read who printed the tag';
+  RESET ROLE;
+  RAISE NOTICE 'PASS another company reads no print record of A';
 END
 $proof$;
 

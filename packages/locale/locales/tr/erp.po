@@ -18096,6 +18096,12 @@ msgstr "Soyadı"
 msgid "Last Name"
 msgstr "Soyadı"
 
+msgid "Last Printed At"
+msgstr "Son Yazdırılma Tarihi"
+
+msgid "Last Printed By"
+msgstr "Son Yazdıran"
+
 #. placeholder {0}: record.error
 msgid "Last push {when} failed: {0}"
 msgstr "Son itme {when} başarısız oldu: {0}"
@@ -25339,6 +25345,9 @@ msgstr "Yazıcılar"
 
 msgid "Printing"
 msgstr "Baskı"
+
+msgid "Prints"
+msgstr "Yazdırmalar"
 
 msgid "Prints as"
 msgstr "Şu şekilde yazdırılır"
