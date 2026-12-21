@@ -86,14 +86,13 @@ export function useRentalLineActions(rentalAgreement: RentalAgreement) {
 
   const stateOf = (line: RentalAgreementLine): RentalLineActionState => {
     // Returned and Sold lines are finished. A receipt also takes back a
-    // Pending unit (spec Q8).
+    // Pending unit.
     const canReturn =
       isActive && (line.status === "On Rent" || line.status === "Pending");
     return {
       canDeliver: isActive && line.status === "Pending",
       canReturn,
-      // A unit treated as a sale comes back on a receipt, with Return To
-      // (plan decision P1).
+      // A unit treated as a sale comes back on a receipt, with Return To.
       canRelease:
         isActive &&
         line.status === "Pending" &&

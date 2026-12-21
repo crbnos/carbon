@@ -19,6 +19,7 @@ import {
   isValidSwiftBic
 } from "@carbon/utils/bank";
 import { colorNames } from "@carbon/utils/color";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { getFieldDef } from "@carbon/utils/field-registry";
 import {
   isFieldAvailableOnSalesRuleSurfaces,
@@ -1646,7 +1647,7 @@ export const salesReturnOrderCreditValidator = z.object({
     )
 });
 
-// Rental agreements (spec §3): the agreement header, its lines (one fleet
+// Rental agreements: the agreement header, its lines (one fleet
 // unit each), variable charges, the return form and the item rate ladder.
 // Every enum value comes from these arrays — the DB enums of the same name.
 
@@ -1746,7 +1747,10 @@ export const rentalAgreementValidator = z
     ),
     salesPersonId: zfd.text(z.string().optional()),
     locationId: z.string().min(1, { message: "Location is required" }),
-    startDate: z.string().min(1, { message: "Start date is required" }),
+    startDate: z
+      .string()
+      .min(1, { message: "Start date is required" })
+      .refine(isDateInYearRange, { message: dateYearRangeMessage }),
     endDate: zfd.text(z.string().optional()),
     billingCycle: z.enum(rentalBillingCycles, {
       error: "Billing cycle is required"
@@ -1849,8 +1853,8 @@ export const rentalAgreementChargeValidator = z.object({
   invoiceSeparately: zfd.checkbox()
 });
 
-/** Where a Sale unit's closing net investment goes when it comes back
- *  (spec §4): a new asset in the Rental Fleet class, or finished goods. */
+/** Where a Sale unit's closing net investment goes when it comes back:
+ *  a new asset in the Rental Fleet class, or finished goods. */
 export const rentalResidualDestinations = ["Fleet", "Inventory"] as const;
 
 export const rentalAgreementReleaseValidator = z.object({
@@ -1862,7 +1866,7 @@ export const rentalAgreementReleaseValidator = z.object({
 
 export const lessorClassificationOverrides = ["Rental", "Sale"] as const;
 
-/** A manual lessor classification (spec §4), audit-logged with its reason. */
+/** A manual lessor classification, audit-logged with its reason. */
 export const rentalAgreementLineClassificationValidator = z.object({
   classification: z.enum(lessorClassificationOverrides, {
     error: "Classification is required"
@@ -1927,11 +1931,11 @@ export const itemRentalRateValidator = z
   );
 
 // ----------------------------------------------------------------------
-// Customer contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III): the header, its
-// lines, edits to the invoice schedule, amendments, cancellation and Create
-// Contract from a sales order. Each enum array mirrors the DB enum of the
-// same name. Percentages on these forms are percent POINTS (10 = 10%); the
-// services divide by 100 before writing the 0–1 fraction the columns hold.
+// Customer contracts: the header, its lines, edits to the invoice schedule,
+// amendments, cancellation and Create Contract from a sales order. Each enum
+// array mirrors the DB enum of the same name. Percentages on these forms are
+// percent POINTS (10 = 10%); the services divide by 100 before writing the 0–1
+// fraction the columns hold.
 
 type Enums = Database["public"]["Enums"];
 
@@ -2246,7 +2250,10 @@ export const customerContractValidator = z
      *  a period of performance instead of a term, so it takes no duration,
      *  renewal or billing timing. */
     billingBasis: zfd.text(z.enum(contractBillingBases).optional()),
-    startDate: z.string().min(1, { message: "Start date is required" }),
+    startDate: z
+      .string()
+      .min(1, { message: "Start date is required" })
+      .refine(isDateInYearRange, { message: dateYearRangeMessage }),
     /** Required on a service contract. */
     duration: zfd.text(z.enum(contractDurations).optional()),
     /** Required when `duration` is `custom` and on a project contract;
@@ -2373,9 +2380,9 @@ const contractLineFundingFields = {
   )
 };
 
-/** The funding of one billing line, edited on an Active contract (P9). */
+/** The funding of one billing line, edited on an Active contract. */
 /**
- * The one action a part CLIN shows next (spec section 10.2, D35), as JAMIS
+ * The one action a part CLIN shows next, as JAMIS
  * guides a user to the next step: Deliver while a job has completed units
  * that are not delivered, else Build while the jobs do not cover the line's
  * quantity, else nothing. A Service line has no step. A cancelled job counts
@@ -2395,7 +2402,7 @@ export function contractLineNextStep(
   return null;
 }
 
-/** Build on a part CLIN (spec section 10.2): the job's task, quantity, due
+/** Build on a part CLIN: the job's task, quantity, due
  *  date and location. Every other job setting follows from the CLIN. */
 export const contractLineBuildValidator = z.object({
   elementId: z.string().min(1, { message: "Task is required" }),
@@ -2463,7 +2470,7 @@ const contractLineFields = {
   ...contractLineFundingFields
 };
 
-/** Revenue methods each billing method allows (plan decision P6). */
+/** Revenue methods each billing method allows. */
 export const contractRevenueMethodsByBillingMethod = {
   Fixed: ["Daily", "Even Period", "Percent Complete"],
   "Time & Materials": ["Right to Invoice"],
@@ -2848,7 +2855,7 @@ type BillingTerms = {
   feePercent?: number;
 };
 
-/** The billing rules of a line (plan decision P6 and the line CHECKs). */
+/** The billing rules of a line (the table's CHECKs hold the same). */
 function checkBillingTerms(line: BillingTerms, ctx: z.RefinementCtx) {
   const allowed: readonly string[] =
     contractRevenueMethodsByBillingMethod[line.billingMethod];
@@ -3057,7 +3064,7 @@ const moveLineScheduleEdit = z.object({
   customerContractInvoiceLineId: z.string().min(1),
   invoiceDate: scheduleInvoiceDate
 });
-// The invoice grid (plan D10): one cell, one invoice, one deletion. Money
+// The invoice grid: one cell, one invoice, one deletion. Money
 // only moves — the footer shows what each line has left to invoice.
 const setAmountScheduleEdit = z.object({
   intent: z.literal("setAmount"),
@@ -3111,7 +3118,7 @@ export const customerContractScheduleEditValidator = z.discriminatedUnion(
   ]
 );
 
-/** One edit to a Draft contract's revenue plan (plan D11): one cell (line ×
+/** One edit to a Draft contract's revenue plan: one cell (line ×
  *  month), a month added or deleted, or the edits thrown away. The first
  *  edit stores the live plan. */
 export const customerContractRevenueEditValidator = z.discriminatedUnion(

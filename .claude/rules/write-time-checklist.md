@@ -15,7 +15,7 @@ Answer before you write a file, and again over the diff before you commit. `/exe
 
 ## Enforced by a check
 
-The commit fails on these; do not re-answer them. If a check fires, fix the code. Never baseline a new hit. `no-unscoped-kysely-write`, `status-write-guarded`, `status-write-through-machine`, `counter-write-relative`, `no-discarded-query-error`, `no-unguarded-submit`, `no-raw-revalidator`, `no-unmounting-dialog`, `no-state-copy-of-loader-data`, `no-inline-unique-violation`, `no-foreign-key-without-on-delete`, `no-local-timezone`, `no-missing-audit-column`, `no-required-column-without-default`, `no-numeric-precision`, `no-raw-rounding`, `route-action-shape`, `service-fn-file`, `no-db-client-in-service`, `function-redefinition-keeps-changes`, `journal-reads-reviewed`.
+The commit fails on these; do not re-answer them. If a check fires, fix the code. Never baseline a new hit. `no-unscoped-kysely-write`, `status-write-guarded`, `status-write-through-machine`, `counter-write-relative`, `no-discarded-query-error`, `no-unguarded-submit`, `no-unmounting-dialog`, `no-state-copy-of-loader-data`, `carbon/no-inline-sqlstate`, `no-foreign-key-without-on-delete`, `no-local-timezone`, `no-missing-audit-column`, `no-required-column-without-default`, `no-numeric-precision`, `no-raw-rounding`, `carbon/route-action-shape`, `carbon/service-fn-file`, `carbon/no-db-client-in-service`, `function-redefinition-keeps-changes`, `journal-reads-reviewed`.
 
 ## Dates and numbers
 
@@ -33,7 +33,7 @@ The commit fails on these; do not re-answer them. If a check fires, fix the code
 
 ## Docs, in the same commit
 
-- A new file in a subsystem joins its rule's `paths:`. A new export, table, column or `ui/` file gets its AGENTS.md line. A new enum value, sibling or redefined function updates every list and "newest definition" pointer. A rename is grepped across `.ai/`, `.claude/rules/`, `**/AGENTS.md`, `docs/content` and migration comments. [keep-sources-in-sync]
+- A new file in a subsystem joins its rule's `paths:`. A new export, table, column or `ui/` file gets its AGENTS.md line. A new enum value, sibling or redefined function updates every list and "newest definition" pointer. A rename is grepped across `.claude/rules/`, `**/AGENTS.md`, `docs/content` and migration comments. [keep-sources-in-sync]
 - Comments state the design reason, not a number that will rot. A comment that names a code path names one that exists.
 
 ## Tests, written first

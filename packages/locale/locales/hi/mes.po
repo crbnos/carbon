@@ -46,6 +46,14 @@ msgstr "«{column}» आवश्यक है।"
 msgid "(Inactive)"
 msgstr "(निष्क्रिय)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित बैच की समाप्ति तिथि निकल चुकी है।} other {# चयनित बैचों की समाप्ति तिथि निकल चुकी है।}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# चयनित सीरियल की समाप्ति तिथि निकल चुकी है।} other {# चयनित सीरियलों की समाप्ति तिथि निकल चुकी है।}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {# और बिन दिखाएँ} other {# और बिन दिखाएँ}}"
@@ -858,6 +866,9 @@ msgstr "चुनें कि Carbon आपको कैसे पहुंच�
 msgid "Choose Pass or Fail"
 msgstr "उत्तीर्ण या अनुत्तीर्ण चुनें"
 
+msgid "Choose stock that has not expired."
+msgstr "ऐसा स्टॉक चुनें जो समाप्त न हुआ हो।"
+
 msgid "Choose the operation to open for this unit"
 msgstr "इस इकाई के लिए खोलने का ऑपरेशन चुनें"
 
@@ -1001,9 +1012,6 @@ msgstr "जुड़ रहा है"
 msgid "Console Mode"
 msgstr "कंसोल मोड"
 
-msgid "Console mode was not changed"
-msgstr "कंसोल मोड नहीं बदला गया"
-
 msgid "Consumed"
 msgstr "खपत"
 
@@ -1071,9 +1079,6 @@ msgstr "देश कोड"
 
 msgid "Coverage"
 msgstr "कवरेज"
-
-msgid "Create"
-msgstr "बनाएँ"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1341,20 +1346,21 @@ msgstr "खाली वर्क सेंटर"
 msgid "End Operations"
 msgstr "ऑपरेशन समाप्त करें"
 
+msgid "Enter a reason below to record the override."
+msgstr "ओवरराइड दर्ज करने के लिए नीचे कारण लिखें।"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "प्रत्येक जॉब का मान दर्ज करें, या पहली पंक्ति से सभी जॉब्स को एक बार में भरें। खाली पंक्तियां छोड़ दी जाती हैं।"
 
-msgid "Enter PIN for {selectedName}"
-msgstr "{selectedName} के लिए पिन दर्ज करें"
+#. placeholder {0}: selectedPerson.name
+msgid "Enter PIN for {0}"
+msgstr "{0} के लिए PIN दर्ज करें"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "अपने ऑथेंटिकेटर ऐप से 6-अंकीय कोड दर्ज करें"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "अपने प्रमाणक ऐप्लिकेशन से 6-अंकीय कोड दर्ज करें जारी रखने के लिए।"
-
-msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "कंसोल मोड से बाहर निकलने के लिए {selectedName} का पिन दर्ज करें"
 
 msgid "Error"
 msgstr "त्रुटि"
@@ -1380,6 +1386,9 @@ msgstr "समाप्त"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "समाप्त {0}"
+
+msgid "Expired stock selected"
+msgstr "समाप्त स्टॉक चयनित"
 
 msgid "Expires <0/>"
 msgstr "समाप्त होता है <0/>"
@@ -1751,6 +1760,9 @@ msgstr "{partName} निर्गत करें"
 
 msgid "Issue another material"
 msgstr "एक और सामग्री निर्गत करें"
+
+msgid "Issue anyway"
+msgstr "फिर भी निर्गम करें"
 
 msgid "Issue Material"
 msgstr "सामग्री जारी करें"
@@ -2560,6 +2572,9 @@ msgstr "इस वर्क सेंटर पर कुछ भी शेड्
 msgid "Nothing to scrap"
 msgstr "स्क्रैप करने के लिए कुछ नहीं"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "कोई निर्गम नहीं हुआ। केवल किसी पार्ट को बदलने के लिए ही अधिक निर्गम करें।"
+
 msgid "Notifications"
 msgstr "सूचनाएं"
 
@@ -2739,6 +2754,9 @@ msgstr "अतिदेय"
 msgid "Overdue PMs?"
 msgstr "अतिदेय PMs?"
 
+msgid "Override required"
+msgstr "ओवरराइड आवश्यक है"
+
 msgid "Parameters"
 msgstr "पैरामीटर"
 
@@ -2904,12 +2922,6 @@ msgstr "पिकिंग {substitutedFrom} की जगह, जॉब पर 
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "पिकिंग {substitutedFrom} की जगह, जॉब पर आइटम, {substitutedAssemblies} असेंबलीज के लिए"
-
-msgid "PIN"
-msgstr "पिन"
-
-msgid "Pin in to continue."
-msgstr "जारी रखने के लिए पिन दर्ज करें।"
 
 msgid "Pin or unpin"
 msgstr "पिन करें या अनपिन करें"
@@ -3762,9 +3774,6 @@ msgstr "साइन आउट"
 msgid "Sign out instead"
 msgstr "इसके बजाय साइन आउट करें"
 
-msgid "Sign out of this terminal"
-msgstr "इस टर्मिनल से साइन आउट करें"
-
 msgid "Sign-in code"
 msgstr "साइन-इन कोड"
 
@@ -3848,11 +3857,20 @@ msgstr "सुधार शुरू करें"
 msgid "Start Job"
 msgstr "जॉब शुरू करें"
 
+msgid "Start Labor"
+msgstr "श्रम शुरू करें"
+
+msgid "Start Machine"
+msgstr "मशीन शुरू करें"
+
 msgid "Start maintenance"
 msgstr "रखरखाव शुरू करें"
 
 msgid "Start or pause the operation"
 msgstr "ऑपरेशन को शुरू करें या रोकें"
+
+msgid "Start Setup"
+msgstr "सेटअप शुरू करें"
 
 msgid "Start work"
 msgstr "कार्य शुरू करें"
@@ -4073,6 +4091,9 @@ msgstr "निरीक्षण को उत्तीर्ण चिह्न
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "निरीक्षण को उत्तीर्ण चिह्नित किया जाएगा। इसकी इकाइयाँ उपलब्ध कर दी जाएँगी, सिवाय उन {fails} इकाइयों के जो एक नमूने में विफल रहीं; वे अस्वीकृत रहेंगी।"
 
+msgid "The issue will go through with a warning."
+msgstr "निर्गम चेतावनी के साथ पूरा हो जाएगा।"
+
 msgid "the job"
 msgstr "जॉब"
 
@@ -4105,9 +4126,6 @@ msgstr "परिणाम दर्ज होते ही यहां दि�
 
 msgid "The serial lookup failed. Try again."
 msgstr "सीरियल खोज विफल रही। फिर से प्रयास करें।"
-
-msgid "the station account"
-msgstr "स्टेशन खाता"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4157,9 +4175,6 @@ msgstr "ये चरण अभी पूरे नहीं हुए हैं
 
 msgid "This batch has no work instructions."
 msgstr "इस बैच के पास कोई कार्य निर्देश नहीं है।"
-
-msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
-msgstr "यह ब्राउज़र एक साझा टर्मिनल बन जाएगा। इससे बाहर निकलने के लिए आपका कंसोल PIN चाहिए।"
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "जवाब न देने पर {seconds} सेकंड में यह बंद हो जाएगा और आपका टाइमर रुक जाएगा।"
@@ -4375,12 +4390,6 @@ msgstr "ट्रैवलर"
 msgid "Try again"
 msgstr "फिर से प्रयास करें"
 
-msgid "Turn on console mode"
-msgstr "कंसोल मोड चालू करें"
-
-msgid "Turn on console mode?"
-msgstr "कंसोल मोड चालू करें?"
-
 msgid "Two-factor authentication"
 msgstr "दो-कारक प्रमाणीकरण"
 
@@ -4506,9 +4515,9 @@ msgstr "हस्ताक्षर अपलोड किया गया"
 msgid "Uploaded: {0}"
 msgstr "अपलोड किया गया: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "अपलोड किया जा रहा है {0}"
 
@@ -4656,15 +4665,6 @@ msgstr "आपके पास इस रिकॉर्ड को बदलन�
 
 msgid "You don't have the {processName} ability"
 msgstr "आपके पास {processName} कौशल नहीं है"
-
-msgid "You need {pageList}"
-msgstr "आपको {pageList} चाहिए"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "आपको {pageList} चाहिए: {levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "आपको {pageList} तक पहुँच चाहिए"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "आप {hoursElapsed} घंटों से कार्य पर हैं। क्या आप कार्य समाप्त करना भूल गए?"

@@ -955,7 +955,7 @@ function WorkCenterCards({
       });
       for (const row of rows) {
         if (!row.endTime)
-          ensureMetaData({ jobOperationId: row.jobOperationId });
+          void ensureMetaData({ jobOperationId: row.jobOperationId });
       }
     }
   });

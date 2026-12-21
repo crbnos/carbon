@@ -11,7 +11,7 @@ cd packages/react && pnpm exec vitest list
 
 - No database test covers this package.
 - Browser flows that use these components are in `tests/e2e/`. They run in CI only on demand (a `/e2e` comment), not on every pull request, so a rule proven only there can break unseen.
-- The dialog and outlet rules are also checks in `ci/checks/src/conformance/`: `no-unmounting-dialog`, `no-noop-open-change` and `no-bare-outlet`.
+- The dialog and outlet rules are also enforced: `no-unmounting-dialog` and `no-bare-outlet` in `ci/checks/src/conformance/`, and the `carbon/no-noop-open-change` lint rule.
 
 ## Rules no test proves yet
 

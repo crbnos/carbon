@@ -26,7 +26,8 @@ import { listPreviewEntities } from "~/modules/settings/document-edit.pdf";
 import { documentTemplateValidator } from "~/modules/settings/settings.models";
 import {
   customFieldNames,
-  DOCUMENT_TERMS_FIELD
+  DOCUMENT_TERMS_FIELD,
+  documentCustomFieldTables
 } from "~/modules/settings/settings.utils";
 import { getCustomFieldsSchemas } from "~/modules/shared/shared.service";
 import type { Handle } from "~/utils/handle";
@@ -48,6 +49,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     Permissions.Settings.DocumentTemplates.View
   );
   const documentType = requireTemplateType(params);
+  const fieldTables = documentCustomFieldTables(documentType);
 
   const [
     storedRead,
@@ -60,9 +62,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   ] = await Promise.all([
     api.settings.getDocumentTemplate({ documentType }),
     api.settings.getDocumentSections({}),
-    // Custom field definitions for this record type, to offer as insertable
-    // blocks. The customField `table` matches the document type.
-    getCustomFieldsSchemas(client, { companyId, table: documentType }),
+    // Custom fields to offer: header tables as blocks, item tables as variables.
+    Promise.all(
+      [...new Set([...fieldTables.header, ...fieldTables.rows])].map((table) =>
+        getCustomFieldsSchemas(client, { companyId, table })
+      )
+    ),
     // Recent records to optionally preview against live data. The picker is
     // optional, so a failed read is logged and the editor opens without it.
     listPreviewEntities(client, companyId, documentType).catch((error) => {
@@ -86,10 +91,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ...context,
     read: "sections"
   });
-  const customFieldSchemas = editorRead(customFieldsRead, {
-    ...context,
-    read: "customFields"
-  });
+  const customFieldSchemas = customFieldsRead.map((result) =>
+    editorRead(result, {
+      ...context,
+      read: "customFields"
+    })
+  );
   const terms = editorRead(termsRead, { ...context, read: "terms" });
   const company = editorRead(companyRead, { ...context, read: "company" });
   const companySettings = editorRead(companySettingsRead, {
@@ -102,7 +109,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     ? ((terms[termsField] ?? undefined) as JSONContent | undefined)
     : undefined;
 
-  const customFields = customFieldNames(customFieldSchemas, documentType);
+  const schemas = customFieldSchemas.flat();
+  const customFields = customFieldNames(schemas, fieldTables.header);
+  const itemCustomFields = customFieldNames(schemas, fieldTables.rows);
 
   const { blocks, theme, settings, headerSectionId, footerSectionId } =
     resolveTemplate(documentType, toDocumentTemplate(stored, documentType));
@@ -132,6 +141,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     footerSectionId,
     sections,
     customFields,
+    itemCustomFields,
     previewEntities,
     termsSeed,
     companyFormats: toCompanyFormats(companySettings),
@@ -178,6 +188,7 @@ export default function DocumentTemplateRoute() {
     footerSectionId,
     sections,
     customFields,
+    itemCustomFields,
     previewEntities,
     termsSeed,
     hasWatermark,
@@ -198,6 +209,7 @@ export default function DocumentTemplateRoute() {
       initialFooterSectionId={footerSectionId}
       sections={sections}
       customFields={customFields}
+      itemCustomFields={itemCustomFields}
       previewEntities={previewEntities}
       termsSeed={termsSeed as JSONContent | undefined}
       hasWatermark={hasWatermark}

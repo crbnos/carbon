@@ -31,7 +31,7 @@ Most important:
 
 Less important, still in scope: the academy app (`apps/academy`), the starter example (`apps/starter`), docs (`docs/`), and bugs inside OpenCASCADE, FCL or Draco themselves (report them, but say they are upstream).
 
-Out of scope: `contrib/` (examples and deploy recipes), `.ai/` and `.claude/` (developer notes), generated files (`packages/database/src/types.ts`, swagger output), and local dev tooling (`packages/dev`).
+Out of scope: `contrib/` (examples and deploy recipes), `.claude/` (developer notes), generated files (`packages/database/src/types.ts`, swagger output), and local dev tooling (`packages/dev`).
 
 ## How to exercise it
 

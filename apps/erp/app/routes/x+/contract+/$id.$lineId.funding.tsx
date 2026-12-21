@@ -15,7 +15,7 @@ import { contractLineFundingValidator } from "~/modules/sales/sales.models";
 const logger = getLogger("erp", "contract-line-funding");
 
 /** Edit Funding: the funded amount and cost, the ceiling and the notice
- *  terms of a billing line, on a Draft or Active contract (plan P9). */
+ *  terms of a billing line, on a Draft or Active contract. */
 export async function action({ request, params }: ActionFunctionArgs) {
   assertIsPost(request);
   const { api, companyId } = await authorize(

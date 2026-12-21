@@ -477,7 +477,7 @@ function PhotosSection({
       return;
     }
     toast.success(t`Uploaded: ${file.name}`);
-    revalidator.revalidate();
+    void revalidator.revalidate();
   };
 
   return (

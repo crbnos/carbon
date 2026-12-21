@@ -4664,7 +4664,7 @@ export const createContract = defineServiceFn({
           }
         : posted;
 
-    // Spec decision 17: suggested from the customer's previous contracts, and
+    // Suggested from the customer's previous contracts, and
     // editable afterwards. A type the input set is kept.
     let contractType = data.contractType;
     if (!contractType) {
@@ -6139,8 +6139,8 @@ export const deliverRentalUnit = defineServiceFn({
  * Deliver a part CLIN.
  *
  * @remarks
- * Opens the contract's Draft delivery with this line on it, or makes one
- * (spec section 10.4): the line at what its jobs completed and it has not
+ * Opens the contract's Draft delivery with this line on it, or makes one:
+ * the line at what its jobs completed and it has not
  * delivered yet. The part moves no stock; its job consumed it to the
  * project.
  *
@@ -12246,7 +12246,7 @@ export const getContractLine = defineServiceFn({
  *
  * @remarks
  * The job is charged to the task the user picks under the line's project
- * and linked to the CLIN (spec section 10.2). It consumes to the project and
+ * and linked to the CLIN. It consumes to the project and
  * gets its own Make to Order plan line on the task, so the user sets nothing
  * but the task, quantity, due date and location. Only a line that names a
  * part, on an Active contract.

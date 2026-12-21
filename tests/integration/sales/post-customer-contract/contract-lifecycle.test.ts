@@ -1958,7 +1958,7 @@ test("amend and confirm refuse what the database would, with a message", async (
 
 // ---------------------------------------------------------------------------
 // Phase B: invoice-grid and revenue-grid edits, revenue at confirm and on
-// lifecycle changes (`.ai/plans/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part IV T3).
+// lifecycle changes.
 
 /** The contract's stored revenue rows, in line and month order. */
 async function revenueRows(
@@ -2996,7 +2996,7 @@ test("a confirmed Time & Materials line bills the element's earlier ledger rows"
 // revenue rows. Confirm must not read that as a revenue residual.
 // Two progress lines on one branch earn revenue and relieve WIP on the same
 // cost, so a Fixed Percent Complete line takes part in the P7 overlap check
-// like a billing line (audit A2).
+// like a billing line.
 test("confirm refuses a billing line that overlaps a Fixed Percent Complete line, either way round", async ({
   db
 }) => {
@@ -3113,7 +3113,7 @@ test("confirm refuses a billing line that overlaps a Fixed Percent Complete line
   );
 });
 
-// Audit B2: an amendment `change` of a partly invoiced One-time line (a
+// An amendment `change` of a partly invoiced One-time line (a
 // project contract's Fixed Price line, a service contract's One-time line)
 // replaces it with a copy. The copy bills only what the replaced line has
 // not, and each line recognizes what it bills over the same window, so the

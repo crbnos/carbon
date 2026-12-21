@@ -43,11 +43,10 @@ type DraftedInvoice = {
 
 /**
  * The one daily job for every recurring-invoice source — rental agreements
- * and AR contracts (`.ai/specs/implemented/2026-09-22-revenue-recognition-rentals-and-contracts.md` Part III): draft what is due,
- * run invoice automation over the drafts, and send each owner one digest.
- * Lessee leases (`.ai/specs/implemented/2026-10-11-lessee-leases.md`) draft purchase
- * invoices that stay Draft for the buyer, and the job also reminds lease
- * owners of notice and end dates and expires leases that have run out.
+ * and AR contracts: draft what is due, run invoice automation over the drafts,
+ * and send each owner one digest. Lessee leases draft purchase invoices that
+ * stay Draft for the buyer, and the job also reminds lease owners of notice and
+ * end dates and expires leases that have run out.
  */
 export const recurringBillingFunction = inngest.createFunction(
   {
@@ -487,7 +486,7 @@ export const recurringBillingFunction = inngest.createFunction(
         }
       }
 
-      // The FAR 52.232-20/-22 funding notices, once a day (P12).
+      // The FAR 52.232-20/-22 funding notices, once a day.
       if (company.hasProjectBilling) {
         try {
           const notices = await step.run(
@@ -639,7 +638,7 @@ export const recurringBillingFunction = inngest.createFunction(
       if (companyFailed) failed.push(company.id);
 
       // Posts and emails (or sends via Stripe) per the source's invoice
-      // automation (spec 2026-10-02-rental-invoice-automation). Draft Only
+      // automation. Draft Only
       // drafts wait for a person and are not reported; a draft the planner
       // held this run is.
       const results: InvoiceRunResult[] = [...leaseDrafts];

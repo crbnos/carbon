@@ -48,13 +48,12 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 - Write a `//` comment only inside a body, on a line whose reason is not obvious.
 - Never write a comment that restates the code, or leave commented-out code: git keeps the old version.
 - Never put a ticket number or a date in a comment: they rot. The commit message holds them.
-- `export-comment-tsdoc` fails a `//` comment directly above an export. Directives (`// @ts-`, `// oxlint-`, `// eslint-`, `// SPDX`) are not comments.
+- `carbon/export-comment-tsdoc` fails a `//` comment directly above an export. Directives (`// @ts-`, `// oxlint-`, `// eslint-`, `// SPDX`) are not comments.
 
 ## Never
 
 - Never use `npm`.
 - Never hand-edit generated DB types.
-- Never import `redirect` from `react-router`.
 - Never seed `useState` from loader or route data, or copy the data in with an effect.
 - Never parse request input with `schema.parse()`.
 - Never copy a component or hook into both ERP and MES. Put it in a package; an app file of that name only re-exports it.
@@ -66,11 +65,11 @@ Applies to all app and package code. The focused rules: `conventions-database.md
 ## Enforced by a check
 
 - `spdx-license-header`: every first-party source file starts with its SPDX header.
-- `no-raw-redirect`: redirect with `@carbon/utils/redirect`.
+- `no-restricted-imports` (oxlint): `redirect` comes from `@carbon/utils/redirect`, not `react-router`.
 - `no-duplicated-app-file`: a component or hook both apps need lives in a package.
 - `no-state-copy-of-loader-data`: no `useState` seeded from loader data.
 - `module-shape`: no barrel, one file set per module, and no other top-level file in a module.
-- `export-comment-tsdoc`: a comment on an export is a TSDoc block.
+- `carbon/export-comment-tsdoc`: a comment on an export is a TSDoc block.
 - `no-console` (oxlint): no `console.*` outside terminal tools.
 
 ## See also

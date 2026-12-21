@@ -97,7 +97,7 @@ const ProjectHeader = () => {
       { method: "post", action: path.to.projectStatus(projectId) }
     );
   };
-  // A stop-work order keeps the project On Hold until Resume work (C16).
+  // A stop-work order keeps the project On Hold until Resume work.
   const stopWorkDate = project.stopWorkDate;
   const can = (to: ProjectStatusType) =>
     canUpdate && !stopWorkDate && canChangeProjectStatus(status, to);

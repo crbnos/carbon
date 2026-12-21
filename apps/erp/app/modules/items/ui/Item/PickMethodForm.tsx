@@ -52,8 +52,10 @@ import {
   ShelfLifeStartTiming,
   Submit
 } from "~/components/Form";
+import { useStorageTypes } from "~/components/Form/StorageTypes";
 import StorageUnit from "~/components/Form/StorageUnit";
 import { usePermissions, useSettings, useUser } from "~/hooks";
+import { storageTypesGate } from "~/modules/inventory/inventory.models";
 import {
   pickMethodWithShelfLifeValidator,
   type shelfLifeModes
@@ -115,6 +117,7 @@ const PickMethodForm = ({
   const isTracked =
     itemTrackingType === "Serial" || itemTrackingType === "Batch";
   const pickOrderOptions = usePickOrderOptions();
+  const storageTypeOptions = useStorageTypes();
   const { trigger: shelfLifeHistoryTrigger, drawer: shelfLifeHistoryDrawer } =
     useAuditLog({
       entityType: "itemShelfLife",
@@ -209,6 +212,31 @@ const PickMethodForm = ({
                 options={pickOrderOptions}
               />
             )}
+
+            <Select
+              name="storageTypeId"
+              label={t`Storage Type`}
+              labelHelp={
+                <>
+                  <Trans>
+                    The kind of storage this item needs, such as cold or
+                    hazardous. Storage rules use it to decide which storage
+                    units can hold the item.
+                  </Trans>{" "}
+                  {permissions.has(storageTypesGate("View")) && (
+                    <Link
+                      to={path.to.storageTypes}
+                      className="text-primary font-medium underline decoration-dashed underline-offset-4 hover:decoration-solid"
+                    >
+                      <Trans>Manage storage types</Trans>
+                    </Link>
+                  )}
+                </>
+              }
+              helperText={t`Applies at every location.`}
+              options={storageTypeOptions}
+              isOptional
+            />
 
             {isTracked && (
               <ShelfLifeFields

@@ -4,12 +4,14 @@
 
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import type { Database } from "@carbon/database";
+import type { Kysely, KyselyDatabase } from "@carbon/database/client";
 import { EPSILON, round } from "@carbon/database/precision";
 import {
   evaluateLinesForSurface,
   isBlocked,
   workCenterMaterialBlock
 } from "@carbon/ee/rules.server";
+import { suggestIssueLots } from "@carbon/lib/production/issue-lots.server";
 import { issueUntrackedMaterial } from "@carbon/lib/production/material-issue";
 import type { PostIssue } from "@carbon/lib/production/refusal";
 import { getLogger } from "@carbon/logger";
@@ -17,10 +19,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { data } from "react-router";
 import type { erpPosting } from "#/services/erp";
 import { itemScanTotals, planItemScanIssue } from "#/utils/itemScan";
-import {
-  getJobOperationIssueScope,
-  getSuggestedAllocationForMaterial
-} from "./inventory.service";
 import { issueTrackedEntityValidator } from "./models";
 import {
   abilityBlockRefusal,
@@ -114,6 +112,7 @@ export async function issueScannedItem(
     serviceRole: Awaited<ReturnType<typeof getCarbonServiceRole>>;
     /** Runs as `caller.client`. */
     post: typeof erpPosting;
+    db: () => Kysely<KyselyDatabase>;
   }
 ): Promise<
   | {
@@ -249,19 +248,22 @@ export async function issueScannedItem(
   }
 
   // The lots the picking order takes first, only from the job's own location.
-  const scope = await getJobOperationIssueScope(serviceRole, {
+  const suggested = await suggestIssueLots(serviceRole, deps.db(), {
     jobOperationId,
-    companyId
+    companyId,
+    itemId,
+    quantity: plan.quantity
   });
-  const lots = scope.locationId
-    ? await getSuggestedAllocationForMaterial(serviceRole, {
-        itemId,
-        companyId,
-        locationId: scope.locationId,
-        quantity: plan.quantity,
-        projectIds: scope.stripes
-      })
-    : [];
+  if (!suggested.ok) {
+    logger.error(suggested.message, {
+      companyId,
+      jobOperationId,
+      itemId,
+      error: suggested.cause
+    });
+    return refuse(suggested.message);
+  }
+  const { lots } = suggested;
   const covered = lots.reduce((sum, lot) => sum + lot.quantity, 0);
   if (!parentTrackedEntityId || covered < plan.quantity - EPSILON) {
     return {

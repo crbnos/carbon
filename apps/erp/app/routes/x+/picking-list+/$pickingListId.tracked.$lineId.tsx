@@ -6,6 +6,7 @@ import { dataOrThrow } from "@carbon/api/carbon.server";
 import { authorize } from "@carbon/auth/auth.server";
 import { Permissions } from "@carbon/database/access";
 import { validator } from "@carbon/form";
+import { withSplitParents } from "@carbon/lib/production/material-issue";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
@@ -68,7 +69,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 
   return {
-    entities: entities.data ?? [],
+    entities: await withSplitParents(client, companyId, entities.data ?? []),
     trackingType,
     quantityRequired: Math.max(
       0,

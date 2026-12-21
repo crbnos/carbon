@@ -109,6 +109,28 @@ export const WORKFLOW_ACTIONS = {
     batchable: true,
     call: "production_insertJob"
   }),
+  "job.issueMaterial": action({
+    label: "Issue material to job",
+    permission: Permissions.Production.Jobs.Edit,
+    inputs: {
+      jobId: { type: t.entity("job"), required: true, label: "job" },
+      itemId: {
+        type: t.entity("item"),
+        required: true,
+        label: "item",
+        help: "item"
+      },
+      quantity: { type: t.number, required: true, label: "quantity" },
+      jobOperationId: {
+        type: t.entity("jobOperation"),
+        required: false,
+        label: "operation"
+      }
+    },
+    outputs: { record: t.entity("job") },
+    batchable: true,
+    call: "production_issueItemToJob"
+  }),
   "nonConformance.create": action({
     label: "Create an issue",
     permission: Permissions.Quality.Issues.Create,

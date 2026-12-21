@@ -780,7 +780,7 @@ function PickLineItem({
 
   const openPicker = () => {
     picker.onOpen();
-    trackedFetcher.load(path.to.pickingTracked(pickingListId, line.id));
+    void trackedFetcher.load(path.to.pickingTracked(pickingListId, line.id));
   };
 
   const pickTracked = (selection: TrackedEntitySelection) => {

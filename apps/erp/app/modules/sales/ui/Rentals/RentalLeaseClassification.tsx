@@ -724,7 +724,7 @@ type RentalCommencementPreviewProps = {
   leasePolicy: LeasePolicy;
 };
 
-/** The Activate confirmation's commencement journal preview (spec §4), one
+/** The Activate confirmation's commencement journal preview, one
  *  per line that would classify Sale, under a warning when the agreement is
  *  not in the company's base currency (activation refuses it). Nothing
  *  renders when every line is Rental and the currency is the base. */

@@ -11,6 +11,7 @@ import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
+import { getDatabaseClient } from "#/services/database.server";
 import { erpPosting } from "#/services/erp";
 import { issueScannedItem } from "#/services/issue.server";
 
@@ -41,6 +42,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   return issueScannedItem({ companyId, userId, client }, validation.data, {
     serviceRole: getCarbonServiceRole(),
-    post: erpPosting
+    post: erpPosting,
+    db: getDatabaseClient
   });
 }

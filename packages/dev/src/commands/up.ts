@@ -364,10 +364,10 @@ export async function up(opts: UpOpts = {}) {
     process.env.CARBON_EDITION === "cloud" ? spawnStripeListener(root) : null;
   if (stripe) log.info("stripe listener spawned (CARBON_EDITION=cloud)");
   if (selectedApps.includes("assembler")) {
-    spawnAssembler({ root, ports: ctx.ports });
+    void spawnAssembler({ root, ports: ctx.ports });
   }
   if (selectedApps.includes("email")) {
-    spawnEmailPreview({ root, ports: ctx.ports });
+    void spawnEmailPreview({ root, ports: ctx.ports });
   }
 
   printSummary(ctx, selectedApps, size);

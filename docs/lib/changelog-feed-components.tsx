@@ -62,7 +62,7 @@ export const FEED_COMPONENTS = {
       href
         ? el("a", { href: absoluteUrl(href) }, el("strong", null, title))
         : el("strong", null, title),
-      children ? el(Fragment, null, " — ", children) : null
+      children ? createElement(Fragment, null, " — ", children) : null
     ),
 
   // `label` is the alt text; an unfilled slot has no image to send, so only its

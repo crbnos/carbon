@@ -551,8 +551,8 @@ function ExpiredEntityPolicyChoice() {
           },
           {
             value: "BlockWithOverride",
-            title: t`Block, allow override`,
-            description: t`Override needs the inventory:update permission and a reason.`,
+            title: t`Allow with a reason`,
+            description: t`Operators must enter a reason. The reason is saved on the batch's history.`,
             icon: <LuTimerReset />
           }
         ]}

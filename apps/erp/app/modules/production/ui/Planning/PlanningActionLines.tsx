@@ -53,7 +53,7 @@ import {
   planningActionNeedsReview
 } from "./planning-review";
 
-// The MRP action worklist (spec §P1.7) rendered INSIDE the planning grid: one
+// The MRP action worklist rendered INSIDE the planning grid: one
 // persisted planningAction per line, shown in the expanded row of the item it
 // belongs to. The grid row is the item; the action is the dated decision.
 

@@ -46,6 +46,14 @@ msgstr "«{column}»은(는) 필수입니다."
 msgid "(Inactive)"
 msgstr "(비활성)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 배치 #개가 만료일이 지났습니다.} other {선택한 배치 #개가 만료일이 지났습니다.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {선택한 시리얼 #개가 만료일이 지났습니다.} other {선택한 시리얼 #개가 만료일이 지났습니다.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {빈 #개 더 보기} other {빈 #개 더 보기}}"
@@ -858,6 +866,9 @@ msgstr "Carbon과의 소통 방식을 선택하세요."
 msgid "Choose Pass or Fail"
 msgstr "합격 또는 불합격 선택"
 
+msgid "Choose stock that has not expired."
+msgstr "만료되지 않은 재고를 선택하세요."
+
 msgid "Choose the operation to open for this unit"
 msgstr "이 유닛에 대해 열 공정을 선택하세요"
 
@@ -1001,9 +1012,6 @@ msgstr "연결 중"
 msgid "Console Mode"
 msgstr "콘솔 모드"
 
-msgid "Console mode was not changed"
-msgstr "콘솔 모드가 변경되지 않았습니다."
-
 msgid "Consumed"
 msgstr "소비됨"
 
@@ -1071,9 +1079,6 @@ msgstr "국가 코드"
 
 msgid "Coverage"
 msgstr "보장"
-
-msgid "Create"
-msgstr "생성"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1341,20 +1346,21 @@ msgstr "빈 작업장"
 msgid "End Operations"
 msgstr "공정작업 종료"
 
+msgid "Enter a reason below to record the override."
+msgstr "재정의를 기록하려면 아래에 사유를 입력하세요."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "각 작업 지시의 값을 입력하거나, 첫 번째 행에서 모든 작업 지시를 한 번에 채우세요. 빈 행은 건너뜁니다."
 
-msgid "Enter PIN for {selectedName}"
-msgstr "{selectedName}의 PIN 번호를 입력하세요"
+#. placeholder {0}: selectedPerson.name
+msgid "Enter PIN for {0}"
+msgstr "{0}의 PIN 입력"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "인증 앱의 6자리 코드를 입력하세요"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "인증 앱에서 6자리 코드를 입력하여 계속하세요."
-
-msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "콘솔 모드를 종료하려면 {selectedName}의 PIN 번호를 입력하세요."
 
 msgid "Error"
 msgstr "오류"
@@ -1380,6 +1386,9 @@ msgstr "만료됨"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "만료됨 {0}"
+
+msgid "Expired stock selected"
+msgstr "만료된 재고 선택됨"
 
 msgid "Expires <0/>"
 msgstr "만료 <0/>"
@@ -1751,6 +1760,9 @@ msgstr "{partName} 불출"
 
 msgid "Issue another material"
 msgstr "다른 자재 불출"
+
+msgid "Issue anyway"
+msgstr "그대로 불출"
 
 msgid "Issue Material"
 msgstr "자재 출고"
@@ -2560,6 +2572,9 @@ msgstr "이 작업장에 예정된 작업이 없습니다"
 msgid "Nothing to scrap"
 msgstr "스크랩할 것이 없습니다"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "불출된 것이 없습니다. 부품을 교체할 때만 추가로 불출하세요."
+
 msgid "Notifications"
 msgstr "알림"
 
@@ -2739,6 +2754,9 @@ msgstr "기한 초과"
 msgid "Overdue PMs?"
 msgstr "기한 초과된 PM이 있나요?"
 
+msgid "Override required"
+msgstr "재정의 필요"
+
 msgid "Parameters"
 msgstr "파라미터"
 
@@ -2904,12 +2922,6 @@ msgstr "{substitutedFrom} 대신 피킹, 작업의 품목"
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "{substitutedFrom} 대신 피킹, 작업의 품목, {substitutedAssemblies}개 조립"
-
-msgid "PIN"
-msgstr "PIN 번호"
-
-msgid "Pin in to continue."
-msgstr "계속하려면 PIN으로 로그인하세요."
 
 msgid "Pin or unpin"
 msgstr "고정 또는 고정 해제"
@@ -3762,9 +3774,6 @@ msgstr "로그아웃"
 msgid "Sign out instead"
 msgstr "대신 로그아웃"
 
-msgid "Sign out of this terminal"
-msgstr "이 터미널에서 로그아웃"
-
 msgid "Sign-in code"
 msgstr "로그인 코드"
 
@@ -3848,11 +3857,20 @@ msgstr "보정 시작"
 msgid "Start Job"
 msgstr "작업 지시 시작"
 
+msgid "Start Labor"
+msgstr "노무 시작"
+
+msgid "Start Machine"
+msgstr "기계 시작"
+
 msgid "Start maintenance"
 msgstr "유지보수 시작"
 
 msgid "Start or pause the operation"
 msgstr "공정을 시작하거나 일시 중지"
+
+msgid "Start Setup"
+msgstr "설정 시작"
 
 msgid "Start work"
 msgstr "작업 시작"
@@ -4073,6 +4091,9 @@ msgstr "검사가 통과 상태로 표시되고, 해당 단위는 가용 상태�
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "검사가 통과 상태로 표시됩니다. 샘플 검사에 실패한 {fails}개 단위를 제외한 나머지 단위는 가용 상태로 전환되며, 해당 {fails}개 단위는 거부됨 상태로 유지됩니다."
 
+msgid "The issue will go through with a warning."
+msgstr "경고가 표시된 상태로 불출이 진행됩니다."
+
 msgid "the job"
 msgstr "작업 지시"
 
@@ -4105,9 +4126,6 @@ msgstr "결과는 기록되는 즉시 여기에 표시됩니다."
 
 msgid "The serial lookup failed. Try again."
 msgstr "시리얼 번호 조회에 실패했습니다. 다시 시도하세요."
-
-msgid "the station account"
-msgstr "작업 스테이션 계정"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4157,9 +4175,6 @@ msgstr "아직 완료되지 않은 단계:"
 
 msgid "This batch has no work instructions."
 msgstr "이 배치는 작업 표준서가 없습니다."
-
-msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
-msgstr "이 브라우저는 공용 터미널이 됩니다. 나가려면 콘솔 PIN이 필요합니다."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "응답하지 않으면 {seconds}초 후 이 화면이 마감되고 타이머가 멈춥니다."
@@ -4375,12 +4390,6 @@ msgstr "작업 이동표"
 msgid "Try again"
 msgstr "다시 시도"
 
-msgid "Turn on console mode"
-msgstr "콘솔 모드 켜기"
-
-msgid "Turn on console mode?"
-msgstr "콘솔 모드를 켜시겠습니까?"
-
 msgid "Two-factor authentication"
 msgstr "2단계 인증"
 
@@ -4506,9 +4515,9 @@ msgstr "서명 업로드됨"
 msgid "Uploaded: {0}"
 msgstr "업로드됨: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "{0} 업로드 중"
 
@@ -4656,15 +4665,6 @@ msgstr "이 기록을 변경할 권한이 없거나 더 이상 존재하지 않�
 
 msgid "You don't have the {processName} ability"
 msgstr "{processName} 역량이 없습니다"
-
-msgid "You need {pageList}"
-msgstr "{pageList} 권한이 필요합니다"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "{pageList} 권한이 필요합니다: {levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "{pageList}에 대한 접근 권한이 필요합니다"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "{hoursElapsed}시간 동안 작업 중입니다. 작업 종료를 잊으셨나요?"

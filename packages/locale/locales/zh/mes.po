@@ -46,6 +46,14 @@ msgstr "\"{column}\" 是必需的。"
 msgid "(Inactive)"
 msgstr "（已停用）"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# 个所选生产批次已超过到期日期。} other {# 个所选生产批次已超过到期日期。}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# 个所选序列号已超过到期日期。} other {# 个所选序列号已超过到期日期。}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {再显示 # 个料箱} other {再显示 # 个料箱}}"
@@ -858,6 +866,9 @@ msgstr "选择 Carbon 如何与您联系。"
 msgid "Choose Pass or Fail"
 msgstr "选择合格或不合格"
 
+msgid "Choose stock that has not expired."
+msgstr "请选择未过期的库存。"
+
 msgid "Choose the operation to open for this unit"
 msgstr "为此单件选择要打开的工序"
 
@@ -1001,9 +1012,6 @@ msgstr "连接中"
 msgid "Console Mode"
 msgstr "控制台模式"
 
-msgid "Console mode was not changed"
-msgstr "控制台模式未更改"
-
 msgid "Consumed"
 msgstr "已消耗"
 
@@ -1071,9 +1079,6 @@ msgstr "国家代码"
 
 msgid "Coverage"
 msgstr "覆盖范围"
-
-msgid "Create"
-msgstr "创建"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1341,20 +1346,21 @@ msgstr "空的工作中心"
 msgid "End Operations"
 msgstr "结束工序"
 
+msgid "Enter a reason below to record the override."
+msgstr "请在下方输入原因以记录覆盖。"
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "为每个工单输入值，或从第一行同时填充所有工单。空行将被跳过。"
 
-msgid "Enter PIN for {selectedName}"
-msgstr "请输入 {selectedName} 的 PIN 码"
+#. placeholder {0}: selectedPerson.name
+msgid "Enter PIN for {0}"
+msgstr "输入 {0} 的 PIN 码"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "输入您的身份验证器应用中的6位代码"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "请输入身份验证器应用中的 6 位代码以继续。"
-
-msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "请输入 {selectedName} 的 PIN 码以退出控制台模式"
 
 msgid "Error"
 msgstr "错误"
@@ -1380,6 +1386,9 @@ msgstr "已过期"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "已过期 {0}"
+
+msgid "Expired stock selected"
+msgstr "已选择过期库存"
 
 msgid "Expires <0/>"
 msgstr "过期于 <0/>"
@@ -1751,6 +1760,9 @@ msgstr "领取 {partName}"
 
 msgid "Issue another material"
 msgstr "再领取一种物料"
+
+msgid "Issue anyway"
+msgstr "仍要领料"
 
 msgid "Issue Material"
 msgstr "领料"
@@ -2560,6 +2572,9 @@ msgstr "该工作中心没有计划任务"
 msgid "Nothing to scrap"
 msgstr "没有需要报废的"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "未领料。仅在替换零件时才可继续领料。"
+
 msgid "Notifications"
 msgstr "通知"
 
@@ -2739,6 +2754,9 @@ msgstr "已逾期"
 msgid "Overdue PMs?"
 msgstr "已逾期的PM？"
 
+msgid "Override required"
+msgstr "需要覆盖"
+
 msgid "Parameters"
 msgstr "参数"
 
@@ -2904,12 +2922,6 @@ msgstr "拣货替代{substitutedFrom}（工单上的物料）"
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "拣货替代{substitutedFrom}（工单上的物料），{substitutedAssemblies}个装配"
-
-msgid "PIN"
-msgstr "PIN 码"
-
-msgid "Pin in to continue."
-msgstr "请使用 PIN 码登录以继续。"
 
 msgid "Pin or unpin"
 msgstr "固定或取消固定"
@@ -3762,9 +3774,6 @@ msgstr "退出登录"
 msgid "Sign out instead"
 msgstr "改为登出"
 
-msgid "Sign out of this terminal"
-msgstr "退出此终端的登录"
-
 msgid "Sign-in code"
 msgstr "登录代码"
 
@@ -3848,11 +3857,20 @@ msgstr "开始纠正"
 msgid "Start Job"
 msgstr "开始工单"
 
+msgid "Start Labor"
+msgstr "开始人工"
+
+msgid "Start Machine"
+msgstr "开始机器"
+
 msgid "Start maintenance"
 msgstr "开始维护"
 
 msgid "Start or pause the operation"
 msgstr "开始或暂停工序"
+
+msgid "Start Setup"
+msgstr "开始换型"
 
 msgid "Start work"
 msgstr "开工"
@@ -4073,6 +4091,9 @@ msgstr "检验将标记为已通过，其件将释放为可用。"
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "检验将标记为已通过。其件将释放为可用，但未通过样本检验的 {fails} 件仍保持已拒绝状态。"
 
+msgid "The issue will go through with a warning."
+msgstr "领料将继续进行，但会显示警告。"
+
 msgid "the job"
 msgstr "该工单"
 
@@ -4105,9 +4126,6 @@ msgstr "记录后结果将显示在此处。"
 
 msgid "The serial lookup failed. Try again."
 msgstr "序列号查询失败，请重试。"
-
-msgid "the station account"
-msgstr "工位账户"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4157,9 +4175,6 @@ msgstr "以下步骤尚未完成："
 
 msgid "This batch has no work instructions."
 msgstr "此生产批次没有作业指导书。"
-
-msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
-msgstr "此浏览器将成为共享终端。要退出，需要输入您的控制台 PIN 码。"
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "若不作答，本页将在 {seconds} 秒后关闭，计时器随之停止。"
@@ -4375,12 +4390,6 @@ msgstr "流转卡"
 msgid "Try again"
 msgstr "重试"
 
-msgid "Turn on console mode"
-msgstr "开启控制台模式"
-
-msgid "Turn on console mode?"
-msgstr "要开启控制台模式吗？"
-
 msgid "Two-factor authentication"
 msgstr "双因素认证"
 
@@ -4506,9 +4515,9 @@ msgstr "已上传的签名"
 msgid "Uploaded: {0}"
 msgstr "已上传：{0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "正在上传 {0}"
 
@@ -4656,15 +4665,6 @@ msgstr "您没有权限更改此记录，或者该记录不再存在。"
 
 msgid "You don't have the {processName} ability"
 msgstr "您没有{processName}技能"
-
-msgid "You need {pageList}"
-msgstr "您需要 {pageList}"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "您需要 {pageList}：{levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "您需要访问 {pageList} 的权限"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "您已打卡 {hoursElapsed} 小时。您是否忘记收工？"

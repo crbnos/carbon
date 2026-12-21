@@ -8,7 +8,11 @@ import type {
   VariableRef,
   WorkflowCatalog
 } from "@carbon/ee/workflows";
-import { canAssign, rendersAsText } from "@carbon/ee/workflows";
+import {
+  canAssign,
+  pickableProperties,
+  rendersAsText
+} from "@carbon/ee/workflows";
 import {
   describeVariable,
   nodeNameLabel,
@@ -173,10 +177,9 @@ export function variableMenuItems(
       }
 
       if (type.kind !== "entity") return;
-      const entity = catalog.getEntity(type.of);
-      if (!entity) return;
-      for (const [property, propertyType] of Object.entries(
-        entity.properties
+      for (const [property, propertyType] of pickableProperties(
+        catalog,
+        type.of
       )) {
         const nextPath = [...path, property];
         const nextLabels = [
@@ -314,7 +317,7 @@ export function variableTree(
     if (path.length < MAX_PATH && type.kind === "entity") {
       const entity = catalog.getEntity(type.of);
       const children = entity
-        ? Object.entries(entity.properties)
+        ? pickableProperties(catalog, type.of)
             .map(([property, propertyType]) => {
               // Property labels are catalog-driven; the raw column name is the fallback.
               const propertyName = propertyLabel(

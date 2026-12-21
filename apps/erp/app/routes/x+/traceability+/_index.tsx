@@ -115,7 +115,7 @@ export default function TraceabilityRoute() {
     if (trimmed.length < 2) return;
     debounceRef.current = window.setTimeout(() => {
       const params = new URLSearchParams({ q: trimmed, kind: "entity" });
-      fetcher.load(`${TRACE_API.search}?${params.toString()}`);
+      void fetcher.load(`${TRACE_API.search}?${params.toString()}`);
     }, 350);
     return () => {
       if (debounceRef.current) window.clearTimeout(debounceRef.current);

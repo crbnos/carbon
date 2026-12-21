@@ -10,7 +10,6 @@
 // The readers read community tables and need no entitlement check.
 //
 // Reached only through `@carbon/ee/indirect-rates.server` (`./server.ts`).
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5b.md (Task 7, B2, B12)
 
 import { posting } from "@carbon/api/postings.server";
 import { type Database, fetchAllFromTable } from "@carbon/database";
@@ -319,7 +318,7 @@ export async function deleteContractRateCeiling(
 }
 
 // -----------------------------------------------------------------------------
-// Burden settings (B9)
+// Burden settings
 // -----------------------------------------------------------------------------
 
 export async function updateBurdenSettings(
@@ -630,7 +629,7 @@ async function upsertRateRun(
 }
 
 /**
- * Posts the YTD burden catch-up of one Locked period (B8, B10): for each
+ * Posts the YTD burden catch-up of one Locked period: for each
  * element of a burdened project, the target burden at the period's YTD rate
  * less the Burden rows the fiscal year already holds. The rows go through
  * the `post-project-burden` posting, which writes them and, when

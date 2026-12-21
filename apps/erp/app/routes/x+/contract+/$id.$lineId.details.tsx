@@ -53,7 +53,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     );
   }
 
-  // A part CLIN (spec section 10): the jobs that build it and the deliveries
+  // A part CLIN: the jobs that build it and the deliveries
   // that hand it over, for its next step. Read with the user's client, so a
   // user without production or inventory access sees none.
   if (line.data.item?.type !== "Part") {

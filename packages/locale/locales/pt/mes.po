@@ -46,6 +46,14 @@ msgstr "«{column}» é obrigatório."
 msgid "(Inactive)"
 msgstr "(Inativo)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lote de produção selecionado está com a data de validade vencida.} other {# lotes de produção selecionados estão com a data de validade vencida.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# número de série selecionado está com a data de validade vencida.} other {# números de série selecionados estão com a data de validade vencida.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Mostrar mais # compartimento} other {Mostrar mais # compartimentos}}"
@@ -858,6 +866,9 @@ msgstr "Escolha como o Carbon se comunica com você."
 msgid "Choose Pass or Fail"
 msgstr "Escolha Aprovado ou Reprovado"
 
+msgid "Choose stock that has not expired."
+msgstr "Escolha estoque que não esteja vencido."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Escolha a operação para abrir nesta unidade"
 
@@ -1001,9 +1012,6 @@ msgstr "Conectando"
 msgid "Console Mode"
 msgstr "Modo Console"
 
-msgid "Console mode was not changed"
-msgstr "O modo console não foi alterado"
-
 msgid "Consumed"
 msgstr "Consumido"
 
@@ -1071,9 +1079,6 @@ msgstr "Código do país"
 
 msgid "Coverage"
 msgstr "Cobertura"
-
-msgid "Create"
-msgstr "Criar"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1341,20 +1346,21 @@ msgstr "Centros de trabalho vazios"
 msgid "End Operations"
 msgstr "Encerrar Operações"
 
+msgid "Enter a reason below to record the override."
+msgstr "Informe um motivo abaixo para registrar a sobrescrita."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Insira o valor de cada ordem de produção ou preencha todas as ordens de produção de uma vez a partir da primeira linha. Linhas vazias são ignoradas."
 
-msgid "Enter PIN for {selectedName}"
-msgstr "Insira o PIN de {selectedName}"
+#. placeholder {0}: selectedPerson.name
+msgid "Enter PIN for {0}"
+msgstr "Insira o PIN de {0}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Insira o código de 6 dígitos do seu aplicativo autenticador"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Digite o código de 6 dígitos do seu aplicativo autenticador para retomar."
-
-msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "Insira o PIN de {selectedName} para sair do modo console"
 
 msgid "Error"
 msgstr "Erro"
@@ -1380,6 +1386,9 @@ msgstr "Vencido"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Vencido {0}"
+
+msgid "Expired stock selected"
+msgstr "Estoque vencido selecionado"
 
 msgid "Expires <0/>"
 msgstr "Expira em <0/>"
@@ -1751,6 +1760,9 @@ msgstr "Requisitar {partName}"
 
 msgid "Issue another material"
 msgstr "Requisitar outro material"
+
+msgid "Issue anyway"
+msgstr "Requisitar mesmo assim"
 
 msgid "Issue Material"
 msgstr "Emitir Material"
@@ -2560,6 +2572,9 @@ msgstr "Nada agendado neste centro de trabalho"
 msgid "Nothing to scrap"
 msgstr "Nada para refugar"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Nada foi requisitado. Requisite mais apenas para substituir uma peça."
+
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -2739,6 +2754,9 @@ msgstr "Atrasado"
 msgid "Overdue PMs?"
 msgstr "Manutenções preventivas atrasadas?"
 
+msgid "Override required"
+msgstr "Sobrescrita necessária"
+
 msgid "Parameters"
 msgstr "Parâmetros"
 
@@ -2904,12 +2922,6 @@ msgstr "separação em lugar de {substitutedFrom}, o item da ordem de produção
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "separação em lugar de {substitutedFrom}, o item da ordem de produção, para {substitutedAssemblies} conjuntos"
-
-msgid "PIN"
-msgstr "PIN"
-
-msgid "Pin in to continue."
-msgstr "Insira o PIN para continuar."
 
 msgid "Pin or unpin"
 msgstr "Fixar ou desafixar"
@@ -3762,9 +3774,6 @@ msgstr "Sair"
 msgid "Sign out instead"
 msgstr "Sair da sessão em vez disso"
 
-msgid "Sign out of this terminal"
-msgstr "Sair deste terminal"
-
 msgid "Sign-in code"
 msgstr "Código de login"
 
@@ -3848,11 +3857,20 @@ msgstr "Iniciar correção"
 msgid "Start Job"
 msgstr "Iniciar ordem de produção"
 
+msgid "Start Labor"
+msgstr "Iniciar mão de obra"
+
+msgid "Start Machine"
+msgstr "Iniciar máquina"
+
 msgid "Start maintenance"
 msgstr "Iniciar manutenção"
 
 msgid "Start or pause the operation"
 msgstr "Iniciar ou pausar a operação"
+
+msgid "Start Setup"
+msgstr "Iniciar setup"
 
 msgid "Start work"
 msgstr "Iniciar trabalho"
@@ -4073,6 +4091,9 @@ msgstr "A inspeção será marcada como Aprovada e suas unidades passarão a Dis
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "A inspeção será marcada como Aprovada. Suas unidades passarão a Disponível, exceto as {fails} que foram reprovadas em uma amostra, que permanecerão Rejeitadas."
 
+msgid "The issue will go through with a warning."
+msgstr "A requisição será concluída com um aviso."
+
 msgid "the job"
 msgstr "a ordem de produção"
 
@@ -4105,9 +4126,6 @@ msgstr "O resultado aparece aqui assim que for registrado."
 
 msgid "The serial lookup failed. Try again."
 msgstr "A consulta de número de série falhou. Tente novamente."
-
-msgid "the station account"
-msgstr "a conta da estação"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4157,9 +4175,6 @@ msgstr "Estas etapas ainda não foram concluídas:"
 
 msgid "This batch has no work instructions."
 msgstr "Este lote de produção não possui instruções de trabalho."
-
-msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
-msgstr "Este navegador vira um terminal compartilhado. Para sair, você precisa do seu PIN do console."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "Isto será encerrado e seu cronômetro para em {seconds} segundos, a menos que você responda."
@@ -4375,12 +4390,6 @@ msgstr "Ficha de acompanhamento"
 msgid "Try again"
 msgstr "Tente novamente"
 
-msgid "Turn on console mode"
-msgstr "Ativar modo console"
-
-msgid "Turn on console mode?"
-msgstr "Ativar o modo console?"
-
 msgid "Two-factor authentication"
 msgstr "Autenticação de dois fatores"
 
@@ -4506,9 +4515,9 @@ msgstr "Assinatura enviada arquivo"
 msgid "Uploaded: {0}"
 msgstr "Enviado: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Enviando {0}"
 
@@ -4656,15 +4665,6 @@ msgstr "Você não tem permissão para alterar este registro, ou ele não existe
 
 msgid "You don't have the {processName} ability"
 msgstr "Você não tem a habilidade {processName}"
-
-msgid "You need {pageList}"
-msgstr "Você precisa de {pageList}"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "Você precisa de {pageList}: {levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "Você precisa de acesso a {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "Você está apontando há {hoursElapsed} horas. Você esqueceu de apontar fim?"

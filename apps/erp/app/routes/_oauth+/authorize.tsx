@@ -178,6 +178,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   // Generate and store authorization code
   const code = crypto.randomUUID();
+  // oxlint-disable-next-line carbon/route-action-shape -- the OAuth server's own record, written before a company is known
   const codeResult = await serviceRole.from("oauthCode").insert([
     {
       code,

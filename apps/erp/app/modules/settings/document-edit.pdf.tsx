@@ -110,7 +110,7 @@ export async function requireDocumentEditRecord(
   if (!type || !isDocumentEditType(type) || !id) {
     throw new Response("Document not found", { status: 404 });
   }
-  const { client, companyId, companyGroupId } = await authorize(
+  const { client, companyId, companyGroupId, role } = await authorize(
     request,
     documentEditPermissions[type]
   );
@@ -126,7 +126,7 @@ export async function requireDocumentEditRecord(
   }
   if (!record.data) throw new Response("Document not found", { status: 404 });
 
-  return { client, companyGroupId, key, record: record.data };
+  return { client, companyGroupId, role, key, record: record.data };
 }
 
 /**
@@ -216,6 +216,7 @@ interface DocumentEditPrinter {
       documentId: string;
       companyId: string;
       companyGroupId: string;
+      role: Database["public"]["Enums"]["role"] | null;
       edit: DocumentEdit | null;
       valueCollector?: ValueCollector;
     }
@@ -571,9 +572,13 @@ const DOCUMENT_EDIT_PRINTERS: Record<DocumentEditType, DocumentEditPrinter> = {
     }
   },
   packingSlip: {
-    render: (client, { documentId: id, companyId, edit, valueCollector }) =>
+    render: (
+      client,
+      { documentId: id, companyId, role, edit, valueCollector }
+    ) =>
       renderPackingSlip({
         client,
+        role,
         serviceRole: getCarbonServiceRole(),
         companyId,
         shipmentId: id,
@@ -697,6 +702,7 @@ export async function renderDocumentWithEdit(
     documentId: string;
     companyId: string;
     companyGroupId: string;
+    role: Database["public"]["Enums"]["role"] | null;
     edit: DocumentEdit | null;
     valueCollector?: ValueCollector;
   }

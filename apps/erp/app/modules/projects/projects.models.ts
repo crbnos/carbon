@@ -21,6 +21,7 @@ import {
   toPlanSnapshot
 } from "@carbon/database/project-plan";
 import { stripCsvFormulaPrefix } from "@carbon/files/csv";
+import { dateYearRangeMessage, isDateInYearRange } from "@carbon/utils/date";
 import { formatPercent, formatQuantity } from "@carbon/utils/format";
 import { estimateAtCompletion } from "@carbon/utils/project-billing";
 import {
@@ -281,7 +282,7 @@ export function canChangeProjectStatus(
 
 /**
  * The refusal for a status change of a project with a stop-work order, else
- * null (C16). The order keeps the project On Hold until Resume, which also
+ * null. The order keeps the project On Hold until Resume, which also
  * clears it; the CHECK `project_stopWork_check` refuses any other status.
  */
 export function stopWorkStatusRefusal(
@@ -325,8 +326,18 @@ export const projectMilestoneValidator = z
   .object({
     id: zfd.text(z.string().optional()),
     name: z.string().trim().min(1, { message: "Name is required" }),
-    startDate: zfd.text(z.string().optional()),
-    endDate: zfd.text(z.string().optional())
+    startDate: zfd.text(
+      z
+        .string()
+        .optional()
+        .refine(isDateInYearRange, { message: dateYearRangeMessage })
+    ),
+    endDate: zfd.text(
+      z
+        .string()
+        .optional()
+        .refine(isDateInYearRange, { message: dateYearRangeMessage })
+    )
   })
   .refine(
     (data) =>
@@ -4469,8 +4480,8 @@ export function buildLaborDistribution(
 
 /**
  * One `projectLedger` row of a business component's subtree in the tax year
- * (`getRdLedgerRows`): the work country (decision D3), the research role and
- * whether the row is funded research (decision D10).
+ * (`getRdLedgerRows`): the work country, the research role and
+ * whether the row is funded research.
  */
 export type RdLedgerRow = {
   componentId: string;
@@ -4525,7 +4536,7 @@ export type Section174ARow = {
 /**
  * The §174A R&E rows: per business component, its ledger cost split by work
  * country (Domestic, Foreign, Unknown). Burden rows go to a Burden column for
- * review and stay out of the total. Funded research is not excluded (D6):
+ * review and stay out of the total. Funded research is not excluded:
  * "Of which funded" shows it. A last row holds the totals.
  */
 export function buildSection174ARows(
@@ -4612,7 +4623,7 @@ export function monthNumber(month: string | null | undefined): number {
 
 /**
  * The tax year that holds `today` (`YYYY-MM-DD`): named by the calendar year
- * in which it starts (decision D9).
+ * in which it starts.
  */
 export function taxYearOf(today: string, taxStartMonth: number): number {
   const year = Number(today.slice(0, 4));
@@ -4625,12 +4636,12 @@ export function taxYearOf(today: string, taxStartMonth: number): number {
  * 1. Qualified hours: Timesheet rows with a role other than Not Qualified,
  *    not funded, in a Domestic country.
  * 2. Wages: the employee's imported gross wages, else the Labor ledger
- *    amount (decision D4), counted in `estimatedEmployeeCount`.
+ *    amount, counted in `estimatedEmployeeCount`.
  * 3. Supplies: Material rows; contract research: Outside Processing and
  *    Purchased Service rows; both not funded and Domestic. Computer rental
- *    is 0 (decision D7).
+ *    is 0.
  * A component with no QRE at all is left out. `unknownCountryHours` is the
- * qualified, unfunded time that has no work country (decision D2).
+ * qualified, unfunded time that has no work country.
  */
 export function buildSection6765Input(
   rows: RdLedgerRow[],

@@ -648,7 +648,7 @@ export default function AssemblyInstructionRoute() {
   const isConverting = isActivelyConverting || isAwaitingPickup;
   const revalidator = useRevalidator();
   useInterval(
-    () => revalidator.revalidate(),
+    () => void revalidator.revalidate(),
     isActivelyConverting ? 2000 : isAwaitingPickup ? 5000 : null
   );
   const cancelPlanFetcher = useAction<typeof cancelJobAction>({

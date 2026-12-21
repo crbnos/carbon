@@ -560,11 +560,10 @@ export async function updateProjectStatus(
  * checked its open purchase order lines and jobs. Refuses while a borrow the
  * project owes or lent is not paid back, while the project holds project
  * stock, and, for Capitalize, while one of its assets is still Under
- * Construction (spec `.ai/specs/2026-10-03-projects.md` → Lifecycle). A
- * Contract project then relieves its Project WIP that no progress contract
- * line owns to cost of goods sold, dated the company's day
- * (`relieveProjectWipAtClose`, audit D11). Returns the close journal, null
- * when there was nothing to relieve.
+ * Construction. A Contract project then relieves its Project WIP that no
+ * progress contract line owns to cost of goods sold, dated the company's day
+ * (`relieveProjectWipAtClose`). Returns the close journal, null when
+ * there was nothing to relieve.
  */
 export async function closeProject(
   db: Kysely<KyselyDatabase>,
@@ -5343,7 +5342,7 @@ export async function getLaborDistributionRows(
 
 /**
  * The `projectLedger` rows posted in the range to a business component or
- * its subtree, down to the next business component (decision D5), in one
+ * its subtree, down to the next business component, in one
  * query. Per row: the work country (D3: the timesheet entry's work location
  * for a Timesheet row, else the project's location), the research role (the
  * entry's, else its labor category's), the project's cost objective, and
@@ -5566,7 +5565,6 @@ export async function getCostByClin(
 // Submits one week of an employee's timesheet. Standard mode keeps Phase 1a
 // `submitTimesheetEntries`. DCAA mode adds the review check, the total-time
 // check against the timecards and the certification row.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Timekeeping).
 
 export const TIMESHEET_REVIEW_PENDING =
   "Review the changes to your timesheet first";
@@ -5744,7 +5742,6 @@ export async function submitTimesheetWeek(
 // behavior exactly. DCAA mode adds the entry window, the late reason, charge
 // restrictions, supervisor entry on a recorded absence, Pending Employee
 // Review and the correction trail.
-// Spec: .ai/specs/implemented/2026-10-09-government-contracting.md (Timekeeping).
 
 export const TIMESHEET_FUTURE_DATE = "Time cannot be entered for a future date";
 export const TIMESHEET_LATE_REASON_REQUIRED =
@@ -6274,7 +6271,7 @@ async function addEntry(
 /**
  * Inserts one timesheet entry and runs no control: the caller has applied
  * them. `addEntry` calls it after the cell's controls; `post-production-event`
- * calls it for shop time on a consume-to-project job under DCAA (D38), whose
+ * calls it for shop time on a consume-to-project job under DCAA, whose
  * hours the shop floor recorded, so the employee certifies them with the week.
  * The entry is Draft unless `status` says otherwise. A work location or
  * research role left out takes its default (`resolveRdDefaults`).
@@ -8093,7 +8090,7 @@ export async function postProjectIssue(
       context.project.identifier || context.project.name || projectId
     }`;
 
-    // A Return books at the cost the issues it reverses charged (C3), so an
+    // A Return books at the cost the issues it reverses charged, so an
     // issue and its return net to 0 in the project and in WIP. With no
     // outstanding issue (a Statistical project writes no ledger row) it
     // books at the item's current cost.
@@ -8222,7 +8219,7 @@ export async function postProjectIssue(
         unallowable: isUnallowableCharge(context, accountId),
         createdBy: userId
       });
-      // Charge at receipt (C2): the units of the project's own stock its
+      // Charge at receipt: the units of the project's own stock its
       // receipts charged write a zero-net relocation pair, per stripe drawn;
       // what is left of every stripe stays one ordinary row.
       const split = await splitReceiptChargedDrafts(trx, {
@@ -11950,10 +11947,10 @@ export async function getJobChargeTarget(
 
 /**
  * A job for a part, charged to a project element: the one path behind a plan
- * line's Create Job and a CLIN's Build (spec section 10). An Expense or
+ * line's Create Job and a CLIN's Build. An Expense or
  * Contract project consumes the job; a Capitalize project builds the
  * element's asset under construction. A prototype job always consumes to the
- * project, whatever the CLIN's billing method (D30, D33), so the user sets no
+ * project, whatever the CLIN's billing method, so the user sets no
  * flag. With no `materialId` it adds the element's Make to Order plan line
  * first, which the job then reports to; that refuses on a locked plan. The
  * job and the plan line cannot share a transaction (`insertJob` writes
@@ -15006,7 +15003,7 @@ export async function getProjectPurchaseLineTarget(
  * Runs the budget availability check (Government Contracting 5c) and formats
  * its overruns in the company's base currency. Without `GOVERNMENT_CONTRACTING`
  * the ee check returns "ok", so the message is empty. Routes decide what a
- * `warn` or a `block` does (decision C4).
+ * `warn` or a `block` does.
  */
 export async function checkProjectBudget(
   db: Kysely<KyselyDatabase>,
@@ -16051,7 +16048,6 @@ export function pegMovesForSettledActions(
 // (resolveProjectPostingAccount). The poster also writes one
 // fixedAssetCipCost row per cost, and raises the asset's acquisitionCost.
 // Capitalization (post-asset-transfer `capitalizeCip`) sums these rows.
-// Spec: .ai/specs/2026-10-03-projects.md (Capital projects).
 
 export type ProjectCipSourceType =
   | "Timesheet"
@@ -16368,7 +16364,7 @@ export async function postProjectJournal(
 
 // Project close
 
-// Project WIP relief at close (accounting audit D11). Closing a Contract
+// Project WIP relief at close. Closing a Contract
 // project moves the Project WIP that no progress contract line owns to cost
 // of goods sold, in one journal: Dr cost of goods sold / Cr the account each
 // ledger row's journal line debited, grouped by that account. The rows are
@@ -16430,7 +16426,7 @@ export async function selectUnrelievedCloseCost(
     WHERE pl."companyId" = ${companyId}
       AND pl."postingDate" <= ${closeDate}::date
       AND pl."projectId" = ${projectId}
-      -- Cost still in stock is not WIP (C2), as in the run's cost relief.
+      -- Cost still in stock is not WIP, as in the run's cost relief.
       AND NOT ${onInventoryAccount("pl")}
       AND NOT EXISTS (
         SELECT 1 FROM "projectCostRelief" r
@@ -16633,7 +16629,6 @@ export function paybackVariance(
 // element accept the charge, and the projectLedger row it writes.
 // The SQL function `project_posting_account` (migration *_projects-functions.sql)
 // mirrors `resolveProjectPostingAccount` for the SQL posting paths.
-// Spec: .ai/specs/2026-10-03-projects.md (Cost treatment → posting account).
 
 export type ProjectPostingProject = {
   id: string;
@@ -17666,7 +17661,7 @@ export type StockMaterialDraft = {
 };
 
 /**
- * Charge at receipt (C2): the receipt of a project with project stock and
+ * Charge at receipt: the receipt of a project with project stock and
  * `chargeAtReceipt` already charged the project for the units it put in the
  * project's stock. A movement of those units between the project's own
  * stock and the project charges nothing again: it writes a zero-net
@@ -17945,7 +17940,6 @@ export function reverseBillableItem(
 }
 
 // ─── Contract billing: Time & Materials items at posting ─────────────────────
-// Plan: .ai/plans/2026-10-09-project-billing-phase-4a.md (Task 8, P1, P8, P15).
 // Posting writes Time & Materials items only. Cost Plus items come only from
 // the commercial generator (`@carbon/ee/project-revenue.server`), so a Cost
 // Plus line bills nothing without commercial code.
@@ -17996,7 +17990,7 @@ type ContractLedgerRef = Pick<
  * The billing line a ledger row bills through: a line of the row's project
  * whose subtree holds the row's element and that is live on the row's posting
  * date (`startDate <= postingDate <= COALESCE(endDate, postingDate)`, P8).
- * Confirm refuses nested billing elements (P7), so at most one line matches.
+ * Confirm refuses nested billing elements, so at most one line matches.
  */
 export function contractLineForRow(
   context: ContractBillingContext,
@@ -18213,7 +18207,7 @@ export function buildContractBillableItem(args: {
   if (line.billingMethod !== "Time & Materials") return null;
   if (ledgerRow.unallowable) return null;
   // A Charge at receipt relocation pair moves cost the receipt already
-  // billed (C2): it bills nothing.
+  // billed: it bills nothing.
   if (ledgerRow.relocatesReceiptCharge) return null;
   // A dilution adjustment (Labor with 0 hours) changes the cost, never the
   // hours a Time & Materials line bills.
@@ -18399,7 +18393,7 @@ export async function insertProjectLedgerRows(
  * The T&M backfill of one line: items for the ledger rows of its billing
  * element subtree posted from the line's start through `through` that have
  * none yet (`selectRowsToBill`). Returns 0 when the line is not a live Time &
- * Materials line on `through` (P8). Confirm, an amend `add`, the line's
+ * Materials line on `through`. Confirm, an amend `add`, the line's
  * Generate billable items and the project billing invoice source call it;
  * the last one also catches rows the job-completion SQL writes, which skip
  * `insertProjectLedgerRows`.
@@ -18471,7 +18465,7 @@ export async function generateTimeAndMaterialsItems(
     .execute();
   const billed = new Set(withItem.map((item) => item.projectLedgerId));
   // Pair reversals over every row first, then bill only the rows the line
-  // is live for (P8). Posting gives no T&M item to a row dated before the
+  // is live for. Posting gives no T&M item to a row dated before the
   // line starts: an earlier line (Fixed Price, say) covered that cost. A
   // reversal dated after the start of such a row must not bill it either.
   const toBill = selectRowsToBill(rows, billed).filter(
@@ -18523,8 +18517,6 @@ export async function generateTimeAndMaterialsItems(
 // In DCAA mode an exempt employee's week is diluted (`planDilution`): each
 // entry costs hours × rate × the week's factor, and a later change to the
 // week re-dilutes its posted entries by posting the difference.
-// Spec: .ai/specs/2026-10-03-projects.md (Charging: the five entry points);
-// .ai/specs/implemented/2026-10-09-government-contracting.md (Dilution for exempt staff).
 
 export type TimesheetPostingEntry = {
   id: string;

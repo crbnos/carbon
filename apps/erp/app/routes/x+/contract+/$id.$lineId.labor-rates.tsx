@@ -87,7 +87,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
           });
           return failure("Failed to delete the ceiling");
         }
-        return done("Ceiling deleted");
+        return await done("Ceiling deleted");
       }
 
       const validation = await validator(contractRateCeilingValidator).validate(
@@ -113,7 +113,7 @@ export async function action({ request, params }: ActionFunctionArgs) {
             : "Failed to save the ceiling"
         );
       }
-      return done("Ceiling saved");
+      return await done("Ceiling saved");
     } catch (err) {
       if (!(err instanceof EntitlementError)) throw err;
       logger.error("Indirect rates are not in the company's plan", {

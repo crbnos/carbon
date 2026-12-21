@@ -3,8 +3,7 @@
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
 /**
- * v5 golden decision matrix (spec Step A):
- * .ai/specs/implemented/2026-08-12-accounting-sync-reconciler-unification.md
+ * v5 golden decision matrix.
  *
  * Pins the translation from the LEGACY decision sites (event-shaped
  * getJournalPostingDecision / getPaymentPushDecision, the sweep's

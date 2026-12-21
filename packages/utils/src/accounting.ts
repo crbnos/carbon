@@ -44,7 +44,7 @@ export function toDisplayCredit(
  * Posting source distinguishes operational documents (receipts, shipments,
  * invoices) from accounting entries (manual JEs, depreciation, disposals).
  * Locked periods reject operational posting but still accept accounting
- * adjustments; Closed periods reject both. See period-closing spec §Enforcement.
+ * adjustments; Closed periods reject both.
  */
 export type PeriodPostingSource = "operational" | "accounting";
 

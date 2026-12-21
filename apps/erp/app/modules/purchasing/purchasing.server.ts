@@ -23,11 +23,17 @@ import {
   approvalRequestStatus,
   purchaseOrderForceDeleteRequestStatus,
   purchaseOrderStatus,
+  purchaseRequisitionStatus,
   supplierQuoteStatus,
   supplierSupplierStatus
 } from "@carbon/database/lifecycle";
 import { Result } from "@carbon/database/postgrest";
 import { applyRate, round, SCALE } from "@carbon/database/precision";
+import {
+  releasePurchaseRequisitions,
+  reopenOrderedPurchaseRequisitions,
+  syncReceivedPurchaseRequisitions
+} from "@carbon/database/purchase-requisition";
 import {
   convertUnitPrice,
   supplierPartCurrency
@@ -62,6 +68,7 @@ import { storage, storedDocumentPdfName } from "@carbon/files";
 import { trigger } from "@carbon/jobs";
 import { checkPartyContactRequirement } from "@carbon/lib/party-contact.server";
 import { trackWorkEvent } from "@carbon/lib/telemetry";
+import { raiseMoment } from "@carbon/lib/workflows";
 import { getLogger } from "@carbon/logger";
 import { NotificationEvent } from "@carbon/notifications";
 import type { JSONContent } from "@carbon/react";
@@ -2538,10 +2545,13 @@ export const deletePurchaseOrders = defineServiceFn({
       (order) => order.status!
     );
     // One transaction: a delete that fails (an invoice line still names the
-    // order) must leave its approval requests pending.
+    // order) must leave its approval requests pending. The orders still in the
+    // status they were checked in are locked first, so requisitions are
+    // reopened only for orders that go.
     const removed = await ctx.transaction(async (tx) => {
-      const rows = await tx.asSystem.pg
-        .deleteFrom("purchaseOrder")
+      const locked = await tx.asSystem.pg
+        .selectFrom("purchaseOrder")
+        .select("id")
         .where("companyId", "=", companyId)
         .where((eb) =>
           eb.or(
@@ -2557,6 +2567,21 @@ export const deletePurchaseOrders = defineServiceFn({
             )
           )
         )
+        .orderBy("id")
+        .forUpdate()
+        .execute();
+      if (locked.length === 0) return [];
+      const purchaseOrderIds = locked.map((order) => order.id);
+      await releasePurchaseRequisitions(tx.asSystem.pg, {
+        companyId,
+        userId,
+        at: datetime.timestamp(),
+        purchaseOrderIds
+      });
+      const rows = await tx.asSystem.pg
+        .deleteFrom("purchaseOrder")
+        .where("companyId", "=", companyId)
+        .where("id", "in", purchaseOrderIds)
         .returning(["id", "status"])
         .execute();
       await service.cancelPendingApprovals(tx.asSystem.pg, {
@@ -3116,6 +3141,12 @@ export const decidePurchaseOrderForceDelete = defineServiceFn({
           userId,
           purchaseOrderIds: [request.purchaseOrderId]
         });
+        await releasePurchaseRequisitions(db, {
+          companyId,
+          userId,
+          at: now,
+          purchaseOrderIds: [request.purchaseOrderId]
+        });
         await db
           .deleteFrom("purchaseOrder")
           .where("id", "=", request.purchaseOrderId)
@@ -3397,6 +3428,12 @@ export const reopenPurchaseOrder = defineServiceFn({
         : reopened.error;
     }
 
+    // A closed order's partly received requisitions were Received.
+    if (currentStatus === "Closed") {
+      await service.syncPurchaseRequisitionsReceived(ctx, {
+        purchaseOrderIds: [purchaseOrderId]
+      });
+    }
     if (reopened.value) return { purchaseOrderId, status, revision: true };
 
     // Planned makes the lines MRP supply. An order that already was supply
@@ -3453,7 +3490,20 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
           message: purchaseOrderStatus.refusal(null, "Closed")
         });
       }
-      return requests.length;
+      // Nothing more comes in: what came is Received, the rest is back in
+      // the buyer queue.
+      const requisitions = {
+        companyId: ctx.company.id,
+        userId: ctx.auditUserId,
+        at: datetime.timestamp(),
+        purchaseOrderIds: [purchaseOrderId]
+      };
+      const received = await syncReceivedPurchaseRequisitions(
+        tx.asSystem.pg,
+        requisitions
+      );
+      await reopenOrderedPurchaseRequisitions(tx.asSystem.pg, requisitions);
+      return { approvals: requests.length, received };
     });
     if (closed.isErr()) {
       return closed.error.category === "internal"
@@ -3464,13 +3514,14 @@ export const closePurchaseOrderAndApprovals = defineServiceFn({
         : closed.error;
     }
 
-    if (closed.value) {
+    if (closed.value.approvals) {
       logger.info("Cancelled pending approval requests when closing", {
         companyId: ctx.company.id,
         purchaseOrderId,
-        count: closed.value
+        count: closed.value.approvals
       });
     }
+    await service.raisePurchaseRequisitionsReceived(ctx, closed.value.received);
     return { purchaseOrderId };
   }
 });
@@ -4998,6 +5049,11 @@ export const updatePlanningPurchaseOrderLine = defineServiceFn({
     }
     // Sent or put in approval after the status check above.
     if (!saved.updated) return committed();
+    if (line.field === "quantity") {
+      await service.syncPurchaseRequisitionsReceived(ctx, {
+        purchaseOrderLineIds: [target.data.id]
+      });
+    }
     return { message: "Updated purchase order line" };
   }
 });
@@ -5316,6 +5372,12 @@ export const applyPlanningActions = defineServiceFn({
         },
         catch: (error) => error
       });
+      if (lineActions.isOk() && toClaim.length > 0) {
+        // An Increase or Decrease can make a line received, or no longer.
+        await service.syncPurchaseRequisitionsReceived(ctx, {
+          purchaseOrderLineIds: toClaim.map(({ line }) => line.id)
+        });
+      }
       if (lineActions.isErr()) {
         logger.error(
           "Failed to apply planning actions to purchase order lines",
@@ -5573,14 +5635,7 @@ export const deletePurchaseOrderLine = defineServiceFn({
     return service.amendPurchaseOrder(
       ctx,
       line.data.purchaseOrderId,
-      async () =>
-        unwrap(
-          ctx,
-          await service.deletePurchaseOrderLine(
-            ctx.asCaller.supabase,
-            input.purchaseOrderLineId
-          )
-        ),
+      () => service.deletePurchaseOrderLine(ctx, input.purchaseOrderLineId),
       { line: { ...line.data, purchaseQuantity: null }, restatesStatus: true }
     );
   }
@@ -7907,7 +7962,13 @@ export const shortClosePurchaseOrderLine = defineServiceFn({
     if (!result.found) {
       return new NotFoundError({ message: "Purchase order line not found" });
     }
-    if (result.refusal) return new RuleError({ message: result.refusal });
+    if (result.refusal !== null)
+      return new RuleError({ message: result.refusal });
+    // A close after a partial receipt is the most that will come in.
+    await service.raisePurchaseRequisitionsReceived(
+      ctx,
+      result.requisitionsReceived
+    );
     return { purchaseOrderId, lineId, status: result.status };
   }
 });
@@ -10141,21 +10202,24 @@ export const getPurchaseRequisitions = defineServiceFn({
  * List my purchase requisitions.
  *
  * @remarks
- * The caller's own requisitions, newest first: Open, Ordered (with its PO),
- * Dismissed (with the buyer's reason) or Cancelled.
+ * The caller's own requisitions, newest first, optionally of one status:
+ * Open, Ordered or Received (with its PO), Dismissed (with the buyer's
+ * reason) or Cancelled.
  *
  * @mcp read
  */
 export const getMyPurchaseRequisitions = defineServiceFn({
   input: z.object({
+    status: z.enum(purchaseRequisitionStatus.states).optional(),
     limit: z.number().int().min(1).max(200).default(100)
   }),
   permission: "employee",
 
-  async run(ctx, { limit }) {
+  async run(ctx, { status, limit }) {
     return service.getMyPurchaseRequisitions(ctx.asSystem.pg, {
       companyId: ctx.company.id,
       userId: ctx.auditUserId,
+      status,
       limit
     });
   }
@@ -10508,6 +10572,22 @@ export const orderPurchaseRequisitions = defineServiceFn({
         cause: settled.error
       });
     }
+    // Keyed by the PO line, so a resend dedupes and a reorder after the line
+    // was deleted is a new moment.
+    await Promise.all(
+      ordered.map((row) =>
+        raiseMoment("purchasing.requisitionOrdered", {
+          outputs: {
+            purchaseRequisition: { id: row.requisitionId },
+            purchaseOrder: { id: row.purchaseOrderId },
+            orderedBy: { id: userId }
+          },
+          companyId,
+          actorId: userId,
+          momentId: `requisition-ordered:${row.purchaseOrderLineId}`
+        })
+      )
+    );
 
     const handled = new Set([
       ...ordered.map((row) => row.requisitionId),

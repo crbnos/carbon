@@ -1199,7 +1199,6 @@ export function activationCutoverDates(
 }
 
 // -- Tax determination --
-// See .ai/specs/2026-10-16-multi-jurisdiction-tax.md ("Determination").
 
 export type LineTaxDecision = {
   taxCodeId: string | null;
@@ -2276,8 +2275,7 @@ export function mapTrialBalanceAccounts(
 
 // The two files of a chart of accounts import. The chart says which accounts
 // exist; the default accounts file says which of them each default role uses.
-// Pure: the route plans and applies the rows
-// (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
+// Pure: the route plans and applies the rows.
 
 /** The columns of the chart template, in order. */
 export const CHART_CSV_COLUMNS = [
@@ -2840,7 +2838,7 @@ function groupByAsset<T extends { leaseLineId: string }>(rows: T[]) {
 }
 
 /**
- * The lessee's lease balances as of `asOf` (spec §11). One row per leased
+ * The lessee's lease balances as of `asOf`. One row per leased
  * asset classified Operating or Finance whose lease has commenced by `asOf`
  * and that is still on the books: it has schedule months after `asOf`, or it
  * ends after `asOf` (`endedOn`). A Terminated or Purchased asset drops out on

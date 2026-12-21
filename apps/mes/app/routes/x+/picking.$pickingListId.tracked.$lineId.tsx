@@ -7,6 +7,7 @@ import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
 import { Permissions } from "@carbon/database/access";
+import { withSplitParents } from "@carbon/lib/production/material-issue";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { userContext } from "#/context";
@@ -83,7 +84,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 
   return {
-    entities: entities.data ?? [],
+    entities: await withSplitParents(client, companyId, entities.data ?? []),
     trackingType,
     quantityRequired: Math.max(
       0,

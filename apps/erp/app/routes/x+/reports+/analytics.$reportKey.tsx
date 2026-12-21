@@ -458,7 +458,7 @@ export default function AnalyticsReportRoute() {
     }
 
     setDrillTitle(titleParts.join(" · "));
-    linesFetcher.load(
+    void linesFetcher.load(
       `${path.to.api.analyticsReportLines(reportKey)}&${searchParams.toString()}`
     );
   };

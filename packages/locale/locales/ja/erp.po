@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {以下の問題を修正し、ファイル全�
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# 変更} other {# 変更}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {この保管タイプを使用している品目は# 件です。削除すると、この品目の保管タイプは消去されます。} other {この保管タイプを使用している品目は# 件です。削除すると、これらの品目の保管タイプは消去されます。}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: 明細のプロパティを保存するにはシリアル番号を入力するか、プロパティをクリアしてください。"
 
@@ -1411,9 +1414,6 @@ msgstr "{overdueBorrowCount, plural, one {# 件の貸与が返却期限を超過
 
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# 件の明細で、受注の請求可能残高を超える請求が行われています} other {# 件の明細で、受注の請求可能残高を超える請求が行われています}}"
-
-msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
-msgstr "{overrides, plural, one {# 人が個別の設定を持っています} other {# 人員が個別の設定を持っています}}"
 
 msgid "{overrides} overridden"
 msgstr "{overrides} 件を上書き"
@@ -2429,6 +2429,12 @@ msgstr "発注書のタグが変更される"
 
 msgid "A purchase order's type changes"
 msgstr "発注書の種類が変更される"
+
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "品質上の問題―記録された特別採用または不具合で、調査およびアクションタスクの設定可能なワークフローを備えています。"
@@ -4173,6 +4179,9 @@ msgstr "費用要素別配分基準"
 msgid "Allow lowercase item IDs"
 msgstr "品目IDの小文字を許可"
 
+msgid "Allow with a reason"
+msgstr "理由を添えて許可"
+
 msgid "Allowability"
 msgstr "許容性"
 
@@ -4668,6 +4677,9 @@ msgstr "適用先"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "適用済み金額、値引額、償却額は会社の基本通貨（{baseCurrency}）で表示されます。"
+
+msgid "Applies at every location."
+msgstr "すべての拠点に適用されます。"
 
 msgid "Applies to"
 msgstr "適用対象"
@@ -5218,6 +5230,10 @@ msgstr "シフト「{name}」を{locationName}から削除してもよろしい�
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "出荷方法: {0} を削除してもよろしいですか?これは元に戻せません。"
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "保管タイプ「{0}」を削除してもよろしいですか？ {itemsNote} この操作は元に戻せません。"
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6436,9 +6452,6 @@ msgstr "ブロック"
 
 msgid "Block with an error"
 msgstr "エラーでブロック"
-
-msgid "Block, allow override"
-msgstr "ブロック、上書き許可"
 
 msgid "Blocked"
 msgstr "ブロック中"
@@ -8279,6 +8292,9 @@ msgstr "仕入先見積を比較"
 msgid "Compare with current"
 msgstr "現在と比較"
 
+msgid "Compare with field"
+msgstr "フィールドと比較"
+
 msgid "Compare with…"
 msgstr "比較対象を選択"
 
@@ -8714,9 +8730,6 @@ msgstr "コンソールオペレーターのアカウントは承認できませ
 
 msgid "Console Operator Created"
 msgstr "コンソールオペレーターが作成されました"
-
-msgid "Console PIN"
-msgstr "コンソールPIN"
 
 msgid "Construction in Progress"
 msgstr "建設中資産"
@@ -9698,9 +9711,6 @@ msgstr "設備の修理と保全活動を追跡するための新しい保全指
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "受注を満たすために新しい生産製造指図を作成"
-
-msgid "Create a new role for different access."
-msgstr "別のアクセス権のために、新しいロールを作成してください。"
 
 msgid "Create a new Stripe customer instead"
 msgstr "代わりに新しいStripe得意先を作成"
@@ -13784,9 +13794,6 @@ msgstr "他のすべての税コード。別の連携先税率を選択して再
 msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
 msgstr "見積依頼や見積を送信すると、図面などの部品ファイルはすべて最初からチェックが入ります。送らないものはチェックを外してください。"
 
-msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
-msgstr "このタイプのすべての人は個別の設定を失い、タイプのアクセス権が適用されます。処理はバックグラウンドで実行され、完了すると通知が届きます。"
-
 msgid "Every posted journal line in a period"
 msgstr "期間内のすべての転記済み仕訳明細"
 
@@ -14118,6 +14125,9 @@ msgstr "選択した工法が完了すると使用期限が開始します。"
 
 msgid "Expiry begins when the selected process starts."
 msgstr "選択した工法が開始すると使用期限が開始します。"
+
+msgid "Expiry Date"
+msgstr "使用期限日"
 
 msgid "Expiry trace"
 msgstr "使用期限トレース"
@@ -15727,6 +15737,9 @@ msgstr "等級"
 
 msgid "Gradient"
 msgstr "グラデーション"
+
+msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
+msgstr "全員にフルアクセスを付与するのではなく、各ユーザーに細粒度で、モジュール単位の権限を付与します。"
 
 msgid "Grants Ability"
 msgstr "スキルを付与"
@@ -17338,6 +17351,9 @@ msgstr "課題の説明"
 msgid "Issue Details"
 msgstr "不適合の詳細"
 
+msgid "Issue ID"
+msgstr "出庫ID"
+
 msgid "Issue material"
 msgstr "材料を出庫"
 
@@ -17346,6 +17362,9 @@ msgstr "材料を出庫"
 
 msgid "Issue material (the open element)"
 msgstr "材料を出庫（オープン要素）"
+
+msgid "Issue material to job"
+msgstr "製造指図へ材料を出庫"
 
 msgid "Issue Name"
 msgstr "問題名"
@@ -17493,6 +17512,9 @@ msgstr "アイテム"
 
 msgid "Item / Location"
 msgstr "品目 / 場所"
+
+msgid "Item custom fields"
+msgstr "品目のカスタムフィールド"
 
 msgid "Item filters"
 msgstr "品目の絞り込み"
@@ -17699,9 +17721,6 @@ msgstr "製造指図は一時停止中"
 msgid "Job Priority"
 msgstr "ジョブ優先度"
 
-msgid "Job readable"
-msgstr "ジョブ読取可能"
-
 msgid "Job released"
 msgstr "製造指図がリリース済"
 
@@ -17789,6 +17808,9 @@ msgstr "かんばんカード"
 
 msgid "Kanban for {kanbanName}"
 msgstr "{kanbanName}のかんばん"
+
+msgid "Kanban ID"
+msgstr "かんばんID"
 
 msgid "Kanban IDs"
 msgstr "かんばんID"
@@ -19233,6 +19255,9 @@ msgstr "所有権を管理"
 msgid "Manage shared sections"
 msgstr "共有セクションを管理"
 
+msgid "Manage storage types"
+msgstr "保管タイプを管理"
+
 msgid "Manage Subscription"
 msgstr "サブスクリプションを管理"
 
@@ -20343,6 +20368,9 @@ msgstr "所要日目標"
 msgid "Needed {0}"
 msgstr "{0}が必要"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "必要日"
 
@@ -21032,6 +21060,9 @@ msgstr "まだ{0}がありません"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "この拠点では{departmentName}の作業はスケジュール済みではありません。"
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "{title}はまだありません"
@@ -21925,9 +21956,6 @@ msgstr "売掛金がありません"
 msgid "No received quantity remains creditable"
 msgstr "受領数量でクレジット対象が残っていません"
 
-msgid "No records found"
-msgstr "レコードが見つかりません"
-
 msgid "No reference image"
 msgstr "参照画像がありません"
 
@@ -22229,9 +22257,6 @@ msgstr "{0} 向けの適格者がいません"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "適格者がいません。プロセスのスキルに誰かを追加してください。"
 
-msgid "Nobody on this type has their own settings."
-msgstr "このタイプの人は、誰も個別の設定を持っていません。"
-
 msgid "Nobody staffed"
 msgstr "配置者なし"
 
@@ -22249,9 +22274,6 @@ msgstr "公称値"
 
 msgid "Nominal Cost"
 msgstr "名目原価"
-
-msgid "Non conformance"
-msgstr "不適合"
 
 msgid "Non Conformance Type"
 msgstr "不適合タイプ"
@@ -23315,9 +23337,6 @@ msgstr "オープン税率"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "カットオーバー日で帳簿をオープンします。会計の有効化は一方向です。"
 
-msgid "Open the MES"
-msgstr "MES を開く"
-
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Onshape Government連携を開いて、その設定を保存して再度接続してください。"
 
@@ -23498,6 +23517,9 @@ msgstr "作業者は、すべてのステップを開始できます。"
 
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "作業者は、タイマーを一時停止する際に、生産 → 一時停止理由から理由を選択します。"
+
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "作業者は理由を入力する必要があります。理由はバッチの履歴に保存されます。"
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "作業者はステップを記録する前に、必須の写真をすべて撮影する必要があります。"
@@ -23785,9 +23807,6 @@ msgstr "{0}の分類を上書き"
 msgid "Override line {line}"
 msgstr "明細{line}を上書き"
 
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "上書きにはinventory:update権限と理由が必要です。"
-
 msgid "Override Peg"
 msgstr "上書きペグ"
 
@@ -23833,9 +23852,6 @@ msgstr "見積方法でターゲット製造方法を上書きします"
 
 msgid "owes"
 msgstr "ツケ"
-
-msgid "Own settings"
-msgstr "個別の設定"
 
 msgid "Owner"
 msgstr "責任者"
@@ -24346,12 +24362,6 @@ msgstr "待機中の支払（未転記）"
 msgid "People"
 msgstr "人員"
 
-msgid "People with own settings"
-msgstr "個別の設定を持つ人員"
-
-msgid "People with their own settings"
-msgstr "個別の設定を持つ人員"
-
 msgid "Per"
 msgstr "あたり"
 
@@ -24649,9 +24659,6 @@ msgstr "{0}をピン留"
 
 msgid "Pin {label}"
 msgstr "{label}をピン留め"
-
-msgid "Pin in to continue."
-msgstr "続行するにはPINを入力してください。"
 
 msgid "Pin or unpin"
 msgstr "ピン留めまたはピン留め解除"
@@ -25879,8 +25886,14 @@ msgstr "{supplierName}向けの発注書"
 msgid "Purchase Order Force Delete"
 msgstr "発注書の強制削除"
 
+msgid "Purchase order ID"
+msgstr "発注書ID"
+
 msgid "Purchase Order ID"
 msgstr "発注書ID"
+
+msgid "Purchase order line"
+msgstr ""
 
 msgid "Purchase Order Line"
 msgstr "発注書明細"
@@ -25932,6 +25945,9 @@ msgstr "購入数量"
 
 msgid "Purchase receipts"
 msgstr "購入入荷"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "購買返品"
@@ -26511,9 +26527,6 @@ msgstr "これを読んでください — Carbonがあなたのセットアッ�
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "これを読み通してください。正しいと思ったら、下部で署名してください。これはあなたの商業契約が指す声明であり、価格や法的条件は含まれていません。"
-
-msgid "Readable"
-msgstr "読み取り可能"
 
 msgid "Readable ID"
 msgstr "表示ID"
@@ -27315,9 +27328,6 @@ msgstr "{label}を除去"
 msgid "Remove {name}"
 msgstr "{name}を除去"
 
-msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
-msgstr "個別の設定を除去すると、その画面ではこの人にタイプのアクセス権が再び適用されます。アクセス権を引き上げたり追加したりするには、アップグレードが必要です。"
-
 msgid "Remove API key"
 msgstr "APIキーを除去"
 
@@ -27702,6 +27712,9 @@ msgstr "レビュー済みのスナップショットを、製造指図の現在
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "PDFを置き換えると、このドキュメント上のすべてのバルーン配置が削除されます。特性行とその値は保持されます。新しい図面でバルーンを再度配置できます。"
 
+msgid "Replenish"
+msgstr "補充する"
+
 msgid "Replenishment"
 msgstr "補充"
 
@@ -28001,9 +28014,6 @@ msgstr "リセット"
 
 msgid "Reset all overrides"
 msgstr "すべての上書きをリセット"
-
-msgid "Reset all to role"
-msgstr "すべてをロールに戻す"
 
 msgid "Reset PIN"
 msgstr "PINをリセット"
@@ -28954,6 +28964,9 @@ msgstr "受注"
 
 msgid "Sales Order"
 msgstr "受注"
+
+msgid "Sales order ID"
+msgstr "受注ID"
 
 msgid "Sales Order ID"
 msgstr "受注ID"
@@ -30409,9 +30422,6 @@ msgstr "期日を設定"
 msgid "Set every page of {0} to {1}"
 msgstr "{0} のすべてのページを {1} に設定"
 
-msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
-msgstr "モジュール単位でアクセス権を設定し、モジュールを展開するとページごとに細かく調整できます。変更は次回のリクエスト時に、このタイプのすべての人に反映されます。ただし、個別の設定を持つ<0>{overrides, plural, one {# 人} other {# 人員}}</0>には反映されません。"
-
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "モジュール単位でアクセス権を設定し、モジュールを展開すると各ページを細かく調整できます。変更は、このタイプを持つ全員に次回のリクエストから反映されます。"
 
@@ -30642,6 +30652,9 @@ msgstr "保存期間と使用期限の設定が更新されました"
 
 msgid "Shelf Life Start Process"
 msgstr "保存期間開始プロセス"
+
+msgid "Shelf Life Type"
+msgstr "保存期間タイプ"
 
 msgid "Shelf-Life"
 msgstr "棚卸し寿命"
@@ -31423,14 +31436,14 @@ msgstr "参照伝票"
 msgid "Source Document"
 msgstr "参照伝票"
 
+msgid "Source document ID"
+msgstr "参照伝票ID"
+
 msgid "Source Document ID"
 msgstr "参照伝票ID"
 
 msgid "Source Document Number"
 msgstr "参照伝票番号"
-
-msgid "Source document readable"
-msgstr "参照伝票判読可能"
 
 msgid "Source Document Type"
 msgstr "参照伝票タイプ"
@@ -31836,6 +31849,9 @@ msgstr "在庫転送"
 
 msgid "Stock Transfer"
 msgstr "在庫転送"
+
+msgid "Stock transfer ID"
+msgstr "在庫転送ID"
 
 msgid "Stock Transfer ID"
 msgstr "在庫移動ID"
@@ -32376,9 +32392,6 @@ msgstr "仕入先品"
 
 msgid "Supplier part actions"
 msgstr "仕入先部品の操作"
-
-msgid "Supplier part created"
-msgstr "仕入先部品を作成しました"
 
 msgid "Supplier Part ID"
 msgstr "仕入先品番"
@@ -33540,15 +33553,6 @@ msgstr "毎日の実行では、売上として扱われる個のみ請求され
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "在庫が下回らないようにしたいダッシュ付きの閾値。"
 
-msgid "The database API reads these records only with this page, and each person reads their own."
-msgstr "データベース API は、このページの権限でのみこれらのレコードを読み取ります。各自は自分のレコードを読み取れます。"
-
-msgid "The database API reads these records only with this page."
-msgstr "データベース API は、このページの権限でのみこれらのレコードを読み取ります。"
-
-msgid "The database API still reads these records with any page of the module."
-msgstr "データベース API は、引き続きこのモジュールのどのページの権限でもこれらのレコードを読み取ります。"
-
 msgid "The database is not available right now. Try again in a moment."
 msgstr "データベースは現在利用可能ではありません。しばらくしてからもう一度お試しください。"
 
@@ -33912,6 +33916,9 @@ msgstr "製造指図の仕掛品残高がこの資産に移動され、製造指
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "このルールが適用する調整の種類—値引、割増、または固定上書き。Amount Typeと組み合わせて、各明細の実際の差分を計算します。"
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "品目に必要な保管の種類です（冷蔵や危険物など）。保管ルールはこの値を使って、どの保管ユニットに品目を置けるかを判定します。"
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "この属性が受け入れる値の種類（テキスト、数字、日付、ブール値、リスト）。属性に記録された値がある場合、ロック中になります。"
@@ -34776,9 +34783,6 @@ msgstr "日付と分割は明細から再度計画されます。"
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "各材料が保管ユニットを持つまで、次のバックフラッシュは拒否されます。"
 
-msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
-msgstr "個別の設定は、その設定が対象とするページではタイプの設定より優先されます。そのため、タイプへの変更はそのページには反映されません。"
-
 msgid "Theme"
 msgstr "テーマ"
 
@@ -34930,9 +34934,6 @@ msgstr "このバックアップはまだチェックされていません。違
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "このブラウザはプッシュ通知に対応していません。iPhoneまたはiPadの場合は、まずCarbonをホーム画面に追加してください。"
-
-msgid "This browser is a console terminal"
-msgstr "このブラウザはコンソール端末です"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "これは後で変更することはできません — {integrationName}は接続できる会計システムが1つだけに限定されているため、この選択はCarbonが実行できることを決定します。切り替えるには、アンインストールして再度接続する必要があります。"
@@ -35224,9 +35225,6 @@ msgstr "この期間には転記された仕訳がなく、永久に削除でき
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "この会計期間はクローズ済みのため、チェックリストは読み取り専用です。"
-
-msgid "This person has no own settings. They have the type's access."
-msgstr "この人には個別の設定がありません。タイプのアクセス権が適用されています。"
 
 msgid "This PIN will not be shown again."
 msgstr "このPINは再度表示されません。"
@@ -36899,9 +36897,9 @@ msgstr "アップロード完了: {0}"
 msgid "Uploading"
 msgstr "アップロード中"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "アップロード中 {0}"
 
@@ -37026,9 +37024,6 @@ msgstr "部品表を使用"
 msgid "Use the calculated cost for {0}"
 msgstr "{0}の計算原価を使用"
 
-msgid "Use the MES on this browser."
-msgstr "このブラウザでは MES を使用してください。"
-
 msgid "Use the record's value"
 msgstr "レコードの値を使用"
 
@@ -37083,6 +37078,9 @@ msgstr "耐用年数(月)"
 
 msgid "User"
 msgstr "ユーザー"
+
+msgid "User Permissions"
+msgstr "ユーザー権限"
 
 msgid "User roles"
 msgstr "ユーザーロール"
@@ -38785,7 +38783,7 @@ msgid "You haven't created any contacts yet."
 msgstr "まだ担当者を作成していません。"
 
 msgid "You haven't requested anything yet"
-msgstr "まだ依頼はありません"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "あなたはユニットを帳簿に記載し、それを減価償却します。レンタル料は発生時に売上高として計上されます。"
@@ -38798,15 +38796,6 @@ msgstr "あなたがリード"
 
 msgid "You name a project owner with decision authority"
 msgstr "意思決定権を持つプロジェクト責任者を指名します"
-
-msgid "You need {pageList}"
-msgstr "{pageList}が必要です"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "{pageList}が必要です: {levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "{pageList}へのアクセス権が必要です"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "これらの選択肢を読み込むには、ワークフローの編集権限が必要です。"

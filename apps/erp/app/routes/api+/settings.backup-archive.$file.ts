@@ -78,7 +78,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     return download;
   };
 
-  (async () => {
+  void (async () => {
     try {
       // Sliding window: keep up to DOWNLOAD_CONCURRENCY downloads in flight, but
       // write entries to the tar strictly in index order.

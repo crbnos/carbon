@@ -4,8 +4,9 @@
 
 // The kanban Start and Complete scans (`x+/start.$operationId.tsx`,
 // `x+/end.$operationId.tsx`): a GET from the MES kanban wedge, the ERP kanban
-// card or a printed traveler QR, which names a unit only when the screen held
-// one. The routes authenticate and pass their clients in.
+// card or a printed traveler QR, or the POST of a camera scan's confirm. A
+// scan names a unit only when the screen held one. The routes authenticate and
+// pass their clients in.
 
 import { error, success } from "@carbon/auth";
 import { flash } from "@carbon/auth/session.server";
@@ -32,10 +33,12 @@ import { datetime } from "@carbon/utils/datetime";
 import { redirect } from "@carbon/utils/redirect";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { erpPosting } from "#/services/erp";
+import { productionEventType } from "#/services/models";
 import {
   abilityBlockRefusal,
   finishJobOperation,
   getRequiredScanShortfall,
+  getScannedOperation,
   insertProductionQuantity,
   postEndedProductionEvents
 } from "#/services/operations.service";
@@ -69,6 +72,44 @@ type ScanArgs = {
   operationId: string;
 };
 
+/**
+ * What a scanned start or end link names, for the operator to confirm before
+ * it writes. Throws a redirect to the operations list when the link names no
+ * operation in this company.
+ */
+export async function scannedOperationConfirmation(
+  client: SupabaseClient<Database>,
+  {
+    request,
+    companyId,
+    operationId
+  }: Pick<ScanArgs, "request" | "companyId" | "operationId">
+) {
+  const operation = await getScannedOperation(client, operationId, companyId);
+  if (operation.error || !operation.data) {
+    throw redirect(
+      path.to.operations,
+      await flash(
+        request,
+        error(operation.error, "Operation not found", { operationId })
+      )
+    );
+  }
+  const item = operation.data.jobMakeMethod?.item;
+  return {
+    description: operation.data.description,
+    jobReadableId: operation.data.job?.jobId ?? null,
+    itemReadableId: item?.readableIdWithRevision ?? null,
+    itemName: item?.name ?? null
+  };
+}
+
+/** The timer a start link's `?type=` names; Labor when it names none or another. */
+export function scanStartType(url: URL): (typeof productionEventType)[number] {
+  const type = url.searchParams.get("type");
+  return productionEventType.find((known) => known === type) ?? "Labor";
+}
+
 /** Starts a timer on the operation (the kanban Start card). Throws a redirect. */
 export async function startOperationByScan(
   deps: StartScanDeps,
@@ -76,14 +117,7 @@ export async function startOperationByScan(
 ): Promise<never> {
   const url = new URL(request.url);
   const { serviceRole } = deps;
-
-  let type = (url.searchParams.get("type") ?? "Labor") as
-    | "Setup"
-    | "Labor"
-    | "Machine";
-  if (!["Setup", "Labor", "Machine"].includes(type)) {
-    type = "Labor";
-  }
+  const type = scanStartType(url);
 
   const jobOperation = await serviceRole
     .from("jobOperation")

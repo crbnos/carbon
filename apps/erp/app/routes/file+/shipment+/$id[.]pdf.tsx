@@ -9,7 +9,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { renderPackingSlip } from "~/modules/inventory/packing-slip.pdf";
 
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(
+  const { client, companyId, role } = await authorize(
     request,
     Permissions.Inventory.Shipments.View
   );
@@ -19,6 +19,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
   return renderPackingSlip({
     client,
+    role,
     serviceRole: getCarbonServiceRole(),
     companyId,
     shipmentId: id

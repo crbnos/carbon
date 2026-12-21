@@ -119,7 +119,7 @@ export default function IndirectRatesStatementRoute() {
     <Drawer
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) void onClose();
       }}
     >
       <DrawerContent size="xl">

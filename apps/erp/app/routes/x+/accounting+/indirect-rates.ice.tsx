@@ -54,7 +54,7 @@ export default function IndirectRatesIceRoute() {
     <Drawer
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) void onClose();
       }}
     >
       <DrawerContent size="lg">

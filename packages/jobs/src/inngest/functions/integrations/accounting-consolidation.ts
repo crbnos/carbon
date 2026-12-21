@@ -37,7 +37,7 @@ import {
 import { getLogger } from "@carbon/logger";
 import type { SupabaseClient } from "@supabase/supabase-js";
 /**
- * Daily-consolidation cron (posting sync, spec Phase B §6).
+ * Daily-consolidation cron (posting sync).
  *
  * Companies whose posting-sync settings resolve to consolidation "daily"
  * have their journalEntry operations HELD at drain time (the drain excludes

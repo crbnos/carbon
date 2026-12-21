@@ -129,7 +129,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
           .in("id", invoiceLineIds)
       : null;
 
-  // Lease classification (spec §4): the company's thresholds, and — while the
+  // Lease classification: the company's thresholds, and — while the
   // agreement is Draft — what activation will derecognize each line at (the
   // fleet unit's net book value), so the Activate confirmation can preview
   // the commencement journal. Each line is priced at its own rate.

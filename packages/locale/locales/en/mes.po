@@ -46,6 +46,14 @@ msgstr "\"{column}\" is required."
 msgid "(Inactive)"
 msgstr "(Inactive)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Show # more bin} other {Show # more bins}}"
@@ -858,6 +866,9 @@ msgstr "Choose how Carbon reaches you."
 msgid "Choose Pass or Fail"
 msgstr "Choose Pass or Fail"
 
+msgid "Choose stock that has not expired."
+msgstr "Choose stock that has not expired."
+
 msgid "Choose the operation to open for this unit"
 msgstr "Choose the operation to open for this unit"
 
@@ -1001,9 +1012,6 @@ msgstr "Connecting"
 msgid "Console Mode"
 msgstr "Console Mode"
 
-msgid "Console mode was not changed"
-msgstr "Console mode was not changed"
-
 msgid "Consumed"
 msgstr "Consumed"
 
@@ -1071,9 +1079,6 @@ msgstr "Country code"
 
 msgid "Coverage"
 msgstr "Coverage"
-
-msgid "Create"
-msgstr "Create"
 
 #. placeholder {0}: search.trim() === "" ? createLabel : search
 msgid "Create {0}"
@@ -1341,20 +1346,21 @@ msgstr "Empty work centers"
 msgid "End Operations"
 msgstr "End Operations"
 
+msgid "Enter a reason below to record the override."
+msgstr "Enter a reason below to record the override."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 
-msgid "Enter PIN for {selectedName}"
-msgstr "Enter PIN for {selectedName}"
+#. placeholder {0}: selectedPerson.name
+msgid "Enter PIN for {0}"
+msgstr "Enter PIN for {0}"
 
 msgid "Enter the 6-digit code from your authenticator app"
 msgstr "Enter the 6-digit code from your authenticator app"
 
 msgid "Enter the 6-digit code from your authenticator app to resume."
 msgstr "Enter the 6-digit code from your authenticator app to resume."
-
-msgid "Enter the PIN for {selectedName} to exit console mode"
-msgstr "Enter the PIN for {selectedName} to exit console mode"
 
 msgid "Error"
 msgstr "Error"
@@ -1380,6 +1386,9 @@ msgstr "Expired"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Expired {0}"
+
+msgid "Expired stock selected"
+msgstr "Expired stock selected"
 
 msgid "Expires <0/>"
 msgstr "Expires <0/>"
@@ -1751,6 +1760,9 @@ msgstr "Issue {partName}"
 
 msgid "Issue another material"
 msgstr "Issue another material"
+
+msgid "Issue anyway"
+msgstr "Issue anyway"
 
 msgid "Issue Material"
 msgstr "Issue Material"
@@ -2560,6 +2572,9 @@ msgstr "Nothing scheduled at this work center"
 msgid "Nothing to scrap"
 msgstr "Nothing to scrap"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Nothing was issued. Issue more only to replace a part."
+
 msgid "Notifications"
 msgstr "Notifications"
 
@@ -2739,6 +2754,9 @@ msgstr "Overdue"
 msgid "Overdue PMs?"
 msgstr "Overdue PMs?"
 
+msgid "Override required"
+msgstr "Override required"
+
 msgid "Parameters"
 msgstr "Parameters"
 
@@ -2904,12 +2922,6 @@ msgstr "picking in place of {substitutedFrom}, the item on the job"
 
 msgid "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
 msgstr "picking in place of {substitutedFrom}, the item on the job, for {substitutedAssemblies} assemblies"
-
-msgid "PIN"
-msgstr "PIN"
-
-msgid "Pin in to continue."
-msgstr "Pin in to continue."
 
 msgid "Pin or unpin"
 msgstr "Pin or unpin"
@@ -3762,9 +3774,6 @@ msgstr "Sign Out"
 msgid "Sign out instead"
 msgstr "Sign out instead"
 
-msgid "Sign out of this terminal"
-msgstr "Sign out of this terminal"
-
 msgid "Sign-in code"
 msgstr "Sign-in code"
 
@@ -3848,11 +3857,20 @@ msgstr "Start correction"
 msgid "Start Job"
 msgstr "Start Job"
 
+msgid "Start Labor"
+msgstr "Start Labor"
+
+msgid "Start Machine"
+msgstr "Start Machine"
+
 msgid "Start maintenance"
 msgstr "Start maintenance"
 
 msgid "Start or pause the operation"
 msgstr "Start or pause the operation"
+
+msgid "Start Setup"
+msgstr "Start Setup"
 
 msgid "Start work"
 msgstr "Start work"
@@ -4073,6 +4091,9 @@ msgstr "The inspection will be marked Passed and its units released to Available
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 
+msgid "The issue will go through with a warning."
+msgstr "The issue will go through with a warning."
+
 msgid "the job"
 msgstr "the job"
 
@@ -4105,9 +4126,6 @@ msgstr "The result shows here as soon as it is recorded."
 
 msgid "The serial lookup failed. Try again."
 msgstr "The serial lookup failed. Try again."
-
-msgid "the station account"
-msgstr "the station account"
 
 #. placeholder {0}: (batch.operations ?? []).length
 msgid "The timer and completion are shared by all {0} jobs. Steps, materials and files here are this job's own."
@@ -4157,9 +4175,6 @@ msgstr "These steps are not finished yet:"
 
 msgid "This batch has no work instructions."
 msgstr "This batch has no work instructions."
-
-msgid "This browser becomes a shared terminal. To leave it, you need your console PIN."
-msgstr "This browser becomes a shared terminal. To leave it, you need your console PIN."
 
 msgid "This closes and your timer stops in {seconds} seconds unless you answer."
 msgstr "This closes and your timer stops in {seconds} seconds unless you answer."
@@ -4375,12 +4390,6 @@ msgstr "Traveler"
 msgid "Try again"
 msgstr "Try again"
 
-msgid "Turn on console mode"
-msgstr "Turn on console mode"
-
-msgid "Turn on console mode?"
-msgstr "Turn on console mode?"
-
 msgid "Two-factor authentication"
 msgstr "Two-factor authentication"
 
@@ -4506,9 +4515,9 @@ msgstr "Uploaded signature"
 msgid "Uploaded: {0}"
 msgstr "Uploaded: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Uploading {0}"
 
@@ -4656,15 +4665,6 @@ msgstr "You don't have permission to change this record, or it no longer exists.
 
 msgid "You don't have the {processName} ability"
 msgstr "You don't have the {processName} ability"
-
-msgid "You need {pageList}"
-msgstr "You need {pageList}"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "You need {pageList}: {levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "You need access to {pageList}"
 
 msgid "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"
 msgstr "You've been clocked in for {hoursElapsed} hours. Did you forget to clock out?"

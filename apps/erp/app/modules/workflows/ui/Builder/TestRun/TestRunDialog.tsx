@@ -2,7 +2,7 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
-import type { ValueType, WorkflowIssue } from "@carbon/ee/workflows";
+import type { ValueType } from "@carbon/ee/workflows";
 import {
   Button,
   Combobox,
@@ -29,20 +29,10 @@ import {
   useBuilderStoreApi
 } from "~/modules/workflows/ui/Builder/context";
 import { humanizeField } from "~/modules/workflows/ui/Builder/nodes/meta";
-import type { TestRunResult } from "~/modules/workflows/ui/Builder/store";
 import { useDefinition } from "~/modules/workflows/ui/Builder/useDefinition";
+import type { action } from "~/routes/x+/workflow+/$id.test-run";
 import { path } from "~/utils/path";
 import { RecordPickerFor } from "./TestRecordPicker";
-
-type TestRunResponse =
-  | {
-      ok: true;
-      status: "Succeeded" | "Failed";
-      error: string | null;
-      steps: TestRunResult["steps"];
-      truncated: boolean;
-    }
-  | { ok: false; error: string; issues: WorkflowIssue[] };
 
 /** Entity-typed outputs of an event, in declaration order — one picker each. */
 function entityOutputs(outputs: Record<string, ValueType>) {
@@ -69,7 +59,7 @@ export function TestRunDialog({
 }) {
   const store = useBuilderStoreApi();
   const testRunFor = useBuilderStore((s) => s.testRunFor);
-  const fetcher = useFetcher<TestRunResponse>();
+  const fetcher = useFetcher<typeof action>();
 
   useEffect(() => {
     if (fetcher.state !== "idle" || fetcher.data === undefined) return;
@@ -79,6 +69,7 @@ export function TestRunDialog({
         ? {
             status: fetcher.data.status,
             steps: fetcher.data.steps,
+            recordNames: fetcher.data.recordNames,
             truncated: fetcher.data.truncated,
             error: fetcher.data.error,
             issues: []
@@ -86,6 +77,7 @@ export function TestRunDialog({
         : {
             status: "Failed",
             steps: [],
+            recordNames: {},
             truncated: false,
             error: fetcher.data.error,
             issues: fetcher.data.issues

@@ -9,6 +9,7 @@ import type { Database } from "@carbon/database";
 import { admits, userActor, Permissions } from "@carbon/database/access";
 import { trigger } from "@carbon/jobs";
 import { getLogger } from "@carbon/logger";
+import { async } from "@carbon/utils/async";
 import { Edition } from "@carbon/utils/types";
 import { getLocalTimeZone } from "@internationalized/date";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -287,11 +288,11 @@ export async function provisionOnboardingCompany(
   });
 
   if (CarbonEdition === Edition.Cloud) {
-    trigger("onboard", {
-      type: "lead",
-      companyId,
-      userId
-    });
+    async.background(
+      () => trigger("onboard", { type: "lead", companyId, userId }),
+      (error) =>
+        logger.error("Failed to start the onboarding job", { companyId, error })
+    );
   }
 
   const locationInsert = await upsertLocation(serviceRole, {

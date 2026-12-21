@@ -135,7 +135,7 @@ type AmendRow = {
   taxPercent: number;
   end: boolean;
   /** How the line bills. An existing Time & Materials or Cost Plus line
-   *  cannot change through Amend (plan decision P9), only end. */
+   *  cannot change through Amend, only end. */
   billing: BillingTerms;
 };
 
@@ -689,7 +689,7 @@ const ContractAmendBody = ({
         ) : (
           editor(props)
         );
-    // An existing billing line only ends (P9); any billing line has no
+    // An existing billing line only ends; any billing line has no
     // quantity, rate, rate unit or discount.
     const never = (row: AmendRow) => !row.isNew && isBillingRow(row);
     // Every project contract line is One-time.

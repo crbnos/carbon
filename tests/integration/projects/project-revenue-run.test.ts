@@ -5,8 +5,7 @@
 // The revenue recognition run over Right to Invoice lines, end to end: a run
 // that holds Cost Relief rows posts; an ended line and its follow-on on one
 // billing element share no ledger row; an earlier month run after a later one
-// recognizes nothing again. Audit `.ai/runs/2026-10-22-project-accounting-audit.md`
-// (A1, A2, A3).
+// recognizes nothing again.
 
 import {
   type BillingCompany,

@@ -257,7 +257,7 @@ const SalesOrderHeader = () => {
   const cancelDisclosure = useDisclosure();
   const [customers] = useCustomers();
 
-  // A contract takes Service lines no invoice has touched (decision 7).
+  // A contract takes Service lines no invoice has touched.
   const contractEligibleLines = useMemo(
     () =>
       (routeData?.lines ?? []).filter(

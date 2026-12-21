@@ -41,7 +41,7 @@ export const FEATURE_PLANS = {
   PLANNING_GROUPS: [Plan.Business, Plan.Partner],
   // Cost Plus billing, Percent Complete revenue and the contract loss provision.
   PROJECT_REVENUE: [Plan.Business, Plan.Partner],
-  // Indirect rates, burden, earned value and project budget control (spec 2026-10-09, Q1).
+  // Indirect rates, burden, earned value and project budget control.
   GOVERNMENT_CONTRACTING: [Plan.Business, Plan.Partner]
 } as const satisfies Record<string, Plan[]>;
 

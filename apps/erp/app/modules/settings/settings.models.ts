@@ -512,8 +512,8 @@ export const shelfLifeSettingsValidator = z.object({
     .default("AllInputs"),
   // What happens when an operator tries to consume an expired tracked
   // entity. 'Warn' lets it through with a banner; 'Block' rejects;
-  // 'BlockWithOverride' rejects unless the caller has inventory:update
-  // and supplies an override reason that gets audit-logged.
+  // 'BlockWithOverride' rejects unless the operator enters a reason. The
+  // reason is saved on the batch's history.
   expiredEntityPolicy: z.enum(expiredEntityPolicies).default("Block")
 });
 
@@ -873,8 +873,8 @@ export const accountMappingAiSuggestValidator = z.object({
  * never syncs per POSTING_POLICY); `sourceTypeConfigs` is a repeated hidden
  * field of "<sourceType>|<granularity>" carrying each non-Manual
  * journal-represented type's granularity; `familyAr`/`familyAp` are the
- * AR/AP representation modes ("journals" is schema-valid but UI-gated until
- * the spec's Phase 4 ships).
+ * AR/AP representation modes ("journals" is schema-valid but UI-gated: it has
+ * not shipped).
  */
 export const postingSyncSettingsValidator = z.object({
   intent: z.literal("update-posting-settings"),

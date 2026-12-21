@@ -13,7 +13,6 @@
 // as liquidation.
 //
 // Reached only through `@carbon/ee/contract-financing.server` (`./server.ts`).
-// Spec: .ai/specs/2026-10-12-wbs-interop-and-contract-financing.md (Phase B)
 
 import type { Kysely, KyselyDatabase, KyselyTx } from "@carbon/database/client";
 import {

@@ -61,7 +61,7 @@ type RowAmount = { lineId: string; amount: number; isAdjustment: boolean };
 /**
  * The invoice schedule of a Draft as a spreadsheet: a row per planned
  * invoice, a column per line, each cell what that invoice bills for that
- * line. Editing only moves money (plan D10) — the footer shows what each
+ * line. Editing only moves money — the footer shows what each
  * line still has to invoice, and Confirm waits for it to be zero.
  */
 const ContractInvoiceGrid = ({

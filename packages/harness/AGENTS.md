@@ -36,7 +36,7 @@ No test in `tests/integration/` covers this package.
 - Missing verdict — a doer or judge that returns nothing readable is not a rejection. The task goes on with a new session or is kept flagged.
 - Terminal state — shipped, blocked, plateau or error (`TerminalState`). Blocked and plateau still open a draft pull request for the kept commits.
 - Ledger — one JSON line per iteration, with its decision: keep, checkpoint or revert.
-- Resume — a later run of the same binding reads the committed `outcome.json` and skips the tasks that ended.
+- Resume — a later run of the same binding reads the `outcome.json` the last run left in the same worktree and skips the tasks that ended. A run's files are git-ignored, so a new worktree plans again from the commits on the branch.
 
 ## Never
 
@@ -61,5 +61,8 @@ pnpm exec turbo run typecheck --filter=@carbon/harness
 
 ## Design records
 
-- `.ai/docs/outer-loop.md`
 - `packages/harness/README.md` — the scripts and how to run them.
+
+## Feature guides
+
+- `packages/harness/docs/outer-loop.md`: how the outer loop picks issues, starts a run, reads its outcome and recovers from a crash.

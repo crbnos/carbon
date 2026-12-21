@@ -414,7 +414,10 @@ export const updateReceipt = defineServiceFn({
  *      A second post of the receipt takes it over from the first, which
  *      then refuses.
  *   5. The receipt is posted: ledger entries, cost layers, the journal and
- *      tracked entities. Serial units the received quantities do not cover
+ *      tracked entities. A line with no storage unit is refused
+ *      when its item has an active default storage unit at the line's
+ *      location. Non-Inventory items and lines that receive nothing are
+ *      skipped. Serial units the received quantities do not cover
  *      are moved by none of it and taken off the receipt in the posting's
  *      transaction, so they are not made Available as phantom serials. The
  *      posting refuses when another post has claimed the receipt since, or
@@ -486,6 +489,26 @@ export const postReceipt = defineServiceFn({
       });
       if (refused) return new RuleError({ message: refused });
     }
+
+    // The posting refuses it too; here it comes before any warning to acknowledge.
+    const missingBin = await Result.tryPromise({
+      try: () =>
+        service.refuseReceiptLinesWithoutDefaultBin(
+          ctx.asSystem.pg,
+          companyId,
+          lines.map((line) => ({
+            ...line,
+            locationId: line.locationId ?? receipt.locationId
+          }))
+        ),
+      catch: (cause) =>
+        new InternalError({
+          message: "Failed to read the items' default storage units",
+          cause
+        })
+    });
+    if (missingBin.isErr()) return missingBin.error;
+    if (missingBin.value) return new RuleError({ message: missingBin.value });
 
     const isTransfer = receipt.sourceDocument === "Inbound Transfer";
     const ruleLines = lines.map((line) => ({

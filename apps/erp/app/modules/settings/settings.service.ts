@@ -2040,7 +2040,7 @@ export async function updateSequence(
     .eq("table", table);
 }
 
-// ── Planning ownership + tolerance (spec §P1.3 / §P1.6) ────────────────────
+// ── Planning ownership + tolerance ────────────────────
 // The responsibleEmployee ladder's configurable rungs: company default →
 // per-location → per-(location, item group). The item-group tier is
 // LOCATION-SPECIFIC, stored sparsely in itemPostingGroupResponsibility — an
@@ -2209,7 +2209,7 @@ export async function unpackBackupArchive(
       const chunks: Buffer[] = [];
       stream.on("data", (c: Buffer) => chunks.push(c));
       stream.on("error", next);
-      stream.on("end", async () => {
+      const store = async () => {
         try {
           const rel = header.name;
           // Reject path traversal; only land files inside this backup's folder.
@@ -2239,7 +2239,8 @@ export async function unpackBackupArchive(
         } catch (err) {
           next(err as Error);
         }
-      });
+      };
+      stream.on("end", () => void store());
     });
     extract.on("finish", resolve);
     extract.on("error", reject);
@@ -2693,15 +2694,14 @@ export async function getOeeDevicesTabData(
 const INTEGRATION_CACHE_TTL = 3600;
 const PIECE_HEALTHY_CACHE_TTL = 300;
 
+/** Call it after the write: a read in between would cache the old fields, and
+ *  they never expire. */
 export async function clearCustomFieldsCache(companyId?: string) {
   const keys = companyId ? `customFields:${companyId}:*` : "customFields:*";
-  redis.keys(keys).then(function (keys) {
-    const pipeline = redis.pipeline();
-    keys.forEach(function (key) {
-      pipeline.del(key);
-    });
-    return pipeline.exec();
-  });
+  const cached = await redis.keys(keys);
+  const pipeline = redis.pipeline();
+  for (const key of cached) pipeline.del(key);
+  await pipeline.exec();
 }
 
 export async function clearCompanyIntegrationCache(
@@ -2901,18 +2901,16 @@ export async function deleteCustomField(
   id: string,
   companyId: string
 ) {
-  try {
-    clearCustomFieldsCache(companyId);
-  } finally {
-    return requireAffected(
-      client
-        .from("customField")
-        .delete()
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
-  }
+  const result = await requireAffected(
+    client
+      .from("customField")
+      .delete()
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache(companyId);
+  return result;
 }
 
 interface CompanyIntegration {
@@ -3213,39 +3211,39 @@ export async function upsertCustomField(
         updatedBy: string;
       })
 ) {
-  try {
-    clearCustomFieldsCache();
-  } finally {
-    if ("createdBy" in customField) {
-      const sortOrders = await client
-        .from("customField")
-        .select("sortOrder")
-        .eq("table", customField.table)
-        .eq("companyId", customField.companyId);
+  if ("createdBy" in customField) {
+    const sortOrders = await client
+      .from("customField")
+      .select("sortOrder")
+      .eq("table", customField.table)
+      .eq("companyId", customField.companyId);
 
-      if (sortOrders.error) return sortOrders;
-      const maxSortOrder = sortOrders.data.reduce((max, item) => {
-        return Math.max(max, item.sortOrder);
-      }, 0);
+    if (sortOrders.error) return sortOrders;
+    const maxSortOrder = sortOrders.data.reduce((max, item) => {
+      return Math.max(max, item.sortOrder);
+    }, 0);
 
-      return client
-        .from("customField")
-        .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
-        .select("id")
-        .single();
-    }
-    const { id, companyId, ...changes } = customField;
-    return requireAffected(
-      client
-        .from("customField")
-        // Not sanitized: a key left undefined is left out of the JSON, so a
-        // field the update was not given is not written.
-        .update(changes)
-        .eq("id", id)
-        .eq("companyId", companyId)
-        .select("id")
-    );
+    const inserted = await client
+      .from("customField")
+      .insert([{ ...customField, sortOrder: maxSortOrder + 1 }])
+      .select("id")
+      .single();
+    await clearCustomFieldsCache();
+    return inserted;
   }
+  const { id, companyId, ...changes } = customField;
+  const updated = await requireAffected(
+    client
+      .from("customField")
+      // Not sanitized: a key left undefined is left out of the JSON, so a
+      // field the update was not given is not written.
+      .update(changes)
+      .eq("id", id)
+      .eq("companyId", companyId)
+      .select("id")
+  );
+  await clearCustomFieldsCache();
+  return updated;
 }
 
 export async function updateCustomFieldsSortOrder(
@@ -3256,14 +3254,13 @@ export async function updateCustomFieldsSortOrder(
     updatedBy: string;
   }[]
 ) {
-  try {
-    clearCustomFieldsCache();
-  } finally {
-    const updatePromises = updates.map(({ id, sortOrder, updatedBy }) =>
+  const results = await Promise.all(
+    updates.map(({ id, sortOrder, updatedBy }) =>
       client.from("customField").update({ sortOrder, updatedBy }).eq("id", id)
-    );
-    return Promise.all(updatePromises);
-  }
+    )
+  );
+  await clearCustomFieldsCache();
+  return results;
 }
 
 export type IntegrationHealthStatus =
@@ -5084,7 +5081,7 @@ export async function seedCompany(
 
       // A new company stays Provisional until the activation wizard sets
       // its cutover, so the chart can be imported before anything is
-      // Posted (.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md).
+      // Posted.
 
       // A subsidiary copies the group's fixed asset classes from a sibling,
       // every setting included; a new group seeds them by account number.

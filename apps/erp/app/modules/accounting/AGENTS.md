@@ -73,11 +73,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting
 
 ## Design records
 
-- Cutover: `.ai/specs/implemented/2026-10-08-accounting-cutover.md`
-- Lessee leases and run types: `.ai/specs/implemented/2026-10-11-lessee-leases.md`
-- Chart import: `.ai/specs/implemented/2026-10-12-chart-of-accounts-import.md`
-- Tax: `.ai/specs/2026-10-16-multi-jurisdiction-tax.md`
-- Eliminations: `.ai/specs/implemented/2026-08-17-intercompany-elimination-engine.md`
+- Fixed assets: `apps/erp/app/modules/accounting/docs/fixed-asset-lifecycle.md`
 - Provider sync: `packages/ee/src/accounting/docs/accounting-sync-handlers.md`
 
 ## Feature guides

@@ -1218,6 +1218,9 @@ msgstr "{issueCount, plural, one {Bitte das unten aufgeführte Problem beheben u
 msgid "{itemCount, plural, one {# change} other {# changes}}"
 msgstr "{itemCount, plural, one {# Änderung} other {# Änderungen}}"
 
+msgid "{itemCount, plural, one {# item uses this storage type. Deleting it clears the item's storage type.} other {# items use this storage type. Deleting it clears their storage type.}}"
+msgstr "{itemCount, plural, one {# Artikel verwendet diesen Lagertyp. Beim Löschen wird der Lagertyp des Artikels entfernt.} other {# Artikel verwenden diesen Lagertyp. Beim Löschen wird der Lagertyp dieser Artikel entfernt.}}"
+
 msgid "{itemReadableId}: enter a serial number to save the line's properties, or clear them."
 msgstr "{itemReadableId}: Geben Sie eine Seriennummer ein, um die Eigenschaften der Position zu speichern, oder entfernen Sie sie."
 
@@ -1411,9 +1414,6 @@ msgstr "{overdueBorrowCount, plural, one {# Leihbestand ist über das Rückgabed
 
 msgid "{overInvoiced, plural, one {# line bills more than its order has left to invoice} other {# lines bill more than their order has left to invoice}}"
 msgstr "{overInvoiced, plural, one {# Position berechnet mehr, als der Auftrag noch in Rechnung stellen kann} other {# Positionen berechnen mehr, als ihr Auftrag noch in Rechnung stellen kann}}"
-
-msgid "{overrides, plural, one {# person has their own settings} other {# people have their own settings}}"
-msgstr "{overrides, plural, one {# Person hat eigene Einstellungen} other {# Personen haben eigene Einstellungen}}"
 
 msgid "{overrides} overridden"
 msgstr "{overrides} übersteuert"
@@ -2429,6 +2429,12 @@ msgstr "Die Tags einer Bestellung ändern sich"
 
 msgid "A purchase order's type changes"
 msgstr "Der Typ einer Bestellung ändert sich"
+
+msgid "A purchase requisition is ordered"
+msgstr ""
+
+msgid "A purchase requisition is received"
+msgstr ""
 
 msgid "A quality issue — a logged deviation or defect with a configurable workflow of investigation and action tasks."
 msgstr "Ein Qualitätsproblem – eine dokumentierte Sonderfreigabe oder ein Mangel mit einem konfigurierbaren Workflow aus Untersuchungs- und Maßnahmen-Aufgaben."
@@ -4173,6 +4179,9 @@ msgstr "Zuordnungsgrundlagen nach Kostenart"
 msgid "Allow lowercase item IDs"
 msgstr "Kleinbuchstaben in Artikel-IDs zulassen"
 
+msgid "Allow with a reason"
+msgstr "Mit Begründung erlauben"
+
 msgid "Allowability"
 msgstr "Zulässigkeit"
 
@@ -4668,6 +4677,9 @@ msgstr "Angewendet auf"
 
 msgid "Applied, discount and write-off amounts are in company base currency ({baseCurrency})."
 msgstr "Angewandte Beträge sowie Rabatt- und Ausbuchungsbeträge werden in der Basiswährung des Unternehmens ({baseCurrency}) angegeben."
+
+msgid "Applies at every location."
+msgstr "Gilt an jedem Standort."
 
 msgid "Applies to"
 msgstr "Gilt für"
@@ -5218,6 +5230,10 @@ msgstr "Sind Sie sicher, dass Sie die Schicht: {name} von {locationName} lösche
 #. placeholder {0}: shippingMethod.name
 msgid "Are you sure you want to delete the shipping method: {0}? This cannot be undone."
 msgstr "Sind Sie sicher, dass Sie die Versandart {0} löschen möchten? Dies kann nicht rückgängig gemacht werden."
+
+#. placeholder {0}: storageType.name
+msgid "Are you sure you want to delete the storage type: {0}? {itemsNote} This cannot be undone."
+msgstr "Möchten Sie den Lagertyp {0} wirklich löschen? {itemsNote} Dies kann nicht rückgängig gemacht werden."
 
 #. placeholder {0}: storageType.name
 msgid "Are you sure you want to delete the storage type: {0}? This cannot be undone."
@@ -6436,9 +6452,6 @@ msgstr "Blockieren"
 
 msgid "Block with an error"
 msgstr "Mit Fehler blockieren"
-
-msgid "Block, allow override"
-msgstr "Sperren, Übersteuerung zulassen"
 
 msgid "Blocked"
 msgstr "Blockiert"
@@ -8279,6 +8292,9 @@ msgstr "Lieferantenofferte vergleichen"
 msgid "Compare with current"
 msgstr "Mit aktuell vergleichen"
 
+msgid "Compare with field"
+msgstr "Mit Feld vergleichen"
+
 msgid "Compare with…"
 msgstr "Vergleichen mit…"
 
@@ -8714,9 +8730,6 @@ msgstr "Konsolenbediener-Konten können nicht genehmigen: {consoleOperatorNames}
 
 msgid "Console Operator Created"
 msgstr "Konsolenbediener erstellt"
-
-msgid "Console PIN"
-msgstr "Konsolen-PIN"
 
 msgid "Construction in Progress"
 msgstr "Anlagen im Bau"
@@ -9698,9 +9711,6 @@ msgstr "Erstellen Sie einen neuen Instandhaltungsauftrag zur Verfolgung von Anla
 
 msgid "Create a new production job to fulfill the sales order"
 msgstr "Erstellen Sie einen neuen Fertigungsauftrag, um den Kundenauftrag zu erfüllen."
-
-msgid "Create a new role for different access."
-msgstr "Erstellen Sie eine neue Rolle für andere Zugriffsrechte."
 
 msgid "Create a new Stripe customer instead"
 msgstr "Erstellen Sie stattdessen einen neuen Stripe-Kunden"
@@ -13784,9 +13794,6 @@ msgstr "Alle übrigen Steuercodes. Wählen Sie einen anderen Anbietersatz, um ne
 msgid "Every part file, such as a drawing, starts ticked when you send an RFQ or quote. Untick the ones you don't want to send."
 msgstr "Jede Teildatei, etwa eine Zeichnung, ist beim Versand einer Anfrage oder eines Angebots zunächst angehakt. Entfernen Sie den Haken bei den Dateien, die Sie nicht senden möchten."
 
-msgid "Every person on this type loses their own settings and gets the type's access. It runs in the background, and you get a notification when it ends."
-msgstr "Jede Person dieses Typs verliert ihre eigenen Einstellungen und erhält den Zugriff des Typs. Der Vorgang läuft im Hintergrund, und Sie erhalten eine Benachrichtigung, wenn er abgeschlossen ist."
-
 msgid "Every posted journal line in a period"
 msgstr "Jede gebuchte Journalzeile in einem Zeitraum"
 
@@ -14118,6 +14125,9 @@ msgstr "Der Verfall beginnt, wenn das ausgewählte Verfahren abgeschlossen ist."
 
 msgid "Expiry begins when the selected process starts."
 msgstr "Der Verfall beginnt, wenn das ausgewählte Verfahren beginnt."
+
+msgid "Expiry Date"
+msgstr "Verfalldatum"
 
 msgid "Expiry trace"
 msgstr "Verfallsdatum-Nachverfolgung"
@@ -15727,6 +15737,9 @@ msgstr "Sorten"
 
 msgid "Gradient"
 msgstr "Verlauf"
+
+msgid "Grant each user fine-grained, per-module permissions instead of giving everyone full access."
+msgstr "Gewähren Sie jedem Benutzer granulare, modulspezifische Berechtigungen, anstatt jedem vollständigen Zugriff zu geben."
 
 msgid "Grants Ability"
 msgstr "Verleiht Qualifikation"
@@ -17338,6 +17351,9 @@ msgstr "Problembeschreibung"
 msgid "Issue Details"
 msgstr "Details zur Nichtkonformität"
 
+msgid "Issue ID"
+msgstr "Problem-ID"
+
 msgid "Issue material"
 msgstr "Material entnehmen"
 
@@ -17346,6 +17362,9 @@ msgstr "Material entnehmen"
 
 msgid "Issue material (the open element)"
 msgstr "Material entnehmen (das offene Element)"
+
+msgid "Issue material to job"
+msgstr "Materialentnahme für Fertigungsauftrag"
 
 msgid "Issue Name"
 msgstr "Problemname"
@@ -17493,6 +17512,9 @@ msgstr "Artikel"
 
 msgid "Item / Location"
 msgstr "Artikel / Standort"
+
+msgid "Item custom fields"
+msgstr "Benutzerdefinierte Felder für Artikel"
 
 msgid "Item filters"
 msgstr "Artikelfilter"
@@ -17699,9 +17721,6 @@ msgstr "Fertigungsauftrag unterbrochen"
 msgid "Job Priority"
 msgstr "Auftragspriorität"
 
-msgid "Job readable"
-msgstr "Auftrag lesbar"
-
 msgid "Job released"
 msgstr "Fertigungsauftrag freigegeben"
 
@@ -17789,6 +17808,9 @@ msgstr "Kanban-Karte"
 
 msgid "Kanban for {kanbanName}"
 msgstr "Kanban für {kanbanName}"
+
+msgid "Kanban ID"
+msgstr "Kanban-ID"
 
 msgid "Kanban IDs"
 msgstr "Kanban-IDs"
@@ -19233,6 +19255,9 @@ msgstr "Eigentümerschaft verwalten"
 msgid "Manage shared sections"
 msgstr "Gemeinsame Abschnitte verwalten"
 
+msgid "Manage storage types"
+msgstr "Lagertypen verwalten"
+
 msgid "Manage Subscription"
 msgstr "Abonnement verwalten"
 
@@ -20343,6 +20368,9 @@ msgstr "Benötigtdatum"
 msgid "Needed {0}"
 msgstr "Benötigt bis {0}"
 
+msgid "Needed by"
+msgstr ""
+
 msgid "Needed By"
 msgstr "Benötigt bis"
 
@@ -21032,6 +21060,9 @@ msgstr "Noch keine {0}"
 
 msgid "No {departmentName} work is scheduled at this location."
 msgstr "Es ist keine {departmentName}-Arbeit an diesem Standort geplant."
+
+msgid "No {statusName} requisitions"
+msgstr ""
 
 msgid "No {title} yet"
 msgstr "Noch keine {title}"
@@ -21925,9 +21956,6 @@ msgstr "Keine Forderungen"
 msgid "No received quantity remains creditable"
 msgstr "Keine empfangene Menge bleibt kreditfähig"
 
-msgid "No records found"
-msgstr "Keine Datensätze gefunden"
-
 msgid "No reference image"
 msgstr "Kein Referenzbild"
 
@@ -22229,9 +22257,6 @@ msgstr "Niemand ist für {0} qualifiziert"
 msgid "Nobody is qualified. Add someone to the process's ability."
 msgstr "Niemand ist qualifiziert. Fügen Sie jemanden zur Qualifikation des Verfahrens hinzu."
 
-msgid "Nobody on this type has their own settings."
-msgstr "Keine Person dieses Typs hat eigene Einstellungen."
-
 msgid "Nobody staffed"
 msgstr "Niemand eingeplant"
 
@@ -22249,9 +22274,6 @@ msgstr "Nom"
 
 msgid "Nominal Cost"
 msgstr "Nominalkosten"
-
-msgid "Non conformance"
-msgstr "Nichtkonformität"
 
 msgid "Non Conformance Type"
 msgstr "Nichtkonformitätstyp"
@@ -23315,9 +23337,6 @@ msgstr "Offene Steuersätze"
 msgid "Open the books at a cutover date. Enabling accounting is one-way."
 msgstr "Starten Sie die Buchhaltung zum Übergangsdatum. Die Aktivierung der Buchhaltung ist nicht reversibel."
 
-msgid "Open the MES"
-msgstr "MES öffnen"
-
 msgid "Open the Onshape Government integration and save its settings to connect again."
 msgstr "Öffnen Sie die Onshape Government-Integration und speichern Sie ihre Einstellungen, um sie erneut zu verbinden."
 
@@ -23498,6 +23517,9 @@ msgstr "Werker können jeden Schritt starten."
 
 msgid "Operators choose a reason from Production → Pause Reasons when they pause a timer."
 msgstr "Werker wählen einen Grund unter Produktion → Unterbrechungsgründe, wenn sie eine Zeiterfassung unterbrechen."
+
+msgid "Operators must enter a reason. The reason is saved on the batch's history."
+msgstr "Werker müssen einen Grund angeben. Der Grund wird im Verlauf des Loses gespeichert."
 
 msgid "Operators must take each required photo before they can record the step."
 msgstr "Werker müssen jedes Pflichtfoto aufnehmen, bevor sie den Schritt erfassen können."
@@ -23785,9 +23807,6 @@ msgstr "Übersteuerung der Klassifizierung von {0}"
 msgid "Override line {line}"
 msgstr "Position {line} überschreiben"
 
-msgid "Override needs the inventory:update permission and a reason."
-msgstr "Die Übersteuerung benötigt die Berechtigung Inventar:Aktualisieren und einen Grund."
-
 msgid "Override Peg"
 msgstr "Übersteuerungsverankerung"
 
@@ -23833,9 +23852,6 @@ msgstr "Überschreiben Sie die Zielfertigungsmethode mit der Angebotsmethode"
 
 msgid "owes"
 msgstr "schuldet"
-
-msgid "Own settings"
-msgstr "Eigene Einstellungen"
 
 msgid "Owner"
 msgstr "Verantwortlicher"
@@ -24346,12 +24362,6 @@ msgstr "Ausstehende Zahlung, nicht gebucht"
 msgid "People"
 msgstr "Personen"
 
-msgid "People with own settings"
-msgstr "Personen mit eigenen Einstellungen"
-
-msgid "People with their own settings"
-msgstr "Personen mit ihren eigenen Einstellungen"
-
 msgid "Per"
 msgstr "Pro"
 
@@ -24649,9 +24659,6 @@ msgstr "Anheften {0}"
 
 msgid "Pin {label}"
 msgstr "Anheften {label}"
-
-msgid "Pin in to continue."
-msgstr "Zum Fortfahren mit PIN anmelden."
 
 msgid "Pin or unpin"
 msgstr "Anheften oder Abheften"
@@ -25879,8 +25886,14 @@ msgstr "Bestellung für {supplierName}"
 msgid "Purchase Order Force Delete"
 msgstr "Bestellung zwangsweise löschen"
 
+msgid "Purchase order ID"
+msgstr "Bestell-ID"
+
 msgid "Purchase Order ID"
 msgstr "Bestellnummer"
+
+msgid "Purchase order line"
+msgstr ""
 
 msgid "Purchase Order Line"
 msgstr "Bestellposition"
@@ -25932,6 +25945,9 @@ msgstr "Kaufmenge"
 
 msgid "Purchase receipts"
 msgstr "Wareneingänge"
+
+msgid "Purchase requisition"
+msgstr ""
 
 msgid "Purchase Return"
 msgstr "Rückgabe"
@@ -26511,9 +26527,6 @@ msgstr "Lesen Sie dies durch — was Carbon für Ihr Setup kann und nicht kann. 
 
 msgid "Read this through. When it's right, sign off at the bottom. It's the statement your commercial agreement points to, with no prices or legal terms here."
 msgstr "Lesen Sie dies durch. Wenn alles stimmt, unterzeichnen Sie unten. Dies ist die Erklärung, auf die Ihre Geschäftsvereinbarung verweist, ohne Preise oder rechtliche Bedingungen."
-
-msgid "Readable"
-msgstr "Lesbar"
 
 msgid "Readable ID"
 msgstr "Lesbare ID"
@@ -27315,9 +27328,6 @@ msgstr "Entfernen {label}"
 msgid "Remove {name}"
 msgstr "Entfernen Sie {name}"
 
-msgid "Remove a setting to give this person the type's access there again. Raising or adding access needs an upgrade."
-msgstr "Entfernen Sie eine Einstellung, damit diese Person dort wieder den Zugriff des Typs erhält. Das Erweitern oder Hinzufügen von Zugriffsrechten erfordert ein Upgrade."
-
 msgid "Remove API key"
 msgstr "API-Schlüssel entfernen"
 
@@ -27702,6 +27712,9 @@ msgstr "Ersetzt die geprüfte Momentaufnahme durch die aktuellen Daten des Ferti
 msgid "Replacing the PDF removes all balloon placements on this document. Characteristic rows and their values stay; you can place balloons again on the new drawing."
 msgstr "Das Ersetzen der PDF entfernt alle Anmerkungsplatzierungen. Merkmalzeilen und ihre Werte bleiben erhalten. Sie können Anmerkungen auf der neuen Zeichnung erneut platzieren."
 
+msgid "Replenish"
+msgstr "Auffüllen"
+
 msgid "Replenishment"
 msgstr "Nachschub"
 
@@ -28001,9 +28014,6 @@ msgstr "Zurücksetzen"
 
 msgid "Reset all overrides"
 msgstr "Alle Übersteuerungen zurücksetzen"
-
-msgid "Reset all to role"
-msgstr "Alle auf Rolle zurücksetzen"
 
 msgid "Reset PIN"
 msgstr "PIN zurücksetzen"
@@ -28954,6 +28964,9 @@ msgstr "Kundenauftrag"
 
 msgid "Sales Order"
 msgstr "Kundenauftrag"
+
+msgid "Sales order ID"
+msgstr "Kundenauftrags-ID"
 
 msgid "Sales Order ID"
 msgstr "Kundenauftrag-ID"
@@ -30409,9 +30422,6 @@ msgstr "Fälligkeitsdatum festlegen"
 msgid "Set every page of {0} to {1}"
 msgstr "Jede Seite von {0} auf {1} setzen"
 
-msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request, except <0>{overrides, plural, one {# person} other {# people}}</0> with their own settings."
-msgstr "Legen Sie den Zugriff auf Modulebene fest und klappen Sie dann ein Modul auf, um jede seiner Seiten feinabzustimmen. Eine Änderung erreicht alle Personen mit diesem Typ bei ihrer nächsten Anfrage, außer <0>{overrides, plural, one {# Person} other {# Personen}}</0> mit eigenen Einstellungen."
-
 msgid "Set module-level access, then expand a module to fine-tune each of its pages. A change reaches everyone with this type on their next request."
 msgstr "Legen Sie den Zugriff auf Modulebene fest und klappen Sie dann ein Modul auf, um jede seiner Seiten fein abzustimmen. Eine Änderung gilt bei der nächsten Anfrage für alle mit diesem Typ."
 
@@ -30642,6 +30652,9 @@ msgstr "Haltbarkeits- und Verfalleinstellungen aktualisiert"
 
 msgid "Shelf Life Start Process"
 msgstr "Haltbarkeitsstartprozess"
+
+msgid "Shelf Life Type"
+msgstr "Haltbarkeitstyp"
 
 msgid "Shelf-Life"
 msgstr "Haltbarkeit"
@@ -31423,14 +31436,14 @@ msgstr "Ursprungsbeleg"
 msgid "Source Document"
 msgstr "Ursprungsbeleg"
 
+msgid "Source document ID"
+msgstr "Ursprungsbeleg-ID"
+
 msgid "Source Document ID"
 msgstr "Ursprungsbeleg-ID"
 
 msgid "Source Document Number"
 msgstr "Ursprungsbelegnummer"
-
-msgid "Source document readable"
-msgstr "Ursprungsbeleg lesbar"
 
 msgid "Source Document Type"
 msgstr "Ursprungsbelegtyp"
@@ -31836,6 +31849,9 @@ msgstr "Umlagerung"
 
 msgid "Stock Transfer"
 msgstr "Bestandsumlagerung"
+
+msgid "Stock transfer ID"
+msgstr "Bestandsumlagerungs-ID"
 
 msgid "Stock Transfer ID"
 msgstr "Lagerbestandstransfer-ID"
@@ -32376,9 +32392,6 @@ msgstr "Lieferantenteil"
 
 msgid "Supplier part actions"
 msgstr "Lieferantenteil-Aktionen"
-
-msgid "Supplier part created"
-msgstr "Lieferantenteil erstellt"
 
 msgid "Supplier Part ID"
 msgstr "Lieferantenartikelnummer"
@@ -33540,15 +33553,6 @@ msgstr "Der tägliche Lauf fakturiert nur Einheiten, die als Verkauf behandelt w
 msgid "The dashed threshold you don't want inventory to fall below."
 msgstr "Der gestrichelte Schwellenwert, unter den Sie den Bestand nicht fallen lassen möchten."
 
-msgid "The database API reads these records only with this page, and each person reads their own."
-msgstr "Die Datenbank-API liest diese Datensätze nur mit dieser Seite, und jede Person liest ihre eigenen."
-
-msgid "The database API reads these records only with this page."
-msgstr "Die Datenbank-API liest diese Datensätze nur mit dieser Seite."
-
-msgid "The database API still reads these records with any page of the module."
-msgstr "Die Datenbank-API liest diese Datensätze weiterhin mit jeder Seite des Moduls."
-
 msgid "The database is not available right now. Try again in a moment."
 msgstr "Die Datenbank ist gerade nicht verfügbar. Versuchen Sie es gleich noch einmal."
 
@@ -33912,6 +33916,9 @@ msgstr "Der Unvollendete-Arbeiten-Saldo des Fertigungsauftrags wird jetzt auf di
 
 msgid "The kind of adjustment this rule applies — discount, surcharge, or fixed override; combined with Amount Type to compute the actual delta on each line."
 msgstr "Die Art der Korrektur, die diese Regel anwendet – Rabatt, Zuschlag oder feste Übersteuerung; kombiniert mit dem Betragtyp zur Berechnung des tatsächlichen Unterschieds auf jeder Position."
+
+msgid "The kind of storage this item needs, such as cold or hazardous. Storage rules use it to decide which storage units can hold the item."
+msgstr "Die Lagerart, die dieser Artikel benötigt, z. B. kühl oder gefährlich. Lagerregeln nutzen sie, um zu bestimmen, welche Lagereinheiten den Artikel aufnehmen können."
 
 msgid "The kind of value this attribute accepts (text, number, date, boolean, list); locked after the attribute has any recorded values."
 msgstr "Die Art des Werts, den dieses Attribut akzeptiert (Text, Zahl, Datum, Boolesch, Liste); gesperrt, nachdem das Attribut aufgezeichnete Werte hat."
@@ -34776,9 +34783,6 @@ msgstr "Ihre Termine und Aufteilungen werden erneut aus den Positionen geplant."
 msgid "Their next backflush will be refused until each material has a storage unit."
 msgstr "Die nächste retrograde Entnahme wird verweigert, bis jedes Material eine Lagereinheit hat."
 
-msgid "Their own settings win over this type on the pages they cover, so a change to the type does not reach them there."
-msgstr "Ihre eigenen Einstellungen haben auf den von ihnen abgedeckten Seiten Vorrang vor diesem Typ, daher erreicht sie eine Änderung am Typ dort nicht."
-
 msgid "Theme"
 msgstr "Design"
 
@@ -34930,9 +34934,6 @@ msgstr "Diese Sicherung wurde noch nicht überprüft. Alle Unterschiede werden b
 
 msgid "This browser does not support push notifications. On iPhone or iPad, add Carbon to the Home Screen first."
 msgstr "Dieser Browser unterstützt keine Push-Benachrichtigungen. Fügen Sie Carbon zuerst auf dem iPhone oder iPad zum Startbildschirm hinzu."
-
-msgid "This browser is a console terminal"
-msgstr "Dieser Browser ist ein Konsolen-Terminal"
 
 msgid "This cannot be changed later — {integrationName} allows only one connected accounting system, so the choice decides what Carbon is permitted to do. To switch, you would uninstall and reconnect."
 msgstr "Dies kann später nicht mehr geändert werden — {integrationName} erlaubt nur ein verbundenes Buchhaltungssystem, daher bestimmt die Wahl, was Carbon tun darf. Um zu wechseln, müssten Sie die Anwendung deinstallieren und erneut verbinden."
@@ -35224,9 +35225,6 @@ msgstr "Dieser Zeitraum hat keine gebuchten Buchungssätze und kann dauerhaft ge
 
 msgid "This period is closed, so its checklist is read-only."
 msgstr "Diese Periode ist abgeschlossen, daher ist ihre Checkliste nur lesbar."
-
-msgid "This person has no own settings. They have the type's access."
-msgstr "Diese Person hat keine eigenen Einstellungen. Sie hat den Zugriff des Typs."
 
 msgid "This PIN will not be shown again."
 msgstr "Diese PIN wird nicht mehr angezeigt."
@@ -36899,9 +36897,9 @@ msgstr "Hochgeladen: {0}"
 msgid "Uploading"
 msgstr "Wird hochgeladen"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Wird hochgeladen {0}"
 
@@ -37026,9 +37024,6 @@ msgstr "Die Stückliste verwenden"
 msgid "Use the calculated cost for {0}"
 msgstr "Berechnete Kosten für {0} verwenden"
 
-msgid "Use the MES on this browser."
-msgstr "Verwenden Sie auf diesem Browser das MES."
-
 msgid "Use the record's value"
 msgstr "Wert des Datensatzes verwenden"
 
@@ -37083,6 +37078,9 @@ msgstr "Nutzungsdauer (Monate)"
 
 msgid "User"
 msgstr "Benutzer"
+
+msgid "User Permissions"
+msgstr "Benutzerberechtigungen"
 
 msgid "User roles"
 msgstr "Benutzerrollen"
@@ -38785,7 +38783,7 @@ msgid "You haven't created any contacts yet."
 msgstr "Du hast noch keine Kontakte erstellt."
 
 msgid "You haven't requested anything yet"
-msgstr "Sie haben noch nichts angefordert"
+msgstr ""
 
 msgid "You keep the unit on your books and depreciate it. Rent is revenue as it is earned."
 msgstr "Die Einheit bleibt in Ihren Büchern und wird abgeschrieben. Miete ist Umsatzerlös, wenn sie verdient wird."
@@ -38798,15 +38796,6 @@ msgstr "Du führst"
 
 msgid "You name a project owner with decision authority"
 msgstr "Sie benennen einen Projektverantwortlichen mit Entscheidungsbefugnis"
-
-msgid "You need {pageList}"
-msgstr "Sie benötigen {pageList}"
-
-msgid "You need {pageList}: {levelName}"
-msgstr "Sie benötigen {pageList}: {levelName}"
-
-msgid "You need access to {pageList}"
-msgstr "Sie benötigen Zugriff auf {pageList}"
 
 msgid "You need permission to edit workflows to load these choices."
 msgstr "Sie benötigen die Berechtigung zum Bearbeiten von Workflows, um diese Auswahl zu laden."

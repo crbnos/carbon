@@ -16590,7 +16590,7 @@ export async function createDocument(
       });
     }
     case "shipmentFromCustomerContract": {
-      // A contract delivery (spec section 10.4): one Draft shipment per
+      // A contract delivery: one Draft shipment per
       // contract holds its part CLINs, each at what its jobs completed and
       // it has not delivered yet. The part moves no stock: the job consumed
       // it to the project. A per-CLIN shortcut adds its line to the Draft.
@@ -16810,7 +16810,7 @@ export async function createDocument(
     }
     case "receiptFromRentalAgreement": {
       // A rental return: one Draft receipt per agreement holds the units
-      // that can come back — On Rent ticked, Pending unticked (spec Q8). A
+      // that can come back — On Rent ticked, Pending unticked. A
       // per-unit shortcut adds (or ticks) its unit on it.
       const { rentalAgreementId, rentalAgreementLineId } = payload;
 
@@ -19565,8 +19565,8 @@ export async function lockPostable(
 /**
  * Manual accounting work (recognition runs here) runs only after the
  * company's accounting cutover: before it, journals are Provisional and count
- * nowhere (.ai/specs/implemented/2026-10-08-accounting-cutover.md section 1). The ERP
- * service functions refuse the same work with the same message.
+ * nowhere. The ERP service functions refuse the same work with the same
+ * message.
  */
 export const ACCOUNTING_NOT_STARTED =
   "Set up accounting before you post journals, runs or period closes.";
@@ -21509,7 +21509,6 @@ export function designatedApproverId(
 // period, the gross wages and the hours paid, from the payroll system's
 // export. The labor distribution report compares them with the timesheets.
 // A re-import of the same period updates its row, never adds a second.
-// Plan: .ai/plans/2026-10-09-government-contracting-phase-5a.md (Task 28, P8).
 
 type PayrollTotalSummary = {
   inserted: number;
@@ -22057,7 +22056,6 @@ async function readItemName(
 // Journal entry import
 
 // Journal entries from another accounting system, one row per journal line.
-// Spec: .ai/specs/implemented/2026-11-14-journal-entry-import.md
 
 const journalImportLogger = getLogger("erp", "shared", "journal-entry-import");
 

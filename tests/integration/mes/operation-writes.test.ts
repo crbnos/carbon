@@ -718,6 +718,37 @@ test("an item sticker scan issues nothing and asks for the unit", async ({
   });
 });
 
+test("a batch sticker scan reports a failed stock read and issues nothing", async ({
+  client,
+  company,
+  transaction
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await company.db
+    .updateTable("jobMaterial")
+    .set({ requiresBatchTracking: true, requiresSerialTracking: false })
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", scene.materialId)
+    .executeTakeFirstOrThrow();
+  // Only the stock reader uses this transaction. The job and its unit still load.
+  await sql`SET LOCAL search_path = pg_catalog`.execute(transaction.db);
+  const answer = await refused(scene, () =>
+    issueScannedItem(
+      scene.caller,
+      {
+        jobOperationId: scene.op,
+        itemId: company.partId,
+        parentTrackedEntityId: scene.unit(2)
+      },
+      { ...scene.deps, db: () => transaction.db }
+    )
+  );
+  expect(answer).toEqual({
+    success: false,
+    message: "Failed to read the lots in stock"
+  });
+});
+
 const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
   issueTravelerUnit(
     scene.deps.serviceRole,
