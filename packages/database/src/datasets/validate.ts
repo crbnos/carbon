@@ -2191,7 +2191,13 @@ export function methodStepsAndCorrections(
   const { dataset, fail, need } = ctx;
   const where = `items.methods "${method.readableId}"`;
   const stepsByOrder = new Map<number, Map<string, MethodStepSpec>>();
+  const first = Math.min(...method.bop.map((op) => op.order));
   for (const op of method.bop) {
+    if (op.order === first && op.operationOrder === "With Previous") {
+      fail(
+        `${where} bop order ${op.order}: the first operation has no operation to run with`
+      );
+    }
     stepsByOrder.set(
       op.order,
       checkOperationSteps(fail, `${where} bop order ${op.order}`, op)
@@ -2225,7 +2231,17 @@ export function methodStepsAndCorrections(
         fail(`${useAt}: not a part of the kit "${line.component}"`);
       }
       if (!(use.quantity > 0)) fail(`${useAt}: quantity must be positive`);
-      stepOf(useAt, line.operation, use.step);
+      // A kit feeds steps of its own operation or a later one.
+      if (
+        use.operation !== undefined &&
+        line.operation !== undefined &&
+        use.operation < line.operation
+      ) {
+        fail(
+          `${useAt}: operation ${use.operation} is before the kit's operation ${line.operation}`
+        );
+      }
+      stepOf(useAt, use.operation ?? line.operation, use.step);
     }
   }
 

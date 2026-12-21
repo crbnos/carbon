@@ -220,6 +220,7 @@ export async function addBopOperation(
     workInstruction?: string;
     /** Set on a correction's operation, which the routing never runs. */
     methodCorrectionId?: string;
+    operationOrder?: "After Previous" | "With Previous";
   } = {}
 ): Promise<string> {
   return insertId(ctx, "methodOperation", {
@@ -228,6 +229,8 @@ export async function addBopOperation(
     workCenterId: workCenterId ?? null,
     description,
     order,
+    // undefined keeps the column default, "After Previous".
+    operationOrder: opts.operationOrder,
     laborTime: opts.laborTime ?? 0.5,
     laborUnit: opts.laborUnit ?? "Hours/Piece",
     setupTime: opts.setupTime ?? 0,

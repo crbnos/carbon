@@ -1134,7 +1134,9 @@ export const BATCH_PROPERTIES: BatchPropertySpec[] = [
     listOptions: ["A", "B"]
   },
   { item: "MAT-AL7075-PLT", label: "Heat number", dataType: "text" },
-  { item: "MAT-AL7075-PLT", label: "Mill cert received", dataType: "boolean" }
+  { item: "MAT-AL7075-PLT", label: "Mill cert received", dataType: "boolean" },
+  // The FS-1000 spinner's retaining compound: shelf-life limited.
+  { item: "FS-3001", label: "Expiry date", dataType: "date" }
 ];
 
 export const satelliteItems: ItemsData = {

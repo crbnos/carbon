@@ -8,8 +8,12 @@ import type { ItemSpec, MakeMethodSpec } from "../../types.ts";
 // FS-1000, a tri-arm fidget spinner: a small serial-tracked product whose
 // method shows every piece of the method editor and the MES on one screen.
 // Steps on each operation, parts and tools linked to the steps they serve, a
-// kit (FS-1200) whose caps go to two different steps, and five corrections:
-// back to the same operation, on to the next, and back to an earlier one.
+// machined body made in the job (FS-1100), a batch-tracked compound, an
+// engraved insert bought to order, and an assembly kit (FS-1200) issued at
+// operation 1 whose parts go to steps of four later operations, one of them
+// running alongside another; a spare weight and a spares bag stay unplaced.
+// Five corrections: back to the same operation, on to the next, and back to
+// an earlier one.
 //   FS-1xxx made, FS-2xxx bought parts, FS-3xxx consumables, FS-Txx tools.
 // ---------------------------------------------------------------------------
 
@@ -48,6 +52,42 @@ export const FS_BUY_PARTS: ItemSpec[] = [
     type: "Part",
     standardCost: 0.9,
     defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-2006",
+    name: "SHIELD, BEARING, RUBBER",
+    type: "Part",
+    standardCost: 0.12,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-2007",
+    name: "CARD, CARE, PRINTED",
+    type: "Part",
+    standardCost: 0.08,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-2008",
+    name: "DECAL, LOGO, VINYL",
+    type: "Part",
+    standardCost: 0.15,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    // Engraved with the customer's mark for each order, so bought to order.
+    readableId: "FS-2009",
+    name: "INSERT, CENTER, ENGRAVED",
+    type: "Part",
+    standardCost: 1.2,
+    defaultMethodType: "Purchase to Order"
+  },
+  {
+    readableId: "FS-2010",
+    name: "BAG, SPARE PARTS, ZIP",
+    type: "Part",
+    standardCost: 0.04,
+    defaultMethodType: "Pull from Inventory"
   }
 ];
 
@@ -57,13 +97,22 @@ export const FS_CONSUMABLES: ItemSpec[] = [
     name: "COMPOUND, RETAINING, BEARING MOUNT",
     type: "Consumable",
     standardCost: 0.05,
-    defaultMethodType: "Pull from Inventory"
+    defaultMethodType: "Pull from Inventory",
+    // Shelf-life limited: each bottle is a batch the operator scans.
+    trackingType: "Batch"
   },
   {
     readableId: "FS-3002",
     name: "BOX, GIFT, SPINNER",
     type: "Consumable",
     standardCost: 0.35,
+    defaultMethodType: "Pull from Inventory"
+  },
+  {
+    readableId: "FS-3003",
+    name: "LABEL, SERIAL, THERMAL",
+    type: "Consumable",
+    standardCost: 0.02,
     defaultMethodType: "Pull from Inventory"
   }
 ];
@@ -121,7 +170,7 @@ export const FS_MAKE_PARTS: ItemSpec[] = [
   },
   {
     readableId: "FS-1200",
-    name: "KIT, FINGER CAP SET",
+    name: "KIT, SPINNER ASSEMBLY",
     type: "Part",
     standardCost: 1.8,
     replenishment: "Make",
@@ -153,12 +202,19 @@ export const FS_METHODS: MakeMethodSpec[] = [
     ]
   },
   {
-    // A kit: no operations. Its caps are issued with it at FS-1000 operation 3
-    // and used at two of that operation's steps.
+    // A kit: no operations. It is issued at FS-1000 operation 1 and its parts
+    // go to steps of operations 2 to 5. One weight and the spares bag are
+    // spares no step uses.
     readableId: "FS-1200",
     bom: [
-      { component: "FS-2004", quantity: 1, order: 1 },
-      { component: "FS-2005", quantity: 1, order: 2 }
+      { component: "FS-2002", quantity: 1, order: 1 },
+      { component: "FS-2003", quantity: 4, order: 2 },
+      { component: "FS-2006", quantity: 2, order: 3 },
+      { component: "FS-2005", quantity: 1, order: 4 },
+      { component: "FS-2004", quantity: 1, order: 5 },
+      { component: "FS-2007", quantity: 1, order: 6 },
+      { component: "FS-2008", quantity: 1, order: 7 },
+      { component: "FS-2010", quantity: 1, order: 8 }
     ],
     bop: []
   },
@@ -173,51 +229,92 @@ export const FS_METHODS: MakeMethodSpec[] = [
         steps: ["Deburr arm edges"]
       },
       {
-        component: "FS-3001",
+        component: "FS-1200",
         quantity: 1,
         order: 2,
+        operation: 1,
+        methodType: "Make to Order",
+        kit: true,
+        uses: [
+          {
+            item: "FS-2002",
+            quantity: 1,
+            step: "Press center bearing",
+            operation: 2
+          },
+          {
+            item: "FS-2003",
+            quantity: 3,
+            step: "Press a weight into each arm",
+            operation: 2
+          },
+          {
+            item: "FS-2006",
+            quantity: 2,
+            step: "Fit a shield on each side of the bearing",
+            operation: 3
+          },
+          {
+            item: "FS-2005",
+            quantity: 1,
+            step: "Press bottom finger cap",
+            operation: 3
+          },
+          {
+            item: "FS-2004",
+            quantity: 1,
+            step: "Press top finger cap",
+            operation: 3
+          },
+          {
+            item: "FS-2007",
+            quantity: 1,
+            step: "Fold the gift box and add the care card",
+            operation: 4
+          },
+          {
+            item: "FS-2008",
+            quantity: 1,
+            step: "Apply the logo decal",
+            operation: 5
+          }
+        ]
+      },
+      {
+        component: "FS-3001",
+        quantity: 1,
+        order: 3,
         operation: 2,
         steps: ["Apply retaining compound to the bores"]
       },
       {
-        component: "FS-2002",
+        component: "FS-3003",
         quantity: 1,
-        order: 3,
-        operation: 2,
-        steps: ["Press center bearing"]
-      },
-      {
-        component: "FS-2003",
-        quantity: 3,
         order: 4,
-        operation: 2,
-        steps: ["Press a weight into each arm"]
-      },
-      {
-        component: "FS-1200",
-        quantity: 1,
-        order: 5,
-        operation: 3,
-        methodType: "Make to Order",
-        kit: true,
-        uses: [
-          { item: "FS-2005", quantity: 1, step: "Press bottom finger cap" },
-          { item: "FS-2004", quantity: 1, step: "Press top finger cap" }
-        ]
+        operation: 4,
+        steps: ["Print the serial label"]
       },
       {
         component: "FS-3002",
         quantity: 1,
-        order: 6,
+        order: 5,
         operation: 4,
-        steps: ["Box and label"]
+        steps: ["Fold the gift box and add the care card"]
+      },
+      {
+        component: "FS-2009",
+        quantity: 1,
+        order: 6,
+        operation: 5,
+        methodType: "Purchase to Order",
+        steps: ["Press the engraved insert into the top cap"]
       }
     ],
     bop: [
       {
         process: "Ultrasonic Cleaning",
         workCenter: "PCB Lab",
-        description: "Deburr and clean body by hand",
+        description: "Kit, deburr and clean body",
         order: 1,
         laborTime: 2,
         laborUnit: "Minutes/Piece",
@@ -232,6 +329,12 @@ export const FS_METHODS: MakeMethodSpec[] = [
           }
         ],
         steps: [
+          {
+            name: "Scan the assembly kit",
+            type: "Task",
+            instruction:
+              "Scan the FS-1200 kit tote. Its parts travel with the unit to the steps that use them."
+          },
           {
             name: "Deburr arm edges",
             type: "Task",
@@ -280,14 +383,24 @@ export const FS_METHODS: MakeMethodSpec[] = [
           }
         ],
         steps: [
-          { name: "Apply retaining compound to the bores", type: "Task" },
+          {
+            name: "Apply retaining compound to the bores",
+            type: "Task",
+            instruction:
+              "Scan the compound bottle first: an expired batch is refused."
+          },
           {
             name: "Press center bearing",
             type: "Task",
             instruction:
               "Seat the bearing on the 608 fixture and press until the outer race is flush with the body."
           },
-          { name: "Press a weight into each arm", type: "Task" },
+          {
+            name: "Press a weight into each arm",
+            type: "Task",
+            instruction:
+              "Three of the kit's four weights. The fourth is a spare: leave it in the tote."
+          },
           {
             name: "Bearing and weights seat",
             type: "List",
@@ -298,8 +411,36 @@ export const FS_METHODS: MakeMethodSpec[] = [
       {
         process: "Press Fitting",
         workCenter: "Clean Room Bay A",
-        description: "Fit finger caps and spin test",
+        description: "Fit shields and finger caps",
         order: 3,
+        laborTime: 2,
+        laborUnit: "Minutes/Piece",
+        steps: [
+          { name: "Fit a shield on each side of the bearing", type: "Task" },
+          { name: "Press bottom finger cap", type: "Task" },
+          { name: "Press top finger cap", type: "Task" }
+        ]
+      },
+      {
+        // Runs alongside operation 3: the packer readies the box while the
+        // spinner is in the press.
+        process: "Packing",
+        workCenter: "QC Bench",
+        description: "Ready the gift box and serial label",
+        order: 4,
+        operationOrder: "With Previous",
+        laborTime: 1,
+        laborUnit: "Minutes/Piece",
+        steps: [
+          { name: "Print the serial label", type: "Task" },
+          { name: "Fold the gift box and add the care card", type: "Task" }
+        ]
+      },
+      {
+        process: "Press Fitting",
+        workCenter: "Clean Room Bay A",
+        description: "Fit insert and decal, spin test",
+        order: 5,
         laborTime: 2,
         laborUnit: "Minutes/Piece",
         tools: [
@@ -311,8 +452,13 @@ export const FS_METHODS: MakeMethodSpec[] = [
           }
         ],
         steps: [
-          { name: "Press bottom finger cap", type: "Task" },
-          { name: "Press top finger cap", type: "Task" },
+          {
+            name: "Press the engraved insert into the top cap",
+            type: "Task",
+            instruction:
+              "The insert is engraved for this order. Check the engraving against the sales order before you press it."
+          },
+          { name: "Apply the logo decal", type: "Task" },
           {
             // No catalog unit measures time, so the seconds are in the text.
             name: "Spin time from one flick",
@@ -327,7 +473,7 @@ export const FS_METHODS: MakeMethodSpec[] = [
         process: "Packing",
         workCenter: "QC Bench",
         description: "Inspect and pack",
-        order: 4,
+        order: 6,
         laborTime: 1,
         laborUnit: "Minutes/Piece",
         steps: [
@@ -376,7 +522,7 @@ export const FS_METHODS: MakeMethodSpec[] = [
         maxAttempts: 2,
         triggers: [
           {
-            operation: 3,
+            operation: 5,
             step: "Spin time from one flick",
             measurementCondition: "Below Minimum"
           }
@@ -410,7 +556,7 @@ export const FS_METHODS: MakeMethodSpec[] = [
         name: "Cosmetic touch-up",
         description: "Grade B: light marks on the body.",
         returnTo: "Continue",
-        triggers: [{ operation: 4, step: "Finish grade", listValue: "B" }],
+        triggers: [{ operation: 6, step: "Finish grade", listValue: "B" }],
         operations: [
           {
             process: "Ultrasonic Cleaning",
@@ -452,7 +598,7 @@ export const FS_METHODS: MakeMethodSpec[] = [
         returnTo: "Earlier Operation",
         backTo: 2,
         maxAttempts: 1,
-        triggers: [{ operation: 4, step: "Finish grade", listValue: "Reject" }],
+        triggers: [{ operation: 6, step: "Finish grade", listValue: "Reject" }],
         operations: [
           {
             process: "Bearing Pressing",

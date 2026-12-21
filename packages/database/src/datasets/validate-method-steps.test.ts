@@ -62,10 +62,10 @@ describe("validateDataset: method steps and corrections", () => {
     expect(
       spinnerViolations(
         withCorrection({
-          triggers: [{ operation: 4, step: "No such step", listValue: "A" }]
+          triggers: [{ operation: 6, step: "No such step", listValue: "A" }]
         })
       )
-    ).toEqual([expect.stringContaining("is not a step of bop order 4")]);
+    ).toEqual([expect.stringContaining("is not a step of bop order 6")]);
   });
 
   it("rejects a list value trigger on a Measurement step", () => {
@@ -74,7 +74,7 @@ describe("validateDataset: method steps and corrections", () => {
         withCorrection({
           backTo: 2,
           triggers: [
-            { operation: 3, step: "Spin time from one flick", listValue: "A" }
+            { operation: 5, step: "Spin time from one flick", listValue: "A" }
           ]
         })
       )
@@ -85,7 +85,7 @@ describe("validateDataset: method steps and corrections", () => {
     expect(
       spinnerViolations(
         withCorrection({
-          triggers: [{ operation: 4, step: "Finish grade", listValue: "C" }]
+          triggers: [{ operation: 6, step: "Finish grade", listValue: "C" }]
         })
       )
     ).toEqual([expect.stringContaining('"C" is not one of the step\'s')]);
@@ -97,7 +97,7 @@ describe("validateDataset: method steps and corrections", () => {
         withCorrection({
           triggers: [
             {
-              operation: 3,
+              operation: 5,
               step: "Spin time from one flick",
               measurementCondition: "Above Maximum"
             }
@@ -108,8 +108,8 @@ describe("validateDataset: method steps and corrections", () => {
   });
 
   it("rejects going back to an operation that is not before the trigger", () => {
-    expect(spinnerViolations(withCorrection({ backTo: 4 }))).toEqual([
-      expect.stringContaining("backTo 4 is not before")
+    expect(spinnerViolations(withCorrection({ backTo: 6 }))).toEqual([
+      expect.stringContaining("backTo 6 is not before")
     ]);
   });
 
@@ -121,7 +121,7 @@ describe("validateDataset: method steps and corrections", () => {
 
   it("rejects a part linked to a step of another operation", () => {
     expect(
-      spinnerViolations(withLine("FS-2002", { steps: ["Box and label"] }))
+      spinnerViolations(withLine("FS-3001", { steps: ["Box and label"] }))
     ).toEqual([expect.stringContaining('"Box and label" is not a step')]);
   });
 
@@ -129,9 +129,51 @@ describe("validateDataset: method steps and corrections", () => {
     expect(
       spinnerViolations(
         withLine("FS-1200", {
-          uses: [{ item: "FS-2002", quantity: 1, step: "Press top finger cap" }]
+          uses: [
+            {
+              item: "FS-3001",
+              quantity: 1,
+              step: "Press top finger cap",
+              operation: 3
+            }
+          ]
         })
       )
     ).toEqual([expect.stringContaining('not a part of the kit "FS-1200"')]);
+  });
+
+  it("rejects a kit use at an operation before the kit's", () => {
+    expect(
+      spinnerViolations(
+        withLine("FS-1200", {
+          operation: 3,
+          uses: [
+            {
+              item: "FS-2002",
+              quantity: 1,
+              step: "Press center bearing",
+              operation: 2
+            }
+          ]
+        })
+      )
+    ).toEqual([
+      expect.stringContaining("operation 2 is before the kit's operation 3")
+    ]);
+  });
+
+  it("rejects a first operation that runs with the one before it", () => {
+    expect(
+      spinnerViolations(
+        withSpinner((method) => ({
+          ...method,
+          bop: method.bop.map((op) =>
+            op.order === 1 ? { ...op, operationOrder: "With Previous" } : op
+          )
+        }))
+      )
+    ).toEqual([
+      expect.stringContaining("the first operation has no operation")
+    ]);
   });
 });

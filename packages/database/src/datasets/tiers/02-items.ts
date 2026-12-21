@@ -23,6 +23,7 @@ import type {
   EnforcementRuleSpec,
   InspectionPlanSpec,
   ItemRef,
+  MakeMethodSpec,
   RuleConditionValue
 } from "../types.ts";
 
@@ -244,7 +245,8 @@ async function seedOperation(
       workInstruction: op.workInstruction
         ? richWithMentions(op.workInstruction, needItem)
         : undefined,
-      methodCorrectionId
+      methodCorrectionId,
+      operationOrder: op.operationOrder
     }
   );
   const stepIds: Record<string, string> = {};
@@ -286,6 +288,96 @@ async function seedOperation(
     });
   }
   return { id: operationId, stepIds };
+}
+
+/**
+ * One method's operations, steps, tools, BOM lines, step links, kit uses and
+ * corrections, written into the make method `mm`.
+ */
+export async function seedMakeMethod(
+  ctx: Ctx,
+  mm: string,
+  method: MakeMethodSpec,
+  inspectionPlanIds: Record<string, string>
+): Promise<void> {
+  const needItem = (id: string): ItemRef => need(ctx.refs.items, id, "item");
+  const opByOrder: Record<string, SeededOperation> = {};
+  for (const op of method.bop) {
+    opByOrder[String(op.order)] = await seedOperation(
+      ctx,
+      mm,
+      op,
+      inspectionPlanIds
+    );
+  }
+  const opAt = (order: number) => need(opByOrder, String(order), "bop order");
+  for (const line of method.bom) {
+    const operation =
+      line.operation === undefined ? undefined : opAt(line.operation);
+    const materialId = await addBomLine(
+      ctx,
+      mm,
+      needItem(line.component),
+      line.quantity,
+      line.order,
+      {
+        methodType: line.methodType,
+        kit: line.kit,
+        methodOperationId: operation?.id
+      }
+    );
+    // NULL quantity: the step uses the whole line.
+    for (const step of line.steps ?? []) {
+      await ctx.client.query(
+        `INSERT INTO "methodMaterialStep" ("methodMaterialId", "methodOperationStepId")
+         VALUES ($1, $2)`,
+        [materialId, need(operation!.stepIds, step, "operation step")]
+      );
+    }
+    for (const use of line.uses ?? []) {
+      await insertRow(ctx, "methodMaterialUse", {
+        kitMaterialId: materialId,
+        itemId: needItem(use.item).id,
+        methodOperationStepId: need(
+          (use.operation === undefined ? operation! : opAt(use.operation))
+            .stepIds,
+          use.step,
+          "operation step"
+        ),
+        quantity: use.quantity
+      });
+    }
+  }
+  for (const [index, correction] of (method.corrections ?? []).entries()) {
+    const correctionId = await insertId(ctx, "methodCorrection", {
+      makeMethodId: mm,
+      name: correction.name,
+      description: correction.description ?? null,
+      returnTo: correction.returnTo,
+      maxAttempts: correction.maxAttempts ?? null,
+      order: index + 1,
+      targetMethodOperationId:
+        correction.backTo === undefined ? null : opAt(correction.backTo).id
+    });
+    for (const trigger of correction.triggers) {
+      await insertRow(ctx, "methodCorrectionTrigger", {
+        methodCorrectionId: correctionId,
+        methodOperationStepId: need(
+          opAt(trigger.operation).stepIds,
+          trigger.step,
+          "operation step"
+        ),
+        listValue: "listValue" in trigger ? trigger.listValue : null,
+        measurementCondition:
+          "measurementCondition" in trigger
+            ? trigger.measurementCondition
+            : null
+      });
+    }
+    for (const op of correction.operations) {
+      await seedOperation(ctx, mm, op, inspectionPlanIds, correctionId);
+    }
+  }
 }
 
 export async function runTier2(ctx: Ctx): Promise<void> {
@@ -350,83 +442,12 @@ export async function runTier2(ctx: Ctx): Promise<void> {
   }
 
   for (const method of data.methods) {
-    const mm = needMM(i, method.readableId);
-    const opByOrder: Record<string, SeededOperation> = {};
-    for (const op of method.bop) {
-      opByOrder[String(op.order)] = await seedOperation(
-        ctx,
-        mm,
-        op,
-        inspectionPlanIds
-      );
-    }
-    const opAt = (order: number) => need(opByOrder, String(order), "bop order");
-    for (const line of method.bom) {
-      const operation =
-        line.operation === undefined ? undefined : opAt(line.operation);
-      const materialId = await addBomLine(
-        ctx,
-        mm,
-        needItem(line.component),
-        line.quantity,
-        line.order,
-        {
-          methodType: line.methodType,
-          kit: line.kit,
-          methodOperationId: operation?.id
-        }
-      );
-      // NULL quantity: the step uses the whole line.
-      for (const step of line.steps ?? []) {
-        await ctx.client.query(
-          `INSERT INTO "methodMaterialStep" ("methodMaterialId", "methodOperationStepId")
-           VALUES ($1, $2)`,
-          [materialId, need(operation!.stepIds, step, "operation step")]
-        );
-      }
-      for (const use of line.uses ?? []) {
-        await insertRow(ctx, "methodMaterialUse", {
-          kitMaterialId: materialId,
-          itemId: needItem(use.item).id,
-          methodOperationStepId: need(
-            operation!.stepIds,
-            use.step,
-            "operation step"
-          ),
-          quantity: use.quantity
-        });
-      }
-    }
-    for (const [index, correction] of (method.corrections ?? []).entries()) {
-      const correctionId = await insertId(ctx, "methodCorrection", {
-        makeMethodId: mm,
-        name: correction.name,
-        description: correction.description ?? null,
-        returnTo: correction.returnTo,
-        maxAttempts: correction.maxAttempts ?? null,
-        order: index + 1,
-        targetMethodOperationId:
-          correction.backTo === undefined ? null : opAt(correction.backTo).id
-      });
-      for (const trigger of correction.triggers) {
-        await insertRow(ctx, "methodCorrectionTrigger", {
-          methodCorrectionId: correctionId,
-          methodOperationStepId: need(
-            opAt(trigger.operation).stepIds,
-            trigger.step,
-            "operation step"
-          ),
-          listValue: "listValue" in trigger ? trigger.listValue : null,
-          measurementCondition:
-            "measurementCondition" in trigger
-              ? trigger.measurementCondition
-              : null
-        });
-      }
-      for (const op of correction.operations) {
-        await seedOperation(ctx, mm, op, inspectionPlanIds, correctionId);
-      }
-    }
+    await seedMakeMethod(
+      ctx,
+      needMM(i, method.readableId),
+      method,
+      inspectionPlanIds
+    );
   }
 
   if (data.assembly) {

@@ -433,10 +433,11 @@ export type BomLineSpec = {
    */
   steps?: string[];
   /**
-   * A kit line's parts, each at one step of `operation` (methodMaterialUse).
-   * `item` is a line of the kit item's own method.
+   * A kit line's parts, each at one step (methodMaterialUse): a step of
+   * `operation`, or of a later operation `use.operation` names. `item` is a
+   * line of the kit item's own method.
    */
-  uses?: { item: string; quantity: number; step: string }[];
+  uses?: { item: string; quantity: number; step: string; operation?: number }[];
 };
 
 /** A step of a method operation (methodOperationStep), recorded in the MES. */
@@ -484,6 +485,8 @@ export type BopOperationSpec = {
   workCenter?: string;
   description: string;
   order: number;
+  /** "With Previous" runs it alongside the operation before it. Default "After Previous". */
+  operationOrder?: "After Previous" | "With Previous";
   laborTime?: number;
   laborUnit?: string;
   setupTime?: number;
