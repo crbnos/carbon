@@ -463,7 +463,7 @@ in line with the minimal-UI rule for projects.
 | Existing installs have no subscription until a link or a webhook converges it | Med | The inbound job and every link route converge. Document it in the integration's setup text. |
 | Jira workflows refuse a transition | Med | The handler pushes the remaining fields, records the refusal in the step output, and keeps the old snapshot for the status, so the next change retries. |
 | Removing the route pushes before Phase 1 is complete leaves a gap | Med | Phase 1 removes them in the same PR that adds the handler. |
-| `api+/assign.ts` checks no module permission (`requirePermissions(request, {})`) | Med | Out of scope: RBAC changes need their own approval. Record it in `packages/ee/src/linear/AGENTS.md` Known gaps. |
+| `api+/assign.ts` checks no module permission (`authorize(request, {})`) | Med | Out of scope: RBAC changes need their own approval. Record it in `packages/ee/src/linear/AGENTS.md` Known gaps. |
 | Inbound writes set no `updatedBy` | Low | Unchanged from today. The audit log shows the service role. |
 
 ## Open Questions

@@ -32,6 +32,7 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 - Save an inspection plan: `saveInspectionDocument`. Its versions: `createInspectionDocumentVersion`, `activateInspectionDocumentVersion` (`quality.server.ts`).
 - Save a calibration record and its gauge together: `saveGaugeCalibrationRecord` (`quality.service.ts`).
 - The lock every disposition writer takes first: `lockIssueDispositions` (`packages/database/src/quality.ts`).
+- Complete an issue from an integration with one disposition for every Pending part: `completeIssueWithDisposition` (`quality.service.ts`), the `complete-issue-with-disposition` posting. It refuses rather than overwrite a disposition a person set, or skip an approval.
 
 ## Domain terms
 
@@ -62,6 +63,7 @@ cd apps/erp && pnpm exec vitest list app/modules/quality
 - sales — shipment, sales order and RMA lines link to issues.
 - items — an item's Receipt assignment (`itemInspectionDocumentAssignment`) names the plan its receipts are inspected against.
 - production — an Inspection operation names its plan; a job operation links to an issue.
+- integrations — the Mount NC loop sends issues to Mount and completes them through `complete-issue-with-disposition` (`packages/ee/src/mount/AGENTS.md`).
 
 ## Typecheck
 
