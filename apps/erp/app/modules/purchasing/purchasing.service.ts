@@ -155,7 +155,7 @@ import {
   paymentMonthIndex,
   remeasureLease
 } from "@carbon/utils/lease-math";
-import { groupBy } from "@carbon/utils/object";
+import { groupBy, pick } from "@carbon/utils/object";
 import { requireAffected } from "@carbon/utils/require-affected";
 import { addDays } from "@carbon/utils/revenue-schedule";
 import { getCompletionAfterQuantityChange } from "@carbon/utils/short-close";
@@ -198,7 +198,10 @@ import {
 } from "~/modules/settings/settings.service";
 import { getUser } from "~/modules/users/users.service";
 import {
+  type Clearable,
+  CONTACT_NAME_OR_EMAIL_REQUIRED,
   contactNameOrEmailMessage,
+  hasContactEmail,
   hasContactNameOrEmail
 } from "~/types/validators";
 import { path } from "~/utils/path";
@@ -3461,137 +3464,135 @@ export async function reopenPurchaseOrderAsRevision(
   return Number(result.numUpdatedRows ?? 0);
 }
 
-/** A contact's person fields: left out keeps the stored value, null clears it. */
+/** A contact's person fields: left out keeps the stored value, blank or null
+ *  clears it. */
 type ContactPerson = {
-  firstName?: string;
-  lastName?: string;
-  title?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  title?: string | null;
   email?: string | null;
-  mobilePhone?: string;
-  homePhone?: string;
-  workPhone?: string;
-  notes?: string;
+  mobilePhone?: string | null;
+  homePhone?: string | null;
+  workPhone?: string | null;
+  notes?: string | null;
 };
 
 /**
- * Why a supplier contact's details cannot be saved, or null when they can: it
- * would have neither a name nor an email, or no email while the company
- * requires one. Read-only; `updateSupplierContact` writes.
- */
-export async function supplierContactRefusal(
-  client: SupabaseClient<Database>,
-  supplierContact: {
-    contactId: string;
-    companyId: string;
-    contact: ContactPerson;
-  }
-) {
-  if (supplierContact.contact.email?.trim()) return null;
-  const [owner, settings] = await Promise.all([
-    client
-      .from("supplierContact")
-      .select("contact(firstName, lastName, email)")
-      .eq("contactId", supplierContact.contactId)
-      .eq("companyId", supplierContact.companyId)
-      .maybeSingle(),
-    client
-      .from("companySettings")
-      .select("requireSupplierContactEmail")
-      .eq("id", supplierContact.companyId)
-      .maybeSingle()
-  ]);
-  if (owner.error) return owner.error;
-  if (settings.error) return settings.error;
-  // A field left out of the update keeps the stored value; a blank one
-  // clears it.
-  const stored = owner.data?.contact;
-  const { contact } = supplierContact;
-  const merged = {
-    firstName: "firstName" in contact ? contact.firstName : stored?.firstName,
-    lastName: "lastName" in contact ? contact.lastName : stored?.lastName,
-    email: "email" in contact ? contact.email : stored?.email
-  };
-  if (
-    !hasContactNameOrEmail({
-      firstName: merged.firstName ?? undefined,
-      lastName: merged.lastName ?? undefined,
-      email: merged.email ?? undefined
-    })
-  ) {
-    return ruleError(contactNameOrEmailMessage.message);
-  }
-  if (settings.data?.requireSupplierContactEmail && !merged.email?.trim()) {
-    return ruleError(SUPPLIER_CONTACT_EMAIL_REQUIRED);
-  }
-  return null;
-}
-
-/**
- * Saves a supplier contact: its link's location and custom fields, then the
- * person. Only a contact linked to a supplier of `companyId` is written; any
- * other contact id returns null and writes nothing. Run it in a transaction:
- * the writes go together.
+ * Saves a supplier contact: the person, then its link's location and custom
+ * fields. Only a contact linked to a supplier of `companyId` is written; any
+ * other contact id returns null and writes nothing. Refuses a contact left
+ * with neither a name nor an email, or with no email while the company requires
+ * one, and a location that is not the supplier's. Run it in a transaction: the
+ * lock and the writes go together.
  */
 export async function updateSupplierContact(
   db: Kysely<KyselyDatabase>,
   companyId: string,
   supplierContact: {
     contactId: string;
+    /** The link to write, for a contact with several. Left out, a location
+     *  picks the link of its own supplier, and custom fields alone go to all. */
+    supplierContactId?: string;
     contact: ContactPerson;
     supplierLocationId?: string;
     customFields?: NonNullable<Json>;
   }
 ) {
-  const { contactId, supplierLocationId, customFields } = supplierContact;
+  const {
+    contactId,
+    supplierContactId,
+    contact,
+    supplierLocationId,
+    customFields
+  } = supplierContact;
+  // Locked, so an update that clears another field at the same time is seen
+  // by the name and email check.
+  const stored = await db
+    .selectFrom("contact")
+    .select(["firstName", "lastName", "email"])
+    .where("id", "=", contactId)
+    .where("companyId", "=", companyId)
+    .forUpdate()
+    .executeTakeFirst();
+  let links = await db
+    .selectFrom("supplierContact")
+    .select(["id", "supplierId", "supplierLocationId"])
+    .where("contactId", "=", contactId)
+    .where("companyId", "=", companyId)
+    .execute();
+  if (!stored || links.length === 0) return null;
+  if (supplierContactId !== undefined) {
+    links = links.filter((link) => link.id === supplierContactId);
+    if (links.length === 0) {
+      throw new NotFoundRefusal({ message: "Supplier contact not found" });
+    }
+  }
+
+  // Only the person's own columns. A form sends a blank field as undefined.
+  const person = sanitize(
+    pick(contact, [
+      "firstName",
+      "lastName",
+      "title",
+      "email",
+      "mobilePhone",
+      "homePhone",
+      "workPhone",
+      "notes"
+    ])
+  );
+  const merged = { ...stored, ...person };
+  if (!hasContactNameOrEmail(merged)) {
+    throw new RuleRefusal({ message: CONTACT_NAME_OR_EMAIL_REQUIRED });
+  }
+  if (
+    !hasContactEmail(merged) &&
+    (await isContactEmailRequired(db, companyId, "supplier"))
+  ) {
+    throw new RuleRefusal({ message: SUPPLIER_CONTACT_EMAIL_REQUIRED });
+  }
+
+  // The link named can already hold another supplier's location, which the edit
+  // form sends back with the rest: kept, so the edit still saves.
+  const keepsLocation =
+    supplierContactId !== undefined &&
+    links[0]?.supplierLocationId === supplierLocationId;
+  if (supplierLocationId !== undefined && !keepsLocation) {
+    const location = await db
+      .selectFrom("supplierLocation")
+      .select("supplierId")
+      .where("id", "=", supplierLocationId)
+      .where("companyId", "=", companyId)
+      .executeTakeFirst();
+    // One of the supplier's own locations, as on insert.
+    links = links.filter((link) => link.supplierId === location?.supplierId);
+    if (links.length === 0) {
+      throw new RuleRefusal({ message: "Location not found" });
+    }
+  }
+
+  if (Object.keys(person).length > 0) {
+    await db
+      .updateTable("contact")
+      .set(person)
+      .where("id", "=", contactId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   // Left out, the location and custom fields keep their values.
   const linkFields = {
     ...(customFields ? { customFields } : {}),
     ...(supplierLocationId !== undefined ? { supplierLocationId } : {})
   };
-  const link =
-    Object.keys(linkFields).length > 0
-      ? await db
-          .updateTable("supplierContact")
-          .set(linkFields)
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .returning("id")
-          .executeTakeFirst()
-      : await db
-          .selectFrom("supplierContact")
-          .select("id")
-          .where("contactId", "=", contactId)
-          .where("companyId", "=", companyId)
-          .executeTakeFirst();
-  if (!link) return null;
-
-  // Only the person's own columns: a field left out (undefined) keeps its
-  // value, a null clears it.
-  const {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  } = supplierContact.contact;
-  const person = {
-    firstName,
-    lastName,
-    title,
-    email,
-    mobilePhone,
-    homePhone,
-    workPhone,
-    notes
-  };
-  if (Object.values(person).some((value) => value !== undefined)) {
+  if (Object.keys(linkFields).length > 0) {
     await db
-      .updateTable("contact")
-      .set(person)
-      .where("id", "=", contactId)
+      .updateTable("supplierContact")
+      .set(linkFields)
+      .where(
+        "id",
+        "in",
+        links.map((link) => link.id)
+      )
       .where("companyId", "=", companyId)
       .execute();
   }
@@ -3611,12 +3612,12 @@ export async function updateSupplierLocation(
     addressId: string;
     name: string;
     address: {
-      addressLine1?: string;
-      addressLine2?: string;
-      city?: string;
-      stateProvince?: string;
-      countryCode?: string;
-      postalCode?: string;
+      addressLine1?: string | null;
+      addressLine2?: string | null;
+      city?: string | null;
+      stateProvince?: string | null;
+      countryCode?: string | null;
+      postalCode?: string | null;
     };
     customFields?: NonNullable<Json>;
   }
@@ -3631,18 +3632,30 @@ export async function updateSupplierLocation(
     .executeTakeFirst();
   if (!location) return null;
 
-  await db
-    .updateTable("address")
-    .set(sanitize(address))
-    .where("id", "=", addressId)
-    .where("companyId", "=", companyId)
-    .execute();
+  const fields = sanitize(
+    pick(address, [
+      "addressLine1",
+      "addressLine2",
+      "city",
+      "stateProvince",
+      "countryCode",
+      "postalCode"
+    ])
+  );
+  if (Object.keys(fields).length > 0) {
+    await db
+      .updateTable("address")
+      .set(fields)
+      .where("id", "=", addressId)
+      .where("companyId", "=", companyId)
+      .execute();
+  }
   return { id: addressId };
 }
 
 export async function updateSupplierPayment(
   client: SupabaseClient<Database>,
-  supplierPayment: z.infer<typeof supplierPaymentValidator> & {
+  supplierPayment: Clearable<z.infer<typeof supplierPaymentValidator>> & {
     updatedBy: string;
     customFields?: NonNullable<Json>;
   }
@@ -3709,7 +3722,7 @@ export async function updateSupplierQuoteStatus(
 
 export async function updateSupplierShipping(
   client: SupabaseClient<Database>,
-  supplierShipping: z.infer<typeof supplierShippingValidator> & {
+  supplierShipping: Clearable<z.infer<typeof supplierShippingValidator>> & {
     updatedBy: string;
     customFields?: NonNullable<Json>;
   }
@@ -3733,7 +3746,9 @@ export async function getSupplierTax(
 
 export async function updateSupplierTax(
   client: SupabaseClient<Database>,
-  supplierTax: Omit<z.infer<typeof supplierTaxValidator>, "taxExempt"> & {
+  supplierTax: Clearable<
+    Omit<z.infer<typeof supplierTaxValidator>, "taxExempt">
+  > & {
     taxExempt?: boolean;
     companyId: string;
     updatedBy: string;
@@ -5327,7 +5342,7 @@ export async function upsertSupplier(
         createdBy: string;
         customFields?: NonNullable<Json>;
       })
-    | (SupplierWrite & {
+    | (Clearable<SupplierWrite, "readableId"> & {
         id: string;
         updatedBy: string;
         customFields?: NonNullable<Json>;
