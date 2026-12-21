@@ -682,7 +682,7 @@ export async function recordInspectionResult(
         input.idempotencyKey
       );
       if (!winner) return refuse("conflict", "Try the request again");
-      return readRecorded(db, companyId, winner, requestHash);
+      return await readRecorded(db, companyId, winner, requestHash);
     }
     return { data: recorded.recorded, error: null };
   } catch (error) {

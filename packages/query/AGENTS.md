@@ -10,7 +10,7 @@ cd packages/query && pnpm exec vitest list
 
 - The tests cover the pure parts: the cache, the invalidation middleware, the live list plan and the realtime filter. `useAction` is tested through a form in `packages/form/src/behavior/regressions.test.tsx`; the other hooks have no test.
 - No folder of `tests/integration/` tests this package.
-- `no-raw-revalidator` (`ci/checks/`) fails an import of React Router's own `useRevalidator` in app code; `no-postgres-changes` fails a subscription to `postgres_changes`.
+- Lint fails an import of React Router's own `useRevalidator` (`no-restricted-imports`) and a subscription to `postgres_changes`.
 
 ## Rules no test proves yet
 

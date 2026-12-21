@@ -4506,9 +4506,9 @@ msgstr "Загружена подпись"
 msgid "Uploaded: {0}"
 msgstr "Загружено: {0}"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Загрузка {0}"
 

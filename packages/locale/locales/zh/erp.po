@@ -36894,9 +36894,9 @@ msgstr "已上传：{0}"
 msgid "Uploading"
 msgstr "上传中"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "正在上传 {0}"
 

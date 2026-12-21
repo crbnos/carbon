@@ -35,7 +35,7 @@ const assetSyncEnabledSchema = z
     if (value === "false") return false;
     return value;
   }, z.boolean())
-  .default(false);
+  .prefault(false);
 
 const backfillAction = {
   id: "backfill",

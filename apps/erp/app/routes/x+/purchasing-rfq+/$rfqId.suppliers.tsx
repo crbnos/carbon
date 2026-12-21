@@ -7,6 +7,7 @@ import { authorize } from "@carbon/auth/auth.server";
 import { flash } from "@carbon/auth/session.server";
 import { validationError, validator } from "@carbon/form";
 import type { ActionFunctionArgs } from "react-router";
+import { data } from "react-router";
 import { purchasingRfqSuppliersValidator } from "~/modules/purchasing/purchasing.models";
 import { upsertPurchasingRFQSuppliers } from "~/modules/purchasing/purchasing.service";
 
@@ -39,8 +40,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
   );
 
   if (update.error) {
-    flash(request, error(update.error, "Failed to update suppliers"));
+    return data(
+      {},
+      await flash(request, error(update.error, "Failed to update suppliers"))
+    );
   }
 
-  flash(request, success("Updated suppliers"));
+  return data({}, await flash(request, success("Updated suppliers")));
 }

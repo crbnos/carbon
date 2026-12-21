@@ -36894,9 +36894,9 @@ msgstr "Caricato: {0}"
 msgid "Uploading"
 msgstr "Caricamento in corso"
 
-#. placeholder {0}: avatarFile.name
 #. placeholder {0}: file.name
 #. placeholder {0}: fileUpload.name
+#. placeholder {0}: selected.name
 msgid "Uploading {0}"
 msgstr "Caricamento {0}"
 
