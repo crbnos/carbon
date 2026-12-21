@@ -224,12 +224,12 @@ export const Ramp = defineIntegration({
    * offering a card-liability account or a "Charges" switch there would promise
    * posting Carbon must not do.
    *
-   * Note this hides the bill toggle too, which in push-only still gates bill
-   * payments (what tells a Carbon invoice it was paid). `pullBills` is ONE
-   * stored toggle covering all bills and their payments, and its label promises
-   * bills that mode must not import. The bills that mode can import, the ones
-   * for Carbon's own purchase orders, have their own switch (`pullOrderBills`),
-   * off until someone turns it on.
+   * The bill toggle is the exception. `pullBills` is ONE stored toggle covering
+   * all bills and their payments, and in push-only it still gates the payments
+   * (what tells a Carbon invoice it was paid). So push-only shows it again under
+   * its own "Bill payments" label. The bills that mode can import, the ones for
+   * Carbon's own purchase orders, have their own switch (`pullOrderBills`), off
+   * until someone turns it on.
    */
   settingGroups: [
     {
@@ -310,7 +310,7 @@ export const Ramp = defineIntegration({
       availableWhen: (c) => !c.ownsRemoteCodingSurface,
       label: "Bill payment bank account",
       description:
-        "The bank account Ramp pays bills from. Carbon records a bank-paid bill's payment from it. Leave blank to record no bank payments.",
+        "The bank account Ramp pays bills from. Carbon records a bank-paid bill's payment from it. Left blank, Carbon records no bank payment and lists each bank-paid bill in Sync Activity.",
       group: "Accounts",
       type: "options" as const,
       listOptions: [],
@@ -322,7 +322,7 @@ export const Ramp = defineIntegration({
       availableWhen: (c) => !c.ownsRemoteCodingSurface,
       label: "Bill payment card account",
       description:
-        "The Credit Card account for bills paid with a Ramp card. Leave blank to record no card payments.",
+        "The Credit Card account for bills paid with a Ramp card. Left blank, Carbon records no card payment and lists each card-paid bill in Sync Activity.",
       group: "Accounts",
       type: "options" as const,
       listOptions: [],
@@ -398,6 +398,21 @@ export const Ramp = defineIntegration({
       type: "switch" as const,
       required: false,
       value: "false"
+    },
+    {
+      // The same stored toggle as the provider "Bills" switch above, which this
+      // mode hides because its label promises bills it never imports. Here it
+      // gates only the payments, so it gets its own label; a second key would
+      // need every install's value copied over.
+      name: "pullBills",
+      availableWhen: (c) => !c.ownsRemoteCodingSurface,
+      label: "Bill payments",
+      description:
+        "Record the payment on a Carbon invoice when Ramp pays its bill, from the accounts above.",
+      group: "Sync",
+      type: "switch" as const,
+      required: false,
+      value: "true"
     },
     {
       name: "pullPaidBills",

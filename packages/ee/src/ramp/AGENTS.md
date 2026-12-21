@@ -39,7 +39,7 @@ cd apps/erp && pnpm exec vitest list app/modules/accounting/accounting.post-char
 ## Domain terms
 
 - Coding lives in Ramp — a person codes a transaction in Ramp against the accounts Carbon pushed. With Xero, QuickBooks and Rillet, Carbon codes.
-- Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves the seat to another system: `packages/ee/src/ramp/docs/push-only.md`, with its unverified API reads. The mode decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
+- Install mode — `provider` takes Ramp's one accounting seat. `push-only` leaves the seat to another system: `packages/ee/src/ramp/docs/push-only.md`. The mode decides the OAuth scopes, so it is chosen before consent. `RAMP_MODE_PROFILES` is the ceiling; a settings toggle only narrows it.
 - `rampOwnsCodingSurface` — the gate on every `accounting:write` call. Ramp has no token revocation endpoint, so a push-only install may still hold that scope from an earlier grant.
 - Request bill — since 2026-11-23 every new Ramp bill comes from a payment request, and its `remote_id` is the request's `preq_` id. The whole-invoice push is left only for invoices already mapped. A paid amount unlike the request's is recorded, with a Sync Activity Warning.
 - Spend vendor — the `vendor_id` on a pushed order or bill is a Ramp spend vendor (`POST /vendors`), not an accounting vendor.

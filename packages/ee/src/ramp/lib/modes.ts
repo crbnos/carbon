@@ -189,6 +189,18 @@ export function rampOwnsCodingSurface(
 }
 
 /**
+ * Each push-only bill payment account, and the seat holder's account it falls
+ * back to while it is not set. Installs that predate the push-only pair read the
+ * seat holder's, and one that changed mode still stores them.
+ */
+const BILL_PAYMENT_FALLBACKS = {
+  billPaymentBankAccountId: "statementBankAccountId",
+  billPaymentCardAccountId: "cardLiabilityAccountId"
+} as const;
+
+type BillPaymentSetting = keyof typeof BILL_PAYMENT_FALLBACKS;
+
+/**
  * The accounts a bill paid in Ramp comes out of. An install that does not hold
  * the seat posts no card journal, so it names these two on their own; without
  * them it falls back to the seat holder's pair, which is what it read before.
@@ -212,6 +224,55 @@ export function rampBillPaymentAccounts(
       (own && metadata.billPaymentCardAccountId) ||
       metadata.cardLiabilityAccountId
   };
+}
+
+/**
+ * The bill payment accounts the settings form shows an install that does not
+ * hold the seat: the ones a run pays from, fallback included, since that mode
+ * does not offer the fallback accounts.
+ */
+export function rampBillPaymentAccountsShown(
+  metadata: Record<string, unknown>
+): Partial<Record<BillPaymentSetting, string>> {
+  const gate = readRampSyncGate(metadata);
+  if (rampOwnsCodingSurface(gate)) return {};
+  const text = (key: string) =>
+    typeof metadata[key] === "string" ? (metadata[key] as string) : undefined;
+  const { bankAccountId, cardAccountId } = rampBillPaymentAccounts({
+    syncMode: gate.syncMode,
+    billPaymentBankAccountId: text("billPaymentBankAccountId"),
+    billPaymentCardAccountId: text("billPaymentCardAccountId"),
+    statementBankAccountId: text("statementBankAccountId"),
+    cardLiabilityAccountId: text("cardLiabilityAccountId")
+  });
+  return {
+    ...(bankAccountId ? { billPaymentBankAccountId: bankAccountId } : {}),
+    ...(cardAccountId ? { billPaymentCardAccountId: cardAccountId } : {})
+  };
+}
+
+/**
+ * The fallback accounts a settings save clears: in an install that does not hold
+ * the seat, a bill payment account saved blank clears the account it falls back
+ * to, so blank records no payments from that rail. A save that leaves the
+ * account out clears nothing.
+ *
+ * @param metadata - The stored settings with the saved ones laid over them.
+ */
+export function rampBillPaymentFallbacksCleared(
+  metadata: Record<string, unknown>
+): string[] {
+  if (rampOwnsCodingSurface(readRampSyncGate(metadata))) return [];
+  return (
+    Object.entries(BILL_PAYMENT_FALLBACKS) as [BillPaymentSetting, string][]
+  ).flatMap(([setting, fallback]) =>
+    Object.hasOwn(metadata, setting) &&
+    (metadata[setting] === undefined ||
+      metadata[setting] === null ||
+      metadata[setting] === "")
+      ? [fallback]
+      : []
+  );
 }
 
 /**

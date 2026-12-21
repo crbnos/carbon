@@ -148,3 +148,114 @@ test.for([
     }
   }
 );
+
+// A pulled vendor that matches several Carbon suppliers used to make one more:
+// a near-duplicate of each, landing at go-live when the import runs once.
+test.for([
+  ["by name", "name"],
+  ["by email", "email"]
+] as const)(
+  "an imported vendor that matches several suppliers %s creates none and warns",
+  async ([, by], { db, company: f }) => {
+    await db
+      .insertInto("companyIntegration")
+      .values({
+        id: ProviderID.QUICKBOOKS,
+        companyId: f.companyId,
+        active: true,
+        metadata: {
+          settings: { postingSync: { matchPartiesByEmail: true } }
+        } as never,
+        updatedBy: "system"
+      })
+      .execute();
+    const prefix = f.companyId.slice(0, -"-company".length);
+    const names =
+      by === "name"
+        ? ["northgate metals llc", "NORTHGATE  METALS LLC"]
+        : ["Northgate Supply", "Northgate Fasteners"];
+    const created = await db
+      .insertInto("supplier")
+      .values(
+        names.map((name, index) => ({
+          companyId: f.companyId,
+          readableId: `${prefix}-S${index}`,
+          name
+        }))
+      )
+      .returning("id")
+      .execute();
+    if (by === "email") {
+      const contacts = await db
+        .insertInto("contact")
+        .values(
+          created.map(() => ({
+            companyId: f.companyId,
+            firstName: "Ada",
+            lastName: "Reyes",
+            email: "orders@northgate.example"
+          }))
+        )
+        .returning("id")
+        .execute();
+      await db
+        .insertInto("supplierContact")
+        .values(
+          created.map(({ id }, index) => ({
+            companyId: f.companyId,
+            supplierId: id,
+            contactId: contacts[index]!.id
+          }))
+        )
+        .execute();
+    }
+    const suppliers = () =>
+      db
+        .selectFrom("supplier")
+        .select(["id", "name"])
+        .where("companyId", "=", f.companyId)
+        .orderBy("id")
+        .execute();
+    const before = await suppliers();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      jsonResponse({
+        Vendor: {
+          Id: "71",
+          SyncToken: "0",
+          DisplayName: "Northgate Metals LLC",
+          PrimaryEmailAddr: { Address: "orders@northgate.example" }
+        }
+      })
+    );
+
+    const result = await SyncFactory.getSyncer({
+      database: db,
+      companyId: f.companyId,
+      provider: qboProvider({ companyId: f.companyId }),
+      config: { enabled: true, direction: "two-way", owner: "carbon" },
+      entityType: "vendor"
+    }).pullFromAccounting("71");
+
+    expect(result).toMatchObject({
+      status: "error",
+      error: {
+        errorCode: "PARTY_MATCH_AMBIGUOUS",
+        warning: true,
+        metadata: {
+          matchedBy: by,
+          matchedIds: expect.arrayContaining(created.map(({ id }) => id))
+        }
+      }
+    });
+    expect(await suppliers()).toEqual(before);
+    expect(
+      await db
+        .selectFrom("externalIntegrationMapping")
+        .select("id")
+        .where("companyId", "=", f.companyId)
+        .where("entityType", "=", "vendor")
+        .where("externalId", "=", "71")
+        .execute()
+    ).toEqual([]);
+  }
+);
