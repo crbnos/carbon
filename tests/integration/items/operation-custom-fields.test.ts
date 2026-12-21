@@ -2,17 +2,23 @@
 // Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
 // including ports, remain AGPLv3; serving them over a network requires releasing their source.
 
+import { requestFetch } from "@carbon/auth/client.server";
 import { USER } from "@tests/helpers/company";
 import { createMethodImport } from "@tests/helpers/method-import";
+import { getTestServiceRoleClient } from "@tests/helpers/supabase";
 import { expect, test } from "@tests/helpers/test";
 import { upsertMethodOperation } from "~/modules/items/items.service";
 import { setCustomFields } from "~/utils/form";
 
 // The operation editor doesn't show fields set in the properties panel.
 test("editing an operation preserves custom fields absent from its form", async ({
-  db,
-  client
+  db
 }) => {
+  const request = new Request(
+    "http://localhost/x/items/methods/operation.data",
+    { method: "POST", body: new FormData() }
+  );
+  const client = getTestServiceRoleClient(requestFetch(request));
   const f = await createMethodImport(db);
   const operation = {
     makeMethodId: await f.methodOf("ASSY"),

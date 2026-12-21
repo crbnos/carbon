@@ -13,7 +13,7 @@ description: Company-defined extra fields that attach to core records like custo
   <Field name="Name" type="text" required>The label shown on the record's form. Unique per table, per company.</Field>
   <Field name="Data Type" type="enum" required>One of ten types (below). **Once saved, the type can't be changed**; delete and re-create to switch.</Field>
   <Field name="List Options" type="text[]">Required only for the **List** type: the dropdown's choices.</Field>
-  <Field name="Required" type="boolean">The field must be filled before the form saves. Boolean fields are never treated as required.</Field>
+  <Field name="Required" type="boolean">The field must be filled before the form saves. Record forms skip required checks for Boolean and File fields.</Field>
   <Field name="Tags" type="text[]">Scopes the field to records carrying a matching tag; leave empty to show it on every record of the table.</Field>
 </FieldTable>
 
@@ -33,7 +33,9 @@ The catalog covers **Sales** (customer, sales order, sales invoice, RFQ, their c
 
 ## How values save, and where they reach
 
-When you save a form, Carbon keeps the values of custom fields the form leaves out. For example, if a tag hides a field, you can still edit the record without losing that value.
+When you edit a record, Carbon saves only the custom fields you change. Clearing a value or turning off a switch counts as a change. If someone updates a different field while your form is open, their change stays in place.
+
+Record forms keep the values of fields hidden by tags and File fields, which have no upload control on these forms.
 
 Custom inputs appear below built-in fields and save to the entity's `customFields` JSON column. The API exposes this column for reads and filters. Its keys are field IDs, not display names, so use the settings catalog to resolve definitions.
 
@@ -44,10 +46,12 @@ The CSV flows map built-in fields only; neither import nor the table download to
 <AgentContext>
 ## Internals and troubleshooting
 
-Definitions live in the `customField` table (`20240311021818_custom-fields.sql:21`); the form validator is `customFieldValidator` (`settings.models.ts:109`). The eligible-entity catalog is `customFieldTable`, seeded from `20240511125727_seed_custom_fields.sql` onward; the settings page renders it in `CustomFieldsTable.tsx:32`. Forms drop in the shared `<CustomFormFields table="…" />` (`components/Form/CustomFormFields.tsx`; rendering switch at `:112`), inputs are named with a `custom-` prefix, and route actions collect them via `setCustomFields(formData)` / repopulate via `getCustomFields` (`utils/form.ts`). The ten types are the `DataType` enum (`modules/shared/types.ts:44`). Swagger exposes `rowFilter.<table>.customFields`.
+Definitions live in `customField`. The validator is `customFieldValidator` in `settings.models.ts`. The settings page lists supported tables from `customFieldTable` in `CustomFieldsTable.tsx`.
+
+`CustomFormFields.tsx` names controls with the `custom-` prefix. In `utils/form.ts`, `getCustomFields` populates the form and `setCustomFields` compares submitted values with the originals. Create actions pass `{ isCreate: true }` to keep defaults. A direct PostgREST update that supplies `customFields` replaces the map unless the caller requests a merge.
 
 ### "Required" on a custom field that won't submit
-Requiredness is enforced by a runtime validator the form registers per table (`CustomFormFields.tsx:82`), separate from the entity's zod schema. Fill the field or clear its Required flag. Boolean fields are never treated as required, even with the flag on (`CustomFormFields.tsx:60`).
+`CustomFormFields.tsx` validates the visible fields separately from the record schema. Fill the field or clear its Required flag. The check skips Boolean and File fields.
 
 ### Link custom field rejected on save
 The same per-table validator refuses a Link value that `toSafeHref` (`packages/utils/src/url.ts`) cannot turn into an `http` or `https` address: another scheme such as `javascript:` or `mailto:`, a value with spaces, or a bare word with no dotted host. Enter the full address.

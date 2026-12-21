@@ -9,14 +9,18 @@ import {
   Number,
   Select,
   useAdditionalValidatorsContext,
-  useFormStateContext
+  useFormHelpers,
+  useFormStateContext,
+  useSubmitStatus
 } from "@carbon/form";
 import { toSafeHref } from "@carbon/utils/url";
 import { useLingui } from "@lingui/react/macro";
-import { Fragment, useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomFieldsSchema } from "~/hooks/useCustomFieldsSchema";
 import { DataType } from "~/modules/shared/types";
+import { customFieldValues } from "~/utils/form";
 import Customer from "./Customer";
+import { visibleCustomInputs } from "./customFieldInputs";
 import Employee from "./Employee";
 import Supplier from "./Supplier";
 
@@ -35,23 +39,10 @@ const CustomFormFields = ({ table, tags = [] }: CustomFormFieldsProps) => {
   // containing a comma into two.
   const tagsKey = JSON.stringify(tags);
 
-  // The fields this record shows. Rendering and validation both read it, so a
-  // hidden required field can never block the save.
-  const visibleFields = useMemo(() => {
-    if (!tableFields) return [];
-    const recordTags: string[] = JSON.parse(tagsKey);
-    return [...tableFields]
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .filter((field) => {
-        if (
-          !field.tags ||
-          !Array.isArray(field.tags) ||
-          field.tags.length === 0
-        )
-          return true;
-        return field.tags.some((tag) => recordTags.includes(tag));
-      });
-  }, [tableFields, tagsKey]);
+  const visibleFields = useMemo(
+    () => visibleCustomInputs(tableFields ?? [], JSON.parse(tagsKey)),
+    [tableFields, tagsKey]
+  );
 
   const requiredFieldNames = useMemo(
     () =>
@@ -107,6 +98,9 @@ const CustomFormFields = ({ table, tags = [] }: CustomFormFieldsProps) => {
 
   return (
     <>
+      {visibleFields.length > 0 && (
+        <OriginalCustomFields fields={visibleFields} />
+      )}
       {visibleFields.map((field) => {
         const isRequired = field.required ?? false;
         switch (field.dataTypeId) {
@@ -217,6 +211,52 @@ const CustomFormFields = ({ table, tags = [] }: CustomFormFieldsProps) => {
 };
 
 export default CustomFormFields;
+
+// Compare the browser's serialized controls with what the user first saw.
+// On a form that stays mounted, a second edit can undo a successful first edit.
+function OriginalCustomFields({ fields }: { fields: { id: string }[] }) {
+  const originals = useOriginalCustomFields(fields);
+  return fields.map(({ id }) => {
+    const name = getCustomFieldName(id);
+    if (originals[name] === undefined) return null;
+    return (
+      <input
+        key={id}
+        type="hidden"
+        name={`original-${name}`}
+        value={originals[name]}
+      />
+    );
+  });
+}
+
+function useOriginalCustomFields(fields: { id: string }[]) {
+  const { getValues } = useFormHelpers();
+  const { isDisabled, isReadOnly } = useFormStateContext();
+  const submitStatus = useSubmitStatus();
+  const [originals, setOriginals] = useState<Record<string, string>>({});
+  const submitted = useRef<Record<string, string>>();
+
+  // A tag or edit-mode change can enable more controls. Keep existing originals.
+  useEffect(() => {
+    if (fields.every(({ id }) => getCustomFieldName(id) in originals)) return;
+    const values = customFieldValues(getValues());
+    if (Object.keys(values).some((name) => !(name in originals))) {
+      setOriginals({ ...values, ...originals });
+    }
+  }, [fields, getValues, isDisabled, isReadOnly, originals]);
+
+  useEffect(() => {
+    if (submitStatus === "submitting") {
+      submitted.current ??= customFieldValues(getValues());
+    } else if (submitted.current) {
+      if (submitStatus === "success") setOriginals(submitted.current);
+      submitted.current = undefined;
+    }
+  }, [getValues, submitStatus]);
+
+  return originals;
+}
 
 function getCustomFieldName(id: string) {
   return `custom-${id}`;

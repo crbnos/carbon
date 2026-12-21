@@ -53,23 +53,30 @@ export const getFormDataArray = (
   return out;
 };
 
-/**
- * Only form saves and operations that promise a partial update opt in.
- * apply_custom_field_patch consumes the marker before the row is stored.
- */
-export function customFieldPatch<T extends Json>(fields: Record<string, T>) {
-  return { ...fields, "$carbon:customFields": "patch-v1" };
-}
-
-/** Collect only the custom fields submitted by this form. */
-export const setCustomFields = (
-  formData: FormData
-): Record<string, string | number | boolean> => {
-  const result: Record<string, string> = {};
-  for (const [key, value] of formData) {
+/** Read the same serialized values in the browser and in the action.
+ * A checked switch follows its hidden empty fallback. Last value wins. */
+export function customFieldValues(form: FormData) {
+  const values: Record<string, string> = {};
+  for (const [key, value] of form) {
     if (key.startsWith("custom-") && typeof value === "string") {
-      result[key.slice("custom-".length)] = value;
+      values[key] = value;
     }
   }
-  return customFieldPatch(result);
+  return values;
+}
+
+/** Creates keep defaults. Edits omit unchanged controls so a stale form cannot
+ * undo someone else's change. A form without originals submits every control. */
+export const setCustomFields = (
+  formData: FormData,
+  { isCreate = false }: { isCreate?: boolean } = {}
+): Record<string, string> => {
+  const fields: [string, string][] = [];
+  for (const [key, value] of Object.entries(customFieldValues(formData))) {
+    const id = key.slice("custom-".length);
+    if (!id.trim()) continue;
+    if (!isCreate && formData.get(`original-${key}`) === value) continue;
+    fields.push([id, value]);
+  }
+  return Object.fromEntries(fields);
 };

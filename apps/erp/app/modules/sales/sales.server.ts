@@ -108,7 +108,6 @@ import {
   salesRfqToQuotePermission
 } from "~/modules/shared/shared.utils";
 import { getUserDefaults } from "~/modules/users/users.service";
-import { customFieldPatch } from "~/utils/form";
 import { stripSpecialCharacters } from "~/utils/string";
 import { sanitize } from "~/utils/supabase";
 import { inheritableInvoiceAutomations } from "../settings/settings.models";
@@ -4811,8 +4810,10 @@ export const updateContractTerms = defineServiceFn({
       ...(invoicing ?? {}),
       ...(exchangeRate !== undefined ? { exchangeRate } : {}),
       id,
+      companyId,
       updatedBy: ctx.auditUserId,
-      customFields: customFieldPatch(customFields ?? {})
+      ...(customFields &&
+        Object.keys(customFields).length > 0 && { customFields })
     });
     if (update.error) {
       return new RuleRefusal({
@@ -4993,8 +4994,8 @@ export const setContractTerm = defineServiceFn({
       // Not a term: an omitted type is kept.
       contractType: undefined,
       id,
-      updatedBy: userId,
-      customFields: contract.customFields ?? undefined
+      companyId,
+      updatedBy: userId
     });
     if (update.error) {
       logger.error("contract term update failed", {
@@ -5858,8 +5859,7 @@ export const setRentalAgreementTerm = defineServiceFn({
           taxCodeId: (terms.taxCodeId as string | null) ?? null,
           id,
           companyId,
-          updatedBy: ctx.auditUserId,
-          customFields: agreement.customFields ?? undefined
+          updatedBy: ctx.auditUserId
         });
     if (update.error) {
       logger.error("rental agreement term update failed", {

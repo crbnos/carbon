@@ -31,7 +31,8 @@ export async function action(args: ActionFunctionArgs) {
   const { api } = await authorize(args.request);
   const result = await api.purchasing.createPurchasingRfq({
     ...rfq,
-    customFields: input.formData && setCustomFields(input.formData)
+    customFields:
+      input.formData && setCustomFields(input.formData, { isCreate: true })
   });
   return respond(args.request, result).redirect(
     result.data
