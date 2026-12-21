@@ -239,6 +239,7 @@
         "receiveJobOutput",
         "setJobItem",
         "updateJobDetails",
+        "setJobFields",
         "updateProductionQuantity",
         "deleteProductionQuantity"
       ],
@@ -246,7 +247,16 @@
     },
     {
       "file": "apps/erp/app/modules/production/production.service.ts",
-      "functions": ["assertUnitsOfMakeMethod"],
+      "functions": ["assertUnitsOfMakeMethod", "updateJob", "changeJobOutput"],
+      "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
+    },
+    {
+      "file": "apps/erp/app/modules/inventory/inventory.service.ts",
+      "functions": [
+        "postShipment",
+        "applyJobShipment",
+        "requireJobShipmentStock"
+      ],
       "tests": ["tests/integration/production/job-partial-receipt.test.ts"]
     }
   ]

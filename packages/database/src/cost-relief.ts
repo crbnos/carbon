@@ -114,6 +114,8 @@ export type ReliefResult = {
   totalCost: number;
   /** Each layer drawn on, in the order drawn, at its own unit cost. */
   layersConsumed: { layerId: string; quantity: number; unitCost: number }[];
+  /** Cost relieved from each departing serial's own layer, including its children. */
+  identified: { trackedEntityId: string; cost: number }[];
   /** The new remaining quantity of every layer and child drawn on. */
   remaining: Map<string, number>;
 };
@@ -139,13 +141,16 @@ export function relieveLayers(
   let toRelieve = relief.quantity;
   let totalCost = 0;
   const layersConsumed: ReliefResult["layersConsumed"] = [];
+  const identified: ReliefResult["identified"] = [];
+  const leaving = new Set(relief.trackedEntityIds);
   const remaining = new Map<string, number>();
   for (const layer of ordered) {
     if (toRelieve <= EPSILON) break;
     if (layer.remainingQuantity <= EPSILON) continue;
     const unitCost = layer.quantity > 0 ? layer.cost / layer.quantity : 0;
     const take = Math.min(toRelieve, layer.remainingQuantity);
-    totalCost += take * unitCost;
+    let layerCost = take * unitCost;
+    totalCost += layerCost;
     toRelieve -= take;
     layersConsumed.push({ layerId: layer.id, quantity: take, unitCost });
     remaining.set(layer.id, layer.remainingQuantity - take);
@@ -162,13 +167,24 @@ export function relieveLayers(
       if (child.remainingQuantity <= EPSILON) continue;
       const bump = child.quantity > 0 ? child.cost / child.quantity : 0;
       const apply = Math.min(child.remainingQuantity, unapplied);
+      layerCost += apply * bump;
       totalCost += apply * bump;
       if (!stamped) unapplied -= apply;
       remaining.set(child.id, child.remainingQuantity - apply);
     }
+    if (
+      layer.trackedEntityId &&
+      take === 1 &&
+      leaving.has(layer.trackedEntityId)
+    ) {
+      identified.push({
+        trackedEntityId: layer.trackedEntityId,
+        cost: layerCost
+      });
+    }
   }
   if (toRelieve > EPSILON) totalCost += toRelieve * fallbackUnitCost;
-  return { totalCost, layersConsumed, remaining };
+  return { totalCost, layersConsumed, remaining, identified };
 }
 
 /**

@@ -282,10 +282,17 @@ export async function dispositionInspection(
               .execute()
           : inspection.sourceDocument === "Manual"
             ? await trx
-                .selectFrom("inspectionTrackedEntity")
-                .select(["trackedEntityId as id"])
-                .where("inspectionId", "=", args.id)
-                .where("companyId", "=", args.companyId)
+                .selectFrom("inspectionTrackedEntity as link")
+                .innerJoin("trackedEntity as unit", (join) =>
+                  join
+                    .onRef("unit.id", "=", "link.trackedEntityId")
+                    .onRef("unit.companyId", "=", "link.companyId")
+                )
+                .select("unit.id")
+                .where("link.inspectionId", "=", args.id)
+                .where("link.companyId", "=", args.companyId)
+                .orderBy("unit.id")
+                .forUpdate("unit")
                 .execute()
             : [];
 
@@ -801,6 +808,13 @@ export async function dispositionInspection(
             .where("id", "in", flip.ids)
             .where("companyId", "=", args.companyId)
             .where("status", "in", trackedEntityStatus.from(flip.status))
+            // A manual lot owns only the hold it placed. An independent
+            // Scrap or Return may have already rejected this unit.
+            .$if(
+              inspection.sourceDocument === "Manual" &&
+                flip.status === "Available",
+              (qb) => qb.where("status", "=", "On Hold")
+            )
             .execute();
         }
       }

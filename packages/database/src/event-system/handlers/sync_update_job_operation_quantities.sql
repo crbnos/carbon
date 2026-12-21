@@ -52,6 +52,7 @@ BEGIN
   -- Another good serial can keep the count high enough, but it cannot
   -- replace the particular unit this report completed. Match the original
   -- completion as deleteProductionQuantity does, at database precision.
+  -- Employee attribution can change after the unit has been received.
   IF v_check_receipt AND v_serial AND EXISTS (
     SELECT 1 FROM "trackedActivity" a
     JOIN "trackedActivityOutput" output ON output."trackedActivityId" = a.id
@@ -60,9 +61,30 @@ BEGIN
       ON received.id = output."trackedEntityId"
     WHERE a."companyId" = p_old->>'companyId' AND a.type IN ('Complete', 'Produce')
       AND a."sourceDocument" = 'Job Operation' AND a."sourceDocumentId" = v_job_operation_id
-      AND a."createdBy" = p_old->>'createdBy' AND a."createdAt" = (p_old->>'createdAt')::timestamptz
+      AND a."createdAt" = (p_old->>'createdAt')::timestamptz
   ) THEN
     RAISE EXCEPTION 'The unit this quantity completed is already received to inventory.';
+  END IF;
+
+  -- A count edit cannot undo a specific serial's activity and completion
+  -- marker. The delete operation clears both before the unit is re-reported.
+  IF p_operation = 'UPDATE' AND p_old->>'type' = 'Production'
+     AND (p_new->>'type' <> 'Production' OR (p_new->>'quantity')::numeric <> (p_old->>'quantity')::numeric
+          OR p_new->>'createdAt' IS DISTINCT FROM p_old->>'createdAt')
+     AND EXISTS (
+       SELECT 1 FROM "trackedActivity" a
+       JOIN "jobOperation" op ON op.id = a."sourceDocumentId" AND op."companyId" = a."companyId"
+       JOIN "jobMakeMethod" method ON method.id = op."jobMakeMethodId" AND method."companyId" = op."companyId"
+       JOIN "trackedActivityOutput" output ON output."trackedActivityId" = a.id AND output."companyId" = a."companyId"
+       WHERE a."companyId" = p_old->>'companyId' AND a.type IN ('Complete', 'Produce')
+         AND a."sourceDocument" = 'Job Operation' AND a."sourceDocumentId" = v_job_operation_id
+         AND a."createdAt" = (p_old->>'createdAt')::timestamptz
+         AND method."requiresSerialTracking"
+     ) THEN
+    IF p_new->>'createdAt' IS DISTINCT FROM p_old->>'createdAt' THEN
+      RAISE EXCEPTION 'A serial production quantity cannot change its creation timestamp.';
+    END IF;
+    RAISE EXCEPTION 'Delete the production quantity and record the correct result on the serial at its operation.';
   END IF;
 
   IF p_operation = 'INSERT' THEN

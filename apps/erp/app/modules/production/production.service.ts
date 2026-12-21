@@ -1082,11 +1082,9 @@ export async function deleteProductionQuantity(
   if (isJobLocked(job.status))
     return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
 
-  // The serial completion posting writes the quantity and the unit's
-  // "Complete" activity in one transaction, so both rows carry the same
-  // NOW(): that, the operation and the author name the unit it completed.
-  // The timestamps are compared in SQL: read into JS they lose their
-  // microseconds and no longer match.
+  // The completion posting writes both rows with the same transaction
+  // timestamp on the same operation. Compare it at database precision, as
+  // sync_update_job_operation_quantities does. The employee is editable.
   const completions =
     quantity.type === "Production" && quantity.requiresSerialTracking
       ? await db
@@ -1099,7 +1097,6 @@ export async function deleteProductionQuantity(
           .innerJoin("productionQuantity as pq", (join) =>
             join
               .onRef("pq.jobOperationId", "=", "activity.sourceDocumentId")
-              .onRef("pq.createdBy", "=", "activity.createdBy")
               .onRef("pq.createdAt", "=", "activity.createdAt")
           )
           .select(["activity.id", "output.trackedEntityId"])
@@ -1107,7 +1104,7 @@ export async function deleteProductionQuantity(
           .where("pq.companyId", "=", companyId)
           .where("activity.companyId", "=", companyId)
           .where("output.companyId", "=", companyId)
-          .where("activity.type", "=", "Complete")
+          .where("activity.type", "in", ["Complete", "Produce"])
           .where("activity.sourceDocument", "=", "Job Operation")
           .execute()
       : [];
@@ -6172,29 +6169,22 @@ export async function createReleasePickingList(
   return { created: true, error: null };
 }
 
-/** The row write only; `updateJobDetails` also checks the job and recalculates it. */
+/** Job details and both pickers share the same locked view of the output.
+ * The caller has already read these job ids with their own permissions. */
 export async function updateJob(
-  client: SupabaseClient<Database>,
-  input: {
-    id: string;
-    companyId: string;
-    updatedBy: string;
+  ctx: ServiceContext,
+  ids: string[],
+  updates: {
+    jobId?: string;
     quantity?: number;
     dueDate?: string | null;
     startDate?: string | null;
-    status?: (typeof jobStatuses)[number];
-    priority?: number;
     deadlineType?: (typeof deadlineTypes)[number];
     locationId?: string;
-    storageUnitId?: string;
+    storageUnitId?: string | null;
     unitOfMeasureCode?: string;
     customerId?: string | null;
-    salesOrderId?: string | null;
-    salesOrderLineId?: string | null;
-    quoteId?: string | null;
-    quoteLineId?: string | null;
     modelUploadId?: string | null;
-    notes?: string | null;
     customFields?: NonNullable<Json>;
     scrapQuantity?: number;
     itemId?: string;
@@ -6204,24 +6194,106 @@ export async function updateJob(
     projectElementId?: string | null;
     consumeToProject?: boolean;
     receiveToProjectStock?: boolean;
-  }
-): Promise<{ data: { id: string } | null; error: PostgrestError | null }> {
-  const { id, companyId, updatedBy, ...updates } = input;
+  },
+  { replaceMethod = false } = {}
+) {
+  const companyId = ctx.company.id;
+  const jobIds = [...new Set(ids)];
+  if (!jobIds.length) return new NotFoundRefusal({ message: "Job not found" });
+  const priority = await priorityForDateChange(
+    ctx.asCaller.supabase,
+    jobIds[0]!,
+    companyId,
+    updates
+  );
+  const result = await ctx.transaction(async (tx) => {
+    const db = tx.asSystem.pg;
+    const jobs = await db
+      .selectFrom("job")
+      .select([
+        "id",
+        "itemId",
+        "status",
+        "quantityReceivedToInventory",
+        "locationId"
+      ])
+      .where("id", "in", jobIds)
+      .where("companyId", "=", companyId)
+      .orderBy("id")
+      .forUpdate()
+      .execute();
+    if (jobs.length !== jobIds.length)
+      return new NotFoundRefusal({ message: "Job not found" });
+    if (jobs.some((job) => isJobLocked(job.status)))
+      return new RuleRefusal({ message: JOB_LOCKED_MESSAGE });
 
-  const priority = await priorityForDateChange(client, id, companyId, updates);
+    if (updates.itemId) {
+      const changing = jobs.filter((job) => job.itemId !== updates.itemId);
+      const guarded = replaceMethod ? jobs : changing;
+      if (guarded.length) {
+        const refused = await jobItemChangeRefusal(tx, guarded);
+        if (refused) return refused;
+      }
+      if (changing.length) {
+        const refused = await changeJobOutput(
+          tx,
+          changing.map((job) => job.id),
+          updates.itemId
+        );
+        if (refused) return refused;
+      }
+    }
 
-  return client
-    .from("job")
-    .update({
-      ...sanitize(updates),
-      ...(priority !== undefined && { priority }),
-      updatedBy,
-      updatedAt: new Date().toISOString()
-    })
-    .eq("id", id)
-    .eq("companyId", companyId)
-    .select("id")
-    .single();
+    const { locationId, storageUnitId } = updates;
+    if (locationId) {
+      const location = await db
+        .selectFrom("location")
+        .select("id")
+        .where("id", "=", locationId)
+        .where("companyId", "=", companyId)
+        .executeTakeFirst();
+      if (!location)
+        return new NotFoundRefusal({ message: "Location not found" });
+    }
+    if (storageUnitId) {
+      const bin = await db
+        .selectFrom("storageUnit")
+        .select("locationId")
+        .where("id", "=", storageUnitId)
+        .where("companyId", "=", companyId)
+        .forShare()
+        .executeTakeFirst();
+      if (
+        !bin ||
+        jobs.some((job) => (locationId ?? job.locationId) !== bin.locationId)
+      )
+        return new RuleRefusal({
+          message: "The storage unit must be at the job's location."
+        });
+    }
+    // A bulk move may include jobs already there. Preserve their valid bins.
+    const written = await db
+      .updateTable("job")
+      .set({
+        ...updates,
+        priority,
+        storageUnitId:
+          locationId && storageUnitId === undefined
+            ? sql<
+                string | null
+              >`CASE WHEN "locationId" = ${locationId} THEN "storageUnitId" ELSE NULL END`
+            : storageUnitId,
+        updatedBy: ctx.auditUserId,
+        updatedAt: datetime.timestamp()
+      })
+      .where("id", "in", jobIds)
+      .where("companyId", "=", companyId)
+      .returning("id")
+      .execute();
+    if (written.length !== jobs.length)
+      return new ConflictRefusal({ message: "Job unavailable" });
+  });
+  return result.isErr() ? result.error : null;
 }
 
 /**
@@ -17471,9 +17543,83 @@ async function methodReplacementBlocker(
   return null;
 }
 
+/** A newly inserted job has a reserved output seed even for an untracked
+ * item. Its item must change with the root method before release numbers it. */
+async function changeJobOutput(
+  tx: ServiceContext,
+  jobIds: string[],
+  itemId: string
+): Promise<ServiceError | null> {
+  const db = tx.asSystem.pg;
+  const companyId = tx.company.id;
+  const target = await db
+    .selectFrom("item")
+    .select(["itemTrackingType", "readableIdWithRevision"])
+    .where("companyId", "=", companyId)
+    .where("id", "=", itemId)
+    .forShare()
+    .executeTakeFirst();
+  if (!target) return new NotFoundRefusal({ message: "Item not found" });
+
+  const methods = await db
+    .updateTable("jobMakeMethod")
+    .set({
+      itemId,
+      requiresSerialTracking: target.itemTrackingType === "Serial",
+      requiresBatchTracking: target.itemTrackingType === "Batch",
+      updatedBy: tx.auditUserId,
+      updatedAt: datetime.timestamp()
+    })
+    .where("jobId", "in", jobIds)
+    .where("parentMaterialId", "is", null)
+    .where("companyId", "=", companyId)
+    .returning("id")
+    .execute();
+  if (methods.length !== jobIds.length)
+    return new ConflictRefusal({ message: "Job method unavailable" });
+
+  const seeds = await db
+    .selectFrom("trackedEntity")
+    .select(["id", "status"])
+    .where("companyId", "=", companyId)
+    .where(
+      sql<string>`attributes->>'Job Make Method'`,
+      "in",
+      methods.map((m) => m.id)
+    )
+    .orderBy("id")
+    .forUpdate()
+    .execute();
+  if (seeds.some((seed) => seed.status !== "Reserved"))
+    return new RuleRefusal({
+      message:
+        "This job already has tracked output. Its finished item cannot change."
+    });
+  if (seeds.length) {
+    await db
+      .updateTable("trackedEntity")
+      .set({
+        itemId,
+        sourceDocumentId: itemId,
+        sourceDocumentReadableId: target.readableIdWithRevision,
+        readableId: null,
+        updatedBy: tx.auditUserId
+      })
+      .where(
+        "id",
+        "in",
+        seeds.map((seed) => seed.id)
+      )
+      .where("companyId", "=", companyId)
+      .where("status", "=", "Reserved")
+      .execute();
+  }
+  return null;
+}
+
 /** Both the details form and the item picker must preserve the history of
  *  the job's original output, including receipts without a floor report. */
-export async function jobItemChangeRefusal(
+async function jobItemChangeRefusal(
   ctx: ServiceContext,
   jobs: { id: string; quantityReceivedToInventory: number }[]
 ): Promise<ServiceError | null> {
@@ -17483,11 +17629,16 @@ export async function jobItemChangeRefusal(
         "This job has already received units into inventory. Its finished item cannot change."
     });
   }
-  return jobMethodReplacementRefusal(
-    ctx,
+  // Reports on intermediate operations and scrap do not increase the job's
+  // good quantity. Lock the operation rows, then check the full history.
+  const message = await methodReplacementBlocker(
+    ctx.asSystem.pg,
+    ctx.company.id,
     { jobIds: jobs.map((job) => job.id) },
-    { billOfMaterial: true, billOfProcess: true }
+    { billOfMaterial: true, billOfProcess: true },
+    { lock: true }
   );
+  return message ? new RuleRefusal({ message }) : null;
 }
 
 /** The check before Get Method runs, as a refusal the caller can show. */

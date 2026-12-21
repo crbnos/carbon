@@ -6554,6 +6554,15 @@ export async function closeIssue(
               .where("id", "in", idsToFlip)
               .where("companyId", "=", companyId)
               .where("status", "in", trackedEntityStatus.from("Available"))
+              // The issue closes only its own hold. A manual lot still
+              // owns this unit until its own decision or cancellation.
+              .where(sql<boolean>`NOT EXISTS (
+                SELECT 1 FROM "inspectionTrackedEntity" link
+                JOIN inspection lot ON lot.id = link."inspectionId" AND lot."companyId" = link."companyId"
+                WHERE link."trackedEntityId" = "trackedEntity".id
+                  AND link."companyId" = "trackedEntity"."companyId"
+                  AND lot.status IN ('Pending', 'In Progress')
+              )`)
               .where((eb) =>
                 eb.not(
                   eb.exists(

@@ -341,12 +341,12 @@ describe("loadBuildable against a migrated database", () => {
     });
   });
 
-  test("only shipments beyond receipts reduce the good units still to build", async ({
+  test("shipping from existing stock never reduces quantities still to receive", async ({
     transaction: { db }
   }) => {
     const { id, companyId, locationId, job } = await planIn(db);
     await job(
-      "WO-DIRECT",
+      "WO-MIXED",
       {
         status: "In Progress",
         quantity: 10,
@@ -372,12 +372,12 @@ describe("loadBuildable against a migrated database", () => {
       locationId,
       itemId: id("FG")
     });
-    expect(result?.quantityInProduction).toBe(4);
+    expect(result?.quantityInProduction).toBe(9);
     expect(result?.jobs).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          readableId: "WO-DIRECT",
-          quantityRemaining: 3
+          readableId: "WO-MIXED",
+          quantityRemaining: 8
         }),
         expect.objectContaining({
           readableId: "WO-STOCK",

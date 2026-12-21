@@ -72,6 +72,7 @@ export async function createManualInspection(
         ])
         .where("id", "in", trackedEntityIds)
         .where("companyId", "=", args.companyId)
+        .orderBy("id")
         .forUpdate()
         .execute();
       if (entities.length !== trackedEntityIds.length) {
