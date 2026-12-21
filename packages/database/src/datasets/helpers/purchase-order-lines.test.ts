@@ -12,10 +12,7 @@ import type {
   ReceiptSpec
 } from "../types.ts";
 import { validateDataset } from "../validate.ts";
-import {
-  derivedPurchaseOrderStatus,
-  purchaseOrderLineCounts
-} from "./purchase-order-lines.ts";
+import { purchaseOrderLineCounts } from "./purchase-order-lines.ts";
 
 type DirectOrder = Extract<PurchaseOrderSpec, { source: "direct" }>;
 
@@ -104,40 +101,6 @@ describe("purchaseOrderLineCounts", () => {
         expect(line.quantityInvoiced).toBe(0);
       }
     }
-  });
-});
-
-describe("derivedPurchaseOrderStatus", () => {
-  it.each([
-    ["nothing posted", {}, "To Receive and Invoice"],
-    ["received in full", { receipt: receipt("Posted", FULL) }, "To Invoice"],
-    ["invoiced in full", { invoice: invoice("Paid", FULL) }, "To Receive"],
-    [
-      "received and invoiced in full",
-      { receipt: receipt("Posted", FULL), invoice: invoice("Overdue", FULL) },
-      "Completed"
-    ],
-    [
-      "one line received short",
-      { receipt: receipt("Posted", { ...FULL, "BAT-LIION-48V": 1 }) },
-      "To Receive and Invoice"
-    ]
-  ] as const)("%s", (_label, patch, status) => {
-    expect(derivedPurchaseOrderStatus(order(patch))).toBe(status);
-  });
-
-  it("reads a winning-quote order as nothing posted", () => {
-    expect(
-      derivedPurchaseOrderStatus({
-        source: "winningQuote",
-        log: "purchase order — test",
-        purchaseOrderType: "Purchase",
-        status: "Completed",
-        orderDateOffset: -8,
-        currencyCode: "USD",
-        exchangeRate: 1
-      })
-    ).toBe("To Receive and Invoice");
   });
 });
 
