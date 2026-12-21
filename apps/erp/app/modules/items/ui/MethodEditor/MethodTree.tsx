@@ -77,6 +77,7 @@ import {
 } from "./MaterialFacts";
 import type { KitPart } from "./materials-list";
 import { MethodFlow } from "./MethodFlow";
+import { MethodWarningsButton, RowWarningMark } from "./MethodWarnings";
 import { nextSelection, useSelection } from "./selection";
 import {
   useChildren,
@@ -816,6 +817,7 @@ export function MethodTree({
         <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
+          <MethodWarningsButton />
         </div>
         <MethodFlow onSelect={selectOne} onOpenChild={openChild} />
       </div>
@@ -829,6 +831,7 @@ export function MethodTree({
           <>
             {toolbar}
             <ViewSwitch view={view} onChange={setView} />
+            <MethodWarningsButton />
           </>
         }
         onOpenChild={openChild}
@@ -842,6 +845,7 @@ export function MethodTree({
         <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
           {toolbar}
           <ViewSwitch view={view} onChange={setView} />
+          <MethodWarningsButton />
         </div>
         <WhereUsed isDisabled={isDisabled} />
       </div>
@@ -853,6 +857,7 @@ export function MethodTree({
       <div className="flex items-center gap-2 py-2 pr-3 pl-3.5">
         {toolbar}
         <ViewSwitch view={view} onChange={setView} />
+        <MethodWarningsButton />
         <button
           type="button"
           disabled={isDisabled}
@@ -1028,6 +1033,7 @@ const Operation = memo(function Operation({
                 {name}
               </span>
               {off && <OffBadge />}
+              <RowWarningMark rowKey={opKey} />
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               {runsWith && (
@@ -1227,6 +1233,7 @@ const Step = memo(function Step({
           </span>
           {/* Its operation's badge already says a whole operation is off. */}
           {ownOff && <OffBadge />}
+          <RowWarningMark rowKey={stepKey} />
         </span>
         <ChangeMark rowKey={stepKey} />
       </TreeRow>
@@ -1443,12 +1450,14 @@ function WholeMethod({
 
 /** A part's or tool's mark and name, indented for where it is listed. */
 function LineName({
+  rowKey,
   place,
   icon,
   id,
   name,
   selected
 }: {
+  rowKey: RowKey;
   place: LinePlace;
   icon: ReactNode;
   id: string;
@@ -1499,6 +1508,8 @@ function LineName({
         <span className="truncate text-sm text-muted-foreground" title={name}>
           {name}
         </span>
+        {/* Beside the name: Copy and Delete cover the row's right end on hover. */}
+        <RowWarningMark rowKey={rowKey} />
       </span>
     </>
   );
@@ -1547,6 +1558,7 @@ const Material = memo(function Material({
         listedUnder={step}
       >
         <LineName
+          rowKey={materialKey}
           place={place}
           icon={PART_ICON}
           id={id}
@@ -1734,6 +1746,7 @@ const Tool = memo(function Tool({
       listedUnder={step}
     >
       <LineName
+        rowKey={toolKey}
         place={place}
         icon={TOOL_ICON}
         id={id}

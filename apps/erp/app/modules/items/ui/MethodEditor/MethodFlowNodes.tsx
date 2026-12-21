@@ -37,6 +37,7 @@ import type { FlowNode } from "./flow-layout";
 import type { FlowWarningCode } from "./flow-warnings";
 import { ConsumptionMark } from "./MaterialFacts";
 import { useFlowEdgeLabel } from "./MethodFlowEdges";
+import { useWarningText } from "./MethodWarnings";
 import { useSelection } from "./selection";
 import { useLabels } from "./state/hooks";
 import type { RowKey } from "./state/model";
@@ -242,38 +243,6 @@ function stepTypes(operation: FlowOperation) {
 }
 
 /** One sentence for each warning, in the user's language. */
-function useWarningText(): (code: FlowWarningCode) => string {
-  const { t } = useLingui();
-  return (code) => {
-    switch (code) {
-      case "unreachable-correction":
-        return t`No step result leads to this correction.`;
-      case "unlimited-reinspect":
-        return t`This correction re-inspects with no attempt limit.`;
-      case "unlimited-return":
-        return t`This correction goes back to an earlier operation with no attempt limit.`;
-      case "no-return-target":
-        return t`The operation this correction goes back to is no longer in the routing.`;
-      case "return-target-not-earlier":
-        return t`The operation this correction goes back to does not come before the operation that leads to it.`;
-      case "no-work-center":
-        return t`This operation has no work center.`;
-      case "no-supplier-process":
-        return t`This operation has no supplier process.`;
-      case "part-no-operation":
-        return t`No operation issues this part.`;
-      case "no-continuing-result":
-        return t`No result of this step continues the routing.`;
-      case "kit-part-listed-twice":
-        return t`A part on this operation is also in a kit on this method, so the job issues it twice.`;
-      case "trigger-step-off":
-        return t`A rework path is triggered by an invisible step.`;
-      case "return-target-off":
-        return t`A rework path goes back to an invisible operation.`;
-    }
-  };
-}
-
 function WarningMark({ codes }: { codes: FlowWarningCode[] }) {
   const { t } = useLingui();
   const textOf = useWarningText();

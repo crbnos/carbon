@@ -1598,6 +1598,15 @@ msgstr "Esqueceu de apontar fim?"
 msgid "Free"
 msgstr "Livre"
 
+msgid "From kit"
+msgstr "Do kit"
+
+msgid "From kit {kitReadableId}"
+msgstr "Do kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Do kit {kitReadableId} · emitido na Op {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Instrumento de medição"
 
@@ -3970,11 +3979,17 @@ msgstr "Etapa {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "etapa {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Etapa {steps}"
+
 msgid "Step Records"
 msgstr "Registros de Etapas"
 
 msgid "Steps"
 msgstr "Etapas"
+
+msgid "Steps {steps}"
+msgstr "Etapas {steps}"
 
 msgid "Steps are missing"
 msgstr "Etapas ausentes"

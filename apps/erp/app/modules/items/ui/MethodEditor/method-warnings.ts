@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import type { MethodDocument } from "../../items.utils";
+import type { FlowInput } from "./flow-input";
+import { type FlowWarningCode, methodFlowWarnings } from "./flow-warnings";
+import { buildMaterialsList } from "./materials-list";
+import {
+  EMPTY_KEYS,
+  groupKey,
+  isGone,
+  isOff,
+  type MethodModel,
+  partsOffOperation,
+  type RowKey,
+  rowValues
+} from "./state/model";
+
+export type MethodWarningCode =
+  | FlowWarningCode
+  | "kit-parts-unplaced"
+  | "part-at-no-step"
+  | "part-off-operation"
+  | "kit-empty"
+  | "made-part-no-method"
+  | "measurement-no-limits"
+  | "list-no-options"
+  | "inspection-no-result"
+  | "mentions-missing-part";
+
+export type MethodWarning = {
+  code: MethodWarningCode;
+  /** A row key, or `correction:{id}` for a correction. */
+  target: string;
+  /** How many: the kit parts placed at no step, or the part's quantity. */
+  count?: number;
+  /** The operation it is on, for grouping; null when it is on none. */
+  operation: RowKey | null;
+  /** The method cannot be saved until it is fixed. */
+  blocks: boolean;
+};
+
+/** The warnings that stop a save, in the order the list shows them. */
+const BLOCKING = new Set<MethodWarningCode>(["part-off-operation"]);
+
+/**
+ * PURE. Everything that looks unfinished in the method: the flow's warnings,
+ * and what only the list can see (kit parts placed nowhere, parts no step
+ * takes, steps missing what their type needs). Advisory: a method in
+ * progress is often incomplete on purpose. Only a blocking warning matches a
+ * refusal the save would give, so it shows before the save does.
+ */
+export function methodWarnings(
+  model: MethodModel,
+  head: Pick<MethodDocument, "kitContents" | "labels" | "childMethods">,
+  flow: FlowInput
+): MethodWarning[] {
+  const warnings: MethodWarning[] = [];
+  const opOf = (key: RowKey): RowKey | null => {
+    for (let k: RowKey | null = key; k; k = model.parent.get(k) ?? null)
+      if (k.startsWith("operation:")) return k;
+    return null;
+  };
+  const push = (code: MethodWarningCode, target: string, count?: number) =>
+    warnings.push({
+      code,
+      target,
+      count,
+      operation: target.startsWith("correction:")
+        ? null
+        : opOf(target as RowKey),
+      blocks: BLOCKING.has(code)
+    });
+
+  for (const w of methodFlowWarnings(flow)) push(w.code, w.target);
+
+  for (const [material] of partsOffOperation(model))
+    push("part-off-operation", material);
+
+  // Parts on the method, kit contents and tools: what a step's text may name.
+  const onMethod = new Set<string>();
+  const operations = (
+    model.children.get(groupKey(null, "operation")) ?? EMPTY_KEYS
+  ).filter((op) => !isGone(model, op));
+
+  for (const group of buildMaterialsList(model, head))
+    for (const row of group.rows) {
+      onMethod.add(row.itemId);
+      if (row.off) continue;
+      const values = rowValues(
+        model.rows.get(row.key)!,
+        model.edits.get(row.key)
+      );
+      const isKit = values.kit === true;
+      if (values.methodType === "Make to Order" && !row.childMethodId)
+        push("made-part-no-method", row.key);
+      if (isKit) {
+        const parts = row.kitParts ?? [];
+        for (const part of parts) onMethod.add(part.itemId);
+        if (parts.length === 0) push("kit-empty", row.key);
+        const unplaced = parts.filter((part) => part.unplaced > 0).length;
+        if (unplaced > 0) push("kit-parts-unplaced", row.key, unplaced);
+        continue;
+      }
+      // Only once the operation's steps name parts: a routing whose steps
+      // name none is the author's choice, not something missed.
+      const op = row.consumption.at?.operationId ?? null;
+      if (!op || row.steps.length > 0) continue;
+      const steps = model.children.get(groupKey(op, "step")) ?? EMPTY_KEYS;
+      const namesParts = steps.some((step) =>
+        (model.links.get(step) ?? []).some(
+          (link) => link.entity === "materialStep"
+        )
+      );
+      if (namesParts) push("part-at-no-step", row.key);
+    }
+
+  for (const op of operations) {
+    for (const tool of model.children.get(groupKey(op, "tool")) ?? EMPTY_KEYS) {
+      const row = model.rows.get(tool);
+      if (row)
+        onMethod.add(
+          String(rowValues(row, model.edits.get(tool)).toolId ?? "")
+        );
+    }
+  }
+
+  for (const op of operations) {
+    if (isOff(model, op)) continue;
+    for (const step of model.children.get(groupKey(op, "step")) ?? EMPTY_KEYS) {
+      if (isGone(model, step) || isOff(model, step)) continue;
+      const v = rowValues(model.rows.get(step)!, model.edits.get(step));
+      if (v.type === "Measurement" && v.minValue == null && v.maxValue == null)
+        push("measurement-no-limits", step);
+      if (
+        v.type === "List" &&
+        !(Array.isArray(v.listValues) && v.listValues.length > 0)
+      )
+        push("list-no-options", step);
+      if (v.type === "Inspection" && v.inspectionSpec == null)
+        push("inspection-no-result", step);
+      const missing = mentionedItemIds(v.description).filter(
+        (id) => !onMethod.has(id)
+      );
+      if (missing.length > 0)
+        push("mentions-missing-part", step, missing.length);
+    }
+  }
+
+  // Blocking first; the rest in the order they were found.
+  return warnings.sort((a, b) => Number(b.blocks) - Number(a.blocks));
+}
+
+/** The item ids a step's rich text names with @: its `mention` nodes. */
+export function mentionedItemIds(description: unknown): string[] {
+  let doc = description;
+  if (typeof doc === "string") {
+    if (!doc.startsWith("{")) return [];
+    try {
+      doc = JSON.parse(doc);
+    } catch {
+      return [];
+    }
+  }
+  const ids = new Set<string>();
+  const walk = (node: unknown) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as {
+      type?: string;
+      attrs?: { id?: unknown };
+      content?: unknown[];
+    };
+    if (n.type === "mention" && typeof n.attrs?.id === "string")
+      ids.add(n.attrs.id);
+    for (const child of n.content ?? []) walk(child);
+  };
+  walk(doc);
+  return [...ids];
+}

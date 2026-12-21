@@ -1598,6 +1598,15 @@ msgstr "Forgot to Clock Out?"
 msgid "Free"
 msgstr "Free"
 
+msgid "From kit"
+msgstr "From kit"
+
+msgid "From kit {kitReadableId}"
+msgstr "From kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Gauge"
 
@@ -3970,11 +3979,17 @@ msgstr "Step {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "step {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Step {steps}"
+
 msgid "Step Records"
 msgstr "Step Records"
 
 msgid "Steps"
 msgstr "Steps"
+
+msgid "Steps {steps}"
+msgstr "Steps {steps}"
 
 msgid "Steps are missing"
 msgstr "Steps are missing"

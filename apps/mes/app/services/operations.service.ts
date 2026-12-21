@@ -1546,6 +1546,10 @@ export type KitPartUsedHere = {
   /** Per kit at this operation's steps, times the kit line's planned kits. */
   quantity: number;
   jobOperationStepIds: string[];
+  /** The steps' 1-based numbers on this operation, as the screens count them. */
+  stepNumbers: number[];
+  /** By step: the quantity one unit of the parent uses (per kit × kits per unit). */
+  perStep: Record<string, number>;
   via: {
     kitMaterialId: string;
     kitReadableId: string;
@@ -1562,29 +1566,45 @@ function kitPartsUsedAt(
     jobOperationStepId: string;
     kit: {
       id: string;
+      quantity: number | null;
       estimatedQuantity: number | null;
       jobOperationId: string | null;
       item: { readableIdWithRevision: string | null } | null;
       jobOperation: { order: number } | null;
     } | null;
-  }[]
+  }[],
+  /** The operation's step ids in screen order (by sortOrder). */
+  stepIds: string[]
 ): KitPartUsedHere[] {
+  const stepNumberById = new Map(stepIds.map((id, i) => [id, i + 1] as const));
   const byKitPart = new Map<string, KitPartUsedHere>();
   for (const use of uses) {
     const kit = use.kit;
     if (!kit) continue;
     const key = `${kit.id}:${use.itemId}`;
     const kits = Number(kit.estimatedQuantity ?? 0);
+    const perUnit = Number(use.quantity) * Number(kit.quantity ?? 0);
+    const stepNumber = stepNumberById.get(use.jobOperationStepId);
     const row = byKitPart.get(key);
     if (row) {
       row.quantity += Number(use.quantity) * kits;
-      row.jobOperationStepIds.push(use.jobOperationStepId);
+      if (!row.jobOperationStepIds.includes(use.jobOperationStepId)) {
+        row.jobOperationStepIds.push(use.jobOperationStepId);
+      }
+      if (stepNumber !== undefined && !row.stepNumbers.includes(stepNumber)) {
+        row.stepNumbers.push(stepNumber);
+        row.stepNumbers.sort((a, b) => a - b);
+      }
+      row.perStep[use.jobOperationStepId] =
+        (row.perStep[use.jobOperationStepId] ?? 0) + perUnit;
       continue;
     }
     byKitPart.set(key, {
       itemId: use.itemId,
       quantity: Number(use.quantity) * kits,
       jobOperationStepIds: [use.jobOperationStepId],
+      stepNumbers: stepNumber === undefined ? [] : [stepNumber],
+      perStep: { [use.jobOperationStepId]: perUnit },
       via: {
         kitMaterialId: kit.id,
         kitReadableId: kit.item?.readableIdWithRevision ?? "",
@@ -1619,7 +1639,7 @@ export async function getJobMaterialsByOperationId(
     unitIndex = 0
   } = args;
 
-  const [materials, trackedInputs, uses] = await Promise.all([
+  const [materials, trackedInputs, uses, steps] = await Promise.all([
     client
       .from("jobMaterialWithMakeMethodId")
       .select("*, storageUnit(effectiveNettable)")
@@ -1631,9 +1651,17 @@ export async function getJobMaterialsByOperationId(
     client
       .from("jobMaterialUse")
       .select(
-        "id, itemId, quantity, jobOperationStepId, jobOperationStep!inner(operationId), kit:jobMaterial!jobMaterialUse_kitMaterialId_fkey(id, estimatedQuantity, jobOperationId, item(readableIdWithRevision), jobOperation(order))"
+        "id, itemId, quantity, jobOperationStepId, jobOperationStep!inner(operationId), kit:jobMaterial!jobMaterialUse_kitMaterialId_fkey(id, quantity, estimatedQuantity, jobOperationId, item(readableIdWithRevision), jobOperation(order))"
       )
-      .eq("jobOperationStep.operationId", operation.id)
+      .eq("jobOperationStep.operationId", operation.id),
+    // The operation's steps in screen order, to number the steps a kit part
+    // is used at.
+    client
+      .from("jobOperationStep")
+      .select("id")
+      .eq("operationId", operation.id)
+      .order("sortOrder", { ascending: true })
+      .order("id", { ascending: true })
   ]);
   if (uses.error) {
     // A display aid: the kit line still issues its parts.
@@ -1642,7 +1670,17 @@ export async function getJobMaterialsByOperationId(
       error: uses.error
     });
   }
-  const kitPartsUsedHere = kitPartsUsedAt(uses.data ?? []);
+  if (steps.error) {
+    // A display aid: the kit parts still list, without step numbers.
+    log.error("Failed to read the steps of an operation", {
+      operationId: operation.id,
+      error: steps.error
+    });
+  }
+  const kitPartsUsedHere = kitPartsUsedAt(
+    uses.data ?? [],
+    (steps.data ?? []).map((step) => step.id)
+  );
 
   const kittedMakeMethodIds = new Set(
     materials.data?.flatMap((m) =>

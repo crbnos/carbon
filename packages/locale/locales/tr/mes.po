@@ -1598,6 +1598,15 @@ msgstr "İş bitişini unutmuş musunuz?"
 msgid "Free"
 msgstr "Boş"
 
+msgid "From kit"
+msgstr "Setten"
+
+msgid "From kit {kitReadableId}"
+msgstr "{kitReadableId} setinden"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "{kitReadableId} setinden · Op {kitOperationOrder} aşamasında verildi"
+
 msgid "Gauge"
 msgstr "Ölçüm aleti"
 
@@ -3970,11 +3979,17 @@ msgstr "Adım {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "adım {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Adım {steps}"
+
 msgid "Step Records"
 msgstr "Adım Kayıtları"
 
 msgid "Steps"
 msgstr "Adımlar"
+
+msgid "Steps {steps}"
+msgstr "Adımlar {steps}"
 
 msgid "Steps are missing"
 msgstr "Adımlar eksik"

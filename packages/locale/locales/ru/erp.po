@@ -1169,8 +1169,8 @@ msgstr "{count, plural, one {Выбрать все подходящие стро
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {Шаг {steps} списывает свою долю при записи.} other {Шаги {steps} списывают свои доли при записи.}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {Схема показывает # предупреждение. Оно не останавливает сохранение.} few {Схема показывает # предупреждения. Они не останавливают сохранение.} many {Схема показывает # предупреждений. Они не останавливают сохранение.} other {Схема показывает # предупреждения. Они не останавливают сохранение.}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {У метода # предупреждение. Оно не мешает сохранению.} few {У метода # предупреждения. Они не мешают сохранению.} many {У метода # предупреждений. Они не мешают сохранению.} other {У метода # предупреждения. Они не мешают сохранению.}}"
 
 msgid "{count} grants"
 msgstr "Выдано: {count}"
@@ -1183,6 +1183,9 @@ msgstr "{count} связанных элементов изменено. Пере
 
 msgid "{count} of {total} units"
 msgstr "{count} из {total} единиц"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "Деталей этого комплекта не используется ни на одном шаге: {count}."
 
 msgid "{count} results"
 msgstr "{count} результатов"
@@ -1969,6 +1972,9 @@ msgstr "1 задание создано"
 
 msgid "1 line"
 msgstr "1 строка"
+
+msgid "1 part of this kit is used at no step."
+msgstr "1 деталь этого комплекта не используется ни на одном шаге."
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1 деталь пропущена — у неё уже есть открытое задание"
@@ -2992,6 +2998,9 @@ msgstr "Шаг можно начать, только когда шаги, от �
 
 msgid "A step needs a name."
 msgstr "Шаг должен иметь имя."
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "Шаг другой операции использует эту деталь. Метод нельзя сохранить, пока деталь не будет на этой операции."
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "Шаг операции {op} использует эту деталь, но деталь не относится к этой операции. Метод нельзя сохранить, пока она не будет перенесена."
@@ -15862,8 +15871,17 @@ msgstr "От покупателя"
 msgid "From date"
 msgstr "Дата начала"
 
+msgid "From kit"
+msgstr "Из комплекта"
+
 msgid "from kit {kit}"
 msgstr "из комплекта {kit}"
+
+msgid "From kit {kitReadableId}"
+msgstr "Из комплекта {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Из комплекта {kitReadableId} · выдано на Оп. {kitOperationOrder}"
 
 msgid "From Location"
 msgstr "Из местоположения"
@@ -20972,6 +20990,10 @@ msgstr "Переместить в другую единицу хранения"
 msgid "Move to Group"
 msgstr "Переместить в группу"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "Переместить на Оп. {0}"
+
 msgid "Move to Op {op}"
 msgstr "Перенести в опер. {op}"
 
@@ -24064,6 +24086,8 @@ msgstr "Упс! Срок действия ссылки, к которой вы �
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Упс! Ссылка, которую вы пытаетесь открыть, недействительна."
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "Оп. {0}"
@@ -24687,6 +24711,9 @@ msgstr "Счет прочих доходов для ежемесячного п�
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "Счет учета прочих доходов для ежемесячного процента, полученного по чистым инвестициям в лизинг продажного типа."
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "Другие детали этой операции используются на шагах, но ни один шаг не использует эту."
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Сначала с него снимаются другие платежи, которые он финансирует или возмещает; они остаются проведёнными."
@@ -35074,6 +35101,12 @@ msgstr "Контроль выводится из цеха без решения.
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "Контроль отклоняет единицу или часть партии. Цех выбирает доработку или брак."
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "В инструкции указано деталей, которых нет в этом методе: {count}."
+
+msgid "The instruction names a part that is not on this method."
+msgstr "В инструкции указана деталь, которой нет в этом методе."
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "Интеграция авторизовала соединение, но его сохранение не удалось. Попробуйте подключиться снова."
 
@@ -36413,6 +36446,9 @@ msgstr "У этого плана контроля нет параметров."
 msgid "This inspection plan has no work instructions."
 msgstr "У этого плана контроля нет рабочих инструкций."
 
+msgid "This inspection step has no result to record."
+msgstr "У этого шага контроля нет результата для записи."
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Эту интеграцию нельзя подключить в этом экземпляре Carbon."
 
@@ -36507,6 +36543,9 @@ msgstr "Этот производственный заказ больше не �
 msgid "This job's own required quantity for the material."
 msgstr "Собственное требуемое количество материала для этого задания."
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "В этом комплекте нет деталей: у его номенклатуры нет активного метода."
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "Эта аренда без указания срока: она может быть расторгнута по требованию, поэтому ее срок краткосрочный и каждый актив краткосрочный. Ничего не попадает на бухгалтерский баланс, и каждый счет-фактура списывается в расходы."
 
@@ -36519,6 +36558,9 @@ msgstr "На этой строке нет маршрута для планиро
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "В этом списке показаны только неоплаченные и приостановленные позиции."
+
+msgid "This list step has no options to choose from."
+msgstr "У этого шага списка нет вариантов для выбора."
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "Эта площадка планирует только укомплектованные рабочие центры, но эта станция работает без персонала (24×7) — она исключена и продолжает работать без присмотра."
@@ -36537,6 +36579,9 @@ msgstr "Партия принята частично. NCR фиксирует з�
 
 msgid "This may take a moment. Hang tight."
 msgstr "Это может занять некоторое время. Не волнуйтесь."
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "Для этого измерения не задано минимальное или максимальное допустимое значение."
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "Эта деталь активизируется при запуске �
 
 msgid "This part is being phased out."
 msgstr "Эта деталь снимается с производства."
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "Эта деталь изготавливается в производственном заказе, но у нее нет собственного метода."
 
 msgid "This part is obsolete (No Stock)."
 msgstr "Эта деталь снята с производства (нет в наличии)."

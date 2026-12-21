@@ -12,6 +12,7 @@ import {
   LuCircleCheck,
   LuCircleDot,
   LuGroup,
+  LuPackageOpen,
   LuPackageX,
   LuWrench
 } from "react-icons/lu";
@@ -232,6 +233,57 @@ export function AssemblyPartRow({
           <LuPackageX className="size-4" />
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * A part the step uses from a kit issued earlier: name, number, count per
+ * unit and the kit it came with. Read only: the kit line issued it, so the
+ * row has no issue state and never holds the step.
+ */
+export function AssemblyKitPartRow({
+  name,
+  readableId,
+  quantity,
+  kitReadableId,
+  kitOperationOrder
+}: {
+  name?: string | null;
+  readableId?: string | null;
+  /** Per unit of the parent at this step. */
+  quantity: number;
+  kitReadableId: string;
+  /** The order of the operation the kit is issued at. */
+  kitOperationOrder?: number | null;
+}) {
+  return (
+    <div className="flex w-full items-start gap-2.5 rounded-lg border border-dashed border-border px-3 py-2.5 text-left">
+      <LuPackageOpen className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm font-medium leading-snug text-foreground">
+          {name || readableId}
+        </span>
+        {name && readableId && (
+          <span className="truncate font-mono text-[0.625rem] text-muted-foreground">
+            {readableId}
+          </span>
+        )}
+        <span className="truncate text-xs text-muted-foreground">
+          {kitOperationOrder == null ? (
+            <Trans>From kit {kitReadableId}</Trans>
+          ) : (
+            <Trans>
+              From kit {kitReadableId} · issued at Op {kitOperationOrder}
+            </Trans>
+          )}
+        </span>
+      </div>
+      <div className="flex h-5 shrink-0 items-center">
+        <span className="text-xs tabular-nums text-muted-foreground">
+          ×{quantity}
+        </span>
+      </div>
     </div>
   );
 }

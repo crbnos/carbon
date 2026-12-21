@@ -13,6 +13,7 @@ import {
   type MaterialGroup,
   type MaterialRow
 } from "./materials-list";
+import { RowWarningMark } from "./MethodWarnings";
 import { useSelection } from "./selection";
 import { useLabels, useMethodEditor } from "./state/hooks";
 import {
@@ -264,11 +265,17 @@ function Row({
             onClick={() => onSelect(row.key)}
             className="flex min-w-0 flex-col items-start text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
           >
-            <span
-              className={cn("truncate font-medium", row.off && "line-through")}
-              title={id}
-            >
-              {id}
+            <span className="flex max-w-full items-center gap-1.5">
+              <span
+                className={cn(
+                  "truncate font-medium",
+                  row.off && "line-through"
+                )}
+                title={id}
+              >
+                {id}
+              </span>
+              <RowWarningMark rowKey={row.key} />
             </span>
             {item?.name && (
               <span

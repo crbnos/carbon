@@ -1598,6 +1598,15 @@ msgstr "कार्य समाप्त करना भूल गए?"
 msgid "Free"
 msgstr "खाली"
 
+msgid "From kit"
+msgstr "किट से"
+
+msgid "From kit {kitReadableId}"
+msgstr "किट {kitReadableId} से"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "किट {kitReadableId} से · ऑप {kitOperationOrder} पर जारी"
+
 msgid "Gauge"
 msgstr "गेज"
 
@@ -3970,11 +3979,17 @@ msgstr "चरण {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "चरण {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "चरण {steps}"
+
 msgid "Step Records"
 msgstr "चरण रिकॉर्ड"
 
 msgid "Steps"
 msgstr "चरण"
+
+msgid "Steps {steps}"
+msgstr "चरण {steps}"
 
 msgid "Steps are missing"
 msgstr "चरण गायब हैं"

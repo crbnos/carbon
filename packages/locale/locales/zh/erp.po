@@ -1169,8 +1169,8 @@ msgstr "{count, plural, one {选择全部匹配行（约 #）} other {选择全�
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {步骤 {steps} 在记录时分摊其用量。} other {步骤 {steps} 在记录时分摊其用量。}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {流程图显示 # 条警告，不会阻止保存。} other {流程图显示 # 条警告，不会阻止保存。}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {方法有 # 个警告。它不会阻止保存。} other {方法有 # 个警告。它们不会阻止保存。}}"
 
 msgid "{count} grants"
 msgstr "{count} 项授权"
@@ -1183,6 +1183,9 @@ msgstr "{count} 个关联元素已更改。评审链接。"
 
 msgid "{count} of {total} units"
 msgstr "{count} / {total} 件"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "此套件中有 {count} 个零件未在任何步骤中使用。"
 
 msgid "{count} results"
 msgstr "{count} 个结果"
@@ -1969,6 +1972,9 @@ msgstr "1 个作业已创建"
 
 msgid "1 line"
 msgstr "1 行"
+
+msgid "1 part of this kit is used at no step."
+msgstr "此套件中有 1 个零件未在任何步骤中使用。"
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1个零件已跳过——它已有未结的工单"
@@ -2992,6 +2998,9 @@ msgstr "只有当其依赖的步骤已完成或已取消时，步骤才能开始
 
 msgid "A step needs a name."
 msgstr "步骤需要一个名称。"
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "另一工序的一个步骤使用了此零件。必须先将该零件放到该工序上，才能保存方法。"
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "工序 {op} 的一个步骤使用此零件，但零件不在该工序上。在移过去之前，方法无法保存。"
@@ -15862,8 +15871,17 @@ msgstr "来自客户"
 msgid "From date"
 msgstr "开始日期"
 
+msgid "From kit"
+msgstr "来自套件"
+
 msgid "from kit {kit}"
 msgstr "来自套件 {kit}"
+
+msgid "From kit {kitReadableId}"
+msgstr "来自套件 {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "来自套件 {kitReadableId} · 在工序 {kitOperationOrder} 发出"
 
 msgid "From Location"
 msgstr "从位置"
@@ -20972,6 +20990,10 @@ msgstr "移动到其他存储单元"
 msgid "Move to Group"
 msgstr "移动到组"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "移动到工序 {0}"
+
 msgid "Move to Op {op}"
 msgstr "移到工序 {op}"
 
@@ -24064,6 +24086,8 @@ msgstr "哎呀！您尝试访问的链接已过期或不再有效。"
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "哎呀！您尝试访问的链接无效。"
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "工序 {0}"
@@ -24687,6 +24711,9 @@ msgstr "营业外收入账户，用于记录销售型租赁净投资每月赚取
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "营业外收入总账科目，用于记录销售型租赁净投资每月赚取的利息。"
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "此工序上的其他零件已用于步骤，但没有步骤使用这个零件。"
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "其所资助或退款的其他付款须先从其中取消核销；这些付款保持已过账状态。"
@@ -35074,6 +35101,12 @@ msgstr "检验在未形成结论的情况下离开车间。已记录的内容予
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "检验会拒收某件或批次中的部分件。由车间选择返工或报废。"
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "该作业指导书引用了 {count} 个不属于此方法的零件。"
+
+msgid "The instruction names a part that is not on this method."
+msgstr "该作业指导书引用了一个不属于此方法的零件。"
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "集成已授权连接，但保存失败。请尝试重新连接。"
 
@@ -36413,6 +36446,9 @@ msgstr "此检验计划没有参数。"
 msgid "This inspection plan has no work instructions."
 msgstr "此检验计划没有作业指导书。"
 
+msgid "This inspection step has no result to record."
+msgstr "此检验步骤没有可记录的结果。"
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "此集成无法在此 Carbon 实例上连接。"
 
@@ -36507,6 +36543,9 @@ msgstr "此工作将不再在车间可用。"
 msgid "This job's own required quantity for the material."
 msgstr "这个工单所需的原材料数量。"
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "此套件没有零件：其物料没有启用的方法。"
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "该租赁为无期限租赁：可随时终止，因此其期限较短，所有资产为短期资产。不计入资产负债表，每份发票均作为费用处理。"
 
@@ -36519,6 +36558,9 @@ msgstr "此行没有要排程的工艺路线。"
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "此列表仅显示未开票和搁置的物料。"
+
+msgid "This list step has no options to choose from."
+msgstr "此列表步骤没有可供选择的选项。"
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "此地点仅排程有人值守的工作中心，但这是一个无人值守工作站（24×7）— 它被豁免并保持无人运行。"
@@ -36537,6 +36579,9 @@ msgstr "此批次已部分接受。NCR 记录不合格单元并决定其处理�
 
 msgid "This may take a moment. Hang tight."
 msgstr "这可能需要一些时间。请稍候。"
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "此测量项没有允许的最小值或最大值。"
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "当变更通知 {activationLockId} 已下达时，这个零件被激活�
 
 msgid "This part is being phased out."
 msgstr "这个零件正在逐步淘汰。"
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "此零件在工单中生产，但没有自己的方法。"
 
 msgid "This part is obsolete (No Stock)."
 msgstr "这个零件已过时（无库存）。"

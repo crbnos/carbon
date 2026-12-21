@@ -162,7 +162,9 @@ const FIELDS: Record<string, FieldSpec> = {
   maxValue: { label: msg`Maximum`, show: "number" },
   listValues: { label: msg`Options`, show: "list" },
   fileTypes: { label: msg`File types`, show: "list" },
-  photoCaptures: { label: msg`Photos`, show: "number" },
+  // JSON setups: the review says they changed, not how.
+  photoCaptures: { label: msg`Photos`, show: "document" },
+  inspectionSpec: { label: msg`Results`, show: "document" },
   imagePath: { label: msg`Image`, show: "document" },
   caption: { label: msg`Caption`, show: "text" },
   size: { label: msg`Size`, show: "text" },
@@ -201,6 +203,7 @@ const FIELDS: Record<string, FieldSpec> = {
 /** Where one entity's field means something else than the same name elsewhere. */
 const ENTITY_FIELDS: Record<string, FieldSpec> = {
   "step.description": { label: msg`Instructions`, show: "richText" },
+  "step.key": { label: msg`Step key`, show: "text" },
   "material.quantity": {
     label: msg`Quantity per parent`,
     show: "number",

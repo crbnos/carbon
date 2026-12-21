@@ -49,7 +49,8 @@ import {
   usePlaceText,
   useValueText
 } from "./ChangeStory";
-import { ChangesAndFlow, useFlowWarnings } from "./MethodFlow";
+import { ChangesAndFlow } from "./MethodFlow";
+import { useMethodWarnings } from "./MethodWarnings";
 import {
   fieldSpec,
   placeOfRow,
@@ -840,17 +841,17 @@ function ConflictCard({
   );
 }
 
-/** The flow's warnings, as a count: advisory, so the save stays open. */
+/** The method's warnings, as a count: advisory, so the save stays open. */
 function FlowWarningsNote() {
-  const count = useFlowWarnings().length;
+  const count = useMethodWarnings().length;
   if (count === 0) return null;
   return (
     <p className="flex items-center gap-2 text-sm text-muted-foreground">
       <LuTriangleAlert className="size-4 shrink-0" />
       <Plural
         value={count}
-        one="The flow shows # warning. It does not stop the save."
-        other="The flow shows # warnings. They do not stop the save."
+        one="The method has # warning. It does not stop the save."
+        other="The method has # warnings. They do not stop the save."
       />
     </p>
   );

@@ -1598,6 +1598,15 @@ msgstr "Zapomniano o zakończeniu pracy?"
 msgid "Free"
 msgstr "Wolne"
 
+msgid "From kit"
+msgstr "Z zestawu"
+
+msgid "From kit {kitReadableId}"
+msgstr "Z zestawu {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Z zestawu {kitReadableId} · wydane na op. {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Przyrząd pomiarowy"
 
@@ -3970,11 +3979,17 @@ msgstr "Krok {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "krok {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Krok {steps}"
+
 msgid "Step Records"
 msgstr "Rekordy Kroków"
 
 msgid "Steps"
 msgstr "Kroki"
+
+msgid "Steps {steps}"
+msgstr "Kroki {steps}"
 
 msgid "Steps are missing"
 msgstr "Brakuje kroków"

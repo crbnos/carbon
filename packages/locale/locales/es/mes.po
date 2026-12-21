@@ -1598,6 +1598,15 @@ msgstr "¿Olvidó fichar salida?"
 msgid "Free"
 msgstr "Libre"
 
+msgid "From kit"
+msgstr "Desde kit"
+
+msgid "From kit {kitReadableId}"
+msgstr "Desde kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Desde kit {kitReadableId} · entregado en Op {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Instrumento de medición"
 
@@ -3970,11 +3979,17 @@ msgstr "Paso {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "paso {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Paso {steps}"
+
 msgid "Step Records"
 msgstr "Registros de Pasos"
 
 msgid "Steps"
 msgstr "Pasos"
+
+msgid "Steps {steps}"
+msgstr "Pasos {steps}"
 
 msgid "Steps are missing"
 msgstr "Faltan pasos"

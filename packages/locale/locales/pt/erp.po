@@ -1169,8 +1169,8 @@ msgstr "{count, plural, one {Selecionar todas as linhas correspondentes (cerca d
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {Etapa {steps} retira sua parte quando for registrada.} other {Etapas {steps} retiram suas partes quando forem registradas.}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {O fluxo mostra # aviso. Ele não impede o salvamento.} other {O fluxo mostra # avisos. Eles não impedem o salvamento.}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {O método tem # aviso. Ele não impede o salvamento.} other {O método tem # avisos. Eles não impedem o salvamento.}}"
 
 msgid "{count} grants"
 msgstr "{count} concessões"
@@ -1183,6 +1183,9 @@ msgstr "{count} elementos vinculados alterados. Revise os links."
 
 msgid "{count} of {total} units"
 msgstr "{count} de {total} unidades"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "Peças deste kit sem uso em nenhuma etapa: {count}."
 
 msgid "{count} results"
 msgstr "{count} resultados"
@@ -1969,6 +1972,9 @@ msgstr "1 trabalho criado"
 
 msgid "1 line"
 msgstr "1 linha"
+
+msgid "1 part of this kit is used at no step."
+msgstr "1 peça deste kit não é usada em nenhuma etapa."
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1 peça ignorada — ela já tem um trabalho aberto"
@@ -2992,6 +2998,9 @@ msgstr "Uma etapa só pode começar quando as etapas das quais depende estiverem
 
 msgid "A step needs a name."
 msgstr "Uma etapa precisa de um nome."
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "Uma etapa de outra operação usa esta peça. O método não pode ser salvo enquanto a peça não estiver nessa operação."
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "Uma etapa da Op {op} usa esta peça, mas a peça não está nessa operação. O método não pode ser salvo até que esteja."
@@ -15862,8 +15871,17 @@ msgstr "Do cliente"
 msgid "From date"
 msgstr "Data inicial"
 
+msgid "From kit"
+msgstr "Do kit"
+
 msgid "from kit {kit}"
 msgstr "do kit {kit}"
+
+msgid "From kit {kitReadableId}"
+msgstr "Do kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Do kit {kitReadableId} · emitido na Op {kitOperationOrder}"
 
 msgid "From Location"
 msgstr "De Localização"
@@ -20972,6 +20990,10 @@ msgstr "Mover para outra unidade de armazenamento"
 msgid "Move to Group"
 msgstr "Mover para Grupo"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "Mover para Op {0}"
+
 msgid "Move to Op {op}"
 msgstr "Mover para a Op {op}"
 
@@ -24064,6 +24086,8 @@ msgstr "Oops! O link que você está tentando acessar está vencido ou não é m
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Oops! O link que está tentando acessar não é válido."
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "Op {0}"
@@ -24687,6 +24711,9 @@ msgstr "Conta contábil de Outras receitas para os juros mensais ganhos no inves
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "Conta contábil de Outras receitas para os juros mensais ganhos no investimento líquido em arrendamentos de venda."
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "Outras peças desta operação são usadas em etapas, mas nenhuma etapa usa esta."
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Outros pagamentos que ele financia ou reembolsa são desvinculados dele primeiro; eles permanecem contabilizados."
@@ -35074,6 +35101,12 @@ msgstr "A inspeção sai do chão de fábrica sem veredito. O que ela registrou 
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "A inspeção rejeita uma unidade ou parte de um lote. O chão de fábrica escolhe entre retrabalho ou refugo."
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "A instrução cita peças que não estão neste método: {count}."
+
+msgid "The instruction names a part that is not on this method."
+msgstr "A instrução cita uma peça que não está neste método."
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "A integração autorizou a conexão, mas falhou ao salvá-la. Tente conectar novamente."
 
@@ -36413,6 +36446,9 @@ msgstr "Este plano de inspeção não tem parâmetros."
 msgid "This inspection plan has no work instructions."
 msgstr "Este plano de inspeção não tem instruções de trabalho."
 
+msgid "This inspection step has no result to record."
+msgstr "Esta etapa de inspeção não tem resultado a registrar."
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Esta integração não pode ser conectada nesta instância do Carbon."
 
@@ -36507,6 +36543,9 @@ msgstr "Este trabalho não estará mais disponível no chão de fábrica."
 msgid "This job's own required quantity for the material."
 msgstr "A quantidade própria exigida por este trabalho para o material."
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "Este kit não tem peças: o item não tem método Ativo."
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "Esta locação é sem prazo fixo: pode ser encerrada mediante notificação, portanto seu prazo é curto e todos os ativos são de curto prazo. Nada vai para o balanço patrimonial, e cada fatura é contabilizada como despesa."
 
@@ -36519,6 +36558,9 @@ msgstr "Esta Linha não possui Roteiro de produção para programar."
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "Esta lista mostra apenas itens não faturados e suspensos."
+
+msgid "This list step has no options to choose from."
+msgstr "Esta etapa de lista não tem opções para escolher."
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "Este local programa apenas centros de trabalho com escalação, mas esta é uma estação sem pessoal (24×7) — ela está isenta e continua funcionando sem supervisão."
@@ -36537,6 +36579,9 @@ msgstr "Este lote está parcialmente aceito. Uma NCR registra as unidades reprov
 
 msgid "This may take a moment. Hang tight."
 msgstr "Isto pode levar um momento. Aguarde."
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "Esta medição não tem valor mínimo nem máximo permitido."
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "Esta peça é ativada quando o aviso de alteração {activationLockId} �
 
 msgid "This part is being phased out."
 msgstr "Esta peça está sendo descontinuada."
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "Esta peça é fabricada na ordem de produção, mas não tem método próprio."
 
 msgid "This part is obsolete (No Stock)."
 msgstr "Esta peça está obsoleta (Sem Estoque)."

@@ -1598,6 +1598,15 @@ msgstr "Ausstempeln vergessen?"
 msgid "Free"
 msgstr "Frei"
 
+msgid "From kit"
+msgstr "Aus Set"
+
+msgid "From kit {kitReadableId}"
+msgstr "Aus Set {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Aus Set {kitReadableId} · ausgegeben bei Arbeitsgang {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Prüfmittel"
 
@@ -3970,11 +3979,17 @@ msgstr "Schritt {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "Schritt {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Schritt {steps}"
+
 msgid "Step Records"
 msgstr "Schrittdatensätze"
 
 msgid "Steps"
 msgstr "Schritte"
+
+msgid "Steps {steps}"
+msgstr "Schritte {steps}"
 
 msgid "Steps are missing"
 msgstr "Schritte fehlen"

@@ -97,7 +97,10 @@ import { ReworkBadge } from "#/components/ReworkBadge";
 import { UnitHoldBanner } from "#/components/UnitHoldBanner";
 import { useRealtime, useUser } from "#/hooks";
 import { useAutoStartTimer } from "#/hooks/useAutoStartTimer";
-import type { MethodVersion } from "#/services/operations.service";
+import type {
+  KitPartUsedHere,
+  MethodVersion
+} from "#/services/operations.service";
 import type {
   JobMaterial,
   JobOperationStep,
@@ -105,6 +108,7 @@ import type {
   ProductionEvent as ProductionEventType,
   TrackedEntity
 } from "#/services/types";
+import { useItems } from "#/stores";
 import { parseItemCode } from "#/utils/itemScan";
 import {
   isKanbanCompleteScan,
@@ -333,7 +337,12 @@ type Props = {
   /** The units on hold for an open quality issue (`readUnitHolds`). */
   unitHolds?: UnitHolds;
   trackedEntityId: string | null;
-  materials: { materials?: any[]; trackedInputs?: any[] } | null;
+  materials: {
+    materials?: any[];
+    trackedInputs?: any[];
+    /** Kit parts placed at this operation's steps, issued earlier with their kit. */
+    kitPartsUsedHere?: KitPartUsedHere[];
+  } | null;
   procedure: { attributes: Step[]; parameters: any[] };
   tools: {
     quantity: number;
@@ -673,13 +682,23 @@ export function AssemblyView({
     );
   const isOnCurrentStep = (m: any) =>
     step?.id != null && (m.jobOperationStepIds ?? []).includes(step.id);
+  const isVisibleHere = (m: any) =>
+    isOnCurrentStep(m) || (currentStep === 0 && isGeneralMaterial(m));
+  // A kit's own parts (`isKitComponent`) come from the kit's make method. A kit
+  // has no operations, so they name none and own no step, and would read as
+  // General on the first step of EVERY operation. They are issued with their
+  // kit line, so they show where that line shows and nowhere else.
+  const materialById = new Map(allMaterials.map((m) => [m.id, m] as const));
+  const isShownHere = (m: any) => {
+    if (!m.isKitComponent) return isVisibleHere(m);
+    const kit = m.kitParentId ? materialById.get(m.kitParentId) : undefined;
+    return !!kit && isVisibleHere(kit);
+  };
   // Visible here = parts assigned to the current step, plus (first step only) the
   // unassigned General parts. Parts assigned only to other steps are hidden. Assigned
   // parts sort first, General after.
   const visibleMaterials: any[] = allMaterials
-    .filter(
-      (m) => isOnCurrentStep(m) || (currentStep === 0 && isGeneralMaterial(m))
-    )
+    .filter(isShownHere)
     .sort((a, b) => {
       const r = (isOnCurrentStep(a) ? 0 : 1) - (isOnCurrentStep(b) ? 0 : 1);
       if (r !== 0) return r;
@@ -691,6 +710,26 @@ export function AssemblyView({
         compareMaterialsByLocation(a, b)
       );
     });
+
+  // Kit parts placed at this step, issued earlier with their kit (at the kit's
+  // operation). Read only: they never join the issue state or the scan gate
+  // below, so they cannot hold the step.
+  const [items] = useItems();
+  const stepKitParts = (materials?.kitPartsUsedHere ?? []).flatMap((part) => {
+    const quantity = step?.id != null ? part.perStep[step.id] : undefined;
+    if (quantity === undefined) return [];
+    const item = items.find((i) => i.id === part.itemId);
+    return [
+      {
+        key: `${part.via.kitMaterialId}:${part.itemId}`,
+        name: item?.name,
+        readableId: item?.readableIdWithRevision,
+        quantity,
+        kitReadableId: part.via.kitReadableId,
+        kitOperationOrder: part.via.kitOperationOrder
+      }
+    ];
+  });
 
   // Phase 2 (tool ↔ step, many-to-many): show only the tools involved in the current step —
   // a tool scoped to steps (jobOperationStepIds) appears on those steps; operation-level tools
@@ -1867,6 +1906,7 @@ export function AssemblyView({
               : () => scrapParts.open(m.id)
         })
       )}
+      kitParts={stepKitParts}
       unitIndex={activeIndex}
       issueOther={{
         // Clear any per-row selection so the modal opens in "pick any item"

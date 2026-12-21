@@ -1169,8 +1169,8 @@ msgstr "{count, plural, one {일치하는 모든 행 선택(약 #)} other {일�
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {단계 {steps}은(는) 기록될 때 자기 몫을 소모합니다.} other {단계 {steps}은(는) 기록될 때 각자의 몫을 소모합니다.}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {흐름에 경고 #건이 표시됩니다. 저장을 막지 않습니다.} other {흐름에 경고 #건이 표시됩니다. 저장을 막지 않습니다.}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {이 방법에는 경고가 #개 있습니다. 저장을 막지 않습니다.} other {이 방법에는 경고가 #개 있습니다. 저장을 막지 않습니다.}}"
 
 msgid "{count} grants"
 msgstr "권한 {count}건"
@@ -1183,6 +1183,9 @@ msgstr "{count}개의 연결된 요소가 변경됨. 링크를 검토하세요."
 
 msgid "{count} of {total} units"
 msgstr "{count}/{total} 개"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "이 키트의 부품 {count}개는 어떤 단계에서도 사용되지 않습니다."
 
 msgid "{count} results"
 msgstr "{count}개 결과"
@@ -1969,6 +1972,9 @@ msgstr "1개 작업이 생성됨"
 
 msgid "1 line"
 msgstr "1 라인"
+
+msgid "1 part of this kit is used at no step."
+msgstr "이 키트의 부품 1개는 어떤 단계에서도 사용되지 않습니다."
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1개 부품이 건너뜀 — 이미 활성 작업이 있음"
@@ -2992,6 +2998,9 @@ msgstr "단계는 선행 단계가 완료되거나 취소되어야만 시작할 
 
 msgid "A step needs a name."
 msgstr "단계에 이름이 필요합니다."
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "다른 공정의 단계에서 이 부품을 사용합니다. 이 부품이 해당 공정에 배치될 때까지 방법을 저장할 수 없습니다."
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "공정 {op}의 단계가 이 부품을 사용하지만 부품이 해당 공정에 있지 않습니다. 부품을 옮기기 전까지 방법을 저장할 수 없습니다."
@@ -15862,8 +15871,17 @@ msgstr "고객으로부터"
 msgid "From date"
 msgstr "시작일"
 
+msgid "From kit"
+msgstr "키트에서"
+
 msgid "from kit {kit}"
 msgstr "키트 {kit}에서"
+
+msgid "From kit {kitReadableId}"
+msgstr "키트 {kitReadableId}에서"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "키트 {kitReadableId}에서 · 공정 {kitOperationOrder}에서 출고"
 
 msgid "From Location"
 msgstr "출발 위치"
@@ -20972,6 +20990,10 @@ msgstr "다른 보관 단위로 이동"
 msgid "Move to Group"
 msgstr "그룹으로 이동"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "공정 {0}(으)로 이동"
+
 msgid "Move to Op {op}"
 msgstr "공정 {op}(으)로 이동"
 
@@ -24064,6 +24086,8 @@ msgstr "죄송합니다! 접근하려는 링크가 만료되었거나 더 이상
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "이런! 접근하려는 링크가 유효하지 않습니다."
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "공정 {0}"
@@ -24687,6 +24711,9 @@ msgstr "판매형 리스의 순투자에서 발생한 매월 이자에 대한 �
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "판매형 리스의 순투자에서 발생한 매월 이자에 대한 영업외수익 계정과목."
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "이 공정의 다른 부품은 단계에서 사용되지만, 이 부품을 사용하는 단계는 없습니다."
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "이 지불이 자금을 대거나 환불하는 다른 지불은 먼저 적용이 해제되며, 전기 상태로 남습니다."
@@ -35074,6 +35101,12 @@ msgstr "검사는 판정 없이 현장을 떠납니다. 기록된 내용은 유�
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "검사에서 개체 또는 로트의 일부를 거부합니다. 현장에서 재작업 또는 스크랩을 선택합니다."
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "작업 지침에 이 방법에 없는 부품 {count}개가 지정되어 있습니다."
+
+msgid "The instruction names a part that is not on this method."
+msgstr "작업 지침에 이 방법에 없는 부품이 지정되어 있습니다."
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "통합이 연결을 승인했지만 저장하지 못했습니다. 다시 연결해 보세요."
 
@@ -36413,6 +36446,9 @@ msgstr "이 검사 계획에는 파라미터가 없습니다."
 msgid "This inspection plan has no work instructions."
 msgstr "이 검사 계획에는 작업 표준서가 없습니다."
 
+msgid "This inspection step has no result to record."
+msgstr "이 검사 단계에는 기록할 결과가 없습니다."
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "이 Carbon 인스턴스에서는 이 연동을 연결할 수 없습니다."
 
@@ -36507,6 +36543,9 @@ msgstr "이 작업 지시는 현장에서 더 이상 가용하지 않을 것입�
 msgid "This job's own required quantity for the material."
 msgstr "이 작업 자체의 자재 소요 수량입니다."
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "이 키트에는 부품이 없습니다. 품목에 활성 방법이 없습니다."
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "이 리스는 개방형입니다: 통지를 통해 종료될 수 있으므로 기간이 짧으며 모든 자산은 단기입니다. 재무상태표에 기록되는 것이 없으며 각 송장은 비용으로 처리됩니다."
 
@@ -36519,6 +36558,9 @@ msgstr "이 라인은 일정 계획을 위한 라우팅이 없습니다."
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "이 목록은 미청구 및 보류 품목만 표시합니다."
+
+msgid "This list step has no options to choose from."
+msgstr "이 목록 단계에는 선택할 항목이 없습니다."
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "이 사업장은 인력이 배치된 작업장만 일정을 계획하지만, 이것은 무인(24×7) 작업장입니다 — 면제되며 무인으로 계속 운영됩니다."
@@ -36537,6 +36579,9 @@ msgstr "이 로트는 부분 수락되었습니다. NCR은 불합격 단위를 �
 
 msgid "This may take a moment. Hang tight."
 msgstr "잠시 시간이 걸릴 수 있습니다. 잠시만 기다려 주세요."
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "이 측정에는 허용되는 최소값 또는 최대값이 없습니다."
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "이 부품은 변경 통지 {activationLockId}이 릴리스될 때 활�
 
 msgid "This part is being phased out."
 msgstr "이 품목은 단계적으로 단종되는 중입니다."
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "이 부품은 작업 지시에서 생산되지만, 자체 방법은 없습니다."
 
 msgid "This part is obsolete (No Stock)."
 msgstr "이 품목은 단종되었습니다(재고 없음)."

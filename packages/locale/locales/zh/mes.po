@@ -1598,6 +1598,15 @@ msgstr "忘记收工了吗？"
 msgid "Free"
 msgstr "空闲"
 
+msgid "From kit"
+msgstr "来自套件"
+
+msgid "From kit {kitReadableId}"
+msgstr "来自套件 {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "来自套件 {kitReadableId} · 在工序 {kitOperationOrder} 发出"
+
 msgid "Gauge"
 msgstr "量具"
 
@@ -3970,11 +3979,17 @@ msgstr "步骤 {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "步骤 {stepNumber}：{0}"
 
+msgid "Step {steps}"
+msgstr "步骤 {steps}"
+
 msgid "Step Records"
 msgstr "步骤记录"
 
 msgid "Steps"
 msgstr "步骤"
+
+msgid "Steps {steps}"
+msgstr "步骤 {steps}"
 
 msgid "Steps are missing"
 msgstr "缺少步骤"

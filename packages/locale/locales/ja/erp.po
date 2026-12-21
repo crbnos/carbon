@@ -1169,8 +1169,8 @@ msgstr "{count, plural, one {一致する行をすべて選択（約#件）} oth
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {ステップ {steps} は記録時にその分を引き落とします。} other {ステップ {steps} は記録時にそれぞれの分を引き落とします。}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {フローに # 件の警告が表示されています。保存は停止しません。} other {フローに # 件の警告が表示されています。保存は停止しません。}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {この製法には#件の警告があります。保存は妨げられません。} other {この製法には#件の警告があります。保存は妨げられません。}}"
 
 msgid "{count} grants"
 msgstr "{count} 件の付与"
@@ -1183,6 +1183,9 @@ msgstr "{count}個のリンク済み要素が変更されました。リンク�
 
 msgid "{count} of {total} units"
 msgstr "{count} ／ {total} 個"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "このキットの部品{count}点は、どのステップでも使用されていません。"
 
 msgid "{count} results"
 msgstr "{count}件の結果"
@@ -1969,6 +1972,9 @@ msgstr "1件のジョブが作成されました"
 
 msgid "1 line"
 msgstr "1明細"
+
+msgid "1 part of this kit is used at no step."
+msgstr "このキットの部品1点は、どのステップでも使用されていません。"
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1個の部品はスキップ済 — 既に進行中の製造指図があります"
@@ -2992,6 +2998,9 @@ msgstr "依存するステップがすべて完了またはキャンセル済の
 
 msgid "A step needs a name."
 msgstr "ステップには名前が必要です。"
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "別の工程のステップがこの部品を使用しています。部品がその工程に配置されるまで、製法は保存できません。"
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "工程 {op} のステップがこの部品を使用していますが、部品はその工程にありません。部品をその工程に移すまで製法を保存できません。"
@@ -15862,8 +15871,17 @@ msgstr "得意先から"
 msgid "From date"
 msgstr "開始日"
 
+msgid "From kit"
+msgstr "キットから"
+
 msgid "from kit {kit}"
 msgstr "キット {kit} から"
+
+msgid "From kit {kitReadableId}"
+msgstr "キット {kitReadableId} から"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "キット {kitReadableId} から · 工程 {kitOperationOrder} で払い出し"
 
 msgid "From Location"
 msgstr "出発地"
@@ -20972,6 +20990,10 @@ msgstr "別の保管ユニットへ移動"
 msgid "Move to Group"
 msgstr "グループに移動"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "工程 {0} へ移動"
+
 msgid "Move to Op {op}"
 msgstr "工程 {op} に移動"
 
@@ -24064,6 +24086,8 @@ msgstr "申し訳ございません。アクセスしようとしているリン
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "申し訳ございません。アクセスしようとしているリンクは無効です。"
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "工程{0}"
@@ -24687,6 +24711,9 @@ msgstr "セールスタイプリースのリース投資純額から得られる
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "セールスタイプリースのリース投資純額から得られる毎月利息の営業外収益勘定科目。"
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "この工程の他の部品はステップで使用されていますが、この部品を使うステップはありません。"
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "それが充当または返金する他の支払は、先に消込が解除されます。転記済のまま残ります。"
@@ -35074,6 +35101,12 @@ msgstr "検査は判定なしで製造現場から取り下げられます。記
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "検査により1個またはロットの一部が却下されます。現場で手直しかスクラップを選択します。"
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "作業指示には、この製法にない部品が{count}点含まれています。"
+
+msgid "The instruction names a part that is not on this method."
+msgstr "作業指示には、この製法にない部品が含まれています。"
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "統合は接続を認可しましたが、保存に失敗しました。再度接続してみてください。"
 
@@ -36413,6 +36446,9 @@ msgstr "この検査計画にはパラメータがありません。"
 msgid "This inspection plan has no work instructions."
 msgstr "この検査計画には作業手順書がありません。"
 
+msgid "This inspection step has no result to record."
+msgstr "この検査ステップには記録する結果がありません。"
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "この連携はこのCarbonインスタンスでは接続できません。"
 
@@ -36507,6 +36543,9 @@ msgstr "この製造指図は製造現場で利用できなくなります。"
 msgid "This job's own required quantity for the material."
 msgstr "この材料に対するこのジョブ自体の必要数量。"
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "このキットには部品がありません。品目に有効な製法がありません。"
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "このリースは期限を定めません。予告で終了できるため、期間は短く、すべての資産は短期です。貸借対照表には何も計上されず、各請求書は費用計上されます。"
 
@@ -36519,6 +36558,9 @@ msgstr "この明細にはスケジュール対象の工順がありません。
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "このリストは、未請求および保留中の品目のみを表示します。"
+
+msgid "This list step has no options to choose from."
+msgstr "このリストステップには選択肢がありません。"
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "この拠点は人員配置された作業区のみをスケジュールしますが、これは無人(24×7)ステーションです — 適用対象外であり、無人で稼働し続けます。"
@@ -36537,6 +36579,9 @@ msgstr "このロットは一部承諾されています。NCR は不合格ユ�
 
 msgid "This may take a moment. Hang tight."
 msgstr "これには少し時間がかかる場合があります。お待ちください。"
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "この測定には許容される下限値も上限値もありません。"
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "この部品は、変更通知 {activationLockId} がリリースされ�
 
 msgid "This part is being phased out."
 msgstr "このパーツは段階的に廃止されています。"
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "この部品は製造指図内で製造されますが、独自の製法はありません。"
 
 msgid "This part is obsolete (No Stock)."
 msgstr "このパーツは廃止されています（在庫なし）。"

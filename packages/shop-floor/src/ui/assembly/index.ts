@@ -9,6 +9,7 @@ export type { AssemblyPart } from "./AssemblyParts";
 export type { AssemblySlide, SlideAnnotation } from "./AssemblyReference";
 export type {
   AssemblyRunAction,
+  AssemblyRunKitPart,
   AssemblyRunPart,
   AssemblyRunProps,
   AssemblyRunTool,

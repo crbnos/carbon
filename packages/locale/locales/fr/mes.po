@@ -1598,6 +1598,15 @@ msgstr "Avez-vous oublié le pointage fin ?"
 msgid "Free"
 msgstr "Libre"
 
+msgid "From kit"
+msgstr "Issu du kit"
+
+msgid "From kit {kitReadableId}"
+msgstr "Issu du kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Issu du kit {kitReadableId} · sorti à l'Op {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Instrument de mesure"
 
@@ -3970,11 +3979,17 @@ msgstr "Étape {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "étape {stepNumber} : {0}"
 
+msgid "Step {steps}"
+msgstr "Étape {steps}"
+
 msgid "Step Records"
 msgstr "Enregistrements d'étapes"
 
 msgid "Steps"
 msgstr "Étapes"
+
+msgid "Steps {steps}"
+msgstr "Étapes {steps}"
 
 msgid "Steps are missing"
 msgstr "Des étapes sont manquantes"

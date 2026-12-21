@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import {
+  cn,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from "@carbon/react";
+import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { useMemo, useState } from "react";
+import { LuTriangleAlert } from "react-icons/lu";
+import { flowInputOf } from "./flow-input";
+import {
+  type MethodWarning,
+  type MethodWarningCode,
+  methodWarnings
+} from "./method-warnings";
+import { useSelection } from "./selection";
+import { useLabels, useMethodEditor } from "./state/hooks";
+import {
+  operationLabels,
+  partsOffOperation,
+  type RowKey,
+  rowValues
+} from "./state/model";
+
+/** The method's warnings, again after each change to the model. */
+export function useMethodWarnings(): MethodWarning[] {
+  const model = useMethodEditor((s) => s.model);
+  const head = useMethodEditor((s) => s.head);
+  // The model changes in place: `version` reads it again when it does.
+  const version = useMethodEditor((s) => s.version);
+  return useMemo(
+    () => methodWarnings(model, head, flowInputOf(model, head)),
+    // oxlint-disable-next-line react/exhaustive-deps -- version marks an in-place change of model
+    [model, head, version]
+  );
+}
+
+/** The warnings on one row, for its mark. */
+export function useRowWarnings(key: RowKey): MethodWarning[] {
+  const all = useMethodWarnings();
+  return useMemo(() => all.filter((w) => w.target === key), [all, key]);
+}
+
+export function useWarningText(): (
+  code: MethodWarningCode,
+  count?: number
+) => string {
+  const { t } = useLingui();
+  return (code, count = 1) => {
+    switch (code) {
+      case "unreachable-correction":
+        return t`No step result leads to this correction.`;
+      case "unlimited-reinspect":
+        return t`This correction re-inspects with no attempt limit.`;
+      case "unlimited-return":
+        return t`This correction goes back to an earlier operation with no attempt limit.`;
+      case "no-return-target":
+        return t`The operation this correction goes back to is no longer in the routing.`;
+      case "return-target-not-earlier":
+        return t`The operation this correction goes back to does not come before the operation that leads to it.`;
+      case "no-work-center":
+        return t`This operation has no work center.`;
+      case "no-supplier-process":
+        return t`This operation has no supplier process.`;
+      case "part-no-operation":
+        return t`No operation issues this part.`;
+      case "no-continuing-result":
+        return t`No result of this step continues the routing.`;
+      case "kit-part-listed-twice":
+        return t`A part on this operation is also in a kit on this method, so the job issues it twice.`;
+      case "trigger-step-off":
+        return t`A rework path is triggered by an invisible step.`;
+      case "return-target-off":
+        return t`A rework path goes back to an invisible operation.`;
+      case "kit-parts-unplaced":
+        return count === 1
+          ? t`1 part of this kit is used at no step.`
+          : t`${count} parts of this kit are used at no step.`;
+      case "part-at-no-step":
+        return t`Other parts on this operation are used at steps, but no step uses this one.`;
+      case "part-off-operation":
+        return t`A step on another operation uses this part. The method cannot be saved until the part is on that operation.`;
+      case "kit-empty":
+        return t`This kit has no parts: its item has no Active method.`;
+      case "made-part-no-method":
+        return t`This part is made in the job, but it has no method of its own.`;
+      case "measurement-no-limits":
+        return t`This measurement has no lowest or highest allowed value.`;
+      case "list-no-options":
+        return t`This list step has no options to choose from.`;
+      case "inspection-no-result":
+        return t`This inspection step has no result to record.`;
+      case "mentions-missing-part":
+        return count === 1
+          ? t`The instruction names a part that is not on this method.`
+          : t`The instruction names ${count} parts that are not on this method.`;
+    }
+  };
+}
+
+/** A row's warnings as one amber mark, with their text on hover. */
+export function RowWarningMark({ rowKey }: { rowKey: RowKey }) {
+  const { t } = useLingui();
+  const warnings = useRowWarnings(rowKey);
+  const textOf = useWarningText();
+  if (warnings.length === 0) return null;
+  const blocks = warnings.some((w) => w.blocks);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={t`Warnings`}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1",
+            blocks ? "text-red-600" : "text-amber-600"
+          )}
+        >
+          <LuTriangleAlert className="size-3.5 shrink-0" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">
+        <ul className="flex flex-col gap-1">
+          {warnings.map((w) => (
+            <li key={w.code}>{textOf(w.code, w.count)}</li>
+          ))}
+        </ul>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * The method's warnings, behind one button on every view: grouped by the
+ * operation they are on, each one selects its row, and a part off its step's
+ * operation moves there in one click.
+ */
+export function MethodWarningsButton() {
+  const { t } = useLingui();
+  const warnings = useMethodWarnings();
+  const textOf = useWarningText();
+  const labels = useLabels();
+  const model = useMethodEditor((s) => s.model);
+  const place = useMethodEditor((s) => s.place);
+  const { select } = useSelection();
+  const [open, setOpen] = useState(false);
+  if (warnings.length === 0) return null;
+
+  const opLabels = operationLabels(model);
+  const blocks = warnings.some((w) => w.blocks);
+  const groups = new Map<RowKey | null, MethodWarning[]>();
+  for (const w of warnings) {
+    const list = groups.get(w.operation) ?? [];
+    list.push(w);
+    groups.set(w.operation, list);
+  }
+  const ordered = [...groups.entries()].sort(([a], [b]) => {
+    const order = [...opLabels.keys()];
+    const rank = (k: RowKey | null) => (k ? order.indexOf(k) : Infinity);
+    return rank(a) - rank(b);
+  });
+  const off = partsOffOperation(model);
+
+  const nameOf = (target: string): string => {
+    if (target.startsWith("correction:")) return t`Correction`;
+    const key = target as RowKey;
+    const row = model.rows.get(key);
+    if (!row) return "";
+    const v = rowValues(row, model.edits.get(key));
+    switch (row.entity) {
+      case "material":
+        return (
+          labels.items[String(v.itemId)]?.readableIdWithRevision ?? t`Part`
+        );
+      case "step":
+        return String(v.name ?? "");
+      case "operation":
+        return t`Op ${opLabels.get(key) ?? ""}`;
+      default:
+        return "";
+    }
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium hover:bg-accent",
+            blocks
+              ? "border-red-600/40 text-red-600"
+              : "border-border text-amber-600"
+          )}
+        >
+          <LuTriangleAlert className="size-4" />
+          <Plural value={warnings.length} one="# warning" other="# warnings" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="max-h-[min(32rem,70vh)] w-[min(26rem,90vw)] overflow-auto border-border p-0"
+      >
+        {ordered.map(([operation, list]) => (
+          <section
+            key={operation ?? ""}
+            className="border-b border-border last:border-b-0"
+          >
+            <h3 className="px-3 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
+              {operation ? (
+                <Trans>Op {opLabels.get(operation) ?? ""}</Trans>
+              ) : (
+                <Trans>Whole method</Trans>
+              )}
+            </h3>
+            <ul className="pb-1.5">
+              {list.map((w) => {
+                const move = off.get(w.target as RowKey);
+                const canSelect = !w.target.startsWith("correction:");
+                return (
+                  <li
+                    key={`${w.code}:${w.target}`}
+                    className="flex items-start gap-2 px-3 py-1.5 text-sm hover:bg-accent/50"
+                  >
+                    <LuTriangleAlert
+                      aria-hidden
+                      className={cn(
+                        "mt-0.5 size-3.5 shrink-0",
+                        w.blocks ? "text-red-600" : "text-amber-600"
+                      )}
+                    />
+                    <button
+                      type="button"
+                      disabled={!canSelect}
+                      onClick={() => {
+                        select([w.target as RowKey]);
+                        setOpen(false);
+                      }}
+                      className="flex min-w-0 flex-1 flex-col items-start text-left disabled:cursor-default"
+                    >
+                      <span className="max-w-full truncate font-medium">
+                        {nameOf(w.target)}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {textOf(w.code, w.count)}
+                      </span>
+                    </button>
+                    {move && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          place(w.target as RowKey, {
+                            to: move.operation,
+                            step: move.step,
+                            from: move.step,
+                            after: false
+                          })
+                        }
+                        className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-primary hover:bg-muted"
+                      >
+                        <Trans>
+                          Move to Op {opLabels.get(move.operation) ?? ""}
+                        </Trans>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}

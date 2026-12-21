@@ -1169,8 +1169,8 @@ msgstr "मिलती हुई सभी पंक्तियाँ चु�
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {चरण {steps} दर्ज होने पर अपना हिस्सा लेता है।} other {चरण {steps} दर्ज होने पर अपना-अपना हिस्सा लेते हैं।}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {प्रवाह में # चेतावनी दिख रही है। यह सहेजने को नहीं रोकती।} other {प्रवाह में # चेतावनियाँ दिख रही हैं। ये सहेजने को नहीं रोकतीं।}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {इस विधि में # चेतावनी है। इससे सहेजना नहीं रुकता।} other {इस विधि में # चेतावनियाँ हैं। इनसे सहेजना नहीं रुकता।}}"
 
 msgid "{count} grants"
 msgstr "{count} अनुमतियाँ"
@@ -1183,6 +1183,9 @@ msgstr "{count} जुड़े हुए तत्व बदल गए। ल�
 
 msgid "{count} of {total} units"
 msgstr "{count} का {total} इकाइयों में से"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "इस किट के {count} पार्ट्स किसी भी चरण में उपयोग नहीं हो रहे हैं।"
 
 msgid "{count} results"
 msgstr "{count} परिणाम"
@@ -1969,6 +1972,9 @@ msgstr "1 नौकरी बनाई गई"
 
 msgid "1 line"
 msgstr "1 पंक्ति"
+
+msgid "1 part of this kit is used at no step."
+msgstr "इस किट का 1 पार्ट किसी भी चरण में उपयोग नहीं हो रहा है।"
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1 पार्ट छोड़ा गया — इसके पास पहले से एक खुला जॉब है"
@@ -2992,6 +2998,9 @@ msgstr "कोई चरण तभी शुरू हो सकता है �
 
 msgid "A step needs a name."
 msgstr "एक चरण को एक नाम की आवश्यकता है।"
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "किसी दूसरे ऑपरेशन के एक चरण में यह पार्ट उपयोग होता है। जब तक पार्ट उस ऑपरेशन पर नहीं होगा, तब तक विधि सहेजी नहीं जा सकती।"
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "ऑपरेशन {op} का एक चरण इस पार्ट का उपयोग करता है, लेकिन पार्ट उस ऑपरेशन पर नहीं है। जब तक वह वहाँ न हो, विधि सहेजी नहीं जा सकती।"
@@ -15862,8 +15871,17 @@ msgstr "ग्राहक से"
 msgid "From date"
 msgstr "आरंभ तिथि"
 
+msgid "From kit"
+msgstr "किट से"
+
 msgid "from kit {kit}"
 msgstr "किट {kit} से"
+
+msgid "From kit {kitReadableId}"
+msgstr "किट {kitReadableId} से"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "किट {kitReadableId} से · ऑप {kitOperationOrder} पर जारी"
 
 msgid "From Location"
 msgstr "स्थान से"
@@ -20972,6 +20990,10 @@ msgstr "दूसरी भंडारण इकाई में स्था�
 msgid "Move to Group"
 msgstr "समूह में ले जाएँ"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "ऑप {0} पर स्थानांतरित करें"
+
 msgid "Move to Op {op}"
 msgstr "ऑपरेशन {op} पर ले जाएँ"
 
@@ -24064,6 +24086,8 @@ msgstr "अरे! आप जिस लिंक को एक्सेस क�
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "अरे! आप जिस लिंक को एक्सेस करने का प्रयास कर रहे हैं वह मान्य नहीं है।"
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "ऑप {0}"
@@ -24687,6 +24711,9 @@ msgstr "बिक्रय-प्रकार पट्टों में श�
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "बिक्रय-प्रकार पट्टों में शुद्ध निवेश पर अर्जित मासिक ब्याज के लिए अन्य आय लेजर खाता।"
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "इस ऑपरेशन के अन्य पार्ट्स चरणों में उपयोग होते हैं, लेकिन यह पार्ट किसी चरण में उपयोग नहीं होता।"
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "इससे फंड होने या रिफंड होने वाले अन्य भुगतान पहले इससे अलग किए जाते हैं; वे पोस्ट किए गए रहते हैं।"
@@ -35074,6 +35101,12 @@ msgstr "निरीक्षण बिना किसी निर्णय �
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "निरीक्षण किसी इकाई या लॉट के हिस्से को अस्वीकार करता है। शॉप फ़्लोर पुनः कार्य या स्क्रैप चुनता है।"
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "निर्देश में {count} ऐसे पार्ट्स का नाम है जो इस विधि में नहीं हैं।"
+
+msgid "The instruction names a part that is not on this method."
+msgstr "निर्देश में एक ऐसे पार्ट का नाम है जो इस विधि में नहीं है।"
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "एकीकरण ने कनेक्शन को अधिकृत किया लेकिन इसे सहेजने में विफल रहा। फिर से कनेक्ट करने का प्रयास करें।"
 
@@ -36413,6 +36446,9 @@ msgstr "इस निरीक्षण योजना में कोई प�
 msgid "This inspection plan has no work instructions."
 msgstr "इस निरीक्षण योजना में कोई कार्य निर्देश नहीं है।"
 
+msgid "This inspection step has no result to record."
+msgstr "इस निरीक्षण चरण में दर्ज करने के लिए कोई परिणाम नहीं है।"
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "यह एकीकरण इस Carbon इंस्टेंस पर कनेक्ट नहीं किया जा सकता।"
 
@@ -36507,6 +36543,9 @@ msgstr "यह नौकरी अब शॉप फ्लोर पर उपल
 msgid "This job's own required quantity for the material."
 msgstr "इस सामग्री के लिए इस कार्य की अपनी आवश्यक मात्रा।"
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "इस किट में कोई पार्ट नहीं है: इसके आइटम की कोई सक्रिय विधि नहीं है।"
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "यह पट्टा खुला है: इसे नोटिस पर समाप्त किया जा सकता है, इसलिए इसकी अवधि कम है और हर संपत्ति अल्पकालिक है। तुलन पत्र पर कुछ नहीं जाता है, और प्रत्येक चालान को खर्च के रूप में दर्ज किया जाता है।"
 
@@ -36519,6 +36558,9 @@ msgstr "इस पंक्ति के पास शेड्यूल कर�
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "यह सूची केवल अबिल किए गए और होल्ड पर आइटम दिखाती है।"
+
+msgid "This list step has no options to choose from."
+msgstr "इस सूची चरण में चुनने के लिए कोई विकल्प नहीं है।"
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "यह स्थान केवल स्टाफ वाले वर्क सेंटर को शेड्यूल करता है, लेकिन यह एक लाइट्स-आउट (24×7) स्टेशन है — यह छूट प्राप्त है और निरीक्षण के बिना चल रहा है।"
@@ -36537,6 +36579,9 @@ msgstr "यह लॉट आंशिक रूप से स्वीकृत 
 
 msgid "This may take a moment. Hang tight."
 msgstr "यह एक पल ले सकता है। धैर्य रखें।"
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "इस माप की न्यूनतम या अधिकतम अनुमत सीमा नहीं है।"
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "यह पार्ट तब सक्रिय होता है ज
 
 msgid "This part is being phased out."
 msgstr "यह पार्ट चरणबद्ध तरीके से बंद किया जा रहा है।"
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "यह पार्ट जॉब में बनाया जाता है, लेकिन इसकी अपनी कोई विधि नहीं है।"
 
 msgid "This part is obsolete (No Stock)."
 msgstr "यह पार्ट अप्रचलित है (स्टॉक नहीं)।"

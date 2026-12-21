@@ -1598,6 +1598,15 @@ msgstr "Hai dimenticato il timbra fine?"
 msgid "Free"
 msgstr "Libero"
 
+msgid "From kit"
+msgstr "Da kit"
+
+msgid "From kit {kitReadableId}"
+msgstr "Da kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Da kit {kitReadableId} · prelevato all'Op {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Strumento di misura"
 
@@ -3970,11 +3979,17 @@ msgstr "Passo {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "passo {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Passo {steps}"
+
 msgid "Step Records"
 msgstr "Registri dei Passaggi"
 
 msgid "Steps"
 msgstr "Passi"
+
+msgid "Steps {steps}"
+msgstr "Passi {steps}"
 
 msgid "Steps are missing"
 msgstr "Passi mancanti"

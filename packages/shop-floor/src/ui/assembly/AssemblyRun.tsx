@@ -55,6 +55,7 @@ import {
   AssemblyUnitNavigator
 } from "./AssemblyJob";
 import {
+  AssemblyKitPartRow,
   type AssemblyPart,
   AssemblyParameterRow,
   AssemblyPartRow,
@@ -107,6 +108,21 @@ export type AssemblyRunPart = {
   badges?: ReactNode;
   onIssue?: () => void;
   onScrap?: () => void;
+};
+
+/**
+ * A part the step on screen uses from a kit issued at an earlier operation.
+ * Shown for reference only: it has no issue state and never holds the step.
+ */
+export type AssemblyRunKitPart = {
+  key: string;
+  name?: string | null;
+  readableId?: string | null;
+  /** Per unit of the parent at this step. */
+  quantity: number;
+  kitReadableId: string;
+  /** The order of the operation the kit is issued at. */
+  kitOperationOrder?: number | null;
 };
 
 /** A tool of the step on screen. `itemId` ties it to the picture's pins. */
@@ -268,6 +284,8 @@ export type AssemblyRunProps = {
 
   /** The step's parts, and the unit they are issued to (0-based). */
   parts: readonly AssemblyRunPart[];
+  /** The step's parts that came with a kit issued earlier: read only. */
+  kitParts?: readonly AssemblyRunKitPart[];
   unitIndex: number;
   /** Issue a part that is not on the bill. */
   issueOther?: AssemblyRunAction;
@@ -330,6 +348,7 @@ export function AssemblyRun(props: AssemblyRunProps) {
     stepActionRef,
     pendingScans,
     parts,
+    kitParts = [],
     unitIndex,
     issueOther,
     tools,
@@ -679,7 +698,7 @@ export function AssemblyRun(props: AssemblyRunProps) {
               its quantity for the unit, so a requirement is never counted twice. */}
           <AssemblySection
             title={<Trans>Parts</Trans>}
-            scrollable={parts.length > 0}
+            scrollable={parts.length + kitParts.length > 0}
             action={
               issueOther ? (
                 <IconButton
@@ -693,7 +712,7 @@ export function AssemblyRun(props: AssemblyRunProps) {
               ) : null
             }
           >
-            {parts.length > 0 ? (
+            {parts.length + kitParts.length > 0 ? (
               <div className="flex flex-col gap-1.5">
                 {parts.map((p) => (
                   <AssemblyPartRow
@@ -708,6 +727,25 @@ export function AssemblyRun(props: AssemblyRunProps) {
                     onScrap={p.onScrap}
                   />
                 ))}
+                {kitParts.length > 0 && (
+                  // Issued with their kit at an earlier operation: shown so the
+                  // operator reaches for them, never issued or counted here.
+                  <>
+                    <h4 className="pt-1.5 text-[0.625rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <Trans>From kit</Trans>
+                    </h4>
+                    {kitParts.map((k) => (
+                      <AssemblyKitPartRow
+                        key={k.key}
+                        name={k.name}
+                        readableId={k.readableId}
+                        quantity={k.quantity}
+                        kitReadableId={k.kitReadableId}
+                        kitOperationOrder={k.kitOperationOrder}
+                      />
+                    ))}
+                  </>
+                )}
               </div>
             ) : (
               <div className="flex flex-col items-start gap-2">

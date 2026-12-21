@@ -1169,8 +1169,8 @@ msgstr "{count, plural, one {Select all matching rows (about #)} other {Select a
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
 
 msgid "{count} grants"
 msgstr "{count} grants"
@@ -1183,6 +1183,9 @@ msgstr "{count} linked elements changed. Review the links."
 
 msgid "{count} of {total} units"
 msgstr "{count} of {total} units"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "{count} parts of this kit are used at no step."
 
 msgid "{count} results"
 msgstr "{count} results"
@@ -1969,6 +1972,9 @@ msgstr "1 job created"
 
 msgid "1 line"
 msgstr "1 line"
+
+msgid "1 part of this kit is used at no step."
+msgstr "1 part of this kit is used at no step."
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1 part skipped — it already has an open job"
@@ -2992,6 +2998,9 @@ msgstr "A step can start only when the steps it depends on are done or canceled.
 
 msgid "A step needs a name."
 msgstr "A step needs a name."
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
@@ -15862,8 +15871,17 @@ msgstr "From customer"
 msgid "From date"
 msgstr "From date"
 
+msgid "From kit"
+msgstr "From kit"
+
 msgid "from kit {kit}"
 msgstr "from kit {kit}"
+
+msgid "From kit {kitReadableId}"
+msgstr "From kit {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
 
 msgid "From Location"
 msgstr "From Location"
@@ -20972,6 +20990,10 @@ msgstr "Move to Another Storage Unit"
 msgid "Move to Group"
 msgstr "Move to Group"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "Move to Op {0}"
+
 msgid "Move to Op {op}"
 msgstr "Move to Op {op}"
 
@@ -24064,6 +24086,8 @@ msgstr "Oops! The link you're trying to access has expired or is no longer valid
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Oops! The link you're trying to access is not valid."
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "Op {0}"
@@ -24687,6 +24711,9 @@ msgstr "Other Income account for the monthly interest earned on the net investme
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "Other parts on this operation are used at steps, but no step uses this one."
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Other payments it funds or refunds are unapplied from it first; they stay posted."
@@ -35074,6 +35101,12 @@ msgstr "The inspection leaves the shop floor with no verdict. What it recorded i
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "The instruction names {count} parts that are not on this method."
+
+msgid "The instruction names a part that is not on this method."
+msgstr "The instruction names a part that is not on this method."
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "The integration authorized the connection but saving it failed. Try connecting again."
 
@@ -36413,6 +36446,9 @@ msgstr "This inspection plan has no parameters."
 msgid "This inspection plan has no work instructions."
 msgstr "This inspection plan has no work instructions."
 
+msgid "This inspection step has no result to record."
+msgstr "This inspection step has no result to record."
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "This integration can't be connected on this Carbon instance."
 
@@ -36507,6 +36543,9 @@ msgstr "This job will no longer be available on the shop floor."
 msgid "This job's own required quantity for the material."
 msgstr "This job's own required quantity for the material."
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "This kit has no parts: its item has no Active method."
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 
@@ -36519,6 +36558,9 @@ msgstr "This line has no routing to schedule."
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "This list shows Unbilled and On Hold items only."
+
+msgid "This list step has no options to choose from."
+msgstr "This list step has no options to choose from."
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
@@ -36537,6 +36579,9 @@ msgstr "This lot is partly accepted. An NCR records the failed units and decides
 
 msgid "This may take a moment. Hang tight."
 msgstr "This may take a moment. Hang tight."
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "This measurement has no lowest or highest allowed value."
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "This part is activated when change notice {activationLockId} is released
 
 msgid "This part is being phased out."
 msgstr "This part is being phased out."
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "This part is made in the job, but it has no method of its own."
 
 msgid "This part is obsolete (No Stock)."
 msgstr "This part is obsolete (No Stock)."

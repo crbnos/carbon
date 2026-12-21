@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Carbon (github.com/crbnos/carbon). Modified or adapted versions of this file,
+// including ports, remain AGPLv3; serving them over a network requires releasing their source.
+
+import { describe, expect, it } from "vitest";
+import type { MethodDocument } from "../../items.utils";
+import { flowInputOf } from "./flow-input";
+import { mentionedItemIds, methodWarnings } from "./method-warnings";
+import { buildModel } from "./state/model";
+
+const row = (id: string, values: Record<string, unknown>) => ({
+  id,
+  lineageId: `L-${id}`,
+  ...values
+});
+const op = (id: string, order: number) =>
+  row(id, {
+    order,
+    description: id,
+    operationOrder: "After Previous",
+    operationType: "Process",
+    workCenterId: "wc"
+  });
+const step = (id: string, operationId: string, values = {}) =>
+  row(id, { operationId, sortOrder: 1, name: id, type: "Task", ...values });
+const line = (
+  id: string,
+  operationId: string | null,
+  itemId: string,
+  values: Record<string, unknown> = {}
+) =>
+  row(id, {
+    methodOperationId: operationId,
+    itemId,
+    itemType: "Part",
+    methodType: "Pull from Inventory",
+    quantity: 1,
+    unitOfMeasureCode: "EA",
+    order: 1,
+    ...values
+  });
+
+const doc = (overrides: Partial<MethodDocument> = {}): MethodDocument => ({
+  root: {
+    type: "make",
+    id: "mm",
+    revisionRootId: "mm",
+    revision: 1,
+    status: "Draft",
+    itemId: "FS-1000",
+    readableId: "FS-1000",
+    itemName: null,
+    version: 1,
+    itemType: "Part",
+    scope: {}
+  },
+  rows: {
+    operation: [op("op1", 1), op("op2", 2)],
+    step: [step("s1", "op1"), step("s2", "op2")],
+    slide: [],
+    parameter: [],
+    tool: [],
+    material: []
+  },
+  toolSteps: [],
+  materialSteps: [],
+  materialUses: [],
+  kitContents: new Map(),
+  corrections: [],
+  rework: [],
+  childMethods: {},
+  labels: {
+    items: {},
+    processes: {},
+    workCenters: {},
+    procedures: {},
+    supplierProcesses: {},
+    storageUnits: {}
+  },
+  ...overrides
+});
+
+const codes = (d: MethodDocument) => {
+  const model = buildModel(d);
+  return methodWarnings(model, d, flowInputOf(model, d)).map((w) => [
+    w.code,
+    w.target,
+    w.count ?? null
+  ]);
+};
+
+const withRows = (rows: Partial<MethodDocument["rows"]>, rest = {}) => {
+  const base = doc();
+  return doc({ rows: { ...base.rows, ...rows }, ...rest });
+};
+
+describe("methodWarnings", () => {
+  it("names a kit whose parts no step uses, with how many", () => {
+    const d = withRows(
+      { material: [line("kit", "op1", "KIT", { kit: true })] },
+      {
+        kitContents: new Map([
+          [
+            "kit",
+            new Map([
+              ["A", 1],
+              ["B", 2]
+            ])
+          ]
+        ]),
+        materialUses: [
+          {
+            id: "u",
+            kitMaterialId: "kit",
+            itemId: "B",
+            stepId: "s2",
+            quantity: 1
+          }
+        ]
+      }
+    );
+    expect(codes(d)).toContainEqual([
+      "kit-parts-unplaced",
+      "material:L-kit",
+      2
+    ]);
+  });
+
+  it("names a kit with no parts: its item has no Active method", () => {
+    const d = withRows({
+      material: [line("kit", "op1", "KIT", { kit: true })]
+    });
+    expect(codes(d)).toContainEqual(["kit-empty", "material:L-kit", null]);
+  });
+
+  it("names a part no step takes, once another part on its operation is linked to a step", () => {
+    const d = withRows(
+      {
+        material: [line("a", "op1", "A"), line("b", "op1", "B")]
+      },
+      { materialSteps: [{ materialId: "a", stepId: "s1", quantity: null }] }
+    );
+    expect(codes(d)).toContainEqual(["part-at-no-step", "material:L-b", null]);
+    expect(codes(d)).not.toContainEqual([
+      "part-at-no-step",
+      "material:L-a",
+      null
+    ]);
+  });
+
+  it("says nothing about steps when no step on the operation names a part", () => {
+    const d = withRows({ material: [line("a", "op1", "A")] });
+    expect(codes(d).map(([code]) => code)).not.toContain("part-at-no-step");
+  });
+
+  it("puts a part off its step's operation first, as it blocks the save", () => {
+    const d = withRows(
+      { material: [line("a", "op2", "A"), line("b", null, "B")] },
+      { materialSteps: [{ materialId: "a", stepId: "s1", quantity: null }] }
+    );
+    const model = buildModel(d);
+    const all = methodWarnings(model, d, flowInputOf(model, d));
+    expect(all[0]).toMatchObject({
+      code: "part-off-operation",
+      target: "material:L-a",
+      blocks: true
+    });
+  });
+
+  it("names a made part with no method of its own", () => {
+    const d = withRows({
+      material: [line("sub", "op1", "SUB", { methodType: "Make to Order" })]
+    });
+    expect(codes(d)).toContainEqual([
+      "made-part-no-method",
+      "material:L-sub",
+      null
+    ]);
+  });
+
+  it("names Measurement, List and Inspection steps missing what their type needs", () => {
+    const d = withRows({
+      step: [
+        step("m", "op1", { type: "Measurement" }),
+        step("l", "op1", { type: "List", listValues: [] }),
+        step("i", "op2", { type: "Inspection" }),
+        step("ok", "op2", { type: "Measurement", maxValue: 3 })
+      ]
+    });
+    const found = codes(d);
+    expect(found).toContainEqual(["measurement-no-limits", "step:L-m", null]);
+    expect(found).toContainEqual(["list-no-options", "step:L-l", null]);
+    expect(found).toContainEqual(["inspection-no-result", "step:L-i", null]);
+    expect(found.map(([, target]) => target)).not.toContain("step:L-ok");
+  });
+
+  it("names a step whose text names a part that is not on the method", () => {
+    const text = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "mention", attrs: { id: "A" } },
+            { type: "mention", attrs: { id: "GONE" } }
+          ]
+        }
+      ]
+    };
+    const d = withRows({
+      step: [step("s1", "op1", { description: JSON.stringify(text) })],
+      material: [line("a", "op1", "A")]
+    });
+    expect(codes(d)).toContainEqual(["mentions-missing-part", "step:L-s1", 1]);
+  });
+
+  it("leaves out steps and parts of an operation that is off", () => {
+    const d = withRows({
+      operation: [op("op1", 1), { ...op("op2", 2), active: false }],
+      step: [step("s1", "op1"), step("i", "op2", { type: "Inspection" })]
+    });
+    expect(codes(d).map(([code]) => code)).not.toContain(
+      "inspection-no-result"
+    );
+  });
+});
+
+describe("mentionedItemIds", () => {
+  it("reads mention nodes from stored JSON text, and nothing from plain text", () => {
+    expect(
+      mentionedItemIds({
+        type: "doc",
+        content: [{ type: "mention", attrs: { id: "X" } }]
+      })
+    ).toEqual(["X"]);
+    expect(mentionedItemIds("Press the cap")).toEqual([]);
+  });
+});

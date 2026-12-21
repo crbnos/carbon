@@ -441,10 +441,14 @@ export function MaterialSource({
   );
 }
 
-/** Where a kit part used here was issued: with its kit, at another operation. */
-function KitPartVia({ via }: { via: KitPartUsedHere["via"] }) {
-  const kit = via.kitReadableId;
-  const op = via.kitOperationOrder;
+/**
+ * Where a kit part used here was issued (with its kit, at another operation)
+ * and the steps of this operation that use it.
+ */
+function KitPartVia({ part }: { part: KitPartUsedHere }) {
+  const kit = part.via.kitReadableId;
+  const op = part.via.kitOperationOrder;
+  const steps = part.stepNumbers.join(", ");
   return (
     <span className="text-muted-foreground text-xs truncate max-w-full">
       {op === undefined ? (
@@ -454,6 +458,17 @@ function KitPartVia({ via }: { via: KitPartUsedHere["via"] }) {
           via Kit {kit} (issued at op {op})
         </Trans>
       )}
+      {part.stepNumbers.length === 1 ? (
+        <>
+          {" · "}
+          <Trans>Step {steps}</Trans>
+        </>
+      ) : part.stepNumbers.length > 1 ? (
+        <>
+          {" · "}
+          <Trans>Steps {steps}</Trans>
+        </>
+      ) : null}
     </span>
   );
 }
@@ -712,7 +727,7 @@ function MaterialsTable({
                     <span className="text-muted-foreground text-sm truncate max-w-full">
                       {items.find((i) => i.id === part.itemId)?.name}
                     </span>
-                    <KitPartVia via={part.via} />
+                    <KitPartVia part={part} />
                   </VStack>
                 </HStack>
               </Td>
@@ -865,7 +880,7 @@ function MaterialsList({
             <span className="line-clamp-2 text-sm text-muted-foreground">
               {items.find((i) => i.id === part.itemId)?.name}
             </span>
-            <KitPartVia via={part.via} />
+            <KitPartVia part={part} />
           </div>
           <span className="shrink-0 text-xl font-semibold leading-tight tabular-nums">
             {part.quantity}

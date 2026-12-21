@@ -1598,6 +1598,15 @@ msgstr "작업 종료를 잊었나요?"
 msgid "Free"
 msgstr "사용 가능"
 
+msgid "From kit"
+msgstr "키트에서"
+
+msgid "From kit {kitReadableId}"
+msgstr "키트 {kitReadableId}에서"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "키트 {kitReadableId}에서 · 공정 {kitOperationOrder}에서 출고"
+
 msgid "Gauge"
 msgstr "계측기"
 
@@ -3970,11 +3979,17 @@ msgstr "단계 {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "단계 {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "단계 {steps}"
+
 msgid "Step Records"
 msgstr "단계 기록"
 
 msgid "Steps"
 msgstr "단계"
+
+msgid "Steps {steps}"
+msgstr "단계 {steps}"
 
 msgid "Steps are missing"
 msgstr "단계가 누락되었습니다"

@@ -1598,6 +1598,15 @@ msgstr "作業終了を忘れていませんか？"
 msgid "Free"
 msgstr "空き"
 
+msgid "From kit"
+msgstr "キットから"
+
+msgid "From kit {kitReadableId}"
+msgstr "キット {kitReadableId} から"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "キット {kitReadableId} から · 工程 {kitOperationOrder} で払い出し"
+
 msgid "Gauge"
 msgstr "測定器"
 
@@ -3970,11 +3979,17 @@ msgstr "ステップ {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "ステップ{stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "ステップ {steps}"
+
 msgid "Step Records"
 msgstr "ステップレコード"
 
 msgid "Steps"
 msgstr "ステップ"
+
+msgid "Steps {steps}"
+msgstr "ステップ {steps}"
 
 msgid "Steps are missing"
 msgstr "ステップが未記録です"

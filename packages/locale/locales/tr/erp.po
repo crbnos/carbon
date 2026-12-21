@@ -1169,8 +1169,8 @@ msgstr "Eşleşen satırların tümünü seç (yaklaşık #)"
 msgid "{count, plural, one {Step {steps} draws its share when it is recorded.} other {Steps {steps} draw their shares when they are recorded.}}"
 msgstr "{count, plural, one {Adım {steps} kaydedildiğinde payını çeker.} other {Adımlar {steps} kaydedildiğinde paylarını çeker.}}"
 
-msgid "{count, plural, one {The flow shows # warning. It does not stop the save.} other {The flow shows # warnings. They do not stop the save.}}"
-msgstr "{count, plural, one {Akış # uyarı gösteriyor. Kaydetmeyi durdurmaz.} other {Akış # uyarı gösteriyor. Bunlar kaydetmeyi durdurmaz.}}"
+msgid "{count, plural, one {The method has # warning. It does not stop the save.} other {The method has # warnings. They do not stop the save.}}"
+msgstr "{count, plural, one {Bu yöntemde # uyarı var. Kaydetmeyi engellemez.} other {Bu yöntemde # uyarı var. Bunlar kaydetmeyi engellemez.}}"
 
 msgid "{count} grants"
 msgstr "{count} yetki"
@@ -1183,6 +1183,9 @@ msgstr "{count} bağlantılı element değişti. Bağlantıları inceleyiniz."
 
 msgid "{count} of {total} units"
 msgstr "{count}/{total} adet"
+
+msgid "{count} parts of this kit are used at no step."
+msgstr "Bu setin {count} parçası hiçbir adımda kullanılmıyor."
 
 msgid "{count} results"
 msgstr "{count} sonuç"
@@ -1969,6 +1972,9 @@ msgstr "1 iş oluşturuldu"
 
 msgid "1 line"
 msgstr "1 satır"
+
+msgid "1 part of this kit is used at no step."
+msgstr "Bu setin 1 parçası hiçbir adımda kullanılmıyor."
 
 msgid "1 part skipped — it already has an open job"
 msgstr "1 parça atlandı — zaten açık bir işi var"
@@ -2992,6 +2998,9 @@ msgstr "Bir adım, bağlı olduğu adımlar bitti veya iptal edildi olduğunda b
 
 msgid "A step needs a name."
 msgstr "Bir adım bir ada ihtiyaç duyuyor."
+
+msgid "A step on another operation uses this part. The method cannot be saved until the part is on that operation."
+msgstr "Başka bir operasyondaki bir adım bu parçayı kullanıyor. Parça o operasyonda olana kadar yöntem kaydedilemez."
 
 msgid "A step on Op {op} uses this part, but the part is not on that operation. The method cannot be saved until it is."
 msgstr "Op {op} üzerindeki bir adım bu parçayı kullanıyor, ancak parça o operasyonda değil. Parça oraya taşınana kadar yöntem kaydedilemez."
@@ -15862,8 +15871,17 @@ msgstr "Müşteriden"
 msgid "From date"
 msgstr "Başlangıç tarihi"
 
+msgid "From kit"
+msgstr "Setten"
+
 msgid "from kit {kit}"
 msgstr "{kit} setinden"
+
+msgid "From kit {kitReadableId}"
+msgstr "{kitReadableId} setinden"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "{kitReadableId} setinden · Op {kitOperationOrder} için verildi"
 
 msgid "From Location"
 msgstr "Kaynak Konum"
@@ -20972,6 +20990,10 @@ msgstr "Başka bir depolama birimine taşı"
 msgid "Move to Group"
 msgstr "Gruba Taşı"
 
+#. placeholder {0}: opLabels.get(move.operation) ?? ""
+msgid "Move to Op {0}"
+msgstr "Op {0} operasyonuna taşı"
+
 msgid "Move to Op {op}"
 msgstr "Op {op}'e taşı"
 
@@ -24064,6 +24086,8 @@ msgstr "Hata! Erişmeye çalıştığınız bağlantı Süresi doldu veya artık
 msgid "Oops! The link you're trying to access is not valid."
 msgstr "Üzgünüz! Erişim sağlamaya çalıştığınız bağlantı geçerli değil."
 
+#. placeholder {0}: opLabels.get(key) ?? ""
+#. placeholder {0}: opLabels.get(operation) ?? ""
 #. placeholder {0}: place.operation
 msgid "Op {0}"
 msgstr "Op {0}"
@@ -24687,6 +24711,9 @@ msgstr "Satış türü kiralamalarda net kiralama yatırımından elde edilen ay
 
 msgid "Other Income GL account for the monthly interest earned on the net investment in sales-type leases."
 msgstr "Satış türü kiralamalarda net kiralama yatırımından elde edilen aylık faiz için Diğer gelirler muhasebe hesabı."
+
+msgid "Other parts on this operation are used at steps, but no step uses this one."
+msgstr "Bu operasyondaki diğer parçalar adımlarda kullanılıyor, ancak bu parçayı kullanan bir adım yok."
 
 msgid "Other payments it funds or refunds are unapplied from it first; they stay posted."
 msgstr "Ona fon sağlayan veya iade edilen diğer ödemelerin mahsubu önce ondan kaldırılır; bu ödemeler muhasebeleştirilmiş kalır."
@@ -35074,6 +35101,12 @@ msgstr "Muayene, karar verilmeden atölyeden çıkar. Kaydedilen bilgiler saklan
 msgid "The inspection rejects a unit or part of a lot. The floor chooses rework or scrap."
 msgstr "Muayene, bir adedi veya lotun bir kısmını reddeder. Atölye yeniden işleme veya fire arasında seçim yapar."
 
+msgid "The instruction names {count} parts that are not on this method."
+msgstr "Talimatta, bu yöntemde bulunmayan {count} parça adı geçiyor."
+
+msgid "The instruction names a part that is not on this method."
+msgstr "Talimatta, bu yöntemde bulunmayan bir parça adı geçiyor."
+
 msgid "The integration authorized the connection but saving it failed. Try connecting again."
 msgstr "Entegrasyon bağlantıyı yetkilendirdi ancak kaydetmesi başarısız oldu. Tekrar bağlanmayı deneyin."
 
@@ -36413,6 +36446,9 @@ msgstr "Bu kontrol planında parametre bulunmuyor."
 msgid "This inspection plan has no work instructions."
 msgstr "Bu kontrol planında iş talimatı bulunmuyor."
 
+msgid "This inspection step has no result to record."
+msgstr "Bu muayene adımında kaydedilecek bir sonuç yok."
+
 msgid "This integration can't be connected on this Carbon instance."
 msgstr "Bu entegrasyon bu Carbon örneğinde bağlanamaz."
 
@@ -36507,6 +36543,9 @@ msgstr "Bu iş emri atölye'de artık kullanılamayacaktır."
 msgid "This job's own required quantity for the material."
 msgstr "Bu işin malzeme için kendi gerekli miktarı."
 
+msgid "This kit has no parts: its item has no Active method."
+msgstr "Bu setin parçası yok: stok kartının aktif bir yöntemi yok."
+
 msgid "This lease is open-ended: it can be ended on notice, so its term is short and every asset is short-term. Nothing goes on the balance sheet, and each invoice is expensed."
 msgstr "Bu kiralama açık uçlu: fesih bildirimi ile sona erdirilebilir, bu nedenle vadesi kısa ve her varlık kısa vadeli. Hiçbir şey bilançoya kaydedilmez ve her fatura gidere yazılır."
 
@@ -36519,6 +36558,9 @@ msgstr "Bu satırın zamanlama için bir rotası yok."
 
 msgid "This list shows Unbilled and On Hold items only."
 msgstr "Bu liste sadece Faturalandırılmamış ve Askıda öğeleri gösterir."
+
+msgid "This list step has no options to choose from."
+msgstr "Bu liste adımında seçilecek bir seçenek yok."
 
 msgid "This location only schedules staffed work centers, but this is a lights-out (24×7) station — it is exempt and keeps running unattended."
 msgstr "Bu lokasyon yalnızca personel atanmış iş merkezlerini çizelgelendirir, ancak bu otomatik (24×7) istasyondur — muaf tutulur ve gözetimsiz çalışmaya devam eder."
@@ -36537,6 +36579,9 @@ msgstr "Bu lot kısmen kabul edildi. NCR başarısız birimleri kaydeder ve onla
 
 msgid "This may take a moment. Hang tight."
 msgstr "Bu biraz zaman alabilir. Sabrın."
+
+msgid "This measurement has no lowest or highest allowed value."
+msgstr "Bu ölçümün izin verilen en düşük veya en yüksek değeri yok."
 
 #. placeholder {0}: head.status
 msgid "This method is {0}, so it is read only."
@@ -36577,6 +36622,9 @@ msgstr "Bu parça, {activationLockId} değişiklik bildirisi yayınlandığında
 
 msgid "This part is being phased out."
 msgstr "Bu parça aşamalı olarak kullanımdan kaldırılıyor."
+
+msgid "This part is made in the job, but it has no method of its own."
+msgstr "Bu parça iş emrinde üretilir, ancak kendine ait bir yöntemi yok."
 
 msgid "This part is obsolete (No Stock)."
 msgstr "Bu parça kullanımdan kaldırılmıştır (Stok Yok)."

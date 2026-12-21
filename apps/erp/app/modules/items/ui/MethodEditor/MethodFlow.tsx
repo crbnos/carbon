@@ -15,7 +15,7 @@ import {
   TabsTrigger,
   VStack
 } from "@carbon/react";
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import {
   Background,
   type Edge,
@@ -37,12 +37,7 @@ import {
   useMemo,
   useState
 } from "react";
-import {
-  LuArrowLeft,
-  LuInfo,
-  LuMaximize,
-  LuTriangleAlert
-} from "react-icons/lu";
+import { LuArrowLeft, LuInfo, LuMaximize } from "react-icons/lu";
 import { Link, useSearchParams } from "react-router";
 import { type FlowInput, flowInputOf } from "./flow-input";
 import {
@@ -465,12 +460,6 @@ function useFlowInput(): FlowInput {
   );
 }
 
-/** What looks unfinished in the method, for the review sheet's count. */
-export function useFlowWarnings(): FlowWarning[] {
-  const input = useFlowInput();
-  return useMemo(() => methodFlowWarnings(input), [input]);
-}
-
 type Size = { width: number; height: number };
 
 /**
@@ -597,19 +586,6 @@ function MethodFlowInner({ onSelect, onOpenChild }: MethodFlowProps) {
           zoomable
           className="!bg-card !border-border max-md:!hidden"
         />
-        {warnings.length > 0 && (
-          <Panel
-            position="top-right"
-            className="flex h-7 items-center gap-1.5 rounded-md border border-border bg-card px-2 text-xs font-medium"
-          >
-            <LuTriangleAlert className="size-3.5 text-muted-foreground" />
-            <Plural
-              value={warnings.length}
-              one="# warning"
-              other="# warnings"
-            />
-          </Panel>
-        )}
         <Panel position="top-left" className="flex gap-2">
           {back && (
             <Link

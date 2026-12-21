@@ -18,6 +18,8 @@ import {
   Select,
   UnitOfMeasure
 } from "~/components/Form";
+import { InspectionResultSpec } from "~/components/Form/InspectionResultSpec";
+import { PhotoCaptures } from "~/components/Form/PhotoCaptures";
 import {
   type EditorSlide,
   SlidesEditor,
@@ -128,6 +130,8 @@ export function StepFields({ operation }: { operation: RowKey | null }) {
         )}
       </Section>
 
+      {type === "Inspection" && <InspectionFields />}
+
       <Section title={t`Instruction`} grid={false}>
         <RichTextField
           name="description"
@@ -147,6 +151,41 @@ export function StepFields({ operation }: { operation: RowKey | null }) {
       )}
 
       {operation && <StepKitUses operation={operation} />}
+    </>
+  );
+}
+
+/**
+ * An Inspection step's photos and results. Each commits as the step's own
+ * columns; an undo remounts the form, so both read the row's values again.
+ */
+function InspectionFields() {
+  const { t } = useLingui();
+  const companyId = useUser().company.id;
+  const { row, set, isDisabled } = useRowForm();
+  return (
+    <>
+      <Section title={t`Photos`} grid={false}>
+        <Field name="photoCaptures" label={t`Photos`}>
+          <PhotoCaptures
+            name="photoCaptures"
+            defaultValue={row.values.photoCaptures}
+            companyId={companyId}
+            isDisabled={isDisabled}
+            onChange={(photoCaptures) => set({ photoCaptures })}
+          />
+        </Field>
+      </Section>
+      <Section title={t`Results`} grid={false}>
+        <Field name="inspectionSpec" label={t`Results`}>
+          <InspectionResultSpec
+            defaultSpec={row.values.inspectionSpec}
+            defaultKey={(row.values.key as string | null) ?? null}
+            isDisabled={isDisabled}
+            onChange={set}
+          />
+        </Field>
+      </Section>
     </>
   );
 }

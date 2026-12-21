@@ -1598,6 +1598,15 @@ msgstr "Забыли отметить окончание работы?"
 msgid "Free"
 msgstr "Свободен"
 
+msgid "From kit"
+msgstr "Из комплекта"
+
+msgid "From kit {kitReadableId}"
+msgstr "Из комплекта {kitReadableId}"
+
+msgid "From kit {kitReadableId} · issued at Op {kitOperationOrder}"
+msgstr "Из комплекта {kitReadableId} · выдан на оп. {kitOperationOrder}"
+
 msgid "Gauge"
 msgstr "Средство измерения"
 
@@ -3970,11 +3979,17 @@ msgstr "Шаг {number}"
 msgid "step {stepNumber}: {0}"
 msgstr "шаг {stepNumber}: {0}"
 
+msgid "Step {steps}"
+msgstr "Шаг {steps}"
+
 msgid "Step Records"
 msgstr "Записи шагов"
 
 msgid "Steps"
 msgstr "Шаги"
+
+msgid "Steps {steps}"
+msgstr "Шаги {steps}"
 
 msgid "Steps are missing"
 msgstr "Шаги не заполнены"
