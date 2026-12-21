@@ -620,7 +620,7 @@ export const attachSalesRfqFile = defineServiceFn({
 
     let lineId = input.lineId;
     if (!lineId) {
-      const inserted = await service.upsertSalesRFQLine(client, {
+      const inserted = await service.insertSalesRFQLine(client, {
         salesRfqId: input.salesRfqId,
         customerPartId: input.customerPartId,
         quantity: [1],
@@ -4810,11 +4810,10 @@ export const updateContractTerms = defineServiceFn({
       ...(invoicing ?? {}),
       ...(exchangeRate !== undefined ? { exchangeRate } : {}),
       id,
+      companyId,
       updatedBy: ctx.auditUserId,
-      customFields: {
-        ...((current.data.customFields ?? {}) as Record<string, unknown>),
-        ...customFields
-      } as NonNullable<Json>
+      ...(customFields &&
+        Object.keys(customFields).length > 0 && { customFields })
     });
     if (update.error) {
       return new RuleRefusal({
@@ -4995,8 +4994,8 @@ export const setContractTerm = defineServiceFn({
       // Not a term: an omitted type is kept.
       contractType: undefined,
       id,
-      updatedBy: userId,
-      customFields: contract.customFields ?? undefined
+      companyId,
+      updatedBy: userId
     });
     if (update.error) {
       logger.error("contract term update failed", {
@@ -5860,8 +5859,7 @@ export const setRentalAgreementTerm = defineServiceFn({
           taxCodeId: (terms.taxCodeId as string | null) ?? null,
           id,
           companyId,
-          updatedBy: ctx.auditUserId,
-          customFields: agreement.customFields ?? undefined
+          updatedBy: ctx.auditUserId
         });
     if (update.error) {
       logger.error("rental agreement term update failed", {
@@ -10703,7 +10701,7 @@ export const createSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.insertSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forCreate()
       )
@@ -10742,7 +10740,7 @@ export const updateSalesRFQLine = defineServiceFn({
   async run(ctx, input) {
     return unwrap(
       ctx,
-      await service.upsertSalesRFQLine(
+      await service.updateSalesRFQLine(
         ctx.asCaller.supabase,
         payload(ctx, input).forUpdate()
       )

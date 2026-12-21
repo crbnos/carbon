@@ -819,6 +819,15 @@ export type Events = {
     };
   };
 
+  // Send the files of documents already in the ledger, from the date the
+  // company set (`sendAttachmentsFrom`), when it has files turned on.
+  "carbon/accounting-attachment-backfill": {
+    data: {
+      companyId: string;
+      provider: string;
+    };
+  };
+
   // Journal posting-disposition repair back to postingSync.syncFromDate —
   // the history behind the outbound sweep's 7-day window.
   "carbon/accounting-journal-backfill": {
@@ -839,7 +848,40 @@ export type Events = {
       userId?: string;
       // Echoed into the run record so the page can find its own run.
       requestId?: string;
-      trigger?: "manual" | "schedule";
+      trigger?: "manual" | "schedule" | "change";
+    };
+  };
+
+  // Mount push on change: the event-queue drainer's MOUNT_PUBLISH records,
+  // queued changes to customers, suppliers and parts of companies with
+  // "Push changes as they happen" on
+  "carbon/event-mount-publish": {
+    data: {
+      records: Array<{
+        event: {
+          table: string;
+          recordId: string;
+          operation: "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE";
+          [key: string]: unknown;
+        };
+        companyId: string;
+      }>;
+    };
+  };
+
+  // One company's changed entity type, debounced into one push
+  "carbon/mount-publish.changed": {
+    data: {
+      companyId: string;
+      entityType: "customer" | "supplier" | "item";
+    };
+  };
+
+  // Mount NC loop (mount-nc-sweep every minute, or "Send and read NCs now"):
+  // send new NCs to Mount, read Mount's status, complete the NCs Mount closed
+  "carbon/mount-nc-sync": {
+    data: {
+      companyId: string;
     };
   };
 
@@ -1220,6 +1262,8 @@ export type Events = {
       invoiceId: string;
       /** Absent = the invoice's recurring source's effective mode. */
       mode?: InvoiceAutomation;
+      /** Set for a contract's invoices, so they post one at a time. */
+      contractId?: string;
     };
   };
 

@@ -11,6 +11,7 @@ import { inngest } from "./inngest/client.ts";
  * to `trigger("notify", payload)` with minimal changes.
  */
 const taskToEvent = {
+  "accounting-attachment-backfill": "carbon/accounting-attachment-backfill",
   "accounting-journal-backfill": "carbon/accounting-journal-backfill",
   "accounting-master-sync": "carbon/accounting-master-sync",
   "assembly-convert": "carbon/assembly-convert",
@@ -31,6 +32,7 @@ const taskToEvent = {
   "oee-device-sync": "carbon/oee-device-sync",
   notify: "carbon/notify",
   onboard: "carbon/onboard",
+  "mount-nc-sync": "carbon/mount-nc-sync",
   "mount-publish": "carbon/mount-publish",
   "mrp-requested": "carbon/mrp.requested",
   "onshape-backfill": "carbon/onshape-backfill",

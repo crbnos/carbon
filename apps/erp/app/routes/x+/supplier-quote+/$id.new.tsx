@@ -15,7 +15,7 @@ import {
 } from "~/modules/purchasing/purchasing.models";
 import {
   getSupplierQuote,
-  upsertSupplierQuoteLine
+  insertSupplierQuoteLine
 } from "~/modules/purchasing/purchasing.service";
 import { requireCompanyRecord } from "~/modules/shared/shared.service";
 import { setCustomFields } from "~/utils/form";
@@ -67,12 +67,12 @@ export async function action({ request, params }: ActionFunctionArgs) {
       : null
   ]);
 
-  const createQuotationLine = await upsertSupplierQuoteLine(serviceRole, {
+  const createQuotationLine = await insertSupplierQuoteLine(serviceRole, {
     ...d,
     supplierQuoteId,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
 
   if (createQuotationLine.error) {

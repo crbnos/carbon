@@ -36,7 +36,7 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Copying an item's method onto a job (Get Method): `getMethod` (`production.service.ts`).
 - A batch run from timers to GL: `completeBatch` (`production.service.ts`).
 - Planning's Apply and Order: `applyPlanningActions` (`production.server.ts`), `settleNewSupplyPlanningActions` (`production.service.ts`).
-- The shop-floor timer, shared with the MES: `startOperationTimer` in `packages/lib/src/production/timer.ts`.
+- Shop-floor writes shared with the MES: `packages/lib/src/production/` (timer, completion, issue, step record). A key names its operator (`floorContext`); `floorError` names refusals.
 - A job's Production Record: `getProductionRecord`, `reviewProductionRecord`, `confirmProductionRecord` (`production.server.ts`); the reads and the pure builder in `@carbon/database/production-record-reads` and `production-record`. Its PDF is `renderProductionRecordPdf` (`production.pdf.tsx`), a `productionRecord` template document. A job has one Edit document (keyed by the job's id, never locked); the live record and every version print with it.
 
 ## Domain terms
@@ -45,14 +45,14 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Planned, not Draft, is supply. MRP counts a Planned job. The scheduler places only Ready, In Progress and Paused jobs (`activeJobStatuses`).
 - Operation batch — several job operations in one run on a batchable process (`jobOperationBatchStatus`; Active is shown as "Released"). Each member stays its own job's operation, and time is split by `operationQuantity`. It is not a batch (lot) number.
 - Floor rule — a batched operation is on the floor when its batch is released, whatever its job's status; an unbatched one follows its job (`floorRule`).
-- Need-by and projection — `jobOperation.dueDate` is the date the operation is needed by. `startDate` and `projectedCompletionAt` are where the scheduler placed it. A person pins only the need-by (`setJobOperationDueDate`).
+- Need-by and projection — `jobOperation.dueDate` is when the operation is needed. `startDate` and `projectedCompletionAt` are where the scheduler placed it. A person pins only the need-by (`setJobOperationDueDate`).
 - Completed quantity is cumulative. `complete_job_to_inventory` takes the job's total completed so far, not this completion's part.
 - WIP of a job — SQL `job_wip_balance`: the job's own WIP lines plus the receipts of its outside processing purchase order lines.
 - Serial number timing — when a produced unit draws its number: `jobCreation`, `jobRelease` or `production` (`serialNumberTimings`). An item's serial sequence overrides the company's setting. A Batch item with none takes the company's `batchNumber` sequence at job creation.
 - Strict backflush — with `requireBackflushStorageUnit` on, a stocked material is consumed only from its own Pull From bin.
 - Loaded operation — the operation a work center runs now: its open `workCenterLoad` row. Machine time from a device goes to it.
 - Pause reason — a `pauseReason` row. `requirePauseReason` applies only while one exists (`pauseReasonRequiredFor`).
-- `completeOperation` refuses like the MES while a tracked material is not issued (`getRequiredScanShortfall`, lib `required-scans-read`).
+- `completeOperation` refuses like the MES while a tracked material is not issued (`getRequiredScanShortfall`, `required-scans-read`).
 - Production Record — a job's frozen, numbered history (`productionRecord`): Reviewed → Confirmed → Superseded. A Confirmed or Superseded version never changes (`check_production_record_lock`); "the Job changed" compares `factsHash`, which holds only what the job owns, by id.
 
 ## Never
@@ -61,13 +61,13 @@ cd apps/erp && pnpm exec vitest list app/modules/production
 - Write an operation's `startDate` or `projectedCompletionAt`. Call `notifyScheduleInputsChanged` after a change the schedule depends on.
 - Edit a job without the `isJobLocked` check.
 - Sum a job's WIP by `documentId` alone. Read `job_wip_balance`.
-- Add a maintenance write here. Maintenance writes are operations of the resources module; this module only reads dispatches.
+- Add a maintenance write here: those are resources operations. This module only reads dispatches.
 
 ## How it connects
 
 - sales — `convertSalesOrderLinesToJobs` makes jobs from order lines.
 - items — Get Method copies the item's make method; strict backflush checks a method's Pull From at activation.
-- inventory — the `issue` posting consumes materials; a receipt of an outside processing line restates its operation and locks the job.
+- inventory — the `issue` posting consumes materials; `issueItemToJob` runs it for `issuable` jobs; a receipt of an outside processing line restates its operation and locks the job.
 - purchasing — release raises a PO for outside operations (`purchaseOrderFromJob`); planning shares the worklist and planned orders.
 - accounting — `closeJob` writes the remaining WIP off as variance; a job with a fixed asset target completes to an asset, not to stock.
 - resources — work centers, shifts, abilities and maintenance.

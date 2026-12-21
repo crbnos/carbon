@@ -5,6 +5,7 @@
 import { assertIsPost } from "@carbon/auth";
 import { authorize } from "@carbon/auth/auth.server";
 import { getCarbonServiceRole } from "@carbon/auth/client.server";
+import { withSplitParents } from "@carbon/lib/production/material-issue";
 import { getLogger } from "@carbon/logger";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { userContext } from "#/context";
@@ -23,7 +24,9 @@ const logger = getLogger("mes", "picking-tracked-line");
  * smart-ordered for the TrackedEntityPicker. POST: pick/unpick a chosen lot.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
-  const { client, companyId } = await authorize(request, {});
+  const { client, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
   const { lineId } = params;
   if (!lineId) throw new Response("Not found", { status: 404 });
 
@@ -77,7 +80,7 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   };
 
   return {
-    entities: entities.data ?? [],
+    entities: await withSplitParents(client, companyId, entities.data ?? []),
     trackingType,
     quantityRequired: Math.max(
       0,
@@ -91,7 +94,9 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
 
 export async function action({ context, request, params }: ActionFunctionArgs) {
   assertIsPost(request);
-  const { userId, companyId } = await authorize(request, {});
+  const { userId, companyId } = await authorize(request, {
+    "mes.picking": "View"
+  });
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const serviceRole = getCarbonServiceRole();
 

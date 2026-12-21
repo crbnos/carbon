@@ -643,6 +643,37 @@ test("an item sticker scan issues nothing and asks for the unit", async ({
   });
 });
 
+test("a batch sticker scan reports a failed stock read and issues nothing", async ({
+  client,
+  company,
+  transaction
+}) => {
+  const scene = await createScene(client, company, LATER);
+  await company.db
+    .updateTable("jobMaterial")
+    .set({ requiresBatchTracking: true, requiresSerialTracking: false })
+    .where("companyId", "=", company.companyId)
+    .where("id", "=", scene.materialId)
+    .executeTakeFirstOrThrow();
+  // Only the stock reader uses this transaction. The job and its unit still load.
+  await sql`SET LOCAL search_path = pg_catalog`.execute(transaction.db);
+  const answer = await refused(scene, () =>
+    issueScannedItem(
+      scene.caller,
+      {
+        jobOperationId: scene.op,
+        itemId: company.partId,
+        parentTrackedEntityId: scene.unit(2)
+      },
+      { ...scene.deps, db: () => transaction.db }
+    )
+  );
+  expect(answer).toEqual({
+    success: false,
+    message: "Failed to read the lots in stock"
+  });
+});
+
 const claim = (scene: Scene, parent: string, heldUnitId: string | null) =>
   issueTravelerUnit(
     scene.deps.client,
@@ -805,7 +836,7 @@ test("Finish posts the unposted timers, the running one it stops too, and return
   const running = await addTimer(scene, "running", { running: true });
   await addTimer(scene, "posted", { postedToGL: true });
   const args = { jobOperationId: op, companyId: f.companyId, userId: USER };
-  expect((await finishJobOperation(deps.client, args)).error).toBeNull();
+  expect((await finishJobOperation(deps, args)).error).toBeNull();
 
   expect(await operationStatus(scene)).toBe("Done");
   const postings = await vi.waitUntil(
@@ -864,7 +895,7 @@ test("Finish refuses another company's operation and does nothing", async ({
   const { op, deps } = scene;
   await addTimer(scene, "timer");
   const before = await operationStatus(scene);
-  const finished = await finishJobOperation(deps.client, {
+  const finished = await finishJobOperation(deps, {
     jobOperationId: op,
     companyId: otherCompany.companyId,
     userId: USER

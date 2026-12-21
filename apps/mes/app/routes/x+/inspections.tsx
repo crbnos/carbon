@@ -49,6 +49,7 @@ import type { Handle } from "#/utils/handle";
 import { pageMeta } from "#/utils/meta";
 import { withOrigin } from "#/utils/origin";
 import { path } from "#/utils/path";
+import { QUEUES } from "#/utils/queues";
 
 export const handle: Handle = {
   realtime: ["inspection"]
@@ -69,7 +70,10 @@ function filterValues(filters: string[], key: string): string[] {
 }
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
-  const { companyId, userId } = await authorize(request, {});
+  const { companyId, userId } = await authorize(
+    request,
+    QUEUES.inspections.gate
+  );
   const effectiveUserId = context.get(userContext)?.effectiveUserId ?? userId;
   const locationId = context.get(userContext)?.locationId;
 

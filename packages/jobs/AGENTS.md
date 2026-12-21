@@ -39,7 +39,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 
 ## Domain terms
 
-- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING or ISSUE_SYNC. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
+- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING, ISSUE_SYNC or MOUNT_PUBLISH. The database constraint on `handlerType` and the queue dispatcher list the same values. Change both together.
 - Posting — an ERP operation a job calls in-process through `posting` or `postingOrThrow`. The ERP registers each one at start with `registerPostings`. No HTTP call is made. A posting with a `client` runs as that caller, else as the system.
 - Seam — this package cannot import `~/modules`. The ERP fills `setTableJobHandlers` and `setWorkflowDispatch` in `apps/erp/app/routes/api+/inngest.ts`.
 - Owner-scoped client — a workflow reads and writes business data as its owner, tagged with the run id (`getOwnerClient`). The privileged database is for the run and step ledger only.
@@ -52,7 +52,7 @@ cd tests && pnpm exec vitest list integration/integrations integration/workflows
 
 ## Never
 
-- Import `@carbon/jobs/inngest` or `@carbon/jobs/integrations` into browser code. App code imports `@carbon/jobs` only.
+- Import `@carbon/jobs/inngest` or `@carbon/jobs/integrations` into browser code. App code imports `@carbon/jobs` only, and `@carbon/jobs/url-guard` from a server action that checks a URL a person typed.
 - Close the shared pool from a job function.
 - Give a workflow action a service-role or untagged client for business data. It bypasses the owner's permissions and the loop guards.
 - Read and replace the whole Ramp metadata object. Use `patchRampCursor`.

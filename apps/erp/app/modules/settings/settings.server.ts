@@ -44,6 +44,7 @@ import {
   unknownVariables,
   validateDocumentEdit,
   validateTemplateText,
+  withoutDefaultTexts,
   withoutDocumentValues
 } from "@carbon/documents/template";
 import {
@@ -77,6 +78,15 @@ import {
   readConnection,
   renameConnection
 } from "@carbon/ee/integrations/connections";
+import {
+  MOUNT_ENTITY_TYPES,
+  MOUNT_INTEGRATION_ID,
+  mountNcSwitchRefusal
+} from "@carbon/ee/mount";
+import {
+  updateMountNcSync,
+  updateMountPushOnChange
+} from "@carbon/ee/mount.server";
 import type { OeeDevice } from "@carbon/ee/oee";
 import {
   deleteWorkCenterDevice,
@@ -178,6 +188,7 @@ import {
   customFieldNames,
   DOCUMENT_EDIT_RECORDS,
   DOCUMENT_TERMS_FIELD,
+  documentCustomFieldTables,
   documentEditPermissions
 } from "./settings.utils";
 
@@ -2352,6 +2363,7 @@ export const getDocumentEditor = defineServiceFn({
     }
     const templateType = documentEditTemplateType(documentType);
     const termsField = DOCUMENT_TERMS_FIELD[templateType];
+    const headerTables = documentCustomFieldTables(templateType).header;
     const [
       companyFormats,
       template,
@@ -2375,15 +2387,17 @@ export const getDocumentEditor = defineServiceFn({
         documentId
       ),
       // A custom field block's panel names the field it prints.
-      getCustomFieldsSchemas(client, {
-        companyId: ctx.company.id,
-        table: templateType
-      })
+      Promise.all(
+        headerTables.map((table) =>
+          getCustomFieldsSchemas(client, { companyId: ctx.company.id, table })
+        )
+      )
     ]);
-    if (customFieldSchemas.error) {
+    const customFieldsFailed = customFieldSchemas.find((r) => r.error);
+    if (customFieldsFailed) {
       return new InternalFailure({
         message: "Failed to load the custom fields",
-        cause: customFieldSchemas.error
+        cause: customFieldsFailed.error
       });
     }
     if (partNumberLines.error) {
@@ -2412,7 +2426,10 @@ export const getDocumentEditor = defineServiceFn({
       edit,
       termsSeed,
       sections: Object.values(sections),
-      customFields: customFieldNames(customFieldSchemas.data, templateType)
+      customFields: customFieldNames(
+        customFieldSchemas.flatMap((r) => r.data ?? []),
+        headerTables
+      )
     };
   }
 });
@@ -2462,6 +2479,10 @@ export const saveDocumentEdit = defineServiceFn({
       return new NotFoundRefusal({
         message: "The document could not be found"
       });
+    }
+    // Locked says why, where a validation problem would point at words nobody may change.
+    if (record.data.locked) {
+      return new RuleRefusal({ message: "This document is locked." });
     }
     if (
       input.partNumberDisplay !== undefined &&
@@ -2542,14 +2563,46 @@ export const saveDocumentTemplate = defineServiceFn({
     // Changed values and header parts belong to one document, never to a company template.
     template.settings.valueEdits = undefined;
     template.settings.headerOptions = undefined;
-    template.blocks = withoutDocumentValues(template.blocks as DocumentBlock[]);
-    const { headerConfig, headerSectionId } = template;
-
-    const problems = validateTemplateText({
+    // Only changed texts are stored, so a default changed in code reaches this template.
+    const { blocks, settings } = withoutDefaultTexts({
       documentType: template.documentType,
-      blocks: template.blocks as DocumentBlock[],
+      blocks: withoutDocumentValues(template.blocks as DocumentBlock[]),
       settings: template.settings as DocumentSettings
     });
+    const { headerConfig, headerSectionId } = template;
+
+    // A `{line.custom.<id>}` or `{item.custom.<id>}` must name a field the company has.
+    const rowTables = documentCustomFieldTables(template.documentType).rows;
+    const itemFieldSchemas = await Promise.all(
+      rowTables.map((table) =>
+        getCustomFieldsSchemas(ctx.asCaller.supabase, {
+          companyId: ctx.company.id,
+          table
+        })
+      )
+    );
+    const itemFieldsFailed = itemFieldSchemas.find((r) => r.error);
+    if (itemFieldsFailed) {
+      return new InternalFailure({
+        message: "Failed to load the item custom fields",
+        cause: itemFieldsFailed.error
+      });
+    }
+    const customFieldIds = new Set(
+      customFieldNames(
+        itemFieldSchemas.flatMap((r) => r.data ?? []),
+        rowTables
+      ).map((field) => field.id)
+    );
+
+    const problems = validateTemplateText(
+      {
+        documentType: template.documentType,
+        blocks,
+        settings
+      },
+      { customFieldIds }
+    );
     if (problems.length > 0) {
       return new ValidationRefusal({
         message: problems.map((problem) => problem.message).join("\n")
@@ -2583,9 +2636,9 @@ export const saveDocumentTemplate = defineServiceFn({
           {
             companyId: ctx.company.id,
             documentType: template.documentType,
-            blocks: template.blocks as DocumentBlock[],
+            blocks,
             theme: template.theme as DocumentTheme,
-            settings: template.settings as DocumentSettings,
+            settings,
             headerSectionId: headerSectionId || null,
             footerSectionId: template.footerSectionId || null,
             userId: ctx.auditUserId
@@ -3583,6 +3636,89 @@ export const saveTaxCodeMappings = defineServiceFn({
       });
     }
     return { count: mappings.length };
+  }
+});
+
+/**
+ * Turn Mount push on change on or off for customers, suppliers or parts.
+ *
+ * @remarks
+ * On, a record of that type created or changed in Carbon goes to Mount a
+ * minute after the last change. Off, as on every install until someone turns
+ * it on, it goes in the daily push and when someone presses Push.
+ */
+export const setMountPushOnChange = defineServiceFn({
+  input: z.object({
+    entityType: z.enum(MOUNT_ENTITY_TYPES),
+    pushOnChange: z.boolean()
+  }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { entityType, pushOnChange }) {
+    const existing = await service.integrationSettings(
+      ctx,
+      MOUNT_INTEGRATION_ID
+    );
+    if (!existing?.active) {
+      return new NotFoundRefusal({ message: "Mount is not installed" });
+    }
+
+    const saved = await Result.tryPromise({
+      try: () =>
+        updateMountPushOnChange(ctx.asSystem.supabase, {
+          companyId: ctx.company.id,
+          entityType,
+          enabled: pushOnChange,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to update push on change",
+          cause
+        })
+    });
+    if (saved.isErr()) return saved.error;
+    return { entityType, pushOnChange };
+  }
+});
+
+/**
+ * Turn Mount's Send NCs to Mount on or off.
+ *
+ * @remarks
+ * On, each NC raised in Carbon from then on goes to Mount, and Carbon
+ * completes it when Mount closes it. Turning it on is refused until Set up NCs
+ * has stored its matches. Off, as on every install until someone turns it on,
+ * nothing is sent or read.
+ */
+export const setMountNcSync = defineServiceFn({
+  input: z.object({ ncSync: z.boolean() }),
+  permission: { "settings.integrations": "Edit" },
+  async run(ctx, { ncSync }) {
+    const existing = await service.integrationSettings(
+      ctx,
+      MOUNT_INTEGRATION_ID
+    );
+    if (!existing?.active) {
+      return new NotFoundRefusal({ message: "Mount is not installed" });
+    }
+    const refusal = mountNcSwitchRefusal(existing.metadata, ncSync);
+    if (refusal) return new RuleRefusal({ message: refusal });
+
+    const saved = await Result.tryPromise({
+      try: () =>
+        updateMountNcSync(ctx.asSystem.supabase, {
+          companyId: ctx.company.id,
+          enabled: ncSync,
+          userId: ctx.auditUserId
+        }),
+      catch: (cause) =>
+        new InternalFailure({
+          message: "Failed to update Send NCs to Mount",
+          cause
+        })
+    });
+    if (saved.isErr()) return saved.error;
+    return { ncSync };
   }
 });
 

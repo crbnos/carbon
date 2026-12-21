@@ -12,7 +12,7 @@ import {
   isSalesRfqLocked,
   salesRfqLineValidator
 } from "~/modules/sales/sales.models";
-import { getSalesRFQ, upsertSalesRFQLine } from "~/modules/sales/sales.service";
+import { getSalesRFQ, insertSalesRFQLine } from "~/modules/sales/sales.service";
 import { setCustomFields } from "~/utils/form";
 import { requireUnlocked } from "~/utils/lockedGuard.server";
 import { path } from "~/utils/path";
@@ -50,11 +50,11 @@ export async function action({ request, params }: ActionFunctionArgs) {
 
   const { id, ...d } = validation.data;
 
-  const insertLine = await upsertSalesRFQLine(client, {
+  const insertLine = await insertSalesRFQLine(client, {
     ...d,
     companyId,
     createdBy: userId,
-    customFields: setCustomFields(formData)
+    customFields: setCustomFields(formData, { isCreate: true })
   });
   if (insertLine.error) {
     throw redirect(

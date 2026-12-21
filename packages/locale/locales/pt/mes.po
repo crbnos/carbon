@@ -46,6 +46,14 @@ msgstr "«{column}» é obrigatório."
 msgid "(Inactive)"
 msgstr "(Inativo)"
 
+#. placeholder {0}: expiredBatchIds.length
+msgid "{0, plural, one {# selected batch is past its expiration date.} other {# selected batches are past their expiration date.}}"
+msgstr "{0, plural, one {# lote de produção selecionado está com a data de validade vencida.} other {# lotes de produção selecionados estão com a data de validade vencida.}}"
+
+#. placeholder {0}: expiredSerialIds.length
+msgid "{0, plural, one {# selected serial is past its expiration date.} other {# selected serials are past their expiration date.}}"
+msgstr "{0, plural, one {# número de série selecionado está com a data de validade vencida.} other {# números de série selecionados estão com a data de validade vencida.}}"
+
 #. placeholder {0}: listed.hidden
 msgid "{0, plural, one {Show # more bin} other {Show # more bins}}"
 msgstr "{0, plural, one {Mostrar mais # compartimento} other {Mostrar mais # compartimentos}}"
@@ -59,6 +67,10 @@ msgstr "{0} · Conjunto {1}"
 msgid "{0} ago"
 msgstr "há {0}"
 
+#. placeholder {0}: lot.quantity
+msgid "{0} available"
+msgstr "{0} disponíveis"
+
 #. placeholder {0}: workCenter.name
 msgid "{0} current work display"
 msgstr "Painel de trabalho atual de {0}"
@@ -70,6 +82,10 @@ msgstr "{0} clientes"
 #. placeholder {0}: counts.failed
 msgid "{0} failed"
 msgstr "{0} reprovados"
+
+#. placeholder {0}: unit.part.readableId
+msgid "{0} for {replaced}"
+msgstr "{0} para {replaced}"
 
 #. placeholder {0}: formatHours(dayTotals[index] ?? 0)
 #. placeholder {0}: formatHours(hours)
@@ -671,12 +687,18 @@ msgstr "Número do lote é obrigatório"
 msgid "Batch quantity"
 msgstr "Quantidade do lote de produção"
 
+msgid "Batch taken for {replaced}"
+msgstr "Lote retirado para {replaced}"
+
 #. placeholder {0}: index + 1
 msgid "Batch to unconsume {0}"
 msgstr "Lote de produção para estorno de consumo {0}"
 
 msgid "batch total"
 msgstr "total do lote de produção"
+
+msgid "Batch you took"
+msgstr "Lote que você retirou"
 
 msgid "Below the lower limit"
 msgstr "Abaixo do limite inferior"
@@ -843,6 +865,9 @@ msgstr "Escolha como o Carbon se comunica com você."
 
 msgid "Choose Pass or Fail"
 msgstr "Escolha Aprovado ou Reprovado"
+
+msgid "Choose stock that has not expired."
+msgstr "Escolha estoque que não esteja vencido."
 
 msgid "Choose the operation to open for this unit"
 msgstr "Escolha a operação para abrir nesta unidade"
@@ -1321,6 +1346,9 @@ msgstr "Centros de trabalho vazios"
 msgid "End Operations"
 msgstr "Encerrar Operações"
 
+msgid "Enter a reason below to record the override."
+msgstr "Informe um motivo abaixo para registrar a sobrescrita."
+
 msgid "Enter each job's value, or fill every job at once from the first row. Empty rows are skipped."
 msgstr "Insira o valor de cada ordem de produção ou preencha todas as ordens de produção de uma vez a partir da primeira linha. Linhas vazias são ignoradas."
 
@@ -1358,6 +1386,9 @@ msgstr "Vencido"
 #. placeholder {0}: formatDate(date)
 msgid "Expired {0}"
 msgstr "Vencido {0}"
+
+msgid "Expired stock selected"
+msgstr "Estoque vencido selecionado"
 
 msgid "Expires <0/>"
 msgstr "Expira em <0/>"
@@ -1729,6 +1760,9 @@ msgstr "Requisitar {partName}"
 
 msgid "Issue another material"
 msgstr "Requisitar outro material"
+
+msgid "Issue anyway"
+msgstr "Requisitar mesmo assim"
 
 msgid "Issue Material"
 msgstr "Emitir Material"
@@ -2300,6 +2334,9 @@ msgstr "Nenhum material"
 msgid "No materials on this batch."
 msgstr "Nenhum material neste lote de produção."
 
+msgid "No MES screens are shared with you. Ask your admin for access."
+msgstr "Nenhuma tela do MES foi compartilhada com você. Peça acesso ao seu administrador."
+
 msgid "No open inspections"
 msgstr "Nenhuma inspeção aberta"
 
@@ -2535,6 +2572,9 @@ msgstr "Nada agendado neste centro de trabalho"
 msgid "Nothing to scrap"
 msgstr "Nada para refugar"
 
+msgid "Nothing was issued. Issue more only to replace a part."
+msgstr "Nada foi requisitado. Requisite mais apenas para substituir uma peça."
+
 msgid "Notifications"
 msgstr "Notificações"
 
@@ -2713,6 +2753,9 @@ msgstr "Atrasado"
 
 msgid "Overdue PMs?"
 msgstr "Manutenções preventivas atrasadas?"
+
+msgid "Override required"
+msgstr "Sobrescrita necessária"
 
 msgid "Parameters"
 msgstr "Parâmetros"
@@ -3353,6 +3396,9 @@ msgstr "Escanear ou inserir ID de entidade rastreada, número de série ou lote 
 msgid "Scan or enter tracking number"
 msgstr "Escanear ou inserir número de rastreamento"
 
+msgid "Scan or pick the batch"
+msgstr "Escaneie ou escolha o lote"
+
 msgid "Scan or search serial number..."
 msgstr "Escanear ou pesquisar número de série..."
 
@@ -3364,6 +3410,9 @@ msgstr "Escaneamento recebido"
 
 msgid "Scan the batch label of each lot you take"
 msgstr "Escaneie a etiqueta do lote de produção de cada lote que você retirar"
+
+msgid "Scan the batch you took"
+msgstr "Escaneie o lote que você retirou"
 
 msgid "Scan the bin you take it from, or choose it below."
 msgstr "Escaneie o compartimento de onde você retira, ou escolha abaixo."
@@ -4032,6 +4081,9 @@ msgstr "A inspeção será marcada como Aprovada e suas unidades passarão a Dis
 
 msgid "The inspection will be marked Passed. Its units are released to Available, except the {fails} that failed a sample, which stay Rejected."
 msgstr "A inspeção será marcada como Aprovada. Suas unidades passarão a Disponível, exceto as {fails} que foram reprovadas em uma amostra, que permanecerão Rejeitadas."
+
+msgid "The issue will go through with a warning."
+msgstr "A requisição será concluída com um aviso."
 
 msgid "the job"
 msgstr "a ordem de produção"
