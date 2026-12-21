@@ -25,7 +25,7 @@ cd tests && pnpm exec vitest list integration/platform/event-attachments
 
 - A transaction wakes the drainer at most once (`dispatch_event_batch`, through the transaction-local `carbon.event_wake_sent`).
 - The `event-queue-sweeper` cron re-wakes the drainer every minute while visible messages wait (`util.sweep_event_queue`).
-- An UPDATE that changes only `updatedAt`, `updatedBy` or `embedding` is not queued for AUDIT, SEARCH or EMBEDDING. WEBHOOK, WORKFLOW and SYNC still get it.
+- An UPDATE that changes only `updatedAt`, `updatedBy` or `embedding` is not queued for AUDIT, SEARCH or EMBEDDING. WEBHOOK, WORKFLOW, SYNC, ISSUE_SYNC and MOUNT_PUBLISH still get it; the MOUNT_PUBLISH handler drops it (`mountChangeEntityType`).
 - A webhook error is counted once per event, on the final attempt (`increment_webhook_error`).
 - An embedding message that fails permanently, or is read `MAX_READS` times, is archived (`embeddingQueueFunction`).
 
@@ -35,12 +35,12 @@ cd tests && pnpm exec vitest list integration/platform/event-attachments
 - Which functions run on which table: `packages/database/src/event-system/attachments.ts`; interceptor bodies in `packages/database/src/event-system/handlers/`.
 - The message shape and the subscription helpers: `packages/database/src/event.ts`.
 - The drainer: `eventQueueFunction` (`packages/jobs/src/inngest/functions/events/queue.ts`).
-- One handler per type in the same folder: `webhook.ts`, `workflow.ts`, `sync.ts`, `search.ts`, `audit.ts`, `embedding.ts`, `issue-sync.ts`.
+- One handler per type in the same folder: `webhook.ts`, `workflow.ts`, `sync.ts`, `search.ts`, `audit.ts`, `embedding.ts`, `issue-sync.ts`, `mount-publish.ts`.
 
 ## Domain terms
 
 - Subscription — an `eventSystemSubscription` row: which company, table and operations go to which handler. A table with triggers but no subscription queues nothing. Unique on `(companyId, name, table)`.
-- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING, ISSUE_SYNC. SYNC pushes accounting records to the provider (`packages/ee/src/accounting/docs/accounting-sync-handlers.md`); WORKFLOW feeds the matcher (`packages/jobs/src/workflows/docs/workflow-matcher.md`); AUDIT writes the audit log (`audit-log-system.md`).
+- Handler type — WEBHOOK, WORKFLOW, SYNC, SEARCH, AUDIT, EMBEDDING, ISSUE_SYNC, MOUNT_PUBLISH. MOUNT_PUBLISH asks for a Mount push on change (`packages/ee/src/mount/AGENTS.md`); SYNC pushes accounting records to the provider (`packages/ee/src/accounting/docs/accounting-sync-handlers.md`); WORKFLOW feeds the matcher (`packages/jobs/src/workflows/docs/workflow-matcher.md`); AUDIT writes the audit log (`audit-log-system.md`).
 - Interceptor — a function run inline by the BEFORE ROW or AFTER ROW dispatcher, for data integrity. Subscriptions are async (seconds; a minute if a wake is lost), so never use one where the write itself must be right.
 - Statement handler — attached with `attach_statement_handler`, reading the transition tables. It must branch on `TG_OP`, and it runs even when the table has no subscription (`itemLedger` keeps `itemStockQuantities` this way).
 - `actorId` and `workflowRunId` — read from the caller's JWT by `dispatch_event_batch()`. Both are null on a direct Kysely connection; the audit handler then falls back to the row's own `updatedBy`/`createdBy`.
