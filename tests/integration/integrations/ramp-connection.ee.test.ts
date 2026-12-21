@@ -12,7 +12,8 @@ import {
   getRampIntegration,
   pushChartOfAccounts,
   pushCostCenters,
-  pushProjects
+  pushProjects,
+  rampBillPaymentAccounts
 } from "@carbon/ee/ramp.server";
 import { rampHealthcheck, rampOnUninstall } from "@carbon/ee/ramp/hooks.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -218,6 +219,75 @@ describe("what each Ramp save owns", () => {
         cursors: column.cursors,
         cardLiabilityAccountId: "card"
       });
+    }));
+
+  test("a push-only bill payment account saved blank stops payments from the earlier mode's account", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours) => {
+      // Connected in provider mode first, then reconnected push-only: the
+      // provider pair stays stored, and the push-only form does not offer it.
+      await connect(ours, "push-only");
+      await patchRampSettings(client, ours.companyId, {
+        metadata: {
+          statementBankAccountId: "bank-old",
+          cardLiabilityAccountId: "card-old",
+          cashbackIncomeAccountId: "cashback"
+        }
+      });
+      const before = (await stored(client, ours)).column;
+
+      // The route saves the stored install with the form laid over it.
+      await patchRampSettings(client, ours.companyId, {
+        metadata: {
+          ...(before as Record<string, unknown>),
+          billPaymentBankAccountId: "",
+          billPaymentCardAccountId: "card-new"
+        }
+      });
+
+      const after = (await stored(client, ours)).column as Record<
+        string,
+        unknown
+      >;
+      expect(
+        rampBillPaymentAccounts(
+          after as Parameters<typeof rampBillPaymentAccounts>[0]
+        )
+      ).toEqual({ bankAccountId: undefined, cardAccountId: "card-new" });
+      expect(after).toMatchObject({
+        syncMode: "push-only",
+        cardLiabilityAccountId: "card-old",
+        cashbackIncomeAccountId: "cashback",
+        billPaymentCardAccountId: "card-new"
+      });
+      expect(after).not.toHaveProperty("statementBankAccountId");
+      expect(after).not.toHaveProperty("billPaymentBankAccountId");
+    }));
+
+  test("a save that leaves the bill payment accounts out keeps the earlier mode's accounts", ({
+    client,
+    db
+  }) =>
+    twoCompanies(db, async (ours) => {
+      await connect(ours, "push-only");
+      await patchRampSettings(client, ours.companyId, {
+        metadata: {
+          statementBankAccountId: "bank-old",
+          cardLiabilityAccountId: "card-old"
+        }
+      });
+      await patchRampSettings(client, ours.companyId, {
+        metadata: { syncMode: "push-only", pullVendors: "true" }
+      });
+
+      const after = (await stored(client, ours)).column;
+      expect(
+        rampBillPaymentAccounts(
+          after as Parameters<typeof rampBillPaymentAccounts>[0]
+        )
+      ).toEqual({ bankAccountId: "bank-old", cardAccountId: "card-old" });
     }));
 
   test("a new grant drops what the last one held and it does not", ({
